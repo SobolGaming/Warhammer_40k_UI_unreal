@@ -1,6 +1,6 @@
 # Core development startup
 
-Run commands from `Warhammer_40k_UI_unreal`. The client targets [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [canonical plan](../plans/unreal-migration-plan.md) records verification and the prepared workstation package. The [P3b guide](p3b-manual-testing.md) gives the complete build, copy and test commands. The launchers use Core’s existing `scripts/run_phase18m_reference_server.py`. Preparation leaves the reference sibling `../Warhammer_40k_AI` at its original 44.3.33 checkout and installs the selected source and runtime separately under the UI repository’s ignored `.local` directory.
+Run commands from `Warhammer_40k_UI_unreal`. The client targets [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [canonical plan](../plans/unreal-migration-plan.md) records verification and the prepared workstation package. The [P3c guide](p3c-manual-testing.md) gives the complete build, copy and test commands. The launchers use Core’s existing `scripts/run_phase18m_reference_server.py`. Preparation leaves the reference sibling `../Warhammer_40k_AI` at its original 44.3.33 checkout and installs the selected source and runtime separately under the UI repository’s ignored `.local` directory.
 
 ## Choose a route
 
@@ -49,7 +49,7 @@ Use normal Git credential handling and keep tokens out of URLs. Pip resolves dep
 
 ## Windows foreground Core and Attach
 
-After the standard preparation and [package copy](p3b-manual-testing.md), run the server in terminal 1.
+After the standard preparation and [package copy](p3c-manual-testing.md), run the server in terminal 1.
 
 ```powershell
 $taskCore = (Resolve-Path -LiteralPath './.local/core-source-49.3.0').Path
@@ -60,7 +60,7 @@ $taskPython = (Resolve-Path -LiteralPath './.local/core-49.3.0/Scripts/python.ex
 Wait for that process's own `Serving Phase 18M reference contract at http://127.0.0.1:8765` message. Terminal 2:
 
 ```powershell
-$taskExe = (Get-Content -LiteralPath './.local/p3b-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+$taskExe = (Get-Content -LiteralPath './.local/p3c-client-executable.txt' -Raw -ErrorAction Stop).Trim()
 & ./scripts/Start-Client.ps1 -CoreVersion 49.3.0 -CoreMode Attach -Endpoint 'http://127.0.0.1:8765/' -ClientExecutable $taskExe
 ```
 
@@ -87,11 +87,11 @@ After preparation and a matching client build:
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
-$taskExe = (Get-Content -LiteralPath './.local/p3b-client-executable.txt' -Raw).Trim()
+$taskExe = (Get-Content -LiteralPath './.local/p3c-client-executable.txt' -Raw).Trim()
 & ./scripts/Start-Client.ps1 -CoreVersion 49.3.0 -CoreMode Managed -ClientExecutable $taskExe
 ```
 
-The [P3b guide](p3b-manual-testing.md) creates this dedicated path file after a successful build and whole-folder copy. If the path is absent, complete those steps first. Older executables require their own explicit profiles.
+The [P3c guide](p3c-manual-testing.md) creates this dedicated path file after a successful build and whole-folder copy. If the path is absent, complete those steps first. Older executables require their own explicit profiles.
 
 Managed validates interpreter/base-interpreter hashes, selected source/provenance and installed Core, then starts the existing source host hidden. Readiness requires owned process identity, verified-build marker, its own flushed bind marker and authenticated catalog HTTP200. The default 60-second budget includes verification; `-ReadinessSeconds 120` diagnoses startup, not gameplay responsiveness. `-Port` selects a dedicated port. A Managed `-Endpoint` must match that port.
 

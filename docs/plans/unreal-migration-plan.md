@@ -1,10 +1,47 @@
 # Unreal client migration and development plan
 
-**Revision 182, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 183, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P3c — Inspect placed models
+
+[PR #11](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/11) merged at head `988d6d46ad3e265f1c2eab8131a9c37fad1122d9` as `79731e324a0c576d0a6668f9520aa9e54cfbd36e` at 2026-12-17 04:57:51 UTC. Branch `codex/p3c-model-inspection` for [PR #12](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/12) starts there. Keep Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0 and the existing packaged Windows x64 preview.
+
+**Stop at read-only inspection of one viewer-visible circular model token.** The player can see how many supplied models are unplaced, click a placed token, see it highlighted with its issued ID, owner and position in Core inches, and clear the selection. This PR excludes deployment or movement controls, physical roster joins, additional shapes, hover, cycling, multi-selection, new endpoints, interface redesign and Linux acceptance. The test helper may prepare a disposable position using the existing public development service.
+
+### Implementation
+
+- [x] Validate model identity and placement from the authenticated projection. Count supplied non-placed states without inventing a location or inferring undisclosed rows.
+- [x] Use the current viewport and camera to pick the nearest displayed circular token. Keep selection and highlight local. A subsequent empty click clears it. Panel input, camera gestures, dragging and cancelled clicks must never select or submit.
+- [x] Clear selection on invalidation, refresh, handoff, viewer replacement and teardown. Show only current, source-backed inspection details. Preserve the public roster and finite-choice interfaces.
+
+### Verification
+
+#### Prepared workstation copy
+
+No build is needed here. The verified copy from `855b2ba72c01ebd6066decc2bc4779065c5a740b` has 50 files (976,740,017 bytes). Its executable SHA-256 is `ae863bb3d5988f54c9b5e6479db5d651ef53a07ce8c5ec940e326f33c14498a9`. Use the following Managed command from a fresh PowerShell 7 shell. The Attach recipe in the guide uses the same executable via the saved path.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion '49.3.0' -Port 19158 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3c\855b2ba\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+The coordinator performs these Windows checks against the frozen P3c source and exact Core above. Both required graphical criteria passed. Use the [preparation, build, copy, launch and test instructions](../development/p3c-manual-testing.md). Launch one standalone window at a time for at most ten minutes. Record the tester, UTC, commits, executable hash, actual observations, ownership and private evidence paths. Keep session IDs, credentials and seeds private.
+
+- [x] Build Windows Editor and Development Game. Run focused native geometry, disclosure, invalidation, gesture and no-request checks, packaged resources and both real Core workflows. Obtain independent code and requirements reviews.
+- [x] **P3C-V1 — Undeployed setup.** Run the Managed command. Create, inspect the unplaced summary, click an objective and empty ground, zoom and use the panel. Verify no selection or acceptance. Refresh, hand off through an empty curtain, check B’s current state and close. Confirm owned shutdown.
+- [x] **P3C-V2 — Placed models.** Start the guide’s dedicated local server, prepare a disposable position and run Attach. Open the prepared ID. Inspect two different placed tokens, verifying the highlighted token, supplied details, coordinates and unchanged revision and accepted count. Check zoom, panel isolation, drag rejection, empty-click clearing and repicking after a camera change. Refresh and hand off with a selection, checking clearing and viewer privacy. Confirm no gameplay mutation, normal exit and separate server survival before its owner stops it.
+
+**Native and independent checks passed.** [Results and first attempts](evidence/2026-12-17-p3c-native.json) cover 139 offline checks, 32 native unit tests, three camera tests, four packaged resources and three real Core workflows per mode. Both reviewers identified that the initial implementation hid tokens after a successful read with a retained rejection. Repaired source `855b2ba` uses typed projection availability. The recovery regression and fresh code and requirements reviews passed. Two separate server starts following Managed testing failed before launching an Attach client when Windows could not supply the process executable path. A fresh PowerShell Attach run passed and its host stopped normally. Keep the intermittent process identity issue separate from model inspection.
+
+**Graphical verification passed.** The coordinator ran two sequential standalone Windows games at checkpoint `1c47f6860501d61c871874366574c326b09c5ff3` on 2026-12-17 UTC. [Screen observations, process receipts and private capture locations](evidence/2026-12-17-p3c-visible.json) cover both cases.
+
+- **P3C-V1** showed 14 unplaced models and no tokens. Objective and empty-board clicks selected nothing. Panel scrolling and F preserved the zoomed view. Refresh retained zero accepted actions. Handoff cleared the screen and B saw a clean view. Managed stopped normally.
+- **P3C-V2** showed five placed and nine unplaced models. All five tokens reported the expected owner, ID and coordinates. Only one turned green. Dragging and panel input preserved the selection. Zoom, repicking and F framing worked. Empty clicks, refresh and handoff cleared the inspection. B started with no selection. Both players’ revisions and projection hashes matched their pre-inspection values after the game closed. The attached server stayed healthy until its owner stopped it.
+
+**P3c is complete within this scope. No owner retest or style decision is required.** Deployment was performed by a test helper. Player-directed placement, movement and the broader P3 checklist remain open.
 
 ## P3b — Adopt Core 49.3.0 for the existing preview
 
@@ -50,9 +87,9 @@ The [upstream migrations](https://github.com/SobolGaming/Warhammer_40k_AI/tree/c
 - **48** activated whole-path movement budgeting. P3/P4 retain original binary poses, waypoints and facings. [Core rounds the complete path once](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/DISTANCE_PRECISION.md) to 0.001 inch with half ticks rounded up. Do not snap points, round segments or apply this rule to contact, range or terrain.
 - **49 through 49.3** changed Primary scoring lifecycle and expanded the decision catalogue. Family rows rose from 90 to 96, interaction examples from 100 to 106 and parameterized payload kinds from 24 to 26. HTTP remains at 16 paths and 22 component schemas. Of 96 rows, 80 are finite, 15 parameterized and one non-submittable. Only four have live-scenario examples. All six additions have envelope examples only.
 
-These follow-ups stay unchecked and outside P3b. Each needs a separate bounded implementation and verification.
+These follow-ups are outside P3b. The P3c checklist above owns the first of them.
 
-- [ ] **P3c — Inspect battlefield entities.** Start with viewer-visible model picking, explicit unplaced state and clearing on viewer change. Verify camera and panel isolation, no network mutations and no inferred roster joins.
+- [x] **P3c — Inspect battlefield entities.** The first read-only circular-token workflow and explicit unplaced counts passed on Windows as recorded above. Broader P3 work stays open.
 - [ ] **P4a — Movement budgets and ingress.** Preserve the original witness and any `ingress_placement_kind` through intermediate stratagem decisions. Exercise a multi-segment boundary case against Core and show its returned budget separately from raw measurements.
 - [ ] **P5a — New decision controls.** Present offered `select_battle_shock_rule_option`, `select_shooting_completion_option`, `select_model_destroyed_rule_option` and `select_reactive_transport_disembark` with exact viewer identities. For `submit_dice_reroll_components` send `dice_reroll_components` with sorted unique eligible indices (empty declines). For `submit_faction_rule_battle_round_quantity` use the descriptor variant `battle_round_quantity` but send the full `submit_faction_rule_battle_round_quantity` submission kind and an integer from the offered domain. Verify decline, bounds, stale requests, denial and recovery through actual public sessions. Quantity now has a family. Roster construction still lacks one.
 - [ ] **P5b / P8 — Primary scoring and recovery.** Consume visible structured progress and events. Distinguish `action_deferred` with pending action IDs from `battle_end_deferred` awaiting scoring without IDs. Neither means a score or a new decision. Test replay v39-primary-boundaries and persistence v40-contract49 on their matching executor. Preserve original saves, journals and authority profiles.

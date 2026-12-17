@@ -1,0 +1,176 @@
+#include "LiveCore/LiveCoreInspection.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "LiveCore/LiveCoreSession.h"
+#include "Migration/E02InputPolicy.h"
+#include "Misc/AutomationTest.h"
+
+namespace
+{
+constexpr EAutomationTestFlags InspectionFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
+
+FLiveCoreState InspectionState()
+{
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = TEXT("inspection-test-session");
+    State.ViewerPlayerId = TEXT("player-a");
+    State.SessionRevision = State.ProjectionRevision = 23;
+    State.ProjectionVersion = 4;
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::Hidden;
+    State.BoardBoundsInches = FBox2D(FVector2D(5, 5), FVector2D(45, 65));
+    State.UnplacedModelCount = 13;
+    State.Models.Add(FLiveCoreModel{TEXT("model:a/Issued"), TEXT("player-b"), FVector(29.25, 31.5, 2.75), 0.75});
+    return State;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInspectionRayTest,
+    "Warhammer.LiveCore.Unit.Inspection.DisplayedTokenRay", InspectionFlags)
+bool FLiveCoreInspectionRayTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    // Independent display oracle for the shifted board at (25, 35) inches.
+    // The radius is 1.905 cm and the Y axis reverses on display.
+    const FVector Base(10.795, 8.89, 6.985);
+    const FVector Above = Base + FVector(0, 0, 100);
+    const FVector Down(0, 0, -1);
+    TestEqual(TEXT("Elevated token cap"), PickModel(State, Above + FVector(1.90, 0, 0), Down), 0);
+    TestEqual(TEXT("Outside radius"), PickModel(State, Above + FVector(1.91, 0, 0), Down), INDEX_NONE);
+    TestEqual(TEXT("Square corner outside circle"), PickModel(State, Above + FVector(1.5, 1.5, 0), Down), INDEX_NONE);
+    const FVector Oblique(-12, 8, 10);
+    TestEqual(TEXT("Oblique ray through elevated token"), PickModel(State, Base + Oblique, -Oblique), 0);
+    TestEqual(TEXT("Passing above the finite token"), PickModel(State, Base + Oblique + FVector(0, 0, 5), -Oblique), INDEX_NONE);
+    TestEqual(TEXT("Side wall below top cap"), PickModel(State, Base + FVector(-10, 0, 1.39), FVector::ForwardVector), 0);
+    TestEqual(TEXT("Above top cap"), PickModel(State, Base + FVector(-10, 0, 1.41), FVector::ForwardVector), INDEX_NONE);
+    TestEqual(TEXT("Ray pointing away"), PickModel(State, Above, -Down), INDEX_NONE);
+    TestEqual(TEXT("Zero direction"), PickModel(State, Above, FVector::ZeroVector), INDEX_NONE);
+
+    FLiveCoreModel Other = State.Models[0];
+    Other.Id = TEXT("model:Z/Issued");
+    Other.PositionInches.Z += 5;
+    State.Models.Add(Other);
+    TestEqual(TEXT("Nearest hit wins over array order"), PickModel(State, Above, Down), 1);
+    State.Models[1].PositionInches.Z = State.Models[0].PositionInches.Z;
+    TestEqual(TEXT("Exact tie uses case-sensitive issued ID order"), PickModel(State, Above, Down), 1);
+    State.Models.Swap(0, 1);
+    TestEqual(TEXT("Tie is stable after reordering"), PickModel(State, Above, Down), 0);
+    State.Models.Reset();
+    TestEqual(TEXT("Unplaced rows offer no targets"), PickModel(State, Above, Down), INDEX_NONE);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInspectionDisclosureTest,
+    "Warhammer.LiveCore.Unit.Inspection.CurrentViewerOnly", InspectionFlags)
+bool FLiveCoreInspectionDisclosureTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    const FLiveCoreState Current = InspectionState();
+    const FLiveCoreModel& Model = Current.Models[0];
+    TestTrue(TEXT("A hidden decision can coexist with a visible model"), CanInspect(Current));
+    const FString Selected = ModelSummary(Current, 0);
+    TestTrue(TEXT("Exact issued model identity"), Selected.Contains(Model.Id, ESearchCase::CaseSensitive));
+    TestTrue(TEXT("Supplied owner differs from viewer"), Selected.Contains(Model.OwnerPlayerId, ESearchCase::CaseSensitive));
+    TestTrue(TEXT("Source position in inches"), Selected.Contains(TEXT("29.25")) && Selected.Contains(TEXT("31.5")) && Selected.Contains(TEXT("2.75")));
+    TestFalse(TEXT("Session ID stays out of the inspector"), Selected.Contains(Current.SessionId));
+    TestFalse(TEXT("Empty click removes selected identity"), ModelSummary(Current, INDEX_NONE).Contains(Model.Id));
+    TestFalse(TEXT("Stale index does not substitute another model"), ModelSummary(Current, 1).Contains(Model.Id));
+    FLiveCoreState Empty = Current;
+    Empty.Models.Reset();
+    const FString Summary = ModelSummary(Empty, INDEX_NONE);
+    TestTrue(TEXT("Explicit count when all supplied models are unplaced"), Summary.Contains(TEXT("13")) && Summary.Contains(TEXT("unplaced")));
+
+    // Retain the old DTO deliberately. Invalidating the projection must suppress
+    // inspection even when its local delivery counter has not changed.
+    const auto CheckSuppressed = [this, &Model](const FLiveCoreState& Stale)
+    {
+        TestFalse(TEXT("Inspection disabled"), CanInspect(Stale));
+        const FString Text = ModelSummary(Stale, 0);
+        TestFalse(TEXT("No stale model, owner or counts"), Text.Contains(Model.Id) || Text.Contains(Model.OwnerPlayerId) || Text.Contains(TEXT("13")));
+        TestEqual(TEXT("No stale hit"), PickModel(Stale, FVector(10.795, 8.89, 100), FVector(0, 0, -1)), INDEX_NONE);
+    };
+    FLiveCoreState State = Current;
+    State.bBusy = true;
+    CheckSuppressed(State);
+    State = Current;
+    State.bUnknown = true;
+    CheckSuppressed(State);
+    State = Current;
+    State.bHandoffPending = true;
+    CheckSuppressed(State);
+    State = Current;
+    State.bHasSession = false;
+    CheckSuppressed(State);
+    State = Current;
+    ++State.SessionRevision;
+    CheckSuppressed(State);
+    State = Current;
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
+    CheckSuppressed(State);
+    State = Current;
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    State.Error = TEXT("Projection request failed.");
+    CheckSuppressed(State);
+    State = Current;
+    State.ProjectionVersion = 0;
+    CheckSuppressed(State);
+    State = Current;
+    State.ViewerPlayerId.Reset();
+    CheckSuppressed(State);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInspectionGestureTest,
+    "Warhammer.LiveCore.Unit.Inspection.PrimaryClickOwnership", InspectionFlags)
+bool FLiveCoreInspectionGestureTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::Migration::E02;
+    FInputPolicy Policy;
+    FPointerSample Start;
+    Start.bInsideViewport = true;
+    Start.Logical = FVector2D(100, 100);
+    FPointerSample End = Start;
+    End.Logical.X += 3;
+    constexpr EPointerButton Primary = EPointerButton::Primary;
+    TestTrue(TEXT("Press owns the pointer"), Policy.Press(Start, Primary, {}).bAcquireCapture);
+    TestEqual(TEXT("Wheel cannot zoom during a pick"), Policy.Wheel(Start, {}, 1).CameraAction, ECameraAction::None);
+    const auto Click = Policy.Release(End, Primary, {});
+    TestTrue(TEXT("A small displacement is a click"), Click.bReleaseCapture && Click.bRequestWorldPick);
+    TestFalse(TEXT("A second release does nothing"), Policy.Release(End, Primary, {}).bRequestWorldPick);
+
+    End.Logical.X += 1;
+    Policy.Press(Start, Primary, {});
+    TestFalse(TEXT("Threshold crossed on release"), Policy.Release(End, Primary, {}).bRequestWorldPick);
+    Policy.Press(Start, Primary, {});
+    TestEqual(TEXT("A primary drag cannot move the camera"), Policy.Move(End).CameraAction, ECameraAction::None);
+    TestFalse(TEXT("Returning a drag to its origin cannot select"), Policy.Release(Start, Primary, {}).bRequestWorldPick);
+    End = Start;
+    End.bInsideViewport = false;
+    Policy.Press(Start, Primary, {});
+    TestFalse(TEXT("Release outside the board"), Policy.Release(End, Primary, {}).bRequestWorldPick);
+    const FHitTarget Panel{EInputOwner::HudBackground, FString(), true};
+    Policy.Press(Start, Primary, Panel);
+    TestFalse(TEXT("Panel click cannot inspect the world"), Policy.Release(Start, Primary, Panel).bRequestWorldPick);
+    Policy.Press(Start, Primary, {});
+    Policy.Escape();
+    TestFalse(TEXT("Escape cancels the click"), Policy.Release(Start, Primary, {}).bRequestWorldPick);
+    Policy.Press(Start, Primary, {});
+    Policy.CaptureLost();
+    TestFalse(TEXT("Lost capture cancels the click"), Policy.Release(Start, Primary, {}).bRequestWorldPick);
+    Policy.Press(Start, Primary, {});
+    Policy.FocusChanged(false);
+    Policy.FocusChanged(true);
+    TestFalse(TEXT("Focus restoration cannot resurrect a click"), Policy.Release(Start, Primary, {}).bRequestWorldPick);
+    for (const auto Button : {EPointerButton::Secondary, EPointerButton::Middle})
+    {
+        Policy.Press(Start, Button, {});
+        TestFalse(TEXT("Camera release cannot pick"), Policy.Release(Start, Button, {}).bRequestWorldPick);
+    }
+    TestFalse(TEXT("Inspection creates no proposal"), Policy.Snapshot().SelectedIntent.IsSet());
+    TestEqual(TEXT("Inspection never confirms a proposal"), Policy.Snapshot().ConfirmAttempts, uint64(0));
+    return true;
+}
+
+#endif

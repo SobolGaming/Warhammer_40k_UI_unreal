@@ -2,23 +2,25 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
-**P3b targets Core 49.3.0** at [`c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md). It updates the existing preview for the new creation, metadata and command contracts. The [P3b guide](docs/development/p3b-manual-testing.md) covers setup, packaging and verification. See the [canonical migration plan](docs/plans/unreal-migration-plan.md) for the current results and prepared workstation copy.
+**P3c adds read-only model inspection.** Left-click a blue model token to highlight it in green and inspect its supplied ID, owner and position in inches. Click empty space to clear. Refresh or handoff also clears the selection. New games start with unplaced models. The [P3c guide](docs/development/p3c-manual-testing.md) includes a test position with five placed models.
 
-Read [architecture.md](architecture.md) for the source tree, component boundaries and session flow. Native Linux testing, complete battles, battlefield picking and additional decision editors remain future work.
+**P3c uses Core 49.3.0** at [`c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md). The previous [P3b guide](docs/development/p3b-manual-testing.md) records the contract upgrade and its separate package. See the [canonical migration plan](docs/plans/unreal-migration-plan.md) for the current results and prepared workstation copy.
+
+Read [architecture.md](architecture.md) for the source tree, component boundaries and session flow. Native Linux testing, complete battles, broader battlefield selection and additional decision editors remain future work.
 
 [PR #10](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/10) merged as `674e9e1`. It added the read-only roster summary of original selections, with separate notices for unavailable, empty and undisclosed information. Its [P3a package and test instructions](docs/development/p3a-manual-testing.md) require the explicit `-CoreVersion 46.0.0` profile. Keep older packages, installations and sessions paired with their original Core.
 
 ## Get started playing
 
-Run the commands below from the `Warhammer_40k_UI_unreal` repository root. For a standalone executable, use the [P3b package instructions](docs/development/p3b-manual-testing.md). For the Editor route, complete [first-time setup and build](#first-time-setup-and-build).
+Run the commands below from the `Warhammer_40k_UI_unreal` repository root. For a standalone executable, use the [P3c package instructions](docs/development/p3c-manual-testing.md). For the Editor route, complete [first-time setup and build](#first-time-setup-and-build).
 
 ### Windows: routine launch
 
-The launcher opens a built client. For a standalone launch, the [P3b guide](docs/development/p3b-manual-testing.md) explains how to prepare Core, build and copy the whole Windows folder, run checks and save the executable path for later shells. After preparation, run this block in PowerShell 7.
+The launcher opens a built client. For a standalone launch, the [P3c guide](docs/development/p3c-manual-testing.md) explains how to prepare Core, build and copy the whole Windows folder, run checks and save the executable path for later shells. After preparation, run this block in PowerShell 7.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
-$taskExe = (Get-Content -LiteralPath './.local/p3b-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+$taskExe = (Get-Content -LiteralPath './.local/p3c-client-executable.txt' -Raw -ErrorAction Stop).Trim()
 & ./scripts/Start-Client.ps1 -CoreVersion 49.3.0 -CoreMode Managed -Port 19158 -ClientExecutable $taskExe
 ```
 
@@ -83,18 +85,19 @@ The [P1b packaged check](docs/plans/evidence/2026-10-24-p1b-visible-preview.md) 
 
 | Control | Effect |
 |---|---|
+| Left-click a placed token or empty board | Inspect one model or clear the selection. Dragging cancels the click. |
 | Right-drag over the board | Orbit, with elevation limited to 20–85 degrees. |
 | Middle-drag over the board | Pan within the board's vicinity. |
 | Wheel over the focused board | Zoom within extent-based limits. After editing a UI field, click the board again first. |
 | **Frame board** in the panel | Fit the full board into the available area beside the panel; observed in the manual run. |
 | **F** with board focus | Frame the board; observed working in the packaged P1b run. The earlier manual F failure remains historical with cause unestablished. |
-| **Escape**, focus loss or application deactivation | Cancel the current camera drag. |
+| **Escape**, focus loss or application deactivation | Cancel the pending click or camera drag. |
 
 UI clicks, text entry and panel scrolling retain their own input. Camera gestures do not submit game actions. Resizing deliberately reframes the board; a normal state Refresh preserves your view. See the [current verification checklist](docs/plans/unreal-migration-plan.md).
 
 ### Build a Windows standalone Development package
 
-The [complete build and copy recipe](docs/development/p3b-manual-testing.md) builds the Game, copies the full folder outside the checkout and records the nested executable path. To build the archive alone in PowerShell 7, run the following command.
+The [complete build and copy recipe](docs/development/p3c-manual-testing.md) builds the Game, copies the full folder outside the checkout and records the nested executable path. To build the archive alone in PowerShell 7, run the following command.
 
 ```powershell
 $package = & ./scripts/Build-ClientPackage.ps1
@@ -105,7 +108,7 @@ The command builds the Game and required Editor/cook targets, cooks the startup 
 The folder contains a root bootstrap executable, `WarhammerClient/Binaries/Win64/WarhammerClient.exe`, cooked content/engine dependencies and a separate prerequisite installer. Keep the entire folder together. Python Core remains separately installed/checked out; it is not embedded in this package. After following the full copy recipe, use the [Managed launch](#windows-routine-launch) above. To attach to a [separately started Core](docs/development/core-startup.md#windows-foreground-core-and-attach) on port 8765, run the following block.
 
 ```powershell
-$taskExe = (Get-Content -LiteralPath './.local/p3b-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+$taskExe = (Get-Content -LiteralPath './.local/p3c-client-executable.txt' -Raw -ErrorAction Stop).Trim()
 & ./scripts/Start-Client.ps1 -CoreVersion 49.3.0 -CoreMode Attach -Endpoint 'http://127.0.0.1:8765/' -ClientExecutable $taskExe
 ```
 
@@ -113,10 +116,10 @@ The manual Python launcher supports `--client-executable /absolute/path/to/Warha
 
 P1b verified three bounded visible packaged launches on this workstation: Managed, Attach and an intentional player-authentication error. All three Game/launcher pairs closed normally with exit 0, unchanged binary/four Config files and restored parent environment. Managed stopped its own Core; attached services survived client closure with HTTP200 health before their separate owner stopped them. This establishes the observed preview rendering/controls and lifecycle only. A Windows machine without Unreal installed, native Linux, general gameplay and packaged held-button/OS-switch behavior remain unverified.
 
-For the offscreen checks, use the [complete build and copy steps](docs/development/p3b-manual-testing.md) first. These commands read the saved path to the nested executable.
+For the offscreen checks, use the [complete build and copy steps](docs/development/p3c-manual-testing.md) first. These commands read the saved path to the nested executable.
 
 ```powershell
-$taskCopiedExe = (Get-Content -LiteralPath './.local/p3b-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+$taskCopiedExe = (Get-Content -LiteralPath './.local/p3c-client-executable.txt' -Raw -ErrorAction Stop).Trim()
 & ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskCopiedExe -Mode Resources
 & ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskCopiedExe -Mode Core -CoreVersion 49.3.0 -CoreMode Managed -Port 19084
 ```

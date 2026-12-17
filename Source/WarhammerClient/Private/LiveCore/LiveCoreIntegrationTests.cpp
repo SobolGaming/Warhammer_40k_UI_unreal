@@ -1,5 +1,6 @@
 #include "LiveCore/LiveCoreSession.h"
 #include "LiveCore/LiveCoreRosterPresentation.h"
+#include "LiveCore/LiveCoreInspection.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/PlatformMisc.h"
@@ -177,7 +178,13 @@ public:
                 Test->TestTrue(TEXT("Read-only reopen preserves the complete source-backed roster summary"), RosterSummary == ExistingRosterSummary);
                 Test->TestEqual(TEXT("Accepted action count starts at zero in the fresh client"), State.AcceptedActionCount, 0);
                 Test->TestFalse(TEXT("Reopen fabricates no previous command receipt"), State.bLastCommandHasOutcome);
-                Test->TestEqual(TEXT("Exactly two HTTP attempts open the existing session"), OpenRequestAttempts, 2);
+                // Exercise inspection while the request observer is still bound.
+                const int32 Pick = Warhammer::LiveCore::PickModel(State, FVector(0, 0, 100), FVector(0, 0, -1));
+                Test->TestEqual(TEXT("No undeployed token can be picked"), Pick, INDEX_NONE);
+                Test->TestEqual(TEXT("Supplied setup inventory is unplaced"), State.UnplacedModelCount, 14);
+                Test->TestTrue(TEXT("Setup explains the absence of tokens"),
+                    Warhammer::LiveCore::ModelSummary(State, Pick).Contains(TEXT("14 unplaced")));
+                Test->TestEqual(TEXT("Opening and local inspection still made only two HTTP attempts"), OpenRequestAttempts, 2);
                 Test->TestEqual(TEXT("One metadata attempt"), OpenMetadataAttempts, 1);
                 Test->TestEqual(TEXT("One projection attempt"), OpenProjectionAttempts, 1);
                 Test->TestFalse(TEXT("Opening attempted no POST, catalog or administrator request"), bUnexpectedOpenRequest);
