@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$PythonExecutable,
-    [ValidateSet('46.0.0', '44.5.0')][string]$CoreVersion = '46.0.0',
+    [ValidateSet('49.3.0', '46.0.0', '44.5.0')][string]$CoreVersion = '49.3.0',
     [string]$ReferenceCoreRoot = (Join-Path $PSScriptRoot '../../Warhammer_40k_AI')
 )
 Set-StrictMode -Version Latest

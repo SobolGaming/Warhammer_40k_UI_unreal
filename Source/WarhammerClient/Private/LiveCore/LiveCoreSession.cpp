@@ -15,8 +15,8 @@ namespace
 namespace E01 = Warhammer::Migration::E01;
 constexpr int32 MaximumResponseBytes = 4 * 1024 * 1024;
 constexpr int32 MaximumEntities = 4096;
-const TCHAR* CoreBuild = TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:ae914a56833e43a3bbf086730b354c7a18673ccc15ca93e4b474347b95380f19");
-const TCHAR* Contract = TEXT("46.0.0");
+const TCHAR* CoreBuild = TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f");
+const TCHAR* Contract = TEXT("49.3.0");
 
 bool Exact(const FString& A, const FString& B) { return A.Equals(B, ESearchCase::CaseSensitive); }
 TSharedPtr<FJsonValue> Field(const TSharedPtr<FJsonObject>& O, const TCHAR* Name)
@@ -78,7 +78,7 @@ bool Parse(const FString& Text, TSharedPtr<FJsonObject>& Out, FString& Error)
 }
 bool Identity(const TSharedPtr<FJsonObject>& O)
 {
-    return IsString(O, TEXT("schema_version"), TEXT("session-metadata-v46-contract")) &&
+    return IsString(O, TEXT("schema_version"), TEXT("session-metadata-v47-contract")) &&
         IsString(O, TEXT("engine_build_id"), CoreBuild) && IsString(O, TEXT("server_contract_version"), Contract);
 }
 bool KnownPlayer(const FString& Player)
@@ -283,7 +283,7 @@ bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& Ou
         !String(O, TEXT("game_id"), Candidate.GameId) || !Revision(O, TEXT("session_revision"), Candidate.Revision) ||
         Candidate.Revision != 0 || !IsString(O, TEXT("session_state"), TEXT("created")) || !Scope(Object(O, TEXT("visibility")), true))
     {
-        OutError = TEXT("Created session identity, revision or administrator scope differs from the selected Core 46.0.0 build."); return false;
+        OutError = TEXT("Created session identity, revision or administrator scope differs from the selected Core 49.3.0 build."); return false;
     }
     OutMetadata = MoveTemp(Candidate); OutError.Reset(); return true;
 }
@@ -305,7 +305,7 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
         !Boolean(Visibility, TEXT("may_submit_decision"), bMaySubmitDecision) || !bMaySubmitDecision ||
         !Boolean(Visibility, TEXT("omniscient"), bOmniscient) || bOmniscient || !Null(O, TEXT("last_activity_at")))
     {
-        OutError = TEXT("Existing session identity, revision or expected authenticated player scope differs from the selected Core 46.0.0 build.");
+        OutError = TEXT("Existing session identity, revision or expected authenticated player scope differs from the selected Core 49.3.0 build.");
         return false;
     }
     FString Lifecycle;
@@ -494,7 +494,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
 {
     if (!KnownPlayer(ExpectedViewerPlayerId)) { OutError = TEXT("Unsupported expected player identity."); return false; }
     E01::FOutcome Parsed; E01::FReadError Error;
-    if (!E01::ReadOutcome(HttpStatus, Text, Parsed, Error, E01::EWireProfile::Contract46))
+    if (!E01::ReadOutcome(HttpStatus, Text, Parsed, Error, E01::EWireProfile::Contract49))
     { OutError = TEXT("Unusable command receipt: ") + Error.Code; return false; }
     FOutcome Candidate; Candidate.bError = !Parsed.bCommandOutcome; Candidate.bRequiresReconciliation = Candidate.bError;
     Candidate.Code = Parsed.Code; Candidate.Message = Parsed.Message;

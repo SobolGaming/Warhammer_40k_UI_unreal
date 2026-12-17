@@ -33,8 +33,13 @@ bool FLiveCoreRuntimeFixtureTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Pinned session-create bytes load through UFS without a tests directory"),
         LiveCoreRuntimeData::ReadCanonicalSessionCreate(Path, Payload, Error))) { return false; }
     TestTrue(TEXT("Successful load clears diagnostic"), Error.IsEmpty());
-    TestEqual(TEXT("Canonical payload schema"), Payload->GetStringField(TEXT("schema_version")), FString(TEXT("session-create-v5-private-rng")));
+    TestEqual(TEXT("Canonical payload schema"), Payload->GetStringField(TEXT("schema_version")), FString(TEXT("session-create-v6-numerical-identity")));
     TestTrue(TEXT("Canonical payload retains its Core config"), Payload->GetObjectField(TEXT("config")).IsValid());
+    const auto Identity = Payload->GetObjectField(TEXT("config"))->GetObjectField(TEXT("numerical_identity"));
+    if (!TestTrue(TEXT("Creation binds the numerical identity"), Identity.IsValid())) { return false; }
+    TestEqual(TEXT("Numerical identity version"), Identity->GetStringField(TEXT("version")), FString(TEXT("engine-numerical-identity-v1")));
+    TestEqual(TEXT("Original binary poses"), Identity->GetStringField(TEXT("coordinate_representation_id")), FString(TEXT("binary-float-pose-v1")));
+    TestEqual(TEXT("Whole-path budget policy"), Identity->GetStringField(TEXT("numerical_policy_id")), FString(TEXT("binary-inch-milli-inch-movement-budget-v1")));
     const FString Seed = Payload->GetObjectField(TEXT("config"))->GetStringField(TEXT("private_rng_seed"));
     bool bLowerHex = Seed.Len() == 64;
     for (TCHAR C : Seed) { bLowerHex &= (C >= '0' && C <= '9') || (C >= 'a' && C <= 'f'); }

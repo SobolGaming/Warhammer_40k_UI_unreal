@@ -137,3 +137,4 @@ docs/plans/evidence/2026-10-21-e04a-game-source-adoption.json -text whitespace=c
 Content/RuntimeData/Core/*/session-create.json -text
 tests/migration/fixtures/4f9bef0df2fb974d1285232a1009b8781926361d/** -text
 tests/migration/fixtures/fc52e9166ff6380b606269ce362f4f1cbc6a2835/** -text
+tests/migration/fixtures/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/** -text
