@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 185, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 186, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -22,10 +22,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 - [x] Freeze the source and run fresh independent CODE and requirements reviews. Test unsupported and stale offers, payload identity, numeric input, draft lifecycle, duplicate prevention and uncertain outcomes.
 - [x] Build Windows Editor and Game, cook, package and copy the whole archive. Run Unit, Camera, resources, Managed and Attach regressions plus offline launcher checks. Check a new deployment through real Core and verify both final player projections.
-- [ ] **P4D-V1 — Draft and privacy.** In the prepared game, open as A and select the offered strategic reserve unit for ordinary deployment. Try malformed input, review (7,57,0°), edit and cancel. Check that only the local marker changes, with five placed and nine unplaced. Review again and hand off. Check the curtain clears the board and editor, B cannot submit A's request, and returning to A requires a fresh draft.
-- [ ] **P4D-V2 — Reject, recover and place.** Review (20,10,0°) and confirm once. Expect HTTP 422, no new token and no edit or duplicate action while uncertain. Explicitly reconcile the retained command. Check the unchanged offer and restored values, then edit to (7,57,0°), review and confirm once. Check six placed, eight unplaced, inspect the new token and refresh. Close normally. Verify both player views, attached host health and owned shutdown.
+- [x] **P4D-V1 — Draft and privacy.** In the prepared game, open as A and select the offered strategic reserve unit for ordinary deployment. Try malformed input, review (7,57,0°), edit and cancel. Check that only the local marker changes, with five placed and nine unplaced. Review again and hand off. Check the curtain clears the board and editor, B cannot submit A's request, and returning to A requires a fresh draft.
+- [x] **P4D-V2 — Reject, recover and place.** Review (20,10,0°) and confirm once. Expect HTTP 422, no new token and no edit or duplicate action while uncertain. Explicitly reconcile the retained command. Check the unchanged offer and restored values, then edit to (7,57,0°), review and confirm once. Check six placed, eight unplaced, inspect the new token and refresh. Close normally. Verify both player views, attached host health and owned shutdown.
 
-Both graphical checks block this PR. The coordinator runs them on the frozen Windows build with Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` using the [full preparation, compilation, copy, session and launch commands](../development/p4-deployment-testing.md). After preparing the disposable session, run from the repository root in PowerShell 7.
+Both required graphical checks passed. To reproduce them, follow the steps above on the frozen Windows build with Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` using the [full preparation, compilation, copy, session and launch commands](../development/p4-deployment-testing.md). After preparing the disposable session, run from the repository root in PowerShell 7.
 
 ```powershell
 $taskExe = (Get-Content -LiteralPath './.local/p4dep-client-executable.txt' -Raw).Trim()
@@ -37,6 +37,13 @@ Limit each owned game window to ten minutes, one at a time. Record tester, UTC, 
 **[Automated verification and source reviews](evidence/2026-12-17-p4dep-native.json)** passed for `d2c656504ed01a91e7a2e56fe5730c21c5e3e816` on 2026-12-17 UTC. Criteria froze at `17aa56a`. Fresh CODE and requirements reviewers passed the repaired source. The coordinator built both Windows targets, cooked and packaged the game, and verified a 50-file copy by hash. All 139 offline cases, 41 Unit and Camera tests, four resource checks, three Managed and three Attach workflows, and the opt-in Unreal deployment test passed. The last test recovered from the actual HTTP 422 and committed the corrected pose. A read-only verifier checked both players. Run each managed host separately.
 
 The first review caught an incorrect acceptance message after Refresh. The repair also rejects a proposal omitting another visible member. An intermediate build at `9bf967f` failed on a UE JSON key type. A later Managed attempt stopped before client launch while another owned test host was active. The record preserves both failures and the successful reruns.
+
+**[P4D-V1 and P4D-V2 passed](evidence/2026-12-17-p4dep-visible.json)** on 2026-12-17 UTC. The Codex coordinator ran the standalone Windows x64 client at launch checkpoint `447d57f` using runtime source `d2c6565` and the same pinned Core. The executable SHA-256 was `0d11878da30f32063ca91a968c57f2e91e07ee355438e66556d9367c127342dd`. The 42 private captures are under `.local/development/p4dep-visible-captures/`.
+
+- **P4D-V1** covered malformed input, review, selection isolation, edit, cancel and handoff in both directions. The pink preview never counted as a placed model. The other player saw no editor and the returning player had a blank draft.
+- **P4D-V2** showed HTTP 422 `proposal_invalid` and the missing-detail notice. Explicit reconciliation restored the entered pose at A's unchanged revision 29. A single corrected confirmation advanced A to revision 33. The new token could be inspected and survived refresh. Both player projections confirmed six placed and eight undeployed, with the new model at (7,57,0) facing 0°. The game and launcher exited normally. The attached service stayed healthy until its separate owner stopped it.
+
+**P4-DEP1 is complete. No owner retest is required.** The earlier five-model deployment still needs test setup. The broader P4 placement and movement checklists remain open.
 
 ## P3c — Inspect placed models
 
@@ -440,7 +447,7 @@ The owner explicitly confirmed on 2026-10-24 that the Python UI baseline is `War
 
 ## What exists today
 
-The current Windows development preview has Editor and standalone Development Game routes. It creates/starts one canonical development session or reopens a known active ID as player-a on a retained Core service, displays that viewer's projection, offers nonparameterized finite choices, submits one offered setup choice and refreshes the authoritative result. It supports local handoff and a read-only public roster scoped to the current viewer. Its current world DTO and fixed panel are deliberately small. It has basic 3D board rendering, managed/attached Core startup and camera controls. P1b passed bounded non-visible and visible Windows package checks, including the actual manual launcher, viewer-safe status, camera/UI behavior, HTTP401 and normal ownership cleanup. See the [migration evidence index](README.md) for exact revisions and limits.
+The current Windows development preview has Editor and standalone Development Game routes. It creates/starts one canonical development session or reopens a known active ID as player-a on a retained Core service, displays that viewer's projection, offers nonparameterized finite choices, submits one offered setup choice and refreshes the authoritative result. It supports local handoff, a read-only public roster scoped to the current viewer, token inspection and one ordinary single-model deployment with review and explicit confirmation. Its current world DTO and fixed panel are deliberately small. It has basic 3D board rendering, managed/attached Core startup and camera controls. P1b passed bounded non-visible and visible Windows package checks, including the actual manual launcher, viewer-safe status, camera/UI behavior, HTTP401 and normal ownership cleanup. See the [migration evidence index](README.md) for exact revisions and limits.
 
 It does not yet provide general parameterized gameplay editors, complete roster/world/HUD synchronization, configurable live HUD/profile parity, other viewer modes or durable recovery. The Development folder is not clean-machine or release delivery. The older cooked Game parser/caller proof is narrower than the current package checks. Authored profile roundtrip source at `0719125` remains deferred, unreviewed and unexecuted; earlier parser/P0 passes do not establish live profile parity.
 
@@ -535,6 +542,8 @@ Verification:
 - [ ] Verify input ownership, click/drag thresholds, release outside the viewport and cancellation; prove local camera/hover/selection/grid changes cause no gameplay submissions using appropriate instrumentation.
 
 ### P4 — Play setup, placement and movement through Core
+
+[P4-DEP1](#p4-dep1--deploy-one-model) verifies the first single-model deployment only. Grouped deployment remains necessary for ordinary setup from a new game.
 
 Implementation:
 

@@ -2,6 +2,8 @@
 
 The [canonical checklist](../plans/unreal-migration-plan.md) owns status. The coordinator uses the Windows x64 Development Game and Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use only disposable sessions. Keep the whole Windows copy together. Start each block from PowerShell 7. Run one game window at a time, up to ten minutes each, after build, native and independent source checks.
 
+The coordinator completed [native verification](../plans/evidence/2026-12-17-p4dep-native.json) and [both visible checks](../plans/evidence/2026-12-17-p4dep-visible.json) on 2026-12-17 UTC. No owner retest is required. To repeat the screen checks here, skip compilation and go to [Disposable deployment game](#disposable-deployment-game). Finish any Managed tests before launching a second test host.
+
 ## Prepared workstation copy
 
 The verified package from `d2c656504ed01a91e7a2e56fe5730c21c5e3e816` contains 50 files (977,258,161 bytes). The nested executable SHA-256 is `0d11878da30f32063ca91a968c57f2e91e07ee355438e66556d9367c127342dd`. The following command runs the prepared copy without recompilation. Run terminal 1 and the **Visible run** session-preparation block below first. This absolute command can replace the Start-Client line there. Use a fresh disposable session on each attempt.
@@ -116,7 +118,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Viewer verification failed.' }
 ## P4D-V1 — Draft and privacy
 
 1. Paste the temporary ID in the session field and choose Open existing session as A. Expect five placed and nine unplaced models. Scroll the left panel to the offered choices and select **Submit now: Deploy army-alpha:strategic-reserve-unit**. This is an ordinary deployment choice despite the unit name.
-2. Enter `bad` for X, 57 for Y and 0 for facing. Review must show a format error without sending anything. Replace X with 7 and review. Expect a distinct preview, the original counts and an unchanged revision. Click the preview. It must not act like a placed token. Edit, then cancel. Check the preview disappears.
+2. Enter `bad` for X, 57 for Y and 0 for facing. Review must show a format error without sending anything. Replace X with 7 and review. Expect a distinct preview, the original counts and an unchanged revision. Click the preview. It must not act like a placed token. Select Edit pose. Check the marker disappears and the fields keep their values. Review again, then cancel. Check the marker and coordinates clear.
 3. Review the same pose again. Hand off, check the empty curtain and select Ready. Verify B has no editor for A’s request. Hand back to A. Check the old pose and marker are gone. Continue in the same session.
 
 ## P4D-V2 — Reject, recover and place

@@ -1,0 +1,88 @@
+{
+  "dateUtc": "2026-12-17",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "657a8d3273a74f3a663c44bdd443810594a54f6c",
+  "criteria": "17aa56a3c2b66a81d5c03b9f3452010ceae6b975",
+  "runtimeSource": "d2c656504ed01a91e7a2e56fe5730c21c5e3e816",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977258161,
+    "executableSha256": "0d11878da30f32063ca91a968c57f2e91e07ee355438e66556d9367c127342dd",
+    "inventory": {
+      "privatePath": ".local/development/p4dep-outside-copy.json",
+      "sha256": "976d78d4ccf8b685c65aee2ae9af38319001562848297e6a9c47f3368100a5b3"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4dep-package-result.json",
+      "sha256": "c4c9231c9220e05719d8383471c44469eadd49fe9105531017b223223eebb72b"
+    }
+  },
+  "tester": "Codex coordinator via Computer Use, Windows desktop input and screenshots",
+  "launchCheckpoint": "447d57fabef4371741c7c5ad631b463c1fd5bbb1",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4dep-visible-20261217T174657Z-53cf13a89108493d84c914a66aa9a6b9/result.json",
+    "sha256": "9d7f48f92ea920f21a68752773d4f8c911b5d4b8102b8fa7c05808b104fce84d"
+  },
+  "observation": {
+    "startedUtc": "2026-12-17T17:46:57.7533345Z",
+    "finishedUtc": "2026-12-17T17:49:51.9157376Z",
+    "gameLifetimeSeconds": 171.439251,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "attachedOwnedServerSurvived": true
+  },
+  "captures": {
+    "count": 42,
+    "index": {
+      "privatePath": ".local/development/p4dep-visible-captures/index.json",
+      "sha256": "664d45b3d2be3d480d424d7ec79eb3cd99c27f65a21bd1a1b8eb87555ae47199"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "P4D-V1": {
+    "status": "PASS",
+    "captures": "01–27",
+    "observed": [
+      "Opened the disposable game as A with five placed and nine unplaced. Selected the ordinary deployment of the single model. Viewer revision 29.",
+      "Malformed X produced a decimal-input error. Tab moved focus between fields. Reviewing (7,57,0 degrees) displayed a pink marker, without a new placement, selection or revision. Clicking it focused the board only. Edit removed it and kept input. Cancel cleared the reviewed pose.",
+      "Another review followed by handoff cleared the board, fields, session and editor. B saw five placed and nine unplaced with no submit control for the other actor. The return curtain also hid the board. A returned to empty X and Y, facing zero and no marker."
+    ]
+  },
+  "P4D-V2": {
+    "status": "PASS",
+    "captures": "28–42",
+    "observed": [
+      "Reviewed X 20, Y 10, facing zero. One confirmation displayed HTTP 422 proposal_invalid, missing engine detail and an unknown outcome. No new action was enabled. Model tokens were withheld until verified.",
+      "Explicit reconciliation restored fields 20,10,0 at player A revision 29 with the HTTP diagnostic, five placed and nine unplaced, zero accepted actions in the handback view and no forged receipt.",
+      "After editing to X 7, Y 57, facing zero, review showed a pink draft. One confirmation returned accepted and committed, one accepted action in that view, player A revision 33, six placed and eight unplaced. The blue token turned green on selection with owner A and ground position (7,57,0). Refresh cleared inspection and retained the token.",
+      "The client closed normally. Authenticated player GETs verified both views, exact poses and the five original scouts. The dedicated test host survived the client and its owner stopped it normally."
+    ]
+  },
+  "finalViews": {
+    "privatePath": ".local/development/p4dep-visible-recovery-check.json",
+    "sha256": "8c536cab632572a7857fd5d5ae3133abf7f5ee5264eeeda84ee511024b287024"
+  },
+  "separateOwnerStop": {
+    "privatePath": ".local/development/p4dep-visible-outer-stop.json",
+    "sha256": "42c215ab75ddb7355f5a183bc446ae00afe2f6acac32443fa46a2c4e9c14df64"
+  },
+  "limits": "One prepared development game, ground placement, facing zero. A helper performed the prior group deployment. Linux and broader P4 coverage remain open."
+}
