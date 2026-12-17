@@ -1,10 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 182, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 183, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P3c — Inspect placed models
+
+[PR #11](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/11) merged at head `988d6d46ad3e265f1c2eab8131a9c37fad1122d9` as `79731e324a0c576d0a6668f9520aa9e54cfbd36e` at 2026-12-17 04:57:51 UTC. Branch `codex/p3c-model-inspection` starts there. Keep Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0 and the existing packaged Windows x64 preview.
+
+**Stop at read-only inspection of one viewer-visible circular model token.** The player can see how many supplied models are unplaced, click a placed token, see it highlighted with its issued ID, owner and position in Core inches, and clear the selection. This PR excludes deployment or movement controls, physical roster joins, additional shapes, hover, cycling, multi-selection, new endpoints, interface redesign and Linux acceptance. The test helper may prepare a disposable position using the existing public development service.
+
+### Implementation
+
+- [ ] Validate model identity and placement from the authenticated projection. Count supplied non-placed states without inventing a location or inferring undisclosed rows.
+- [ ] Use the current viewport and camera to pick the nearest displayed circular token. Keep selection and highlight local. A subsequent empty click clears it. Panel input, camera gestures, dragging and cancelled clicks must never select or submit.
+- [ ] Clear selection on invalidation, refresh, handoff, viewer replacement and teardown. Show only current, source-backed inspection details. Preserve the public roster and finite-choice interfaces.
+
+### Verification
+
+The coordinator performs these Windows checks against the frozen P3c source and exact Core above. Both graphical criteria block this PR. Use the [preparation, build, copy, launch and test instructions](../development/p3c-manual-testing.md). Launch one standalone window at a time for at most ten minutes. Record the tester, UTC, commits, executable hash, actual observations, ownership and private evidence paths. Keep session IDs, credentials and seeds private.
+
+- [ ] Build Windows Editor and Development Game. Run focused native geometry, disclosure, invalidation, gesture and no-request checks, packaged resources and both real Core workflows. Obtain independent code and requirements reviews.
+- [ ] **P3C-V1 — Undeployed setup.** Run the Managed command. Create, inspect the unplaced summary, click an objective and empty ground, zoom and use the panel. Verify no selection or acceptance. Refresh, hand off through an empty curtain, check B’s current state and close. Confirm owned shutdown.
+- [ ] **P3C-V2 — Placed models.** Start the guide’s dedicated local server, prepare a disposable position and run Attach. Open the prepared ID. Inspect two different placed tokens, verifying the highlighted token, supplied details, coordinates and unchanged revision and accepted count. Check zoom, panel isolation, drag rejection, empty-click clearing and repicking after a camera change. Refresh and hand off with a selection, checking clearing and viewer privacy. Confirm no gameplay mutation, normal exit and separate server survival before its owner stops it.
 
 ## P3b — Adopt Core 49.3.0 for the existing preview
 
@@ -50,7 +70,7 @@ The [upstream migrations](https://github.com/SobolGaming/Warhammer_40k_AI/tree/c
 - **48** activated whole-path movement budgeting. P3/P4 retain original binary poses, waypoints and facings. [Core rounds the complete path once](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/DISTANCE_PRECISION.md) to 0.001 inch with half ticks rounded up. Do not snap points, round segments or apply this rule to contact, range or terrain.
 - **49 through 49.3** changed Primary scoring lifecycle and expanded the decision catalogue. Family rows rose from 90 to 96, interaction examples from 100 to 106 and parameterized payload kinds from 24 to 26. HTTP remains at 16 paths and 22 component schemas. Of 96 rows, 80 are finite, 15 parameterized and one non-submittable. Only four have live-scenario examples. All six additions have envelope examples only.
 
-These follow-ups stay unchecked and outside P3b. Each needs a separate bounded implementation and verification.
+These follow-ups are outside P3b. The P3c checklist above owns the first of them.
 
 - [ ] **P3c — Inspect battlefield entities.** Start with viewer-visible model picking, explicit unplaced state and clearing on viewer change. Verify camera and panel isolation, no network mutations and no inferred roster joins.
 - [ ] **P4a — Movement budgets and ingress.** Preserve the original witness and any `ingress_placement_kind` through intermediate stratagem decisions. Exercise a multi-segment boundary case against Core and show its returned budget separately from raw measurements.
