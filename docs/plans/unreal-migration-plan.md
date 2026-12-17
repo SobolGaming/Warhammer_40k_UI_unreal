@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 187, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 188, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,14 +14,14 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Bind all and only the issued models, in request order, to the current player, army, physical unit and proposal. Reject incomplete, duplicate, extra, stale or unsupported membership. Preserve individual radii, IDs, poses, context and viewer revision.
-- [ ] Provide per-model X/Y inches and facing input at ground level. Reject malformed or incomplete input before review. Preview the whole draft separately from authoritative tokens, counts, picking and camera bounds. Edit or cancel locally. Clear old controls and markers on invalidation or handoff.
-- [ ] Confirm the full group in one public command. No partial submission, local legality or guessed positions. Preserve exact-command reconciliation, restore all rows only on the verified unchanged offer and retain the single-model workflow.
+- [x] Bind all and only the issued models, in request order, to the current player, army, physical unit and proposal. Reject incomplete, duplicate, extra, stale or unsupported membership. Preserve individual radii, IDs, poses, context and viewer revision.
+- [x] Provide per-model X/Y inches and facing input at ground level. Reject malformed or incomplete input before review. Preview the whole draft separately from authoritative tokens, counts, picking and camera bounds. Edit or cancel locally. Clear old controls and markers on invalidation or handoff.
+- [x] Confirm the full group in one public command. No partial submission, local legality or guessed positions. Preserve exact-command reconciliation, restore all rows only on the verified unchanged offer and retain the single-model workflow.
 
 ### Verification
 
-- [ ] Fresh independent CODE and requirements audits of frozen runtime source. Test group membership and order, draft lifetime, invalid input, stale offers, duplicates and precise serialization.
-- [ ] Build Windows x64 Editor and Game, cook and verify the complete package copy. Run offline controls, native Unit and Camera, resources, Managed and Attach regressions and the real one-model and group tests. Verify an invalid group, explicit recovery and all five authoritative placements for both players.
+- [x] Fresh independent CODE and requirements audits of frozen runtime source. Test group membership and order, draft lifetime, invalid input, stale offers, duplicates and precise serialization.
+- [x] Build Windows x64 Editor and Game, cook and verify the complete package copy. Run offline controls, native Unit and Camera, resources, Managed and Attach regressions and the real one-model and group tests. Verify an invalid group, explicit recovery and all five authoritative placements for both players.
 - [ ] **P4G-V1 — Fresh game, privacy and input.** Create a game as A. Choose fixed Assassination and Bring It Down. Hand off to B and choose the same pair. Return to A and complete reserve declarations. Hand off to B and deploy the scout unit. Check five rows and no placed models. Try an incomplete draft, cancel it and check a partially filled draft clears through handoff and return. A must have no B editor.
 - [ ] **P4G-V2 — One group, one result.** In issued order enter (3,3), (3,4.8), (3,6.6), (4.8,3), (4.8,45), all facing 180°. Review five advisory markers, verify no model can be selected, edit and review again. Confirm once. Expect HTTP 422 and locked mutation controls. Explicitly reconcile, check all five original rows, change only the final Y to 4.8 and review. Confirm once. Inspect a placed scout, refresh and hand over to A. Expect five placed, nine unplaced and the next deployment choice. Close normally and verify owned Core cleanup.
 
@@ -33,6 +33,16 @@ $taskExe = (Get-Content -LiteralPath './.local/p4group-client-executable.txt' -R
 ```
 
 Use one owned game window at a time for at most ten minutes each. Record UTC, tester, source, executable hash, server identity, observations, cleanup and private evidence paths. Do not publish sessions or screenshots. No owner styling decision is needed.
+
+### Windows build and live Core
+
+The prepared copy on this workstation can be launched from any PowerShell 7 session without rebuilding or setting variables.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.3.0 -Port 19158 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4group\b27f835\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+[Source and native verification](evidence/2026-12-17-p4group-native.json) passed for `b27f8350dbbd4bafea69c8479d563d190f3c8a0e`. Two independent source reviewers checked the frozen implementation and requirements. Windows Editor and Game built and the cook and full package comparison passed. All 139 offline controls, 44 native Unit and Camera tests, four packaged resource checks and three packaged Core workflows in each of Managed and Attach passed. The single-model regression and the fresh-game group test both passed against real Core. After the invalid group returned HTTP 422, explicit reconciliation found the original offer with zero placed. Correcting only the last Y placed all five with the issued identities, radii, positions and facings in both player views.
 
 ## P4-DEP1 — Deploy one model
 
