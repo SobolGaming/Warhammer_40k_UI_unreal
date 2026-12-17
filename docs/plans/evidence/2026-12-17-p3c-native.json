@@ -1,0 +1,97 @@
+{
+  "dateUtc": "2026-12-17",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "79731e324a0c576d0a6668f9520aa9e54cfbd36e",
+  "criteria": "c4cb602f34331d2c588e599e5b5140a1f4f97529",
+  "runtimeSource": "855b2ba72c01ebd6066decc2bc4779065c5a740b",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 976740017,
+    "executableSha256": "ae863bb3d5988f54c9b5e6479db5d651ef53a07ce8c5ec940e326f33c14498a9",
+    "inventory": {
+      "privatePath": ".local/development/p3c-outside-copy.json",
+      "sha256": "44042290065ef1e1698d76d1c2e2e4e1aba210e9aea4b6f87795865a7f5ff297"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3c-package-result.json",
+      "sha256": "807a2e67cc9bebdef8355b36f2c48dc4f1623d150f25c2f2f5879a47c896f73e"
+    }
+  },
+  "reviews": {
+    "scope": "Separate fresh source reviewers on frozen Git objects, read-only, approval never, no memory/network or execution by instruction in a workspace-write host. No independent OS sandbox enforcement. Review excludes screen and PR acceptance.",
+    "initial": "CODE p3c_codereview and requirements p3c_reqreview both requested changes to 684a433. A retained rejection suppressed inspection even after a valid read.",
+    "repair": "Use typed projection availability and add failed-read and retained-rejection recovery checks. Preserve the rejection text.",
+    "final": "CODE p3c_code2 and requirements p3c_req2 passed 855b2ba. The instructions now explicitly restore board focus before wheel input."
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 28,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "native": {
+    "UnitAndCamera": {
+      "passed": 35,
+      "report": {
+        "privatePath": ".local/development/p3c-unit-20261217T050925Z/result.json",
+        "sha256": "aec0bfbe70d1209a6eca32d9332eecfb89086a54e0694d61b10bfa13bd190ec9"
+      }
+    },
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261217T050945Z-32fd6947e7ea4151851c16fdea1f1d2d/result.json",
+        "sha256": "ae69b56215c4035633a78d3e38c8dab7b43bc92efb6564cebe3d381799401a43"
+      },
+      "hostStop": null
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261217T050952Z-993ab551e1644172aad5518502f253ce/result.json",
+        "sha256": "c731a7c1b6d92cce263a503dec0c5bdee83ab61d9a39a6956f80d35c2d6443d3"
+      },
+      "hostStop": {
+        "owned": true,
+        "forcedTermination": false,
+        "status": "STOPPED"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261217T051051Z-be81ca7024884978a9f20540aa75d964/result.json",
+        "sha256": "46ee676ce5194d2d62e9aa0b492449fad3a56dc8d654d039f0ee8c0d84a7463e"
+      },
+      "hostStop": {
+        "status": "ATTACHED_NOT_STOPPED",
+        "owned": false
+      },
+      "health": "ATTACHED_HEALTHY",
+      "ownerStop": "STOPPED",
+      "receipt": {
+        "privatePath": ".local/development/p3c-attach-result.json",
+        "sha256": "f22fde66ecefb57a58d6e729b2a8f1fc922de3bde9dabab8711c3c5e22e2106b"
+      }
+    }
+  },
+  "startupFailures": {
+    "cause": "Two separate Windows host starts immediately following a Managed suite failed in Get-OwnedIdentity at Start-CoreDevelopmentServer.ps1 line 70. MainModule.FileName was unavailable before a client launched. Each has a private shutdown marker. A separate fresh-shell Attach run passed. The startup issue remains outside P3c.",
+    "initial": {
+      "privatePath": ".local/development/p3c-684a433/p3c-attach-result.json",
+      "sha256": "f4fd7776b56869eaf7d0fc232e5c7c87f795769db7f178dfba239ddfc56bfa5a"
+    },
+    "repaired": {
+      "privatePath": ".local/development/p3c-attach-startup-failed-855b2ba.json",
+      "sha256": "46bfedfa43b1ef36531b2a3ee5019f3af6917622462c953eed38dbf9d01348de"
+    }
+  },
+  "limits": "The native request observer covers setup with no placed targets. Graphical checks and read-only verification of the deployed session are recorded separately. No Linux or clean-machine proof."
+}

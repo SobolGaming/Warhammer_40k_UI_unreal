@@ -8,23 +8,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P3c — Inspect placed models
 
-[PR #11](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/11) merged at head `988d6d46ad3e265f1c2eab8131a9c37fad1122d9` as `79731e324a0c576d0a6668f9520aa9e54cfbd36e` at 2026-12-17 04:57:51 UTC. Branch `codex/p3c-model-inspection` starts there. Keep Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0 and the existing packaged Windows x64 preview.
+[PR #11](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/11) merged at head `988d6d46ad3e265f1c2eab8131a9c37fad1122d9` as `79731e324a0c576d0a6668f9520aa9e54cfbd36e` at 2026-12-17 04:57:51 UTC. Branch `codex/p3c-model-inspection` for [PR #12](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/12) starts there. Keep Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0 and the existing packaged Windows x64 preview.
 
 **Stop at read-only inspection of one viewer-visible circular model token.** The player can see how many supplied models are unplaced, click a placed token, see it highlighted with its issued ID, owner and position in Core inches, and clear the selection. This PR excludes deployment or movement controls, physical roster joins, additional shapes, hover, cycling, multi-selection, new endpoints, interface redesign and Linux acceptance. The test helper may prepare a disposable position using the existing public development service.
 
 ### Implementation
 
-- [ ] Validate model identity and placement from the authenticated projection. Count supplied non-placed states without inventing a location or inferring undisclosed rows.
-- [ ] Use the current viewport and camera to pick the nearest displayed circular token. Keep selection and highlight local. A subsequent empty click clears it. Panel input, camera gestures, dragging and cancelled clicks must never select or submit.
-- [ ] Clear selection on invalidation, refresh, handoff, viewer replacement and teardown. Show only current, source-backed inspection details. Preserve the public roster and finite-choice interfaces.
+- [x] Validate model identity and placement from the authenticated projection. Count supplied non-placed states without inventing a location or inferring undisclosed rows.
+- [x] Use the current viewport and camera to pick the nearest displayed circular token. Keep selection and highlight local. A subsequent empty click clears it. Panel input, camera gestures, dragging and cancelled clicks must never select or submit.
+- [x] Clear selection on invalidation, refresh, handoff, viewer replacement and teardown. Show only current, source-backed inspection details. Preserve the public roster and finite-choice interfaces.
 
 ### Verification
 
+#### Prepared workstation copy
+
+No build is needed here. The verified copy from `855b2ba72c01ebd6066decc2bc4779065c5a740b` has 50 files (976,740,017 bytes). Its executable SHA-256 is `ae863bb3d5988f54c9b5e6479db5d651ef53a07ce8c5ec940e326f33c14498a9`. Use the following Managed command from a fresh PowerShell 7 shell. The Attach recipe in the guide uses the same executable via the saved path.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion '49.3.0' -Port 19158 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3c\855b2ba\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 The coordinator performs these Windows checks against the frozen P3c source and exact Core above. Both graphical criteria block this PR. Use the [preparation, build, copy, launch and test instructions](../development/p3c-manual-testing.md). Launch one standalone window at a time for at most ten minutes. Record the tester, UTC, commits, executable hash, actual observations, ownership and private evidence paths. Keep session IDs, credentials and seeds private.
 
-- [ ] Build Windows Editor and Development Game. Run focused native geometry, disclosure, invalidation, gesture and no-request checks, packaged resources and both real Core workflows. Obtain independent code and requirements reviews.
+- [x] Build Windows Editor and Development Game. Run focused native geometry, disclosure, invalidation, gesture and no-request checks, packaged resources and both real Core workflows. Obtain independent code and requirements reviews.
 - [ ] **P3C-V1 — Undeployed setup.** Run the Managed command. Create, inspect the unplaced summary, click an objective and empty ground, zoom and use the panel. Verify no selection or acceptance. Refresh, hand off through an empty curtain, check B’s current state and close. Confirm owned shutdown.
 - [ ] **P3C-V2 — Placed models.** Start the guide’s dedicated local server, prepare a disposable position and run Attach. Open the prepared ID. Inspect two different placed tokens, verifying the highlighted token, supplied details, coordinates and unchanged revision and accepted count. Check zoom, panel isolation, drag rejection, empty-click clearing and repicking after a camera change. Refresh and hand off with a selection, checking clearing and viewer privacy. Confirm no gameplay mutation, normal exit and separate server survival before its owner stops it.
+
+**Native and independent checks passed.** [Results and first attempts](evidence/2026-12-17-p3c-native.json) cover 139 offline checks, 32 native unit tests, three camera tests, four packaged resources and three real Core workflows per mode. Both reviewers identified that the initial implementation hid tokens after a successful read with a retained rejection. Repaired source `855b2ba` uses typed projection availability. The recovery regression and fresh code and requirements reviews passed. Two separate server starts following Managed testing failed before launching an Attach client when Windows could not supply the process executable path. A fresh PowerShell Attach run passed and its host stopped normally. Keep the intermittent process identity issue separate from model inspection.
 
 ## P3b — Adopt Core 49.3.0 for the existing preview
 
