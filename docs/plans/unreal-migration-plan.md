@@ -1,10 +1,38 @@
 # Unreal client migration and development plan
 
-**Revision 183, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 184, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-DEP1 — Deploy one model
+
+[PR #12](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/12) merged from `954ba774f2c8c6b3c432cdc2eacf2170b4432005` as `657a8d3273a74f3a663c44bdd443810594a54f6c` on 2026-12-17 at 17:26:11 UTC. Branch `codex/p4-deployment` starts at that merge. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3269) and the Windows x64 Development Game.
+
+**Stop at ordinary ground deployment for one unattached, unsplit, circular model.** The existing P3c setup helper supplies the earlier grouped placement on a fresh test game. Grouped deployment, other shapes, split or attached units, board-click editing, terrain heights, movement including P4a, other decision families, new endpoints and Linux acceptance stay open. This does not enable end-to-end setup from an empty game.
+
+### Implementation
+
+- [ ] Recognize only the current player's visible `submit_deployment_placement` request. Cross-check the issued proposal, actor, rules unit, component, model and public army. Never parse identity prefixes or offer the parameterized placeholder as a finite option.
+- [ ] Edit X/Y inches and facing degrees at Z zero. Reject malformed numeric input. Review a distinct local marker without affecting picking, counts or camera bounds. Allow editing and cancellation. Only explicit confirmation sends one player command through the public v3 route using the reviewed identity, context, pose and viewer revision. Only a refreshed Core projection can place the model.
+- [ ] Clear stale controls and previews on invalidation, refresh and handoff. Report actual HTTP errors and missing diagnostics. A bare 422 has no receipt. For this pinned operation only, after explicit identical-command reconciliation returns `422 proposal_invalid`, require an authenticated read proving the same revision and identical pending proposal before restoring edits. Keep ambiguity locked and retain the command otherwise. Never auto-retry or claim a journal receipt from that error.
+
+### Verification
+
+- [ ] Freeze the source and run fresh independent CODE and requirements reviews. Test unsupported and stale offers, payload identity, numeric input, draft lifecycle, duplicate prevention and uncertain outcomes.
+- [ ] Build Windows Editor and Game, cook, package and copy the whole archive. Run Unit, Camera, resources, Managed and Attach regressions plus offline launcher checks. Check a new deployment through real Core and verify both final player projections.
+- [ ] **P4D-V1 — Draft and privacy.** In the prepared game, open as A and select the offered strategic reserve unit for ordinary deployment. Try malformed input, review (7,57,0°), edit and cancel. Check that only the local marker changes, with five placed and nine unplaced. Review again and hand off. Check the curtain clears the board and editor, B cannot submit A's request, and returning to A requires a fresh draft.
+- [ ] **P4D-V2 — Reject, recover and place.** Review (20,10,0°) and confirm once. Expect HTTP 422, no new token and no edit or duplicate action while uncertain. Explicitly reconcile the retained command. Check the unchanged offer and restored values, then edit to (7,57,0°), review and confirm once. Check six placed, eight unplaced, inspect the new token and refresh. Close normally. Verify both player views, attached host health and owned shutdown.
+
+Both graphical checks block this PR. The coordinator runs them on the frozen Windows build with Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` using the [full preparation, compilation, copy, session and launch commands](../development/p4-deployment-testing.md). After preparing the disposable session, run from the repository root in PowerShell 7.
+
+```powershell
+$taskExe = (Get-Content -LiteralPath './.local/p4dep-client-executable.txt' -Raw).Trim()
+& ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
+```
+
+Limit each owned game window to ten minutes, one at a time. Record tester, UTC, candidate, executable hash, host identity, results, private evidence locations and cleanup. No owner style decision is required.
 
 ## P3c — Inspect placed models
 
