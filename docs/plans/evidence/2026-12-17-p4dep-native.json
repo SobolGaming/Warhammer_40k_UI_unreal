@@ -1,0 +1,146 @@
+{
+  "dateUtc": "2026-12-17",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "657a8d3273a74f3a663c44bdd443810594a54f6c",
+  "criteria": "17aa56a3c2b66a81d5c03b9f3452010ceae6b975",
+  "runtimeSource": "d2c656504ed01a91e7a2e56fe5730c21c5e3e816",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977258161,
+    "executableSha256": "0d11878da30f32063ca91a968c57f2e91e07ee355438e66556d9367c127342dd",
+    "inventory": {
+      "privatePath": ".local/development/p4dep-outside-copy.json",
+      "sha256": "976d78d4ccf8b685c65aee2ae9af38319001562848297e6a9c47f3368100a5b3"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4dep-package-result.json",
+      "sha256": "c4c9231c9220e05719d8383471c44469eadd49fe9105531017b223223eebb72b"
+    }
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 28,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4dep-offline.json",
+    "sha256": "31262d34882548b222133e71a44f42427d39195f9849b050f486a0273bbfd1e9"
+  },
+  "native": {
+    "UnitAndCamera": {
+      "passed": 41,
+      "report": {
+        "privatePath": ".local/development/p4dep-unit-20261217T174337Z/result.json",
+        "sha256": "391eb74a34d16c7de53266444cd2af5f25256d5e4b503fb864fb2ed38fcc0fe2"
+      }
+    },
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261217T174357Z-1795243ed08c4aad9a7acdd6813d3851/result.json",
+        "sha256": "66f8e372c3cfeb212f1a7202b12ca1914ccd7c23d4cadbeb254dc48120b7fb73"
+      },
+      "hostStop": null
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261217T174443Z-1074f87551a84e648a162a3c6b208bfa/result.json",
+        "sha256": "ab0be92fbb3ad2d8d8e8a984c5e9f3af1d29758bb6b9d0792903023305d3fd78"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261217T174531Z-25532d92d87742e59ac6f639fb210520/result.json",
+        "sha256": "034a4c354f63dcb9cfc6c1d31d0e5a9c1e761a3251cdaa9e31ba452292dc4a63"
+      },
+      "hostStop": {
+        "owned": false,
+        "status": "ATTACHED_NOT_STOPPED"
+      },
+      "health": "ATTACHED_HEALTHY",
+      "ownerStop": "STOPPED",
+      "receipt": {
+        "privatePath": ".local/development/p4dep-attach-result.json",
+        "sha256": "929cf464dd08f69be87641f8dcbcaf5f2d3808f43890e50d92361d93ddd64925"
+      }
+    },
+    "RealSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4dep-real-20261217T174357Z/result.json",
+        "sha256": "f98aefbc94ace3479415ec28a96d7cc3b4506b074f4a287c44db8194f61447a9"
+      },
+      "finalViews": {
+        "privatePath": ".local/development/p4dep-real-recovery-check.json",
+        "sha256": "07b3970e636f3f41049098d7f3fad884aadc79fe20457ff31f35bb7dcc45eada"
+      },
+      "ownerStop": {
+        "privatePath": ".local/development/p4dep-real-outer-stop.json",
+        "sha256": "150d6d1691410f2690281e05323ae230b1e6c2eafab45af08faf90bfa2ec37f7"
+      },
+      "observations": "First HTTP 422 locked the command. Explicit replay and a matching offer restored editing. Corrected placement was committed. Both views confirmed six placed and eight undeployed, including player A at (7,57,0), facing zero, and five unchanged scouts."
+    }
+  },
+  "reviews": {
+    "scope": "Source only. Separate fresh Codex subagents, no inherited conversation. Read only, no memory, network, execution of test code or escalation by instruction. No independent OS read-only enforcement. Review against original criteria and directly used contracts. Runtime results separate.",
+    "initial": "At 0d18add CODE requested a neutral Refresh after an unbound error. Requirements passed with a button-label suggestion. Both addressed.",
+    "final": "Fresh CODE and requirements reviewers inspected d2c6565 including the corrected UE key comparison. Both passed.",
+    "reports": {
+      "p4_code1": {
+        "privatePath": ".local/development/p4dep-code1.md",
+        "sha256": "9c62a9cea7561c46591ebf7149c65174a8755c192f8d5e0f02f25101c0b8fcfd"
+      },
+      "p4_req1": {
+        "privatePath": ".local/development/p4dep-req1.md",
+        "sha256": "cc394ae5f01ab44d33d49aa3f5c5afb3f7ae55b881279193b24e3b979bc1b5b9"
+      },
+      "p4_code2": {
+        "privatePath": ".local/development/p4dep-code2.md",
+        "sha256": "47df4f15d0e00145b63181b0dbfbefd1067ae111e3b7c2b5a884be915db8f363"
+      },
+      "p4_req2": {
+        "privatePath": ".local/development/p4dep-req2.md",
+        "sha256": "76b270de0fbfbdb4401055c4e4513fee29897bd064eaa4de87bdf50c70850460"
+      }
+    }
+  },
+  "priorAttempts": [
+    {
+      "source": "0d18add",
+      "observation": "Build, 41 Unit and Camera, 4 resource, 3 Managed and 1 real deployment checks passed before source review fixes. Superseded. No rendered acceptance.",
+      "privateDirectory": ".local/development/p4dep-0d18add"
+    },
+    {
+      "source": "9bf967f",
+      "observation": "Compilation failed C2664 on the UE JSON member key type. Switched to a case-sensitive string view and rebuilt.",
+      "report": {
+        "privatePath": ".local/packages/20261217T174218Z-d623674c/package-result.json",
+        "sha256": "407dab2b9018a3cdb12ae1793661bdea8a349784630d699522b520fe89a62660"
+      }
+    },
+    {
+      "source": "d2c656504ed01a91e7a2e56fe5730c21c5e3e816",
+      "observation": "Managed CORE_START failed while the dedicated deployment host was active. No client process started. The launcher allows one managed host. Separate sequential Managed and Attach retries passed.",
+      "report": {
+        "privatePath": ".local/testpackage/20261217T174404Z-ae64653fd9d449ee9c4593be7bf173ce/result.json",
+        "sha256": "0a3d80c5906f299eb9e0ecfa6d1c62e3ee595796740b787ae418e68a4a638014"
+      }
+    }
+  ],
+  "limits": "Development host and Windows x64 only. RealSession uses a disposable prepared position. No clean-machine or Linux proof. Graphical verification recorded separately."
+}

@@ -2,6 +2,14 @@
 
 The [canonical checklist](../plans/unreal-migration-plan.md) owns status. The coordinator uses the Windows x64 Development Game and Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use only disposable sessions. Keep the whole Windows copy together. Start each block from PowerShell 7. Run one game window at a time, up to ten minutes each, after build, native and independent source checks.
 
+## Prepared workstation copy
+
+The verified package from `d2c656504ed01a91e7a2e56fe5730c21c5e3e816` contains 50 files (977,258,161 bytes). The nested executable SHA-256 is `0d11878da30f32063ca91a968c57f2e91e07ee355438e66556d9367c127342dd`. The following command runs the prepared copy without recompilation. Run terminal 1 and the **Visible run** session-preparation block below first. This absolute command can replace the Start-Client line there. Use a fresh disposable session on each attempt.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4dep\d2c6565\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
