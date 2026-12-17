@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 188, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 189, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -22,10 +22,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 - [x] Fresh independent CODE and requirements audits of frozen runtime source. Test group membership and order, draft lifetime, invalid input, stale offers, duplicates and precise serialization.
 - [x] Build Windows x64 Editor and Game, cook and verify the complete package copy. Run offline controls, native Unit and Camera, resources, Managed and Attach regressions and the real one-model and group tests. Verify an invalid group, explicit recovery and all five authoritative placements for both players.
-- [ ] **P4G-V1 — Fresh game, privacy and input.** Create a game as A. Choose fixed Assassination and Bring It Down. Hand off to B and choose the same pair. Return to A and complete reserve declarations. Hand off to B and deploy the scout unit. Check five rows and no placed models. Try an incomplete draft, cancel it and check a partially filled draft clears through handoff and return. A must have no B editor.
-- [ ] **P4G-V2 — One group, one result.** In issued order enter (3,3), (3,4.8), (3,6.6), (4.8,3), (4.8,45), all facing 180°. Review five advisory markers, verify no model can be selected, edit and review again. Confirm once. Expect HTTP 422 and locked mutation controls. Explicitly reconcile, check all five original rows, change only the final Y to 4.8 and review. Confirm once. Inspect a placed scout, refresh and hand over to A. Expect five placed, nine unplaced and the next deployment choice. Close normally and verify owned Core cleanup.
+- [x] **P4G-V1 — Fresh game, privacy and input.** Create a game as A. Choose fixed Assassination and Bring It Down. Hand off to B and choose the same pair. Return to A and complete reserve declarations. Hand off to B and deploy the scout unit. Check five rows and no placed models. Try an incomplete draft, cancel it and check a partially filled draft clears through handoff and return. A must have no B editor.
+- [x] **P4G-V2 — One group, one result.** In issued order enter (3,3), (3,4.8), (3,6.6), (4.8,3), (4.8,45), all facing 180°. Review five advisory markers, verify no model can be selected, edit and review again. Confirm once. Expect HTTP 422 and locked mutation controls. Explicitly reconcile, check all five original rows, change only the final Y to 4.8 and review. Confirm once. Inspect a placed scout, refresh and hand over to A. Expect five placed, nine unplaced and the next deployment choice. Close normally and verify owned Core cleanup.
 
-Both graphical checks block this PR. The Codex coordinator uses the frozen Windows x64 Development Game, the exact Core above and [complete preparation, build, copy, launch and input instructions](../development/p4-group-deployment-testing.md). After preparation, launch in PowerShell 7 from the repository root.
+Both required graphical checks passed. The following steps reproduce them. The Codex coordinator uses the frozen Windows x64 Development Game, the exact Core above and [complete preparation, build, copy, launch and input instructions](../development/p4-group-deployment-testing.md). After preparation, launch in PowerShell 7 from the repository root.
 
 ```powershell
 $taskExe = (Get-Content -LiteralPath './.local/p4group-client-executable.txt' -Raw).Trim()
@@ -43,6 +43,15 @@ The prepared copy on this workstation can be launched from any PowerShell 7 sess
 ```
 
 [Source and native verification](evidence/2026-12-17-p4group-native.json) passed for `b27f8350dbbd4bafea69c8479d563d190f3c8a0e`. Two independent source reviewers checked the frozen implementation and requirements. Windows Editor and Game built and the cook and full package comparison passed. All 139 offline controls, 44 native Unit and Camera tests, four packaged resource checks and three packaged Core workflows in each of Managed and Attach passed. The single-model regression and the fresh-game group test both passed against real Core. After the invalid group returned HTTP 422, explicit reconciliation found the original offer with zero placed. Correcting only the last Y placed all five with the issued identities, radii, positions and facings in both player views.
+
+### Screen results
+
+**P4G-V1 and P4G-V2 passed. No owner retest is required.** The Codex coordinator used Computer Use on Windows x64 at launch checkpoint `9ffce955076dae5c3e8e662829e800dce281d423` on 2026-12-17 UTC. The [screen record](evidence/2026-12-17-p4group-visible.json) identifies the runtime, launcher, Core build, executable hash, private report and 79 private captures. One packaged game ran for 289 seconds.
+
+- **P4G-V1** passed from a new game. The first row flagged its missing Y without a placement. Cancel cleared it. Handoff hid the partial draft. A could not access B’s editor, and B returned to fresh rows.
+- **P4G-V2** passed with all 15 inputs. Clicking a preview left zero models selected. Edit retained the values. HTTP 422 `proposal_invalid` locked new actions without supplying a detailed cause. Reconciliation restored all five rows at the same revision. Changing the fifth Y from 45 to 4.8 and confirming once placed the group. Both players saw five placed and nine unplaced, with the fifth scout at (4.8, 4.8, 0) facing 180°. A saw three next choices. The game, launcher and managed Core closed normally.
+
+The live client can now deploy the first ordinary unit from a fresh game. The rest of setup, wider placement, movement, visual design and Linux verification remain open.
 
 ## P4-DEP1 — Deploy one model
 
@@ -81,7 +90,7 @@ The first review caught an incorrect acceptance message after Refresh. The repai
 - **P4D-V1** covered malformed input, review, selection isolation, edit, cancel and handoff in both directions. The pink preview never counted as a placed model. The other player saw no editor and the returning player had a blank draft.
 - **P4D-V2** showed HTTP 422 `proposal_invalid` and the missing-detail notice. Explicit reconciliation restored the entered pose at A's unchanged revision 29. A single corrected confirmation advanced A to revision 33. The new token could be inspected and survived refresh. Both player projections confirmed six placed and eight undeployed, with the new model at (7,57,0) facing 0°. The game and launcher exited normally. The attached service stayed healthy until its separate owner stopped it.
 
-**P4-DEP1 is complete. No owner retest is required.** The earlier five-model deployment still needs test setup. The broader P4 placement and movement checklists remain open.
+**P4-DEP1 is complete. No owner retest is required.** That revision needed a prepared position for the opening five-model unit. P4-DEP2 now handles it from a fresh game. The broader P4 placement and movement checklists remain open.
 
 ## P3c — Inspect placed models
 
@@ -485,7 +494,7 @@ The owner explicitly confirmed on 2026-10-24 that the Python UI baseline is `War
 
 ## What exists today
 
-The current Windows development preview has Editor and standalone Development Game routes. It creates/starts one canonical development session or reopens a known active ID as player-a on a retained Core service, displays that viewer's projection, offers nonparameterized finite choices, submits one offered setup choice and refreshes the authoritative result. It supports local handoff, a read-only public roster scoped to the current viewer, token inspection and one ordinary single-model deployment with review and explicit confirmation. Its current world DTO and fixed panel are deliberately small. It has basic 3D board rendering, managed/attached Core startup and camera controls. P1b passed bounded non-visible and visible Windows package checks, including the actual manual launcher, viewer-safe status, camera/UI behavior, HTTP401 and normal ownership cleanup. See the [migration evidence index](README.md) for exact revisions and limits.
+The current Windows development preview has Editor and standalone Development Game routes. It creates/starts one canonical development session or reopens a known active ID as player-a on a retained Core service, displays that viewer's projection, offers nonparameterized finite choices, submits one offered setup choice and refreshes the authoritative result. It supports local handoff, a read-only public roster scoped to the current viewer, token inspection and ordinary ground deployment of one to five models per supported unit with review and explicit confirmation. Its current world DTO and fixed panel are deliberately small. It has basic 3D board rendering, managed/attached Core startup and camera controls. P1b passed bounded non-visible and visible Windows package checks, including the actual manual launcher, viewer-safe status, camera/UI behavior, HTTP401 and normal ownership cleanup. See the [migration evidence index](README.md) for exact revisions and limits.
 
 It does not yet provide general parameterized gameplay editors, complete roster/world/HUD synchronization, configurable live HUD/profile parity, other viewer modes or durable recovery. The Development folder is not clean-machine or release delivery. The older cooked Game parser/caller proof is narrower than the current package checks. Authored profile roundtrip source at `0719125` remains deferred, unreviewed and unexecuted; earlier parser/P0 passes do not establish live profile parity.
 
@@ -581,7 +590,7 @@ Verification:
 
 ### P4 — Play setup, placement and movement through Core
 
-[P4-DEP1](#p4-dep1--deploy-one-model) verifies the first single-model deployment only. Grouped deployment remains necessary for ordinary setup from a new game.
+[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. Neither closes the broader setup or movement criteria below.
 
 Implementation:
 

@@ -2,6 +2,8 @@
 
 The [canonical plan](../plans/unreal-migration-plan.md) owns scope and status. Use the Windows x64 Development Game with Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use one managed server at a time. The screen test starts from a fresh game in the client. No Python session helper is needed for the screen test.
 
+Both [required graphical checks](../plans/evidence/2026-12-17-p4group-visible.json) passed on Windows x64 on 2026-12-17 UTC. These steps are for reproduction. No owner retest is required.
+
 ## Prepared workstation copy
 
 No rebuild is needed on this workstation. Source `b27f8350dbbd4bafea69c8479d563d190f3c8a0e` produced 50 files (977,586,865 bytes). The complete Windows folder was copied and compared by relative path and SHA-256. The nested executable SHA-256 is `778173d0e2e353b72f23967349d74374b20dd417d9151c1a662800990e42ef49`. With the existing isolated 49.3.0 runtime, open PowerShell 7 and run this command directly.
