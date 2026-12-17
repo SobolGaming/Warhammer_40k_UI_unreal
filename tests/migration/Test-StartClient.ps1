@@ -122,7 +122,7 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
     Assert-True ($probe.Arguments -ceq '"-windowed" "-CoreUrl=http://127.0.0.1:8765/"') 'Packaged arguments include Editor-only values'
     Assert-True ($probe.StopCalls -eq 1 -and $probe.StoppedReceipt -ceq 'synthetic-owned-receipt') 'Packaged Managed Core was not stopped'
 
-    foreach ($version in @('44.5.0', '44.3.33')) {
+    foreach ($version in @('46.0.0', '44.5.0', '44.3.33')) {
         $probe = Invoke-LauncherCase @{ ClientExecutable = $packaged; CoreVersion = $version }
         Assert-True ($probe.CoreVersion -ceq $version -and $probe.StopCalls -eq 1) 'Retained preview profile was not propagated'
     }

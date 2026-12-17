@@ -2,6 +2,14 @@
 
 Use the [canonical plan](../plans/unreal-migration-plan.md) for status. The coordinator runs the functional checks on native Windows x64 with the standalone Development Game. Only future visual design choices need owner review. Use Core main `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` and a disposable local session. Keep the entire copied Windows folder together. Use one game window at a time for at most ten minutes per launch.
 
+## Prepared workstation command
+
+For the verified local copy from `caef2931a7bfebb47dd52fef8f932a8c4d8fd3fb`, run this command in a fresh PowerShell 7 shell. No build is needed on this workstation. The complete copy contains 50 files (976,482,993.0 bytes), and the executable SHA256 is `999158e1bcdb91b0999cb149b9c4fb854005a4d39d670cfebd11026291a6ef50`.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion '49.3.0' -Port 19158 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3b\caef293\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Prerequisites: native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14, UE 5.8.3 with the existing C++ toolchain. The reference Core Git repository must contain the selected commit; fetching is safe, checking out/resetting that sibling is not part of these instructions. Keep existing 46/44.5/44.3 environments and packages intact.
@@ -72,7 +80,16 @@ Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 & ./.local/core-49.3.0/Scripts/python.exe -I -B ./.local/core-source-49.3.0/scripts/run_phase18m_reference_server.py --host 127.0.0.1 --port 19159
 ```
 
-Terminal 2, fresh shell:
+Terminal 2 can run the three automated Attach workflows first. Use a fresh PowerShell 7 shell with ordinary development credentials. Confirm a PASS and an attached healthy server before proceeding. The host must match the verified installation above. Catalog health alone cannot identify a build, and creating a session can mutate a mismatched server before Unreal rejects its response.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$taskExe = (Get-Content -LiteralPath './.local/p3b-client-executable.txt' -Raw).Trim()
+& ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskExe -Mode Core -CoreMode Attach -CoreVersion '49.3.0' -Endpoint 'http://127.0.0.1:19159/'
+& ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion '49.3.0' -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
+```
+
+For the two graphical clients, run the next block in terminal 2. The second client opens after the first closes and the first health check completes.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
