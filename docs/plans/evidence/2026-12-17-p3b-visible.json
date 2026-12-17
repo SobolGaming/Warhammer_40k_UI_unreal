@@ -1,0 +1,120 @@
+{
+  "dateUtc": "2026-12-17",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "674e9e11b7a9448ba73070e6425615e98af5ba75",
+  "criteria": "60dbf57e01c0e2c76d74e0184d16b7193d2e217f",
+  "runtimeSource": "caef2931a7bfebb47dd52fef8f932a8c4d8fd3fb",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "launchCheckpoint": "ae95813573d1ed7e7dd012e45f2d74ce6f4cd0cc",
+  "executableSha256": "999158e1bcdb91b0999cb149b9c4fb854005a4d39d670cfebd11026291a6ef50",
+  "tester": "Codex coordinator via Computer Use (sky), ordinary packaged Windows Game and actual loopback development Core. UI results are screen observations separate from supervisor exit and health checks.",
+  "instructions": "docs/development/p3b-manual-testing.md",
+  "launches": [
+    {
+      "mode": "Managed",
+      "startedUtc": "2026-12-17T02:31:34.7188528Z",
+      "finishedUtc": "2026-12-17T02:34:33.1893150Z",
+      "gameLifetimeSeconds": 162.5325403,
+      "maximumVisibleSeconds": 600,
+      "launcherExit": 0,
+      "gameExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "coreCleanupConfirmed": true,
+      "forcedLauncherCleanup": false,
+      "forcedGameCleanup": false,
+      "supervisor": {
+        "privatePath": ".local/development/p3b-visible-20261217T023134Z-c06aaff87dee47e7826d7aa3221d5686/result.json",
+        "sha256": "1ddb4c2eff8e089b2171644c9e36f07ae05151c7a5f67941ff6c6de17f18fbd3"
+      },
+      "invalidPlayerB": false,
+      "captureRange": "01-19",
+      "managedStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    {
+      "mode": "Attach",
+      "startedUtc": "2026-12-17T02:35:05.9813050Z",
+      "finishedUtc": "2026-12-17T02:37:57.4216714Z",
+      "gameLifetimeSeconds": 168.461152,
+      "maximumVisibleSeconds": 600,
+      "launcherExit": 0,
+      "gameExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "coreCleanupConfirmed": true,
+      "forcedLauncherCleanup": false,
+      "forcedGameCleanup": false,
+      "supervisor": {
+        "privatePath": ".local/development/p3b-visible-20261217T023505Z-8112fa6a46d84f12a162417ec41487a6/result.json",
+        "sha256": "6fa3ed8b904013b82bf2cce81f54ead0c3b4f10638fed1f27af2f58935cc914a"
+      },
+      "invalidPlayerB": true,
+      "captureRange": "20-28",
+      "health": "ATTACHED_HEALTHY",
+      "stop": "ATTACHED_NOT_STOPPED"
+    },
+    {
+      "mode": "Attach",
+      "startedUtc": "2026-12-17T02:38:06.0190516Z",
+      "finishedUtc": "2026-12-17T02:38:54.4270806Z",
+      "gameLifetimeSeconds": 45.4199852,
+      "maximumVisibleSeconds": 600,
+      "launcherExit": 0,
+      "gameExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "coreCleanupConfirmed": true,
+      "forcedLauncherCleanup": false,
+      "forcedGameCleanup": false,
+      "supervisor": {
+        "privatePath": ".local/development/p3b-visible-20261217T023805Z-431419e05b414aad8672cf73f72b7b54/result.json",
+        "sha256": "3ff61c57405afbda9cc7e44d41874d707a62783773c82687b1159f4f4ef3a208"
+      },
+      "invalidPlayerB": false,
+      "captureRange": "29-35",
+      "health": "ATTACHED_HEALTHY",
+      "stop": "ATTACHED_NOT_STOPPED"
+    }
+  ],
+  "captures": {
+    "privatePath": ".local/development/p3b-visible-captures/index.json",
+    "sha256": "455df6410d8e07fd22e06334c78a6e7d883b7271eaed23c966991a2f0328b613",
+    "count": 35,
+    "dimensions": "Window captures, including title bar. Retained privately with raw logs and IDs."
+  },
+  "separateHostOwner": {
+    "status": "STOPPED",
+    "owned": true,
+    "forcedTermination": false,
+    "privatePath": ".local/development/p3b-visible-outer-stop.json",
+    "sha256": "bc1ec48e193f6a70623815c501e86d7ec341ee986f71f25e9f4dcb6504744d13"
+  },
+  "P3B-V1": {
+    "result": "PASS",
+    "observations": [
+      "Created as player A at revision 9 with zero local acceptances. Public roster showed three original selections for A and one for B, with disclosure and empty notices.",
+      "Resized from 2882x1668 to 1633x964. Focused and zoomed the board. Clicking the read-only roster, pressing F and scrolling the panel down and back preserved board framing. Maximize to 3840x2088 and Restore kept controls and board usable.",
+      "Submitted fixed assassination and bring_it_down as A. Revision 11 showed one acceptance and the result persisted on refresh. Outgoing session ID, board, roster, choice and actions disappeared on handoff.",
+      "Ready entered B at revision 9 with zero local acceptances and own choices. Tactical was accepted at revision 13 with one acceptance and survived refresh. Handing back through a clear screen restored A at revision 14 with the fixed choice and zero local acceptances. No further choice was submitted."
+    ]
+  },
+  "P3B-V2": {
+    "result": "PASS",
+    "observations": [
+      "On a separately owned server, created and chose fixed assassination and cleanse as A at revision 11 with one acceptance. Copied the disposable ID privately. Handoff cleared the display. Ready with invalid B credentials showed HTTP 401 authentication_required and a bearer requirement. No previous ID, board, roster, options or mission was displayed.",
+      "Reopened the same ID in a fresh ordinary client. A saw revision 11, the prior fixed choice, public roster, zero local acceptances and no hidden decision. No new submission was needed.",
+      "Handoff cleared the display. Ready as B showed HTTP 200, revision 9, zero local acceptances and available choices. Scrolling showed A attachment and cargo as Not disclosed and B as None listed. Both exits left the host healthy until its owner stopped it."
+    ]
+  },
+  "limits": "Windows only. No native Linux, clean-machine, held-button OS switch or teardown, durable restart, save conversion, arbitrary remote host, new decision editor or visual design approval."
+}

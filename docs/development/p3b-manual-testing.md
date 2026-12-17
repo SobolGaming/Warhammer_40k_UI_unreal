@@ -2,9 +2,11 @@
 
 Use the [canonical plan](../plans/unreal-migration-plan.md) for status. The coordinator runs the functional checks on native Windows x64 with the standalone Development Game. Only future visual design choices need owner review. Use Core main `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` and a disposable local session. Keep the entire copied Windows folder together. Use one game window at a time for at most ten minutes per launch.
 
+The coordinator completed both criteria on Windows x64. See the [native checks and reviews](../plans/evidence/2026-12-17-p3b-native.json) and [graphical results](../plans/evidence/2026-12-17-p3b-visible.json). These instructions are for reproduction. No owner retest is required.
+
 ## Prepared workstation command
 
-For the verified local copy from `caef2931a7bfebb47dd52fef8f932a8c4d8fd3fb`, run this command in a fresh PowerShell 7 shell. No build is needed on this workstation. The complete copy contains 50 files (976,482,993.0 bytes), and the executable SHA256 is `999158e1bcdb91b0999cb149b9c4fb854005a4d39d670cfebd11026291a6ef50`.
+For the verified local copy from `caef2931a7bfebb47dd52fef8f932a8c4d8fd3fb`, run this command in a fresh PowerShell 7 shell. No build is needed on this workstation. The complete copy contains 50 files (976,482,993 bytes), and the executable SHA256 is `999158e1bcdb91b0999cb149b9c4fb854005a4d39d670cfebd11026291a6ef50`.
 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion '49.3.0' -Port 19158 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3b\caef293\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
@@ -12,9 +14,9 @@ For the verified local copy from `caef2931a7bfebb47dd52fef8f932a8c4d8fd3fb`, run
 
 ## Prepare and compile
 
-Prerequisites: native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14, UE 5.8.3 with the existing C++ toolchain. The reference Core Git repository must contain the selected commit; fetching is safe, checking out/resetting that sibling is not part of these instructions. Keep existing 46/44.5/44.3 environments and packages intact.
+Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
 
-On a fresh checkout only, create the separate 49.3 source/runtime. This command refuses existing destinations; if one exists inspect its provenance and prior result instead of deleting or overwriting it:
+On a fresh checkout, create the separate 49.3 source and runtime. If the destination already exists, inspect its provenance and prior result. The command refuses existing destinations.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -22,7 +24,7 @@ $taskNativePython = 'C:\Users\Rabid\AppData\Roaming\uv\python\cpython-3.14.5-win
 & ./scripts/Prepare-CoreDevelopmentRuntime.ps1 -CoreVersion '49.3.0' -PythonExecutable $taskNativePython
 ```
 
-Build/cook without a visible window, copy the **entire** archived Windows folder to a fresh outside-checkout location and save its actual executable path. Do not copy just the executable or use a source-relative binaries path:
+Build/cook without a visible window, copy the **entire** archived Windows folder to a fresh outside-checkout location and save its actual executable path. The executable depends on the rest of the packaged files.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -41,7 +43,7 @@ Get-FileHash -LiteralPath $taskExe -Algorithm SHA256
 
 Keep failures and package logs. The two tests above are non-visible and do not satisfy P3B-V1/V2. Independent SOURCE results are also required before visible acceptance.
 
-Run the required non-visible Unit gate against the just-built Editor module. This block defines its own report path and checks the structured result; preserve any failure. The coordinator uses a bounded owned-process runner for the same command. If this reproduction command does not exit within three minutes, stop this owned command and retain its logs rather than reporting a pass.
+Run the required non-visible Unit gate against the just-built Editor module. This block defines its own report path and checks the structured result. Preserve any failure. The coordinator uses a bounded owned-process runner for the same command. If this reproduction command does not exit within three minutes, stop this owned command and retain its logs rather than reporting a pass.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -57,7 +59,7 @@ $taskUnitResult | Select-Object succeeded, failed, notRun
 
 ## P3B-V1 — Managed creation, choice and handoff
 
-From a fresh shell after preparation/build/copy:
+After preparing Core and copying the package, open a fresh PowerShell 7 shell.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -65,15 +67,15 @@ $taskExe = (Get-Content -LiteralPath './.local/p3b-client-executable.txt' -Raw).
 & ./scripts/Start-Client.ps1 -CoreMode Managed -CoreVersion '49.3.0' -Port 19158 -ClientExecutable $taskExe
 ```
 
-1. Connect/create; inspect supplied public army/player/faction/detachment/unit selections, Warlord and Enhancement bearers, and attachment/cargo disclosure. IDs are source identities, not invented names or current formation. Distinguish unavailable, empty and undisclosed notices where actually emitted; native tests cover states the live example does not emit.
-2. Zoom the board, then click the read-only roster text to give the panel focus. Scroll through the roster and back to the action controls; panel wheel/F must not move the board. Check wrapping/readability and normal Maximize/Restore if supported.
-3. Make one offered setup choice and Refresh. Inspect current source-backed roster/result; no roster editing or new action exists.
-4. Hand off; outgoing roster/board/options/ID must be absent before Ready. Enter player-b and inspect current permitted disclosure; make their offered choice, Refresh and hand back through the empty screen.
+1. Connect and create a session. Inspect the supplied army, player, faction, detachment and unit selection IDs, Warlord and Enhancement bearers, and attachment and cargo disclosures. The roster shows original selections. Distinguish unavailable, empty and undisclosed notices when present. Native tests cover states the live example omits.
+2. Zoom the board, then click the read-only roster text to give the panel focus. Scroll through the roster and back to the action controls. Press F with the panel focused. The board must stay still during both actions. Check wrapping/readability and normal Maximize/Restore if supported.
+3. Make one offered setup choice and Refresh. Verify the result and current read-only roster.
+4. Hand off. Before Ready, verify the previous roster, board, options and session ID have disappeared. Enter player-b and inspect the permitted disclosures. Make an offered choice, Refresh and hand back through the empty screen.
 5. Close normally within ten minutes. Managed must stop only its owned host. Record actual observations separately from native request-count assertions.
 
 ## P3B-V2 — Attach, failed handoff and reopen
 
-Terminal 1: keep the existing selected development server alive through both clients, then stop it normally with Ctrl+C after terminal 2's final health check.
+In terminal 1, keep the selected development server alive through both clients. Stop it normally with Ctrl+C after the final health check in terminal 2.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -106,7 +108,7 @@ try {
 & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion '49.3.0' -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
 ```
 
-1. First client: create/choose as player-a, inspect roster and copy the session ID privately. Hand off/Ready must show actual HTTP 401 and no outgoing roster/board/private details. Close normally; the host survives.
-2. Ordinary client: paste that ID and Open. Confirm same current player-a public roster/local count 0; retain the known choice without submitting another command. Hand off/Ready successfully to player-b and inspect their permitted roster. Close normally, then confirm both authenticated health checks passed and stop terminal 1's host.
+1. In the first client, create and choose as player-a, inspect the roster and copy the session ID privately. Hand off and select Ready. Verify HTTP 401 appears and the outgoing roster, board and private details remain hidden. Close normally and check that the host survives.
+2. In the ordinary client, paste that ID and select Open. Verify the same player-a public roster, local count zero and previous choice without submitting another command. Hand off and select Ready for player-b. Inspect their permitted roster. Close normally, confirm both authenticated health checks passed and stop the host in terminal 1.
 
-Keep each launch under ten minutes. For both criteria record tester/UTC, exact source/package executable SHA256/Core SHA/build/resources, actions/results and private screenshot/log locations. Never publish real session IDs, credentials or generated seeds. Keep failed/blocked/not-run boxes unchecked. Native Linux, clean-machine and actual held-button/OS-switch/teardown remain deferred; these tests do not establish full gameplay or visual-style acceptance of a future first-class interface.
+Keep each launch under ten minutes. For both criteria record tester/UTC, exact source/package executable SHA256/Core SHA/build/resources, actions/results and private screenshot/log locations. Never publish real session IDs, credentials or generated seeds. Keep failed/blocked/not-run boxes unchecked. Native Linux, clean-machine and actual held-button/OS-switch/teardown remain deferred. These tests do not establish full gameplay or visual-style acceptance of a future first-class interface.

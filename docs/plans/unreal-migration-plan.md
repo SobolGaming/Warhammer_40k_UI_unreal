@@ -20,7 +20,7 @@ This increment moves the existing Windows preview from 46.0.0 to upstream main `
 
 ### Verification
 
-For the verified local copy from `caef2931a7bfebb47dd52fef8f932a8c4d8fd3fb`, run this command in a fresh PowerShell 7 shell. No build is needed on this workstation. The complete copy contains 50 files (976,482,993.0 bytes), and the executable SHA256 is `999158e1bcdb91b0999cb149b9c4fb854005a4d39d670cfebd11026291a6ef50`.
+For the verified local copy from `caef2931a7bfebb47dd52fef8f932a8c4d8fd3fb`, run this command in a fresh PowerShell 7 shell. No build is needed on this workstation. The complete copy contains 50 files (976,482,993 bytes), and the executable SHA256 is `999158e1bcdb91b0999cb149b9c4fb854005a4d39d670cfebd11026291a6ef50`.
 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion '49.3.0' -Port 19158 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3b\caef293\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
@@ -30,10 +30,17 @@ Required for this PR on Windows x64. The coordinator performs the following chec
 
 - [x] Verify profile isolation and launcher regressions, Windows Editor and packaged Game build, unit and resource suites, and real Managed and Attach workflows. Cover stale builds, wrong schema families, private RNG replacement and numerical policy. Record errors and cleanup.
 - [x] Obtain separate independent code and requirements reviews for the frozen candidate and verify the docs and PR instructions.
-- [ ] **P3B-V1 — Managed creation and handoff.** After the preceding source and native checks, run the guide’s Managed command with one packaged window for up to ten minutes. Create as A, inspect the roster, zoom and focus the panel, then scroll and press F. Check that the board stays still. Submit a setup choice and refresh. Hand off through an empty privacy screen, confirm B’s permitted roster and choices, choose and refresh, then hand back. Close normally and verify owned Core shutdown.
-- [ ] **P3B-V2 — Attach and recover.** Use the guide’s two terminals and a separately owned host. Create, choose and privately copy the ID. Hand off with invalid B credentials and verify the actual HTTP 401 and absence of A’s data. Close and confirm host health. In a fresh ordinary client paste and open that ID, verify A’s result and local count zero, then hand off to B. Close and check health before the host owner stops it. Allow ten minutes per window, one at a time.
+- [x] **P3B-V1 — Managed creation and handoff.** After the preceding source and native checks, run the guide’s Managed command with one packaged window for up to ten minutes. Create as A, inspect the roster, zoom and focus the panel, then scroll and press F. Check that the board stays still. Submit a setup choice and refresh. Hand off through an empty privacy screen, confirm B’s permitted roster and choices, choose and refresh, then hand back. Close normally and verify owned Core shutdown.
+- [x] **P3B-V2 — Attach and recover.** Use the guide’s two terminals and a separately owned host. Create, choose and privately copy the ID. Hand off with invalid B credentials and verify the actual HTTP 401 and absence of A’s data. Close and confirm host health. In a fresh ordinary client paste and open that ID, verify A’s result and local count zero, then hand off to B. Close and check health before the host owner stops it. Allow ten minutes per window, one at a time.
 
 **Native and source checks passed.** [Results and review limits](evidence/2026-12-17-p3b-native.json) bind runtime source `caef2931a7bfebb47dd52fef8f932a8c4d8fd3fb` to the installed 49.3.0 build. The 129.884-second Editor and Game package build, 28 unit tests, four packaged resource checks and three real workflows in each mode passed. Managed stopped normally. Attach remained healthy until the separate owner stopped it. The six PowerShell suites passed 114 checks and Python passed 25 after correcting two Windows test path comparisons. Independent code and requirements reviewers passed the bounded source. The Windows launcher test now exercises explicit 46.0.0 forwarding, and the guide includes the separate Attach test command. Always point Attach at a verified host. Catalog health alone cannot establish server identity before a create request.
+
+**Both graphical checks passed on Windows x64.** The coordinator ran the standalone Game three times at checkpoint `ae95813573d1ed7e7dd012e45f2d74ce6f4cd0cc` on 2026-12-17 UTC. [Visible results and private evidence locations](evidence/2026-12-17-p3b-visible.json) cover 35 captures and all three supervisor reports.
+
+- **P3B-V1** preserved board framing through panel input, displayed both players’ permitted roster data and restored A’s fixed choice after B chose Tactical. Each handoff cleared the outgoing view. Resize, Maximize and Restore kept the board and controls usable. Closing the client stopped its owned server.
+- **P3B-V2** showed HTTP 401 `authentication_required` on the privacy screen. A fresh client reopened the same session with A’s choice intact and zero local acceptances. B then connected successfully with the correct disclosure. The server stayed healthy after both exits and its owner stopped it normally.
+
+P3b verification is complete. No owner retest or style decision is required. Native Linux, clean-machine execution and physical held-button switching and teardown remain unverified.
 
 ### Contract changes and follow-up work
 
