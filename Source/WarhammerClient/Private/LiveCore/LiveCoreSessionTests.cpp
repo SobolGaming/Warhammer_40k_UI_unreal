@@ -1,4 +1,5 @@
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/LiveCoreInspection.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -483,9 +484,20 @@ bool FLiveCoreProjectionVersionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Derived known-rejection control applied"), LiveCoreProtocol::ApplyKnownCommandOutcome(Rejected, 422, true, RejectedState));
     const FString RecordedError = RejectedState.RecordedCommandError;
     TestFalse(TEXT("Recorded rejection detail exists"), RecordedError.IsEmpty());
+    RejectedState.bHasSession = true;
+    RejectedState.SessionId = Session;
+    LiveCoreProtocol::InvalidateProjectionPresentation(RejectedState);
     RejectedState.Error = TEXT("A subsequent projection GET failed.");
+    TestFalse(TEXT("A failed projection read cannot expose the old inventory"), Warhammer::LiveCore::CanInspect(RejectedState));
     TestTrue(TEXT("Fresh valid read recovers after the GET failure"), LiveCoreProtocol::ReadProjection(After, Session, RejectedState, Error));
     TestEqual(TEXT("Recovery preserves known recorded rejection details"), RejectedState.Error, RecordedError);
+    if (!TestTrue(TEXT("Refreshed inventory is available despite the retained command diagnostic"),
+        Warhammer::LiveCore::CanInspect(RejectedState) && !RejectedState.Models.IsEmpty())) { return false; }
+    const FVector Above = Warhammer::LiveCore::DisplayPoint(RejectedState.Models[0].PositionInches,
+        RejectedState.BoardBoundsInches.GetCenter()) + FVector(0, 0, 100);
+    const int32 Hit = Warhammer::LiveCore::PickModel(RejectedState, Above, FVector(0, 0, -1));
+    TestTrue(TEXT("Current tokens can be inspected again"), RejectedState.Models.IsValidIndex(Hit));
+    TestTrue(TEXT("Recovery restores the unplaced count"), Warhammer::LiveCore::ModelSummary(RejectedState, Hit).Contains(TEXT("4 unplaced")));
     return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnedDiagnosticsTest, "Warhammer.LiveCore.Unit.ReturnedRejectionDiagnostics", Flags)

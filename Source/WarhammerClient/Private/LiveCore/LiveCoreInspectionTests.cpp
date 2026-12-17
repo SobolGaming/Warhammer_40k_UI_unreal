@@ -110,6 +110,7 @@ bool FLiveCoreInspectionDisclosureTest::RunTest(const FString& Parameters)
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
     CheckSuppressed(State);
     State = Current;
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
     State.Error = TEXT("Projection request failed.");
     CheckSuppressed(State);
     State = Current;

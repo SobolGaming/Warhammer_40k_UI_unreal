@@ -6,8 +6,10 @@ namespace Warhammer::LiveCore
 {
 bool CanInspect(const FLiveCoreState& State)
 {
+    // Fresh projections can retain a recorded command rejection in Error.
+    // Read invalidation has a typed signal independent of that diagnostic.
     return State.bHasSession && !State.SessionId.IsEmpty() && !State.ViewerPlayerId.IsEmpty()
-        && !State.bBusy && !State.bUnknown && !State.bHandoffPending && State.Error.IsEmpty()
+        && !State.bBusy && !State.bUnknown && !State.bHandoffPending
         && State.ProjectionVersion > 0 && State.ProjectionRevision >= 0
         && State.ProjectionRevision == State.SessionRevision && State.BoardBoundsInches.bIsValid
         && State.DecisionPresentation != ELiveCoreDecisionPresentation::Unavailable;
