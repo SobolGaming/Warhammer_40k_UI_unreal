@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contractVersion": "49.3.0",
+  "sourcePath": "contracts/examples/sessions/session-create.json",
+  "bytes": 225070,
+  "sha256": "e42a429ece3ad10ad4710cc351ade3308de10eb02992264a72960e7157fe87b3",
+  "sha1": "73385bba0a5f3d6a201c59aab03f741ac7c7d22b",
+  "purpose": "Exact published development example. Its public example seed MUST be replaced with independent secure random bytes in memory before every create request. Never use this example seed for a real session."
+}

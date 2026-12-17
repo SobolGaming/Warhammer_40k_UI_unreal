@@ -35,7 +35,7 @@ void CheckRosterSummaryCleared(FAutomationTestBase& Test, const FLiveCoreState& 
 FString CheckPublicRosterSummary(FAutomationTestBase& Test, const FLiveCoreState& State)
 {
     const FString Summary = LiveCorePresentation::BuildPublicRosterSummary(State);
-    Test.TestTrue(TEXT("Actual Core46 projection supplies a public roster inventory"), State.bHasPublicArmyRosters && !State.PublicArmyRosters.IsEmpty());
+    Test.TestTrue(TEXT("Actual Core 49.3 projection supplies a public roster inventory"), State.bHasPublicArmyRosters && !State.PublicArmyRosters.IsEmpty());
     bool bHasCurrentViewerArmy = false;
     for (const auto& Roster : State.PublicArmyRosters)
     {

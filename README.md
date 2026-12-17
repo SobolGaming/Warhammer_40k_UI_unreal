@@ -1,30 +1,32 @@
 # Warhammer 40k Unreal client
 
-A C++ first 3D client for the separate authoritative Python Core. This personal/internal development preview supports the Editor route and a Windows Development Game folder. P1b completed bounded Windows build, source-review, non-visible and visible packaged checks for clearer decision status, immediate-submission labels and keyboard-focus help. It remains a setup-choice preview, not a complete game.
+This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
-P2a added known-ID player-a reopening on its then-selected 44.5 Core. Its [native checks](docs/plans/evidence/2026-10-24-p2a-native.json), [independent source reviews](docs/plans/evidence/2026-10-24-p2a-source-reviews.json) and [visible workflow checks](docs/plans/evidence/2026-10-24-p2a-visible.md) passed at source `20600a5b37ab2cf443d884fe8e2f86b71388d534`. P2a merged as [PR #7](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/7). P1c's [runtime-adoption results](docs/plans/evidence/2026-10-24-p1c-core-adoption.md) and earlier44.3 visible results retain their original scopes.
+**P3b targets Core 49.3.0** at [`c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md). It updates the existing preview for the new creation, metadata and command contracts. The [P3b guide](docs/development/p3b-manual-testing.md) covers setup, packaging and verification. See the [canonical migration plan](docs/plans/unreal-migration-plan.md) for the current results and prepared workstation copy.
 
-Read [architecture.md](architecture.md) for the source-tree map, component boundaries and runtime/session flows. The [canonical migration plan](docs/plans/unreal-migration-plan.md) owns all milestone scope and acceptance.
+Read [architecture.md](architecture.md) for the source tree, component boundaries and session flow. Native Linux testing, complete battles, battlefield picking and additional decision editors remain future work.
 
-Current work: **P3a read-only public roster summary**, on `codex/p3a-public-roster`, from merged PR #9. It presents only the existing authenticated Core46 roster subset with explicit unavailable/empty/undisclosed states. It adds no editing, battlefield selection, rules, HTTP route or Core upgrade. **P3a / [PR #10](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/10) completed its bounded implementation, native/SOURCE and graphical checks and is ready for review, unmerged**, with separate results in the [canonical plan](docs/plans/unreal-migration-plan.md); [complete P3a test instructions](docs/development/p3a-manual-testing.md) include fresh-shell build/copy/launch commands. The coordinator performs functional and screen checks; owner input is reserved for future first-class interface style choices.
+[PR #10](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/10) merged as `674e9e1`. It added the read-only roster summary of original selections, with separate notices for unavailable, empty and undisclosed information. Its [P3a package and test instructions](docs/development/p3a-manual-testing.md) require the explicit `-CoreVersion 46.0.0` profile. Keep older packages, installations and sessions paired with their original Core.
 
 ## Get started playing
 
-The current preview can connect/create a real Core session, reopen a known active session on a retained service, display the current viewer's board, submit an offered secondary-mission choice and refresh its authoritative result. P2b adds explicit local handoff between the two existing development players. Full deployment, movement, turns and complete gameplay are still being developed. Arcade parity is the initial useful milestone. The ultimate goal is all capabilities supported by the latest explicitly selected Core, including public/editor/data/service features beyond Arcade and faithful presentation of automatic rules.
-
-P2b / [PR #8](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/8) merged as `6e76f4a44ab84eca8ae343db27631f3ccbc55d6c` after the owner reported the manual tests passed. **P2c / [PR #9](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/9) completed its bounded verification and merged as `11280a1130bca250a0d8938066e4e12df94b1cea`:** it adopts Core main `fc52e9166ff6380b606269ce362f4f1cbc6a2835` / **46.0.0** for the existing create, finite-choice, reopen and two-player handoff workflow. It adds no roster/editor/gameplay feature. Implementation, builds, source reviews and [visible workflow results](docs/plans/evidence/2026-11-16-p2c-visible.json) have separate records in the [canonical plan](docs/plans/unreal-migration-plan.md). The [Core 46 source delta](docs/plans/research/2026-11-16-core-46-reference.md) explains the new private randomness, viewer identity/revision and diagnostics contracts. Old 44.5/44.3.33 runtimes and matching executables remain separate; launch-profile selection does not make binaries or sessions interchangeable.
-
-Run every command below from the `Warhammer_40k_UI_unreal` repository root. Complete [first-time setup and build](#first-time-setup-and-build) once before using the routine launch commands.
+Run the commands below from the `Warhammer_40k_UI_unreal` repository root. For a standalone executable, use the [P3b package instructions](docs/development/p3b-manual-testing.md). For the Editor route, complete [first-time setup and build](#first-time-setup-and-build).
 
 ### Windows: routine launch
 
-Use the [complete P3a manual-testing guide](docs/development/p3a-manual-testing.md) for the verified current Core46 package's absolute launch command, preparation, compilation, whole-folder copy, explicit Unit checks and graphical criteria. The prepared package is sourceae423d0; native/SOURCE and required graphical checks passed within their separately recorded scopes. Its public roster is a read-only summary of original selections, not an editor or current battlefield formation. The launcher opens an existing built executable and does not compile or install anything. Retained P2b executables require their explicit44.5 profile below.
-
-For Editor development, first complete [first-time setup and build](#first-time-setup-and-build), prepare the separate Core 46 runtime, then run this whole block in PowerShell 7:
+The launcher opens a built client. For a standalone launch, the [P3b guide](docs/development/p3b-manual-testing.md) explains how to prepare Core, build and copy the whole Windows folder, run checks and save the executable path for later shells. After preparation, run this block in PowerShell 7.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
-& ./scripts/Start-Client.ps1 -CoreVersion 46.0.0 -CoreMode Managed
+$taskExe = (Get-Content -LiteralPath './.local/p3b-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+& ./scripts/Start-Client.ps1 -CoreVersion 49.3.0 -CoreMode Managed -Port 19158 -ClientExecutable $taskExe
+```
+
+For Editor development, first complete [first-time setup and build](#first-time-setup-and-build), prepare the separate Core 49.3.0 runtime, then run this whole block in PowerShell 7:
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+& ./scripts/Start-Client.ps1 -CoreVersion 49.3.0 -CoreMode Managed
 ```
 
 Managed starts the prepared development Core hidden, waits for authenticated readiness and then opens the client. Close the client normally to stop only that owned host. For a packaged executable or a retained Attach host, use the current guide's complete commands, which define the actual executable path and both terminals. `WarhammerClient/Binaries/...` is inside the packaged Windows folder; it is not a source-tree executable, and a fresh shell has no `$taskExe` value until assigned.
@@ -35,9 +37,9 @@ The preserved P2b 44.5 package is already prepared on this workstation. To repea
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreVersion 44.5.0 -CoreMode Managed -Port 19128 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
 
-The [retained P2b manual guide](docs/development/manual-testing.md) supplies its exact historical actions and Attach route. Those results and revision numbers are specific to44.5, not Core 46 acceptance.
+The [retained P2b manual guide](docs/development/manual-testing.md) supplies its exact historical actions and Attach route. Those results and revision numbers are specific to 44.5.
 
-The Editor route defaults to `C:\Program Files\Epic Games\UE_5.8`. For another installed matching native engine, pass `-EngineRoot 'D:\Unreal\UE_5.8'`; PowerShell does not automatically read `UE_ROOT`. `-CoreVersion` defaults to46.0.0 and retains44.5.0/44.3.33. Its default source is `.local/core-source-46.0.0`; the separate prepared runtime is `.local/core-46.0.0`. `-CoreRoot` may select a clean source at that exact pin. The current package guide writes `.local/p2c-client-executable.txt` after build/copy. `-Port` defaults to8765 and `-ReadinessSeconds` to60 (maximum120). [Core startup](docs/development/core-startup.md) explains fresh installation and the optional pip/foreground Attach route.
+The Editor route defaults to `C:\Program Files\Epic Games\UE_5.8`. For another installed matching native engine, pass `-EngineRoot 'D:\Unreal\UE_5.8'`. PowerShell does not automatically read `UE_ROOT`. The default Core 49.3.0 profile uses `.local/core-source-49.3.0` and `.local/core-49.3.0`. Use `-CoreRoot` to select a clean source at the same pin. Older clients require their matching `-CoreVersion` of `46.0.0`, `44.5.0` or `44.3.33`. The default port is 8765. Startup waits 60 seconds by default and accepts `-ReadinessSeconds` up to 120. [Core startup](docs/development/core-startup.md) covers installation, foreground hosting and Attach.
 
 Current client endpoints must be **`http://127.0.0.1:<port>`**, optionally with a trailing slash. Other URL forms remain unsupported.
 
@@ -46,19 +48,17 @@ Current client endpoints must be **`http://127.0.0.1:<port>`**, optionally with 
 Keep the same selected Core process alive and use the client in **Attach** mode. Managed stops its owned in-memory Core when the client closes, so it cannot preserve sessions between launches. To reopen:
 
 1. Create/start a session, select and copy its current ID from the session-ID field, then close the client normally with no uncertain command outstanding.
-2. Launch a fresh matching client against that still-running Core using the [P2c guide's complete Attach block](docs/development/p2c-manual-testing.md). The retained 44.5 workflow instead uses its [own guide](docs/development/manual-testing.md) with explicit `-CoreVersion 44.5.0`.
+2. Launch a fresh matching client against the same host. Use the ordinary [foreground Core and Attach commands](docs/development/core-startup.md#windows-foreground-core-and-attach). The [P3b verification guide](docs/development/p3b-manual-testing.md) also includes a deliberate authentication failure for testing.
 3. Paste the ID and press **Open existing session**. The client reads player-a metadata/projection with the player credential; it sends no create/start/gameplay command. The current ID remains selectable/copyable after opening.
-4. Check the same session, authoritative revision and offered state. **Accepted actions in this client** starts at0 because it is a local counter, not the session's historical total. Submit an offered option and Refresh normally.
+4. Check the same session, authoritative revision and offered state. **Accepted actions in this client** starts at 0 because it is a local counter, not the session's historical total. Submit an offered option and Refresh normally.
 
-Only known active sessions on the exact selected Core 46 build are supported by the current candidate. IDs must be bounded ASCII path tokens; invalid paths/escaped IDs are rejected before HTTP. A missing ID shows the actual HTTP404 error without invented scene/options or automatic creation. Created/terminal/closed sessions get an explicit unsupported-lifecycle message. Player revisions are visible-event counts, and `last_activity_at` is null. Copy Core's current revision for that viewer; do not assume one increment per command or compare revisions across players. This is not session listing, new-user joining or durable/unknown-command restart recovery. Do not close a client with an UNKNOWN outcome to bypass its same-command reconciliation.
+Only known active sessions on the exact selected Core 49.3.0 build are supported by the current candidate. IDs must be bounded ASCII path tokens; invalid paths/escaped IDs are rejected before HTTP. A missing ID shows the actual HTTP 404 error without invented scene/options or automatic creation. Created/terminal/closed sessions get an explicit unsupported-lifecycle message. Player revisions are visible-event counts, and `last_activity_at` is null. Copy Core's current revision for that viewer; do not assume one increment per command or compare revisions across players. This is not session listing, new-user joining or durable/unknown-command restart recovery. Do not close a client with an UNKNOWN outcome to bypass its same-command reconciliation.
 
-The [P2a visible check](docs/plans/evidence/2026-10-24-p2a-visible.md) used three sequential packaged Attach clients against one retained 44.5 Core. Copy/paste reopened the same session at revision1 with a fresh local action count0; one offered mission choice committed at revision2 and Refresh showed the hidden opposing decision. A separate client displayed local path-ID rejection and actual HTTP404 `session_not_found` / “Session was not found.”, then reopened the known session at revision2 with its own mission state and local count0. All three clients closed normally and left Core healthy until its owner stopped it. Native instrumentation separately verifies that reopening uses only two player GETs.
+The [P2a visible check](docs/plans/evidence/2026-10-24-p2a-visible.md) used three sequential packaged Attach clients against one retained 44.5 Core. Copy/paste reopened the same session at revision1 with a fresh local action count0; one offered mission choice committed at revision2 and Refresh showed the hidden opposing decision. A separate client displayed local path-ID rejection and actual HTTP 404 `session_not_found` / “Session was not found.”, then reopened the known session at revision2 with its own mission state and local count0. All three clients closed normally and left Core healthy until its owner stopped it. Native instrumentation separately verifies that reopening uses only two player GETs.
 
 ### Local two-player handoff (P2b)
 
-The merged P2b slice supports the two existing development principals on one session. P2c preserves that workflow while adopting Core 46 in [PR #9](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/9). The [canonical plan](docs/plans/unreal-migration-plan.md) separates completed Core 46 verification from historical44.5 evidence and broader deferred checks.
-
-The P2b 44.5 implementation, Windows package, native workflows, independent source reviews and required P2B-V1/V2 visible checks passed; the owner also reported the manual tests passed before PR #8 merged. These results do not verify the Core 46 candidate. Three sequential packaged launches verified two-player handoff, a real player-b HTTP401 with the outgoing view still hidden, and recovery through a fresh Attach client. Reproducible manual steps and exact results are in the canonical plan and PR body. The earlier locked-desktop attempt remains preserved separately; broader gameplay and physical-input verification stay open.
+Use the two existing development players on the same session. The [P3b verification guide](docs/development/p3b-manual-testing.md) covers both the normal handoff and recovery from an authentication error.
 
 1. Start normally in Managed or Attach mode and Connect/create (or Open a known active session) as player-a. Make an offered choice and Refresh.
 2. Click **Hand off to the other local player**. The previous player's board, mission, decision, outcome and ID display are cleared. Pass the workstation to the named next player while the privacy screen remains visible.
@@ -94,7 +94,7 @@ UI clicks, text entry and panel scrolling retain their own input. Camera gesture
 
 ### Build a Windows standalone Development package
 
-The packaging source and its bounded verification are tracked in the [canonical plan](docs/plans/unreal-migration-plan.md). It packages the existing limited client. The [complete build/copy/launch recipe](docs/development/p2c-manual-testing.md) initializes all variables and saves the executable path for later shells. Using the installed UE 5.8 Windows toolchain from PowerShell 7:
+The [complete build and copy recipe](docs/development/p3b-manual-testing.md) builds the Game, copies the full folder outside the checkout and records the nested executable path. To build the archive alone in PowerShell 7, run the following command.
 
 ```powershell
 $package = & ./scripts/Build-ClientPackage.ps1
@@ -102,27 +102,23 @@ $package = & ./scripts/Build-ClientPackage.ps1
 
 The command builds the Game and required Editor/cook targets, cooks the startup resources and runtime input, stages a runnable Windows folder and archives it under a fresh `.local/packages/<run>/archive/Windows`. It never opens a game window or runs the staged prerequisite installer. Its default time limit is 60 minutes (`-TimeoutMinutes`, range5–120); `-EngineRoot` selects another matching native installation. Inspect `package-result.json` and `uat-stdout.log`/`uat-stderr.log` in the returned output root on failure. A successful build is separate from startup or rendering verification.
 
-The folder contains a root bootstrap executable, `WarhammerClient/Binaries/Win64/WarhammerClient.exe`, cooked content/engine dependencies and a separate prerequisite installer. Keep the entire folder together. Python Core remains separately installed/checked out; it is not embedded in this package. After copying the entire runnable folder outside the checkout, use its saved absolute path for routine launch; this does not depend on a prior build command's PowerShell variables:
+The folder contains a root bootstrap executable, `WarhammerClient/Binaries/Win64/WarhammerClient.exe`, cooked content/engine dependencies and a separate prerequisite installer. Keep the entire folder together. Python Core remains separately installed/checked out; it is not embedded in this package. After following the full copy recipe, use the [Managed launch](#windows-routine-launch) above. To attach to a [separately started Core](docs/development/core-startup.md#windows-foreground-core-and-attach) on port 8765, run the following block.
 
 ```powershell
-$taskExe = 'C:\path\to\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
-& ./scripts/Start-Client.ps1 -CoreMode Managed -ClientExecutable $taskExe
-# Or attach to an existing matching development Core:
-& ./scripts/Start-Client.ps1 -CoreMode Attach -Endpoint 'http://127.0.0.1:8765/' -ClientExecutable $taskExe
+$taskExe = (Get-Content -LiteralPath './.local/p3b-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+& ./scripts/Start-Client.ps1 -CoreVersion 49.3.0 -CoreMode Attach -Endpoint 'http://127.0.0.1:8765/' -ClientExecutable $taskExe
 ```
 
 The manual Python launcher supports `--client-executable /absolute/path/to/WarhammerClient.exe` instead of `--engine-root`, with the same `--endpoint` and selected installed Core runtime requirements. Packaged launches omit the Editor `.uproject -game` arguments, use the executable's directory and retain process-only credentials. PowerShell supervises only an owned Managed Core; Python remains Attach and leaves the server running. Rebuild/package after client source changes.
 
 P1b verified three bounded visible packaged launches on this workstation: Managed, Attach and an intentional player-authentication error. All three Game/launcher pairs closed normally with exit 0, unchanged binary/four Config files and restored parent environment. Managed stopped its own Core; attached services survived client closure with HTTP200 health before their separate owner stopped them. This establishes the observed preview rendering/controls and lifecycle only. A Windows machine without Unreal installed, native Linux, general gameplay and packaged held-button/OS-switch behavior remain unverified.
 
-For the fixed offscreen checks, first copy the **entire** runnable Windows folder outside this repository. Use a fresh destination and select its actual nested executable (not the root bootstrap):
+For the offscreen checks, use the [complete build and copy steps](docs/development/p3b-manual-testing.md) first. These commands read the saved path to the nested executable.
 
 ```powershell
-$taskCopy = Join-Path (Split-Path (Get-Location).Path -Parent) ('p1-runtime-' + [guid]::NewGuid().ToString('N'))
-Copy-Item -LiteralPath (Join-Path $package.archive 'Windows') -Destination $taskCopy -Recurse -ErrorAction Stop
-$taskCopiedExe = Join-Path $taskCopy 'WarhammerClient/Binaries/Win64/WarhammerClient.exe'
+$taskCopiedExe = (Get-Content -LiteralPath './.local/p3b-client-executable.txt' -Raw -ErrorAction Stop).Trim()
 & ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskCopiedExe -Mode Resources
-& ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskCopiedExe -Mode Core -CoreMode Managed -Port 19084
+& ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskCopiedExe -Mode Core -CoreVersion 49.3.0 -CoreMode Managed -Port 19084
 ```
 
 Resources selects exactly four runtime-data/startup checks, including missing/corrupt-data controls. Core selects three real integration checks (create/action/refresh, fresh-client reopen/action/refresh and local-player handoff/action) and stops its owned development host afterward; `-CoreMode Attach -Endpoint 'http://127.0.0.1:19084/'` instead leaves an existing service running. These commands enforce NullRHI/RenderOffScreen, use 120/240-second native limits and retain reports under `.local/testpackage`. Use ordinary absolute local-drive paths; extended/device/UNC namespaces, short-name aliases, paths through reparse points and executables inside the checkout are rejected. The result records the accepted absolute path. These checks do not establish visible rendering or controls. The source checkout hosts only the test tooling.
@@ -134,8 +130,8 @@ All Linux setup, compilation, Core startup, client input/rendering and packaging
 After the native Linux setup/build below, open two terminals in this repository. In terminal 1, run the existing Core in the foreground:
 
 ```bash
-task_core="$PWD/.local/core-source-46.0.0"
-task_python="$PWD/.local/core-dev-linux/bin/python"
+task_core="$PWD/.local/core-source-49.3.0"
+task_python="$PWD/.local/core-dev-linux-49.3.0/bin/python"
 "$task_python" -I -B "$task_core/scripts/run_phase18m_reference_server.py" \
   --host 127.0.0.1 --port 8765
 ```
@@ -144,8 +140,8 @@ Wait for that process's own `Serving Phase 18M reference contract at http://127.
 
 ```bash
 export UE_ROOT=/absolute/path/to/native/UE_5.8
-"$PWD/.local/core-dev-linux/bin/python" -I -B ./scripts/Start-Client.py \
-  --engine-root "$UE_ROOT" --core-root .local/core-source-46.0.0 \
+"$PWD/.local/core-dev-linux-49.3.0/bin/python" -I -B ./scripts/Start-Client.py \
+  --engine-root "$UE_ROOT" --core-root .local/core-source-49.3.0 \
   --endpoint http://127.0.0.1:8765
 ```
 
@@ -157,7 +153,7 @@ The manual Python launcher checks the installed Core identity, supplies missing 
 
 Use UE 5.8.3, PowerShell 7, Git, Visual Studio 2022 with C++ build tools/Windows SDK, and VS Code. The existing workstation uses VS2022 17.14, MSVC 14.44.35229 (folder 14.44.35207), Windows SDK 10.0.22621.0 and Unreal's bundled .NET 10.0.203. The Core preparation route requires native Python 3.14; this workstation uses 3.14.5. Do not replace working tools or copy a Windows virtual environment to another host.
 
-For a fresh Core environment, follow [native Windows Core preparation](docs/development/core-startup.md#prepare-a-fresh-native-windows-core-environment). Keep existing44.5/44.3 environments intact; Core 46 preparation uses separate fresh destinations.
+For a fresh Core environment, follow [native Windows Core preparation](docs/development/core-startup.md#prepare-a-fresh-native-windows-core-environment). The 49.3.0 installer requires separate, fresh destinations. Keep the 46 and 44.x environments intact.
 
 Build the existing **Editor** target; do not rerun the project-creation script:
 
@@ -214,11 +210,13 @@ Additional startup/authentication details and **Python Core installation** recip
 
 ## Related projects
 
-- [Warhammer_40k_AI](../Warhammer_40k_AI/README.md): separate authoritative Core, reference-only sibling. Python package `warhammer40k-core-v2`. P2c selects main fc52 /46.0.0 in a separate source/runtime; retained 44.5/44.3 environments and the reference checkout remain unchanged.
+- [Warhammer_40k_AI](../Warhammer_40k_AI/README.md) supplies the authoritative Python package `warhammer40k-core-v2`. Use the [selected Core 49.3.0 source](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/README.md) in a separate installation. The sibling checkout remains a read-only reference.
 - [Warhammer_40k_UI_arcade](../Warhammer_40k_UI_arcade/README.md): existing Arcade client and behavioral/configuration reference; [original migration plan](../Warhammer_40k_UI_arcade/docs/plans/migration/unreal-migration-plan.md).
 - `Warhammer_40k_UI` is the owner's reference name mapped to that local Arcade checkout. [Import provenance](docs/plans/unreal-migration-plan-through-r146.md#repository-routes-and-provenance) records the mapping.
 
 ## Status and evidence
+
+Earlier milestones keep their original evidence. P1c [adopted Core 44.5](docs/plans/evidence/2026-10-24-p1c-core-adoption.md). P2a ([PR #7](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/7)) introduced active-session reopening with [native checks](docs/plans/evidence/2026-10-24-p2a-native.json), [source reviews](docs/plans/evidence/2026-10-24-p2a-source-reviews.json) and [visible checks](docs/plans/evidence/2026-10-24-p2a-visible.md). P2b ([PR #8](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/8)) added local handoff. P2c ([PR #9](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/9)) [adopted Core 46](docs/plans/research/2026-11-16-core-46-reference.md) and [verified the workflow](docs/plans/evidence/2026-11-16-p2c-visible.json). P3a [verified the public roster](docs/plans/evidence/2026-11-16-p3a-visible.json) on the same runtime.
 
 The [Unreal migration plan](docs/plans/unreal-migration-plan.md) is the single canonical root roadmap and milestone checklist. Owner-confirmed Arcade parity is its initial useful milestone; the ultimate target covers the latest selected Core's supported capabilities beyond Arcade. The former development-plan filename is only a compatibility pointer. The plan covers standalone packaging, public interactions and data/services, automatic-rule presentation, geometry/selection, profiles/HUD, viewer modes, recovery, native Linux and release criteria. Its unchecked milestones remain future work; this preview is not full parity or full Core coverage.
 
@@ -230,4 +228,4 @@ The [older manual-camera record](docs/plans/evidence/2026-10-24-live-core-camera
 
 [PR #3](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/3) [PR #4](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/4) and [PR #5](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/5) are merged. PR #4's [bounded P1a evidence](docs/plans/evidence/2026-10-24-p1a-windows-package.md) remains historical. P1b's completed checks do not close full P1, clean-machine or Linux requirements. The [earlier sequence-label correction](docs/plans/evidence/2026-10-24-architecture-mermaid.json) retains its original Mermaid parser evidence.
 
-The owner's standing visible-testing authorization is active until explicitly revoked; previous HOLD statements and consumed run scopes remain historical. The [evidence index](docs/plans/README.md), [prior README](README-through-r146.md) and historical plan preserve earlier accepted scopes and all failed attempts. P1c/PR #6, P2a/PR #7 and P2b/PR #8 are merged. P2c/PR #9 completed its bounded Core 46 verification and merged as11280a1; its results remain separate from those historical results. General gameplay remains later work. Required later human/platform checks have individual instructions and unchecked criteria HV-01–HV-06 in the canonical plan.
+The coordinator runs functional and graphical checks. Owner review is reserved for future first-class interface styling. See the [evidence index](docs/plans/README.md) and [prior README](README-through-r146.md) for historical results. The canonical plan retains separate checklists for later platform and physical-input verification.

@@ -32,7 +32,7 @@ bool Load(FAutomationTestBase& Test, const TCHAR* Relative, FString& Out)
 {
     if (!LoadHistorical(Test, Relative, Out)) { return false; }
     // Preserve historical bytes on disk. Only derived parser controls opt into
-    // the46 schemas; these are not observations from the selected runtime.
+    // the 49.3 schemas; these are not observations from the selected runtime.
     if (FString(Relative).StartsWith(TEXT("wire/")))
     {
         E01::FReadError Error; TSharedPtr<FJsonObject> Root;
@@ -46,7 +46,7 @@ bool Load(FAutomationTestBase& Test, const TCHAR* Relative, FString& Out)
             if ((*Projection)->TryGetObjectField(TEXT("pending_decision"), Pending))
             { (*Pending)->SetStringField(TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")); }
             Out = Serialize(Root.ToSharedRef());
-            Test.AddInfo(TEXT("Synthetic46 projection parser control derived from historical wire; not a46 runtime result."));
+            Test.AddInfo(TEXT("Synthetic 49.3 projection parser control derived from historical wire; not a 49.3 runtime result."));
         }
     }
     return true;
@@ -54,27 +54,41 @@ bool Load(FAutomationTestBase& Test, const TCHAR* Relative, FString& Out)
 bool LoadSelected(FAutomationTestBase& Test, const TCHAR* Relative, FString& Out)
 {
     const FString Path = FPaths::Combine(FPaths::ProjectDir(),
-        TEXT("tests/migration/fixtures/fc52e9166ff6380b606269ce362f4f1cbc6a2835"), Relative);
+        TEXT("tests/migration/fixtures/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1"), Relative);
     if (!FFileHelper::LoadFileToString(Out, *Path))
     { Test.AddError(TEXT("Required selected Core example could not be read.")); return false; }
     return true;
 }
+// The published example deliberately uses a fixed sample ID. Only synthetic
+// positive controls substitute the build verified from the installed manifest.
+bool LoadRuntimeMetadataControl(FAutomationTestBase& Test, FString& Out)
+{
+    FString Example;
+    if (!LoadSelected(Test, TEXT("contracts/examples/sessions/session-metadata-created.json"), Example)) { return false; }
+    LiveCoreProtocol::FMetadata Metadata;
+    FString Error;
+    if (!Test.TestFalse(TEXT("Illustrative example build cannot authenticate a live session"),
+        LiveCoreProtocol::ReadCreatedSession(Example, Metadata, Error))) { return false; }
+    Out = Example.Replace(TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:730bd603be5fa6d67b3b9460ce47902c57da9639759263b892c67810e4b21051"),
+        TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"), ESearchCase::CaseSensitive);
+    return Test.TestTrue(TEXT("Only the known example build was substituted"), !Out.Equals(Example, ESearchCase::CaseSensitive));
+}
 bool LoadReceiptControl(FAutomationTestBase& Test, const TCHAR* Relative, FString& Out)
 {
     // Historical wire bytes remain unchanged on disk. These are derived parser
-    // controls only: replacing metadata identity does not create46 wire proof.
+    // controls only: replacing metadata identity does not create 49.3 wire proof.
     FString Historical;
     if (!LoadHistorical(Test, Relative, Historical)) { return false; }
     E01::FReadError Error; TSharedPtr<FJsonObject> Root;
     if (!E01::ParseObject(Historical, Root, Error)) { Test.AddError(TEXT("Historical receipt control is invalid.")); return false; }
     const auto Metadata = Root->GetObjectField(TEXT("session"));
-    Root->SetStringField(TEXT("schema_version"), TEXT("session-command-outcome-v46-contract"));
-    Metadata->SetStringField(TEXT("schema_version"), TEXT("session-metadata-v46-contract"));
-    Metadata->SetStringField(TEXT("server_contract_version"), TEXT("46.0.0"));
-    Metadata->SetStringField(TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:ae914a56833e43a3bbf086730b354c7a18673ccc15ca93e4b474347b95380f19"));
+    Root->SetStringField(TEXT("schema_version"), TEXT("session-command-outcome-v47-contract"));
+    Metadata->SetStringField(TEXT("schema_version"), TEXT("session-metadata-v47-contract"));
+    Metadata->SetStringField(TEXT("server_contract_version"), TEXT("49.3.0"));
+    Metadata->SetStringField(TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"));
     Metadata->SetField(TEXT("last_activity_at"), MakeShared<FJsonValueNull>());
     Out = Serialize(Root.ToSharedRef());
-    Test.AddInfo(TEXT("Synthetic parser control derived from historical44.3.33 wire fields; this is not a46 runtime observation."));
+    Test.AddInfo(TEXT("Synthetic parser control derived from historical44.3.33 wire fields; this is not a 49.3 runtime observation."));
     return true;
 }
 }
@@ -96,8 +110,8 @@ bool FLiveCoreEnvelopeTest::RunTest(const FString& Parameters)
 {
     E01::FCommandEnvelope Envelope; E01::FReadError Error;
     const FString Start = LiveCoreProtocol::MakeStartCommand(TEXT("session-test"), TEXT("start-test"));
-    TestTrue(TEXT("Canonical46 start envelope accepted by opt-in strict reader"), E01::ReadCommandEnvelope(Start, Envelope, Error, E01::EWireProfile::Contract46));
-    TestFalse(TEXT("Historical envelope reader does not silently adopt46"), E01::ReadCommandEnvelope(Start, Envelope, Error));
+    TestTrue(TEXT("Canonical 49.3 start envelope accepted by opt-in strict reader"), E01::ReadCommandEnvelope(Start, Envelope, Error, E01::EWireProfile::Contract49));
+    TestFalse(TEXT("Historical envelope reader does not silently adopt 49.3"), E01::ReadCommandEnvelope(Start, Envelope, Error));
     TestTrue(TEXT("Historical start envelope remains valid in historical proof mode"), E01::ReadCommandEnvelope(
         Start.Replace(TEXT("session-command-envelope-v3-viewer-identities"), TEXT("session-command-envelope-v2-weapon-instances")), Envelope, Error));
     TestEqual(TEXT("Start submission"), Envelope.SubmissionKind, FString(TEXT("start_session")));
@@ -105,7 +119,7 @@ bool FLiveCoreEnvelopeTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Lifecycle result ID remains null"), Envelope.ResultId.IsSet());
     const FString Option(TEXT("offered:\"quoted\\identifier"));
     const FString Finite = LiveCoreProtocol::MakeFiniteCommand(TEXT("session-test"), TEXT("choice-test"), 7, TEXT("request-test"), Option);
-    TestTrue(TEXT("Finite envelope is contract-shaped46 JSON"), E01::ReadCommandEnvelope(Finite, Envelope, Error, E01::EWireProfile::Contract46));
+    TestTrue(TEXT("Finite envelope is contract-shaped 49.3 JSON"), E01::ReadCommandEnvelope(Finite, Envelope, Error, E01::EWireProfile::Contract49));
     TestEqual(TEXT("Exact revision"), Envelope.ExpectedSessionRevision, int64(7));
     TestEqual(TEXT("Original request identity"), Envelope.RequestId.GetValue(), FString(TEXT("request-test")));
     TestEqual(TEXT("Stable result identity"), Envelope.ResultId.GetValue(), FString(TEXT("choice-test-result")));
@@ -117,13 +131,13 @@ bool FLiveCoreEnvelopeTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCreatedIdentityTest, "Warhammer.LiveCore.Unit.CreatedIdentity", Flags)
 bool FLiveCoreCreatedIdentityTest::RunTest(const FString& Parameters)
 {
-    FString Text, Error; if (!LoadSelected(*this, TEXT("contracts/examples/sessions/session-metadata-created.json"), Text)) { return false; }
+    FString Text, Error; if (!LoadRuntimeMetadataControl(*this, Text)) { return false; }
     LiveCoreProtocol::FMetadata Metadata;
     TestTrue(TEXT("Exact selected Core metadata"), LiveCoreProtocol::ReadCreatedSession(Text, Metadata, Error));
     TestEqual(TEXT("Created revision"), Metadata.Revision, int64(0));
-    FString Wrong = Text.Replace(TEXT("46.0.0"), TEXT("44.5.0"));
+    FString Wrong = Text.Replace(TEXT("49.3.0"), TEXT("44.5.0"));
     TestFalse(TEXT("Different contract refused"), LiveCoreProtocol::ReadCreatedSession(Wrong, Metadata, Error));
-    Wrong = Text.Replace(TEXT("ae914a56833e43a3bbf086730b354c7a18673ccc15ca93e4b474347b95380f19"), TEXT("0443ce4bc405aad1737ec9a396948775010df933bd75144f6ab9ff54152118ba"));
+    Wrong = Text.Replace(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"), TEXT("0443ce4bc405aad1737ec9a396948775010df933bd75144f6ab9ff54152118ba"));
     TestFalse(TEXT("Different runtime build refused"), LiveCoreProtocol::ReadCreatedSession(Wrong, Metadata, Error));
     Wrong = Text.Replace(TEXT("\"session_revision\": 0"), TEXT("\"session_revision\": 0, \"Session_Revision\": 0"));
     TestFalse(TEXT("Case-colliding JSON fields refused before map loss"), LiveCoreProtocol::ReadCreatedSession(Wrong, Metadata, Error));
@@ -136,7 +150,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreExistingIdentityTest, "Warhammer.LiveC
 bool FLiveCoreExistingIdentityTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
-    if (!LoadSelected(*this, TEXT("contracts/examples/sessions/session-metadata-created.json"), Text)) { return false; }
+    if (!LoadRuntimeMetadataControl(*this, Text)) { return false; }
     E01::FReadError ReadError; TSharedPtr<FJsonObject> Root;
     if (!E01::ParseObject(Text, Root, ReadError)) { AddError(TEXT("Selected metadata example is invalid.")); return false; }
     AddInfo(TEXT("Synthetic active-player parser controls derive from the selected committed metadata example; no runtime transition is claimed."));
@@ -155,9 +169,9 @@ bool FLiveCoreExistingIdentityTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Created-session parser is not relaxed for opening"), LiveCoreProtocol::ReadCreatedSession(Valid, Metadata, Error));
     TestFalse(TEXT("Metadata must match the requested session"), LiveCoreProtocol::ReadExistingSession(Valid, TEXT("different-session"), Metadata, Error));
     TestFalse(TEXT("Wrong build is not accepted because envelopes overlap"), LiveCoreProtocol::ReadExistingSession(
-        Valid.Replace(TEXT("ae914a56833e43a3bbf086730b354c7a18673ccc15ca93e4b474347b95380f19"), TEXT("0443ce4bc405aad1737ec9a396948775010df933bd75144f6ab9ff54152118ba")), SessionId, Metadata, Error));
-    TestFalse(TEXT("Wrong contract is rejected"), LiveCoreProtocol::ReadExistingSession(Valid.Replace(TEXT("46.0.0"), TEXT("44.5.0")), SessionId, Metadata, Error));
-    TestFalse(TEXT("Wrong metadata schema is rejected"), LiveCoreProtocol::ReadExistingSession(Valid.Replace(TEXT("session-metadata-v46-contract"), TEXT("session-metadata-v44-contract")), SessionId, Metadata, Error));
+        Valid.Replace(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"), TEXT("0443ce4bc405aad1737ec9a396948775010df933bd75144f6ab9ff54152118ba")), SessionId, Metadata, Error));
+    TestFalse(TEXT("Wrong contract is rejected"), LiveCoreProtocol::ReadExistingSession(Valid.Replace(TEXT("49.3.0"), TEXT("44.5.0")), SessionId, Metadata, Error));
+    TestFalse(TEXT("Wrong metadata schema is rejected"), LiveCoreProtocol::ReadExistingSession(Valid.Replace(TEXT("session-metadata-v47-contract"), TEXT("session-metadata-v44-contract")), SessionId, Metadata, Error));
     Root->SetStringField(TEXT("last_activity_at"), TEXT("2026-11-16T00:00:00Z"));
     TestFalse(TEXT("Player activity timestamp must remain redacted null"), LiveCoreProtocol::ReadExistingSession(Serialize(Root.ToSharedRef()), SessionId, Metadata, Error));
     Root->SetField(TEXT("last_activity_at"), MakeShared<FJsonValueNull>());
@@ -334,12 +348,21 @@ bool FLiveCoreOutcomeTest::RunTest(const FString& Parameters)
 {
     FString Text, Error; if (!LoadReceiptControl(*this, TEXT("wire/finite_accepted/playerA.json"), Text)) { return false; }
     E01::FOutcome Base; E01::FReadError ReadError;
-    if (!E01::ReadOutcome(200, Text, Base, ReadError, E01::EWireProfile::Contract46)) { AddError(TEXT("Committed outcome fixture could not be read.")); return false; }
+    if (!E01::ReadOutcome(200, Text, Base, ReadError, E01::EWireProfile::Contract49)) { AddError(TEXT("Committed outcome fixture could not be read.")); return false; }
     const FString Session = Base.Json->GetObjectField(TEXT("session"))->GetStringField(TEXT("session_id"));
     LiveCoreProtocol::FOutcome Outcome;
     TestTrue(TEXT("Derived receipt control binds original command/viewer/revision"), LiveCoreProtocol::ReadOutcome(Text, 200, Base.CommandId, Session, 1, false, TEXT("submit_finite_decision"), Outcome, Error));
     TestTrue(TEXT("Accepted and committed"), Outcome.bAccepted && Outcome.bCommitted && !Outcome.bRequiresReconciliation);
     TestEqual(TEXT("Returned synthetic visible-event count"), Outcome.Revision, int64(2));
+    for (const FString& Incompatible : {
+        Text.Replace(TEXT("session-command-outcome-v47-contract"), TEXT("session-command-outcome-v46-contract")),
+        Text.Replace(TEXT("session-metadata-v47-contract"), TEXT("session-metadata-v46-contract")),
+        Text.Replace(TEXT("49.3.0"), TEXT("49.2.0")),
+        Text.Replace(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"), TEXT("730bd603be5fa6d67b3b9460ce47902c57da9639759263b892c67810e4b21051"))})
+    {
+        TestFalse(TEXT("Mixed schema, sample build or different minor contract is refused"),
+            LiveCoreProtocol::ReadOutcome(Incompatible, 200, Base.CommandId, Session, 1, false, TEXT("submit_finite_decision"), Outcome, Error));
+    }
     TestFalse(TEXT("Wrong command receipt refused"), LiveCoreProtocol::ReadOutcome(Text, 200, TEXT("wrong-command"), Session, 1, false, TEXT("submit_finite_decision"), Outcome, Error));
     TestFalse(TEXT("Receipt cannot regress its retained viewer revision"), LiveCoreProtocol::ReadOutcome(Text, 200, Base.CommandId, Session, 3, false, TEXT("submit_finite_decision"), Outcome, Error));
     TestFalse(TEXT("Player receipt cannot stand in for administrator scope"), LiveCoreProtocol::ReadOutcome(Text, 200, Base.CommandId, Session, 1, true, TEXT("submit_finite_decision"), Outcome, Error));
@@ -362,7 +385,7 @@ bool FLiveCoreProjectionVersionTest::RunTest(const FString& Parameters)
     if (!Load(*this, TEXT("wire/movement_before/playerA.json"), Before) || !Load(*this, TEXT("wire/movement_after/playerA.json"), After) ||
         !LoadReceiptControl(*this, TEXT("wire/movement_accepted/playerA.json"), Receipt) || !LoadReceiptControl(*this, TEXT("wire/movement_recorded_invalid/playerA.json"), Rejection)) { return false; }
     E01::FOutcome Original; E01::FReadError ReadError;
-    if (!E01::ReadOutcome(200, Receipt, Original, ReadError, E01::EWireProfile::Contract46)) { AddError(TEXT("Committed movement receipt fixture is invalid.")); return false; }
+    if (!E01::ReadOutcome(200, Receipt, Original, ReadError, E01::EWireProfile::Contract49)) { AddError(TEXT("Committed movement receipt fixture is invalid.")); return false; }
     const FString Session = Original.Json->GetObjectField(TEXT("session"))->GetStringField(TEXT("session_id"));
     FLiveCoreState State;
     if (!TestTrue(TEXT("Actual pre-move DTO snapshot applied"), LiveCoreProtocol::ReadProjection(Before, Session, State, Error))) { return false; }
@@ -391,7 +414,7 @@ bool FLiveCoreProjectionVersionTest::RunTest(const FString& Parameters)
     }
     TestTrue(TEXT("Regression fixture includes actual authoritative model movement"), bActualModelChanged);
     E01::FOutcome RejectedOriginal;
-    if (!E01::ReadOutcome(422, Rejection, RejectedOriginal, ReadError, E01::EWireProfile::Contract46)) { AddError(TEXT("Recorded rejection fixture is invalid.")); return false; }
+    if (!E01::ReadOutcome(422, Rejection, RejectedOriginal, ReadError, E01::EWireProfile::Contract49)) { AddError(TEXT("Recorded rejection fixture is invalid.")); return false; }
     LiveCoreProtocol::FOutcome Rejected;
     TestTrue(TEXT("Derived recorded-rejection control parsed"), LiveCoreProtocol::ReadOutcome(Rejection, 422, RejectedOriginal.CommandId, Session,
         RejectedOriginal.SessionRevision.GetValue() - 1, false, TEXT("submit_parameterized_decision"), Rejected, Error));
@@ -410,7 +433,7 @@ bool FLiveCoreReturnedDiagnosticsTest::RunTest(const FString& Parameters)
     FString Text, Error;
     if (!LoadReceiptControl(*this, TEXT("wire/movement_recorded_invalid/playerA.json"), Text)) { return false; }
     E01::FOutcome Original; E01::FReadError ReadError;
-    if (!E01::ReadOutcome(422, Text, Original, ReadError, E01::EWireProfile::Contract46)) { AddError(TEXT("Recorded rejection fixture could not be read.")); return false; }
+    if (!E01::ReadOutcome(422, Text, Original, ReadError, E01::EWireProfile::Contract49)) { AddError(TEXT("Recorded rejection fixture could not be read.")); return false; }
     const FString Session = Original.Json->GetObjectField(TEXT("session"))->GetStringField(TEXT("session_id"));
     const int64 ExpectedRevision = Original.SessionRevision.GetValue() - 1;
     LiveCoreProtocol::FOutcome Outcome;
@@ -447,7 +470,7 @@ bool FLiveCoreReturnedDiagnosticsTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreVisibleCounterTest, "Warhammer.LiveCore.Unit.Core46.VisibleEventCounters", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreVisibleCounterTest, "Warhammer.LiveCore.Unit.Core49.VisibleEventCounters", Flags)
 bool FLiveCoreVisibleCounterTest::RunTest(const FString& Parameters)
 {
     FString Text, Historical, Error;
@@ -455,8 +478,8 @@ bool FLiveCoreVisibleCounterTest::RunTest(const FString& Parameters)
         !LoadHistorical(*this, TEXT("wire/finite_accepted/playerA.json"), Historical)) { return false; }
     E01::FOutcome Parsed; E01::FReadError ReadError;
     TestTrue(TEXT("Historical proof reader still accepts original44 receipt"), E01::ReadOutcome(200, Historical, Parsed, ReadError));
-    TestFalse(TEXT("Historical proof reader does not silently adopt46"), E01::ReadOutcome(200, Text, Parsed, ReadError));
-    if (!E01::ReadOutcome(200, Text, Parsed, ReadError, E01::EWireProfile::Contract46)) { AddError(TEXT("Synthetic46 receipt is invalid.")); return false; }
+    TestFalse(TEXT("Historical proof reader does not silently adopt 49.3"), E01::ReadOutcome(200, Text, Parsed, ReadError));
+    if (!E01::ReadOutcome(200, Text, Parsed, ReadError, E01::EWireProfile::Contract49)) { AddError(TEXT("Synthetic 49.3 receipt is invalid.")); return false; }
     const auto Metadata = Parsed.Json->GetObjectField(TEXT("session"));
     const auto Checkpoint = Parsed.Json->GetObjectField(TEXT("checkpoint"));
     const FString SessionId = Metadata->GetStringField(TEXT("session_id"));
@@ -490,14 +513,14 @@ bool FLiveCoreVisibleCounterTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSelectedPublicExampleTest, "Warhammer.LiveCore.Unit.Core46.SelectedPublicExample", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSelectedPublicExampleTest, "Warhammer.LiveCore.Unit.Core49.SelectedPublicExample", Flags)
 bool FLiveCoreSelectedPublicExampleTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
     if (!LoadSelected(*this, TEXT("contracts/examples/projections/initial_setup_view_player1.json"), Text)) { return false; }
     E01::FReadError ReadError; TSharedPtr<FJsonObject> View;
     if (!E01::ParseObject(Text, View, ReadError)) { AddError(TEXT("Selected public GameView example is invalid.")); return false; }
-    AddInfo(TEXT("The entire exact selected public46 GameView is parsed unchanged inside a synthetic session envelope; this is a source-example regression, not live HTTP evidence."));
+    AddInfo(TEXT("The entire exact selected public 49.3 GameView is parsed unchanged inside a synthetic session envelope; this is a source-example regression, not live HTTP evidence."));
     const FString Before = Serialize(View.ToSharedRef());
     const FString SessionId(TEXT("session-selected-public-example"));
     const auto Envelope = MakeShared<FJsonObject>();
@@ -512,12 +535,12 @@ bool FLiveCoreSelectedPublicExampleTest::RunTest(const FString& Parameters)
     Envelope->SetNumberField(TEXT("revision_retention_limit"), 128);
     Envelope->SetObjectField(TEXT("projection"), View);
     FLiveCoreState State; State.SessionId = SessionId;
-    if (!TestTrue(TEXT("Whole selected46 GameView parses without schema or field rewriting"), LiveCoreProtocol::ReadProjection(
+    if (!TestTrue(TEXT("Whole selected 49.3 GameView parses without schema or field rewriting"), LiveCoreProtocol::ReadProjection(
         Serialize(Envelope), SessionId, State, Error, View->GetStringField(TEXT("viewer_player_id")))))
     { AddError(TEXT("Selected public example parse failed: ") + Error); return false; }
     const auto Pending = View->GetObjectField(TEXT("pending_decision"));
     const auto& Options = Pending->GetArrayField(TEXT("options"));
-    TestEqual(TEXT("Selected example is the actual46 request family"), Pending->GetStringField(TEXT("schema_version")), FString(TEXT("decision-request-view-v6-viewer-identities")));
+    TestEqual(TEXT("Selected example is the actual 49.3 request family"), Pending->GetStringField(TEXT("schema_version")), FString(TEXT("decision-request-view-v6-viewer-identities")));
     TestEqual(TEXT("Issued request alias remains byte-for-byte text"), State.RequestId, Pending->GetStringField(TEXT("request_id")));
     TestEqual(TEXT("Only the selected example's offered options are retained"), State.Options.Num(), Options.Num());
     for (int32 Index = 0; Index < State.Options.Num() && Index < Options.Num(); ++Index)
@@ -529,12 +552,12 @@ bool FLiveCoreSelectedPublicExampleTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The complete public example object was not changed by parsing"), Serialize(View.ToSharedRef()).Equals(Before, ESearchCase::CaseSensitive));
     TestTrue(TEXT("Selected public rosters and actual battlefield bounds are available"), State.bHasPublicArmyRosters && State.PublicArmyRosters.Num() == View->GetArrayField(TEXT("public_army_rosters")).Num() && State.BoardBoundsInches.bIsValid);
     Pending->SetStringField(TEXT("schema_version"), TEXT("decision-request-view-v5-phase17n-step4"));
-    TestFalse(TEXT("Historical pending-request family is rejected in the46 reader"), LiveCoreProtocol::ReadProjection(
+    TestFalse(TEXT("Historical pending-request family is rejected in the 49.3 reader"), LiveCoreProtocol::ReadProjection(
         Serialize(Envelope), SessionId, State, Error));
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreViewerAliasTest, "Warhammer.LiveCore.Unit.Core46.ViewerAliases", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreViewerAliasTest, "Warhammer.LiveCore.Unit.Core49.ViewerAliases", Flags)
 bool FLiveCoreViewerAliasTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
@@ -553,7 +576,7 @@ bool FLiveCoreViewerAliasTest::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("The synthetic current request has a supplied option"), !State.Options.IsEmpty())) { return false; }
     E01::FCommandEnvelope Envelope;
     if (!TestTrue(TEXT("Finite command retains JSON-safe aliases"), E01::ReadCommandEnvelope(LiveCoreProtocol::MakeFiniteCommand(
-        Root->GetStringField(TEXT("session_id")), TEXT("alias-roundtrip-command"), State.SessionRevision, State.RequestId, State.Options[0].Id), Envelope, ReadError, E01::EWireProfile::Contract46))) { return false; }
+        Root->GetStringField(TEXT("session_id")), TEXT("alias-roundtrip-command"), State.SessionRevision, State.RequestId, State.Options[0].Id), Envelope, ReadError, E01::EWireProfile::Contract49))) { return false; }
     TestEqual(TEXT("Exact issued request reaches command unchanged"), Envelope.RequestId.GetValue(), RequestAlias);
     TestEqual(TEXT("Exact issued option reaches command unchanged"), Envelope.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")), OptionAlias);
     Projection->SetStringField(TEXT("projection_schema"), TEXT("game-view-v13-phase17n-step4"));
@@ -562,7 +585,7 @@ bool FLiveCoreViewerAliasTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreErrorDiagnosticsTest, "Warhammer.LiveCore.Unit.Core46.ErrorDiagnostics", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreErrorDiagnosticsTest, "Warhammer.LiveCore.Unit.Core49.ErrorDiagnostics", Flags)
 bool FLiveCoreErrorDiagnosticsTest::RunTest(const FString& Parameters)
 {
     const FString Proposal(TEXT("{\"schema_version\":\"error-envelope-v2-diagnostics\",\"error\":{\"code\":\"proposal_invalid\",\"message\":\"Core rejected supplied proposal\",\"diagnostics\":{\"kind\":\"proposal_validation\",\"violations\":[{\"violation_code\":\"movement_distance_exceeded\",\"field\":\"witness\"},{\"violation_code\":\"another_supplied_code\",\"field\":null}]}}}"));
@@ -698,7 +721,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreExplicitPlayerScopeTest,
 bool FLiveCoreExplicitPlayerScopeTest::RunTest(const FString& Parameters)
 {
     FString MetadataText, ProjectionText, ReceiptText, Error;
-    if (!LoadSelected(*this, TEXT("contracts/examples/sessions/session-metadata-created.json"), MetadataText) ||
+    if (!LoadRuntimeMetadataControl(*this, MetadataText) ||
         !Load(*this, TEXT("wire/view_initial/playerA.json"), ProjectionText) ||
         !LoadReceiptControl(*this, TEXT("wire/finite_accepted/playerA.json"), ReceiptText)) { return false; }
     AddInfo(TEXT("Derived two-player parser controls retain committed shapes; these are not real handoff observations."));

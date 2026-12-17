@@ -355,7 +355,8 @@ bool Session(const TSharedPtr<FJsonObject>& Object, int64& Revision, FReadError&
         TEXT("projection_state_hash"), TEXT("event_cursor"), TEXT("lifecycle_status"), TEXT("terminal_reason"),
         TEXT("created_at"), TEXT("last_activity_at"), TEXT("visibility"), TEXT("server_contract_version"),
         TEXT("engine_version"), TEXT("engine_build_id")}) ||
-        !Schema(Object, Profile == EWireProfile::Contract46 ? TEXT("session-metadata-v46-contract") : TEXT("session-metadata-v44-contract")))
+        !Schema(Object, Profile == EWireProfile::Contract49 ? TEXT("session-metadata-v47-contract") :
+            Profile == EWireProfile::Contract46 ? TEXT("session-metadata-v46-contract") : TEXT("session-metadata-v44-contract")))
     {
         return false;
     }
@@ -371,7 +372,7 @@ bool Session(const TSharedPtr<FJsonObject>& Object, int64& Revision, FReadError&
         }
     }
     const TSharedPtr<FJsonValue> Activity = Field(Object, TEXT("last_activity_at"));
-    if (Profile == EWireProfile::Contract46)
+    if (Profile != EWireProfile::Historical44)
     {
         const TSharedPtr<FJsonObject> Visibility = ObjectField(Object, TEXT("visibility"));
         bool bOmniscient = false;
@@ -524,7 +525,7 @@ bool ReadCommandEnvelope(const FString& Text, FCommandEnvelope& OutEnvelope, FRe
     const TSharedPtr<FJsonObject>& Object = Candidate.Json;
     if (!ExactKeys(Object, {TEXT("schema_version"), TEXT("command_id"), TEXT("session_id"),
         TEXT("expected_session_revision"), TEXT("request_id"), TEXT("result_id"), TEXT("submission")}) ||
-        !Schema(Object, Profile == EWireProfile::Contract46 ? TEXT("session-command-envelope-v3-viewer-identities") : TEXT("session-command-envelope-v2-weapon-instances")) ||
+        !Schema(Object, Profile != EWireProfile::Historical44 ? TEXT("session-command-envelope-v3-viewer-identities") : TEXT("session-command-envelope-v2-weapon-instances")) ||
         !StringField(Object, TEXT("command_id"), Candidate.CommandId) ||
         !StringField(Object, TEXT("session_id"), Candidate.SessionId) ||
         !NullableString(Field(Object, TEXT("request_id")), Candidate.RequestId) ||
@@ -584,13 +585,13 @@ bool ReadOutcome(int32 HttpStatus, const FString& Text, FOutcome& OutOutcome, FR
         return false;
     }
     const TSharedPtr<FJsonObject>& Object = Candidate.Json;
-    const bool bContract46 = Profile == EWireProfile::Contract46;
-    if (Schema(Object, bContract46 ? TEXT("error-envelope-v2-diagnostics") : TEXT("error-envelope-v1")))
+    const bool bViewerIdentities = Profile != EWireProfile::Historical44;
+    if (Schema(Object, bViewerIdentities ? TEXT("error-envelope-v2-diagnostics") : TEXT("error-envelope-v1")))
     {
         const TSharedPtr<FJsonObject> Error = ObjectField(Object, TEXT("error"));
         if (HttpStatus < 400 || HttpStatus > 599 || !ExactKeys(Object, {TEXT("schema_version"), TEXT("error")}) ||
             !(ExactKeys(Error, {TEXT("code"), TEXT("message")}) ||
-                (bContract46 && ExactKeys(Error, {TEXT("code"), TEXT("message"), TEXT("diagnostics")}))) ||
+                (bViewerIdentities && ExactKeys(Error, {TEXT("code"), TEXT("message"), TEXT("diagnostics")}))) ||
             !StringField(Error, TEXT("code"), Candidate.Code) || !StringField(Error, TEXT("message"), Candidate.Message))
         {
             return Fail(OutError, TEXT("invalid_error"), TEXT("Error envelope requires its actual error HTTP status and string code/message."));
@@ -638,7 +639,8 @@ bool ReadOutcome(int32 HttpStatus, const FString& Text, FOutcome& OutOutcome, FR
         return true;
     }
     FString Operation;
-    if (!Schema(Object, bContract46 ? TEXT("session-command-outcome-v46-contract") : TEXT("session-command-outcome-v44-contract")) ||
+    if (!Schema(Object, Profile == EWireProfile::Contract49 ? TEXT("session-command-outcome-v47-contract") :
+            Profile == EWireProfile::Contract46 ? TEXT("session-command-outcome-v46-contract") : TEXT("session-command-outcome-v44-contract")) ||
         !ExactKeys(Object, {TEXT("schema_version"), TEXT("command_id"), TEXT("outcome_code"), TEXT("operation"),
             TEXT("committed"), TEXT("accepted"), TEXT("session"), TEXT("checkpoint"), TEXT("event_range")}) ||
         !StringField(Object, TEXT("command_id"), Candidate.CommandId) ||

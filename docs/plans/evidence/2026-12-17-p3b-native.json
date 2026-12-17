@@ -1,0 +1,95 @@
+{
+  "dateUtc": "2026-12-17",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "674e9e11b7a9448ba73070e6425615e98af5ba75",
+  "criteria": "60dbf57e01c0e2c76d74e0184d16b7193d2e217f",
+  "runtimeSource": "caef2931a7bfebb47dd52fef8f932a8c4d8fd3fb",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "installed": {
+    "privatePath": ".local/core-49.3.0/.development-provenance.json",
+    "sha256": "c18271a20de6e33eedd3966e94fd6e8b73e303e7ac49aefc629ec774d98f17cc"
+  },
+  "package": {
+    "files": 50,
+    "bytes": 976482993.0,
+    "executableSha256": "999158E1BCDB91B0999CB149B9C4FB854005A4D39D670CFEBD11026291A6EF50",
+    "exactMembershipAndHashes": true,
+    "seconds": 129.883807,
+    "result": {
+      "privatePath": ".local/development/p3b-package-result.json",
+      "sha256": "ed6de7abda5f8e22a7359c89100b4f4a4b78fa235c88e11616f95232bb81d5a1"
+    },
+    "inventory": {
+      "privatePath": ".local/development/p3b-outside-copy.json",
+      "sha256": "06131b0cb476756bb367f1a2817500b84d7c730caa1f634e86b301411cf63869"
+    }
+  },
+  "review": {
+    "scope": "Source and original requirements only, pinned Git objects. Independent fresh roles without inherited history. Read-only, approval never, no memory, no networking and no execution by instruction in workspace-write / auto_review. No independent OS sandbox enforcement.",
+    "CODE": {
+      "agent": "p3b_code",
+      "result": "PASS",
+      "note": "Health alone does not authenticate an attached server. Use a verified host. The retained 46 receipt parser lacks a dedicated positive native control."
+    },
+    "REQ": {
+      "agent": "p3b_req",
+      "result": "PASS",
+      "note": "Added an explicit non-visible Attach reproduction and Windows forwarding test for 46 after source review. Updated current guide links in the documentation pass."
+    }
+  },
+  "checks": {
+    "Unit": {
+      "passed": 28,
+      "result": {
+        "privatePath": ".local/development/p3b-unit-20261217T022822Z/result.json",
+        "sha256": "9edd6b6b2006fbf3fc87bee755374c3a19ee7b9a020b9a4d7babe827bf3bed51"
+      }
+    },
+    "Resources": {
+      "passed": 4,
+      "result": {
+        "privatePath": ".local/testpackage/20261217T022843Z-7c7dec1366604f91af46f49ecdf6761d/result.json",
+        "sha256": "39df6c0055a4835c88f4caff782cc9220270e94800e2ec033727de9e1f105bd2"
+      },
+      "hostStop": null
+    },
+    "Managed": {
+      "passed": 3,
+      "result": {
+        "privatePath": ".local/testpackage/20261217T022850Z-bd63b643d341469094ab9579f8478d2d/result.json",
+        "sha256": "bfe97f41167dbd832d33430e8361092e48ee87bae0b990a944b975128d952e35"
+      },
+      "hostStop": "STOPPED"
+    },
+    "Attach": {
+      "passed": 3,
+      "result": {
+        "privatePath": ".local/testpackage/20261217T022955Z-d4806d7f7de34303adfc180221d0b090/result.json",
+        "sha256": "193e085f84f972917ce7904dca0ecf4a8e18dfce476a47b05f54f4b06e4d1588"
+      },
+      "hostStop": "ATTACHED_NOT_STOPPED",
+      "health": "ATTACHED_HEALTHY",
+      "ownerStop": "STOPPED",
+      "ownership": {
+        "privatePath": ".local/development/p3b-attach-result.json",
+        "sha256": "0cbea2053e4e6a0230c48db4d546bf68f537461361fcb7efc3188a864f2a6225"
+      }
+    }
+  },
+  "failedAttempts": [
+    "Two Python launcher assertions compared the spelling of the Windows temporary path against its resolved form. Resolved expected executable paths and reran all 25 successfully."
+  ],
+  "limits": "No Linux, clean-host, physical held-button, full gameplay or cross-build save acceptance. See separate visible evidence for screen observations.",
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 28,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  }
+}

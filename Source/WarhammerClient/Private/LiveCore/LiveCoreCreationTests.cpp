@@ -132,10 +132,12 @@ bool LoadActivePlayerMetadata(FAutomationTestBase& Test, FString& Out, FString& 
 {
     FString Text;
     const FString Path = FPaths::Combine(FPaths::ProjectDir(),
-        TEXT("tests/migration/fixtures/fc52e9166ff6380b606269ce362f4f1cbc6a2835/contracts/examples/sessions/session-metadata-created.json"));
+        TEXT("tests/migration/fixtures/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/contracts/examples/sessions/session-metadata-created.json"));
     if (!FFileHelper::LoadFileToString(Text, *Path)) { Test.AddError(TEXT("Selected metadata control is unavailable.")); return false; }
     Warhammer::Migration::E01::FReadError Error; TSharedPtr<FJsonObject> Root;
     if (!Warhammer::Migration::E01::ParseObject(Text, Root, Error)) { Test.AddError(TEXT("Selected metadata control is invalid.")); return false; }
+    // Published examples intentionally carry an illustrative build identity.
+    Root->SetStringField(TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"));
     SessionId = Root->GetStringField(TEXT("session_id"));
     Root->SetStringField(TEXT("session_state"), TEXT("active")); Root->SetNumberField(TEXT("session_revision"), 1);
     Root->SetField(TEXT("last_activity_at"), MakeShared<FJsonValueNull>());
