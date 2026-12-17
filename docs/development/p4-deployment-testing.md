@@ -107,7 +107,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Viewer verification failed.' }
 
 ## P4D-V1 — Draft and privacy
 
-1. Paste the temporary ID in the session field and choose Open existing session as A. Expect five placed and nine unplaced models. Scroll the left panel to the offered choices and select `deploy:army-alpha:strategic-reserve-unit`. This is an ordinary deployment choice despite the unit name.
+1. Paste the temporary ID in the session field and choose Open existing session as A. Expect five placed and nine unplaced models. Scroll the left panel to the offered choices and select **Submit now: Deploy army-alpha:strategic-reserve-unit**. This is an ordinary deployment choice despite the unit name.
 2. Enter `bad` for X, 57 for Y and 0 for facing. Review must show a format error without sending anything. Replace X with 7 and review. Expect a distinct preview, the original counts and an unchanged revision. Click the preview. It must not act like a placed token. Edit, then cancel. Check the preview disappears.
 3. Review the same pose again. Hand off, check the empty curtain and select Ready. Verify B has no editor for A’s request. Hand back to A. Check the old pose and marker are gone. Continue in the same session.
 

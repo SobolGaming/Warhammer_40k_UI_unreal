@@ -94,6 +94,9 @@ bool FLiveCoreDeploymentOfferTest::RunTest(const FString& Parameters)
     Unsupported(TEXT(R"("rules_unit_instance_id":"unit-1")"), TEXT(R"("rules_unit_instance_id":"UNIT-1")"));
     Unsupported(TEXT(R"("component_unit_instance_ids":["unit-1"])"), TEXT(R"("component_unit_instance_ids":["other"])"));
     Unsupported(TEXT(R"("model_instance_ids":["model-1"])"), TEXT(R"("model_instance_ids":["model-1","model-2"])"));
+    Unsupported(TEXT(R"("models_by_id":{)"), TEXT(R"("models_by_id":{
+        "model-2":{"entity_kind":"model","model_instance_id":"model-2","owner_player_id":"player-a",
+            "unit_instance_id":"unit-1","rules_unit_instance_id":"unit-1","state":"undeployed","pose":null},)"));
     Unsupported(TEXT(R"("state":"undeployed")"), TEXT(R"("state":"reserves")"));
     Unsupported(TEXT(R"("pose":null)"), TEXT(R"("pose":null,"split_origin":{})"));
     Unsupported(TEXT(R"("is_attached_rules_unit":false)"), TEXT(R"("is_attached_rules_unit":true)"));

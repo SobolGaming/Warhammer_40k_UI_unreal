@@ -465,6 +465,8 @@ bool FLiveCoreDeploymentReconcileTest::RunTest(const FString& Parameters)
     if (!SeedDeployment(*this, Client.Get(), Attempts)) { return false; }
     const auto& State = Client->GetState();
     const auto Offer = State.Deployment.GetValue();
+    // Selecting the unit already succeeded before this deployment request.
+    Access::MutableState(Client.Get()).AcceptedActionCount = 1;
     const FVector2D Position(20, 10);
     auto Changed = Offer;
     ++Changed.Revision;
@@ -506,10 +508,15 @@ bool FLiveCoreDeploymentReconcileTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The original HTTP error and missing detail survive the read"), State.Error.Contains(TEXT("HTTP 422")) &&
         State.Error.Contains(TEXT("proposal_invalid")) && State.Error.Contains(TEXT("Detailed engine reasons were not supplied")));
     TestTrue(TEXT("No fabricated receipt or accepted action"), !State.bLastCommandHasOutcome && !State.bLastCommandCommitted &&
-        !State.bLastCommandAccepted && State.RecordedCommandError.IsEmpty() && State.AcceptedActionCount == 0);
+        !State.bLastCommandAccepted && State.RecordedCommandError.IsEmpty() && State.AcceptedActionCount == 1);
     TestEqual(TEXT("Restoration never submits automatically"), Attempts.Num(), 3);
+    Client->Refresh();
+    Access::ProjectionReply(Client.Get(), 200, LiveCoreDeploymentTest::Projection());
+    TestTrue(TEXT("Refresh cannot report an earlier accepted choice as deployment success"),
+        !State.Status.Contains(TEXT("accepted")) && State.AcceptedActionCount == 1 && !State.bLastCommandHasOutcome &&
+        State.Deployment.IsSet() && State.Deployment->Matches(Offer));
     TestTrue(TEXT("Explicit new confirmation can send a corrected pose"), Client->SubmitDeployment(Offer, FVector2D(7, 57), 0));
-    TestEqual(TEXT("One corrected submission"), Attempts.Num(), 4);
+    TestEqual(TEXT("One corrected submission"), Attempts.Num(), 5);
     Client->Shutdown();
     return true;
 }

@@ -350,6 +350,16 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         Field(Model, TEXT("split_origin")).IsValid() || !CenteredCircle(Model, Offer.RadiusInches))
     { return {}; }
 
+    // Even if the offer names one model, never treat a visibly larger
+    // physical or rules unit as an ordinary single-model placement.
+    for (const auto& Pair : Models->Values)
+    {
+        if (Exact(Pair.Key, Offer.ModelId)) { continue; }
+        const auto Other = Pair.Value->AsObject();
+        if (IsString(Other, TEXT("unit_instance_id"), *Offer.UnitId) ||
+            IsString(Other, TEXT("rules_unit_instance_id"), *Offer.UnitId)) { return {}; }
+    }
+
     // Roster selection IDs and physical instance IDs are different namespaces.
     // This slice can resolve the army only for a player with one disclosed army.
     for (const auto& Roster : State.PublicArmyRosters)
@@ -1214,7 +1224,9 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text)
     State = MoveTemp(Candidate);
     if (bHandoff) { HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1; }
     State.Status = !State.RecordedCommandError.IsEmpty() ? TEXT("Core recorded a rejected command; authoritative state refreshed.") :
-        State.AcceptedActionCount > 0 ? TEXT("Core accepted the player action; authoritative state refreshed.") : TEXT("Connected. Choose an option offered by Core.");
+        State.bLastCommandHasOutcome && State.bLastCommandAccepted && State.AcceptedActionCount > 0
+            ? TEXT("Core accepted the player action. Authoritative state refreshed.")
+            : TEXT("Connected. Authoritative state refreshed.");
     Changed();
 }
 void FLiveCoreSession::Refresh()
