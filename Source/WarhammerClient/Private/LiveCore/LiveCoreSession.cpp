@@ -354,7 +354,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     // physical or rules unit as an ordinary single-model placement.
     for (const auto& Pair : Models->Values)
     {
-        if (Exact(Pair.Key, Offer.ModelId)) { continue; }
+        if (FStringView(*Pair.Key, Pair.Key.Len()).Equals(Offer.ModelId, ESearchCase::CaseSensitive)) { continue; }
         const auto Other = Pair.Value->AsObject();
         if (IsString(Other, TEXT("unit_instance_id"), *Offer.UnitId) ||
             IsString(Other, TEXT("rules_unit_instance_id"), *Offer.UnitId)) { return {}; }
