@@ -2,6 +2,8 @@
 
 The [canonical checklist](../plans/unreal-migration-plan.md) owns status. The coordinator uses the Windows x64 Development Game and Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use only disposable sessions. Keep the whole Windows copy together. Start each block from PowerShell 7. Run one game window at a time, up to ten minutes each, after build, native and independent source checks.
 
+The coordinator completed [native verification and source reviews](../plans/evidence/2026-12-17-p3c-native.json) and [both graphical checks](../plans/evidence/2026-12-17-p3c-visible.json) on 2026-12-17 UTC. No owner retest is required. The following instructions reproduce those checks.
+
 ## Prepared workstation copy
 
 No build is needed here. The verified copy from `855b2ba72c01ebd6066decc2bc4779065c5a740b` has 50 files (976,740,017 bytes). Its executable SHA-256 is `ae863bb3d5988f54c9b5e6479db5d651ef53a07ce8c5ec940e326f33c14498a9`. Use the following Managed command from a fresh PowerShell 7 shell. The Attach recipe below uses the same executable via the saved path.
@@ -82,7 +84,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p3c-client-executable.txt' -Raw).
 & ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskExe -Mode Core -CoreMode Attach -CoreVersion '49.3.0' -Endpoint 'http://127.0.0.1:19159/'
 ```
 
-In terminal 2, use the development credentials supplied by the repository launcher. The helper creates a new session and submits the opening choices and first deployment via Core’s public HTTP API. It must never operate on a pre-existing game. This block copies the temporary ID to the clipboard, replacing its previous contents. Keep the ID private. After the game closes, the helper performs read-only checks of both viewer revisions and projection hashes.
+In terminal 2, use the development credentials supplied by the repository launcher. Check that the Attach status is `ATTACHED_HEALTHY` and that terminal 1 started the verified 49.3.0 server. Catalog health alone cannot establish its build. The helper creates a new session and submits the opening choices and first deployment via Core’s public HTTP API. It must never operate on a pre-existing game. This block copies the temporary ID to the clipboard, replacing its previous contents. Keep the ID private. After the game closes, the helper performs read-only checks of both viewer revisions and projection hashes.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'

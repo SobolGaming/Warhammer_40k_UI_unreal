@@ -1,0 +1,116 @@
+{
+  "dateUtc": "2026-12-17",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "79731e324a0c576d0a6668f9520aa9e54cfbd36e",
+  "criteria": "c4cb602f34331d2c588e599e5b5140a1f4f97529",
+  "runtimeSource": "855b2ba72c01ebd6066decc2bc4779065c5a740b",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 976740017,
+    "executableSha256": "ae863bb3d5988f54c9b5e6479db5d651ef53a07ce8c5ec940e326f33c14498a9",
+    "inventory": {
+      "privatePath": ".local/development/p3c-outside-copy.json",
+      "sha256": "44042290065ef1e1698d76d1c2e2e4e1aba210e9aea4b6f87795865a7f5ff297"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3c-package-result.json",
+      "sha256": "807a2e67cc9bebdef8355b36f2c48dc4f1623d150f25c2f2f5879a47c896f73e"
+    }
+  },
+  "launchCheckpoint": "1c47f6860501d61c871874366574c326b09c5ff3",
+  "tester": "Codex coordinator through Computer Use on the ordinary packaged game with real development Core. UI observations are separate from process receipts.",
+  "instructions": "docs/development/p3c-manual-testing.md",
+  "captures": {
+    "privatePath": ".local/development/p3c-visible-captures/index.json",
+    "sha256": "5d1a9c7c3e222f5adec7c3477a11b35b48df74797ed4073b16d0add17103ef72",
+    "count": 34,
+    "note": "The images, per-run logs and disposable IDs remain private."
+  },
+  "launches": [
+    {
+      "mode": "Managed",
+      "startedUtc": "2026-12-17T05:11:44.4859687Z",
+      "finishedUtc": "2026-12-17T05:12:55.6097159Z",
+      "gameLifetimeSeconds": 57.1860379,
+      "maximumVisibleSeconds": 600,
+      "launcherExit": 0,
+      "gameExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "coreCleanupConfirmed": true,
+      "forcedLauncherCleanup": false,
+      "forcedGameCleanup": false,
+      "supervisor": {
+        "privatePath": ".local/development/p3c-visible-20261217T051144Z-da4ff9fc4e4449aabd7f99c5bbfb5b00/result.json",
+        "sha256": "665f1439a2000e0e40b29b58b24dd4fa4f73592922cec48e873ebf7bb373161e"
+      },
+      "captureRange": "01-12",
+      "managedStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    {
+      "mode": "Attach",
+      "startedUtc": "2026-12-17T05:13:43.4906248Z",
+      "finishedUtc": "2026-12-17T05:15:25.2775653Z",
+      "gameLifetimeSeconds": 99.0990805,
+      "maximumVisibleSeconds": 600,
+      "launcherExit": 0,
+      "gameExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "coreCleanupConfirmed": true,
+      "forcedLauncherCleanup": false,
+      "forcedGameCleanup": false,
+      "supervisor": {
+        "privatePath": ".local/development/p3c-visible-20261217T051343Z-9c4557bbfab643d79ebdd76529d30b4a/result.json",
+        "sha256": "24be6f45ae44b5559c2d369c46eed63563d201d6523d284738ae09fe48d6dc7d"
+      },
+      "captureRange": "13-34",
+      "health": "ATTACHED_HEALTHY",
+      "stop": "ATTACHED_NOT_STOPPED"
+    }
+  ],
+  "separateHostOwner": {
+    "status": "STOPPED",
+    "owned": true,
+    "forcedTermination": false,
+    "privatePath": ".local/development/p3c-visible-outer-stop.json",
+    "sha256": "c56708141b391b45fe975a49306cb26bf1c8721b2c15973cb76bf9a590f6e3b6"
+  },
+  "verification": {
+    "bothPlayerRevisionsAndHashesUnchanged": true,
+    "health": "ATTACHED_HEALTHY",
+    "status": "PASS",
+    "verifiedUtc": "2026-12-17T05:15:30.5815569Z",
+    "privatePath": ".local/development/p3c-visible-recovery-check.json",
+    "sha256": "40d932c3f4ca453abf9f3cd3619db88a973a911def62b948c9e93710821cd1d6"
+  },
+  "P3C-V1": {
+    "result": "PASS",
+    "observations": [
+      "Resized to 1451x864 including title bar. Player A saw zero placed and 14 unplaced with no invented tokens. Clicks on a yellow objective and empty board focused the board without selecting or submitting.",
+      "Zoom changed the board. Clicking the inspection panel returned focus to the panel. Panel scrolling and F left the zoomed board unchanged. Refresh kept A at revision 9 with zero accepted actions.",
+      "Handoff removed the board, inspection, ID, decisions and roster. B saw their own view with no selection, zero placed and 14 unplaced. Managed stopped on normal exit."
+    ]
+  },
+  "P3C-V2": {
+    "result": "PASS",
+    "observations": [
+      "The helper created a new session on an independently owned server. Through the public API it completed setup choices and the first deployment. The game opened that position as A at revision 26 with zero accepted actions, five placed and nine unplaced.",
+      "Inspected all five player-b scout tokens. The observed ID suffixes and XY inches were 001 (3,3), 005 (4.8,4.8), 003 (3,6.6), 004 (4.8,3), 002 (3,4.8), all at Z zero. Only the selected token was green.",
+      "Dragging from another token to empty board kept the selected model and camera. Panel focus and scrolling preserved both. Zooming out retained selection. An empty click cleared it and a pick in the changed view hit the intended model.",
+      "Same-revision refresh cleared details and highlight. Models could be picked again. F restored framing with the selection intact. Handoff cleared all outgoing data. B opened at revision 23 without a selection, inspected their own token and cleared it by clicking a yellow objective.",
+      "No action was accepted by either viewer during inspection. After normal client exit both revisions and full projection hashes matched their own baselines. The healthy server was stopped by its owner."
+    ]
+  },
+  "limits": "Read-only inspection of centered circles only. No interactive deployment or movement, other shapes, overlap cycling, held-button OS switching, Linux or clean-machine verification."
+}
