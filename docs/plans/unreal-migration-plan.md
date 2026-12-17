@@ -8,7 +8,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-DEP1 — Deploy one model
 
-[PR #12](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/12) merged from `954ba774f2c8c6b3c432cdc2eacf2170b4432005` as `657a8d3273a74f3a663c44bdd443810594a54f6c` on 2026-12-17 at 17:26:11 UTC. Branch `codex/p4-deployment` starts at that merge. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3269) and the Windows x64 Development Game.
+[PR #12](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/12) merged from `954ba774f2c8c6b3c432cdc2eacf2170b4432005` as `657a8d3273a74f3a663c44bdd443810594a54f6c` on 2026-12-17 at 17:26:11 UTC. Branch `codex/p4-deployment` for [PR #13](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/13) starts at that merge. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3269) and the Windows x64 Development Game.
 
 **Stop at ordinary ground deployment for one unattached, unsplit, circular model.** The existing P3c setup helper supplies the earlier grouped placement on a fresh test game. Grouped deployment, other shapes, split or attached units, board-click editing, terrain heights, movement including P4a, other decision families, new endpoints and Linux acceptance stay open. This does not enable end-to-end setup from an empty game.
 

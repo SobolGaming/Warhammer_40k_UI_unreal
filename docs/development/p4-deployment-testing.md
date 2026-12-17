@@ -64,6 +64,30 @@ $taskExe = (Get-Content -LiteralPath './.local/p4dep-client-executable.txt' -Raw
 & ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskExe -Mode Core -CoreMode Attach -CoreVersion '49.3.0' -Endpoint 'http://127.0.0.1:19159/'
 ```
 
+### Optional automated reproduction
+
+The native deployment test needs **its own fresh session** on that host. It performs the invalid submission, explicit reconciliation and corrected deployment. Use a fresh PowerShell 7 terminal for this test and leave terminal 1 running. The test uses the built Editor module. The automated run and the visible run must use different sessions.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+& ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
+$receiptPath = & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p3c_session.py
+if ($LASTEXITCODE -ne 0) { throw 'Session preparation failed.' }
+$report = Join-Path (Get-Location).Path ('.local/deployment-' + [guid]::NewGuid().ToString('N'))
+try {
+    $env:WH_P4D_DISPOSABLE_SESSION = (Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).session_id
+    & 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' (Join-Path (Get-Location).Path 'WarhammerClient.uproject') -NullRHI -RenderOffScreen -unattended -nosplash -nosound -NoCrashDialog -NoLiveCoding "-ReportExportPath=$report" '-ExecCmds=Automation RunTests Warhammer.LiveCore.Deployment.RealSession' '-TestExit=Automation Test Queue Empty'
+    if ($LASTEXITCODE -ne 0) { throw 'Deployment test process failed.' }
+    $result = Get-Content -LiteralPath (Join-Path $report 'index.json') -Raw | ConvertFrom-Json
+    if ($result.succeeded -ne 1 -or $result.tests.Count -ne 1 -or $result.tests[0].fullTestPath -cne 'Warhammer.LiveCore.Deployment.RealSession') { throw 'Check the deployment test report.' }
+} finally { $env:WH_P4D_DISPOSABLE_SESSION = $null }
+& ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/verify_p4_deployment.py --verify $receiptPath
+if ($LASTEXITCODE -ne 0) { throw 'Viewer verification failed.' }
+```
+
+### Visible run
+
 In terminal 2, use the development credentials supplied by the repository launcher. Check that the Attach status is `ATTACHED_HEALTHY` and that terminal 1 started the verified 49.3.0 server. Catalog health alone cannot establish its build. The helper creates a new session and submits the opening choices and first deployment via Core’s public HTTP API. It must never operate on a pre-existing game. This block copies the temporary ID to the clipboard, replacing its previous contents. Keep the ID private. After the game closes, the helper checks both final projections for the submitted placement using GET only.
 
 ```powershell
