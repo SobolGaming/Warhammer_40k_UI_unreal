@@ -80,6 +80,27 @@ struct FLiveCorePublicArmyRoster
     TArray<FLiveCoreRosterStartingCargo> StartingCargo;
 };
 
+// An ordinary, single-component, single-model offer from the current player projection.
+// ProposalDigest binds the entire issued proposal (including mission and zone data)
+// without passing an arbitrary JSON object through the UI or into a submission.
+struct FLiveCoreDeploymentRequest
+{
+    FString SessionId;
+    int64 Revision = -1;
+    FString PlayerId;
+    FString ArmyId;
+    FString UnitId;
+    FString ModelId;
+    FString RequestId;
+    FString GameId;
+    FString RulesetHash;
+    FString SourceRuleId;
+    FString ProposalDigest;
+    double RadiusInches = 0.0;
+
+    bool Matches(const FLiveCoreDeploymentRequest& Other) const;
+};
+
 // Presentation of the authenticated projection only; never a second legality path.
 enum class ELiveCoreDecisionPresentation : uint8
 {
@@ -89,7 +110,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     ParameterizedUnsupported,
     OtherActor,
     UnsupportedActor,
-    FiniteOptions
+    FiniteOptions,
+    Deployment
 };
 
 struct FLiveCoreState
@@ -127,6 +149,7 @@ struct FLiveCoreState
     int32 AcceptedActionCount = 0;
     FBox2D BoardBoundsInches = FBox2D(ForceInit);
     TArray<FLiveCoreOption> Options;
+    TOptional<FLiveCoreDeploymentRequest> Deployment;
     TArray<FLiveCoreTerrain> Terrain;
     TArray<FLiveCoreObjective> Objectives;
     // Only actual placed models with supplied poses; undeployed/reserve models stay absent.
@@ -191,10 +214,12 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
     const FString& Operation, FOutcome& OutOutcome, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"));
 // Applies a validated known receipt without advancing the applied projection identity.
-bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bFiniteAction, FLiveCoreState& State);
+bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bPlayerAction, FLiveCoreState& State);
 FString MakeStartCommand(const FString& SessionId, const FString& CommandId);
 FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId,
     int64 Revision, const FString& RequestId, const FString& OptionId);
+FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
+    const FVector2D& PositionInches, double FacingDegrees);
 }
 
 // All methods, delegates and state access belong to the game thread. The HTTP completion
@@ -216,6 +241,8 @@ public:
     void ContinuePlayerHandoff();
     void SelectOfferedOption(const FString& OptionId);
     void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
+    // Only explicit confirmation of the current, reviewed offer may submit a pose.
+    bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const FVector2D& PositionInches, double FacingDegrees);
     void Refresh();
     // Explicit user action only: resends the retained command bytes, ID and original role.
     // Session creation has no retry identity and cannot use this reconciliation path.
@@ -234,7 +261,9 @@ private:
         int64 ExpectedRevision = -1;
         ECredential Credential = ECredential::Player;
         FString ViewerPlayerId = TEXT("player-a");
-        bool bFiniteAction = false;
+        // Retain the exact reviewed scope separately from the immutable HTTP body.
+        TOptional<FLiveCoreDeploymentRequest> Deployment;
+        FString InvalidDeploymentResponse;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;
     FLiveCoreState State;
@@ -261,13 +290,15 @@ private:
 #endif
     void Changed();
     void Fail(const FString& Message);
-    void MarkUnknown(const FString& Message, bool bCreation);
+    void MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment = false);
     void Request(const FString& Verb, const FString& Path, ECredential Credential,
         const FString& Body, bool bMutation, FReadReply&& OnReply);
     void CreateCanonicalSession();
     void HandleCreateReply(int32 Status, const FString& Response);
     void HandleExistingReply(int32 Status, const FString& Response, const FString& ExpectedSessionId);
+    void BeginPlayerCommand(FPendingCommand&& Command);
     void SendPendingCommand();
+    void HandleCommandReply(int32 Status, const FString& Text);
     void FetchProjection();
     void HandleProjectionReply(int32 Status, const FString& Text);
     void OpenPlayerSession(const FString& Endpoint, const FString& SessionId, const FString& ViewerPlayerId);

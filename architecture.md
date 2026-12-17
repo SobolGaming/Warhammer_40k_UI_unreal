@@ -6,7 +6,7 @@ This guide describes the source tree and current component boundaries. The [cano
 
 P1c completed explicit selected44.5 protocol/runtime adoption with a narrow typed public-roster seam. The [native results](docs/plans/evidence/2026-10-24-p1c-core-adoption.md) cover the affected build, focused tests, real Managed/Attach setup workflow and repaired preparation recipe. Fresh CODE/REQ SOURCE reviews passed separately at a31f64f. This adds no roster editor or new rendered/Linux result.
 
-P3c retains [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md) for the existing preview, including the public roster added by [PR #10](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/10), merged as `674e9e1`. The [P3c verification guide](docs/development/p3c-manual-testing.md) covers both launch modes and a position with five placed models. The [canonical plan](docs/plans/unreal-migration-plan.md) records the tested package and results. The earlier [P2c rendered checks](docs/plans/evidence/2026-11-16-p2c-visible.json) remain specific to Core 46.
+P4-DEP1 retains [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md) for the existing preview, including the public roster added by [PR #10](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/10), merged as `674e9e1`. The [P3c verification guide](docs/development/p3c-manual-testing.md) covers both launch modes and a position with five placed models. The [canonical plan](docs/plans/unreal-migration-plan.md) records the tested package and results. The earlier [P2c rendered checks](docs/plans/evidence/2026-11-16-p2c-visible.json) remain specific to Core 46.
 
 ## Repository map
 
@@ -49,6 +49,7 @@ flowchart LR
     User[Player]
     subgraph Unreal[Unreal client process]
         Panel[Slate session and choices panel]
+        Draft[Local single-model deployment draft]
         Surface[Slate board input surface]
         Session[FLiveCoreSession and LiveCoreProtocol]
         State[Viewer-scoped state, roster subset and decision status]
@@ -64,7 +65,9 @@ flowchart LR
     end
     User --> Panel
     User --> Surface
-    Panel -->|Explicit create, reopen, handoff/Ready, choice, refresh, reconcile| Session
+    Panel -->|Review, edit, cancel| Draft
+    Draft -->|Advisory marker| Scene
+    Panel -->|Explicit create, reopen, handoff/Ready, choice, confirm placement, refresh, reconcile| Session
     Data -->|Development create input| Session
     Session -->|Public HTTP requests| Host
     Host -->|Receipts and player projection| Session
@@ -76,7 +79,7 @@ flowchart LR
     Camera --> Scene
 ```
 
-The live client creates/opens as **player-a** and P2b adds explicit local handoff to the existing **player-b** principal, and a loopback `http://127.0.0.1:<port>` endpoint. Admin credentials are used for catalog/create/start operations; displayed state and finite choices come from the player projection. Remote participants, spectators, general session selection and complete gameplay are planned product work, not capabilities implied by the diagram.
+The live client creates/opens as **player-a** and P2b adds explicit local handoff to the existing **player-b** principal, and a loopback `http://127.0.0.1:<port>` endpoint. Admin credentials are used for catalog/create/start operations; displayed state, placements and finite choices come from the player projection. Remote participants, spectators, general session selection and complete gameplay are planned product work, not capabilities implied by the diagram.
 
 ### Session, HTTP and protocol
 
@@ -96,7 +99,7 @@ Only one request is active at a time. HTTP completion is delivered on the game t
 
 `SessionRevision` and `ProjectionRevision` carry the current authenticated viewer namespace. Player revisions count visible events: a committed receipt can jump by several events or leave the count unchanged; administrator command-boundary revisions and another player's counts are separate. First player load after administrator start and handoff after another player's view establish a fresh same-viewer baseline. The client copies issued request/option/entity aliases and never reconstructs them or compares revision values across viewers. `ProjectionRevision` changes only after a validated projection; `ProjectionVersion` is a local delivery counter, including a same-revision refresh. The scene uses that delivery counter; a receipt alone never pretends new geometry arrived. Player `last_activity_at` is null. HTTP cursors remain opaque viewer-bound tokens.
 
-`ELiveCoreDecisionPresentation` separates unavailable data, no pending decision, a hidden placeholder, an unsupported parameterized editor, another actor, an unsupported actor and own finite options. Empty finite inventories stay distinct from no pending decision. Only a validated finite request belonging to the explicitly bound current development player supplies buttons. Hidden placeholders yield no actor, request identity or options for display. `InvalidateDecisionPresentation` clears local options/request identity/type together before refresh, on finite dispatch and on unknown completion or projection-parse failure; it preserves the separately retained command and authoritative revision. A valid atomic snapshot restores the current presentation. These are UI states, not inferred legality or permission to fetch another viewer's data.
+`ELiveCoreDecisionPresentation` separates unavailable data, no pending decision, a hidden placeholder, an unsupported parameterized editor, another actor, an unsupported actor own finite options and a single-model deployment offer. Empty finite inventories stay distinct from no pending decision. Only the current authenticated player receives submission controls for their supported requests. Hidden placeholders yield no actor, request identity or options for display. `InvalidateDecisionPresentation` clears the deployment offer, local options, request identity and type together before refresh, on dispatch and on unknown completion or projection-parse failure; it preserves the separately retained command and authoritative revision. A valid atomic snapshot restores the current presentation. These are UI states, not inferred legality or permission to fetch another viewer's data.
 
 ### Public army roster seam
 
@@ -104,7 +107,7 @@ The selected player projection may include `public_army_rosters` with the same t
 
 P3a adds [LiveCoreRosterPresentation](Source/WarhammerClient/Private/LiveCore/LiveCoreRosterPresentation.h), a pure read-only text builder over this existing DTO. The Slate panel places its wrapped summary after the action controls in the existing scrollbox. Unhandled left clicks on panel text/background focus the panel, so read-only roster clicks take keyboard ownership from the board; interactive children retain their normal handlers. It reads the current state on every text evaluation, including invalidation without a changed projection version; no outgoing roster string is cached. Busy/UNKNOWN, unavailable projection, handoff and detach suppress prior identities. Disclosure flags govern whether stored attachment/cargo arrays may be rendered. The helper has no Core, HTTP, catalog, session mutation or camera dependency. P3a native/SOURCE and required graphical checks passed within the canonical finite checklist; [visible results](docs/plans/evidence/2026-11-16-p3a-visible.json) record actual scrolling, focus, viewer disclosure, failure/reopen and normal ownership cleanup. PR #10 merged as `674e9e1`. Broader P3 and Linux checks remain open.
 
-The summary labels original selections and supplied IDs rather than current battlefield formations or invented names. It is not a roster editor or completed physical-instance join. Points/options/detailed compositions, catalog-name resolution, broader picking and selected-entity synchronization remain P2–P5 work. Coherency casualty and source-reposition choices still need the appropriate public-request editor in P4; Core determines legal offers, validates and applies the player-selected removal; the client only collects the public choice. Existing finite setup choices remain the only current submission UI.
+The summary labels original selections and supplied IDs rather than current battlefield formations or invented names. It is not a roster editor or completed physical-instance join. Points/options/detailed compositions, catalog-name resolution, broader picking and selected-entity synchronization remain P2–P5 work. Coherency casualty and source-reposition choices still need the appropriate public-request editor in P4; Core determines legal offers, validates and applies the player-selected removal; the client only collects the public choice. The panel handles finite choices and the single placement case below.
 
 ### Create, submit and refresh
 
@@ -148,7 +151,7 @@ sequenceDiagram
     end
 ```
 
-The currently demonstrated action is `select_secondary_missions`; this is a finite setup choice, not general gameplay. P1b labels each button **Submit now: …** because clicking dispatches immediately without a second confirmation step. A current offered option's original request/option IDs and revision are preserved. The client never creates a legal choice or a movement witness merely to satisfy its UI. Typed rejection diagnostics retain their authenticated Core codes and nullable fields or unsupported reason code; generic/no-detail branches retain the explicit fidelity gap. No raw engine object or invented violation is exposed. HTTP422 error envelopes are uncommitted and differ from recorded-invalid command outcomes; HTTP status alone does not choose the branch. Known rejection diagnostics remain distinct from transient projection-read errors. A failed refresh clears actionable options and request presentation; stale choices are not re-enabled.
+The initial action `select_secondary_missions` is a finite setup choice. P1b labels each button **Submit now: …** because clicking dispatches immediately without a second confirmation step. A current offered option's original request/option IDs and revision are preserved. The client never creates a legal choice or a movement witness merely to satisfy its UI. Typed rejection diagnostics retain their authenticated Core codes and nullable fields or unsupported reason code; generic/no-detail branches retain the explicit fidelity gap. No raw engine object or invented violation is exposed. HTTP422 error envelopes are uncommitted and differ from recorded-invalid command outcomes; HTTP status alone does not choose the branch. Known rejection diagnostics remain distinct from transient projection-read errors. A failed refresh clears actionable options and request presentation; stale choices are not re-enabled.
 
 An uncertain command retains its exact envelope, ID and credential/viewer scope for explicit reconciliation. A matching journalled response is the original receipt and can precede the latest projection; it does not authorize replacing newer applied geometry with historical state. Reconcile that command, then read the current same-viewer projection. **Uncertain session creation is different:** the create operation has no retry identity in this client, so it blocks automatic retry/recreation. HTTP status and available Core messages remain visible; a timeout or generic error envelope is not treated as proof of rollback.
 
@@ -178,7 +181,7 @@ The existing launchers supply player-a and player-b through distinct environment
 
 
 - `BeginPlay` initializes the session object, required meshes/material, transient camera and light. Tick attaches the Slate overlay when the viewport/controller is available.
-- `SLiveCorePanel` contains endpoint, create, known-session ID/Open, typed decision explanations, immediate-submit options, outcome/errors, refresh, reconcile and Frame board controls. The board occupies a separate hit-testable camera surface beside the panel.
+- `SLiveCorePanel` contains endpoint, create, known-session ID/Open, typed decision explanations, immediate-submit options, the deployment editor, outcome/errors, refresh, reconcile and Frame board controls. The board occupies a separate hit-testable camera surface beside the panel.
 - `Changed` rebuilds presentation actors only for a newly applied session/projection delivery. The board is a flat display mesh; real terrain polygon boundaries are thin raised outlines; objectives and placed models use discs. These meshes have no gameplay collision and do not define legality.
 - Core coordinates are inches. `DisplayPoint` recenters the board, converts to centimetres and reverses the table Y axis for Unreal display. Models without authoritative poses stay absent; no deployment position is fabricated.
 - Teardown unbinds session/application callbacks, detaches widgets before freeing their scene, cancels active HTTP, releases owned input and destroys transient actors. Mesh/material references are held strongly while the scene needs them.
@@ -193,7 +196,13 @@ A left release inside the board after less than four logical units of travel req
 
 The selected array index and weak token components belong to one scene delivery. The panel resolves the issued model ID, owner and position directly from that delivery. Session notifications cancel pending clicks and clear the tint and index, including same-revision refresh and invalidation before a failed read. Handoff and teardown remove the actors. No selection enters a request, roster mapping or saved game.
 
-The [P3c setup helper](tests/migration/prepare_p3c_session.py) runs only in tests. It uses authenticated HTTP to create a separate disposable position, then compares both viewer revisions and hashes on request. The packaged client contains no deployment editor.
+The [P3c setup helper](tests/migration/prepare_p3c_session.py) runs only in tests. It uses authenticated HTTP to create a separate disposable position, then compares both viewer revisions and hashes on request. P4-DEP1 reuses only its initial position. The [deployment verifier](tests/migration/verify_p4_deployment.py) reads both player views and checks the actual model identities and poses. It cannot mutate a session.
+
+### Single-model deployment
+
+`LiveCoreProtocol` checks the public pending decision against the matching proposal, actor, mission, component, undeployed circular model and unique disclosed player army. It carries a typed offer and a digest of the issued proposal. Grouped, split, attached and other unsupported requests supply no editor or placeholder buttons. [FDeploymentDraft](Source/WarhammerClient/Private/LiveCore/LiveCoreDeploymentDraft.h) freezes the reviewed decimal inches and facing. The pink marker uses the supplied base radius, lives outside the list of pickable tokens and never changes counts or camera bounds. Edit, cancel, refresh and handoff remove it.
+
+Confirm calls `FLiveCoreSession::SubmitDeployment`. Only the exact current offer can create a v3 player command. The public parameterized payload supplies Z zero and the reviewed pose. The client shows a placed token only after reading it back from Core. The [pinned server](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/adapters/server.py#L719-L790) looks up committed IDs before checking the revision and publishes only committed staged outcomes. A bare 422 has no commitment flags. The client locks mutations, displays the returned error and keeps the exact command. Only a repeated `proposal_invalid` on explicit reconciliation of that deployment can initiate an authenticated offer check. Editing resumes only for an unchanged player, revision, offer and context. This does not manufacture a receipt. Other ambiguous cases remain locked. The [opt-in real test](Source/WarhammerClient/Private/LiveCore/LiveCoreDeploymentIntegrationTests.cpp) and [reproduction guide](docs/development/p4-deployment-testing.md) cover this development-host workflow.
 
 ### Camera and input ownership
 
