@@ -348,7 +348,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     for (const FString& Id : ModelIds)
     {
         const auto Model = Object(Models, *Id);
-        double Radius;
+        double Radius = 0.0;
         if (!IsString(Model, TEXT("model_instance_id"), *Id) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
             !IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) || !IsString(Model, TEXT("rules_unit_instance_id"), *Offer.UnitId) ||
             !IsString(Model, TEXT("state"), TEXT("undeployed")) || !Null(Model, TEXT("pose")) ||
