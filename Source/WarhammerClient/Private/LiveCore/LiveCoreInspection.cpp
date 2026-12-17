@@ -84,8 +84,8 @@ FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)
     if (State.Models.IsValidIndex(SelectedIndex))
     {
         const auto& Model = State.Models[SelectedIndex];
-        Text += FString::Printf(TEXT("\nModel   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f\nClick empty space to clear."),
-            *Model.Id, *Model.OwnerPlayerId, Model.PositionInches.X, Model.PositionInches.Y, Model.PositionInches.Z);
+        Text += FString::Printf(TEXT("\nModel   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f\nFacing   %.3f°\nClick empty space to clear."),
+            *Model.Id, *Model.OwnerPlayerId, Model.PositionInches.X, Model.PositionInches.Y, Model.PositionInches.Z, Model.FacingDegrees);
     }
     else if (!State.Models.IsEmpty())
     {

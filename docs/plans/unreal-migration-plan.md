@@ -8,7 +8,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-DEP2 — Deploy one small unit
 
-[PR #13](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/13) merged from `a25a7e83925cb3331bfd87b77fcd47a25d9abd11` as `c0279c3181ec0300f4a28f61922d71e4ccad7fe9` at 2026-12-17 23:31:31 UTC. Branch `codex/p4-group-deployment` starts at that merge. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3269) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
+[PR #13](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/13) merged from `a25a7e83925cb3331bfd87b77fcd47a25d9abd11` as `c0279c3181ec0300f4a28f61922d71e4ccad7fe9` at 2026-12-17 23:31:31 UTC. Branch `codex/p4-group-deployment` for [PR #14](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/14) starts at that merge. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3269) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
 
 **Stop after the first five-model deployment from a fresh game.** Support ordinary ground deployment of one unattached, unsplit unit with one to five centered circular bases. Five covers the largest unit in this opening fixture. It is a preview limit. Defer larger groups, attachments, other shapes, split successors, formation generation, board-click editing, further placement families, movement and Linux acceptance.
 

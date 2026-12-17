@@ -32,6 +32,7 @@ struct FLiveCoreModel
     FString OwnerPlayerId;
     FVector PositionInches = FVector::ZeroVector;
     double RadiusInches = 0.0;
+    double FacingDegrees = 0.0;
 };
 
 // Original pre-session selection identities, not inferred current formation or
@@ -80,23 +81,41 @@ struct FLiveCorePublicArmyRoster
     TArray<FLiveCoreRosterStartingCargo> StartingCargo;
 };
 
-// An ordinary, single-component, single-model offer from the current player projection.
+struct FLiveCoreDeploymentMember
+{
+    FString ModelId;
+    double RadiusInches = 0.0;
+
+    bool operator==(const FLiveCoreDeploymentMember& Other) const
+    {
+        return ModelId.Equals(Other.ModelId, ESearchCase::CaseSensitive) && RadiusInches == Other.RadiusInches;
+    }
+};
+
+struct FLiveCoreDeploymentPose
+{
+    FString ModelId;
+    FVector2D PositionInches = FVector2D::ZeroVector;
+    double FacingDegrees = 0.0;
+};
+
+// An ordinary, single-component offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
 // without passing an arbitrary JSON object through the UI or into a submission.
 struct FLiveCoreDeploymentRequest
 {
+    static constexpr int32 MaxMembers = 5; // Editor capacity, independent of Core legality.
     FString SessionId;
     int64 Revision = -1;
     FString PlayerId;
     FString ArmyId;
     FString UnitId;
-    FString ModelId;
+    TArray<FLiveCoreDeploymentMember> Members; // Exact proposal order.
     FString RequestId;
     FString GameId;
     FString RulesetHash;
     FString SourceRuleId;
     FString ProposalDigest;
-    double RadiusInches = 0.0;
 
     bool Matches(const FLiveCoreDeploymentRequest& Other) const;
 };
@@ -219,7 +238,7 @@ FString MakeStartCommand(const FString& SessionId, const FString& CommandId);
 FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId,
     int64 Revision, const FString& RequestId, const FString& OptionId);
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
-    const FVector2D& PositionInches, double FacingDegrees);
+    const TArray<FLiveCoreDeploymentPose>& Poses);
 }
 
 // All methods, delegates and state access belong to the game thread. The HTTP completion
@@ -241,8 +260,8 @@ public:
     void ContinuePlayerHandoff();
     void SelectOfferedOption(const FString& OptionId);
     void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
-    // Only explicit confirmation of the current, reviewed offer may submit a pose.
-    bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const FVector2D& PositionInches, double FacingDegrees);
+    // Only explicit confirmation of the complete reviewed offer may submit a placement.
+    bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses);
     void Refresh();
     // Explicit user action only: resends the retained command bytes, ID and original role.
     // Session creation has no retry identity and cannot use this reconciliation path.

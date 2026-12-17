@@ -339,25 +339,33 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         !String(Context, TEXT("source_rule_id"), Offer.SourceRuleId) || !Exact(Offer.SourceRuleId, TEXT("core_rules_deploy_armies")) ||
         !String(Proposal, TEXT("unit_instance_id"), Offer.UnitId) ||
         !StringIds(Proposal, TEXT("component_unit_instance_ids"), Components) || Components.Num() != 1 || !Exact(Components[0], Offer.UnitId) ||
-        !StringIds(Proposal, TEXT("model_instance_ids"), ModelIds) || ModelIds.Num() != 1)
+        !StringIds(Proposal, TEXT("model_instance_ids"), ModelIds) ||
+        ModelIds.IsEmpty() || ModelIds.Num() > FLiveCoreDeploymentRequest::MaxMembers)
     { return {}; }
 
-    Offer.ModelId = ModelIds[0];
-    const auto Model = Object(Models, *Offer.ModelId);
-    if (!IsString(Model, TEXT("model_instance_id"), *Offer.ModelId) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
-        !IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) || !IsString(Model, TEXT("rules_unit_instance_id"), *Offer.UnitId) ||
-        !IsString(Model, TEXT("state"), TEXT("undeployed")) || !Null(Model, TEXT("pose")) ||
-        Field(Model, TEXT("split_origin")).IsValid() || !CenteredCircle(Model, Offer.RadiusInches))
-    { return {}; }
+    // The proposal supplies row order. The map supplies current ownership and
+    // individual footprints. Never partially expose a group with a bad row.
+    for (const FString& Id : ModelIds)
+    {
+        const auto Model = Object(Models, *Id);
+        double Radius;
+        if (!IsString(Model, TEXT("model_instance_id"), *Id) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
+            !IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) || !IsString(Model, TEXT("rules_unit_instance_id"), *Offer.UnitId) ||
+            !IsString(Model, TEXT("state"), TEXT("undeployed")) || !Null(Model, TEXT("pose")) ||
+            Field(Model, TEXT("split_origin")).IsValid() || !CenteredCircle(Model, Radius))
+        { return {}; }
+        Offer.Members.Add(FLiveCoreDeploymentMember{Id, Radius});
+    }
 
-    // Even if the offer names one model, never treat a visibly larger
-    // physical or rules unit as an ordinary single-model placement.
+    // ModelIds is unique. Reject any omitted physical or rules-unit member.
     for (const auto& Pair : Models->Values)
     {
-        if (FStringView(*Pair.Key, Pair.Key.Len()).Equals(Offer.ModelId, ESearchCase::CaseSensitive)) { continue; }
         const auto Other = Pair.Value->AsObject();
-        if (IsString(Other, TEXT("unit_instance_id"), *Offer.UnitId) ||
-            IsString(Other, TEXT("rules_unit_instance_id"), *Offer.UnitId)) { return {}; }
+        if (!IsString(Other, TEXT("unit_instance_id"), *Offer.UnitId) &&
+            !IsString(Other, TEXT("rules_unit_instance_id"), *Offer.UnitId)) { continue; }
+        const FStringView Key(*Pair.Key, Pair.Key.Len());
+        if (!ModelIds.ContainsByPredicate([Key](const FString& Id)
+            { return Key.Equals(Id, ESearchCase::CaseSensitive); })) { return {}; }
     }
 
     // Roster selection IDs and physical instance IDs are different namespaces.
@@ -378,9 +386,9 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
 bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other) const
 {
     return Revision == Other.Revision && Exact(SessionId, Other.SessionId) && Exact(PlayerId, Other.PlayerId) &&
-        Exact(ArmyId, Other.ArmyId) && Exact(UnitId, Other.UnitId) && Exact(ModelId, Other.ModelId) &&
+        Exact(ArmyId, Other.ArmyId) && Exact(UnitId, Other.UnitId) && Members == Other.Members &&
         Exact(RequestId, Other.RequestId) && Exact(GameId, Other.GameId) && Exact(RulesetHash, Other.RulesetHash) &&
-        Exact(SourceRuleId, Other.SourceRuleId) && Exact(ProposalDigest, Other.ProposalDigest) && RadiusInches == Other.RadiusInches;
+        Exact(SourceRuleId, Other.SourceRuleId) && Exact(ProposalDigest, Other.ProposalDigest);
 }
 
 namespace LiveCoreProtocol
@@ -546,9 +554,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             !String(Model, TEXT("owner_player_id"), Item.OwnerPlayerId) || !String(Model, TEXT("state"), ModelState))
         { OutError = TEXT("Invalid Core model identity or missing placement state."); return false; }
         const auto Pose = Object(Model, TEXT("pose"));
-        double Facing;
         if (!Null(Model, TEXT("pose")) && (!Position(Object(Pose, TEXT("position")), Item.PositionInches) ||
-            !Number(Pose, TEXT("facing_degrees"), Facing) || Facing < 0.0 || Facing >= 360.0))
+            !Number(Pose, TEXT("facing_degrees"), Item.FacingDegrees) || Item.FacingDegrees < 0.0 || Item.FacingDegrees >= 360.0))
         { OutError = TEXT("Invalid Core model pose."); return false; }
 
         // Core can retain a pose after destruction or mask a formation as undeployed.
@@ -775,33 +782,46 @@ FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId, in
     return Command(SessionId, CommandId, RevisionValue, &RequestId, Submission);
 }
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
-    const FVector2D& PositionInches, double FacingDegrees)
+    const TArray<FLiveCoreDeploymentPose>& Poses)
 {
-    // These bounds match the display reader. Only Core tests placement legality.
     if (!SafeId(Offer.SessionId) || CommandId.IsEmpty() || Offer.Revision < 0 || Offer.Revision >= E01::MaximumExactRevision ||
-        !KnownPlayer(Offer.PlayerId) || Offer.ArmyId.IsEmpty() || Offer.UnitId.IsEmpty() || Offer.ModelId.IsEmpty() ||
+        !KnownPlayer(Offer.PlayerId) || Offer.ArmyId.IsEmpty() || Offer.UnitId.IsEmpty() ||
         Offer.RequestId.IsEmpty() || Offer.GameId.IsEmpty() || Offer.RulesetHash.IsEmpty() || Offer.ProposalDigest.IsEmpty() ||
         !Exact(Offer.SourceRuleId, TEXT("core_rules_deploy_armies")) ||
-        !FMath::IsFinite(PositionInches.X) || !FMath::IsFinite(PositionInches.Y) ||
-        FMath::Abs(PositionInches.X) > 1000000.0 || FMath::Abs(PositionInches.Y) > 1000000.0 ||
-        !FMath::IsFinite(FacingDegrees) || FacingDegrees < 0.0 || FacingDegrees >= 360.0)
+        Poses.IsEmpty() || Poses.Num() > FLiveCoreDeploymentRequest::MaxMembers || Poses.Num() != Offer.Members.Num())
     { return FString(); }
 
-    auto Point = MakeShared<FJsonObject>();
-    Point->SetNumberField(TEXT("x"), PositionInches.X);
-    Point->SetNumberField(TEXT("y"), PositionInches.Y);
-    Point->SetNumberField(TEXT("z"), 0.0);
-    auto Facing = MakeShared<FJsonObject>();
-    Facing->SetNumberField(TEXT("degrees"), FacingDegrees);
-    auto Pose = MakeShared<FJsonObject>();
-    Pose->SetObjectField(TEXT("position"), Point);
-    Pose->SetObjectField(TEXT("facing"), Facing);
-    auto Placement = MakeShared<FJsonObject>();
-    Placement->SetStringField(TEXT("army_id"), Offer.ArmyId);
-    Placement->SetStringField(TEXT("player_id"), Offer.PlayerId);
-    Placement->SetStringField(TEXT("unit_instance_id"), Offer.UnitId);
-    Placement->SetStringField(TEXT("model_instance_id"), Offer.ModelId);
-    Placement->SetObjectField(TEXT("pose"), Pose);
+    TArray<TSharedPtr<FJsonValue>> Placements;
+    TSet<FString> Seen;
+    for (int32 Index = 0; Index < Poses.Num(); ++Index)
+    {
+        const auto& Row = Poses[Index];
+        const auto& PositionInches = Row.PositionInches;
+        // These bounds match the display reader. Only Core tests placement legality.
+        if (Row.ModelId.IsEmpty() || !Exact(Row.ModelId, Offer.Members[Index].ModelId) || Seen.Contains(Row.ModelId) ||
+            !FMath::IsFinite(PositionInches.X) || !FMath::IsFinite(PositionInches.Y) ||
+            FMath::Abs(PositionInches.X) > 1000000.0 || FMath::Abs(PositionInches.Y) > 1000000.0 ||
+            !FMath::IsFinite(Row.FacingDegrees) || Row.FacingDegrees < 0.0 || Row.FacingDegrees >= 360.0)
+        { return FString(); }
+        Seen.Add(Row.ModelId);
+
+        auto Point = MakeShared<FJsonObject>();
+        Point->SetNumberField(TEXT("x"), PositionInches.X);
+        Point->SetNumberField(TEXT("y"), PositionInches.Y);
+        Point->SetNumberField(TEXT("z"), 0.0);
+        auto Facing = MakeShared<FJsonObject>();
+        Facing->SetNumberField(TEXT("degrees"), Row.FacingDegrees);
+        auto Pose = MakeShared<FJsonObject>();
+        Pose->SetObjectField(TEXT("position"), Point);
+        Pose->SetObjectField(TEXT("facing"), Facing);
+        auto Placement = MakeShared<FJsonObject>();
+        Placement->SetStringField(TEXT("army_id"), Offer.ArmyId);
+        Placement->SetStringField(TEXT("player_id"), Offer.PlayerId);
+        Placement->SetStringField(TEXT("unit_instance_id"), Offer.UnitId);
+        Placement->SetStringField(TEXT("model_instance_id"), Row.ModelId);
+        Placement->SetObjectField(TEXT("pose"), Pose);
+        Placements.Add(MakeShared<FJsonValueObject>(Placement));
+    }
 
     auto Context = MakeShared<FJsonObject>();
     Context->SetBoolField(TEXT("is_attached_rules_unit"), false);
@@ -816,7 +836,7 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
     Payload->SetStringField(TEXT("unit_instance_id"), Offer.UnitId);
     Payload->SetStringField(TEXT("placement_kind"), TEXT("deployment"));
     Payload->SetObjectField(TEXT("context"), Context);
-    Payload->SetArrayField(TEXT("model_placements"), {MakeShared<FJsonValueObject>(Placement)});
+    Payload->SetArrayField(TEXT("model_placements"), MoveTemp(Placements));
     auto Submission = MakeShared<FJsonObject>();
     Submission->SetStringField(TEXT("submission_kind"), TEXT("parameterized_payload"));
     Submission->SetObjectField(TEXT("payload"), Payload);
@@ -1090,7 +1110,7 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
     BeginPlayerCommand(MoveTemp(Command));
 }
 bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
-    const FVector2D& PositionInches, double FacingDegrees)
+    const TArray<FLiveCoreDeploymentPose>& Poses)
 {
     check(IsInGameThread());
     if (bStopped || State.bBusy || State.bUnknown || State.bHandoffPending || !State.bHasSession ||
@@ -1104,7 +1124,7 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
     FPendingCommand Command;
     Command.Id = TEXT("unreal-deploy-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = Offer.Revision; Command.Operation = TEXT("submit_parameterized_decision");
-    Command.Body = LiveCoreProtocol::MakeDeploymentCommand(Offer, Command.Id, PositionInches, FacingDegrees);
+    Command.Body = LiveCoreProtocol::MakeDeploymentCommand(Offer, Command.Id, Poses);
     if (Command.Body.IsEmpty()) { Fail(TEXT("The reviewed deployment could not be encoded.")); return false; }
     Command.Deployment = Offer;
     BeginPlayerCommand(MoveTemp(Command));

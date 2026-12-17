@@ -77,7 +77,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p4group-client-executable.txt' -R
 
 2. Review the draft. Expect five pink markers and zero placed. Click a marker and check it cannot be inspected. Edit the draft, verify all markers disappear while values remain, then review again.
 3. Confirm once. Verify the actual HTTP 422 and disabled deployment controls. Choose Reconcile unknown command once. Check the unchanged viewer revision, all five rows including the last Y of 45, and zero placed. No local diagnosis should replace the returned error.
-4. Correct only the final Y to 4.8. Review and confirm once. Expect one additional accepted action, five placed and nine unplaced. Inspect a blue scout, check its ID and position, then refresh. Hand off to A and check the same counts and next deployment choices. Close normally and confirm the owned server stops. Preserve private evidence.
+4. Correct only the final Y to 4.8. Review and confirm once. Expect one additional accepted action, five placed and nine unplaced. Inspect a blue scout, check its ID, position and 180° facing, then refresh. Hand off to A and check the same counts and next deployment choices. Close normally and confirm the owned server stops. Preserve private evidence.
 
 ## Automated deployment checks
 

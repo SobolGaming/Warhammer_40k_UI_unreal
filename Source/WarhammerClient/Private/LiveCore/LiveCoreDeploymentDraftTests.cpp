@@ -3,51 +3,128 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 
+namespace
+{
+constexpr EAutomationTestFlags DraftFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
+
+FLiveCoreDeploymentRequest DraftOffer()
+{
+    FLiveCoreDeploymentRequest Offer;
+    Offer.PlayerId = TEXT("player-b");
+    Offer.SessionId = TEXT("draft-session");
+    Offer.Revision = 29;
+    Offer.Members = {{TEXT("third"), 1.125}, {TEXT("First"), 0.5}, {TEXT("second"), 1.25},
+        {TEXT("fifth"), 0.75}, {TEXT("fourth"), 0.625}};
+    return Offer;
+}
+
+TArray<Warhammer::LiveCore::FDeploymentRow> DraftInputs()
+{
+    return {
+        {TEXT("third"), TEXT("3"), TEXT("3"), TEXT("180")},
+        {TEXT("First"), TEXT("3"), TEXT("4.8"), TEXT("10")},
+        {TEXT("second"), TEXT("3"), TEXT("6.6"), TEXT("0")},
+        {TEXT("fifth"), TEXT("4.8"), TEXT("3"), TEXT("90")},
+        {TEXT("fourth"), TEXT("4.8"), TEXT("45"), TEXT("123.456789")}
+    };
+}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentFieldsTest,
-    "Warhammer.LiveCore.Unit.Deployment.DecimalInput", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+    "Warhammer.LiveCore.Unit.Deployment.DecimalInput", DraftFlags)
 bool FLiveCoreDeploymentFieldsTest::RunTest(const FString& Parameters)
 {
     using namespace Warhammer::LiveCore;
     FDeploymentDraft Draft;
     FLiveCoreDeploymentRequest Offer;
+    Offer.Members.Add(FLiveCoreDeploymentMember{TEXT("model"), 0.5});
+    auto Review = [&](const TCHAR* X, const TCHAR* Y, const TCHAR* Facing)
+    {
+        return Draft.Review(Offer, {{TEXT("model"), X, Y, Facing}});
+    };
     for (const TCHAR* Bad : {TEXT(""), TEXT("-"), TEXT("."), TEXT("nan"), TEXT("1..5"), TEXT("3in"), TEXT("1,5"),
         TEXT("5e2"), TEXT("1000001"), TEXT("-1000001"), TEXT("1111111111111111111111111")})
     {
-        TestFalse(TEXT("Malformed coordinate"), Draft.Review(Offer, Bad, TEXT("7"), TEXT("0")));
-        TestFalse(TEXT("No frozen offer"), Draft.Offer.IsSet());
-        TestFalse(TEXT("Visible input diagnostic"), Draft.Error.IsEmpty());
+        TestFalse(TEXT("Malformed coordinate"), Review(Bad, TEXT("7"), TEXT("0")));
+        TestTrue(TEXT("No frozen offer or pose"), !Draft.Offer.IsSet() && Draft.Poses.IsEmpty());
+        TestTrue(TEXT("Visible input diagnostic"), Draft.Error.Contains(TEXT("Row 1 needs X")));
     }
-    TestFalse(TEXT("Y required"), Draft.Review(Offer, TEXT("1"), TEXT(""), TEXT("0")));
-    TestFalse(TEXT("Negative angle"), Draft.Review(Offer, TEXT("1"), TEXT("1"), TEXT("-1")));
-    TestFalse(TEXT("Full turn"), Draft.Review(Offer, TEXT("1"), TEXT("1"), TEXT("360")));
-    TestTrue(TEXT("No rule or board snapping"), Draft.Review(Offer, TEXT(" -1.123456789 "), TEXT(".25"), TEXT("359.99")));
-    TestTrue(TEXT("Pose precision"), Draft.PositionInches.X == -1.123456789 && Draft.PositionInches.Y == 0.25 &&
-        Draft.FacingDegrees == 359.99 && Draft.Error.IsEmpty());
-    TestFalse(TEXT("Review frozen"), Draft.Review(Offer, TEXT("2"), TEXT("3"), TEXT("4")));
+    TestFalse(TEXT("Y required"), Review(TEXT("1"), TEXT(""), TEXT("0")));
+    TestFalse(TEXT("Negative angle"), Review(TEXT("1"), TEXT("1"), TEXT("-1")));
+    TestFalse(TEXT("Full turn"), Review(TEXT("1"), TEXT("1"), TEXT("360")));
+    if (!TestTrue(TEXT("No rule or board snapping"), Review(TEXT(" -1.123456789 "), TEXT(".25"), TEXT("359.99")) &&
+        Draft.Poses.Num() == 1 && Draft.Rows.Num() == 1)) { return false; }
+    TestTrue(TEXT("Pose precision"), Draft.Poses[0].PositionInches.X == -1.123456789 &&
+        Draft.Poses[0].PositionInches.Y == 0.25 && Draft.Poses[0].FacingDegrees == 359.99 && Draft.Error.IsEmpty());
+    TestFalse(TEXT("Review frozen"), Review(TEXT("2"), TEXT("3"), TEXT("4")));
     Draft.Edit();
-    TestTrue(TEXT("Back to edit"), !Draft.Offer.IsSet() && Draft.X == TEXT("-1.123456789"));
+    TestTrue(TEXT("Back to edit"), !Draft.Offer.IsSet() && Draft.Poses.IsEmpty() && Draft.Rows[0].X == TEXT(" -1.123456789 "));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentGroupDraftTest,
+    "Warhammer.LiveCore.Unit.Deployment.CompleteGroup", DraftFlags)
+bool FLiveCoreDeploymentGroupDraftTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FDeploymentDraft Draft;
+    auto Offer = DraftOffer();
+    auto Rows = DraftInputs();
+    Rows[2].Y = TEXT("");
+    TestFalse(TEXT("Middle Y missing"), Draft.Review(Offer, Rows));
+    TestTrue(TEXT("Keep later input, publish no partial draft"), Draft.Error.Contains(TEXT("Row 3 needs Y")) &&
+        Draft.Rows.Num() == 5 && Draft.Rows[4].Y == TEXT("45") && Draft.Poses.IsEmpty() && !Draft.Offer.IsSet());
+    Rows[2].Y = TEXT("6.6");
+    Rows[4].Facing = TEXT("90deg");
+    TestFalse(TEXT("Invalid last angle"), Draft.Review(Offer, Rows));
+    TestTrue(TEXT("Identify field and row"), Draft.Error.Contains(TEXT("Row 5")) &&
+        Draft.Error.Contains(TEXT("facing")) && Draft.Poses.IsEmpty());
+    Rows = DraftInputs();
+    if (!TestTrue(TEXT("Complete draft"), Draft.Review(Offer, Rows) && Draft.Poses.Num() == 5)) { return false; }
+    for (int32 Index = 0; Index < Draft.Poses.Num(); ++Index)
+    {
+        TestTrue(TEXT("Issued order"), Draft.Poses[Index].ModelId.Equals(Offer.Members[Index].ModelId, ESearchCase::CaseSensitive));
+    }
+    TestTrue(TEXT("Per-model pose preserved"), Draft.Poses[0].FacingDegrees == 180 && Draft.Poses[1].PositionInches.Y == 4.8 &&
+        Draft.Poses[4].FacingDegrees == 123.456789 && Draft.Poses[4].PositionInches.Y == 45);
+    Draft.Edit();
+    TestTrue(TEXT("Editing keeps all fields but removes the preview"), Draft.Rows.Num() == 5 && Draft.Poses.IsEmpty());
+    Rows.Swap(0, 3);
+    TestFalse(TEXT("Reordered models"), Draft.Review(Offer, Rows));
+    TestTrue(TEXT("No text reused on a different model"), Draft.Rows.IsEmpty());
+    Rows = DraftInputs();
+    Rows[1].ModelId = TEXT("first");
+    TestFalse(TEXT("Case change"), Draft.Review(Offer, Rows));
+    Rows[1].ModelId = Rows[0].ModelId;
+    TestFalse(TEXT("Duplicate row"), Draft.Review(Offer, Rows));
+    Rows = DraftInputs();
+    Rows.Pop();
+    TestFalse(TEXT("Missing row"), Draft.Review(Offer, Rows));
+    Rows = DraftInputs();
+    Rows.Add(FDeploymentRow{TEXT("extra"), TEXT("4"), TEXT("5"), TEXT("0")});
+    TestFalse(TEXT("Extra row"), Draft.Review(Offer, Rows));
+    Offer.Members.Add(FLiveCoreDeploymentMember{TEXT("extra"), 1.0});
+    TestFalse(TEXT("Unsupported size"), Draft.Review(Offer, Rows));
     return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentDraftTest,
-    "Warhammer.LiveCore.Unit.Deployment.DraftLifetime", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+    "Warhammer.LiveCore.Unit.Deployment.DraftLifetime", DraftFlags)
 bool FLiveCoreDeploymentDraftTest::RunTest(const FString& Parameters)
 {
     using namespace Warhammer::LiveCore;
+    const auto Offer = DraftOffer();
     FLiveCoreState State;
     State.bHasSession = true;
-    State.SessionId = TEXT("draft-session");
-    FLiveCoreDeploymentRequest Offer;
-    Offer.PlayerId = State.ViewerPlayerId;
-    Offer.SessionId = State.SessionId;
-    Offer.Revision = 29;
-    Offer.ModelId = TEXT("model");
+    State.SessionId = Offer.SessionId;
+    State.ViewerPlayerId = Offer.PlayerId;
+    State.SessionRevision = State.ProjectionRevision = Offer.Revision;
     FDeploymentDraft Draft;
-    TestTrue(TEXT("Review"), Draft.Review(Offer, TEXT("20"), TEXT("10"), TEXT("0")));
+    if (!TestTrue(TEXT("Review"), Draft.Review(Offer, DraftInputs()))) { return false; }
     FDeploymentDraft Refresh = Draft;
     State.bBusy = true;
     Refresh.OnSessionChanged(State);
-    TestTrue(TEXT("Refresh removes preview"), Refresh.X.IsEmpty() && !Refresh.Offer.IsSet());
+    TestTrue(TEXT("Refresh removes preview"), Refresh.Rows.IsEmpty() && Refresh.Poses.IsEmpty() && !Refresh.Offer.IsSet());
     Draft.Stage = FDeploymentDraft::EStage::Submitted;
     Draft.OnSessionChanged(State);
     State.bBusy = false;
@@ -59,15 +136,29 @@ bool FLiveCoreDeploymentDraftTest::RunTest(const FString& Parameters)
     FDeploymentDraft Retry = Draft;
     Retry.OnSessionChanged(State);
     TestTrue(TEXT("Same offer restores only editing"), Retry.Stage == FDeploymentDraft::EStage::Editing &&
-        Retry.X == TEXT("20") && Retry.Y == TEXT("10") && !Retry.Offer.IsSet());
-    FDeploymentDraft Changed = Draft;
+        Retry.Rows.Num() == 5 && Retry.Rows[0].X == TEXT("3") && Retry.Rows[4].Y == TEXT("45") &&
+        Retry.Rows[4].Facing == TEXT("123.456789") && Retry.Poses.IsEmpty() && !Retry.Offer.IsSet());
+
+    auto Cleared = [&](const TCHAR* Label)
+    {
+        auto Changed = Draft;
+        Changed.OnSessionChanged(State);
+        TestTrue(Label, Changed.Rows.IsEmpty() && Changed.Poses.IsEmpty() && !Changed.Offer.IsSet());
+    };
     State.Deployment->Revision++;
-    Changed.OnSessionChanged(State);
-    TestTrue(TEXT("Revision change clears values"), Changed.X.IsEmpty());
+    Cleared(TEXT("Revision change clears values"));
     State.Deployment = Offer;
+    State.Deployment->Members.Swap(1, 4);
+    Cleared(TEXT("Changed member order clears all values"));
+    State.Deployment = Offer;
+    State.Deployment->Members[4].ModelId = TEXT("FOURTH");
+    Cleared(TEXT("Case-sensitive identity drift clears all values"));
+    State.Deployment = Offer;
+    State.bLastCommandHasOutcome = State.bLastCommandAccepted = true;
+    Cleared(TEXT("Acceptance clears values"));
+    State.bLastCommandHasOutcome = State.bLastCommandAccepted = false;
     State.bHandoffPending = true;
-    Draft.OnSessionChanged(State);
-    TestTrue(TEXT("Handoff clears values"), Draft.X.IsEmpty() && !Draft.Offer.IsSet());
+    Cleared(TEXT("Handoff clears values"));
     return true;
 }
 #endif

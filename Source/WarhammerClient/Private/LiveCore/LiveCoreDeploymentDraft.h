@@ -4,21 +4,26 @@
 
 namespace Warhammer::LiveCore
 {
-// Only Review freezes a pose. Pending input is private while the command is
-// unresolved and may return to editing only against the same verified offer.
+struct FDeploymentRow
+{
+    FString ModelId;
+    FString X;
+    FString Y;
+    FString Facing = TEXT("0");
+};
+
+// Rows retain the player's text. Review freezes one complete ordered pose set.
+// Unresolved input stays private until the same offer is verified again.
 struct FDeploymentDraft
 {
     enum class EStage : uint8 { Editing, Review, Submitted };
     EStage Stage = EStage::Editing;
-    FString X;
-    FString Y;
-    FString Facing = TEXT("0");
+    TArray<FDeploymentRow> Rows;
     FString Error;
-    FVector2D PositionInches = FVector2D::ZeroVector;
-    double FacingDegrees = 0.0;
+    TArray<FLiveCoreDeploymentPose> Poses;
     TOptional<FLiveCoreDeploymentRequest> Offer;
 
-    bool Review(const FLiveCoreDeploymentRequest& Current, FString InX, FString InY, FString InFacing);
+    bool Review(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows);
     void Edit();
     void OnSessionChanged(const FLiveCoreState& State);
 };

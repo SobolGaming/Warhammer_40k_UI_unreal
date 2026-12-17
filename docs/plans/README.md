@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P4-DEP2** in [PR #14](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/14) starts at PR #13 merge `c0279c3`. The [group deployment guide](../development/p4-group-deployment-testing.md) follows a fresh game through the first five-model placement.
+
 **P4-DEP1** in [PR #13](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/13) starts at PR #12 merge `657a8d3`. The [deployment guide](../development/p4-deployment-testing.md) covers the packaged workflow and disposable test game. [Automated results](evidence/2026-12-17-p4dep-native.json) and [screen results](evidence/2026-12-17-p4dep-visible.json) cover the bounded Windows increment.
 
 **P3c adds read-only model inspection.** [PR #12](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/12) starts at PR #11 merge `79731e3`. The [P3c guide](../development/p3c-manual-testing.md) includes the packaged launch, disposable deployment and two-player checks. The [native results](evidence/2026-12-17-p3c-native.json) and [screen observations](evidence/2026-12-17-p3c-visible.json) cover the verified Windows candidate.
