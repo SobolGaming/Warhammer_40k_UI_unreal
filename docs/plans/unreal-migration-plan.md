@@ -1,10 +1,38 @@
 # Unreal client migration and development plan
 
-**Revision 186, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 187, 2026-12-17 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-DEP2 — Deploy one small unit
+
+[PR #13](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/13) merged from `a25a7e83925cb3331bfd87b77fcd47a25d9abd11` as `c0279c3181ec0300f4a28f61922d71e4ccad7fe9` at 2026-12-17 23:31:31 UTC. Branch `codex/p4-group-deployment` starts at that merge. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3269) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
+
+**Stop after the first five-model deployment from a fresh game.** Support ordinary ground deployment of one unattached, unsplit unit with one to five centered circular bases. Five covers the largest unit in this opening fixture. It is a preview limit. Defer larger groups, attachments, other shapes, split successors, formation generation, board-click editing, further placement families, movement and Linux acceptance.
+
+### Implementation
+
+- [ ] Bind all and only the issued models, in request order, to the current player, army, physical unit and proposal. Reject incomplete, duplicate, extra, stale or unsupported membership. Preserve individual radii, IDs, poses, context and viewer revision.
+- [ ] Provide per-model X/Y inches and facing input at ground level. Reject malformed or incomplete input before review. Preview the whole draft separately from authoritative tokens, counts, picking and camera bounds. Edit or cancel locally. Clear old controls and markers on invalidation or handoff.
+- [ ] Confirm the full group in one public command. No partial submission, local legality or guessed positions. Preserve exact-command reconciliation, restore all rows only on the verified unchanged offer and retain the single-model workflow.
+
+### Verification
+
+- [ ] Fresh independent CODE and requirements audits of frozen runtime source. Test group membership and order, draft lifetime, invalid input, stale offers, duplicates and precise serialization.
+- [ ] Build Windows x64 Editor and Game, cook and verify the complete package copy. Run offline controls, native Unit and Camera, resources, Managed and Attach regressions and the real one-model and group tests. Verify an invalid group, explicit recovery and all five authoritative placements for both players.
+- [ ] **P4G-V1 — Fresh game, privacy and input.** Create a game as A. Choose fixed Assassination and Bring It Down. Hand off to B and choose the same pair. Return to A and complete reserve declarations. Hand off to B and deploy the scout unit. Check five rows and no placed models. Try an incomplete draft, cancel it and check a partially filled draft clears through handoff and return. A must have no B editor.
+- [ ] **P4G-V2 — One group, one result.** In issued order enter (3,3), (3,4.8), (3,6.6), (4.8,3), (4.8,45), all facing 180°. Review five advisory markers, verify no model can be selected, edit and review again. Confirm once. Expect HTTP 422 and locked mutation controls. Explicitly reconcile, check all five original rows, change only the final Y to 4.8 and review. Confirm once. Inspect a placed scout, refresh and hand over to A. Expect five placed, nine unplaced and the next deployment choice. Close normally and verify owned Core cleanup.
+
+Both graphical checks block this PR. The Codex coordinator uses the frozen Windows x64 Development Game, the exact Core above and [complete preparation, build, copy, launch and input instructions](../development/p4-group-deployment-testing.md). After preparation, launch in PowerShell 7 from the repository root.
+
+```powershell
+$taskExe = (Get-Content -LiteralPath './.local/p4group-client-executable.txt' -Raw).Trim()
+& ./scripts/Start-Client.ps1 -CoreMode Managed -CoreVersion 49.3.0 -Port 19158 -ClientExecutable $taskExe
+```
+
+Use one owned game window at a time for at most ten minutes each. Record UTC, tester, source, executable hash, server identity, observations, cleanup and private evidence paths. Do not publish sessions or screenshots. No owner styling decision is needed.
 
 ## P4-DEP1 — Deploy one model
 
