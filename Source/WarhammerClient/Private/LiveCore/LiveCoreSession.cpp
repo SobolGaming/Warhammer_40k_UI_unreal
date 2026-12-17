@@ -346,6 +346,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.SessionRevision = NewRevision; Candidate.ProjectionRevision = NewRevision;
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
+    Candidate.UnplacedModelCount = 0;
     Candidate.Options.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
@@ -405,13 +406,32 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     {
         const auto Model = Pair.Value->Type == EJson::Object ? Pair.Value->AsObject() : nullptr;
         FString ModelState;
-        if (!String(Model, TEXT("state"), ModelState)) { OutError = TEXT("Missing model placement state."); return false; }
-        if (!Exact(ModelState, TEXT("placed"))) { continue; }
         FLiveCoreModel Item;
+        if (!IsString(Model, TEXT("entity_kind"), TEXT("model")) ||
+            !String(Model, TEXT("model_instance_id"), Item.Id) || !FStringView(*Pair.Key, Pair.Key.Len()).Equals(Item.Id, ESearchCase::CaseSensitive) ||
+            !String(Model, TEXT("owner_player_id"), Item.OwnerPlayerId) || !String(Model, TEXT("state"), ModelState))
+        { OutError = TEXT("Invalid Core model identity or missing placement state."); return false; }
+        const auto Pose = Object(Model, TEXT("pose"));
+        double Facing;
+        if (!Null(Model, TEXT("pose")) && (!Position(Object(Pose, TEXT("position")), Item.PositionInches) ||
+            !Number(Pose, TEXT("facing_degrees"), Facing) || Facing < 0.0 || Facing >= 360.0))
+        { OutError = TEXT("Invalid Core model pose."); return false; }
+
+        // Core can retain a pose after destruction or mask a formation as undeployed.
+        // Only the explicit placed state permits a display token.
+        if (Exact(ModelState, TEXT("undeployed")) || Exact(ModelState, TEXT("reserves")) || Exact(ModelState, TEXT("embarked")) ||
+            Exact(ModelState, TEXT("destroyed")) || Exact(ModelState, TEXT("removed")))
+        {
+            ++Candidate.UnplacedModelCount;
+            continue;
+        }
+        if (!Exact(ModelState, TEXT("placed"))) { OutError = TEXT("Unsupported Core model placement state."); return false; }
         const auto Shape = Object(Object(Model, TEXT("geometry")), TEXT("support_shape"));
-        if (!String(Model, TEXT("model_instance_id"), Item.Id) || !FStringView(*Pair.Key, Pair.Key.Len()).Equals(Item.Id, ESearchCase::CaseSensitive) ||
-            !String(Model, TEXT("owner_player_id"), Item.OwnerPlayerId) || !Position(Object(Object(Model, TEXT("pose")), TEXT("position")), Item.PositionInches) ||
-            !IsString(Shape, TEXT("kind"), TEXT("circle")) || !Number(Shape, TEXT("radius_inches"), Item.RadiusInches) || Item.RadiusInches <= 0)
+        const auto Center = Object(Shape, TEXT("center"));
+        double X, Y;
+        if (!Pose.IsValid() || !IsString(Shape, TEXT("kind"), TEXT("circle")) ||
+            !Number(Center, TEXT("x_inches"), X) || !Number(Center, TEXT("y_inches"), Y) || X != 0.0 || Y != 0.0 ||
+            !Number(Shape, TEXT("radius_inches"), Item.RadiusInches) || Item.RadiusInches <= 0)
         { OutError = TEXT("Placed model lacks supported actual pose/base geometry."); return false; }
         Candidate.Models.Add(MoveTemp(Item));
     }
@@ -484,6 +504,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
 void InvalidateProjectionPresentation(FLiveCoreState& State)
 {
     InvalidateDecisionPresentation(State);
+    State.UnplacedModelCount = 0;
     State.bHasPublicArmyRosters = false;
     State.PublicArmyRosters.Reset();
 }

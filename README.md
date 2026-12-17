@@ -2,9 +2,11 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**P3c adds read-only model inspection.** Left-click a blue model token to highlight it in green and inspect its supplied ID, owner and position in inches. Click empty space to clear. Refresh or handoff also clears the selection. New games start with unplaced models. The [P3c guide](docs/development/p3c-manual-testing.md) includes a test position with five placed models.
+
 **P3b targets Core 49.3.0** at [`c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md). It updates the existing preview for the new creation, metadata and command contracts. The [P3b guide](docs/development/p3b-manual-testing.md) covers setup, packaging and verification. See the [canonical migration plan](docs/plans/unreal-migration-plan.md) for the current results and prepared workstation copy.
 
-Read [architecture.md](architecture.md) for the source tree, component boundaries and session flow. Native Linux testing, complete battles, battlefield picking and additional decision editors remain future work.
+Read [architecture.md](architecture.md) for the source tree, component boundaries and session flow. Native Linux testing, complete battles, broader battlefield selection and additional decision editors remain future work.
 
 [PR #10](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/10) merged as `674e9e1`. It added the read-only roster summary of original selections, with separate notices for unavailable, empty and undisclosed information. Its [P3a package and test instructions](docs/development/p3a-manual-testing.md) require the explicit `-CoreVersion 46.0.0` profile. Keep older packages, installations and sessions paired with their original Core.
 
@@ -83,12 +85,13 @@ The [P1b packaged check](docs/plans/evidence/2026-10-24-p1b-visible-preview.md) 
 
 | Control | Effect |
 |---|---|
+| Left-click a placed token or empty board | Inspect one model or clear the selection. Dragging cancels the click. |
 | Right-drag over the board | Orbit, with elevation limited to 20–85 degrees. |
 | Middle-drag over the board | Pan within the board's vicinity. |
 | Wheel over the focused board | Zoom within extent-based limits. After editing a UI field, click the board again first. |
 | **Frame board** in the panel | Fit the full board into the available area beside the panel; observed in the manual run. |
 | **F** with board focus | Frame the board; observed working in the packaged P1b run. The earlier manual F failure remains historical with cause unestablished. |
-| **Escape**, focus loss or application deactivation | Cancel the current camera drag. |
+| **Escape**, focus loss or application deactivation | Cancel the pending click or camera drag. |
 
 UI clicks, text entry and panel scrolling retain their own input. Camera gestures do not submit game actions. Resizing deliberately reframes the board; a normal state Refresh preserves your view. See the [current verification checklist](docs/plans/unreal-migration-plan.md).
 

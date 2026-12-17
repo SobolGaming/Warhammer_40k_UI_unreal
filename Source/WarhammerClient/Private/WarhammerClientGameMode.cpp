@@ -2,6 +2,7 @@
 
 #include "LiveCore/LiveCoreSession.h"
 #include "LiveCore/LiveCoreCamera.h"
+#include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreRosterPresentation.h"
 #include "Migration/E02InputPolicy.h"
 #include "Camera/CameraActor.h"
@@ -40,15 +41,11 @@
 
 namespace
 {
-constexpr double CmPerInch = 2.54;
+using Warhammer::LiveCore::CmPerInch;
+using Warhammer::LiveCore::DisplayPoint;
 constexpr double CameraHelpHeight = 32.0;
-
-// Display transform only: Core inches, +Y up-table -> Unreal centimetres, -Y.
-FVector DisplayPoint(const FVector& Inches, const FVector2D& Centre)
-{
-    return FVector((Inches.X - Centre.X) * CmPerInch,
-        -(Inches.Y - Centre.Y) * CmPerInch, Inches.Z * CmPerInch);
-}
+const FLinearColor ModelBlue(0.20f, 0.65f, 0.90f);
+const FLinearColor SelectedModelGreen(0.16f, 1.0f, 0.28f);
 }
 
 class SLiveCorePanel;
@@ -74,6 +71,9 @@ struct FLiveCoreScene
     TStrongObjectPtr<UStaticMesh> Cylinder;
     TStrongObjectPtr<UMaterialInterface> Material;
     TArray<TWeakObjectPtr<AActor>> BoardActors;
+    // Parallel to the current projection's placed-model array. Never join by roster position.
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> ModelTokens;
+    int32 SelectedModel = INDEX_NONE;
     FString Endpoint = TEXT("http://127.0.0.1:8765");
     FString SceneError;
     FString CameraError;
@@ -100,18 +100,37 @@ struct FLiveCoreScene
     void UpdateCamera();
     void FrameBoard();
 
+    void InspectAt(const FVector2D& Absolute);
+    void SetSelectedModel(int32 Index)
+    {
+        auto TintToken = [this](int32 TokenIndex, const FLinearColor& Colour)
+        {
+            if (!ModelTokens.IsValidIndex(TokenIndex)) { return; }
+            if (const auto Token = ModelTokens[TokenIndex].Get())
+            {
+                if (auto Tint = Cast<UMaterialInstanceDynamic>(Token->GetMaterial(0)))
+                { Tint->SetVectorParameterValue(TEXT("Color"), Colour); }
+            }
+        };
+        TintToken(SelectedModel, ModelBlue);
+        SelectedModel = Index;
+        TintToken(SelectedModel, SelectedModelGreen);
+    }
+
     void ClearBoard()
     {
+        SelectedModel = INDEX_NONE;
+        ModelTokens.Reset();
         for (const auto& Actor : BoardActors) { if (Actor.IsValid()) { Actor->Destroy(); } }
         BoardActors.Empty();
     }
 
-    void Mesh(UStaticMesh* Asset, const FVector& Position, const FVector& Scale,
+    UStaticMeshComponent* Mesh(UStaticMesh* Asset, const FVector& Position, const FVector& Scale,
         const FRotator& Rotation, const FLinearColor& Colour)
     {
-        if (!World() || !Asset || !Material.IsValid()) { return; }
+        if (!World() || !Asset || !Material.IsValid()) { return nullptr; }
         AActor* Actor = World()->SpawnActor<AActor>();
-        if (!Actor) { SceneError = TEXT("Could not create a board display actor."); return; }
+        if (!Actor) { SceneError = TEXT("Could not create a board display actor."); return nullptr; }
         Actor->SetFlags(RF_Transient);
         UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(Actor, NAME_None, RF_Transient);
         Actor->SetRootComponent(Component);
@@ -130,6 +149,7 @@ struct FLiveCoreScene
         Actor->SetActorRotation(Rotation);
         Actor->SetActorScale3D(Scale);
         BoardActors.Add(Actor);
+        return Component;
     }
 
     void Box(const FVector& Position, const FVector& SizeCm, const FLinearColor& Colour,
@@ -138,9 +158,9 @@ struct FLiveCoreScene
         Mesh(Cube.Get(), Position, SizeCm / 100.0, Rotation, Colour);
     }
 
-    void Disc(const FVector& Position, double RadiusInches, double HeightCm, const FLinearColor& Colour)
+    UStaticMeshComponent* Disc(const FVector& Position, double RadiusInches, double HeightCm, const FLinearColor& Colour)
     {
-        Mesh(Cylinder.Get(), Position, FVector(2 * RadiusInches * CmPerInch / 100.0,
+        return Mesh(Cylinder.Get(), Position, FVector(2 * RadiusInches * CmPerInch / 100.0,
             2 * RadiusInches * CmPerInch / 100.0, HeightCm / 100.0), FRotator::ZeroRotator, Colour);
     }
 };
@@ -264,6 +284,20 @@ public:
                                 Value.bLastCommandCommitted ? TEXT("true") : TEXT("false"))
                             : FString());
                     })]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
+                [SNew(SBorder)
+                    .Visibility_Lambda([this]() { return State().bHasSession && !State().bHandoffPending
+                        ? EVisibility::Visible : EVisibility::Collapsed; })
+                    .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+                    .BorderBackgroundColor(FLinearColor(0.035f, 0.075f, 0.10f))
+                    .Padding(10)
+                    [SNew(STextBlock).AutoWrapText(true)
+                        .ColorAndOpacity(FLinearColor(0.72f, 0.94f, 1.0f))
+                        .Text_Lambda([this]()
+                        {
+                            return Scene ? FText::FromString(Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel))
+                                : FText::GetEmpty();
+                        })]]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SNew(SButton).Text(FText::FromString(TEXT("Frame board")))
                     .IsEnabled_Lambda([this]() { return Scene && Scene->CameraNavigation.IsReady(); })
@@ -442,9 +476,14 @@ public:
         if (!Scene) { return FReply::Handled(); }
         Policy.FocusChanged(true);
         FReply Reply = FReply::Handled().SetUserFocus(SharedThis(this));
-        // Primary click only focuses the camera surface. It never picks, captures or submits.
-        if (Button == EKeys::LeftMouseButton || !Scene->CameraNavigation.IsReady()) { return Reply; }
-        const auto Effect = Policy.Press(Sample(G, E), Button == EKeys::RightMouseButton ? EPointerButton::Secondary : EPointerButton::Middle, {});
+        if (!Scene->CameraNavigation.IsReady()) { return Reply; }
+        const auto& State = Scene->Session->GetState();
+        // Preserve focus-only primary clicks before setup and during camera proofs.
+        if (Button == EKeys::LeftMouseButton && (!Warhammer::LiveCore::CanInspect(State) || State.Models.IsEmpty()))
+        { return Reply; }
+        const auto Pointer = Button == EKeys::LeftMouseButton ? EPointerButton::Primary :
+            Button == EKeys::RightMouseButton ? EPointerButton::Secondary : EPointerButton::Middle;
+        const auto Effect = Policy.Press(Sample(G, E), Pointer, {});
         if (Effect.bAcquireCapture)
         {
             CaptureUser = static_cast<int32>(E.GetUserIndex());
@@ -465,9 +504,14 @@ public:
     {
         using namespace Warhammer::Migration::E02;
         if (Policy.Snapshot().Capture.IsSet() && !MatchesCapture(E)) { return FReply::Unhandled(); }
-        if (E.GetEffectingButton() != EKeys::RightMouseButton && E.GetEffectingButton() != EKeys::MiddleMouseButton)
+        const FKey Button = E.GetEffectingButton();
+        if (Button != EKeys::LeftMouseButton && Button != EKeys::RightMouseButton && Button != EKeys::MiddleMouseButton)
         { return FReply::Handled(); }
-        const auto Effect = Policy.Release(Sample(G, E), E.GetEffectingButton() == EKeys::RightMouseButton ? EPointerButton::Secondary : EPointerButton::Middle, {});
+        const auto Pointer = Button == EKeys::LeftMouseButton ? EPointerButton::Primary :
+            Button == EKeys::RightMouseButton ? EPointerButton::Secondary : EPointerButton::Middle;
+        const auto Effect = Policy.Release(Sample(G, E), Pointer, {});
+        if (Effect.bRequestWorldPick && Scene && HasMouseCaptureByUser(CaptureUser, CapturePointer))
+        { Scene->InspectAt(E.GetScreenSpacePosition()); }
         FReply Reply = FReply::Handled();
         if (Effect.bReleaseCapture) { Reply.ReleaseMouseCapture(); }
         return Reply;
@@ -665,8 +709,32 @@ void FLiveCoreScene::Attach()
     bAttached = true;
 }
 
+void FLiveCoreScene::InspectAt(const FVector2D& Absolute)
+{
+    const auto& State = Session->GetState();
+    if (!Warhammer::LiveCore::CanInspect(State) || !CameraNavigation.IsReady() || !CameraError.IsEmpty()
+        || RenderedProjectionVersion != State.ProjectionVersion || RenderedSession != State.SessionId
+        || !Viewport() || !Viewport()->Viewport) { return; }
+    const auto Widget = Viewport()->GetGameViewportWidget();
+    APlayerController* Controller = World()->GetFirstPlayerController();
+    if (!Widget.IsValid() || !Controller) { return; }
+    const auto& Root = Widget->GetCachedGeometry();
+    const FVector2D Size = Root.GetLocalSize();
+    if (Size.X <= 0 || Size.Y <= 0) { return; }
+    // Use the whole viewport's pixel space, including the panel offset and DPI.
+    const FVector2D Pixel = Root.AbsoluteToLocal(Absolute) * FVector2D(Viewport()->Viewport->GetSizeXY()) / Size;
+    FVector Origin, Ray;
+    if (!Controller->DeprojectScreenPositionToWorld(Pixel.X, Pixel.Y, Origin, Ray)) { return; }
+    const int32 Hit = Warhammer::LiveCore::PickModel(State, Origin, Ray);
+    SetSelectedModel(ModelTokens.IsValidIndex(Hit) && ModelTokens[Hit].IsValid() ? Hit : INDEX_NONE);
+}
+
 void FLiveCoreScene::Changed()
 {
+    // Never carry a click or a token index across a session notification, even
+    // when a failed read or a same-revision refresh retains the previous version.
+    if (CameraSurface.IsValid()) { CameraSurface->Cancel(false); }
+    SetSelectedModel(INDEX_NONE);
     if (Panel.IsValid()) { Panel->RefreshOptions(); }
     const auto& State = Session->GetState();
     if (State.bHandoffPending)
@@ -679,7 +747,12 @@ void FLiveCoreScene::Changed()
         CameraNavigation = Warhammer::LiveCore::FTabletopCamera(); CameraError.Reset();
         return;
     }
-    if (State.bHasSession && State.ProjectionVersion > 0 && (RenderedSession != State.SessionId || RenderedProjectionVersion != State.ProjectionVersion))
+    if (!Warhammer::LiveCore::CanInspect(State))
+    {
+        for (const auto& Token : ModelTokens) { if (Token.IsValid()) { Token->SetVisibility(false); } }
+        return;
+    }
+    if (RenderedSession != State.SessionId || RenderedProjectionVersion != State.ProjectionVersion)
     {
         RebuildBoard();
     }
@@ -714,8 +787,9 @@ void FLiveCoreScene::RebuildBoard()
     }
     for (const auto& Model : State.Models)
     {
-        Disc(DisplayPoint(Model.PositionInches, Centre) + FVector(0, 0, 0.7),
-            Model.RadiusInches, 1.4, FLinearColor(0.20f, 0.65f, 0.90f));
+        constexpr double Height = Warhammer::LiveCore::TokenHeightCm;
+        ModelTokens.Add(Disc(DisplayPoint(Model.PositionInches, Centre) + FVector(0, 0, Height * 0.5),
+            Model.RadiusInches, Height, ModelBlue));
     }
     FBox DisplayBounds(FVector(-Size.X * CmPerInch * 0.5, -Size.Y * CmPerInch * 0.5, -2),
         FVector(Size.X * CmPerInch * 0.5, Size.Y * CmPerInch * 0.5, 2));

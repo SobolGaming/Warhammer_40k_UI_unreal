@@ -235,6 +235,67 @@ bool FLiveCoreProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreModelInventoryTest, "Warhammer.LiveCore.Unit.ModelInventory", Flags)
+bool FLiveCoreModelInventoryTest::RunTest(const FString& Parameters)
+{
+    FString Text, Error;
+    if (!Load(*this, TEXT("wire/movement_before/playerA.json"), Text)) { return false; }
+    E01::FReadError ReadError; TSharedPtr<FJsonObject> Root;
+    if (!E01::ParseObject(Text, Root, ReadError)) { AddError(TEXT("Invalid movement control.")); return false; }
+    const auto Entities = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("battlefield_view"))
+        ->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    FLiveCoreState State;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error); };
+    if (!TestTrue(TEXT("Mixed placement fixture parses"), Read())) { return false; }
+    TestEqual(TEXT("Only placed models have display poses"), State.Models.Num(), 10);
+    TestEqual(TEXT("Reserve rows are explicitly unplaced"), State.UnplacedModelCount, 4);
+
+    const FString Key(TEXT("army-beta:scout-redeploy-unit:core-intercessor-like:001"));
+    const auto Model = Entities->GetObjectField(Key);
+    const auto Pose = Model->GetObjectField(TEXT("pose"));
+    const auto Shape = Model->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
+    const auto Center = Shape->GetObjectField(TEXT("center"));
+    Pose->GetObjectField(TEXT("position"))->SetNumberField(TEXT("z_inches"), 2.5);
+    if (!TestTrue(TEXT("A supplied elevated position is preserved"), Read())) { return false; }
+    const auto* Token = State.Models.FindByPredicate([&](const FLiveCoreModel& Item) { return Item.Id.Equals(Key, ESearchCase::CaseSensitive); });
+    if (!TestNotNull(TEXT("Exact model identity retained"), Token)) { return false; }
+    TestEqual(TEXT("Owner comes from the projection"), Token->OwnerPlayerId, FString(TEXT("player-b")));
+    TestEqual(TEXT("Original nonzero Z in inches"), Token->PositionInches.Z, 2.5);
+    TestEqual(TEXT("Unplaced count is replaced on each delivery"), State.UnplacedModelCount, 4);
+
+    for (const TCHAR* Placement : {TEXT("destroyed"), TEXT("removed")})
+    {
+        Model->SetStringField(TEXT("state"), Placement);
+        TestTrue(TEXT("A historical pose cannot make a non-placed row pickable"), Read() &&
+            State.Models.Num() == 9 && State.UnplacedModelCount == 5);
+    }
+    Model->SetField(TEXT("pose"), MakeShared<FJsonValueNull>());
+    Model->SetStringField(TEXT("state"), TEXT("embarked"));
+    TestTrue(TEXT("Embarked model contributes only to the count"), Read() && State.Models.Num() == 9 && State.UnplacedModelCount == 5);
+    const uint64 Version = State.ProjectionVersion;
+    Model->SetStringField(TEXT("model_instance_id"), Key.ToUpper());
+    TestFalse(TEXT("Case-mismatched key refused even for an unplaced row"), Read());
+    Model->SetStringField(TEXT("model_instance_id"), Key);
+    Model->SetStringField(TEXT("state"), TEXT("unknown"));
+    TestFalse(TEXT("An unknown state is not silently counted as unplaced"), Read());
+    Model->SetStringField(TEXT("state"), TEXT("placed"));
+    TestFalse(TEXT("Placed token requires a pose"), Read());
+    Model->SetObjectField(TEXT("pose"), Pose);
+    Center->SetNumberField(TEXT("x_inches"), 1.0);
+    TestFalse(TEXT("Off-center supports cannot use the centered token picker"), Read());
+    Center->SetNumberField(TEXT("x_inches"), 0.0);
+    Shape->SetNumberField(TEXT("radius_inches"), 0.0);
+    TestFalse(TEXT("Zero radius cannot produce a token"), Read());
+    TestTrue(TEXT("Invalid data never publishes a partial inventory"), State.ProjectionVersion == Version &&
+        State.Models.Num() == 9 && State.UnplacedModelCount == 5);
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    TestEqual(TEXT("Invalidation clears the prior count without a new delivery"), State.UnplacedModelCount, 0);
+    Entities->Values.Reset();
+    TestTrue(TEXT("No inferred models from absent rows"), Read() && State.Models.IsEmpty() && State.UnplacedModelCount == 0);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDecisionPresentationTest, "Warhammer.LiveCore.Unit.DecisionPresentationTransitions", Flags)
 bool FLiveCoreDecisionPresentationTest::RunTest(const FString& Parameters)
 {
@@ -551,6 +612,7 @@ bool FLiveCoreSelectedPublicExampleTest::RunTest(const FString& Parameters)
     }
     TestTrue(TEXT("The complete public example object was not changed by parsing"), Serialize(View.ToSharedRef()).Equals(Before, ESearchCase::CaseSensitive));
     TestTrue(TEXT("Selected public rosters and actual battlefield bounds are available"), State.bHasPublicArmyRosters && State.PublicArmyRosters.Num() == View->GetArrayField(TEXT("public_army_rosters")).Num() && State.BoardBoundsInches.bIsValid);
+    TestTrue(TEXT("All ten supplied 49.3 setup models are unplaced"), State.Models.IsEmpty() && State.UnplacedModelCount == 10);
     Pending->SetStringField(TEXT("schema_version"), TEXT("decision-request-view-v5-phase17n-step4"));
     TestFalse(TEXT("Historical pending-request family is rejected in the 49.3 reader"), LiveCoreProtocol::ReadProjection(
         Serialize(Envelope), SessionId, State, Error));

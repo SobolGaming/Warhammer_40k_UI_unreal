@@ -131,6 +131,8 @@ struct FLiveCoreState
     TArray<FLiveCoreObjective> Objectives;
     // Only actual placed models with supplied poses; undeployed/reserve models stay absent.
     TArray<FLiveCoreModel> Models;
+    // Count only explicitly non-placed rows in this player's projection. No hidden membership inference.
+    int32 UnplacedModelCount = 0;
     // Optional public inventory in the selected v14 GameView. Absence is unavailable,
     // distinct from a supported empty inventory. Only the player projection feeds it.
     bool bHasPublicArmyRosters = false;
@@ -181,7 +183,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 // Clear local decision controls while a fresh projection or command outcome is unavailable.
 // The separately retained command envelope and authoritative revision are unchanged.
 void InvalidateDecisionPresentation(FLiveCoreState& State);
-// Also clear optional roster disclosure while a new/uncertain snapshot is pending.
+// Also clear roster disclosure and the unplaced count while a new/uncertain snapshot is pending.
 // Geometry and the applied projection identity remain the last validated snapshot.
 void InvalidateProjectionPresentation(FLiveCoreState& State);
 bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId,
