@@ -1,0 +1,79 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "219d45726b8ade4ccd2b122fa8edd5daed36c11c",
+  "criteria": "64c1e6306e39f0d57d76a68eabb35594764a0788",
+  "runtimeSource": "7d782aaeb80cade56549c37d079b0dfa8599ae95",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 979328689,
+    "executableSha256": "311ab0f4b3f50d0b2c7ea43e9fbc4ea1c351003c765908a5ed6d753ff483b8a1",
+    "inventory": {
+      "privatePath": ".local/development/p3focus-outside-copy.json",
+      "sha256": "f2c3633538f9241e0decb4c435d040be0849870e9741a0160dd5e918d8a1e111"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3focus-package-result.json",
+      "sha256": "220b1258c7f3a7b4e8bbd11b21e682ec8864396a240da84824d25f795b7e1cd0"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "744f32d07094fb8255c630cae7bbcd2cdc341401",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3focus-visible-20261218T182100Z-f339bdff62ee4582bbde78d28819e939/result.json",
+    "sha256": "3581f7da4f432e1b07ac0fd2b25b010150e7ae2281fc56296ed7c746e1e10342"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T18:21:00.3513412Z",
+    "finishedUtc": "2026-12-18T18:22:15.3465552Z",
+    "gameLifetimeSeconds": 72.2667192,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 16,
+    "index": {
+      "privatePath": ".local/development/p3focus-visible-captures/index.json",
+      "sha256": "a348ee98e1beff3239050930172305e6638fc38c41224cb25282174035c4cf0a"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3focus-screen-verify.json",
+    "sha256": "276686ba7e71cfc72638e6f564bca6256ec4146adf5699d7d161667f76e3f101"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3focus-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T18:22:16.4316684Z"
+  },
+  "P3FOCUS-V1": "A saw one battlefield unit of five and reserve units of three and one. Show on board highlighted only the five infantry and indicated the matching row. Empty ground cleared it. Inspecting another member restored the squad and showed its individual pose. Inspecting an opponent cleared squad focus. Refresh cleared the inspector with the original revision and zero accepted actions.",
+  "P3FOCUS-V2": "The curtain hid the highlighted unit and choices. B saw ten placed and four unplaced with no highlight or A controls. A returned through a second curtain to clean choices. A single explicit infantry submission advanced the revision, returned HTTP 200 and one accepted action, and offered Advance, Normal Move and Remain Stationary.",
+  "limits": "Existing preview on standalone Windows x64. Small text and shifting rows when the inspector expands are follow-up HUD work. Full roster links and Linux are separate.",
+  "helperRevision": "7d782aaeb80cade56549c37d079b0dfa8599ae95"
+}

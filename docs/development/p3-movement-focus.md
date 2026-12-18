@@ -77,6 +77,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p3focus-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p3focus-native.json) and [P3FOCUS-V1 and V2](../plans/evidence/2026-12-18-p3focus-visible.json) passed. Reproduction is optional.
+
 ## P3FOCUS-V1 — Find the same unit both ways
 
 1. Paste the printed ID into **Session ID** and click **Open existing session**. Note the revision. Scroll inside the left panel as needed. Check A has one five-model unit on the battlefield and two units in reserve. No reserve model should appear on the board.

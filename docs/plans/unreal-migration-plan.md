@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 229, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 230, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -19,10 +19,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain distinct code and requirements reviews. Run launcher, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a native check on Core. Cover malformed and ambiguous joins, viewer teardown and stale input. Check local focus emits no command and explicit submission opens A’s movement actions.
-- [ ] **P3FOCUS-V1 — Find the same unit both ways.** Open a fresh prepared game. Check the placed squad and the two reserve units. Use the list to highlight only A’s five placed models. Clear on empty ground, then inspect one squad member. Check the corresponding row and the whole squad. Inspect an opponent and verify the squad highlight clears. Refresh and check the same revision and zero accepted actions.
-- [ ] **P3FOCUS-V2 — Hand off and submit.** Focus the squad again, hand off, verify the curtain and check that B sees neither A’s focus nor A’s controls. Return to A, confirm a clean view, then submit the placed squad once. Check the next actions, the changed revision and an unchanged board for both players. Close the game and stop the server.
+- [x] **P3FOCUS-V1 — Find the same unit both ways.** Open a fresh prepared game. Check the placed squad and the two reserve units. Use the list to highlight only A’s five placed models. Clear on empty ground, then inspect one squad member. Check the corresponding row and the whole squad. Inspect an opponent and verify the squad highlight clears. Refresh and check the same revision and zero accepted actions.
+- [x] **P3FOCUS-V2 — Hand off and submit.** Focus the squad again, hand off, verify the curtain and check that B sees neither A’s focus nor A’s controls. Return to A, confirm a clean view, then submit the placed squad once. Check the next actions, the changed revision and an unchanged board for both players. Close the game and stop the server.
 
-Both graphical criteria block this PR. Codex follows the [complete Windows procedure](../development/p3-movement-focus.md) using Computer Use with one standalone Windows x64 Development Game on this candidate for at most ten minutes. Record tester, UTC time, revisions, observations, private evidence and cleanup. No owner style decision. Linux remains untested.
+Both required graphical criteria passed. Codex performed the [complete Windows procedure](../development/p3-movement-focus.md) using Computer Use with one standalone Windows x64 Development Game on this candidate for at most ten minutes. Record tester, UTC time, revisions, observations, private evidence and cleanup. No owner style decision. Linux remains untested.
 
 ### Windows checks on 2026-12-18
 
@@ -35,6 +35,14 @@ The tested Windows x64 Development Game at `7d782aa` has 50 files (979,328,689 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3focus\7d782aa\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P3FOCUS-V1 and P3FOCUS-V2 passed](evidence/2026-12-18-p3focus-visible.json) using Computer Use from 18:21:00 to 18:22:15 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `7d782aa` at checkpoint `744f32d` with a separate Core 49.3.0 host. A saw one battlefield unit of five and reserve units of three and one. Show on board highlighted only the five infantry and indicated the matching row. Empty ground cleared it. Inspecting another member restored the squad and showed its individual pose. Inspecting an opponent cleared squad focus. Refresh cleared the inspector with the original revision and zero accepted actions. The curtain hid the highlighted unit and choices. B saw ten placed and four unplaced with no highlight or A controls. A returned through a second curtain to clean choices. A single explicit infantry submission advanced the revision, returned HTTP 200 and one accepted action, and offered Advance, Normal Move and Remain Stationary. The game and launcher exited normally. Both player views confirmed the fourteen unchanged models and A’s next Movement action choices. The host survived the client and stopped normally. The linked evidence indexes the private reports and 16 screenshots. No owner retest is required.
+
+### Next increment
+
+- [ ] **P6-HUD1** will introduce the first live HUD layout for the existing board, session, unit inspection, roster and action controls. The preview scales the text down too far in compact windows. Keep board gestures isolated from panels, protect the handoff and verify readability and navigation at two sizes. Owner review covers the visual direction only.
 
 ## P4-DS2 — Rapid Disembark after a Normal Move
 
@@ -72,7 +80,7 @@ The tested Windows x64 Development Game at `0100a85` has 50 files (978,898,609 b
 
 ### Next increment
 
-- [ ] **P3-SEL1** will link Movement unit choices to their visible models using the public option membership. The existing [Normal Move guide](../development/p4-normal-move.md) still asks testers to recognize part of an identifier. Verify that a player can find the right unit through the board or the choice list before submitting.
+- [x] **[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board)** linked Movement unit choices to their visible models using the public option membership. The existing [Normal Move guide](../development/p4-normal-move.md) still asks testers to recognize part of an identifier. Verify that a player can find the right unit through the board or the choice list before submitting.
 
 ## P4-DS1 — Tactical Disembark from a stationary transport
 
@@ -1117,6 +1125,8 @@ Verification:
 - [ ] Demonstrate that a rejection is distinct from unknown completion and that commands cannot double-submit. Exposed snapshot invariance alone is not zero-HTTP-attempt proof.
 
 ### P3 — Complete battlefield presentation, picking and selection
+
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. Roster focus, hover, overlap cycling and component groups remain open.
 
 Implementation:
 
