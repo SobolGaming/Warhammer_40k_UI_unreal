@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 257, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 258, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live selection test. Check both views and owned host cleanup.
-- [ ] **P5DIE-V1 — Inspect the two dice.** Open as A. Check both positions, faces and zero accepted commands. Refresh, verify the same roll and hand off privately to B. Check that the request is hidden and the dice and options are absent. Return privately to A.
-- [ ] **P5DIE-V2 — Replace the second die.** Choose Die 2 once. Wait for HTTP 200 and one acceptance. Verify the picker clears. Do not submit another action. Close and check the replacement, unchanged first die, gathered attacks, both viewer histories, no second spend and host cleanup.
+- [x] **P5DIE-V1 — Inspect the two dice.** Open as A. Check both positions, faces and zero accepted commands. Refresh, verify the same roll and hand off privately to B. Check that the request is hidden and the dice and options are absent. Return privately to A.
+- [x] **P5DIE-V2 — Replace the second die.** Choose Die 2 once. Wait for HTTP 200 and one acceptance. Verify the picker clears. Do not submit another action. Close and check the replacement, unchanged first die, gathered attacks, both viewer histories, no second spend and host cleanup.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-die.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-die.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
 
 ### Windows checks on 2026-12-18
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `f672042` has 50 files (981,409,457 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5die\f672042\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5DIE-V1 and P5DIE-V2 passed](evidence/2026-12-18-p5die-visible.json) using Computer Use from 22:20:23 to 22:21:36 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `f672042` at checkpoint `27ec855` with a separate Core 49.3.0 host. At revision 115 A saw 6 + 5 and the corresponding Die 1 and Die 2 controls. Refresh preserved both faces. The private handoff to B revealed only a hidden request. Returning restored both buttons. A clicked Die 2 once. HTTP 200, one acceptance at revision 169. The controls cleared and A saw a waiting message for the other player. No additional command was sent. The verifier checked die 1 remained unchanged, one replacement, the gathered count and no extra CP spend. The game and launcher exited normally. The verifier checked both viewer histories, gathered count and CP transactions. The host survived the client and stopped normally. The linked evidence indexes the private reports and 11 screenshots. No owner retest is required.
 
 ## P6-EXIT1 — Drain pending Slate draws on game window close
 

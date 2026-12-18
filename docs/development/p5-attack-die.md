@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5die-client-executable.txt' -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p5die-native.json) and [P5DIE-V1 and V2](../plans/evidence/2026-12-18-p5die-visible.json) passed. Reproduction is optional.
+
 ## P5DIE-V1 — Inspect the two dice
 
 1. Open as A. Expect two choices with positions 1 and 2 and their current faces. Verify the same two faces in the pending roll. Each die is independently selectable even if both faces match. Zero commands have been accepted in this client.
