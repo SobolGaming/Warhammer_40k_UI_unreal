@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 219, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 220, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -8,21 +8,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-IN2 — Strategic Reserves during the second Movement phase
 
-[PR #23](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/23) merged at 2026-12-18 16:39:12 UTC as `07193741ca86738200609c5bd08f7fc4d43cba18`. Branch `codex/p4-strategic-reserves` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Require the issued single method and leave edge and enemy-distance checks to Core.
+[PR #23](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/23) merged at 2026-12-18 16:39:12 UTC as `07193741ca86738200609c5bd08f7fc4d43cba18`. [PR #24](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/24) starts there on `codex/p4-strategic-reserves`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Require the issued single method and leave edge and enemy-distance checks to Core.
 
 ### Implementation
 
-- [ ] Support ordinary round-two Strategic Reserves Ingress for one unattached single-model unit with a circular base in reserve, verified using the vehicle. Match both proposal copies, the authenticated player and game, active turn, interaction and physical inventory. Keep Deep Strike distinct. Reject mixed methods, incorrect reserve rows, transport passengers and large-model exceptions.
-- [ ] Use the existing advisory ground editor. Confirm one reviewed placement in the issued generic form without extra fields. Display supplied reasons on a recorded rejection and require explicit unit and action reselection for a new attempt. Keep the older controls stale.
-- [ ] Use the P4-IN1 test-only roster variant with A’s Deep Strike unit still off the board. Compare the vehicle’s identity and pose and eleven unchanged model rows independently for both players.
+- [x] Support ordinary round-two Strategic Reserves Ingress for one unattached single-model unit with a circular base in reserve, verified using the vehicle. Match both proposal copies, the authenticated player and game, active turn, interaction and physical inventory. Keep Deep Strike distinct. Reject mixed methods, incorrect reserve rows, transport passengers and large-model exceptions.
+- [x] Use the existing advisory ground editor. Confirm one reviewed placement in the issued generic form without extra fields. Display supplied reasons on a recorded rejection and require explicit unit and action reselection for a new attempt. Keep the older controls stale.
+- [x] Use the P4-IN1 test-only roster variant with A’s Deep Strike unit still off the board. Compare the vehicle’s identity and pose and eleven unchanged model rows independently for both players.
 
 ### Verification
 
-- [ ] Obtain independent code and requirements source reviews. Run launch checks, Editor and Game builds, Unit and Camera suites, copied Resources, Managed and Attach workflows and live Unreal tests. Cover malformed, stale and wrong-method inputs, one recorded rejection, unit reselection, corrected vehicle arrival and Deep Strike regression coverage in the Unit suite.
+- [x] Obtain independent code and requirements source reviews. Run launch checks, Editor and Game builds, Unit and Camera suites, copied Resources, Managed and Attach workflows and live Unreal tests. Cover malformed, stale and wrong-method inputs, one recorded rejection, unit reselection, corrected vehicle arrival and Deep Strike regression coverage in the Unit suite.
 - [ ] **P4SR-V1 — Advisory placement.** Open the prepared game as A. Check five placed and seven unplaced models, a single blank Strategic Reserves row and no path controls. Pick a point, cancel and confirm that no new token appeared and no fields were retained.
 - [ ] **P4SR-V2 — Confirm arrival.** Enter X 7, Y 57, facing 0. Review the advisory marker, edit and review again. Confirm once, check HTTP 200, six placed and six unplaced, inspect the arrived vehicle and check A’s remaining movement choices. Verify the privacy curtain and B’s view. Close normally and verify both snapshots and server shutdown.
 
 Both graphical criteria block this PR. Codex follows the [complete Windows procedure](../development/p4-strategic-reserves.md) using Computer Use with one standalone Windows x64 Development Game on this candidate for at most ten minutes. Record tester, UTC time, revisions, observations, private evidence and cleanup. No owner style decision. Linux remains untested. Other arrival rounds, disembarkation, stratagem placement, explicit exceptions and Fire Overwatch resolution remain separate.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `937464e9123acce55961e385a1a3363c918a24b8` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [238 checks and both source reviews](evidence/2026-12-18-p4sr-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A opened an ordinary round-two Strategic Reserves offer for one vehicle. Core recorded HTTP 422 proposal_invalid with strategic_reserves_edge_distance at (7,55). The board stayed unchanged. Both stale control attempts were refused. Explicit unit and Ingress reselection produced a fresh offer. Core accepted (7,57) facing 0. Both players saw the same vehicle there, eleven unchanged models and the two remaining unit choices for A. The disposable variant uses a different unplaced B roster. The reaction in a canonical game remains blocked. Large-model exceptions, attached groups, other rounds and Linux execution are untested in this increment.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `937464e` has 50 files (978,866,865 bytes). The nested executable SHA-256 is `755f68ef407dd183cfa5310a2218928c644b78f4525c1142d903c35b9739bf25`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-strategic-reserves.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4sr\937464e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-IN1 — Deep Strike during the second Movement phase
 
