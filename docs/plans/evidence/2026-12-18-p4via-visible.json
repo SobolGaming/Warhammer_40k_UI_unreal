@@ -1,0 +1,98 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "1f1abaa10aa567bfe961b8581fa5848bf5480d46",
+  "criteria": "107465322f68626c19501e12b4e8eb1b2a025491",
+  "runtimeSource": "65d7fce0d6e9c1d8565f20b14119c0c3a3551abe",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977895601,
+    "executableSha256": "0e01677d5dd18dc628235762253b1dc765f4d4c67982feb6f843a8f52b38c42d",
+    "inventory": {
+      "privatePath": ".local/development/p4via-outside-copy.json",
+      "sha256": "dc1a621f47b9bdd9178d43d7623822de5c8ab6dc99b5e6b00623b4155effbc8a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4via-package-result.json",
+      "sha256": "9ab64f3f1f1ac3fcd3aedbe81e052a7ce89103a982e6d606459d6fba9bb7b433"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "297f6b7f43bdce74a4d094169b30b8be98011871",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4via-visible-20261218T145229Z-2bf2547e3c624802892e9c646265a617/result.json",
+    "sha256": "1cbd775e02ae07fd3fed80fcfcba6311aa4964e48aaa760475b33284a3bd6840"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T14:52:29.5264891Z",
+    "finishedUtc": "2026-12-18T14:57:46.5806280Z",
+    "gameLifetimeSeconds": 314.3665363,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 61,
+    "index": {
+      "privatePath": ".local/development/p4via-visible-captures/index.json",
+      "sha256": "6cd1eacae39a27aedd6883dc6d78919d948782d817caef6b6123b89d981855ad"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4via-screen-verify.json",
+    "sha256": "cd7bb27341be09dd867dd76a4fcb36b766608cfb145856db247f72084fc60134"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4via-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "pickedXY": [
+      6.1,
+      50.143
+    ],
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T14:57:48.623231+00:00"
+  },
+  "P4W-V1": {
+    "status": "PASS",
+    "captures": "01–19",
+    "observed": [
+      "Inspected first original at (2,50,0) facing 0. Added and picked only waypoint XY, then removed it. Destination still blank.",
+      "Armed a second pick. Handoff hid board and edits. No A draft for B. Returning to A gave five clean rows with no waypoint or pick."
+    ]
+  },
+  "P4W-V2": {
+    "status": "PASS",
+    "captures": "20–61",
+    "observed": [
+      "Entered (4,50.1), picked end (6.1,50.143), typed (6,51.8), (6,53.6), (7.8,50), (7.8,51.8), zero facings. Reviewed ordered poses, amber paths, five pink ends and ten original tokens.",
+      "Edit cleared previews and retained fields. The original at (3.8,50) can obscure the first waypoint. Verified its amber marker at (5,50.1) in open space, restored (4,50.1) and reviewed again.",
+      "Confirmed once. HTTP 200 committed. Inspected A first model at the picked pose. Vacated start cleared inspection. Refreshed and handed off through curtain. B saw same model, 10 placed, 4 unplaced, Scout and Complete.",
+      "Closed normally. Both Core views verified all endpoints, unchanged B and reserves, and next choice before the harness stopped the host."
+    ]
+  },
+  "limits": "One five-model Scout unit with intermediate ground poses on Windows. No general movement, transport, remote or Linux result."
+}

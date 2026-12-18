@@ -4,7 +4,7 @@
 
 Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [single canonical migration plan](docs/plans/unreal-migration-plan.md) before work. It alone owns scope, priorities, milestone checklists and parity acceptance. `unreal-development-plan.md` is a compatibility pointer, and other plans/research/evidence are supporting documents. The owner explicitly confirmed Arcade as the Python UI baseline; `_python` was a naming mistake.
 
-Active **P4-SC2** on `codex/p4-scout-waypoints` from PR #17 merge `1f1abaa`. Keep Core 49.3.0 and preserve the previous packages. Use the [waypoint guide](docs/development/p4-scout-waypoints.md). Stop this increment at the next player’s prebattle choices.
+Completed **[P4-SC2 / PR #18](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/18)** on `codex/p4-scout-waypoints` from PR #17 merge `1f1abaa`. Keep Core 49.3.0 and preserve the previous packages. Use the [waypoint guide](docs/development/p4-scout-waypoints.md). [210 automated checks](docs/plans/evidence/2026-12-18-p4via-native.json) and [both screen checks](docs/plans/evidence/2026-12-18-p4via-visible.json) passed through the next player’s prebattle choices. No owner retest is required.
 
 The owner authorized continuing the migration in sequence. Give each bounded increment a separate branch and PR. Run automated and graphical checks, mirror the plan’s manual steps and results in the PR, and merge through normal gates at the verified head. Pause for owner approval when a PR requires human verification. Continue with the next increment after each merge.
 

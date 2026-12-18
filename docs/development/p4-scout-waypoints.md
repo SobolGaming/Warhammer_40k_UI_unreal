@@ -1,6 +1,6 @@
 # P4-SC2 verification
 
-The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Use the pinned Core 49.3.0 development server and PowerShell 7 on Windows x64. Keep the P4-SC1 package intact.
+The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Use the pinned Core 49.3.0 development server and PowerShell 7 on Windows x64. Keep the P4-SC1 package intact. [Both packaged checks passed](../plans/evidence/2026-12-18-p4via-visible.json). Reproduction is optional.
 
 ## Verified Windows copy
 
@@ -45,7 +45,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p4via-client-executable.txt' -Raw
 ## P4W-V2 — Path preview and submission
 
 1. Add a waypoint to row one and type (4,50.1). Use (6,50), (6,51.8), (6,53.6), (7.8,50), (7.8,51.8) for the five destinations. Row one may be board-picked within 0.3 inches of each coordinate. Keep all facings at zero.
-2. Review. Check start, waypoint and end order, five pink endpoints, the intermediate point, paths and original tokens. Edit, check the preview clears and values remain, then review again. Confirm once. Stop on any error and retain evidence.
+2. Review. Check start, waypoint and end order, five pink endpoints, the intermediate point, paths and original tokens. Edit, check the preview clears and values remain, then review again. If a model covers the marker at (4,50.1), review at (5,50.1) to see it in open space, restore (4,50.1) and review again. Confirm once. Stop on any error and retain evidence.
 3. Inspect the new first model and its empty start, refresh and hand off to B. Verify the same moved model, ten placed, four unplaced and both prebattle choices. Leave both choices untouched and close with Alt+F4.
 4. In terminal 2 check host survival and both player views. Stop terminal 1 with Ctrl+C after verification.
 
