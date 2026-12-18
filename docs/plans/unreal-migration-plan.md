@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 267, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 268, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CH1 — Choose a charging unit
+
+[PR #39](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/39) merged at 2026-12-18 23:03:50 UTC as `676d7e1035d3bb509d0b75fac1e96a85277a070f`. Branch `codex/p5-charge-selection` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See [Charge decisions](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3039-L3051), the [Charge roll flow](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/charge_roll_flow.py#L76-L136) and [vehicle inspection](../development/p3-rectangular-hulls.md).
+
+### Implementation
+
+- [ ] Present an ordinary Charge unit selection with a separate completion option. Bind simple ground units to the same viewer’s live board membership. Preserve Core IDs, labels and order. Keep flight, modifier variants and interrupted requests on the generic finite path.
+- [ ] Support local preview from the option and board without submitting. Clear focus on refresh and private handoff. Only the actor has submission controls.
+- [ ] Prepare a two-vehicle game through public commands, move A normally and skip Shooting. Submit one issued unit. Stop at the Charge Command Re-roll offer. The roll summary, grants, target choice, Charge Move and Fight remain separate. This fixture does not resolve the Overwatch gap.
+
+### Verification
+
+- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Charge unit selection. Verify both viewer histories, unchanged poses and host cleanup.
+- [ ] **P5CHARGE-V1 — Preview the charger.** Open as A. Check the unit and completion choices. Use Show on board, inspect the hull, refresh, then select the same unit on the board. Hand off privately to B and back. Check that B has no controls and A has both choices and zero accepted commands.
+- [ ] **P5CHARGE-V2 — Select the charging unit.** Submit A’s vehicle once. Check HTTP 200, one acceptance and the stratagem choices. Leave the offer pending. Close and verify one selection, the initial Charge roll, no movement during selection, both histories and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-selection.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
 
 ## P5-SH7 — Show the result of a re-rolled attack die
 
