@@ -1,0 +1,79 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "ef1b8f629f6a387d4501c126b31aa06aa2abc576",
+  "criteria": "da8e4f703669e4d017d4cd956c30a4ed1a6a4bd5",
+  "runtimeSource": "c481398a456a3448d8d9974797286a5d4e0c2b04",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 980896433,
+    "executableSha256": "91c4e53677be22f75e3f162e8a36c6b695f973802aa4c84bf2b5945046d35567",
+    "inventory": {
+      "privatePath": ".local/development/p5decl-outside-copy.json",
+      "sha256": "cf212b57ac21c33c2e6b5778864f11635c75eb050eaf2329d35b333edf11938e"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5decl-package-result.json",
+      "sha256": "0dea50e64f4aae97c3865eeb98ed453939c1e755a328886db34a099f66bb6082"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "b6f4ed595538f4d275e97d029759b5e76edd6a24",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5decl-visible-20261218T213045Z-82f1b478b87549c9844c1ab2b2fa4b91/result.json",
+    "sha256": "19ef64cbd4d9828321dbe73fd351f9948b2df9e7d9369f2694046700b90be2a4"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T21:30:45.3947300Z",
+    "finishedUtc": "2026-12-18T21:32:03.2105858Z",
+    "gameLifetimeSeconds": 75.2648488,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 18,
+    "index": {
+      "privatePath": ".local/development/p5decl-visible-captures/index.json",
+      "sha256": "56e62535e025e56cf1bc5fd2a583eb7bef648453c8932941e4ca2dd82427c6c5"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5decl-screen-verify.json",
+    "sha256": "61ef03b8e1e3c0766b6281e4a5e5acd19e74b99764edde75a07a5713b0ce03dc"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5decl-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T21:32:04.6701669Z"
+  },
+  "P5DECL-V1": "At revision 99, Player A saw two placed vehicles, a Normal Skullhurler shot against B and the out-of-range Gorestorm cannon. Cancel, refresh during review and private handoff during review all returned A to the initial offer with zero accepted commands. Both handoff screens hid the board. B had no submission control.",
+  "P5DECL-V2": "A reviewed again and confirmed once. The controls cleared while syncing. Revision 110 showed HTTP 200, one acceptance and the choice between declining the stratagem and Command Re-roll. Neither was submitted.",
+  "limits": "One disposable vehicle duel and one legal Normal weapon choice. No re-roll, attack resolution, multi-target allocation or Linux test.",
+  "helperRevision": "c481398a456a3448d8d9974797286a5d4e0c2b04"
+}

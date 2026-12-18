@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 246, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 249, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH2 — Declare one Normal shot
+
+[PR #32](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/32) merged at 2026-12-18 21:05:12 UTC as `ef1b8f629f6a387d4501c126b31aa06aa2abc576`. [PR #33](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/33) starts there on `codex/p5-normal-declaration`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [declaration contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2549-L2573). A disposable public probe stopped at an intervening optional stratagem. In a fresh game the helper declined the offered stratagem, selected Normal, then submitted one legal declaration. Core accepted one matching attack pool and issued a new stratagem decision.
+
+### Implementation
+
+- [x] Read the current player’s in-phase Normal weapon allocation request for one placed attacking model with one opposing single-model target. Bind the exact weapon copies and profiles, legal candidate, target, source decision and visibility key from the current projection. Withhold unsupported or inconsistent variants. Use Core’s legality and reasons.
+- [x] Show legal and unavailable weapons separately. Review one eligible weapon against its target, allow cancellation and require a separate confirmation. Prevent stale or cross-viewer actions on refresh, handoff or dispatch. Submit only issued identifiers on the ordinary player command route.
+- [x] Verify one accepted declaration and one matching attack pool with the next finite decision. Stop there. Defer choosing among multiple legal targets or shots, multiple models, Firing Deck, grants and nested abilities, Overwatch and subsequent attack resolution.
+
+### Verification
+
+- [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live declaration test. Check both player views and owned host cleanup.
+- [x] **P5DECL-V1 — Review without sending.** Open as A. Check two vehicle tokens and zero accepted commands. Verify the out-of-range weapon is unavailable. Review the Skullhurler against B and cancel. Review and refresh to clear the draft. Hand off privately to B, check no submission control, then return to A. No command should have been sent.
+- [x] **P5DECL-V2 — Confirm one declaration.** Review again and confirm once. Expect HTTP 200, one acceptance and a finite two-option stratagem request for A. Submit nothing else. Close and verify both players, one matching attack pool and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-normal-declaration.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `c481398a456a3448d8d9974797286a5d4e0c2b04` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [308 checks and both source reviews](evidence/2026-12-18-p5decl-native.json) passed. The first verifier rejected the extra events for Core’s automatic choices. It now verifies those events and the roll. Review of the first candidate found an unchecked line-of-sight witness. The corrected candidate binds Core’s visibility record to the current observer and target and rejects conflicting evidence. A further review prompted checks for nested visibility flags and a gap-free sequence between the player revisions. The first build also reported existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The final incremental package log contained no C4701 warnings. E02 is unchanged. A’s refreshed offer replaced the old one. B had no submission controls. On return A confirmed once and Core accepted one Skullhurler declaration with a matching attack pool. Core automatically selected the target and weapon group, rolled the attack count and offered a two-option stratagem decision. Both player projections and the event delta were checked. One disposable non-strict vehicle roster per player, one legal Normal row. No general allocation matrix, attack resolution beyond the next decision, production roster creation or Linux verification.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `c481398` has 50 files (980,896,433 bytes). The nested executable SHA-256 is `91c4e53677be22f75e3f162e8a36c6b695f973802aa4c84bf2b5945046d35567`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-normal-declaration.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5decl\c481398\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5DECL-V1 and P5DECL-V2 passed](evidence/2026-12-18-p5decl-visible.json) using Computer Use from 21:30:45 to 21:32:03 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `c481398` at checkpoint `b6f4ed5` with a separate Core 49.3.0 host. At revision 99, Player A saw two placed vehicles, a Normal Skullhurler shot against B and the out-of-range Gorestorm cannon. Cancel, refresh during review and private handoff during review all returned A to the initial offer with zero accepted commands. Both handoff screens hid the board. B had no submission control. A reviewed again and confirmed once. The controls cleared while syncing. Revision 110 showed HTTP 200, one acceptance and the choice between declining the stratagem and Command Re-roll. Neither was submitted. The game and launcher exited normally. Both player views and the single matching attack pool were verified. The host survived the client and stopped normally. The linked evidence indexes the private reports and 18 screenshots. No owner retest is required.
 
 ## P3-RECT1 — Inspect rectangular vehicle hulls
 

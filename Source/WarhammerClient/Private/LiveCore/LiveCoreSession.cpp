@@ -772,6 +772,211 @@ bool SetupProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
     return DeploymentMission(Projection, Proposal, Offer);
 }
 
+bool ShotInteraction(const TSharedPtr<FJsonObject>& Pending, const FString& UnitId)
+{
+    const auto Interaction = Object(Pending, TEXT("interaction"));
+    const auto Constraints = Object(Interaction, TEXT("constraints"));
+    const auto Hints = Object(Interaction, TEXT("display_hints"));
+    const TArray<TSharedPtr<FJsonValue>> *Options = nullptr, *Variants = nullptr;
+    if (!Array(Pending, TEXT("options"), Options) || Options->Num() != 1 || (*Options)[0]->Type != EJson::Object ||
+        !Array(Interaction, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
+        (*Variants)[0]->Type != EJson::Object) { return false; }
+    const auto Option = (*Options)[0]->AsObject();
+    const auto Payload = Object(Option, TEXT("payload"));
+    const auto Variant = (*Variants)[0]->AsObject();
+    const TCHAR* Schema = TEXT("proposal-payload.schema.json#/$defs/shooting_declaration");
+    const auto Matrix = [](const TSharedPtr<FJsonObject>& Shape)
+    {
+        return IsString(Shape, TEXT("interaction_kind"), TEXT("weapon_allocation_matrix")) &&
+            ExactStrings(Shape, TEXT("required_inputs"), {TEXT("weapon_allocations"), TEXT("target_allocations")});
+    };
+    for (const TCHAR* Key : {TEXT("exact_model_count"), TEXT("minimum_selections"), TEXT("maximum_selections"),
+        TEXT("maximum_distance_in"), TEXT("minimum_enemy_distance_in"), TEXT("may_enter_engagement_range"),
+        TEXT("must_preserve_coherency")})
+    { if (!Null(Constraints, Key)) { return false; } }
+    return IsString(Option, TEXT("option_id"), TEXT("submit_parameterized_payload")) && Option->Values.Num() == 3 &&
+        IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) &&
+        IsString(Payload, TEXT("submission_kind"), TEXT("parameterized")) && Payload->Values.Num() == 1 &&
+        IsString(Interaction, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) &&
+        IsString(Interaction, TEXT("submission_kind"), TEXT("parameterized")) &&
+        IsString(Interaction, TEXT("proposal_kind"), TEXT("shooting_declaration")) &&
+        Matrix(Interaction) && ExactStrings(Interaction, TEXT("selected_entity_ids"), {*UnitId}) &&
+        Interaction->Values.Num() == 9 && Matrix(Variant) && Variant->Values.Num() == 5 &&
+        IsString(Variant, TEXT("variant_id"), TEXT("shooting_declaration")) &&
+        IsString(Variant, TEXT("display_label"), TEXT("Submit Allocations")) &&
+        IsString(Variant, TEXT("proposal_schema_ref"), Schema) &&
+        IsString(Hints, TEXT("confirm_label"), TEXT("Submit Allocations")) &&
+        Null(Hints, TEXT("decline_label")) && Hints->Values.Num() == 2 &&
+        IsString(Constraints, TEXT("proposal_schema_ref"), Schema) && Constraints->Values.Num() == 12 &&
+        IsString(Constraints, TEXT("submission_schema_ref"), TEXT("parameterized-submission.schema.json")) &&
+        ExactStrings(Constraints, TEXT("candidate_option_ids"), {TEXT("submit_parameterized_payload")}) &&
+        ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("attacking_model"), TEXT("weapon_instance"), TEXT("target_unit")}) &&
+        ExactStrings(Constraints, TEXT("placement_kinds"), {});
+}
+
+// A single ordinary member must be present in both the physical and rules unit.
+// Do not infer attack eligibility from the rendered shape or distances.
+bool SingleShotModel(const TSharedPtr<FJsonObject>& Models, const FString& Unit, const FString& Owner, FString& Id)
+{
+    for (const auto& Pair : Models->Values)
+    {
+        const auto Row = Pair.Value->AsObject();
+        const bool bPhysical = IsString(Row, TEXT("unit_instance_id"), *Unit);
+        const bool bRules = IsString(Row, TEXT("rules_unit_instance_id"), *Unit);
+        if (!bPhysical && !bRules) { continue; }
+        if (!bPhysical || !bRules || !Id.IsEmpty() || Field(Row, TEXT("split_origin")).IsValid() ||
+            !IsString(Row, TEXT("owner_player_id"), *Owner) ||
+            !MatchesUnitLocation(Row, ELiveCoreUnitLocation::Battlefield, FString()) ||
+            !String(Row, TEXT("model_instance_id"), Id) || Id.TrimStartAndEnd().IsEmpty()) { return false; }
+    }
+    return !Id.IsEmpty();
+}
+
+// Bind the public line-of-sight record to this exact one-model pair.
+// A partially visible model is still a valid target when Core offers it.
+bool MatchesShotWitness(const TSharedPtr<FJsonObject>& Candidate, const FLiveCoreShootingOffer& Offer,
+    const FString& Ruleset)
+{
+    const auto Witness = Object(Candidate, TEXT("line_of_sight_witness"));
+    const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
+    bool bVisible = false, bFull = false;
+    if (!IsString(Witness, TEXT("los_cache_key"), *Offer.VisibilityKey) ||
+        !IsString(Witness, TEXT("ruleset_descriptor_hash"), *Ruleset) ||
+        !IsString(Witness, TEXT("observer_model_id"), *Offer.AttackerModelId) ||
+        !ExactStrings(Witness, TEXT("target_model_ids"), {*Offer.TargetModelId}) ||
+        !ExactStrings(Witness, TEXT("visible_model_ids"), {*Offer.TargetModelId}) ||
+        !Boolean(Witness, TEXT("unit_visible"), bVisible) || !bVisible ||
+        !Boolean(Witness, TEXT("unit_fully_visible"), bFull) ||
+        !(bFull ? ExactStrings(Witness, TEXT("fully_visible_model_ids"), {*Offer.TargetModelId}) :
+                  ExactStrings(Witness, TEXT("fully_visible_model_ids"), {})) ||
+        !Array(Witness, TEXT("model_records"), Records) || Records->Num() != 1 ||
+        (*Records)[0]->Type != EJson::Object) { return false; }
+    const auto Record = (*Records)[0]->AsObject();
+    const auto Evidence = Object(Record, TEXT("evidence"));
+    bool bModelVisible = false, bModelFull = false, bEvidenceVisible = false, bEvidenceFull = false;
+    return IsString(Record, TEXT("target_model_id"), *Offer.TargetModelId) &&
+        Boolean(Record, TEXT("model_visible"), bModelVisible) && bModelVisible &&
+        Boolean(Record, TEXT("model_fully_visible"), bModelFull) && bModelFull == bFull &&
+        Boolean(Evidence, TEXT("model_visible"), bEvidenceVisible) && bEvidenceVisible == bModelVisible &&
+        Boolean(Evidence, TEXT("model_fully_visible"), bEvidenceFull) && bEvidenceFull == bModelFull;
+}
+
+// This first declaration surface accepts a single opponent and one legal
+// normal shot. Unsupported matrices must stay whole for a later editor.
+bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonObject>& Models,
+    FLiveCoreShootingOffer& Offer, const FString& Ruleset)
+{
+    const TArray<TSharedPtr<FJsonValue>> *Weapons = nullptr, *Candidates = nullptr;
+    if (!Array(Proposal, TEXT("available_weapons"), Weapons) || Weapons->IsEmpty() || Weapons->Num() > 64 ||
+        !Array(Proposal, TEXT("target_candidates"), Candidates) || Weapons->Num() != Candidates->Num() ||
+        !SingleShotModel(Models, Offer.UnitId, Offer.ViewerId, Offer.AttackerModelId)) { return false; }
+    const FString Enemy = Exact(Offer.ViewerId, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a");
+    TMap<FString, int32> Indices;
+    for (const auto& Value : *Weapons)
+    {
+        if (Value->Type != EJson::Object) { return false; }
+        const auto Weapon = Value->AsObject();
+        const auto Profile = Object(Weapon, TEXT("weapon_profile"));
+        FLiveCoreShot Shot;
+        if (Weapon->Values.Num() != 5 || !IsString(Weapon, TEXT("model_instance_id"), *Offer.AttackerModelId) ||
+            !String(Weapon, TEXT("weapon_instance_id"), Shot.WeaponId) || Shot.WeaponId.TrimStartAndEnd().IsEmpty() ||
+            !String(Weapon, TEXT("weapon_profile_id"), Shot.ProfileId) || Shot.ProfileId.TrimStartAndEnd().IsEmpty() ||
+            !String(Weapon, TEXT("wargear_id"), Shot.WargearId) || Shot.WargearId.TrimStartAndEnd().IsEmpty() ||
+            !IsString(Profile, TEXT("profile_id"), *Shot.ProfileId) || !String(Profile, TEXT("name"), Shot.WeaponName) ||
+            Shot.WeaponName.TrimStartAndEnd().IsEmpty() || Indices.Contains(Shot.WeaponId)) { return false; }
+        Indices.Add(Shot.WeaponId, Offer.Weapons.Num());
+        Offer.Weapons.Add(MoveTemp(Shot));
+    }
+    for (const auto& Value : *Candidates)
+    {
+        if (Value->Type != EJson::Object) { return false; }
+        const auto Candidate = Value->AsObject();
+        FString WeaponId, Target;
+        int32 Index = INDEX_NONE;
+        bool bLegal = false;
+        if (Candidate->Values.Num() != 17 || !String(Candidate, TEXT("weapon_instance_id"), WeaponId) ||
+            !Indices.RemoveAndCopyValue(WeaponId, Index) || !Boolean(Candidate, TEXT("is_legal"), bLegal) ||
+            !IsString(Candidate, TEXT("attacker_unit_instance_id"), *Offer.UnitId) ||
+            !String(Candidate, TEXT("target_unit_instance_id"), Target) || Target.TrimStartAndEnd().IsEmpty() ||
+            !IsString(Candidate, TEXT("visibility_cache_key"), *Offer.VisibilityKey) ||
+            !ExactStrings(Candidate, TEXT("required_weapon_ability_selections"), {})) { return false; }
+        if (Offer.TargetUnitId.IsEmpty())
+        {
+            if (Exact(Target, Offer.UnitId) || !SingleShotModel(Models, Target, Enemy, Offer.TargetModelId)) { return false; }
+            Offer.TargetUnitId = Target;
+        }
+        auto& Shot = Offer.Weapons[Index];
+        const auto Context = Object(Candidate, TEXT("weapon_ability_selection_context"));
+        const TArray<TSharedPtr<FJsonValue>>* Profiles = nullptr;
+        if (!Exact(WeaponId, Shot.WeaponId) || !Exact(Target, Offer.TargetUnitId) ||
+            !IsString(Candidate, TEXT("weapon_profile_id"), *Shot.ProfileId) ||
+            !IsString(Context, TEXT("source_request_id"), *Offer.RequestId) ||
+            !IsString(Context, TEXT("weapon_instance_id"), *Shot.WeaponId) || Context->Values.Num() != 3 ||
+            !Array(Context, TEXT("target_profiles"), Profiles) || Profiles->Num() != 1 ||
+            (*Profiles)[0]->Type != EJson::Object) { return false; }
+        const auto Profile = (*Profiles)[0]->AsObject();
+        // This first editor does not display per-target variants of a profile.
+        const auto IssuedProfile = Object((*Weapons)[Index]->AsObject(), TEXT("weapon_profile"));
+        if (Profile->Values.Num() != 2 || !IsString(Profile, TEXT("target_unit_instance_id"), *Target) ||
+            !Exact(OfferDigest(Object(Profile, TEXT("weapon_profile"))), OfferDigest(IssuedProfile))) { return false; }
+        if (!bLegal)
+        {
+            if (!ExactStrings(Candidate, TEXT("shooting_types"), {}) ||
+                !String(Candidate, TEXT("violation_code"), Shot.UnavailableReason) ||
+                Shot.UnavailableReason.TrimStartAndEnd().IsEmpty()) { return false; }
+            continue;
+        }
+        if (Offer.EligibleIndex != INDEX_NONE || !MatchesShotWitness(Candidate, Offer, Ruleset) ||
+            !Null(Candidate, TEXT("violation_code")) ||
+            !ExactStrings(Candidate, TEXT("shooting_types"), {TEXT("normal")}) ||
+            !IsString(Candidate, TEXT("observer_model_id"), *Offer.AttackerModelId) ||
+            !ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {*Offer.TargetModelId}) ||
+            !ExactStrings(Candidate, TEXT("target_visible_model_ids"), {*Offer.TargetModelId})) { return false; }
+        Offer.EligibleIndex = Index;
+    }
+    return Indices.IsEmpty() && Offer.EligibleIndex != INDEX_NONE;
+}
+
+TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Models, const FString& GameId,
+    const FString& SessionId, const FLiveCoreState& State)
+{
+    const auto Context = Object(Pending, TEXT("payload"));
+    const auto Proposal = Object(Context, TEXT("proposal_request"));
+    FLiveCoreShootingOffer Offer;
+    Offer.SessionId = SessionId;
+    Offer.ViewerId = State.ViewerPlayerId;
+    Offer.RequestId = State.RequestId;
+    Offer.Revision = State.ProjectionRevision;
+    Offer.ProjectionVersion = State.ProjectionVersion;
+
+    if (Offer.RequestId.TrimStartAndEnd().IsEmpty() || !IsString(Projection, TEXT("stage"), TEXT("battle")) ||
+        !Null(Projection, TEXT("current_setup_step")) || !IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")) ||
+        !IsString(Projection, TEXT("active_player_id"), *Offer.ViewerId) ||
+        !Revision(Projection, TEXT("battle_round"), Offer.Round) || Offer.Round <= 0 ||
+        !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+        !ExactStrings(Context, TEXT("nested_interaction_requests"), {}) || !Null(Context, TEXT("request_context")) ||
+        Context->Values.Num() != 3 || !Proposal || Proposal->Values.Num() != 18 ||
+        !Exact(OfferDigest(Proposal), OfferDigest(Object(Projection, TEXT("pending_proposal"))))) { return {}; }
+    FString Ruleset;
+    if (!IsString(Proposal, TEXT("request_id"), *Offer.RequestId) ||
+        !IsString(Proposal, TEXT("decision_type"), TEXT("submit_shooting_declaration")) ||
+        !IsString(Proposal, TEXT("proposal_kind"), TEXT("shooting_declaration")) ||
+        !IsString(Proposal, TEXT("phase"), TEXT("shooting")) || !MatchesInteger(Proposal, TEXT("battle_round"), Offer.Round) ||
+        !IsString(Proposal, TEXT("game_id"), *GameId) || !IsString(Proposal, TEXT("actor_id"), *Offer.ViewerId) ||
+        !IsString(Proposal, TEXT("active_player_id"), *Offer.ViewerId) ||
+        !IsString(Proposal, TEXT("selected_shooting_type"), TEXT("normal")) ||
+        !Null(Proposal, TEXT("firing_deck_value")) || !ExactStrings(Proposal, TEXT("shooting_weapon_selection_limits"), {}) ||
+        !String(Proposal, TEXT("unit_instance_id"), Offer.UnitId) || Offer.UnitId.TrimStartAndEnd().IsEmpty() ||
+        !String(Proposal, TEXT("source_decision_request_id"), Offer.SourceRequestId) ||
+        Offer.SourceRequestId.TrimStartAndEnd().IsEmpty() || Exact(Offer.SourceRequestId, Offer.RequestId) ||
+        !String(Proposal, TEXT("source_decision_result_id"), Offer.SourceResultId) || Offer.SourceResultId.TrimStartAndEnd().IsEmpty() ||
+        !String(Proposal, TEXT("visibility_cache_key"), Offer.VisibilityKey) || Offer.VisibilityKey.TrimStartAndEnd().IsEmpty() ||
+        !String(Proposal, TEXT("ruleset_descriptor_hash"), Ruleset) || Ruleset.TrimStartAndEnd().IsEmpty() ||
+        !ShotInteraction(Pending, Offer.UnitId) || !ReadShots(Proposal, Models, Offer, Ruleset)) { return {}; }
+    return MakeShared<FLiveCoreShootingOffer>(MoveTemp(Offer));
+}
+
 // This one reaction is addressed to the opponent, not the player whose turn it is.
 // A decline has no target, effect selection or locally computed eligibility.
 bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
@@ -1205,7 +1410,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -1336,6 +1541,13 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 Candidate.DecisionPresentation = Candidate.Deployment.IsSet() ? ELiveCoreDecisionPresentation::Deployment :
                     ELiveCoreDecisionPresentation::ParameterizedUnsupported;
             }
+            else if (Exact(Candidate.RequestType, TEXT("submit_shooting_declaration")))
+            {
+                if (Parameterized && !ExpectedGameId.IsEmpty())
+                { Candidate.Shooting = ShootingOffer(P, Pending, Models, ExpectedGameId, SessionId, Candidate); }
+                Candidate.DecisionPresentation = Candidate.Shooting.IsValid() ? ELiveCoreDecisionPresentation::Shooting :
+                    ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+            }
             else if (Exact(Candidate.RequestType, TEXT("submit_stratagem_target_proposal")))
             {
                 Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
@@ -1374,7 +1586,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 
@@ -1526,6 +1738,48 @@ FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId, in
     Submission->SetStringField(TEXT("option_id"), OptionId);
     return Command(SessionId, CommandId, RevisionValue, &RequestId, Submission);
 }
+FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId)
+{
+    if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Shooting || State.Shooting.Get() != &Offer ||
+        !State.bHasSession || State.bBusy || State.bUnknown || State.bHandoffPending || State.bCanReconcile ||
+        !SafeId(CommandId) || !SafeId(State.SessionId) || !KnownPlayer(State.ViewerPlayerId) ||
+        !Exact(State.RequestType, TEXT("submit_shooting_declaration")) || !Exact(State.SessionId, Offer.SessionId) ||
+        !Exact(State.ViewerPlayerId, Offer.ViewerId) || !Exact(State.RequestId, Offer.RequestId) ||
+        State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
+        State.SessionRevision != State.ProjectionRevision || State.ProjectionRevision != Offer.Revision ||
+        State.ProjectionVersion != Offer.ProjectionVersion || !Offer.Weapons.IsValidIndex(Offer.EligibleIndex))
+    { return {}; }
+    const auto& Shot = Offer.Weapons[Offer.EligibleIndex];
+    if (!Shot.UnavailableReason.IsEmpty()) { return {}; }
+
+    auto Row = MakeShared<FJsonObject>();
+    Row->SetStringField(TEXT("attacker_model_instance_id"), Offer.AttackerModelId);
+    Row->SetStringField(TEXT("weapon_instance_id"), Shot.WeaponId);
+    Row->SetStringField(TEXT("wargear_id"), Shot.WargearId);
+    Row->SetStringField(TEXT("weapon_profile_id"), Shot.ProfileId);
+    Row->SetStringField(TEXT("target_unit_instance_id"), Offer.TargetUnitId);
+    Row->SetStringField(TEXT("shooting_type"), TEXT("normal"));
+    Row->SetArrayField(TEXT("selected_weapon_ability_ids"), TArray<TSharedPtr<FJsonValue>>{});
+    Row->SetField(TEXT("firing_deck_source_unit_instance_id"), MakeShared<FJsonValueNull>());
+    Row->SetField(TEXT("firing_deck_source_model_instance_id"), MakeShared<FJsonValueNull>());
+
+    auto Payload = MakeShared<FJsonObject>();
+    Payload->SetStringField(TEXT("proposal_kind"), TEXT("shooting_declaration"));
+    Payload->SetStringField(TEXT("proposal_request_id"), Offer.RequestId);
+    Payload->SetStringField(TEXT("player_id"), Offer.ViewerId);
+    Payload->SetNumberField(TEXT("battle_round"), static_cast<double>(Offer.Round));
+    Payload->SetStringField(TEXT("unit_instance_id"), Offer.UnitId);
+    Payload->SetStringField(TEXT("source_decision_request_id"), Offer.SourceRequestId);
+    Payload->SetStringField(TEXT("source_decision_result_id"), Offer.SourceResultId);
+    Payload->SetStringField(TEXT("visibility_cache_key"), Offer.VisibilityKey);
+    Payload->SetField(TEXT("firing_deck_selection"), MakeShared<FJsonValueNull>());
+    Payload->SetArrayField(TEXT("declarations"), {MakeShared<FJsonValueObject>(Row)});
+    auto Submission = MakeShared<FJsonObject>();
+    Submission->SetStringField(TEXT("submission_kind"), TEXT("parameterized_payload"));
+    Submission->SetObjectField(TEXT("payload"), Payload);
+    return Command(State.SessionId, CommandId, State.SessionRevision, &State.RequestId, Submission);
+}
+
 FString MakeOverwatchDecline(const FLiveCoreState& State, const FLiveCoreOverwatchOffer& Offer, const FString& CommandId)
 {
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Overwatch || State.Overwatch.Get() != &Offer ||
@@ -1957,6 +2211,20 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
     Command.ExpectedRevision = State.SessionRevision; Command.Operation = TEXT("submit_finite_decision");
     Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, State.SessionRevision, State.RequestId, OptionId);
     BeginPlayerCommand(MoveTemp(Command));
+}
+bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer)
+{
+    check(IsInGameThread());
+    if (bStopped || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
+        !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
+    FPendingCommand Command;
+    Command.Id = TEXT("unreal-shoot-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Command.ExpectedRevision = State.SessionRevision;
+    Command.Operation = TEXT("submit_parameterized_decision");
+    Command.Body = LiveCoreProtocol::MakeShootingCommand(State, Offer, Command.Id);
+    if (Command.Body.IsEmpty()) { return false; }
+    BeginPlayerCommand(MoveTemp(Command));
+    return true;
 }
 bool FLiveCoreSession::DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer)
 {
