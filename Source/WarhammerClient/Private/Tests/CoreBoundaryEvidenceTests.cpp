@@ -57,7 +57,7 @@ bool LoadObject(const FString& Path, TSharedPtr<FJsonObject>& Object, FString& E
     return true;
 }
 
-TSharedPtr<FJsonValue> Field(const TSharedPtr<FJsonObject>& Object, FStringView Name)
+TSharedPtr<FJsonValue> EvidenceTestField(const TSharedPtr<FJsonObject>& Object, FStringView Name)
 {
     if (Object.IsValid())
     {
@@ -79,7 +79,7 @@ bool IsType(const TSharedPtr<FJsonValue>& Value, EJson Type)
 
 bool String(const TSharedPtr<FJsonObject>& Object, const TCHAR* Name, FString& Out)
 {
-    const TSharedPtr<FJsonValue> Value = Field(Object, Name);
+    const TSharedPtr<FJsonValue> Value = EvidenceTestField(Object, Name);
     return IsType(Value, EJson::String) && Value->TryGetString(Out) && !Out.IsEmpty();
 }
 
@@ -134,7 +134,7 @@ bool SameJson(const TSharedPtr<FJsonValue>& Left, const TSharedPtr<FJsonValue>& 
         }
         for (const auto& Pair : A->Values)
         {
-            if (!SameJson(Pair.Value, Field(B, FStringView(*Pair.Key, Pair.Key.Len()))))
+            if (!SameJson(Pair.Value, EvidenceTestField(B, FStringView(*Pair.Key, Pair.Key.Len()))))
             {
                 return false;
             }
@@ -159,7 +159,7 @@ bool LoadCases(const TCHAR* RelativePath, TArray<TSharedPtr<FJsonValue>>& Cases,
     FString Root;
     TSharedPtr<FJsonObject> Object;
     if (!LoadRoot(Root, Error) || !LoadObject(FPaths::Combine(Root, RelativePath), Object, Error) ||
-        !IsType(Field(Object, TEXT("cases")), EJson::Array))
+        !IsType(EvidenceTestField(Object, TEXT("cases")), EJson::Array))
     {
         if (Error.IsEmpty())
         {
@@ -167,7 +167,7 @@ bool LoadCases(const TCHAR* RelativePath, TArray<TSharedPtr<FJsonValue>>& Cases,
         }
         return false;
     }
-    Cases = Field(Object, TEXT("cases"))->AsArray();
+    Cases = EvidenceTestField(Object, TEXT("cases"))->AsArray();
     return true;
 }
 
@@ -202,7 +202,7 @@ bool WireEntry(const TSharedPtr<FJsonObject>& Entry, FString& CaseId, FString& R
         !String(Entry, TEXT("recipe"), Recipe) || !String(Entry, TEXT("path"), Path) ||
         !String(Entry, TEXT("sha256"), Hash) || Hash.Len() != 64 ||
         !String(Entry, TEXT("expected_outcome"), Expected) ||
-        !ReadExactRevision(Field(Entry, TEXT("http_status")), Revision, Error) || Revision < 100 || Revision > 599)
+        !ReadExactRevision(EvidenceTestField(Entry, TEXT("http_status")), Revision, Error) || Revision < 100 || Revision > 599)
     {
         return false;
     }
@@ -234,8 +234,8 @@ bool LoadWire(TArray<TSharedPtr<FJsonValue>>& Cases, FString& Error)
     {
         return false;
     }
-    if (Index->Values.Num() != 2 || !ReadExactRevision(Field(Index, TEXT("format_version")), Version, ReadError) ||
-        Version != 1 || !IsType(Field(Index, TEXT("cases")), EJson::Array) || Field(Index, TEXT("cases"))->AsArray().IsEmpty())
+    if (Index->Values.Num() != 2 || !ReadExactRevision(EvidenceTestField(Index, TEXT("format_version")), Version, ReadError) ||
+        Version != 1 || !IsType(EvidenceTestField(Index, TEXT("cases")), EJson::Array) || EvidenceTestField(Index, TEXT("cases"))->AsArray().IsEmpty())
     {
         Error = TEXT("Wire index requires format_version:1 and a nonempty cases array.");
         return false;
@@ -244,7 +244,7 @@ bool LoadWire(TArray<TSharedPtr<FJsonValue>>& Cases, FString& Error)
     // protocol case IDs below use exact comparisons independently of file names.
     TSet<FString> Paths;
     TArray<FString> Identities;
-    Cases = Field(Index, TEXT("cases"))->AsArray();
+    Cases = EvidenceTestField(Index, TEXT("cases"))->AsArray();
     for (const TSharedPtr<FJsonValue>& Value : Cases)
     {
         FString CaseId, Role, Kind, Path, Expected;
@@ -320,7 +320,7 @@ bool FE01CanonicalEnvelopes::RunTest(const FString& Parameters)
         {
             continue;
         }
-        const TSharedPtr<FJsonValue> RequestValue = Field(Case, TEXT("request"));
+        const TSharedPtr<FJsonValue> RequestValue = EvidenceTestField(Case, TEXT("request"));
         if (!IsType(RequestValue, EJson::Object))
         {
             AddError(TEXT("Canonical case requires a typed request object."));
@@ -330,30 +330,30 @@ bool FE01CanonicalEnvelopes::RunTest(const FString& Parameters)
         FString RequestId, ActorId, Variant;
         if (!String(Request, TEXT("request_id"), RequestId) || !String(Request, TEXT("actor_id"), ActorId) ||
             !String(Case, TEXT("submission_variant_id"), Variant) ||
-            !IsType(Field(Request, TEXT("is_parameterized")), EJson::Boolean) ||
-            !IsType(Field(Request, TEXT("options")), EJson::Array) ||
-            Field(Request, TEXT("options"))->AsArray().IsEmpty() || !Field(Case, TEXT("proposal_payload")).IsValid())
+            !IsType(EvidenceTestField(Request, TEXT("is_parameterized")), EJson::Boolean) ||
+            !IsType(EvidenceTestField(Request, TEXT("options")), EJson::Array) ||
+            EvidenceTestField(Request, TEXT("options"))->AsArray().IsEmpty() || !EvidenceTestField(Case, TEXT("proposal_payload")).IsValid())
         {
             AddError(TEXT("Canonical request/case has missing or incorrectly typed fields."));
             return false;
         }
-        const bool bParameterized = Field(Request, TEXT("is_parameterized"))->AsBool();
+        const bool bParameterized = EvidenceTestField(Request, TEXT("is_parameterized"))->AsBool();
         const TSharedPtr<FJsonObject> Submission = MakeShared<FJsonObject>();
         if (bParameterized)
         {
-            if (!IsType(Field(Case, TEXT("proposal_payload")), EJson::Object))
+            if (!IsType(EvidenceTestField(Case, TEXT("proposal_payload")), EJson::Object))
             {
                 AddError(TEXT("Parameterized canonical case requires its published typed payload."));
                 return false;
             }
             Submission->SetStringField(TEXT("submission_kind"), TEXT("parameterized_payload"));
-            Submission->SetField(TEXT("payload"), Field(Case, TEXT("proposal_payload")));
+            Submission->SetField(TEXT("payload"), EvidenceTestField(Case, TEXT("proposal_payload")));
         }
         else
         {
-            const TSharedPtr<FJsonValue> Option = Field(Request, TEXT("options"))->AsArray()[0];
+            const TSharedPtr<FJsonValue> Option = EvidenceTestField(Request, TEXT("options"))->AsArray()[0];
             FString OptionId;
-            if (!IsType(Field(Case, TEXT("proposal_payload")), EJson::Null) || !IsType(Option, EJson::Object) ||
+            if (!IsType(EvidenceTestField(Case, TEXT("proposal_payload")), EJson::Null) || !IsType(Option, EJson::Object) ||
                 !String(Option->AsObject(), TEXT("option_id"), OptionId))
             {
                 AddError(TEXT("Finite canonical case requires explicit null proposal and its offered opaque option ID."));
@@ -383,7 +383,7 @@ bool FE01CanonicalEnvelopes::RunTest(const FString& Parameters)
         TestTrue(TEXT("Opaque command identity"), Exact(Parsed.CommandId, TEXT("e01-native-envelope-only:") + CaseId));
         TestEqual(TEXT("Exact revision"), Parsed.ExpectedSessionRevision, static_cast<int64>(17));
         TestTrue(TEXT("Full canonical case retains nulls, JSON types, numeric lexemes and array order"), RoundTrip(Case));
-        TestTrue(TEXT("Envelope retains full typed submission"), SameJson(Field(Parsed.Json, TEXT("submission")),
+        TestTrue(TEXT("Envelope retains full typed submission"), SameJson(EvidenceTestField(Parsed.Json, TEXT("submission")),
             MakeShared<FJsonValueObject>(Submission)));
         AddInfo(TEXT("Published conformance case consumed; synthetic envelope framing only, no live workflow or UE transport."));
         return true;
@@ -406,7 +406,7 @@ bool FE01CanonicalInventory::RunTest(const FString& Parameters)
         AddError(Error);
         return false;
     }
-    const TSharedPtr<FJsonValue> Expected = Field(Manifest, TEXT("CanonicalInteractionCaseIds"));
+    const TSharedPtr<FJsonValue> Expected = EvidenceTestField(Manifest, TEXT("CanonicalInteractionCaseIds"));
     if (!IsType(Expected, EJson::Array))
     {
         AddError(TEXT("Frozen source manifest requires CanonicalInteractionCaseIds."));
@@ -659,7 +659,7 @@ bool FE01StrictNegatives::RunTest(const FString& Parameters)
         FString ContextText;
         ParseObject(OutcomeText, Context, ReadError);
         const TSharedPtr<FJsonObject> Range = Context->GetObjectField(TEXT("event_range"));
-        const FString OriginalEnd = Field(Range, TEXT("to_cursor"))->AsString();
+        const FString OriginalEnd = EvidenceTestField(Range, TEXT("to_cursor"))->AsString();
         FString ChangedEnd = OriginalEnd;
         ChangedEnd[0] = FChar::IsUpper(OriginalEnd[0]) ? FChar::ToLower(OriginalEnd[0]) : FChar::ToUpper(OriginalEnd[0]);
         TestFalse(TEXT("Range-end control changes actual cursor case"), Exact(OriginalEnd, ChangedEnd));
@@ -716,7 +716,7 @@ bool FE01StrictNegatives::RunTest(const FString& Parameters)
     {
         TSharedPtr<FJsonObject> Changed;
         ParseObject(OutcomeText, Changed, ReadError);
-        Changed->SetStringField(Key, Field(Changed, Key)->AsString().ToUpper());
+        Changed->SetStringField(Key, EvidenceTestField(Changed, Key)->AsString().ToUpper());
         FString ChangedText;
         Serialize(Changed, ChangedText);
         TestFalse(TEXT("Case-changed outcome discriminator rejected"), ReadOutcome(200, ChangedText, Outcome, ReadError));
@@ -761,7 +761,7 @@ bool FE01StrictNegatives::RunTest(const FString& Parameters)
     TestTrue(TEXT("Nested range failure explicit"), Exact(ReadError.Code, TEXT("revision_out_of_range")));
     ParseObject(OutcomeText, Mutated, ReadError);
     const TSharedPtr<FJsonObject> ChangedCheckpoint = Mutated->GetObjectField(TEXT("checkpoint"));
-    const FString OriginalCursor = Field(ChangedCheckpoint, TEXT("event_cursor"))->AsString();
+    const FString OriginalCursor = EvidenceTestField(ChangedCheckpoint, TEXT("event_cursor"))->AsString();
     FString ChangedCursor = OriginalCursor;
     ChangedCursor[0] = FChar::IsUpper(OriginalCursor[0]) ? FChar::ToLower(OriginalCursor[0]) : FChar::ToUpper(OriginalCursor[0]);
     TestFalse(TEXT("Cursor regression changes actual case"), Exact(OriginalCursor, ChangedCursor));
@@ -770,7 +770,7 @@ bool FE01StrictNegatives::RunTest(const FString& Parameters)
     TestFalse(TEXT("Case-changed opaque checkpoint cursor rejected"), ReadOutcome(200, Text, Outcome, ReadError));
     ParseObject(OutcomeText, Mutated, ReadError);
     const TSharedPtr<FJsonObject> HashCheckpoint = Mutated->GetObjectField(TEXT("checkpoint"));
-    const FString OriginalHash = Field(HashCheckpoint, TEXT("projection_state_hash"))->AsString();
+    const FString OriginalHash = EvidenceTestField(HashCheckpoint, TEXT("projection_state_hash"))->AsString();
     const FString ChangedHash = OriginalHash.ToUpper();
     TestFalse(TEXT("Hash regression changes actual case"), Exact(OriginalHash, ChangedHash));
     HashCheckpoint->SetStringField(TEXT("projection_state_hash"), ChangedHash);
@@ -807,7 +807,7 @@ bool FE01StrictNegatives::RunTest(const FString& Parameters)
     TestFalse(TEXT("Unsupported error has no invented session revision"), Outcome.SessionRevision.IsSet());
     for (const TCHAR* Key : {TEXT("command_id"), TEXT("accepted"), TEXT("committed"), TEXT("session"), TEXT("checkpoint"), TEXT("event_range")})
     {
-        TestFalse(TEXT("Unsupported error retains absent receipt fields"), Field(Outcome.Json, Key).IsValid());
+        TestFalse(TEXT("Unsupported error retains absent receipt fields"), EvidenceTestField(Outcome.Json, Key).IsValid());
     }
     TestTrue(TEXT("Unsupported missing-detail notice is explicit"), Exact(Outcome.FidelityGap,
         TEXT("Detailed engine reasons were not supplied by this HTTP response. Core issue #588.")));
@@ -832,19 +832,19 @@ bool FE01JsonPreservation::RunTest(const FString& Parameters)
         return false;
     }
     TestTrue(TEXT("All JSON types and array order survive serialization"), RoundTrip(Object));
-    TestTrue(TEXT("Opaque leading zero ID"), Exact(Field(Object, TEXT("ids"))->AsArray()[0]->AsString(), TEXT("0001")));
-    TestTrue(TEXT("Ordered second stays first"), Exact(Field(Object, TEXT("ordered"))->AsArray()[0]->AsObject()->GetStringField(TEXT("id")), TEXT("second")));
+    TestTrue(TEXT("Opaque leading zero ID"), Exact(EvidenceTestField(Object, TEXT("ids"))->AsArray()[0]->AsString(), TEXT("0001")));
+    TestTrue(TEXT("Ordered second stays first"), Exact(EvidenceTestField(Object, TEXT("ordered"))->AsArray()[0]->AsObject()->GetStringField(TEXT("id")), TEXT("second")));
     FString Token;
-    Field(Object, TEXT("opaque_payload_integer"))->TryGetString(Token);
+    EvidenceTestField(Object, TEXT("opaque_payload_integer"))->TryGetString(Token);
     TestTrue(TEXT("Opaque numeric payload token retains precision"), Exact(Token, TEXT("9007199254740993")));
-    TestTrue(TEXT("Explicit null remains JSON null"), IsType(Field(Object, TEXT("null")), EJson::Null));
-    TestTrue(TEXT("Numeric-looking string remains JSON string"), IsType(Field(Object, TEXT("string")), EJson::String));
+    TestTrue(TEXT("Explicit null remains JSON null"), IsType(EvidenceTestField(Object, TEXT("null")), EJson::Null));
+    TestTrue(TEXT("Numeric-looking string remains JSON string"), IsType(EvidenceTestField(Object, TEXT("string")), EJson::String));
     TestFalse(TEXT("JSON comparison distinguishes opaque ID case"), SameJson(
         MakeShared<FJsonValueString>(TEXT("Entity:Alpha")), MakeShared<FJsonValueString>(TEXT("entity:alpha"))));
     TSharedPtr<FJsonObject> UpperKey, LowerKey;
     TestTrue(TEXT("A single mixed-case key is supported"), ParseObject(TEXT("{\"EntityId\":\"Case:Alpha\"}"), UpperKey, Error));
-    TestTrue(TEXT("Single key retains its original spelling"), Field(UpperKey, TEXT("EntityId")).IsValid());
-    TestFalse(TEXT("Exact field lookup rejects changed key case"), Field(UpperKey, TEXT("entityid")).IsValid());
+    TestTrue(TEXT("Single key retains its original spelling"), EvidenceTestField(UpperKey, TEXT("EntityId")).IsValid());
+    TestFalse(TEXT("Exact field lookup rejects changed key case"), EvidenceTestField(UpperKey, TEXT("entityid")).IsValid());
     TestTrue(TEXT("Single mixed-case key round trip"), RoundTrip(UpperKey));
     TestTrue(TEXT("A differently cased single key parses independently"), ParseObject(TEXT("{\"entityid\":\"Case:Alpha\"}"), LowerKey, Error));
     TestFalse(TEXT("JSON comparison distinguishes object-key case"), SameJson(

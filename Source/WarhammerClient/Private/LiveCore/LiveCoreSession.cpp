@@ -383,7 +383,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         {
             // ReadProjection has already validated this model's pose and facing.
             const auto Pose = Object(Model, TEXT("pose"));
-            FVector Start;
+            FVector Start = FVector::ZeroVector;
             if (!IsString(Model, TEXT("state"), TEXT("placed")) ||
                 !Position(Object(Pose, TEXT("position")), Start) || Start.Z != 0.0 ||
                 !Number(Pose, TEXT("facing_degrees"), Member.StartFacingDegrees)) { return {}; }

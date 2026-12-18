@@ -39,6 +39,10 @@ $taskExe = (Get-Content -LiteralPath './.local/p4scout-client-executable.txt' -R
 
 Record tester, UTC, frozen source, binary and Core identities, observations, private evidence location and cleanup. Keep captures, IDs, logs and receipts private. No owner style decision is required.
 
+### Initial verification
+
+The first candidate `e767c58` passed the offline controls. The Windows build failed when Unreal compiled two existing JSON field helpers together. A source audit also found a missing Python import for the disposable receipt name. The repair distinguishes the test helper, initializes the parsed start vector explicitly and restores the import. Keep the failed build and review separate from the next candidate.
+
 ## P4-RD1 — Redeploy one placed unit
 
 [PR #15](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/15) merged at 2026-12-18 04:37:38 UTC as `f4d7e9bb39ffd93e462e784d6bdec1b0e10f1ab0`. Branch `codex/p4-redeployment` for [PR #16](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/16) starts at that merge. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3311-L3343) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
