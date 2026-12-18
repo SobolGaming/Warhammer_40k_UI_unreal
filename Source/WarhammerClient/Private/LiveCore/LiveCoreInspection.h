@@ -17,6 +17,8 @@ inline FVector DisplayPoint(const FVector& Inches, const FVector2D& Centre)
 }
 
 bool CanInspect(const FLiveCoreState& State);
+bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSession,
+    const FString& RenderedViewer, uint64 RenderedVersion);
 // Return a local index into this projection only. The display cylinder has no rules significance.
 int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction);
 FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex);

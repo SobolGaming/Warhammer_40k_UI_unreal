@@ -1,4 +1,5 @@
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/LiveCoreInspection.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -510,6 +511,17 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
         State.bBusy = false;
         if (!TestTrue(TEXT("Responder confirms once"), Client->DeclineOverwatch(*Offer))) { return false; }
         const FString Original = Access::PendingBody(Client.Get());
+        const auto Visible = [&]() { return Warhammer::LiveCore::ShowDeclineSnapshot(State, Offer->SessionId, Offer->ViewerId, Offer->ProjectionVersion); };
+        // The synthetic request interception returns before the real HTTP busy notification.
+        State.bBusy = true;
+        TestTrue(TEXT("Dispatch preserves only the current board without picking"), Visible() && !Warhammer::LiveCore::CanInspect(State));
+        TestFalse(TEXT("Do not show another session"), Warhammer::LiveCore::ShowDeclineSnapshot(State, TEXT("other"), Offer->ViewerId, 7));
+        TestFalse(TEXT("Do not show another viewer"), Warhammer::LiveCore::ShowDeclineSnapshot(State, Offer->SessionId, TEXT("player-b"), 7));
+        TestFalse(TEXT("Do not show a previous projection"), Warhammer::LiveCore::ShowDeclineSnapshot(State, Offer->SessionId, Offer->ViewerId, 6));
+        State.bHandoffPending = true;
+        TestFalse(TEXT("Curtain overrides diagnostic"), Visible());
+        State.bHandoffPending = false;
+        State.bBusy = false;
         TestTrue(TEXT("No other control survives the post"), !State.Overwatch && State.Options.IsEmpty());
         TestFalse(TEXT("No double dispatch"), Client->DeclineOverwatch(*Offer));
         if (bSchemaError)
@@ -522,6 +534,8 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
         {
             Access::CommandReply(Client.Get(), 503, FString());
         }
+        TestTrue(TEXT("Only the known schema error retains a read-only board"), Visible() == bSchemaError &&
+            !Warhammer::LiveCore::CanInspect(State));
         TestTrue(TEXT("Uncertain rather than a receipt"), State.bUnknown && State.bCanReconcile == !bSchemaError &&
             !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted);
         TestTrue(TEXT("Same revision and action count"), State.SessionRevision == 2 && State.AcceptedActionCount == 9);

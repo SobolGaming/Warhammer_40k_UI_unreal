@@ -76,7 +76,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p4rx-client-executable.txt' -Raw 
 
 ## P4RX-V2 — Rejected decline
 
-1. Choose the diagnostic decline once. Expect HTTP 400, `canonical_schema_invalid`, the same board and an unresolved command. No new selection, handoff or phase change is allowed. Verify that reconciliation is unavailable for this known schema error.
+1. Choose the diagnostic decline once. Expect HTTP 400, `canonical_schema_invalid`, the same ten tokens and an unresolved command. Click a token and verify that inspection stays paused. No new selection, handoff or phase change is allowed. Verify that reconciliation is unavailable for this known schema error.
 2. Close with Alt+F4. In terminal 2 check host survival, both players’ snapshots and the outstanding reaction. Finish by stopping the owned foreground server in terminal 1 with Ctrl+C. Record both results privately.
 
 ```powershell

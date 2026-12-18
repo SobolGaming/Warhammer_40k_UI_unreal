@@ -20,7 +20,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 - [ ] Obtain separate source and requirements reviews. Run positive and negative parser and command controls, Windows Editor and packaged Game builds, launcher, Unit, Camera, resource, Managed and Attach checks.
 - [ ] **P4RX-V1 — Response ownership.** Open the prepared game as A. Check the ten models and four reserves with no response action. Hand off through the privacy curtain. As B check the named reaction, explicit limitation and diagnostic action. Refresh and check the same offer.
-- [ ] **P4RX-V2 — Rejected decline.** Submit the diagnostic decline once. Expect HTTP 400 `canonical_schema_invalid`, no accepted action, no further submission, unchanged poses and a retained unresolved command. Do not replay the request. Close normally, verify both player views and stop the separate host.
+- [ ] **P4RX-V2 — Rejected decline.** Submit the diagnostic decline once. Expect HTTP 400 `canonical_schema_invalid`, no accepted action, no further submission, the same ten visible tokens with inspection paused and a retained unresolved command. Do not replay the request. Close normally, verify both player views and stop the separate host.
 
 Both graphical criteria block this PR. Codex uses Computer Use on Windows x64 with one standalone Development Game window for at most ten minutes. Follow the [two-terminal setup and test steps](../development/p4-overwatch-decline.md) on this candidate with Core 49.3.0. Record tester, UTC, exact revisions, observations, private evidence and cleanup. No owner style choice. Linux is untested.
 

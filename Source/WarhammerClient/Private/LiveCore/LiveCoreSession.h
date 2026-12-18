@@ -208,6 +208,8 @@ struct FLiveCoreState
     bool bHasSession = false;
     bool bUnknown = false;
     bool bCanReconcile = false;
+    // Display only the last rendered board during the decline probe and its known schema error.
+    bool bDisplayDeclineSnapshot = false;
     // The former viewer's entire snapshot is absent until the next player is ready.
     bool bHandoffPending = false;
     FString HandoffTargetPlayerId;

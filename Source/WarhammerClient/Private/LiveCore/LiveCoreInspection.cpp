@@ -15,6 +15,17 @@ bool CanInspect(const FLiveCoreState& State)
         && State.DecisionPresentation != ELiveCoreDecisionPresentation::Unavailable;
 }
 
+bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSession,
+    const FString& RenderedViewer, uint64 RenderedVersion)
+{
+    return State.bDisplayDeclineSnapshot && State.bHasSession && !State.bHandoffPending && !State.bCanReconcile
+        && (State.bBusy || State.bUnknown) && State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable
+        && !RenderedSession.IsEmpty() && RenderedSession.Equals(State.SessionId, ESearchCase::CaseSensitive)
+        && !RenderedViewer.IsEmpty() && RenderedViewer.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive)
+        && RenderedVersion > 0 && RenderedVersion == State.ProjectionVersion
+        && State.ProjectionRevision >= 0 && State.ProjectionRevision == State.SessionRevision && State.BoardBoundsInches.bIsValid;
+}
+
 namespace
 {
 // Intersect the forward ray with the token's vertical slab and circular footprint.
@@ -78,6 +89,8 @@ int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVec
 
 FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)
 {
+    if (ShowDeclineSnapshot(State, State.SessionId, State.ViewerPlayerId, State.ProjectionVersion))
+    { return TEXT("Last verified board. Model inspection is paused."); }
     if (!CanInspect(State)) { return TEXT("Waiting for the current player view."); }
     FString Text = FString::Printf(TEXT("Visible models   %d placed   /   %d unplaced"),
         State.Models.Num(), State.UnplacedModelCount);

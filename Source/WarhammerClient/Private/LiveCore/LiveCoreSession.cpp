@@ -853,6 +853,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     { OutError = TEXT("Projection checkpoint hash mismatch."); return false; }
     FLiveCoreState Candidate = OutState;
     Candidate.ViewerPlayerId = ExpectedViewerPlayerId;
+    Candidate.bDisplayDeclineSnapshot = false;
     Candidate.SessionRevision = NewRevision; Candidate.ProjectionRevision = NewRevision;
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
@@ -1028,6 +1029,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
 void InvalidateProjectionPresentation(FLiveCoreState& State)
 {
     InvalidateDecisionPresentation(State);
+    State.bDisplayDeclineSnapshot = false;
     State.UnplacedModelCount = 0;
     State.bHasPublicArmyRosters = false;
     State.PublicArmyRosters.Reset();
@@ -1316,7 +1318,9 @@ void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool 
     State.bBusy = false; State.bUnknown = true; State.bCanReconcile = !bCreation && PendingCommand.IsSet();
     if (PendingCommand.IsSet())
     { PendingCommand->InvalidDeploymentResponse = bInvalidDeployment ? Message : FString(); }
-    LiveCoreProtocol::InvalidateProjectionPresentation(State); State.Error = Message;
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    State.bDisplayDeclineSnapshot = bDeclineSchemaError;
+    State.Error = Message;
     State.Status = bCreation ? TEXT("Session creation UNKNOWN. No retry or recreation is safe in this client.") :
         TEXT("Command outcome UNKNOWN. No new action is allowed; explicitly reconcile the retained command.");
     if (bDeclineSchemaError)
@@ -1610,6 +1614,7 @@ void FLiveCoreSession::BeginPlayerCommand(FPendingCommand&& Command)
     Command.ViewerPlayerId = ExpectedViewerPlayerId;
     PendingCommand = MoveTemp(Command);
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    State.bDisplayDeclineSnapshot = PendingCommand->bOverwatchDecline;
     State.Error.Reset(); State.RecordedCommandError.Reset(); State.LastOutcomeCode.Reset();
     State.bLastCommandHasOutcome = false; State.bLastCommandAccepted = false; State.bLastCommandCommitted = false;
     SendPendingCommand();

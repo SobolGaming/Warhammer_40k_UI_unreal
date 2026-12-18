@@ -1,4 +1,5 @@
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/LiveCoreInspection.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/PlatformMisc.h"
@@ -34,7 +35,8 @@ public:
             if (!State.bUnknown || State.bCanReconcile || State.bLastCommandHasOutcome || State.Overwatch ||
                 State.LastHttpStatus != 400 || State.LastOutcomeCode != TEXT("canonical_schema_invalid") ||
                 !State.Error.Contains(TEXT("$.submission")) || State.SessionRevision != Original->Revision ||
-                Session->CanBeginPlayerHandoff() || Session->DeclineOverwatch(*Original))
+                !Warhammer::LiveCore::ShowDeclineSnapshot(State, Id, TEXT("player-b"), SubmittedVersion) ||
+                Warhammer::LiveCore::CanInspect(State) || Session->CanBeginPlayerHandoff() || Session->DeclineOverwatch(*Original))
             { return Finish(TEXT("Expected a retained unresolved decline and the specific Core 49.3 schema error.")); }
             return Finish(nullptr);
         }
@@ -62,6 +64,7 @@ public:
             return false;
         }
         const auto Current = State.Overwatch;
+        SubmittedVersion = State.ProjectionVersion;
         if (Original->Revision != Current->Revision || !Original->RequestId.Equals(Current->RequestId, ESearchCase::CaseSensitive) ||
             Session->DeclineOverwatch(*Original) || !Session->DeclineOverwatch(*Current))
         { return Finish(TEXT("Only the fresh offer may dispatch.")); }
@@ -81,6 +84,7 @@ private:
     FString Id;
     double Started;
     TSharedPtr<FLiveCoreSession> Session;
+    uint64 SubmittedVersion = 0;
     TSharedPtr<const FLiveCoreOverwatchOffer> Original;
     EStep Step = EStep::PlayerA;
 };

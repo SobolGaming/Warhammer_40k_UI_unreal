@@ -81,6 +81,7 @@ struct FLiveCoreScene
     FString SceneError;
     FString CameraError;
     FString RenderedSession;
+    FString RenderedViewer;
     uint64 RenderedProjectionVersion = 0;
     bool bAttached = false;
     FDelegateHandle ActivationHandle;
@@ -1199,13 +1200,15 @@ void FLiveCoreScene::Changed()
         // No old viewer actor, navigation state or capture can survive a handoff.
         if (CameraSurface.IsValid()) { CameraSurface->Cancel(); }
         ClearBoard();
-        RenderedSession.Reset(); RenderedProjectionVersion = 0;
+        RenderedSession.Reset(); RenderedViewer.Reset(); RenderedProjectionVersion = 0;
         CameraNavigation = Warhammer::LiveCore::FTabletopCamera(); CameraError.Reset();
         return;
     }
     if (!Warhammer::LiveCore::CanInspect(State))
     {
-        for (const auto& Token : ModelTokens) { if (Token.IsValid()) { Token->SetVisibility(false); } }
+        const bool bKeepVisible = Warhammer::LiveCore::ShowDeclineSnapshot(
+            State, RenderedSession, RenderedViewer, RenderedProjectionVersion);
+        for (const auto& Token : ModelTokens) { if (Token.IsValid()) { Token->SetVisibility(bKeepVisible); } }
         return;
     }
     if (RenderedSession != State.SessionId || RenderedProjectionVersion != State.ProjectionVersion)
@@ -1253,6 +1256,7 @@ void FLiveCoreScene::RebuildBoard()
     CameraNavigation.SetBounds(DisplayBounds);
     UpdateCamera();
     RenderedSession = State.SessionId;
+    RenderedViewer = State.ViewerPlayerId;
     RenderedProjectionVersion = State.ProjectionVersion;
 }
 
