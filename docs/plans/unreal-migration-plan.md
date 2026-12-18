@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 243, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 244, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-RECT1 — Inspect rectangular vehicle hulls
+
+[PR #31](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/31) merged at 2026-12-18 20:39:51 UTC as `972268bd9d9254f7c90376bf52d7e9854dfcd60e`. Branch `codex/p3-rectangular-hulls` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [coordinate contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/contracts/coordinate-system.md#L27-L43). The public development host reached a Normal shooting declaration with two rectangular vehicles, two weapon candidates and one legal target. No attack was sent. P5-SH2 can use this route for a separate declaration milestone. The ordinary Fire Overwatch gap remains open.
+
+### Implementation
+
+- [ ] Read centered, placed rectangle supports with positive full dimensions, rotation, null radius and no vertices. Reject malformed or unsupported placed shapes atomically. Preserve existing circular tokens and keep rectangular movers and carriers out of circular drafts.
+- [ ] Share orientation and scale between display and picking. Respect both rotations and the reflected Y axis. Check raised and angled hits, misses, nearest selection and ties. Inspect dimensions, identity, pose and owner without claiming rules legality.
+- [ ] Verify two deployed hulls and shooter focus against both players’ views of one disposable development game. Stop before selecting the shooter. Exclude vehicle movement, placement, attacks, production roster changes and mesh artwork.
+
+### Verification
+
+- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live inspection test. Verify unchanged player views and owned host cleanup.
+- [ ] **P3RECT-V1 — Inspect both hulls.** Open as A. Inspect two rectangular tokens, each 7.5 × 5 inches. Verify A at (6.6, 57.4) facing 0° and B at (40, 57.4) facing 180°. Only A can focus a shooter choice. Clear with an empty click. Do not submit.
+- [ ] **P3RECT-V2 — Check focus and privacy.** Focus A from the list, check the board and inspector, refresh and verify focus clears with zero accepted. Hand off privately to B. Inspect A and verify no control to submit A’s choice. Close, check both players’ views and stop the host.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-rectangular-hulls.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
 
 ## P4-SS1 — Scout reserve setup before battle
 
