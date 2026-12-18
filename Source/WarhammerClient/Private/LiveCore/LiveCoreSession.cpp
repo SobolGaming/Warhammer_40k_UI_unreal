@@ -370,9 +370,8 @@ bool BattleMoveInteraction(const TSharedPtr<FJsonObject>& Pending, const TShared
         Boolean(Constraints, TEXT("must_preserve_coherency"), bCoherency) && bCoherency;
 }
 
-// Compare the exact integer tokens in the ordinary, unmodified Core trace.
-// No die, bonus or movement allowance is calculated by the client.
-bool RollInteger(const TSharedPtr<FJsonObject>& ObjectValue, const TCHAR* Key, int64 Expected)
+// Use the exact integer token for both roll traces and reaction rounds.
+bool MatchesInteger(const TSharedPtr<FJsonObject>& ObjectValue, const TCHAR* Key, int64 Expected)
 {
     int64 Actual;
     return Revision(ObjectValue, Key, Actual) && Actual == Expected;
@@ -400,31 +399,31 @@ bool ReadSettledAdvance(const TSharedPtr<FJsonObject>& Roll, int64 Round, FLiveC
     FString RequestId, Reason, RollId;
     if (!Revision(Roll, TEXT("value"), Bonus) || Bonus < 1 || Bonus > 6 || Roll->Values.Num() != 4 ||
         !String(Request, TEXT("request_id"), RequestId) || RequestId.TrimStartAndEnd().IsEmpty() || Request->Values.Num() != 8 ||
-        !IsString(Request, TEXT("game_id"), *Offer.GameId) || !RollInteger(Request, TEXT("battle_round"), Round) ||
+        !IsString(Request, TEXT("game_id"), *Offer.GameId) || !MatchesInteger(Request, TEXT("battle_round"), Round) ||
         !IsString(Request, TEXT("player_id"), *Offer.PlayerId) || !IsString(Request, TEXT("unit_instance_id"), *Offer.UnitId) ||
         !Null(Request, TEXT("reroll_permission")) || !ExactStrings(Request, TEXT("roll_modifiers"), {}) ||
         !String(Spec, TEXT("reason"), Reason) || Reason.TrimStartAndEnd().IsEmpty() || Spec->Values.Num() != 5 ||
         !IsString(Spec, TEXT("actor_id"), *Offer.UnitId) || !IsString(Spec, TEXT("roll_type"), TEXT("advance_roll")) ||
         !ExactStrings(Spec, TEXT("reroll_forbidden_rule_ids"), {}) ||
-        !RollInteger(Expression, TEXT("quantity"), 1) || Expression->Values.Num() != 3 ||
-        !RollInteger(Expression, TEXT("sides"), 6) || !RollInteger(Expression, TEXT("modifier"), 0))
+        !MatchesInteger(Expression, TEXT("quantity"), 1) || Expression->Values.Num() != 3 ||
+        !MatchesInteger(Expression, TEXT("sides"), 6) || !MatchesInteger(Expression, TEXT("modifier"), 0))
     { return false; }
 
     if (!ExactStrings(State, TEXT("rerolls"), {}) || State->Values.Num() != 5 || !Null(State, TEXT("result_override")) ||
-        !SingleDie(State, TEXT("current_values"), Bonus) || !RollInteger(State, TEXT("current_total"), Bonus) ||
+        !SingleDie(State, TEXT("current_values"), Bonus) || !MatchesInteger(State, TEXT("current_total"), Bonus) ||
         !String(Original, TEXT("roll_id"), RollId) || RollId.TrimStartAndEnd().IsEmpty() || Original->Values.Num() != 5 ||
         !IsString(Original, TEXT("source"), TEXT("rng")) ||
         !Exact(OfferDigest(Spec), OfferDigest(Object(Original, TEXT("spec")))) ||
-        !SingleDie(Original, TEXT("values"), Bonus) || !RollInteger(Original, TEXT("total"), Bonus))
+        !SingleDie(Original, TEXT("values"), Bonus) || !MatchesInteger(Original, TEXT("total"), Bonus))
     { return false; }
 
     if (!IsString(Unmodified, TEXT("roll_id"), *RollId) || Unmodified->Values.Num() != 5 ||
         !IsString(Unmodified, TEXT("roll_type"), TEXT("advance_roll")) || !Null(Unmodified, TEXT("result_override")) ||
-        !SingleDie(Unmodified, TEXT("component_values"), Bonus) || !RollInteger(Unmodified, TEXT("value"), Bonus) ||
+        !SingleDie(Unmodified, TEXT("component_values"), Bonus) || !MatchesInteger(Unmodified, TEXT("value"), Bonus) ||
         !ExactStrings(Modified, TEXT("modifiers"), {}) || Modified->Values.Num() != 7 ||
-        !ExactStrings(Modified, TEXT("applied_modifier_ids"), {}) || !RollInteger(Modified, TEXT("intrinsic_offset"), 0) ||
-        !RollInteger(Modified, TEXT("unbounded_value"), Bonus) || !RollInteger(Modified, TEXT("modified_value"), Bonus) ||
-        !RollInteger(Modified, TEXT("final_value"), Bonus))
+        !ExactStrings(Modified, TEXT("applied_modifier_ids"), {}) || !MatchesInteger(Modified, TEXT("intrinsic_offset"), 0) ||
+        !MatchesInteger(Modified, TEXT("unbounded_value"), Bonus) || !MatchesInteger(Modified, TEXT("modified_value"), Bonus) ||
+        !MatchesInteger(Modified, TEXT("final_value"), Bonus))
     { return false; }
 
     Offer.AdvanceBonusInches = static_cast<int32>(Bonus);
@@ -508,6 +507,97 @@ bool SetupProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
         Field(Proposal, TEXT("source_rule_id")).IsValid()) { return false; }
 
     return DeploymentMission(Projection, Proposal, Offer);
+}
+
+// This one reaction is addressed to the opponent, not the player whose turn it is.
+// A decline has no target, effect selection or locally computed eligibility.
+bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const FLiveCoreState& State)
+{
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Handler = Object(Payload, TEXT("handler_payload"));
+    const auto Proposal = Object(Payload, TEXT("proposal_request"));
+    const auto Catalog = Object(Proposal, TEXT("catalog_record"));
+    const auto Definition = Object(Catalog, TEXT("definition"));
+    const auto Context = Object(Proposal, TEXT("context"));
+    const auto Trigger = Object(Context, TEXT("trigger_payload"));
+    const auto Reaction = Object(Payload, TEXT("reaction_window"));
+    const auto Timing = Object(Reaction, TEXT("timing_window"));
+    const auto Descriptor = Object(Timing, TEXT("descriptor"));
+    const FString& Viewer = State.ViewerPlayerId;
+    const auto IsTrue = [](const TSharedPtr<FJsonObject>& Source, const TCHAR* Name)
+    {
+        bool Value = false;
+        return Boolean(Source, Name, Value) && Value;
+    };
+    bool bDisabled = true;
+    if (!IsTrue(Payload, TEXT("declinable")) || !IsTrue(Handler, TEXT("declinable")) ||
+        !IsTrue(Payload, TEXT("interrupts_parent")) || !IsTrue(Reaction, TEXT("blocks_parent")) ||
+        !ExactStrings(Reaction, TEXT("eligible_player_ids"), {*Viewer}) ||
+        State.RequestId.TrimStartAndEnd().IsEmpty() || !IsString(Proposal, TEXT("request_id"), *State.RequestId) ||
+        !IsString(Proposal, TEXT("actor_id"), *Viewer) || !IsString(Proposal, TEXT("decision_type"), *State.RequestType) ||
+        !IsString(Proposal, TEXT("proposal_kind"), TEXT("stratagem_target_binding")) ||
+        !Null(Proposal, TEXT("target_binding")) || !Null(Proposal, TEXT("effect_selection")) ||
+        !Boolean(Catalog, TEXT("disabled"), bDisabled) || bDisabled ||
+        !IsString(Definition, TEXT("stratagem_id"), TEXT("fire-overwatch")) ||
+        !IsString(Definition, TEXT("handler_id"), TEXT("core:fire-overwatch"))) { return false; }
+    const FString Digest = OfferDigest(Proposal);
+    if (Digest.IsEmpty() || !Exact(Digest, OfferDigest(Object(Projection, TEXT("pending_proposal")))) ||
+        !Exact(Digest, OfferDigest(Object(Handler, TEXT("proposal_request"))))) { return false; }
+
+    FString Game, Active, Window;
+    int64 Round;
+    if (!IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
+        !IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) ||
+        !String(Projection, TEXT("game_id"), Game) || Game.TrimStartAndEnd().IsEmpty() ||
+        !String(Projection, TEXT("active_player_id"), Active) || !KnownPlayer(Active) || Exact(Active, Viewer) ||
+        !Revision(Projection, TEXT("battle_round"), Round) || Round < 1 ||
+        !IsString(Context, TEXT("player_id"), *Viewer) || !IsString(Context, TEXT("trigger_kind"), TEXT("end_phase")) ||
+        !IsString(Object(Payload, TEXT("parent")), TEXT("phase"), TEXT("movement")) ||
+        !String(Context, TEXT("timing_window_id"), Window) || Window.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Trigger, TEXT("timing_window_id"), *Window) ||
+        !IsString(Trigger, TEXT("trigger_window"), TEXT("end_opponent_movement_phase")) ||
+        !IsString(Timing, TEXT("window_id"), *Window) ||
+        !IsString(Descriptor, TEXT("trigger_kind"), TEXT("end_phase")) ||
+        !IsString(Descriptor, TEXT("phase"), TEXT("movement")) ||
+        !IsString(Descriptor, TEXT("descriptor_id"), TEXT("core-fire-overwatch-end-opponent-movement")) ||
+        !IsString(Descriptor, TEXT("source_rule_id"), TEXT("core:fire-overwatch")) ||
+        !IsString(Descriptor, TEXT("source_step"), TEXT("end_movement_phase_reactions")) ||
+        !IsString(Object(Payload, TEXT("parent")), TEXT("step"), TEXT("end_movement_phase_reactions")) ||
+        !Exact(OfferDigest(Trigger), OfferDigest(Object(Descriptor, TEXT("metadata"))))) { return false; }
+    for (const auto& Copy : {Context, Timing})
+    {
+        if (!IsString(Copy, TEXT("game_id"), *Game) || !IsString(Copy, TEXT("active_player_id"), *Active) ||
+            !IsString(Copy, TEXT("phase"), TEXT("movement")) || !MatchesInteger(Copy, TEXT("battle_round"), Round)) { return false; }
+    }
+    const auto Interaction = Object(Pending, TEXT("interaction"));
+    const auto Constraints = Object(Interaction, TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    if (!Array(Pending, TEXT("options"), Options) || Options->Num() != 1 || (*Options)[0]->Type != EJson::Object ||
+        !Array(Interaction, TEXT("submission_variants"), Variants) || Variants->Num() != 1 || (*Variants)[0]->Type != EJson::Object)
+    { return false; }
+    const auto Option = (*Options)[0]->AsObject();
+    const auto OptionPayload = Object(Option, TEXT("payload"));
+    const auto Variant = (*Variants)[0]->AsObject();
+    const TCHAR* Schema = TEXT("proposal-payload.schema.json#/$defs/stratagem_target_binding");
+    FString Label;
+    return IsString(Option, TEXT("option_id"), TEXT("submit_parameterized_payload")) &&
+        Option->Values.Num() == 3 && String(Option, TEXT("label"), Label) && !Label.TrimStartAndEnd().IsEmpty() &&
+        IsString(OptionPayload, TEXT("submission_kind"), TEXT("parameterized")) && OptionPayload->Values.Num() == 1 &&
+        IsString(Interaction, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) &&
+        IsString(Interaction, TEXT("interaction_kind"), TEXT("entity_selection")) &&
+        IsString(Interaction, TEXT("submission_kind"), TEXT("parameterized")) &&
+        IsString(Interaction, TEXT("proposal_kind"), TEXT("stratagem_target_binding")) &&
+        IsString(Variant, TEXT("variant_id"), TEXT("stratagem_target_binding")) &&
+        IsString(Variant, TEXT("interaction_kind"), TEXT("entity_selection")) &&
+        ExactStrings(Interaction, TEXT("required_inputs"), {TEXT("selected_entities")}) &&
+        ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_entities")}) &&
+        ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("target")}) &&
+        IsString(Variant, TEXT("proposal_schema_ref"), Schema) &&
+        IsString(Constraints, TEXT("proposal_schema_ref"), Schema) &&
+        IsString(Constraints, TEXT("submission_schema_ref"), TEXT("parameterized-submission.schema.json")) &&
+        ExactStrings(Constraints, TEXT("candidate_option_ids"), {TEXT("submit_parameterized_payload")});
 }
 
 TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObject>& Projection,
@@ -758,7 +848,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -886,6 +976,16 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 Candidate.DecisionPresentation = Candidate.Deployment.IsSet() ? ELiveCoreDecisionPresentation::Deployment :
                     ELiveCoreDecisionPresentation::ParameterizedUnsupported;
             }
+            else if (Exact(Candidate.RequestType, TEXT("submit_stratagem_target_proposal")))
+            {
+                Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+                if (Parameterized && IsOverwatchDecline(P, Pending, Candidate))
+                {
+                    Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
+                    Candidate.Overwatch = MakeShared<FLiveCoreOverwatchOffer>(FLiveCoreOverwatchOffer{
+                        SessionId, Actor, Candidate.RequestId, NewRevision, Candidate.ProjectionVersion});
+                }
+            }
             else if (Parameterized) { Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported; }
             else
             {
@@ -912,7 +1012,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 
@@ -1053,6 +1153,27 @@ FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId, in
     Submission->SetStringField(TEXT("option_id"), OptionId);
     return Command(SessionId, CommandId, RevisionValue, &RequestId, Submission);
 }
+FString MakeOverwatchDecline(const FLiveCoreState& State, const FLiveCoreOverwatchOffer& Offer, const FString& CommandId)
+{
+    if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Overwatch || State.Overwatch.Get() != &Offer ||
+        !State.bHasSession || State.bBusy || State.bHandoffPending || State.bUnknown ||
+        !SafeId(CommandId) || !SafeId(State.SessionId) || !KnownPlayer(State.ViewerPlayerId) ||
+        !Exact(State.RequestType, TEXT("submit_stratagem_target_proposal")) || State.RequestId.TrimStartAndEnd().IsEmpty() ||
+        State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
+        State.ProjectionRevision != State.SessionRevision) { return {}; }
+    if (!Exact(State.RequestId, Offer.RequestId) || !Exact(State.SessionId, Offer.SessionId) ||
+        !Exact(State.ViewerPlayerId, Offer.ViewerId) || State.ProjectionRevision != Offer.Revision ||
+        State.ProjectionVersion != Offer.ProjectionVersion) { return {}; }
+
+    // Core 49.3 documents this payload, but its HTTP schema rejects it.
+    // Keep this diagnostic on the normal serialized player-command route.
+    auto Payload = MakeShared<FJsonObject>();
+    Payload->SetStringField(TEXT("submission_kind"), TEXT("decline_stratagem_window"));
+    auto Submission = MakeShared<FJsonObject>();
+    Submission->SetStringField(TEXT("submission_kind"), TEXT("parameterized_payload"));
+    Submission->SetObjectField(TEXT("payload"), Payload);
+    return Command(State.SessionId, CommandId, State.SessionRevision, &State.RequestId, Submission);
+}
 static TSharedRef<FJsonObject> GroundPose(const FVector2D& PositionInches, double FacingDegrees)
 {
     auto Point = MakeShared<FJsonObject>();
@@ -1189,6 +1310,11 @@ void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool 
     LiveCoreProtocol::InvalidateProjectionPresentation(State); State.Error = Message;
     State.Status = bCreation ? TEXT("Session creation UNKNOWN. No retry or recreation is safe in this client.") :
         TEXT("Command outcome UNKNOWN. No new action is allowed; explicitly reconcile the retained command.");
+    if (PendingCommand.IsSet() && PendingCommand->bOverwatchDecline &&
+        State.LastHttpStatus == 400 && Exact(State.LastOutcomeCode, TEXT("canonical_schema_invalid")))
+    {
+        State.Status = TEXT("Decline unresolved. Core returned a schema error without a command receipt. Movement is paused. Close this test game.");
+    }
     Changed();
 }
 void FLiveCoreSession::InitializeEndpoint(const FString& Endpoint)
@@ -1428,6 +1554,21 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
     Command.ExpectedRevision = State.SessionRevision; Command.Operation = TEXT("submit_finite_decision");
     Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, State.SessionRevision, State.RequestId, OptionId);
     BeginPlayerCommand(MoveTemp(Command));
+}
+bool FLiveCoreSession::DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer)
+{
+    check(IsInGameThread());
+    if (bStopped || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
+        !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
+    FPendingCommand Command;
+    Command.Id = TEXT("unreal-decline-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Command.ExpectedRevision = State.SessionRevision;
+    Command.Operation = TEXT("submit_parameterized_decision");
+    Command.bOverwatchDecline = true;
+    Command.Body = LiveCoreProtocol::MakeOverwatchDecline(State, Offer, Command.Id);
+    if (Command.Body.IsEmpty()) { return false; }
+    BeginPlayerCommand(MoveTemp(Command));
+    return true;
 }
 bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
     const TArray<FLiveCoreDeploymentPose>& Poses)

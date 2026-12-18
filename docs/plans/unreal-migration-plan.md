@@ -27,7 +27,7 @@ Both graphical criteria block this PR. Codex uses Computer Use on Windows x64 wi
 ### Separate follow-up
 
 - [ ] **P4-RX2** needs Core to accept the decline before verifying no CP spent, no effect and a resumed parent. A passing diagnostic will leave this unchecked.
-- [ ] **P4-IN1** can proceed independently. In a separate HTTP probe on 2026-12-18, B took the existing Deep Strike selection as its only unit and placed it in reserve. With no placed defender, both players completed round one and Core offered A round-two Ingress. Keep the canonical client fixture intact. Prove actual placement separately.
+- [ ] **P4-IN1** can proceed independently. In a separate HTTP probe on 2026-12-18, B took the existing Deep Strike selection as its only unit and placed it in reserve. With no placed defender, both players completed round one and Core offered A round-two Ingress. A second public HTTP probe placed the three Deep Strike models at (2,56), (4,56) and (6,56). Both views agreed, all nine other models were unchanged and A had another movement unit choice. Keep the canonical client fixture intact. Prove placement in the Unreal client separately.
 
 ## P4-HOST1 — Windows Core startup reliability
 

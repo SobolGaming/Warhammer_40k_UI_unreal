@@ -41,7 +41,7 @@ $taskUnitReport = Join-Path (Get-Location).Path ('.local/unit-reproduction-' + [
 if ($LASTEXITCODE -ne 0) { throw 'Native Unit process failed; preserve its report/logs.' }
 $taskUnitResult = Get-Content -LiteralPath (Join-Path $taskUnitReport 'index.json') -Raw | ConvertFrom-Json
 $taskExpected = @(Select-String -Path Source/WarhammerClient/Private/LiveCore/*Tests.cpp,Source/WarhammerClient/Private/Tests/LiveCoreCameraTests.cpp -Pattern '"(Warhammer.LiveCore.(?:Unit|Camera).[^"]+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
-if ($taskExpected.Count -lt 63 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
+if ($taskExpected.Count -ne 66 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
 if ($taskUnitResult.succeeded -ne $taskExpected.Count -or $taskUnitResult.tests.Count -ne $taskExpected.Count -or $taskUnitResult.failed -ne 0 -or $taskUnitResult.succeededWithWarnings -ne 0 -or $taskUnitResult.notRun -ne 0 -or $taskUnitResult.inProcess -ne 0) { throw 'Expected successful Unit and Camera tests for this exact P4-RX1 source.' }
 if (@($taskUnitResult.tests | Where-Object { $_.state -cne 'Success' -or $_.errors -ne 0 -or $_.warnings -ne 0 }).Count -gt 0) { throw 'A test failed or emitted a warning.' }
 $taskUnitResult | Select-Object succeeded, failed, notRun
@@ -84,3 +84,27 @@ $taskExe = (Get-Content -LiteralPath './.local/p4rx-client-executable.txt' -Raw 
 & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_overwatch.py --verify $receiptPath
 if ($LASTEXITCODE -ne 0) { throw 'Reaction verification failed.' }
 ```
+
+## Automated live checks
+
+Use the same terminal 1 setup and a new terminal 2 session. The native test checks the privacy curtain, stale offer guard, player B dispatch, HTTP 400 and unresolved status. The read-only helper then checks the two original projections. This result covers the error path only.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+& ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
+$receiptPath = & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_overwatch.py
+if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
+$report = Join-Path (Get-Location).Path ('.local/overwatch-' + [guid]::NewGuid().ToString('N'))
+try {
+    $env:WH_P4RX_DISPOSABLE_SESSION = (Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).session_id
+    & 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' (Join-Path (Get-Location).Path 'WarhammerClient.uproject') -NullRHI -RenderOffScreen -unattended -nosplash -nosound -NoCrashDialog -NoLiveCoding "-ReportExportPath=$report" '-ExecCmds=Automation RunTests Warhammer.LiveCore.Reaction.OverwatchSession' '-TestExit=Automation Test Queue Empty'
+    if ($LASTEXITCODE -ne 0) { throw 'Overwatch test process failed.' }
+    $result = Get-Content -LiteralPath (Join-Path $report 'index.json') -Raw | ConvertFrom-Json
+    if ($result.succeeded -ne 1 -or $result.tests.Count -ne 1 -or $result.tests[0].fullTestPath -cne 'Warhammer.LiveCore.Reaction.OverwatchSession' -or $result.tests[0].state -cne 'Success') { throw 'Check the Overwatch report.' }
+} finally { $env:WH_P4RX_DISPOSABLE_SESSION = $null }
+& ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_overwatch.py --verify $receiptPath
+if ($LASTEXITCODE -ne 0) { throw 'Check both player views.' }
+```
+
+Stop terminal 1 with Ctrl+C after testing. For graphical verification start again at **Dedicated game** with a fresh server and receipt.

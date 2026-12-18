@@ -179,6 +179,15 @@ struct FLiveCoreDeploymentRequest
     bool Matches(const FLiveCoreDeploymentRequest& Other) const;
 };
 
+struct FLiveCoreOverwatchOffer
+{
+    FString SessionId;
+    FString ViewerId;
+    FString RequestId;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+};
+
 // Presentation of the authenticated projection only; never a second legality path.
 enum class ELiveCoreDecisionPresentation : uint8
 {
@@ -189,6 +198,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     OtherActor,
     UnsupportedActor,
     FiniteOptions,
+    Overwatch,
     Deployment
 };
 
@@ -226,6 +236,8 @@ struct FLiveCoreState
     int32 LastHttpStatus = 0;
     int32 AcceptedActionCount = 0;
     FBox2D BoardBoundsInches = FBox2D(ForceInit);
+    // Replace on every snapshot. Old Slate callbacks cannot submit a refreshed offer.
+    TSharedPtr<const FLiveCoreOverwatchOffer> Overwatch;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;
     TArray<FLiveCoreTerrain> Terrain;
@@ -296,6 +308,7 @@ bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bP
 FString MakeStartCommand(const FString& SessionId, const FString& CommandId);
 FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId,
     int64 Revision, const FString& RequestId, const FString& OptionId);
+FString MakeOverwatchDecline(const FLiveCoreState& State, const FLiveCoreOverwatchOffer& Offer, const FString& CommandId);
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
     const TArray<FLiveCoreDeploymentPose>& Poses);
 }
@@ -319,6 +332,7 @@ public:
     void ContinuePlayerHandoff();
     void SelectOfferedOption(const FString& OptionId);
     void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
+    bool DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer);
     // Only explicit confirmation of the complete reviewed offer may submit a placement.
     bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses);
     void Refresh();
@@ -342,6 +356,7 @@ private:
         // Retain the exact reviewed scope separately from the immutable HTTP body.
         TOptional<FLiveCoreDeploymentRequest> Deployment;
         FString InvalidDeploymentResponse;
+        bool bOverwatchDecline = false;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;
     FLiveCoreState State;
