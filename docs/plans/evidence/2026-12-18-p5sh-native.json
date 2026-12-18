@@ -1,0 +1,144 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "8bb0729bb66b935747e0b1858095b2ed372f46af",
+  "criteria": "60c50cf46b127dc74373cfbc00b7648c2238d499",
+  "runtimeSource": "4c812c9f051168fda9ae0511209aeb480c8c8dd3",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 980156593,
+    "executableSha256": "79541247519568f0866e4a5ad3f8e10f40488024bd645a0428eb5b1ae3eb58a3",
+    "inventory": {
+      "privatePath": ".local/development/p5sh-outside-copy.json",
+      "sha256": "b9b332fba894b10c49e89b57e94ddd29f705d8f8a52b71d62b52e6d630c12f49"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5sh-package-result.json",
+      "sha256": "b4d856613cfc49315dc546ca9f54636ab55035e9a7a5a053985f5b98856daba8"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T201621Z-4da85a6a/uat-stdout.log",
+      "sha256": "8039a01281e8b765f21835e91e8abfb34f95b09b844e06102e69d6c49e6fe649"
+    },
+    "startedUtc": "2026-12-18T20:16:21.5363353Z",
+    "finishedUtc": "2026-12-18T20:17:25.9421050Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5sh-offline.json",
+    "sha256": "b9d59f735a9c290ab60e88848a736dd7dd1f757f0173b53670a32c9d5ceb6fd3"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T201750Z-d2bfab96f9564ec18dae735dfad8a9ba/result.json",
+        "sha256": "ebb019ef264121fc14ff68534cd1e685073631a8f1a3c71c791fcb5466534042"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T201757Z-634c8d0689bb4a488fdb1f159b13c74c/result.json",
+        "sha256": "cdf49d8fe773856b680e653a8e622d58c080a81f66e825c62d519b848b37af54"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 79,
+      "report": {
+        "privatePath": ".local/development/p5sh-unit-20261218T201729Z/result.json",
+        "sha256": "a879d4cf67700ddce5a39e8dcd9bade1b1456b3a8d2de8ffb1e17785673dc9b1"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T201859Z-4eaa721b13344ba69b84200c2b9436da/result.json",
+        "sha256": "724f804370ebcbda35c4b4f426ca1a2518a5ae0616b76488d889ce3a2eafc97a"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5sh-attach-result.json",
+        "sha256": "5612a1237e23c07d7505d10073b16bf16a74a6f68054355a1689fa4bbffbd018"
+      }
+    },
+    "ShootingSelection": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5sh-ingress-20261218T202004Z/result.json",
+        "sha256": "8581f676ba32d91c938af02a9734ff9e3a8d91bd44ab9da74895a2d93fff01af"
+      },
+      "views": {
+        "privatePath": ".local/development/p5sh-ingress-verification.json",
+        "sha256": "e309c03bbb91c1e4d677e77b3bee6249ee9ad780951907c8542779332dfe61df"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5sh-real-outer-stop.json",
+    "sha256": "cb7a95c07f72508f32e4f778b498146eff1908e05b476524bed90da103c6adbc"
+  },
+  "testsFinishedUtc": "2026-12-18T20:20:32.1379407Z",
+  "helperRevision": "e3800a437ea8fdd65907ae008ed48971db8ef6b9",
+  "offlineVerifier": {
+    "passed": 9,
+    "report": {
+      "privatePath": ".local/development/p5sh-verifier.json",
+      "sha256": "5a86d75459404ec21ee7a76c6b7e45223adb1d06f2256a125306b9ba63f35b4a"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p test_prepare_p5_shooting.py"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 249,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5sh-code.md",
+      "sha256": "1bd53debfc9240ff1e866e1599dde0b6c750c1f08a76238ee46d195e00c17f19"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5sh-req.md",
+      "sha256": "388d893cb13cf9cd2f225dcd971f0d6f8d8520264433b4b185b7f891934badc0"
+    }
+  },
+  "priorReview": {
+    "source": "4c812c9f051168fda9ae0511209aeb480c8c8dd3",
+    "result": "CHANGES_REQUESTED",
+    "finding": "The verifier expected equal revisions across viewers. Removed that comparison and covered valid different revisions and a same-viewer mismatch. Only the two Python verification files changed. The original live-test launcher refused the obsolete checkpoint before starting Attach.",
+    "code": {
+      "privatePath": ".local/development/p5sh-initial-4c812c9/p5sh-code.md",
+      "sha256": "ad56ab46f91da68c7ca50b62682e3a95acd860841bdfaa71ce9fd931f301c971"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5sh-initial-4c812c9/p5sh-req.md",
+      "sha256": "fe717f536d30dd978ea67f215bb973dd26508a99caf57dd4fdc3bddc8d66ff74"
+    },
+    "verifier": {
+      "privatePath": ".local/development/p5sh-initial-4c812c9/p5sh-verifier.json",
+      "sha256": "ae28fd2438a25284bb4375f0f3087e088e8f9888cc0a270165dd680fa224c7ef"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-shooting-selection.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A focused the five placed Scouts, refreshed, handed off to B and returned to the same request. A selected the unit and then Normal. Core accepted both commands and advanced to B’s Movement. The two authenticated player histories confirmed exactly those two choices, completion without attacks and all twelve unchanged models.",
+  "limits": "The disposable roster places B’s only unit in reserve. No claims for attack declarations, damage, ordinary Overwatch progression, other shooter variants or Linux."
+}

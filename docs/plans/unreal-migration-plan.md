@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 238, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 239, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-SH1 — Select a shooter and a shooting type
 
-[PR #29](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/29) merged at 2026-12-18 20:11:21 UTC as `8bb0729bb66b935747e0b1858095b2ed372f46af`. Branch `codex/p5-shooting-selection` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [public contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L7663) defines completion without attacks. Two public probes placed B’s sole unit in reserve. A selected its five Scouts, chose Normal and reached B’s Movement. This independent route leaves P4-RX2 and ordinary Shooting against a deployed defender open.
+[PR #29](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/29) merged at 2026-12-18 20:11:21 UTC as `8bb0729bb66b935747e0b1858095b2ed372f46af`. [PR #30](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/30) starts there on `codex/p5-shooting-selection`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [public contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L7663) defines completion without attacks. Two public probes placed B’s sole unit in reserve. A selected its five Scouts, chose Normal and reached B’s Movement. This independent route leaves P4-RX2 and ordinary Shooting against a deployed defender open.
 
 ### Implementation
 
-- [ ] Give the active player a Shooting unit choice with local two-way board focus for ordinary placed units. Match the offered unit ID to the same authenticated snapshot. Check exact ownership and physical and rules identities. Ignore labels for identity. Withhold focus for unsupported, inconsistent or attached rows and phase completion. Preserve finite choices and their order.
-- [ ] Explain the separate shooter and type submissions. Clear local focus on refresh, viewer change and request replacement. Keep the other player’s view read-only. Never infer availability, attacks, targets or phase progress.
-- [ ] Verify a fresh game with both public player views and their event records. Submit the Scout unit and Normal once each. Verify completion without attacks, twelve unchanged models and B’s Movement. Stop there. Declarations, allocation, damage, other variants and a full combat turn are separate work.
+- [x] Give the active player a Shooting unit choice with local two-way board focus for ordinary placed units. Match the offered unit ID to the same authenticated snapshot. Check exact ownership and physical and rules identities. Ignore labels for identity. Withhold focus for unsupported, inconsistent or attached rows and phase completion. Preserve finite choices and their order.
+- [x] Explain the separate shooter and type submissions. Clear local focus on refresh, viewer change and request replacement. Keep the other player’s view read-only. Never infer availability, attacks, targets or phase progress.
+- [x] Verify a fresh game with both public player views and their event records. Submit the Scout unit and Normal once each. Verify completion without attacks, twelve unchanged models and B’s Movement. Stop there. Declarations, allocation, damage, other variants and a full combat turn are separate work.
 
 ### Verification
 
-- [ ] Obtain separate code and requirements reviews and run launcher, verifier, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live selection test. Check both projections and event histories.
+- [x] Obtain separate code and requirements reviews and run launcher, verifier, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live selection test. Check both projections and event histories.
 - [ ] **P5SH-V1 — Identify the shooter.** Open the disposable game as A. Check five placed and seven unplaced. Use Show on board, then inspect a Scout. Check the five highlighted models and the corresponding unit card. Phase completion has no focus button. Refresh and verify that focus clears with zero acceptances.
 - [ ] **P5SH-V2 — Choose Normal.** Hand off to B and verify no submission controls. Return to A. Explicitly submit the Scout unit, check one acceptance and the Normal choice, then submit Normal. Verify two acceptances, HTTP 200 and B’s Movement. Close the game and check both players’ recorded choices, completion without attacks, unchanged models and server cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-shooting-selection.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these basic controls.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `4c812c9f051168fda9ae0511209aeb480c8c8dd3` and test helper `e3800a437ea8fdd65907ae008ed48971db8ef6b9` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [249 checks and both source reviews](evidence/2026-12-18-p5sh-native.json) passed. Only the Python verifier and its tests changed after compilation. Both reviews cover the corrected helper and the same runtime. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A focused the five placed Scouts, refreshed, handed off to B and returned to the same request. A selected the unit and then Normal. Core accepted both commands and advanced to B’s Movement. The two authenticated player histories confirmed exactly those two choices, completion without attacks and all twelve unchanged models. The disposable roster places B’s only unit in reserve. No claims for attack declarations, damage, ordinary Overwatch progression, other shooter variants or Linux.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `4c812c9` has 50 files (980,156,593 bytes). The nested executable SHA-256 is `79541247519568f0866e4a5ad3f8e10f40488024bd645a0428eb5b1ae3eb58a3`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-shooting-selection.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5sh\4c812c9\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-DS3 — Explicit Combat Disembark
 
