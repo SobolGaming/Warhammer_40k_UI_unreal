@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P5-SH1** on `codex/p5-shooting-selection` from PR #29 merge `8bb0729`. Follow [Shooting selection](docs/development/p5-shooting-selection.md) with Core 49.3.0. Stop after Normal shooting without attacks and the next player’s Movement.
+
 Completed **[P4-DS3 / PR #29](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/29)** on `codex/p4-combat-disembark` from PR #28 merge `f3c8272`. Follow [Combat Disembark](docs/development/p4-combat-disembark.md) with Core 49.3.0. Acceptance covers offered mode selection, explicit reconciliation and Tactical recovery. [249 checks](docs/plans/evidence/2026-12-18-p4cd-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p4cd-visible.json) passed. No owner retest is required.
 
 Completed **P6-HUD1** on `codex/p6-live-hud` from PR #27 merge `20dff81`. Follow [the Live battlefield HUD guide](docs/development/p6-live-hud.md) with pinned Core 49.3.0. [241 checks](docs/plans/evidence/2026-12-18-p6hud-native.json) and [three graphical checks](docs/plans/evidence/2026-12-18-p6hud-visible.json) passed for `d477728`. The owner approved P6HUD-H1 on 2026-12-18 UTC for [PR #28](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/28). Keep the tested copy and both owner review captures. Preserve P3-SEL1.

@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 237, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 238, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH1 — Select a shooter and a shooting type
+
+[PR #29](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/29) merged at 2026-12-18 20:11:21 UTC as `8bb0729bb66b935747e0b1858095b2ed372f46af`. Branch `codex/p5-shooting-selection` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [public contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L7663) defines completion without attacks. Two public probes placed B’s sole unit in reserve. A selected its five Scouts, chose Normal and reached B’s Movement. This independent route leaves P4-RX2 and ordinary Shooting against a deployed defender open.
+
+### Implementation
+
+- [ ] Give the active player a Shooting unit choice with local two-way board focus for ordinary placed units. Match the offered unit ID to the same authenticated snapshot. Check exact ownership and physical and rules identities. Ignore labels for identity. Withhold focus for unsupported, inconsistent or attached rows and phase completion. Preserve finite choices and their order.
+- [ ] Explain the separate shooter and type submissions. Clear local focus on refresh, viewer change and request replacement. Keep the other player’s view read-only. Never infer availability, attacks, targets or phase progress.
+- [ ] Verify a fresh game with both public player views and their event records. Submit the Scout unit and Normal once each. Verify completion without attacks, twelve unchanged models and B’s Movement. Stop there. Declarations, allocation, damage, other variants and a full combat turn are separate work.
+
+### Verification
+
+- [ ] Obtain separate code and requirements reviews and run launcher, verifier, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live selection test. Check both projections and event histories.
+- [ ] **P5SH-V1 — Identify the shooter.** Open the disposable game as A. Check five placed and seven unplaced. Use Show on board, then inspect a Scout. Check the five highlighted models and the corresponding unit card. Phase completion has no focus button. Refresh and verify that focus clears with zero acceptances.
+- [ ] **P5SH-V2 — Choose Normal.** Hand off to B and verify no submission controls. Return to A. Explicitly submit the Scout unit, check one acceptance and the Normal choice, then submit Normal. Verify two acceptances, HTTP 200 and B’s Movement. Close the game and check both players’ recorded choices, completion without attacks, unchanged models and server cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-shooting-selection.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these basic controls.
 
 ## P4-DS3 — Explicit Combat Disembark
 
