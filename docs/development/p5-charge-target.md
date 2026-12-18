@@ -58,6 +58,8 @@ Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 
 In terminal 2, run this block once. A and B move normally and skip Shooting. A skips Charge. B selects its charger and keeps the roll. Keep the receipt and session ID private.
 
+The fixture uses Disruption against Disruption, layout 3. Both vehicles move along Y 57.46 to end with a 2.25-inch gap. An unmodified 2 cannot reach this target. In that case preparation reports the miss and stops. End that host, record the untested case and use a fresh disposable game. Never resubmit or change the roll.
+
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
