@@ -71,6 +71,10 @@ def stratagem(request, game, trigger):
 
 def prepare():
     session = rect.prepare(prefix="p5decl-")
+    return prepare_normal(session, declaration)
+
+
+def prepare_normal(session, expected_declaration, *, both_streams=False):
     seen = set()
     last = -1
     for kind, choice in ((rect.END, UNITS[A]), (STRATAGEM, DECLINE), (TYPE, "normal")):
@@ -105,13 +109,16 @@ def prepare():
     for viewer in (A, B):
         row, view, request = snapshot(session, viewer, DECLARE)
         proposal = view["pending_proposal"]
-        expected = declaration(view, request)
+        expected = expected_declaration(view, request)
         baseline[viewer] = row
+        if viewer == A or both_streams:
+            row["expected"] = digest(expected)
+        if both_streams:
+            row["decision"] = digest({k: request[k] for k in ("actor_id", "decision_type", "request_id", "options", "payload")})
         if viewer == A:
             require(row["revision"] > last and row["request"] not in seen
                     and (proposal["source_decision_request_id"], proposal["source_decision_result_id"]) == source,
                     "wrong declaration source")
-            row["expected"] = digest(expected)
     return {"session_id": session, "baseline": baseline}
 
 
@@ -177,7 +184,7 @@ def snapshot(session, viewer, kind):
             and metadata["projection_state_hash"] == view["projection_state_hash"], "inconsistent projection")
     row = {"revision": revision, "request": request["request_id"],
            "rows": digest(view["battlefield_view"]["authoritative"]["models_by_id"])}
-    if viewer == A and kind == DECLARE:
+    if kind == DECLARE:
         require(metadata["event_cursor"].strip(), "missing event cursor")
         row["cursor"] = metadata["event_cursor"]
     return row, view, request
