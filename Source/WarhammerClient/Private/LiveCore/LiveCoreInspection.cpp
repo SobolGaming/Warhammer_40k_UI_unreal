@@ -93,7 +93,9 @@ bool CanFocusUnit(const FLiveCoreState& State)
 {
     return CanInspect(State) && !State.bCanReconcile &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
-        State.RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) && !State.RequestId.IsEmpty();
+        !State.RequestId.IsEmpty() &&
+        (State.RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
+            State.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive));
 }
 }
 
@@ -101,11 +103,11 @@ TArray<int32> FocusMembers(const FLiveCoreState& State, int32 OptionIndex)
 {
     if (!CanFocusUnit(State) || !State.Options.IsValidIndex(OptionIndex)) { return {}; }
     const auto& Option = State.Options[OptionIndex];
-    if (!Option.bAvailable || !Option.MovementUnit.IsSet() ||
-        Option.MovementUnit->Location != ELiveCoreUnitLocation::Battlefield) { return {}; }
+    if (!Option.bAvailable || !Option.OfferedUnit.IsSet() ||
+        Option.OfferedUnit->Location != ELiveCoreUnitLocation::Battlefield) { return {}; }
 
     TArray<int32> Members;
-    for (const FString& Id : Option.MovementUnit->ModelIds)
+    for (const FString& Id : Option.OfferedUnit->ModelIds)
     {
         const int32 Index = State.Models.IndexOfByPredicate([&](const FLiveCoreModel& Model)
         { return Model.Id.Equals(Id, ESearchCase::CaseSensitive); });
@@ -123,7 +125,7 @@ int32 FocusForModel(const FLiveCoreState& State, int32 ModelIndex)
     int32 Found = INDEX_NONE;
     for (int32 Index = 0; Index < State.Options.Num(); ++Index)
     {
-        const auto& Unit = State.Options[Index].MovementUnit;
+        const auto& Unit = State.Options[Index].OfferedUnit;
         if (!Unit.IsSet() || !Unit->ModelIds.ContainsByPredicate([&](const FString& Member)
             { return Member.Equals(Id, ESearchCase::CaseSensitive); })) { continue; }
         if (Found != INDEX_NONE) { return INDEX_NONE; }

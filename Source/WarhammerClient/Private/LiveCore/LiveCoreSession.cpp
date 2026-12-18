@@ -390,7 +390,7 @@ bool MatchesInteger(const TSharedPtr<FJsonObject>& ObjectValue, const TCHAR* Key
     return Revision(ObjectValue, Key, Actual) && Actual == Expected;
 }
 
-bool MatchesMovementLocation(const TSharedPtr<FJsonObject>& Model, ELiveCoreUnitLocation Location, const FString& Transport)
+bool MatchesUnitLocation(const TSharedPtr<FJsonObject>& Model, ELiveCoreUnitLocation Location, const FString& Transport)
 {
     const auto Context = Object(Model, TEXT("state_context"));
     if (!Context || Context->Values.Num() != 2) { return false; }
@@ -411,25 +411,28 @@ bool MatchesMovementLocation(const TSharedPtr<FJsonObject>& Model, ELiveCoreUnit
     return IsString(Model, TEXT("state"), TEXT("placed")) && (Null(Context, TEXT("reserve_kind")) || bReserveKind);
 }
 
-// Called only for an own finite select_movement_unit. Detail is advisory and
+// Called only for an own finite Movement or Shooting unit selection. Detail is advisory and
 // never changes the offered IDs, ordering or availability of finite commands.
-void BindMovementUnits(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
     const TArray<TSharedPtr<FJsonValue>>& Options, const TSharedPtr<FJsonObject>& Models,
     const FString& GameId, FLiveCoreState& State)
 {
     const auto Request = Object(Pending, TEXT("payload"));
     const auto Interaction = Object(Pending, TEXT("interaction"));
     const auto Constraints = Object(Interaction, TEXT("constraints"));
+    const bool bShooting = Exact(State.RequestType, TEXT("select_shooting_unit"));
+    const TCHAR* Phase = bShooting ? TEXT("shooting") : TEXT("movement");
     int64 Round;
     TArray<FString> Candidates;
     if (GameId.TrimStartAndEnd().IsEmpty() || State.RequestId.TrimStartAndEnd().IsEmpty() ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
         !IsString(Projection, TEXT("active_player_id"), *State.ViewerPlayerId) || !Null(Projection, TEXT("pending_proposal")) ||
-        !IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) ||
+        !IsString(Projection, TEXT("current_battle_phase"), Phase) ||
         !Revision(Projection, TEXT("battle_round"), Round) || Round <= 0 ||
         !IsString(Request, TEXT("game_id"), *GameId) || !MatchesInteger(Request, TEXT("battle_round"), Round) ||
-        !IsString(Request, TEXT("active_player_id"), *State.ViewerPlayerId) || !IsString(Request, TEXT("phase"), TEXT("movement")) ||
-        !IsString(Request, TEXT("source_rule_id"), TEXT("gw-11e-core-rules:movement-phase:move-units-step")) || Request->Values.Num() != 5 ||
+        !IsString(Request, TEXT("active_player_id"), *State.ViewerPlayerId) || !IsString(Request, TEXT("phase"), Phase) ||
+        Request->Values.Num() != (bShooting ? 4 : 5) ||
+        (!bShooting && !IsString(Request, TEXT("source_rule_id"), TEXT("gw-11e-core-rules:movement-phase:move-units-step"))) ||
         !IsString(Interaction, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) ||
         !IsString(Interaction, TEXT("interaction_kind"), TEXT("entity_selection")) ||
         !IsString(Interaction, TEXT("submission_kind"), TEXT("finite")) || !Null(Interaction, TEXT("proposal_kind")) ||
@@ -440,6 +443,7 @@ void BindMovementUnits(const TSharedPtr<FJsonObject>& Projection, const TSharedP
     // mapping so neither identity can silently drop a member and look ordinary.
     TMap<FString, int32> Counts;
     TMap<FString, TSharedPtr<FJsonObject>> Members;
+    TMap<FString, TArray<FString>> ShootingMembers;
     for (const auto& Pair : Models->Values)
     {
         const auto Model = Pair.Value->AsObject();
@@ -450,46 +454,69 @@ void BindMovementUnits(const TSharedPtr<FJsonObject>& Projection, const TSharedP
         ++Counts.FindOrAdd(Physical);
         if (!Exact(Physical, Rules)) { ++Counts.FindOrAdd(Rules); continue; }
         if (IsString(Model, TEXT("owner_player_id"), *State.ViewerPlayerId) && !Field(Model, TEXT("split_origin")).IsValid())
-        { Members.Add(FString(Pair.Key.Len(), *Pair.Key), Model); }
+        {
+            const FString Id(Pair.Key.Len(), *Pair.Key);
+            Members.Add(Id, Model);
+            // Shooting offers name only a unit. Its members must come from this same projection.
+            if (bShooting) { ShootingMembers.FindOrAdd(Physical).Add(Id); }
+        }
     }
 
     TSet<FString> ClaimedModels;
-    TMap<int32, FLiveCoreMovementUnit> Verified;
+    TMap<int32, FLiveCoreOfferedUnit> Verified;
     for (int32 Index = 0; Index < Options.Num(); ++Index)
     {
         const auto& Item = State.Options[Index];
         const auto Option = Options[Index]->AsObject();
         const auto Payload = Object(Option, TEXT("payload"));
-        FLiveCoreMovementUnit Unit;
-        if (!Exact(Candidates[Index], Item.Id) || !IsString(Payload, TEXT("unit_instance_id"), *Item.Id) ||
-            !StringIds(Payload, TEXT("model_instance_ids"), Unit.ModelIds)) { return; }
+        if (!Exact(Candidates[Index], Item.Id)) { return; }
+        if (bShooting && Index == Options.Num() - 1)
+        {
+            if (!Exact(Item.Id, TEXT("complete_shooting_phase"))) { return; }
+            continue;
+        }
+        if (!IsString(Payload, TEXT("unit_instance_id"), *Item.Id)) { return; }
+        FLiveCoreOfferedUnit Unit;
+        FString Transport;
+        if (bShooting)
+        {
+            if (Payload->Values.Num() != 1) { continue; }
+            Unit.ModelIds = ShootingMembers.FindRef(Item.Id);
+            Unit.ModelIds.Sort([](const FString& A, const FString& B) { return A.Compare(B, ESearchCase::CaseSensitive) < 0; });
+        }
+        else
+        {
+            if (!StringIds(Payload, TEXT("model_instance_ids"), Unit.ModelIds)) { return; }
+        }
         for (const FString& Id : Unit.ModelIds)
         {
             if (ClaimedModels.Contains(Id)) { return; } // No first-wins join across overlapping options.
             ClaimedModels.Add(Id);
         }
         if (Option->Values.Num() != 3 || Item.Label.TrimStartAndEnd().IsEmpty() || Item.Id.TrimStartAndEnd().IsEmpty() ||
-            !ExactStrings(Payload, TEXT("component_unit_instance_ids"), {*Item.Id}) ||
             Unit.ModelIds.IsEmpty() || Counts.FindRef(Item.Id) != Unit.ModelIds.Num()) { continue; }
-        FString Transport;
-        if (IsString(Payload, TEXT("unit_location"), TEXT("embarked")))
+        if (!bShooting)
         {
-            if (!String(Payload, TEXT("transport_unit_instance_id"), Transport) || Transport.TrimStartAndEnd().IsEmpty() ||
-                Exact(Transport, Item.Id)) { continue; }
-            Unit.Location = ELiveCoreUnitLocation::Embarked;
+            if (!ExactStrings(Payload, TEXT("component_unit_instance_ids"), {*Item.Id})) { continue; }
+            if (IsString(Payload, TEXT("unit_location"), TEXT("embarked")))
+            {
+                if (!String(Payload, TEXT("transport_unit_instance_id"), Transport) || Transport.TrimStartAndEnd().IsEmpty() ||
+                    Exact(Transport, Item.Id)) { continue; }
+                Unit.Location = ELiveCoreUnitLocation::Embarked;
+            }
+            else if (IsString(Payload, TEXT("unit_location"), TEXT("strategic_reserves"))) { Unit.Location = ELiveCoreUnitLocation::Reserve; }
+            else if (!IsString(Payload, TEXT("unit_location"), TEXT("battlefield"))) { continue; }
+            if (Payload->Values.Num() != (Transport.IsEmpty() ? 4 : 5)) { continue; }
         }
-        else if (IsString(Payload, TEXT("unit_location"), TEXT("strategic_reserves"))) { Unit.Location = ELiveCoreUnitLocation::Reserve; }
-        else if (!IsString(Payload, TEXT("unit_location"), TEXT("battlefield"))) { continue; }
-        if (Payload->Values.Num() != (Transport.IsEmpty() ? 4 : 5)) { continue; }
         const bool bMismatch = Unit.ModelIds.ContainsByPredicate([&](const FString& Id)
         {
             const auto Model = Members.FindRef(Id);
             return Id.TrimStartAndEnd().IsEmpty() || !IsString(Model, TEXT("model_instance_id"), *Id) ||
-                !IsString(Model, TEXT("unit_instance_id"), *Item.Id) || !MatchesMovementLocation(Model, Unit.Location, Transport);
+                !IsString(Model, TEXT("unit_instance_id"), *Item.Id) || !MatchesUnitLocation(Model, Unit.Location, Transport);
         });
         if (!bMismatch) { Verified.Add(Index, MoveTemp(Unit)); }
     }
-    for (auto& Pair : Verified) { State.Options[Pair.Key].MovementUnit = MoveTemp(Pair.Value); }
+    for (auto& Pair : Verified) { State.Options[Pair.Key].OfferedUnit = MoveTemp(Pair.Value); }
 }
 
 bool SingleDie(const TSharedPtr<FJsonObject>& ObjectValue, const TCHAR* Key, int64 Expected)
@@ -1276,8 +1303,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     { OutError = TEXT("Invalid or duplicate offered option ID."); return false; }
                     Ids.Add(Item.Id); Candidate.Options.Add(MoveTemp(Item));
                 }
-                if (Exact(Candidate.RequestType, TEXT("select_movement_unit")))
-                { BindMovementUnits(P, Pending, *Options, Models, ExpectedGameId, Candidate); }
+                if (Exact(Candidate.RequestType, TEXT("select_movement_unit")) || Exact(Candidate.RequestType, TEXT("select_shooting_unit")))
+                { BindUnitOptions(P, Pending, *Options, Models, ExpectedGameId, Candidate); }
             }
         }
     }

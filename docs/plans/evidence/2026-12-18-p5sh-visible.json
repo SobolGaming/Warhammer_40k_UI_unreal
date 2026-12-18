@@ -1,0 +1,79 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "8bb0729bb66b935747e0b1858095b2ed372f46af",
+  "criteria": "60c50cf46b127dc74373cfbc00b7648c2238d499",
+  "runtimeSource": "4c812c9f051168fda9ae0511209aeb480c8c8dd3",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 980156593,
+    "executableSha256": "79541247519568f0866e4a5ad3f8e10f40488024bd645a0428eb5b1ae3eb58a3",
+    "inventory": {
+      "privatePath": ".local/development/p5sh-outside-copy.json",
+      "sha256": "b9b332fba894b10c49e89b57e94ddd29f705d8f8a52b71d62b52e6d630c12f49"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5sh-package-result.json",
+      "sha256": "b4d856613cfc49315dc546ca9f54636ab55035e9a7a5a053985f5b98856daba8"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "25d93c7ebf54672c1fd8fa043ff481577b8e93b3",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5sh-visible-20261218T202136Z-d51cf1c9917548639ac15ba90d7472a9/result.json",
+    "sha256": "c6bf072c322e5fa25bf4f5ed4186e99d91a948d8ba2865516658d7293f8758fd"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T20:21:36.8987412Z",
+    "finishedUtc": "2026-12-18T20:22:48.8403964Z",
+    "gameLifetimeSeconds": 69.3047749,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 19,
+    "index": {
+      "privatePath": ".local/development/p5sh-visible-captures/index.json",
+      "sha256": "af3a56071ef73ea54862ed74ea82a3d3eb2189992177fb740492b3c77da48298"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5sh-screen-verify.json",
+    "sha256": "0f4f39f550a33b4d610233b3a5a5ccedcc1018cbede37fa7cd4c4809ae4cfff7"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5sh-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T20:22:50.5550145Z"
+  },
+  "P5SH-V1": "Show on board highlighted all five infantry in green and marked the unit card. Selecting another Scout changed the inspector from model 001 to 003. Refresh cleared the highlight and selecting model 004 highlighted the unit again. The completion option had no focus control. No action was accepted during inspection.",
+  "P5SH-V2": "The handoff hid the board and B could not submit A’s choices. On returning to A, the unit submission produced one acceptance and a separate Normal Shooting choice. Normal returned HTTP 200 and two acceptances, followed by a wait for the other player. A final handoff confirmed B’s Movement choice for three models in reserve. No further command was sent.",
+  "limits": "One Windows x64 development game with no deployed enemy. No attack, damage, ordinary Overwatch progression or Linux claims. The no-attack event is confirmed by the test helper. The client shows the next phase and accepted actions.",
+  "helperRevision": "e3800a437ea8fdd65907ae008ed48971db8ef6b9"
+}
