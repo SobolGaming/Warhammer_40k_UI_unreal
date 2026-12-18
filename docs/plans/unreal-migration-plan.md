@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 266, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 267, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live private die selection. Check both viewer histories, CP and host cleanup.
-- [ ] **P5OUTCOME-V1 — Read the attack count.** Open as A. Note both faces privately. Pick Die 2 once. Expect HTTP 200, one acceptance, the next decision, original and replacement face, updated roll total and separate attack count. A same-face result is valid. Compare the result with Core’s recorded count.
-- [ ] **P5OUTCOME-V2 — Clear the result.** Hand off to B and back to A, then refresh. The prior result must remain absent. Do not select another action. Close and verify both histories, one replacement, the reported count and host cleanup.
+- [x] **P5OUTCOME-V1 — Read the attack count.** Open as A. Note both faces privately. Pick Die 2 once. Expect HTTP 200, one acceptance, the next decision, original and replacement face, updated roll total and separate attack count. A same-face result is valid. Compare the result with Core’s recorded count.
+- [x] **P5OUTCOME-V2 — Clear the result.** Hand off to B and back to A, then refresh. The prior result must remain absent. Do not select another action. Close and verify both histories, one replacement, the reported count and host cleanup.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-outcome.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-outcome.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
 
 ### Windows checks on 2026-12-18
 
@@ -39,6 +39,10 @@ The tested Windows x64 Development Game at `aa600c0` has 50 files (982,191,281 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5outcome\aa600c0\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5OUTCOME-V1 and P5OUTCOME-V2 passed](evidence/2026-12-18-p5outcome-visible.json) using Computer Use from 23:01:24 to 23:02:59 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `aa600c0` at checkpoint `c38e818` with a separate Core 49.3.0 host. A opened the private 3 + 2 roll and clicked Die 2 once. HTTP 200 and one acceptance. The HUD reported Die 2 from 2 to 6, roll total 9 and 12 attacks, exactly matching the verified records. Both privacy covers hid the result. B saw its own stratagem choices, A returned to waiting and Refresh did not restore the old outcome. Both player histories verified. Normal close, one drain marker and no forced shutdown. The game and launcher exited normally. The verifier checked both histories and the displayed values. The host survived the client and stopped normally. The linked evidence indexes the private reports and 11 screenshots. No owner retest is required.
 
 ## P5-SH6 — Choose which weapon resolves first
 

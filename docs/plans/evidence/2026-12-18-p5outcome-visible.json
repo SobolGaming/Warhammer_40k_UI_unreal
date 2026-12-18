@@ -1,0 +1,85 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "3008979769521958b9e6ff69c8f7f10cc9eb8344",
+  "criteria": "db98211b8fbe5135614d2227a2b8bada651c8e12",
+  "runtimeSource": "aa600c07321a33a9e44fda341ed4507e893e94ba",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 982191281,
+    "executableSha256": "abaf9d20d14f51e25ce0ea69a537d91858e4fc79c8eab550672af09b0db68969",
+    "inventory": {
+      "privatePath": ".local/development/p5outcome-outside-copy.json",
+      "sha256": "debd2bd36879bcdc9dcc28cea4cb8971d089133366321da70843fb65af4ae9b7"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5outcome-package-result.json",
+      "sha256": "e9faf06a0138b2cf00245414c41ced582693bff925c2d9843235793289283b52"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "c38e81802219bd98f63f35e5f3e9aa838ae154c1",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5outcome-visible-20261218T230124Z-06cfe2c2ec134b44a4f5c7548300ed6e/result.json",
+    "sha256": "00b1938612eb46a2ca2a25c19d467557f3e2a314fa1863cb8d3d8f3c6c79e28c"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T23:01:24.5246608Z",
+    "finishedUtc": "2026-12-18T23:02:59.4416015Z",
+    "gameLifetimeSeconds": 92.3063324,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 11,
+    "index": {
+      "privatePath": ".local/development/p5outcome-visible-captures/index.json",
+      "sha256": "97c80a560d48ea8b10ad57946df4784d541f78c4d349544cfecb168f1385c8f5"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5outcome-screen-verify.json",
+    "sha256": "de7087f4a8f6fba042c67777c54eebc8d480ded7c8a0b1057af17721072bb555"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5outcome-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T23:03:01.2408764Z"
+  },
+  "P5OUTCOME-V1": "A opened the private 3 + 2 roll and clicked Die 2 once. HTTP 200 and one acceptance. The HUD reported Die 2 from 2 to 6, roll total 9 and 12 attacks, exactly matching the verified records.",
+  "P5OUTCOME-V2": "Both privacy covers hid the result. B saw its own stratagem choices, A returned to waiting and Refresh did not restore the old outcome. Both player histories verified. Normal close, one drain marker and no forced shutdown.",
+  "limits": "One 2D6 attack-count replacement in the first pool. Further pools and the complete combat log remain open.",
+  "log": {
+    "privatePath": ".local/development/p5outcome-visible-20261218T230124Z-06cfe2c2ec134b44a4f5c7548300ed6e/native.log",
+    "sha256": "27e0436527d859b0125b5789dbd0695929520535aa43c353df118a75feb6220e"
+  },
+  "closeMarkers": 1,
+  "displayMatchesRecords": true,
+  "helperRevision": "aa600c07321a33a9e44fda341ed4507e893e94ba"
+}
