@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 264, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 265, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH7 — Show the result of a re-rolled attack die
+
+[PR #38](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/38) merged at 2026-12-18 22:47:54 UTC as `3008979769521958b9e6ff69c8f7f10cc9eb8344`. Branch `codex/p5-attack-outcome` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See the public [command checkpoint](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/adapters/session_protocol.py#L123-L152), [viewer event pages](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/adapters/server_sync.py#L188-L224) and [roll contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2586-L2606).
+
+### Implementation
+
+- [ ] After the supported private die choice, show its position, original face, replacement, roll total and the separate gathered attack count returned by Core. Support a single gathered row at pool zero. Leave the next decision independent. Clear the summary on refresh, handoff, another action or shutdown.
+- [ ] Read at most one bounded event page as the same player after a validated committed acceptance and a matching projection. Check viewer, request, selected position, roll, cursor bounds, revisions, projection hash and next decision before displaying the result. Never derive a modifier, expose raw events in the HUD or request administrator history.
+- [ ] On incomplete, stale or failed history omit the annotation and keep the authoritative next decision and command outcome intact. Never replay the command for a failed read. Broader battle history, wound and damage summaries and additional pools remain separate.
+
+### Verification
+
+- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live private die selection. Check both viewer histories, CP and host cleanup.
+- [ ] **P5OUTCOME-V1 — Read the attack count.** Open as A. Note both faces privately. Pick Die 2 once. Expect HTTP 200, one acceptance, the next decision, original and replacement face, updated roll total and separate attack count. A same-face result is valid. Compare the result with Core’s recorded count.
+- [ ] **P5OUTCOME-V2 — Clear the result.** Hand off to B and back to A, then refresh. The prior result must remain absent. Do not select another action. Close and verify both histories, one replacement, the reported count and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-outcome.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
 
 ## P5-SH6 — Choose which weapon resolves first
 
