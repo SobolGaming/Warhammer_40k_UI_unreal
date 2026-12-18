@@ -71,6 +71,11 @@ def check_roll(roll, replacement, counts, faces):
             and len(roll["rerolls"]) == 1, "invalid initial roll or extra re-roll")
     entry = roll["rerolls"][0]
     new = replacement["values"]
+    spec = replacement.get("spec") or {}
+    require(spec.get("actor_id") == A and spec.get("roll_type") == ROLL + ".reroll"
+            and spec.get("reroll_forbidden_rule_ids") == []
+            and digest(spec.get("expression")) == digest({"quantity": 1, "sides": 6, "modifier": 0}),
+            "wrong replacement roll specification")
     require(digest(entry["selected_indices"]) == digest([1]) and digest(entry["replacement_result"]) == digest(replacement)
             and replacement["roll_id"].strip() and replacement["roll_id"] != old["roll_id"]
             and len(new) == 1 and type(new[0]) is int and 1 <= new[0] <= 6 and new[0] == replacement["total"]

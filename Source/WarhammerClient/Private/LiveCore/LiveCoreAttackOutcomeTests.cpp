@@ -109,7 +109,10 @@ struct FAttackOutcomeTrace
         Delta.ReplaceInline(TEXT("$roll"), TEXT(R"({"original_result":$initial,"current_values":[$first,$second],
             "current_total":$sum,"result_override":null,"rerolls":[{"request_id":"Request-Die","decision_id":"Die-Result",
                 "selected_indices":[$index],"replacement_result":$replacement}]})"));
-        Delta.ReplaceInline(TEXT("$replacement"), TEXT(R"({"roll_id":"Roll-B","values":[$face],"total":$face,"source":"rng"})"));
+        Delta.ReplaceInline(TEXT("$replacement"), TEXT(R"({"roll_id":"Roll-B","values":[$face],"total":$face,"source":"rng",
+            "spec":{"actor_id":"player-a","roll_type":"number_of_attacks_roll.reroll",
+                "expression":{"quantity":1,"sides":6,"modifier":0},"reason":"Reroll selected dice",
+                "reroll_forbidden_rule_ids":[]}})"));
         Delta.ReplaceInline(TEXT("$option"), *Choice.OptionId);
         Delta.ReplaceInline(TEXT("$index"), *FString::FromInt(Index));
         Delta.ReplaceInline(TEXT("$face"), *FString::FromInt(Face));
@@ -215,6 +218,17 @@ bool FLiveCoreAttackOutcomeDeltaTest::RunTest(const FString& Parameters)
     Reject(TEXT("Receipt links to another game"), TEXT(R"("game_id":"game-Test","player_id":"player-a","phase")"),
         TEXT(R"("game_id":"game-Other","player_id":"player-a","phase")"));
     Reject(TEXT("No private command request echo"), TEXT(R"("reroll_request":)"), TEXT(R"("unrelated":)"));
+    // Change all three echoes together so equality alone cannot pass.
+    Reject(TEXT("Blank replacement ID"), TEXT("Roll-B"), TEXT("   "), true);
+    Reject(TEXT("Missing replacement spec"), TEXT(R"("spec":{"actor_id":"player-a","roll_type":"number_of_attacks_roll.reroll")"),
+        TEXT(R"("missing":{"actor_id":"player-a","roll_type":"number_of_attacks_roll.reroll")"), true);
+    Reject(TEXT("Wrong replacement player"), TEXT(R"("actor_id":"player-a","roll_type":"number_of_attacks_roll.reroll")"),
+        TEXT(R"("actor_id":"player-b","roll_type":"number_of_attacks_roll.reroll")"), true);
+    Reject(TEXT("Wrong replacement type"), TEXT("number_of_attacks_roll.reroll"), TEXT("hit_roll.reroll"), true);
+    Reject(TEXT("Wrong replacement quantity"), TEXT(R"("quantity":1,"sides":6)"), TEXT(R"("quantity":2,"sides":6)"), true);
+    Reject(TEXT("Wrong replacement die"), TEXT(R"("quantity":1,"sides":6)"), TEXT(R"("quantity":1,"sides":8)"), true);
+    Reject(TEXT("Modified replacement"), TEXT(R"("quantity":1,"sides":6,"modifier":0)"),
+        TEXT(R"("quantity":1,"sides":6,"modifier":1)"), true);
     Reject(TEXT("Wrong replacement echo"), TEXT("Roll-B"), TEXT("Roll-C"));
     Reject(TEXT("Replacement reused original roll"), TEXT("Roll-B"), TEXT("Roll-A"), true);
     Reject(TEXT("Wrong replacement values"), TEXT(R"("values":[4],"total":4)"), TEXT(R"("values":[3],"total":4)"), true);

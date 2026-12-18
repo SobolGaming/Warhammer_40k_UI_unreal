@@ -1892,10 +1892,16 @@ static TOptional<FResult> ReadResolution(const FRange& Range, const FChoice& Cho
 
     const auto Trigger = Object(Object(Link, TEXT("stratagem_context")), TEXT("trigger_payload"));
     FLiveCoreAttackCount Original;
+    const auto Spec = Object(Replacement, TEXT("spec"));
+    const auto Expression = Object(Spec, TEXT("expression"));
     FString OriginalId, ReplacementId;
     int64 Face = 0, Total = 0;
     if (!ReadAttackDice(Trigger, Range.Viewer, Original) || !String(Initial, TEXT("roll_id"), OriginalId) ||
-        !String(Replacement, TEXT("roll_id"), ReplacementId) || Exact(OriginalId, ReplacementId) ||
+        !String(Replacement, TEXT("roll_id"), ReplacementId) || ReplacementId.TrimStartAndEnd().IsEmpty() ||
+        Exact(OriginalId, ReplacementId) || !IsString(Spec, TEXT("actor_id"), *Range.Viewer) ||
+        !IsString(Spec, TEXT("roll_type"), TEXT("number_of_attacks_roll.reroll")) ||
+        !MatchesInteger(Expression, TEXT("quantity"), 1) || !MatchesInteger(Expression, TEXT("sides"), 6) ||
+        !MatchesInteger(Expression, TEXT("modifier"), 0) || !ExactStrings(Spec, TEXT("reroll_forbidden_rule_ids"), {}) ||
         !Revision(Replacement, TEXT("total"), Face) || Face < 1 || Face > 6 ||
         !Numbers(Replacement, TEXT("values"), {Face}) || !Revision(Roll, TEXT("current_total"), Total)) { return {}; }
     const int64 First = Choice.Index == 0 ? Face : Original.First;

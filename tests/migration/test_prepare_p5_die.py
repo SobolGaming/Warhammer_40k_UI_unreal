@@ -20,6 +20,9 @@ def resolution(viewer, face=2):
     roll = opportunity["pending_decision"]["payload"]["stratagem_context"]["trigger_payload"]["dice_roll_state"]
     original = roll["original_result"]
     replacement = {"roll_id": "replacement-" + viewer, "values": [face], "total": face, "source": "rng"}
+    replacement["spec"] = {"actor_id": A, "roll_type": "number_of_attacks_roll.reroll",
+                           "expression": {"quantity": 1, "sides": 6, "modifier": 0},
+                           "reason": "Reroll selected dice", "reroll_forbidden_rule_ids": []}
     entry = {"selected_indices": [1], "replacement_result": deepcopy(replacement),
              "request_id": before["pending_decision"]["request_id"] if viewer == A else "public-alias-B",
              "decision_id": "selected-" + viewer}
@@ -127,6 +130,21 @@ class AttackDieChecks(unittest.TestCase):
             with self.subTest(key=key, value=value), patch.dict(result, {key: value}):
                 with patch.dict(command, reroll_result=deepcopy(result)), self.assertRaises(SystemExit):
                     self.validate(A)
+
+    def test_wrong_replacement_spec_fails_even_when_every_echo_agrees(self):
+        for viewer in (A, B):
+            for patch_spec in (None, {"actor_id": B}, {"roll_type": "hit_roll.reroll"},
+                               {"expression": {"quantity": 1, "sides": 6, "modifier": 1}}):
+                with self.subTest(viewer=viewer, patch_spec=patch_spec), self.assertRaises(SystemExit):
+                    rows = deepcopy(self.rows[viewer])
+                    replacement, roll, command = (row[1] for row in rows[-5:-2])
+                    if patch_spec is None:
+                        del replacement["spec"]
+                    else:
+                        replacement["spec"].update(patch_spec)
+                    roll["rerolls"][0]["replacement_result"] = deepcopy(replacement)
+                    command["updated_roll_state"] = deepcopy(roll)
+                    self.validate(viewer, rows)
 
     def test_replacement_must_match_its_record_and_only_change_the_second_die(self):
         for viewer in (A, B):
