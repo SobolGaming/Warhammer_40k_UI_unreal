@@ -421,6 +421,8 @@ public:
                     if (V.RequestType.Equals(TEXT("select_shooting_type"), ESearchCase::CaseSensitive))
                     { return FText::FromString(TEXT("Choose a shooting type")); }
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
+                    if (V.Shooting)
+                    { return FText::FromString(ReviewingShot.Pin() == V.Shooting ? TEXT("Review shot") : TEXT("Declare shooting")); }
                     if (V.Deployment.IsSet()) { return FText::FromString(V.Deployment->IsPathMove() ? TEXT("Plan a path") : TEXT("Place models")); }
                     return FText::FromString(V.Options.IsEmpty() ? TEXT("Decision status") : TEXT("Choose an option"));
                 })]
@@ -434,7 +436,12 @@ public:
                             return FText::FromString(TEXT("Core reports no pending decision."));
                         case ELiveCoreDecisionPresentation::Hidden:
                             return FText::FromString(TEXT("Core has hidden the pending decision from this viewer. No hidden details are displayed."));
+                        case ELiveCoreDecisionPresentation::Shooting:
+                            return FText::FromString(ReviewingShot.Pin() == Value.Shooting
+                                ? TEXT("Confirm to send this declaration to Core.") : TEXT("Review the available shot before sending."));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
+                            if (Value.RequestType == TEXT("submit_shooting_declaration"))
+                            { return FText::FromString(TEXT("Unsupported declaration. This editor needs one Normal weapon choice between two single-model units without extra selections.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
@@ -791,6 +798,68 @@ public:
             [Label(TEXT("Submit now"), 10, Ink, true)]];
     }
 
+    enum class EShotAction { Review, Cancel, Confirm };
+    TWeakPtr<const FLiveCoreShootingOffer> ReviewingShot;
+
+    FReply ShotAction(EShotAction Action, uint64 Version)
+    {
+        if (!Scene || !Scene->Session || Version != EditorVersion || State().bBusy || State().bHandoffPending ||
+            State().bUnknown || State().bCanReconcile ||
+            State().DecisionPresentation != ELiveCoreDecisionPresentation::Shooting) { return FReply::Handled(); }
+        const auto Offer = State().Shooting;
+        if (!Offer || (Action != EShotAction::Review) != (ReviewingShot.Pin() == Offer)) { return FReply::Handled(); }
+        if (Action == EShotAction::Confirm)
+        {
+            Scene->Session->SubmitShooting(*Offer);
+            return FReply::Handled();
+        }
+        if (Action == EShotAction::Review) { ReviewingShot = Offer; }
+        else { ReviewingShot.Reset(); }
+        RefreshOptions();
+        OrdersScroll->ScrollToStart();
+        return FReply::Handled();
+    }
+
+    void AddShooting()
+    {
+        using namespace LiveHud;
+        const auto& Offer = *State().Shooting;
+        const auto& Weapon = Offer.Weapons[Offer.EligibleIndex];
+        const bool bReview = ReviewingShot.Pin() == State().Shooting;
+        const auto Line = [this](const FString& Text, FLinearColor Color, bool bBold = false)
+        {
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
+            [SNew(STextBlock).AutoWrapText(true).Font(Font(11, bBold)).ColorAndOpacity(Color)
+                .Text(FText::FromString(Text))];
+        };
+        Line(TEXT("Shooter   /   ") + Offer.UnitId, Ice);
+        Line(TEXT("Target   /   ") + Offer.TargetUnitId, Ice);
+        Line(Weapon.WeaponName + TEXT("   /   Normal"), Mint, true);
+        if (!bReview)
+        {
+            for (const auto& Other : Offer.Weapons)
+            {
+                if (!Other.UnavailableReason.IsEmpty())
+                {
+                    Line(Other.WeaponName + TEXT("   /   Unavailable — ") +
+                        Other.UnavailableReason.Replace(TEXT("_"), TEXT(" ")), Muted);
+                }
+            }
+        }
+        Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
+        [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
+            .OnClicked(this, &SLiveCorePanel::ShotAction, bReview ? EShotAction::Confirm : EShotAction::Review, EditorVersion)
+            [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ink).AutoWrapText(true)
+                .Text(FText::FromString(bReview ? FString(TEXT("Confirm shot")) : TEXT("Review ") + Weapon.WeaponName))]];
+        if (bReview)
+        {
+            Options->AddSlot().AutoHeight()
+            [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
+                .OnClicked(this, &SLiveCorePanel::ShotAction, EShotAction::Cancel, EditorVersion)
+                [Label(TEXT("Cancel"), 11, Ice, true)]];
+        }
+    }
+
     void RefreshOptions()
     {
         // Keep the attached identity available for ordinary select/copy without
@@ -801,6 +870,11 @@ public:
         { SessionIdBox->SetText(FText::GetEmpty()); }
         if (!Options.IsValid()) { return; }
         RebuildDeployment();
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::Shooting && State().Shooting &&
+            !State().bBusy && !State().bUnknown && !State().bHandoffPending && !State().bCanReconcile)
+        {
+            AddShooting();
+        }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::Overwatch && State().Overwatch.IsValid())
         {
             const TWeakPtr<const FLiveCoreOverwatchOffer> Offer = State().Overwatch;
@@ -887,6 +961,7 @@ public:
             IntelScroll->ScrollToStart();
         }
         if (State().bBusy || State().bHandoffPending) { OrdersScroll->ScrollToStart(); }
+        ReviewingShot.Reset();
         Draft.OnSessionChanged(State());
         RefreshOptions();
     }

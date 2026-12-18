@@ -56,7 +56,8 @@ def one_lord(request):
                    warlord_selection=None, roster_legality_required=False)
 
 
-def creation_payload():
+def creation_payload(*, prefix="p3rect-"):
+    require(prefix in ("p3rect-", "p5decl-"), "unexpected development game prefix")
     # Only preparation needs the pinned runtime. Keep its published equipment,
     # provisional geometry and layout intact in two non-strict development rosters.
     from warhammer40k_core.build_identity import verified_engine_build_identity
@@ -69,7 +70,7 @@ def creation_payload():
     first, second = (current_tournament_muster("vehicle-zerkers", army_id=ARMIES[p], player_id=p)
                      for p in (A, B))
     config = GameConfig(
-        game_id="p3rect-" + secrets.token_hex(16), private_rng_seed=secrets.token_hex(32),
+        game_id=prefix + secrets.token_hex(16), private_rng_seed=secrets.token_hex(32),
         ruleset_descriptor=RulesetDescriptor.warhammer_40000_eleventh_chapter_approved_2026_27(
             descriptor_version="world-eaters-v1008"),
         army_catalog=first.catalog, model_geometries=first.model_geometries,
@@ -84,8 +85,8 @@ def creation_payload():
     return {"schema_version": "session-create-v6-numerical-identity", "config": config.to_payload()}
 
 
-def create():
-    payload = creation_payload()
+def create(*, prefix="p3rect-"):
+    payload = creation_payload(prefix=prefix)
     game = payload["config"]["game_id"]
     session = "session-" + game
     created = core.request(core.ADMIN, "/sessions", payload, expected=201)
@@ -117,8 +118,8 @@ def deployment(actor, view, request):
     return {"submission_kind": "parameterized_payload", "payload": payload}
 
 
-def prepare():
-    session = create()
+def prepare(*, prefix="p3rect-"):
+    session = create(prefix=prefix)
     seen = set()
     for _ in range(36):
         actor, revision, view, request = flow.current(session)

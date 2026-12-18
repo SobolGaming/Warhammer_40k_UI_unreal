@@ -1,0 +1,357 @@
+#include "LiveCore/LiveCoreSession.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Migration/CoreBoundaryEvidence.h"
+#include "Misc/AutomationTest.h"
+#include "Serialization/JsonSerializer.h"
+
+namespace LiveCoreDeclarationTest
+{
+namespace Boundary = Warhammer::Migration::E01;
+constexpr EAutomationTestFlags DeclarationFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
+
+// Synthetic 49.3 reader control. The two inventories deliberately have opposite orders.
+bool LoadDeclaration(TSharedPtr<FJsonObject>& Root)
+{
+    FString Json = TEXT(R"({
+        "schema_version":"session-projection-v10-viewer-identities","session_id":"session-Test",
+        "visibility_role":"player","session_revision":87,"projection_state_hash":"synthetic",
+        "projection":{
+            "projection_schema":"game-view-v14-viewer-identities","projection_state_hash":"synthetic",
+            "viewer_role":"player","viewer_player_id":"player-a","game_id":"game-Test",
+            "stage":"battle","current_setup_step":null,"current_battle_phase":"shooting",
+            "active_player_id":"player-a","battle_round":2,"public_secondary_mission_choices":[],
+            "nested_interaction_requests":[],
+            "battlefield_view":{
+                "coordinate_space":"battlefield_inches_right_handed_z_up",
+                "bounds":{"min_x_inches":0,"min_y_inches":0,"max_x_inches":44,"max_y_inches":60},
+                "authoritative":{"terrain_features_by_id":{},"objectives_by_id":{},"models_by_id":{
+                    "Model-A":{"model_instance_id":"Model-A","owner_player_id":"player-a",
+                        "unit_instance_id":"Unit-A","rules_unit_instance_id":"Unit-A",$placed,
+                        "pose":{"position":{"x_inches":20,"y_inches":6,"z_inches":0},"facing_degrees":90}},
+                    "Model-B":{"model_instance_id":"Model-B","owner_player_id":"player-b",
+                        "unit_instance_id":"Unit-B","rules_unit_instance_id":"Unit-B",$placed,
+                        "pose":{"position":{"x_inches":20,"y_inches":40,"z_inches":0},"facing_degrees":270}}
+                }}
+            },
+            "pending_decision":{
+                "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
+                "request_id":"viewer-A:Declare.7","decision_type":"submit_shooting_declaration","is_parameterized":true,
+                "options":[{"option_id":"submit_parameterized_payload","label":"Submit Parameterized Payload",
+                    "payload":{"submission_kind":"parameterized"}}],
+                "interaction":{
+                    "schema_version":"interaction-descriptor-v2-variants","interaction_kind":"weapon_allocation_matrix",
+                    "proposal_kind":"shooting_declaration","submission_kind":"parameterized",
+                    "required_inputs":["weapon_allocations","target_allocations"],"selected_entity_ids":["Unit-A"],
+                    "display_hints":{"confirm_label":"Submit Allocations","decline_label":null},
+                    "constraints":{
+                        "candidate_option_ids":["submit_parameterized_payload"],
+                        "entity_kinds":["attacking_model","weapon_instance","target_unit"],"placement_kinds":[],
+                        "minimum_selections":null,"maximum_selections":null,"maximum_distance_in":null,
+                        "minimum_enemy_distance_in":null,"exact_model_count":null,"must_preserve_coherency":null,
+                        "may_enter_engagement_range":null,"submission_schema_ref":"parameterized-submission.schema.json",
+                        "proposal_schema_ref":"proposal-payload.schema.json#/$defs/shooting_declaration"
+                    },
+                    "submission_variants":[{"variant_id":"shooting_declaration","interaction_kind":"weapon_allocation_matrix",
+                        "required_inputs":["weapon_allocations","target_allocations"],"display_label":"Submit Allocations",
+                        "proposal_schema_ref":"proposal-payload.schema.json#/$defs/shooting_declaration"}]
+                },
+                "payload":{"request_context":null,"nested_interaction_requests":[],"proposal_request":{
+                    "request_id":"viewer-A:Declare.7","decision_type":"submit_shooting_declaration","actor_id":"player-a",
+                    "proposal_kind":"shooting_declaration","game_id":"game-Test","battle_round":2,"phase":"shooting",
+                    "active_player_id":"player-a","unit_instance_id":"Unit-A","selected_shooting_type":"normal",
+                    "ruleset_descriptor_hash":"rules-Test","visibility_cache_key":"Visible.42",
+                    "source_decision_request_id":"viewer-A:Select.4","source_decision_result_id":"Result.4",
+                    "firing_deck_value":null,"shooting_weapon_selection_limits":[],
+                    "available_weapons":[
+                        {"model_instance_id":"Model-A","weapon_instance_id":"Copy.12","wargear_id":"Gear-S",
+                            "weapon_profile_id":"Profile-S","weapon_profile":$short},
+                        {"model_instance_id":"Model-A","weapon_instance_id":"Copy.23","wargear_id":"Gear-L",
+                            "weapon_profile_id":"Profile-L","weapon_profile":$long}
+                    ],
+                    "target_candidates":[
+                        {$candidate,"weapon_instance_id":"Copy.23","weapon_profile_id":"Profile-L",
+                            "weapon_ability_selection_context":{"source_request_id":"viewer-A:Declare.7","weapon_instance_id":"Copy.23",
+                                "target_profiles":[{"target_unit_instance_id":"Unit-B","weapon_profile":$long}]},
+                            "is_legal":true,"shooting_types":["normal"],"violation_code":null,"message":null,
+                            "observer_model_id":"Model-A","target_visible_model_ids":["Model-B"],"target_in_range_model_ids":["Model-B"],
+                            "line_of_sight_witness":{"observer_model_id":"Model-A","target_model_ids":["Model-B"],
+                                "visible_model_ids":["Model-B"],"fully_visible_model_ids":["Model-B"],"unit_visible":true,
+                                "unit_fully_visible":true,"ruleset_descriptor_hash":"rules-Test","los_cache_key":"Visible.42",
+                                "context_fingerprint":"context-Test","model_records":[{"target_model_id":"Model-B",
+                                    "model_visible":true,"model_fully_visible":true,"blocker_records":[],"evidence":{
+                                        "algorithm_id":"continuous-analytic-prism-visibility:2","input_fingerprint":"input-Test",
+                                        "model_visible":true,"model_fully_visible":true,"visibility_proof":"clear_enclosure",
+                                        "full_visibility_proof":"clear_enclosure","checked_witness_count":0,
+                                        "clear_corridor":null,"hidden_target_part":null}}]}},
+                        {$candidate,"weapon_instance_id":"Copy.12","weapon_profile_id":"Profile-S",
+                            "weapon_ability_selection_context":{"source_request_id":"viewer-A:Declare.7","weapon_instance_id":"Copy.12",
+                                "target_profiles":[{"target_unit_instance_id":"Unit-B","weapon_profile":$short}]},
+                            "is_legal":false,"shooting_types":[],"violation_code":"out_of_range",
+                            "message":"No target model is within the weapon's range profile.",
+                            "observer_model_id":null,"target_visible_model_ids":[],"target_in_range_model_ids":[],"line_of_sight_witness":null}
+                    ]
+                }}
+            }
+        }
+    })");
+    Json.ReplaceInline(TEXT("$placed"), TEXT(R"("entity_kind":"model","state":"placed",
+        "state_context":{"reserve_kind":null,"transport_unit_instance_id":null},
+        "geometry":{"support_shape":{"kind":"rectangle","length_inches":7,"width_inches":5,
+            "radius_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0}}})"));
+    Json.ReplaceInline(TEXT("$candidate"), TEXT(R"("attacker_unit_instance_id":"Unit-A","target_unit_instance_id":"Unit-B",
+        "hit_roll_modifier":0,"targeting_rule_ids":[],"required_weapon_ability_selections":[],"visibility_cache_key":"Visible.42")"));
+    Json.ReplaceInline(TEXT("$short"), TEXT(R"({"name":"Short cannon","profile_id":"Profile-S",
+        "range_profile":{"kind":"distance","distance_inches":12},$stats})"));
+    Json.ReplaceInline(TEXT("$long"), TEXT(R"({"name":"Long cannon","profile_id":"Profile-L",
+        "range_profile":{"kind":"distance","distance_inches":48},$stats})"));
+    Json.ReplaceInline(TEXT("$stats"), TEXT(R"("abilities":[],"keywords":[],"source_ids":["source-1"],
+        "attack_profile":{"fixed_attacks":1,"dice_expression":null},"damage_profile":{"fixed_damage":2,"dice_expression":null},
+        "skill":{"characteristic":"ballistic_skill","value_kind":"numeric","raw":3,"base":3,"final":3,"applied_modifier_ids":[]},
+        "strength":{"characteristic":"strength","value_kind":"numeric","raw":6,"base":6,"final":6,"applied_modifier_ids":[]},
+        "armor_penetration":{"characteristic":"armor_penetration","value_kind":"numeric","raw":-1,"base":-1,"final":-1,"applied_modifier_ids":[]})"));
+    Boundary::FReadError Error;
+    if (!Boundary::ParseObject(Json, Root, Error)) { return false; }
+    // Mutations reach both proposal copies unless a test explicitly replaces one.
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Payload = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
+    View->SetObjectField(TEXT("pending_proposal"), Payload->GetObjectField(TEXT("proposal_request")));
+    return true;
+}
+
+FString DeclarationWire(const TSharedPtr<FJsonObject>& Root)
+{
+    FString Wire;
+    FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&Wire));
+    return Wire;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeclarationOfferTest,
+    "Warhammer.LiveCore.Unit.Shooting.DeclarationOffer", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreDeclarationOfferTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    using Presentation = ELiveCoreDecisionPresentation;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic Normal declaration"), LoadDeclaration(Root))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    const auto Interaction = Pending->GetObjectField(TEXT("interaction"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Shooter = Models->GetObjectField(TEXT("Model-A"));
+    const auto Target = Models->GetObjectField(TEXT("Model-B"));
+    const auto Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
+    const auto Weapon = Weapons[1]->AsObject();
+    const auto Candidates = Proposal->GetArrayField(TEXT("target_candidates"));
+    const auto Legal = Candidates[0]->AsObject();
+    const auto Unavailable = Candidates[1]->AsObject();
+    const auto Context = Legal->GetObjectField(TEXT("weapon_ability_selection_context"));
+    const auto TargetProfile = Context->GetArrayField(TEXT("target_profiles"))[0]->AsObject();
+    FLiveCoreState State;
+    State.SessionId = TEXT("session-Test");
+    State.bHasSession = true;
+    FString Error;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(DeclarationWire(Root), State.SessionId, State, Error,
+        TEXT("player-a"), TEXT("game-Test")); };
+    if (!TestTrue(TEXT("One Normal target and two weapon rows"), Read() &&
+        State.DecisionPresentation == Presentation::Shooting && State.Options.IsEmpty() && State.Shooting &&
+        State.Shooting->Weapons.Num() == 2 && State.Shooting->Weapons.IsValidIndex(State.Shooting->EligibleIndex))) { return false; }
+    const auto Original = State.Shooting;
+    const auto& Shot = Original->Weapons[Original->EligibleIndex];
+    const auto& Other = Original->Weapons[1 - Original->EligibleIndex];
+    TestEqualSensitive(TEXT("Matched by physical copy"), Shot.WeaponId, FString(TEXT("Copy.23")));
+    TestEqualSensitive(TEXT("Profile identity"), Shot.ProfileId, FString(TEXT("Profile-L")));
+    TestEqualSensitive(TEXT("Wargear identity"), Shot.WargearId, FString(TEXT("Gear-L")));
+    TestEqualSensitive(TEXT("Issued weapon name"), Shot.WeaponName, FString(TEXT("Long cannon")));
+    TestEqualSensitive(TEXT("Visible target"), Original->TargetModelId, FString(TEXT("Model-B")));
+    TestEqualSensitive(TEXT("Unavailable copy"), Other.WeaponId, FString(TEXT("Copy.12")));
+    TestTrue(TEXT("Only the unavailable row carries Core's reason"), Shot.UnavailableReason.IsEmpty() &&
+        Other.UnavailableReason.Contains(TEXT("out_of_range"), ESearchCase::CaseSensitive));
+    TestFalse(TEXT("Wrong authenticated viewer"), LiveCoreProtocol::ReadProjection(DeclarationWire(Root), State.SessionId,
+        State, Error, TEXT("player-b"), TEXT("game-Test")));
+    Root->SetNumberField(TEXT("session_revision"), 86);
+    TestFalse(TEXT("Older projection"), Read());
+    TestTrue(TEXT("Failed reads are atomic"), State.Shooting == Original && State.SessionRevision == 87);
+    Root->SetNumberField(TEXT("session_revision"), 87);
+
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key,
+        const TSharedPtr<FJsonValue>& Value, Presentation Expected = Presentation::ParameterizedUnsupported)
+    {
+        const auto Saved = Object->TryGetField(Key);
+        if (Value) { Object->SetField(Key, Value); } else { Object->RemoveField(Key); }
+        TestTrue(Label, Read() && State.DecisionPresentation == Expected && !State.Shooting &&
+            State.Options.IsEmpty() && !State.Deployment.IsSet() && !State.Overwatch);
+        if (Saved) { Object->SetField(Key, Saved); } else { Object->RemoveField(Key); }
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    auto List = [&](const TCHAR* Value) { return MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(Value)}); };
+    Block(TEXT("Different turn"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Other actor"), Pending, TEXT("actor_id"), Str(TEXT("player-b")), Presentation::OtherActor);
+    Block(TEXT("Hidden request"), Pending, TEXT("decision_type"), Str(TEXT("hidden_decision")), Presentation::Hidden);
+    TestTrue(TEXT("Hidden request clears identity"), State.RequestId.IsEmpty());
+    Block(TEXT("Finite flag cannot create a submit button"), Pending, TEXT("is_parameterized"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Other phase"), View, TEXT("current_battle_phase"), Str(TEXT("movement")));
+    Block(TEXT("Round drift"), Proposal, TEXT("battle_round"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Game drift"), Proposal, TEXT("game_id"), Str(TEXT("game-test")));
+    Block(TEXT("Actor drift"), Proposal, TEXT("actor_id"), Str(TEXT("player-b")));
+    Block(TEXT("Request drift"), Proposal, TEXT("request_id"), Str(TEXT("viewer-a:Declare.7")));
+    Block(TEXT("Self-referential source"), Proposal, TEXT("source_decision_request_id"), Str(TEXT("viewer-A:Declare.7")));
+    Block(TEXT("Missing source result"), Proposal, TEXT("source_decision_result_id"), nullptr);
+    Block(TEXT("Missing ruleset identity"), Proposal, TEXT("ruleset_descriptor_hash"), Str(TEXT("")));
+    const auto Conflict = MakeShared<FJsonObject>(*Proposal);
+    Conflict->SetStringField(TEXT("source_decision_result_id"), TEXT("result.4"));
+    Block(TEXT("Conflicting proposal copies"), View, TEXT("pending_proposal"), MakeShared<FJsonValueObject>(Conflict));
+    Block(TEXT("Selected unit drift"), Interaction, TEXT("selected_entity_ids"), List(TEXT("unit-A")));
+    Block(TEXT("Wrong input kinds"), Interaction, TEXT("required_inputs"), List(TEXT("weapon_allocations")));
+    Block(TEXT("Wrong submission variant"), Interaction->GetArrayField(TEXT("submission_variants"))[0]->AsObject(),
+        TEXT("variant_id"), Str(TEXT("melee_declaration")));
+    Block(TEXT("Wrong submission option"), Pending->GetArrayField(TEXT("options"))[0]->AsObject(), TEXT("option_id"), Str(TEXT("other")));
+    Block(TEXT("Overwatch"), Proposal, TEXT("selected_shooting_type"), Str(TEXT("snap")));
+    Block(TEXT("Out-of-phase context"), Payload, TEXT("request_context"), MakeShared<FJsonValueObject>(MakeShared<FJsonObject>()));
+    Block(TEXT("Nested proposal choice"), Payload, TEXT("nested_interaction_requests"), List(TEXT("choice")));
+    Block(TEXT("Nested projection choice"), View, TEXT("nested_interaction_requests"), List(TEXT("choice")));
+    Block(TEXT("Firing Deck"), Proposal, TEXT("firing_deck_value"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Selection limits"), Proposal, TEXT("shooting_weapon_selection_limits"), List(TEXT("limit")));
+    Block(TEXT("Targetless variant"), Proposal, TEXT("targetless_weapon_candidates"), List(TEXT("choice")));
+    Block(TEXT("Foreign shooter"), Shooter, TEXT("owner_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Friendly target"), Target, TEXT("owner_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Unplaced attacker"), Shooter, TEXT("state"), Str(TEXT("destroyed")));
+    Block(TEXT("Unplaced target"), Target, TEXT("state"), Str(TEXT("reserves")));
+    Block(TEXT("Attached target"), Target, TEXT("rules_unit_instance_id"), Str(TEXT("other")));
+    Block(TEXT("Split shooter"), Shooter, TEXT("split_origin"), Str(TEXT("split")));
+    const auto Additional = MakeShared<FJsonObject>(*Target);
+    Additional->SetStringField(TEXT("model_instance_id"), TEXT("Model-C"));
+    Block(TEXT("Multiple target models"), Models, TEXT("Model-C"), MakeShared<FJsonValueObject>(Additional));
+    Block(TEXT("Foreign copy owner"), Weapon, TEXT("model_instance_id"), Str(TEXT("Model-B")));
+    Block(TEXT("Duplicate copy"), Weapon, TEXT("weapon_instance_id"), Str(TEXT("Copy.12")));
+    Block(TEXT("Missing wargear"), Weapon, TEXT("wargear_id"), nullptr);
+    Block(TEXT("Profile mismatch"), Weapon->GetObjectField(TEXT("weapon_profile")), TEXT("profile_id"), Str(TEXT("Profile-S")));
+    Block(TEXT("Wrong observer"), Legal, TEXT("observer_model_id"), Str(TEXT("model-A")));
+    Block(TEXT("Other unit"), Legal, TEXT("target_unit_instance_id"), Str(TEXT("Unit-C")));
+    Block(TEXT("Visible model mismatch"), Legal, TEXT("target_visible_model_ids"), List(TEXT("Model-C")));
+    Block(TEXT("In-range model mismatch"), Legal, TEXT("target_in_range_model_ids"), List(TEXT("Model-C")));
+    Block(TEXT("Wrong legal type"), Legal, TEXT("shooting_types"), List(TEXT("indirect")));
+    Block(TEXT("Contradictory legality"), Legal, TEXT("is_legal"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Inconsistent visibility"), Legal, TEXT("visibility_cache_key"), Str(TEXT("visible.42")));
+    Block(TEXT("Stale unavailable row"), Unavailable, TEXT("visibility_cache_key"), Str(TEXT("Visible.41")));
+    Block(TEXT("Unavailable copy mismatch"), Unavailable, TEXT("weapon_instance_id"), Str(TEXT("Copy.23")));
+    Block(TEXT("Case-sensitive copy identity"), Legal, TEXT("weapon_instance_id"), Str(TEXT("copy.23")));
+    Block(TEXT("Missing reason"), Unavailable, TEXT("violation_code"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Profile mismatch on legal copy"), Legal, TEXT("weapon_profile_id"), Str(TEXT("profile-L")));
+    Block(TEXT("Unresolved ability"), Legal, TEXT("required_weapon_ability_selections"), List(TEXT("ability")));
+    Block(TEXT("Selection copy drift"), Context, TEXT("weapon_instance_id"), Str(TEXT("Copy.12")));
+    Block(TEXT("Selection request drift"), Context, TEXT("source_request_id"), Str(TEXT("viewer-A:Select.4")));
+    Block(TEXT("Selection target drift"), TargetProfile, TEXT("target_unit_instance_id"), Str(TEXT("Unit-C")));
+    Block(TEXT("Selection profile drift"), TargetProfile->GetObjectField(TEXT("weapon_profile")), TEXT("profile_id"), Str(TEXT("Profile-S")));
+    Block(TEXT("Missing candidate"), Proposal, TEXT("target_candidates"), MakeShared<FJsonValueArray>(
+        TArray<TSharedPtr<FJsonValue>>{Candidates[0]}));
+    // Reuse the unavailable copy's identity and context, with complete legal evidence.
+    const auto Second = MakeShared<FJsonObject>(*Legal);
+    for (const TCHAR* Key : {TEXT("weapon_instance_id"), TEXT("weapon_profile_id"), TEXT("weapon_ability_selection_context")})
+    { Second->SetField(Key, Unavailable->TryGetField(Key)); }
+    Block(TEXT("Two legal shots require a different editor"), Proposal, TEXT("target_candidates"), MakeShared<FJsonValueArray>(
+        TArray<TSharedPtr<FJsonValue>>{Candidates[0], MakeShared<FJsonValueObject>(Second)}));
+    TestTrue(TEXT("The original offer still parses"), Read() && State.Shooting);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeclarationCommandTest,
+    "Warhammer.LiveCore.Unit.Shooting.DeclarationCommand", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreDeclarationCommandTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic Normal declaration"), LoadDeclaration(Root))) { return false; }
+    const FString Wire = DeclarationWire(Root);
+    const FString CommandId = TEXT("Declare-Test.9");
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = TEXT("session-Test");
+    FString Error;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Wire, State.SessionId, State, Error,
+        TEXT("player-a"), TEXT("game-Test")) && State.Shooting; };
+    if (!TestTrue(TEXT("Initial offer"), Read())) { return false; }
+    const auto Previous = State.Shooting;
+    if (!TestTrue(TEXT("Refresh at the same revision"), Read())) { return false; }
+    const auto Current = State.Shooting;
+    TestTrue(TEXT("Earlier review is stale despite identical bytes"), Current->Revision == Previous->Revision &&
+        Current->ProjectionVersion > Previous->ProjectionVersion &&
+        LiveCoreProtocol::MakeShootingCommand(State, *Previous, CommandId).IsEmpty());
+    const FLiveCoreShootingOffer Copy = *Current;
+    TestTrue(TEXT("Matching IDs cannot substitute for the current offer"),
+        LiveCoreProtocol::MakeShootingCommand(State, Copy, CommandId).IsEmpty());
+
+    const FString Body = LiveCoreProtocol::MakeShootingCommand(State, *Current, CommandId);
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("Ordinary parameterized player command"),
+        Boundary::ReadCommandEnvelope(Body, Envelope, ReadError, Boundary::EWireProfile::Contract49) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    TestEqualSensitive(TEXT("Command"), Envelope.CommandId, CommandId);
+    TestEqualSensitive(TEXT("Session"), Envelope.SessionId, FString(TEXT("session-Test")));
+    TestEqualSensitive(TEXT("Result"), Envelope.ResultId.GetValue(), CommandId + TEXT("-result"));
+    TestEqualSensitive(TEXT("Request"), Envelope.RequestId.GetValue(), FString(TEXT("viewer-A:Declare.7")));
+    TestEqual(TEXT("Exact visible revision"), Envelope.ExpectedSessionRevision, int64(87));
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    TestEqual(TEXT("Only the declaration payload fields"), Payload->Values.Num(), 10);
+    TestEqualSensitive(TEXT("Proposal kind"), Payload->GetStringField(TEXT("proposal_kind")), FString(TEXT("shooting_declaration")));
+    TestEqualSensitive(TEXT("Proposal request"), Payload->GetStringField(TEXT("proposal_request_id")), Envelope.RequestId.GetValue());
+    TestEqualSensitive(TEXT("Player"), Payload->GetStringField(TEXT("player_id")), FString(TEXT("player-a")));
+    TestEqualSensitive(TEXT("Unit"), Payload->GetStringField(TEXT("unit_instance_id")), FString(TEXT("Unit-A")));
+    TestEqualSensitive(TEXT("Source request"), Payload->GetStringField(TEXT("source_decision_request_id")), FString(TEXT("viewer-A:Select.4")));
+    TestEqualSensitive(TEXT("Source result"), Payload->GetStringField(TEXT("source_decision_result_id")), FString(TEXT("Result.4")));
+    TestEqualSensitive(TEXT("Visibility"), Payload->GetStringField(TEXT("visibility_cache_key")), FString(TEXT("Visible.42")));
+    int64 Round = 0;
+    TestTrue(TEXT("Exact battle round"), Boundary::ReadExactRevision(Payload->TryGetField(TEXT("battle_round")), Round, ReadError) && Round == 2);
+    TestTrue(TEXT("No Firing Deck selection"), Payload->HasTypedField<EJson::Null>(TEXT("firing_deck_selection")));
+    const auto& Rows = Payload->GetArrayField(TEXT("declarations"));
+    if (!TestTrue(TEXT("Only one declaration"), Rows.Num() == 1 && Rows[0]->Type == EJson::Object)) { return false; }
+    const auto Row = Rows[0]->AsObject();
+    TestEqual(TEXT("Only the weapon declaration fields"), Row->Values.Num(), 9);
+    TestEqualSensitive(TEXT("Attacker"), Row->GetStringField(TEXT("attacker_model_instance_id")), FString(TEXT("Model-A")));
+    TestEqualSensitive(TEXT("Target unit"), Row->GetStringField(TEXT("target_unit_instance_id")), FString(TEXT("Unit-B")));
+    TestEqualSensitive(TEXT("Physical copy"), Row->GetStringField(TEXT("weapon_instance_id")), FString(TEXT("Copy.23")));
+    TestEqualSensitive(TEXT("Wargear"), Row->GetStringField(TEXT("wargear_id")), FString(TEXT("Gear-L")));
+    TestEqualSensitive(TEXT("Profile"), Row->GetStringField(TEXT("weapon_profile_id")), FString(TEXT("Profile-L")));
+    TestEqualSensitive(TEXT("Normal shot"), Row->GetStringField(TEXT("shooting_type")), FString(TEXT("normal")));
+    TestTrue(TEXT("No abilities or Firing Deck source"), Row->HasTypedField<EJson::Array>(TEXT("selected_weapon_ability_ids")) &&
+        Row->GetArrayField(TEXT("selected_weapon_ability_ids")).IsEmpty() &&
+        Row->HasTypedField<EJson::Null>(TEXT("firing_deck_source_unit_instance_id")) &&
+        Row->HasTypedField<EJson::Null>(TEXT("firing_deck_source_model_instance_id")));
+
+    auto Block = [&](const TCHAR* Label, auto Change)
+    {
+        auto Changed = State;
+        Change(Changed);
+        TestTrue(Label, LiveCoreProtocol::MakeShootingCommand(Changed, *Current, CommandId).IsEmpty());
+    };
+    Block(TEXT("Cross-viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Block(TEXT("Different session"), [](auto& S) { S.SessionId = TEXT("session-test"); });
+    Block(TEXT("Different request"), [](auto& S) { S.RequestId = TEXT("viewer-a:Declare.7"); });
+    Block(TEXT("Different decision"), [](auto& S) { S.RequestType = TEXT("select_shooting_type"); });
+    Block(TEXT("New receipt"), [](auto& S) { ++S.SessionRevision; });
+    Block(TEXT("New snapshot"), [](auto& S) { ++S.ProjectionVersion; });
+    Block(TEXT("Detached"), [](auto& S) { S.bHasSession = false; });
+    Block(TEXT("In flight"), [](auto& S) { S.bBusy = true; });
+    Block(TEXT("Unknown outcome"), [](auto& S) { S.bUnknown = true; });
+    Block(TEXT("Pending reconciliation"), [](auto& S) { S.bCanReconcile = true; });
+    Block(TEXT("Private handoff"), [](auto& S) { S.bHandoffPending = true; });
+    auto ChangedOffer = MakeShared<FLiveCoreShootingOffer>(*Current);
+    ChangedOffer->EligibleIndex = 1 - Current->EligibleIndex;
+    auto ChangedState = State;
+    ChangedState.Shooting = ChangedOffer;
+    TestTrue(TEXT("An unavailable row cannot be sent even if marked selected"),
+        LiveCoreProtocol::MakeShootingCommand(ChangedState, *ChangedOffer, CommandId).IsEmpty());
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Invalidation removes the command"), !State.Shooting &&
+        LiveCoreProtocol::MakeShootingCommand(State, *Current, CommandId).IsEmpty());
+    return true;
+}
+
+#endif

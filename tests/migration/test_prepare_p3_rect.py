@@ -106,7 +106,7 @@ class RectangularInspection(unittest.TestCase):
     def test_prepare_submits_only_deployments_then_stops_before_shooter_selection(self):
         steps = [(B, 17, placement(B)), (A, 23, placement(A)), (A, 79, self.views[A])]
         offers = [(p, rev, view, view["pending_decision"]) for p, rev, view in steps]
-        with patch.dict(game.prepare.__globals__, create=lambda: SESSION), \
+        with patch.dict(game.prepare.__globals__, create=lambda **kwargs: SESSION), \
                 patch.object(game.flow, "current", side_effect=offers), patch.object(game.core, "command") as command:
             self.assertEqual(game.prepare(), SESSION)
         self.assertEqual(command.call_count, 2)
@@ -127,7 +127,7 @@ class RectangularInspection(unittest.TestCase):
     def test_mismatched_or_repeated_deployment_cannot_be_retried(self):
         view = placement(A)
         request = view["pending_decision"]
-        with patch.dict(game.prepare.__globals__, create=lambda: SESSION), \
+        with patch.dict(game.prepare.__globals__, create=lambda **kwargs: SESSION), \
                 patch.object(game.flow, "current", return_value=(A, 17, view, request)), \
                 patch.object(game.core, "command") as command, self.assertRaises(SystemExit):
             game.prepare()

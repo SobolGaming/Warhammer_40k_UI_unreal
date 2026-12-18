@@ -245,6 +245,34 @@ struct FLiveCoreDeploymentRequest
     bool Matches(const FLiveCoreDeploymentRequest& Other) const;
 };
 
+struct FLiveCoreShot
+{
+    FString WeaponId;
+    FString ProfileId;
+    FString WargearId;
+    FString WeaponName;
+    FString UnavailableReason;
+};
+
+struct FLiveCoreShootingOffer
+{
+    FString SessionId;
+    FString ViewerId;
+    FString RequestId;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    int64 Round = 0;
+    FString UnitId;
+    FString AttackerModelId;
+    FString TargetUnitId;
+    FString TargetModelId;
+    FString SourceRequestId;
+    FString SourceResultId;
+    FString VisibilityKey;
+    TArray<FLiveCoreShot> Weapons;
+    int32 EligibleIndex = INDEX_NONE;
+};
+
 struct FLiveCoreOverwatchOffer
 {
     FString SessionId;
@@ -265,6 +293,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedActor,
     FiniteOptions,
     Overwatch,
+    Shooting,
     Deployment
 };
 
@@ -306,6 +335,7 @@ struct FLiveCoreState
     FBox2D BoardBoundsInches = FBox2D(ForceInit);
     // Replace on every snapshot. Old Slate callbacks cannot submit a refreshed offer.
     TSharedPtr<const FLiveCoreOverwatchOffer> Overwatch;
+    TSharedPtr<const FLiveCoreShootingOffer> Shooting;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;
     TArray<FLiveCoreTerrain> Terrain;
@@ -376,6 +406,7 @@ bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bP
 FString MakeStartCommand(const FString& SessionId, const FString& CommandId);
 FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId,
     int64 Revision, const FString& RequestId, const FString& OptionId);
+FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
 FString MakeOverwatchDecline(const FLiveCoreState& State, const FLiveCoreOverwatchOffer& Offer, const FString& CommandId);
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
     const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered);
@@ -400,6 +431,7 @@ public:
     void ContinuePlayerHandoff();
     void SelectOfferedOption(const FString& OptionId);
     void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
+    bool SubmitShooting(const FLiveCoreShootingOffer& Offer);
     bool DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer);
     // Only explicit confirmation of the complete reviewed offer may submit a placement.
     bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses,
