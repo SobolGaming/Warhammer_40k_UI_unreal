@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 235, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 236, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-DS3 — Explicit Combat Disembark
 
-[PR #28](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/28) merged at 2026-12-18 19:52:03 UTC as `f3c82725dd912451d32ec97b71fce60619b3e710`. Branch `codex/p4-combat-disembark` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [public contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2368) allows a mode from the explicit list. [Core checks Tactical feasibility](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/movement_placement_proposals.py#L199-L252) before admitting Combat.
+[PR #28](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/28) merged at 2026-12-18 19:52:03 UTC as `f3c82725dd912451d32ec97b71fce60619b3e710`. [PR #29](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/29) starts there on `codex/p4-combat-disembark`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [public contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2368) allows a mode from the explicit list. [Core checks Tactical feasibility](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/movement_placement_proposals.py#L199-L252) before admitting Combat.
 
 ### Implementation
 
-- [ ] Let A choose Combat only on the supported single-passenger Tactical and Combat pair. Default to the issued mode. Preserve Rapid, the exact transport, empty overrides, passenger identity and complete pose. Never choose by distance.
-- [ ] Bind the choice to the draft and review. Label confirmation with the reviewed mode. Prevent stale controls, clear the draft on cancellation, changed context or viewer, and keep unresolved requests locked.
-- [ ] Show the actual HTTP 422 error without claiming a receipt. Only an explicit reconciliation of the retained command and a validated matching offer can restore editing in this case. Keep an accepted Combat landing, hazards, additional cargo shapes and other modes open.
+- [x] Let A choose Combat only on the supported single-passenger Tactical and Combat pair. Default to the issued mode. Preserve Rapid, the exact transport, empty overrides, passenger identity and complete pose. Never choose by distance.
+- [x] Bind the choice to the draft and review. Label confirmation with the reviewed mode. Prevent stale controls, clear the draft on cancellation, changed context or viewer, and keep unresolved requests locked.
+- [x] Show the actual HTTP 422 error without claiming a receipt. Only an explicit reconciliation of the retained command and a validated matching offer can restore editing in this case. Keep an accepted Combat landing, hazards, additional cargo shapes and other modes open.
 
 ### Verification
 
-- [ ] Obtain independent code and requirements reviews. Run launcher, verifier, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live rejection and recovery test. Verify both player projections.
+- [x] Obtain independent code and requirements reviews. Run launcher, verifier, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live rejection and recovery test. Verify both player projections.
 - [ ] **P4CD-V1 — Choose and review.** Open the disposable placement as A. Toggle modes, cancel, and check Tactical returns. Enter (10.5, 57) facing zero, select Combat, review, edit and review again. Verify the mode, retained coordinates, pink advisory marker, six unchanged tokens and no acceptance.
 - [ ] **P4CD-V2 — Reconcile and recover.** Confirm Combat once. Verify HTTP 422 and `combat_disembark_tactical_available` with unresolved controls. Reconcile once. Only after the same offer returns, explicitly select Tactical, review and confirm once. Check HTTP 200, one acceptance, seven placed, Normal Move and Advance, both player views and host cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-combat-disembark.md). One visible window at a time, up to ten minutes each. Both screen checks block merge. The basic controls reuse the approved HUD and require no owner decision.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `06bff00165b7aa2a3288b9e1f26db2f559b481b4` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [249 checks and both source reviews](evidence/2026-12-18-p4cd-native.json) passed. The corrected build reported the existing warning C4701 in E02WorldInputTests.cpp. The earlier build also reported it in E02WorldProofGameMode.cpp. This PR leaves E02 unchanged. In a fresh game Core rejected Combat at (10.5, 57) with HTTP 422 and combat_disembark_tactical_available. No receipt was present. The native client blocked new placement and handoff. One explicit reconciliation returned to the same offer and unchanged revision. Tactical then succeeded at the same position with one acceptance. Core offered Normal Move and Advance. Both players saw the passenger in place and six unchanged models. One passenger on the non-strict development host. Successful Combat landings, hazards, additional cargo and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `06bff00` has 50 files (980,023,985 bytes). The nested executable SHA-256 is `4696ffe9d3dc528b52e0075d6b3bce7314cd14b4d20943394bafde2af49e4878`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-combat-disembark.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4cd\06bff00\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P6-HUD1 — First live battlefield HUD
 
