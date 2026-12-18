@@ -2,9 +2,11 @@
 
 The [canonical plan](../plans/unreal-migration-plan.md) owns scope and status. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep previous packages intact.
 
+[P4S-V1 and P4S-V2](../plans/evidence/2026-12-18-p4scout-visible.json) passed on 2026-12-18. No owner retest is required. The steps below reproduce the checks.
+
 ## Prepared workstation copy
 
-The standalone Windows x64 Development Game at `6a13823` needs no rebuild here. All 50 files matched (977,724,593 bytes). The nested executable SHA-256 is `5aaaa38983ef9de80deab6b717fad0cc87ff2f42ab7b7a9a02ac8d68266a7c22`. Go to **Dedicated game** below to start the server and prepare a game.
+The standalone Windows x64 Development Game at `6a13823` needs no rebuild here. All 50 files matched (977,724,593 bytes). The nested executable SHA-256 is `5aaaa38983ef9de80deab6b717fad0cc87ff2f42ab7b7a9a02ac8d68266a7c22`. Go to [Dedicated game](#dedicated-game) below to start the server and prepare a game.
 
 After the dedicated server and fresh game are ready, the following command can replace the final two lines of terminal 2’s setup block on this workstation. Run just one copy. Enter the printed ID and choose **Open existing session**.
 

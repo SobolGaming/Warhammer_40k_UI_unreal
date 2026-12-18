@@ -1,0 +1,99 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "24b4e0a47d33a08cdec8c6f82eb3e1f425026d9a",
+  "criteria": "10b4095a28cb83fff7bd95ddc46e0f0dd00de592",
+  "runtimeSource": "6a13823ee1d366dc8c4db2de10232c8ca2f2effe",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977724593,
+    "executableSha256": "5aaaa38983ef9de80deab6b717fad0cc87ff2f42ab7b7a9a02ac8d68266a7c22",
+    "inventory": {
+      "privatePath": ".local/development/p4scout-outside-copy.json",
+      "sha256": "7bfa2786faaf2f277f211bbe584d80eacb2c30acb0e1f68c05a997c700c1a3ba"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4scout-package-result.json",
+      "sha256": "118bf89136ea5d750be8165ad7a16a74c07677d34211f36474e20c4f04fccbb2"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "23f814a07f8f6b5de01238dac2f338dcc17e20c1",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4scout-visible-20261218T141811Z-fec339dcaeab4fe39165355439fea2fd/result.json",
+    "sha256": "fb8cf50efac08426f8631f33af403b5b9dfdaffb43ba02bf97e93983e4534653"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T14:18:11.7063102Z",
+    "finishedUtc": "2026-12-18T14:22:38.8262538Z",
+    "gameLifetimeSeconds": 264.3606864,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 54,
+    "index": {
+      "privatePath": ".local/development/p4scout-visible-captures/index.json",
+      "sha256": "92eef0018a31d4593820cf5e27f5be5adde66ae33595fae73d6d513fe176ac0b"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4scout-screen-verify.json",
+    "sha256": "5d53c3651493d2467c720c4a7fb2002e31dde1512475f43dc2d0fc291c6b1015"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4scout-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "pickedXY": [
+      5.85,
+      50.143
+    ],
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T14:22:40.885239+00:00"
+  },
+  "P4S-V1": {
+    "status": "PASS",
+    "captures": "01–21",
+    "observed": [
+      "Opened the prepared game as player A. Ten placed and four unplaced. Inspected the first scout at (2,50,0), facing 0 degrees. Chose Scout Move and saw a six-inch offer with five start poses and blank X/Y fields.",
+      "The board pick populated only the selected row. Cancel cleared it without removing the offer. Picked again and handed off with row two armed.",
+      "The curtain hid the board and draft. Player B had no editor for this action. After returning through the curtain, A had five blank coordinate pairs and no armed pick."
+    ]
+  },
+  "P4S-V2": {
+    "status": "PASS",
+    "captures": "22–54",
+    "observed": [
+      "Picked (5.850,50.143) and typed (6,51.8), (6,53.6), (7.8,50) and (7.8,51.8). All five at ground level facing 0 degrees. Review showed the five pink endpoints and ten actual models. The first original remained inspectable at (2,50,0).",
+      "Edit kept the values and removed the preview. Reviewed again and confirmed once. Core accepted the move. Five models occupied the reviewed destinations and no pink markers remained. The first model inspected at (5.850,50.143,0), facing 0 degrees. Clicking the empty start cleared the inspection.",
+      "Refreshed A and handed off through the privacy curtain. B saw the same first model, owner, point and facing, ten placed and four unplaced, and the Scout Move and Complete Pre-battle Actions choices. Neither choice was submitted.",
+      "Alt+F4 closed the game normally. The attached service survived. Both player projections matched the five destinations, with B unchanged and four models in reserve. The separate test owner stopped Core without force."
+    ]
+  },
+  "limits": "One standard five-model Scout move on the Windows development package. No transport, intermediate waypoint, other movement, Linux or visual style acceptance."
+}
