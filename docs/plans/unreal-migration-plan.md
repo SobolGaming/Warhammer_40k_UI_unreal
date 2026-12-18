@@ -1,10 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 209, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 210, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-HOST1 — Windows Core startup reliability
+
+[PR #20](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/20) merged at 2026-12-18 15:39:06 UTC as `4c026997ab5da19a2fdad75e1c1fb30e52e15800`. Branch `codex/p4-host-identity` starts there. In PRs #19 and #20, the first managed server after an Attach run twice failed while reading the launcher executable before the initial receipt existed. A fresh launch succeeded. This change covers that observation only. Keep Core 49.3.0, launcher paths, receipt format, existing gameplay and process ownership boundaries.
+
+### Implementation
+
+- [ ] Briefly wait for a missing executable observation on the retained live process. Share the existing readiness deadline, limit retries and preserve the original process identity. Never launch a replacement or accept an unverified executable.
+- [ ] Reject ended processes, mismatched executables and persistent absence. Preserve cleanup and the original error. Leave Attach and Linux behavior unchanged.
+
+### Verification
+
+- [ ] Obtain independent source and requirements reviews. Exercise immediate, delayed and missing observations, early exit, unexpected failure and wrong identity with deterministic controls. Rerun launcher and package regressions.
+- [ ] Start and stop a real pinned development server repeatedly, including immediately after an Attach package check. Check exact process and interpreter ownership, health, server survival on Attach, and shutdown after each launch. Reuse the verified PR #20 Windows package only after confirming unchanged client sources and package hashes.
+- [ ] **P4H-V1 — Managed standalone launch.** Use the prepared game, connect and create a fresh session. Confirm the authenticated A view, board, setup choices and HTTP 200, then close normally. Check for a clean launcher exit and owned host shutdown.
+
+The screen check blocks this PR. Codex uses Computer Use with one visible Windows x64 Development Game window for up to ten minutes. No owner design review is needed. See the [Windows startup guide](../development/p4-host-identity.md). Record UTC, source, tester, package, Core, actions, private evidence references and cleanup. Native Linux remains deferred.
+
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -Port 19159 -CoreVersion 49.3.0 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4advance\340286c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-MV2 — One ordinary Advance
 

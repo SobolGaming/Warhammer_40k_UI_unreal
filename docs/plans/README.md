@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P4-HOST1** covers [Windows Core startup](../development/p4-host-identity.md).
+
 **P4-MV2** in [PR #20](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/20) covers [one ordinary Advance](../development/p4-advance.md). [Source reviews and automated checks](evidence/2026-12-18-p4advance-native.json) and [both packaged screen checks](evidence/2026-12-18-p4advance-visible.json) passed.
 
 **P4-MV1** in [PR #19](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/19) covers [one ordinary Normal Move](../development/p4-normal-move.md). [Source reviews and automated checks](evidence/2026-12-18-p4normal-native.json) and [both packaged screen checks](evidence/2026-12-18-p4normal-visible.json) passed.
