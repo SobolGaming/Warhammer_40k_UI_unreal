@@ -1,9 +1,10 @@
-"""Prepare A's round-two Deep Strike on dedicated Core 49.3.0 at 127.0.0.1:19159.
+"""Prepare A's round-two Ingress on dedicated Core 49.3.0 at 127.0.0.1:19159.
 
 This disposable variant replaces B's scouts with a Deep Strike unit. Stop at
-placement and print a private receipt path. After the client submits (2,56),
-(4,56), (6,56) at zero facing in request order, use --verify for player reads
-only. --submit-test exercises the public HTTP path on a separate fresh game.
+placement and print a private receipt path. Use (2,56), (4,56), (6,56) in
+request order for Deep Strike or (7,57) for --strategic, all at zero facing.
+Use --verify for player reads only. --submit-test exercises the public HTTP
+path on a separate fresh game.
 Never retry or resume a command.
 """
 
@@ -18,6 +19,7 @@ import secrets
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
+from typing import NamedTuple
 
 # Isolated Python (-I) excludes the script directory from sys.path.
 normal = SimpleNamespace(**runpy.run_path(str(Path(__file__).resolve().with_name("prepare_p4_normal.py"))))
@@ -25,7 +27,19 @@ core, setup = normal.core, normal.scout.setup
 A, B = core.A, core.B
 DEEP, VEHICLE = normal.RESERVES
 B_DEEP = "army-beta:deep-strike-unit"
-POINTS = ((2, 56), (4, 56), (6, 56))
+
+
+class Arrival(NamedTuple):
+    prefix: str
+    unit: str
+    kind: str
+    actions: tuple[str, ...]
+    points: tuple[tuple[int, int], ...]
+
+
+DEEP_STRIKE = Arrival("p4in-", DEEP, "deep_strike", ("ingress:deep_strike", "ingress"),
+                      ((2, 56), (4, 56), (6, 56)))
+STRATEGIC = Arrival("p4sr-", VEHICLE, "strategic_reserves", ("ingress",), ((7, 57),))
 OPTIONS = {
     "select_secondary_missions": core.FIXED,
     "select_deployment_unit": "deploy:" + setup.UNITS[A],
@@ -45,7 +59,7 @@ def require(condition, message):
         raise SystemExit(f"P4 Ingress failed — {message}")
 
 
-def create():
+def create(arrival):
     raw = (core.ROOT / "Content/RuntimeData/Core" / core.PIN / "session-create.json").read_bytes()
     require(hashlib.sha256(raw).hexdigest() == core.FIXTURE_SHA256, "unexpected creation fixture")
     payload = json.loads(raw)
@@ -54,7 +68,7 @@ def create():
             "unexpected armies")
     deep, = (u for u in a["unit_selections"] if u["datasheet_id"] == "core-deep-strike-unit")
     b["unit_selections"] = [deepcopy(deep)]
-    game = "p4in-" + secrets.token_hex(16)
+    game = arrival.prefix + secrets.token_hex(16)
     payload["config"].update(game_id=game, private_rng_seed=secrets.token_hex(32))
     created = core.request(core.ADMIN, "/sessions", payload, expected=201)
     session = "session-" + game
@@ -87,8 +101,8 @@ def choose(request, choices):
     raise SystemExit("P4 Ingress failed — required choice unavailable")
 
 
-def prepare():
-    session = create()
+def prepare(arrival=DEEP_STRIKE):
+    session = create(arrival)
     declarations = {A: ["declare_strategic_reserves:" + VEHICLE, "declare_deep_strike:" + DEEP],
                     B: ["declare_deep_strike:" + B_DEEP]}
     selected = ingressed = False
@@ -106,21 +120,22 @@ def prepare():
             require(actor == view["active_player_id"] == A and view["current_battle_phase"] == "movement",
                     "unexpected second-round turn")
             if not selected and kind == "select_movement_unit":
-                option = choose(request, (DEEP,))
+                option = choose(request, (arrival.unit,))
                 selected = True
             elif selected and not ingressed and kind == "select_movement_action":
-                option = choose(request, ("ingress:deep_strike", "ingress"))
+                option = choose(request, arrival.actions)
                 action = option["payload"]
-                require(action["movement_phase_action"] == "ingress" and action["reserve_kind"] == "deep_strike"
-                        and action["unit_instance_id"] == request["payload"]["unit_instance_id"] == DEEP
+                require(action["movement_phase_action"] == "ingress" and action["reserve_kind"] == arrival.kind
+                        and action["unit_instance_id"] == request["payload"]["unit_instance_id"] == arrival.unit
                         and action["unit_location"] == "strategic_reserves"
-                        and ("ingress_placement_kind" not in action or action["ingress_placement_kind"] == "deep_strike"),
+                        and ("ingress_placement_kind" not in action or action["ingress_placement_kind"] == arrival.kind),
                         "wrong ingress option")
                 ingressed = True
             elif ingressed and kind == "submit_placement_proposal":
                 return session
             else:
-                require(ingressed and kind == "use_stratagem", "unexpected second-round decision")
+                require(arrival == DEEP_STRIKE and ingressed and kind == "use_stratagem",
+                        "unexpected second-round decision")
                 option = choose(request, (OPTIONS[kind],))
         elif kind == "select_reserve_declaration":
             remaining = declarations[actor]
@@ -140,30 +155,36 @@ def prepare():
     raise SystemExit("P4 Ingress failed — decision limit reached")
 
 
-def offer(view):
+def offer(view, arrival):
     request_id = setup.check_offer(view, A, "submit_placement_proposal", None)
     p = view["pending_proposal"]
     require(p == view["pending_decision"]["payload"]["proposal_request"] and p["request_id"] == request_id
             and p["actor_id"] == A and p["decision_type"] == "submit_placement_proposal"
             and p["game_id"] == view["game_id"] and p["battle_round"] == 2 and p["phase"] == "movement"
-            and p["unit_instance_id"] == DEEP and p["proposal_kind"] == "deep_strike_placement"
-            and p["placement_kinds"] == ["deep_strike"], "wrong placement offer")
+            and p["unit_instance_id"] == arrival.unit and p["proposal_kind"] == arrival.kind + "_placement"
+            and p["placement_kinds"] == [arrival.kind], "wrong placement offer")
     context = p["context"]
     reserve = context["reserve_state"]
-    require(context["step"] == "move_units" and context["component_unit_instance_ids"] == [DEEP]
-            and reserve["player_id"] == A and reserve["unit_instance_id"] == DEEP
-            and reserve["reserve_kind"] == "deep_strike", "wrong reserve context")
+    require(context["step"] == "move_units" and context["component_unit_instance_ids"] == [arrival.unit]
+            and ("ingress_placement_kind" not in context or context["ingress_placement_kind"] == arrival.kind)
+            and reserve["player_id"] == A and reserve["unit_instance_id"] == arrival.unit
+            and reserve["reserve_kind"] == arrival.kind, "wrong reserve context")
     return p
 
 
-def board_digest(view, after, issued_order):
+def board_digest(view, after, issued_order, arrival=DEEP_STRIKE):
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
     require(len(rows) == 12 and all(r["entity_kind"] == "model" and r["model_instance_id"] == key
                                     for key, r in rows.items()), "unexpected model inventory")
-    arrivals = {key: r for key, r in rows.items() if r["owner_player_id"] == A and r["unit_instance_id"] == DEEP}
+    arrivals = {key: r for key, r in rows.items()
+                if r["owner_player_id"] == A and r["unit_instance_id"] == arrival.unit}
     others = {key: r for key, r in rows.items() if key not in arrivals}
-    require(len(arrivals) == 3, "expected three arriving models")
-    for owner, unit, reserve, count in ((A, setup.UNITS[A], None, 5), (A, VEHICLE, "strategic_reserves", 1),
+    require(len(arrivals) == len(arrival.points)
+            and all(r["rules_unit_instance_id"] == arrival.unit for r in arrivals.values()),
+            "wrong arrival inventory")
+    remaining = DEEP_STRIKE if arrival == STRATEGIC else STRATEGIC
+    for owner, unit, reserve, count in ((A, setup.UNITS[A], None, 5),
+                                        (A, remaining.unit, remaining.kind, len(remaining.points)),
                                         (B, B_DEEP, "deep_strike", 3)):
         group = [r for r in others.values() if r["owner_player_id"] == owner and r["unit_instance_id"] == unit]
         require(len(group) == count and all(
@@ -173,29 +194,29 @@ def board_digest(view, after, issued_order):
     if after:
         points = {}
         for key, row in arrivals.items():
-            require(row["state"] == "placed" and row["rules_unit_instance_id"] == DEEP, "missing arrival")
+            require(row["state"] == "placed" and row["pose"] is not None, "missing arrival")
             pose = row["pose"]
             point = pose["position"]
             xy = point["x_inches"], point["y_inches"]
             require(all(type(n) in (int, float) for n in (*xy, point["z_inches"], pose["facing_degrees"]))
                     and point["z_inches"] == pose["facing_degrees"] == 0, "wrong arrival pose")
             points[xy] = key
-        require(set(points) == set(POINTS), "wrong arrival positions")
-        ordered = [points[xy] for xy in POINTS]
-        setup.check_offer(view, A, "select_movement_unit", VEHICLE)
+        require(set(points) == set(arrival.points), "wrong arrival positions")
+        ordered = [points[xy] for xy in arrival.points]
+        setup.check_offer(view, A, "select_movement_unit", remaining.unit)
         require(sorted(item["option_id"] for item in view["pending_decision"]["options"])
-                == sorted((VEHICLE, setup.UNITS[A])), "wrong remaining movement choices")
+                == sorted((remaining.unit, setup.UNITS[A])), "wrong remaining movement choices")
     else:
-        require(all(r["state"] == "reserves" and r["pose"] is None and r["state_context"]["reserve_kind"] == "deep_strike"
-                    for r in arrivals.values()), "expected three unplaced arrivals")
-        require(issued_order and sorted(issued_order) == sorted(arrivals), "wrong arrival membership")
+        require(all(r["state"] == "reserves" and r["pose"] is None and r["state_context"]["reserve_kind"] == arrival.kind
+                    for r in arrivals.values()), "expected unplaced arrivals")
+        require(isinstance(issued_order, list) and sorted(issued_order) == sorted(arrivals), "wrong arrival membership")
         ordered = issued_order
     # Only stable model identities cross views. Hash each viewer's other rows independently.
     return hashlib.sha256(json.dumps([ordered, others], sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def snapshot(session, after=False):
-    require(re.fullmatch(r"session-p4in-[0-9a-f]{32}", session), "invalid session")
+def snapshot(session, arrival, after=False):
+    require(re.fullmatch("session-" + arrival.prefix + r"[0-9a-f]{32}", session), "invalid session")
     result = {}
     issued_order = None
     for actor in (A, B):
@@ -212,20 +233,20 @@ def snapshot(session, after=False):
                 and view["active_player_id"] == A and view["current_battle_phase"] == "movement",
                 "expected A's second Movement phase")
         if not after and actor == A:
-            issued_order = offer(view)["context"]["model_instance_ids"]
-        result[actor] = board_digest(view, after, issued_order)
+            issued_order = offer(view, arrival)["context"]["model_instance_ids"]
+        result[actor] = board_digest(view, after, issued_order, arrival)
     return result
 
 
-def submit_test(session):
+def submit_test(session, arrival):
     revision, view = core.projection(session, A)
-    p = offer(view)
+    p = offer(view, arrival)
     army, = (r["army_id"] for r in view["public_army_rosters"] if r["player_id"] == A)
     owner = {"army_id": army, "player_id": p["actor_id"], "unit_instance_id": p["unit_instance_id"]}
     members = [
         {**owner, "model_instance_id": key,
          "pose": {"position": {"x": x, "y": y, "z": 0}, "facing": {"degrees": 0}}}
-        for key, (x, y) in zip(p["context"]["model_instance_ids"], POINTS, strict=True)
+        for key, (x, y) in zip(p["context"]["model_instance_ids"], arrival.points, strict=True)
     ]
     payload = {"proposal_request_id": p["request_id"], "proposal_kind": p["proposal_kind"],
                "unit_instance_id": p["unit_instance_id"], "placement_kind": p["placement_kinds"][0],
@@ -235,6 +256,7 @@ def submit_test(session):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--strategic", action="store_true", help="Prepare Strategic Reserves instead of Deep Strike")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--verify", type=Path, help="Read-only check against a private preparation receipt")
     mode.add_argument("--submit-test", action="store_true", help="Submit and verify in a new disposable game")
@@ -246,22 +268,27 @@ def main():
     require(local.resolve() == local and local.is_dir(), "unexpected private output directory")
     if args.verify:
         path = args.verify
-        require(re.fullmatch(r"p4in-[0-9a-f]{32}\.json", path.name)
+        arrival = STRATEGIC if path.name.startswith(STRATEGIC.prefix) else DEEP_STRIKE
+        require((not args.strategic or arrival == STRATEGIC)
+                and re.fullmatch(arrival.prefix + r"[0-9a-f]{32}\.json", path.name)
                 and path.resolve() == local / path.name and path.is_file() and path.stat().st_size <= 4096,
                 "expected a private Ingress receipt")
         saved = json.loads(path.read_bytes())
     else:
-        session = prepare()
-        saved = {"session_id": session, "baseline": snapshot(session)}
+        arrival = STRATEGIC if args.strategic else DEEP_STRIKE
+        session = prepare(arrival)
+        saved = {"session_id": session, "baseline": snapshot(session, arrival)}
         if not args.submit_test:
-            path = local / f"p4in-{secrets.token_hex(16)}.json"
+            path = local / f"{arrival.prefix}{secrets.token_hex(16)}.json"
             with path.open("x", encoding="utf-8") as stream:
                 json.dump(saved, stream)
             print(path)
             return
-        submit_test(session)
-    require(snapshot(saved["session_id"], after=True) == saved["baseline"], "model identities, order or other rows changed")
-    print("PASS — both views show all three arrivals, nine unchanged models and A's next unit choice")
+        submit_test(session, arrival)
+    require(snapshot(saved["session_id"], arrival, after=True) == saved["baseline"],
+            "model identities, order or other rows changed")
+    summary = "one vehicle arrival, eleven" if arrival == STRATEGIC else "all three arrivals, nine"
+    print(f"PASS — both views show {summary} unchanged models and A's next unit choice")
 
 
 if __name__ == "__main__":

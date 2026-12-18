@@ -1,0 +1,127 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "07193741ca86738200609c5bd08f7fc4d43cba18",
+  "criteria": "f56c3062c26f5ee142de20d333250b07096f623a",
+  "runtimeSource": "937464e9123acce55961e385a1a3363c918a24b8",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978866865,
+    "executableSha256": "755f68ef407dd183cfa5310a2218928c644b78f4525c1142d903c35b9739bf25",
+    "inventory": {
+      "privatePath": ".local/development/p4sr-outside-copy.json",
+      "sha256": "6614b9a54cb359bb102496290bc252f5220d67be9606ccd75fa23abfc00826ff"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4sr-package-result.json",
+      "sha256": "22bc116be2e39e24e1e9f00a6ad0427ed626ead542086dcfc355f6b7ab018b71"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T164426Z-92c7c78a/uat-stdout.log",
+      "sha256": "f12d76479bbe528408f774dbb65eafa9d1ca178ed338eedda39145171495c052"
+    },
+    "startedUtc": "2026-12-18T16:44:26.3193205Z",
+    "finishedUtc": "2026-12-18T16:45:28.0733198Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4sr-offline.json",
+    "sha256": "e7391509786a4088364f17d2ad41753667907ba9b16bf5aa8b3402d50b39c486"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T164552Z-8710c404c1e04603b146ce98a30e270c/result.json",
+        "sha256": "845d3e13da6e7d1e2b2320bd7a30f8f7be14a3566be11f5b574e653bfec59492"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T164559Z-5d09442f924647f382c778f0466e029b/result.json",
+        "sha256": "20a86aab66432ee842a68ee1d9af0e72c06fa1273f372dc5a3689e43010f5930"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 70,
+      "report": {
+        "privatePath": ".local/development/p4sr-unit-20261218T164531Z/result.json",
+        "sha256": "810790656e3b4515fad0b5f76fe0e7f16e2c8a291669925abad5172a5562986e"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T164648Z-af864b0209a949fe8865b072eaa52965/result.json",
+        "sha256": "6b4b5912533873265a2be27ede447717546712f72847c7bd12862d5ab18e0227"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4sr-attach-result.json",
+        "sha256": "6a46f4524792676d83de2c8c499d4c7cc5a7d6b3a60ce945d9026c76e9fb2a3b"
+      }
+    },
+    "StrategicReserves": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4sr-ingress-20261218T164818Z/result.json",
+        "sha256": "3e9af6d2534ed4a0695e50c0a9d70e38a3756ebf12e33803cfd82ebcfc1e42ad"
+      },
+      "views": {
+        "privatePath": ".local/development/p4sr-ingress-verification.json",
+        "sha256": "385e5c7503f719e876da86076c6dc467d50d394b7be109e46e5ae5af836db9aa"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4sr-real-outer-stop.json",
+    "sha256": "55d3e8fd32db70b792f16381e88885ddb1d5afb113eb6bb5d7d059614bb107d9"
+  },
+  "testsFinishedUtc": "2026-12-18T16:49:41.3606170Z",
+  "helperRevision": "937464e9123acce55961e385a1a3363c918a24b8",
+  "offlineVerifier": {
+    "passed": 7,
+    "report": {
+      "privatePath": ".local/development/p4sr-verifier.json",
+      "sha256": "cbcd7d80f3ede3520bd0dfbb1a1bbcb6c0c1f4dd998e191668fa8f936c8ab4a2"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p test_prepare_p4_ingress.py"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 238,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4sr-code.md",
+      "sha256": "ad96cc5647122a348d08600bcdcd35baf13b1d66d18f2d18747636d4b94bc969"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4sr-req.md",
+      "sha256": "cbd7dc38eac7a2b75995c4e1ceb8e31bd79dcd941d9a1bb47a3b4f5b23a7a27a"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-strategic-reserves.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A opened an ordinary round-two Strategic Reserves offer for one vehicle. Core recorded HTTP 422 proposal_invalid with strategic_reserves_edge_distance at (7,55). The board stayed unchanged. Both stale control attempts were refused. Explicit unit and Ingress reselection produced a fresh offer. Core accepted (7,57) facing 0. Both players saw the same vehicle there, eleven unchanged models and the two remaining unit choices for A.",
+  "limits": "The disposable variant uses a different unplaced B roster. The reaction in a canonical game remains blocked. Large-model exceptions, attached groups, other rounds and Linux execution are untested in this increment."
+}

@@ -1,0 +1,79 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "07193741ca86738200609c5bd08f7fc4d43cba18",
+  "criteria": "f56c3062c26f5ee142de20d333250b07096f623a",
+  "runtimeSource": "937464e9123acce55961e385a1a3363c918a24b8",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978866865,
+    "executableSha256": "755f68ef407dd183cfa5310a2218928c644b78f4525c1142d903c35b9739bf25",
+    "inventory": {
+      "privatePath": ".local/development/p4sr-outside-copy.json",
+      "sha256": "6614b9a54cb359bb102496290bc252f5220d67be9606ccd75fa23abfc00826ff"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4sr-package-result.json",
+      "sha256": "22bc116be2e39e24e1e9f00a6ad0427ed626ead542086dcfc355f6b7ab018b71"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "92433cea0c9a46bd5fa4d44e27b22a8fd9464f4f",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4sr-visible-20261218T173938Z-0ad0422b8475438a9d6a775ba442b357/result.json",
+    "sha256": "9529faaf9b40835f84554ddef5d5efbbb4764db666a316570a892616d91152aa"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T17:39:38.5402797Z",
+    "finishedUtc": "2026-12-18T17:41:11.6086513Z",
+    "gameLifetimeSeconds": 90.3863722,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 22,
+    "index": {
+      "privatePath": ".local/development/p4sr-visible-captures/index.json",
+      "sha256": "99fe0aed0e29eb07461244b7e41645ba1c54d0d89f2524b5a04ef0ff36e0eeae"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4sr-screen-verify.json",
+    "sha256": "7c50d59469792e8da52aa4e378ea2b2ea9d916b75472792f14c1e3eda1c18dfe"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4sr-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T17:41:12.7747881Z"
+  },
+  "P4SR-V1": "Player A saw five placed and seven unplaced models, one blank vehicle row and no path controls. A board pick filled X and Y. Cancel cleared the fields and left five tokens.",
+  "P4SR-V2": "Review showed one pink marker. Edit removed it and kept all values. After a second review and one confirmation, HTTP 200 left six placed, six unplaced and two choices for A. Both players inspected the same vehicle at X 7, Y 57, Z 0 and facing 0 degrees. The curtain hid the board and B could not act for A.",
+  "limits": "Windows Development game. One ordinary round-two arrival in the disposable variant. No Linux or broader progression claim.",
+  "helperRevision": "937464e9123acce55961e385a1a3363c918a24b8"
+}
