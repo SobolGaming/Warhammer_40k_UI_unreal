@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 273, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 274, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CH3 — Select a Charge target
+
+[PR #41](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/41) merged at 2026-12-18 23:29:42 UTC as `3b41728dd90dc86f35fdd7ceffa6ea157214bbf7`. Branch `codex/p5-charge-target` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See [the public decision contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3046) and [target selection](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/charge_target_continuation.py#L121-L182).
+
+### Implementation
+
+- [ ] Show the charging unit, final roll, current movement limit and Core distance to one reachable target. Keep the issued target and decline options distinct. Preserve labels and IDs. Never calculate or infer target legality.
+- [ ] Require the same active player, game, roll context, target identity and matching payload copies. Other requests keep their generic choices. Withhold the controls from the other player and clear the summary with the projection.
+- [ ] Prepare a close two-vehicle game through public commands. Send one offered target choice as B. Stop at the resulting Charge movement request. Charge movement, reactions, multiple targets and later Fight decisions are separate.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Charge target submission. Check both event histories and cleanup.
+- [ ] **P5TARGET-V1 — Read the target choice.** Open as A. Verify waiting, then hand off privately to B. Confirm the correct charger, roll, limit, distance and two choices. Refresh and verify that the offer survives with no submission.
+- [ ] **P5TARGET-V2 — Commit one target.** Choose A’s vehicle once. Check HTTP 200, one acceptance and the next request. Send no move. Close the game and verify the committed target, the next decision, unchanged poses and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-target.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-CH2 — Read the Charge roll and re-roll both dice
 
