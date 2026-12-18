@@ -4,12 +4,20 @@
 
 namespace Warhammer::LiveCore
 {
+struct FWaypointRow
+{
+    FString X;
+    FString Y;
+    FString Facing = TEXT("0");
+};
+
 struct FDeploymentRow
 {
     FString ModelId;
     FString X;
     FString Y;
     FString Facing = TEXT("0");
+    TArray<FWaypointRow> Waypoints = {};
 };
 
 // Rows retain the player's text. Review freezes one complete ordered pose set.

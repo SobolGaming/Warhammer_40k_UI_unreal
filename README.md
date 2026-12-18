@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**P4-SC2 adds [Scout waypoints](docs/development/p4-scout-waypoints.md).** Add up to eight waypoints per model. Use **Pick X/Y** for a waypoint and **Pick end** for its destination, or type coordinates and facing. Review shows the route in amber. Leave waypoints empty to move directly.
+
 **P4-SC1 adds a straight Scout move.** Choose the Scout Move offered by Core. Check the starting poses and distance, pick or type each destination and set its facing. Review the pink endpoints, then select **Confirm Scout move**. Core checks every path together. This first editor supports one unattached, unsplit unit of up to five placed circular models on the ground. See the [Scout walkthrough and packaged launch](docs/development/p4-scout-testing.md).
 
 **P4-RD1 adds standard redeployment.** When Core offers redeployment, select a unit of up to five placed circular models. Pick or type every replacement position and facing. Review the pink markers alongside the current tokens, then choose **Confirm unit redeployment**. Core replaces the unit together. The [redeployment guide](docs/development/p4-redeployment-testing.md) provides a disposable game for this step. Reserve arrivals remain separate work.

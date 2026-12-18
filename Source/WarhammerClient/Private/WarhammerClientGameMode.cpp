@@ -106,7 +106,7 @@ struct FLiveCoreScene
     Warhammer::LiveCore::FDeploymentAim Aim;
     bool bMissedGround = false;
     int32 AimingRow() const { return Aim.ActiveRow(Session->GetState()); }
-    FReply BeginAim(int32 Index);
+    FReply BeginAim(int32 Index, int32 Via);
     void CancelAim();
     void ClickAt(const FVector2D& Absolute, bool bAimingAtPress);
     void SetSelectedModel(int32 Index)
@@ -128,6 +128,8 @@ struct FLiveCoreScene
     // Advisory markers never enter ModelTokens or the camera bounds.
     TArray<TWeakObjectPtr<AActor>> DeploymentPreview;
 
+    int32 PreviewDestinations = 0;
+
     void ClearPreview()
     {
         for (const auto& Marker : DeploymentPreview)
@@ -136,11 +138,12 @@ struct FLiveCoreScene
             if (Marker.IsValid()) { Marker->Destroy(); }
         }
         DeploymentPreview.Reset();
+        PreviewDestinations = 0;
     }
 
     bool HasFullPreview(int32 Count) const
     {
-        return Count > 0 && DeploymentPreview.Num() == Count &&
+        return Count > 0 && PreviewDestinations == Count &&
             !DeploymentPreview.ContainsByPredicate([](const auto& Marker) { return !Marker.IsValid(); });
     }
 
@@ -149,13 +152,44 @@ struct FLiveCoreScene
         ClearPreview();
         const auto& Bounds = Session->GetState().BoardBoundsInches;
         if (!Bounds.bIsValid || !Draft.Offer.IsSet() || Draft.Offer->Members.Num() != Draft.Poses.Num()) { return false; }
+        auto Record = [this](UStaticMeshComponent* Component)
+        {
+            if (!Component) { return false; }
+            DeploymentPreview.Add(Component->GetOwner());
+            return true;
+        };
+        const FLinearColor Amber(1.f, 0.46f, 0.05f);
         for (int32 Index = 0; Index < Draft.Poses.Num(); ++Index)
         {
-            const FVector Location = DisplayPoint(FVector(Draft.Poses[Index].PositionInches, 0), Bounds.GetCenter());
-            const auto Marker = Disc(Location + FVector(0, 0, 1.1), Draft.Offer->Members[Index].RadiusInches,
-                2.0, FLinearColor(0.97f, 0.12f, 0.72f));
-            if (!Marker) { break; }
-            DeploymentPreview.Add(Marker->GetOwner());
+            const auto& End = Draft.Poses[Index];
+            const auto& Member = Draft.Offer->Members[Index];
+            const FVector Location = DisplayPoint(FVector(End.PositionInches, 0), Bounds.GetCenter());
+            if (Draft.Offer->IsScoutMove())
+            {
+                FVector From = DisplayPoint(FVector(Member.StartInches, 0), Bounds.GetCenter());
+                auto Segment = [&](const FVector& To)
+                {
+                    const FVector Delta = To - From;
+                    // A stationary segment still goes to Core. It has no line to draw.
+                    if (Delta.IsNearlyZero()) { return true; }
+                    return Record(Mesh(Cube.Get(), (From + To) * 0.5 + FVector(0, 0, 0.14),
+                        FVector(Delta.Size(), 0.29, 0.16) / 100.0, Delta.Rotation(), Amber));
+                };
+                for (const auto& Via : End.Waypoints)
+                {
+                    const FVector Point = DisplayPoint(FVector(Via.PositionInches, 0), Bounds.GetCenter());
+                    if (!Segment(Point) || !Record(Disc(Point + FVector(0, 0, 0.4), 0.23, 0.65, Amber)))
+                    {
+                        ClearPreview();
+                        return false;
+                    }
+                    From = Point;
+                }
+                if (!Segment(Location)) { break; }
+            }
+            if (!Record(Disc(Location + FVector(0, 0, 1.1), Member.RadiusInches,
+                2.0, FLinearColor(0.97f, 0.12f, 0.72f)))) { break; }
+            ++PreviewDestinations;
         }
         if (HasFullPreview(Draft.Poses.Num())) { return true; }
         ClearPreview();
@@ -392,7 +426,7 @@ public:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
                         case ELiveCoreDecisionPresentation::Deployment:
                             if (Value.Deployment.IsSet() && Value.Deployment->IsScoutMove())
-                            { return FText::FromString(FString::Printf(TEXT("Scout move   /   %.15g in\nPick or type each destination in inches and set facing in degrees. Each path goes straight from its start at Z 0."), Value.Deployment->ScoutDistanceInches)); }
+                            { return FText::FromString(FString::Printf(TEXT("Scout move   /   %.15g in\nPick or type each destination in inches and set facing in degrees. Add up to 8 waypoints per model before its destination. All points use Z 0."), Value.Deployment->ScoutDistanceInches)); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRedeployment())
                             { return FText::FromString(TEXT("Redeploy on the ground (Z 0). Blue tokens show current positions. Type new X/Y in inches or use Pick X/Y, then set facing in degrees.")); }
                             return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
@@ -494,31 +528,96 @@ private:
     using FDeploymentDraft = Warhammer::LiveCore::FDeploymentDraft;
     FDeploymentDraft Draft;
     using FDeploymentRow = Warhammer::LiveCore::FDeploymentRow;
+    using FWaypointRow = Warhammer::LiveCore::FWaypointRow;
+    struct FPointFields
+    {
+        TSharedPtr<SEditableTextBox> X, Y, Facing;
+
+        FWaypointRow Read() const
+        {
+            return {X->GetText().ToString(), Y->GetText().ToString(), Facing->GetText().ToString()};
+        }
+    };
     struct FRowFields
     {
         FString ModelId;
-        TSharedPtr<SEditableTextBox> X, Y, Facing;
+        FPointFields End;
+        TArray<FPointFields> Waypoints;
     };
     TArray<FRowFields> DeploymentFields;
+    uint64 EditorVersion = 0;
+    uint64 EditorProjection = 0;
 
     TArray<FDeploymentRow> ReadRows() const
     {
         TArray<FDeploymentRow> Rows;
         for (const auto& Fields : DeploymentFields)
         {
-            Rows.Add(FDeploymentRow{Fields.ModelId, Fields.X->GetText().ToString(),
-                Fields.Y->GetText().ToString(), Fields.Facing->GetText().ToString()});
+            const auto End = Fields.End.Read();
+            auto& Row = Rows.Add_GetRef(FDeploymentRow{Fields.ModelId, End.X, End.Y, End.Facing});
+            for (const auto& Via : Fields.Waypoints) { Row.Waypoints.Add(Via.Read()); }
         }
         return Rows;
     }
 
-    FReply PickCoordinates(int32 Index, FString ModelId, uint64 Version)
+    bool CurrentRow(int32 Index, uint64 Version) const
     {
-        if (!Scene || Draft.Stage != FDeploymentDraft::EStage::Editing ||
-            State().ProjectionVersion != Version || !DeploymentFields.IsValidIndex(Index) ||
-            !DeploymentFields[Index].ModelId.Equals(ModelId, ESearchCase::CaseSensitive))
-        { return FReply::Handled(); }
-        return Scene->BeginAim(Index);
+        return Scene && Draft.Stage == FDeploymentDraft::EStage::Editing && EditorVersion == Version &&
+            State().ProjectionVersion == EditorProjection && State().Deployment.IsSet() && DeploymentFields.IsValidIndex(Index) &&
+            State().Deployment->Members.IsValidIndex(Index) &&
+            DeploymentFields[Index].ModelId.Equals(State().Deployment->Members[Index].ModelId, ESearchCase::CaseSensitive);
+    }
+
+    FReply PickCoordinates(int32 Index, int32 Via, uint64 Version)
+    {
+        if (!CurrentRow(Index, Version) ||
+            (Via != INDEX_NONE && !DeploymentFields[Index].Waypoints.IsValidIndex(Via))) { return FReply::Handled(); }
+        return Scene->BeginAim(Index, Via);
+    }
+
+    FReply ChangeWaypoints(int32 Index, int32 Remove, uint64 Version)
+    {
+        if (!CurrentRow(Index, Version) || !State().Deployment->IsScoutMove()) { return FReply::Handled(); }
+        auto Rows = ReadRows();
+        auto& Points = Rows[Index].Waypoints;
+        if (Remove == INDEX_NONE && Points.Num() < FLiveCoreDeploymentPose::MaxWaypoints)
+        {
+            Points.AddDefaulted_GetRef().Facing = FString::Printf(TEXT("%.17g"),
+                State().Deployment->Members[Index].StartFacingDegrees);
+        }
+        else if (Points.IsValidIndex(Remove)) { Points.RemoveAt(Remove); }
+        else { return FReply::Handled(); }
+        Draft.Rows = MoveTemp(Rows);
+        Draft.Error.Reset();
+        RebuildDeployment();
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
+    }
+
+    void AddPoint(SVerticalBox& Body, const FWaypointRow& Point, FPointFields* Fields, bool bVia)
+    {
+        if (!Fields)
+        {
+            Body.AddSlot().AutoHeight()
+            [SNew(SBox).MinDesiredHeight(48)
+                [SNew(STextBlock).AutoWrapText(true)
+                    .ColorAndOpacity(bVia ? FLinearColor(1.f, 0.78f, 0.35f) : FLinearColor(1.f, 0.65f, 0.88f))
+                    .Text(FText::FromString(FString::Printf(TEXT("X %s in    Y %s in    Z 0 in    Facing %s°"),
+                        *Point.X, *Point.Y, *Point.Facing)))]];
+            return;
+        }
+        auto Field = [](const TCHAR* Label, const FString& Value, TSharedPtr<SEditableTextBox>& Box)
+        {
+            return SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 3)
+                [SNew(STextBlock).Text(FText::FromString(Label)).ColorAndOpacity(FLinearColor(0.66f, 0.8f, 0.91f))]
+                + SVerticalBox::Slot().AutoHeight()
+                [SAssignNew(Box, SEditableTextBox).SelectAllTextWhenFocused(true).Text(FText::FromString(Value))];
+        };
+        Body.AddSlot().AutoHeight()
+        [SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)[Field(TEXT("X (in)"), Point.X, Fields->X)]
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)[Field(TEXT("Y (in)"), Point.Y, Fields->Y)]
+            + SHorizontalBox::Slot().FillWidth(1)[Field(TEXT("Facing (°)"), Point.Facing, Fields->Facing)]];
     }
 
     void AddDeploymentRow(SVerticalBox& Content, const FDeploymentRow& Row, int32 Index, bool bReviewing)
@@ -538,8 +637,8 @@ private:
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
                     [SNew(SButton).IsFocusable(false)
                         .Visibility(bReviewing ? EVisibility::Hidden : EVisibility::Visible)
-                        .Text(FText::FromString(TEXT("Pick X/Y")))
-                        .OnClicked(this, &SLiveCorePanel::PickCoordinates, Index, Row.ModelId, State().ProjectionVersion)]
+                        .Text(FText::FromString(State().Deployment->IsScoutMove() ? TEXT("Pick end") : TEXT("Pick X/Y")))
+                        .OnClicked(this, &SLiveCorePanel::PickCoordinates, Index, INDEX_NONE, EditorVersion)]
                 ]
             ]];
         const auto& Offer = State().Deployment.GetValue();
@@ -551,36 +650,43 @@ private:
                 .Text(FText::FromString(FString::Printf(TEXT("Start    X %.15g    Y %.15g    Facing %.15g°"),
                     Member.StartInches.X, Member.StartInches.Y, Member.StartFacingDegrees)))];
         }
-        if (bReviewing)
+        FRowFields* Fields = bReviewing ? nullptr : &DeploymentFields.AddDefaulted_GetRef();
+        if (Fields) { Fields->ModelId = Row.ModelId; }
+        if (Offer.IsScoutMove())
         {
-            // Reserve room for the removed controls so Confirm cannot move
-            // under the pointer when the user double-clicks Review.
-            Body->AddSlot().AutoHeight()
-            [SNew(SBox).MinDesiredHeight(48)
-                [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor(1.0f, 0.65f, 0.88f))
-                    .Text(FText::FromString(FString::Printf(TEXT("X %s in    Y %s in    Z 0 in    Facing %s°"),
-                        *Row.X, *Row.Y, *Row.Facing)))]];
-            return;
+            // Reserve the same space in review. A second click must not land on Confirm.
+            const auto Controls = bReviewing ? EVisibility::Hidden : EVisibility::Visible;
+            for (int32 Via = 0; Via < Row.Waypoints.Num(); ++Via)
+            {
+                Body->AddSlot().AutoHeight().Padding(0, 4)
+                [SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                    [SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("Waypoint %d"), Via + 1)))
+                        .ColorAndOpacity(FLinearColor(1.f, 0.78f, 0.35f))]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
+                    [SNew(SButton).Visibility(Controls).IsFocusable(false).Text(FText::FromString(TEXT("Pick X/Y")))
+                        .OnClicked(this, &SLiveCorePanel::PickCoordinates, Index, Via, EditorVersion)]
+                    + SHorizontalBox::Slot().AutoWidth()
+                    [SNew(SButton).Visibility(Controls).Text(FText::FromString(TEXT("Remove")))
+                        .OnClicked(this, &SLiveCorePanel::ChangeWaypoints, Index, Via, EditorVersion)]];
+                AddPoint(*Body, Row.Waypoints[Via], Fields ? &Fields->Waypoints.AddDefaulted_GetRef() : nullptr, true);
+            }
+            Body->AddSlot().AutoHeight().Padding(0, 4)
+            [SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                [SNew(STextBlock).Text(FText::FromString(TEXT("Destination")))]
+                + SHorizontalBox::Slot().AutoWidth()
+                [SNew(SButton).Visibility(Controls).Text(FText::FromString(TEXT("+ Add waypoint")))
+                    .IsEnabled(Row.Waypoints.Num() < FLiveCoreDeploymentPose::MaxWaypoints)
+                    .OnClicked(this, &SLiveCorePanel::ChangeWaypoints, Index, INDEX_NONE, EditorVersion)]];
         }
-        auto& Fields = DeploymentFields.AddDefaulted_GetRef();
-        Fields.ModelId = Row.ModelId;
-        auto Field = [](const TCHAR* Label, const FString& Value, TSharedPtr<SEditableTextBox>& Box)
-        {
-            return SNew(SVerticalBox)
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 3)
-                [SNew(STextBlock).Text(FText::FromString(Label)).ColorAndOpacity(FLinearColor(0.66f, 0.8f, 0.91f))]
-                + SVerticalBox::Slot().AutoHeight()
-                [SAssignNew(Box, SEditableTextBox).SelectAllTextWhenFocused(true).Text(FText::FromString(Value))];
-        };
-        Body->AddSlot().AutoHeight()
-        [SNew(SHorizontalBox)
-            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)[Field(TEXT("X (in)"), Row.X, Fields.X)]
-            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)[Field(TEXT("Y (in)"), Row.Y, Fields.Y)]
-            + SHorizontalBox::Slot().FillWidth(1)[Field(TEXT("Facing (°)"), Row.Facing, Fields.Facing)]];
+        AddPoint(*Body, {Row.X, Row.Y, Row.Facing}, Fields ? &Fields->End : nullptr, false);
     }
 
     void RebuildDeployment()
     {
+        ++EditorVersion;
+        EditorProjection = State().ProjectionVersion;
         if (Scene) { Scene->CancelAim(); }
         Options->ClearChildren();
         DeploymentFields.Reset();
@@ -590,7 +696,7 @@ private:
         const bool bReviewing = Draft.Stage == FDeploymentDraft::EStage::Review;
         const TCHAR* Title = Offer.IsScoutMove() ? TEXT("Scout move")
             : Offer.IsRedeployment() ? TEXT("Redeployment") : TEXT("Deployment");
-        const TCHAR* ReviewTitle = Offer.IsScoutMove() ? TEXT("Scout move   /   Pink marks each destination. Core checks the straight paths.")
+        const TCHAR* ReviewTitle = Offer.IsScoutMove() ? TEXT("Scout move   /   Pink destinations, amber paths. Core checks movement.")
             : Offer.IsRedeployment() ? TEXT("Pink shows proposed replacements. Core checks placement.")
             : TEXT("Pink preview only. Core checks placement.");
         TSharedPtr<SVerticalBox> Content;
@@ -724,9 +830,11 @@ public:
         FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
     {
         const int32 Row = Scene ? Scene->AimingRow() : INDEX_NONE;
+        const FString Target = Row != INDEX_NONE && Scene->Aim.ActiveWaypoint() != INDEX_NONE
+            ? FString::Printf(TEXT(" waypoint %d"), Scene->Aim.ActiveWaypoint() + 1) : FString();
         const FString Help = Row != INDEX_NONE
-            ? FString::Printf(TEXT("%sRow %d   |   Click the board for X/Y   |   Esc to cancel"),
-                Scene->bMissedGround ? TEXT("Outside the board.   ") : TEXT(""), Row + 1)
+            ? FString::Printf(TEXT("%sRow %d%s   |   Click the board for X/Y   |   Esc to cancel"),
+                Scene->bMissedGround ? TEXT("Outside the board.   ") : TEXT(""), Row + 1, *Target)
             : HasKeyboardFocus()
             ? TEXT("Board has keyboard focus  |  RMB: orbit  MMB: pan  Wheel: zoom  F: frame")
             : TEXT("Click board for keyboard focus  |  RMB: orbit  MMB: pan  Wheel: zoom  F: frame");
@@ -999,11 +1107,11 @@ void FLiveCoreScene::Attach()
     bAttached = true;
 }
 
-FReply FLiveCoreScene::BeginAim(int32 Index)
+FReply FLiveCoreScene::BeginAim(int32 Index, int32 Via)
 {
     CancelAim();
     if (!CameraSurface.IsValid() || !CameraNavigation.IsReady() || !CameraError.IsEmpty() ||
-        !Aim.Arm(Session->GetState(), Index)) { return FReply::Handled(); }
+        !Aim.Arm(Session->GetState(), Index, Via)) { return FReply::Handled(); }
     // The next board click is a coordinate even when there are no placed tokens.
     return FReply::Handled().SetUserFocus(CameraSurface.ToSharedRef(), EFocusCause::SetDirectly);
 }

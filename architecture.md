@@ -49,7 +49,7 @@ flowchart LR
     User[Player]
     subgraph Unreal[Unreal client process]
         Panel[Slate session and choices panel]
-        Draft[Ground placements or straight Scout paths for one unit]
+        Draft[Ground placements or ordered Scout paths for one unit]
         Surface[Slate board input surface]
         Session[FLiveCoreSession and LiveCoreProtocol]
         State[Viewer-scoped state, roster subset and decision status]
@@ -212,13 +212,13 @@ Confirm calls `FLiveCoreSession::SubmitDeployment`. Only the exact current offer
 
 The board retains its authoritative tokens for inspection during review. Pink replacement markers never change model selection or counts. Confirmation sends one `redeploy_placement` proposal with the issued rule and action at the top level and in context. Only a refreshed player projection changes the displayed poses. The [disposable setup helper](tests/migration/prepare_p4_redeployment.py) uses public HTTP for test preparation and verifies both viewers after the [live client test](Source/WarhammerClient/Private/LiveCore/LiveCoreRedeploymentIntegrationTests.cpp). See the [reproduction guide](docs/development/p4-redeployment-testing.md).
 
-### Standard straight Scout move
+### Standard Scout move
 
 After a finite Scout selection, the [session reader](Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp) accepts only a standard `submit_scout_move` with `core_rules:scouts`, null placement kind, positive issued distance and exact prebattle context. The shared ground editor distinguishes its three actions with `ELiveCoreGroundAction`. Each ordered Scout member carries the projected ground coordinates and facing at double precision alongside the pose digest. The offer, starts and distance participate in matching for picks, confirmation and recovery.
 
-Slate shows the starts, issued distance and editable destinations. The five-model limit, ground picks, inspectable originals, endpoint markers and handoff cleanup follow the existing editor. The player reviews each straight segment. Confirmation builds a [ScoutMoveProposal](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/prebattle.py#L698-L814) with one ordered `witness.model_paths` entry per member. Every path uses the original start and the reviewed end, even for zero displacement. The encoder omits placement fields and preserves the issued distance. Core validates and samples paths. The same retained-command recovery applies to a rejected Scout move.
+Slate shows the starts, issued distance, editable destinations and up to eight intermediate ground poses per model. Each waypoint has independent X, Y and facing fields. Rebuilding the editor invalidates pending picks. Review draws amber segments and waypoint discs as well as the pink endpoints. All these advisory meshes share the same cleanup and stay outside inspection and camera bounds. The five-model limit, ground picks, inspectable originals, endpoint markers and handoff cleanup follow the existing editor. The player reviews each straight segment. Confirmation builds a [ScoutMoveProposal](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/prebattle.py#L698-L814) with one ordered `witness.model_paths` entry per member. Every path uses the original start, ordered player-entered waypoints and the reviewed end, even for zero displacement. The encoder omits placement fields and preserves the issued distance. Core validates and samples paths. The same retained-command recovery applies to a rejected Scout move.
 
-The [live test](Source/WarhammerClient/Private/LiveCore/LiveCoreScoutIntegrationTests.cpp) uses a [disposable public game](tests/migration/prepare_p4_scout.py) to exercise rejection and confirmation through both views. [Verification steps](docs/development/p4-scout-testing.md) stop at B’s choices. Waypoints, transports and other movement editors remain open.
+The [live test](Source/WarhammerClient/Private/LiveCore/LiveCoreScoutIntegrationTests.cpp) uses a [disposable public game](tests/migration/prepare_p4_scout.py) to exercise rejection and confirmation through both views. [Verification steps](docs/development/p4-scout-testing.md) stop at B’s choices. The [waypoint flow](docs/development/p4-scout-waypoints.md) exercises a detour and recovery with identical endpoints. Transports and other movement editors remain open.
 
 ### Picking one deployment position
 

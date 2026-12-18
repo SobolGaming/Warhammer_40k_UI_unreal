@@ -61,26 +61,42 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
         const FDeploymentRow& Row = Rows[Index];
         FLiveCoreDeploymentPose& Pose = Parsed.AddDefaulted_GetRef();
         Pose.ModelId = Row.ModelId;
-        auto Coordinate = [&](const FString& Value, const TCHAR* Axis, double& Inches)
+        if (Row.Waypoints.Num() > FLiveCoreDeploymentPose::MaxWaypoints ||
+            (!Current.IsScoutMove() && !Row.Waypoints.IsEmpty()))
         {
-            if (ReadDecimal(Value, Inches) && FMath::Abs(Inches) <= 1.e6) { return true; }
-            Error = FString::Printf(TEXT("Row %d needs %s in decimal inches between -1000000 and 1000000."), Index + 1, Axis);
+            Error = FString::Printf(TEXT("Unsupported waypoint list on row %d."), Index + 1);
             return false;
-        };
-        if (!Coordinate(Row.X, TEXT("X"), Pose.PositionInches.X) ||
-            !Coordinate(Row.Y, TEXT("Y"), Pose.PositionInches.Y)) { return false; }
-        // Keep an untouched Scout facing exact, even for a small angle whose
-        // round-trip display uses scientific notation. Typed edits stay decimal.
+        }
         const double StartFacing = Current.Members[Index].StartFacingDegrees;
-        if (Current.IsScoutMove() && Row.Facing.Equals(FString::Printf(TEXT("%.17g"), StartFacing), ESearchCase::CaseSensitive))
+        auto ReadPoint = [&](const auto& Input, auto& Output, const FString& Label)
         {
-            Pose.FacingDegrees = StartFacing;
-        }
-        else if (!ReadDecimal(Row.Facing, Pose.FacingDegrees) || Pose.FacingDegrees < 0.0 || Pose.FacingDegrees >= 360.0)
+            auto Coordinate = [&](const FString& Value, const TCHAR* Axis, double& Inches)
+            {
+                if (ReadDecimal(Value, Inches) && FMath::Abs(Inches) <= 1.e6) { return true; }
+                Error = FString::Printf(TEXT("%s needs %s in decimal inches between -1000000 and 1000000."), *Label, Axis);
+                return false;
+            };
+            if (!Coordinate(Input.X, TEXT("X"), Output.PositionInches.X) ||
+                !Coordinate(Input.Y, TEXT("Y"), Output.PositionInches.Y)) { return false; }
+            // Preserve an unchanged projected angle even if displayed in scientific notation.
+            if (Current.IsScoutMove() && Input.Facing.Equals(FString::Printf(TEXT("%.17g"), StartFacing), ESearchCase::CaseSensitive))
+            {
+                Output.FacingDegrees = StartFacing;
+            }
+            else if (!ReadDecimal(Input.Facing, Output.FacingDegrees) ||
+                Output.FacingDegrees < 0.0 || Output.FacingDegrees >= 360.0)
+            {
+                Error = FString::Printf(TEXT("%s needs a facing of at least 0 and less than 360 degrees."), *Label);
+                return false;
+            }
+            return true;
+        };
+        for (int32 Via = 0; Via < Row.Waypoints.Num(); ++Via)
         {
-            Error = FString::Printf(TEXT("Row %d needs a facing of at least 0 and less than 360 degrees."), Index + 1);
-            return false;
+            if (!ReadPoint(Row.Waypoints[Via], Pose.Waypoints.AddDefaulted_GetRef(),
+                FString::Printf(TEXT("Row %d waypoint %d"), Index + 1, Via + 1))) { return false; }
         }
+        if (!ReadPoint(Row, Pose, FString::Printf(TEXT("Row %d"), Index + 1))) { return false; }
     }
     Error.Reset();
     Offer = Current;

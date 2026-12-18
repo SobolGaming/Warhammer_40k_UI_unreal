@@ -321,6 +321,83 @@ bool FLiveCoreScoutEnvelopeTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutWaypointEnvelopeTest,
+    "Warhammer.LiveCore.Unit.Scout.Waypoints", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreScoutWaypointEnvelopeTest::RunTest(const FString& Parameters)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    FLiveCoreState State;
+    FString Error;
+    auto ReadOffer = [&](const FString& Projection)
+    {
+        return LiveCoreProtocol::ReadProjection(Projection, TEXT("session-test"), State, Error) &&
+            State.Deployment.IsSet() && State.Deployment->Members.Num() == 2;
+    };
+    if (!TestTrue(TEXT("Scout offer"), ReadOffer(LiveCoreDeploymentTest::ScoutProjection(2)))) { return false; }
+    TArray<FLiveCoreDeploymentPose> Ends = {
+        {TEXT("model-2"), FVector2D(5, 4), 0},
+        {TEXT("model-1"), FVector2D(10.125, 8.5), 359.875}
+    };
+    Ends[0].Waypoints = {{FVector2D(4.123456789012345, 2.5), 31.25}, {FVector2D(3, 3.75), 278.125}};
+    auto& Route = Ends[1].Waypoints;
+    for (int32 Index = 0; Index < 8; ++Index)
+    {
+        Route.Add(FLiveCoreWaypoint{FVector2D(9.25 + Index * 0.125, 7.5 + Index * 0.125), 45.0 * Index});
+    }
+    auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(*State.Deployment, TEXT("cmd"), Ends); };
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("Eight intermediate poses per model allowed"), Boundary::ReadCommandEnvelope(
+        Encode(), Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto& Paths = Payload->GetObjectField(TEXT("witness"))->GetArrayField(TEXT("model_paths"));
+    if (!TestEqual(TEXT("One path per model"), Paths.Num(), Ends.Num())) { return false; }
+    for (int32 Index = 0; Index < Paths.Num(); ++Index)
+    {
+        const auto& Member = State.Deployment->Members[Index];
+        const auto& End = Ends[Index];
+        const auto Path = Paths[Index]->AsObject();
+        const auto& Poses = Path->GetArrayField(TEXT("poses"));
+        if (!TestTrue(TEXT("Exact model and path size"), Path->Values.Num() == 2 &&
+            Path->GetStringField(TEXT("model_id")).Equals(End.ModelId, ESearchCase::CaseSensitive) &&
+            Poses.Num() == End.Waypoints.Num() + 2)) { return false; }
+        auto CheckPose = [&](int32 At, const FVector2D& XY, double Facing)
+        {
+            const auto Pose = Poses[At]->AsObject();
+            const auto Point = Pose->GetObjectField(TEXT("position"));
+            TestTrue(TEXT("Unrounded ground coordinates and facing in path order"), Pose->Values.Num() == 2 &&
+                Point->GetNumberField(TEXT("x")) == XY.X && Point->GetNumberField(TEXT("y")) == XY.Y &&
+                Point->GetNumberField(TEXT("z")) == 0 && Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == Facing);
+        };
+        CheckPose(0, Member.StartInches, Member.StartFacingDegrees);
+        for (int32 At = 0; At < End.Waypoints.Num(); ++At)
+        {
+            CheckPose(At + 1, End.Waypoints[At].PositionInches, End.Waypoints[At].FacingDegrees);
+        }
+        CheckPose(Poses.Num() - 1, End.PositionInches, End.FacingDegrees);
+    }
+
+    Route.AddDefaulted();
+    TestTrue(TEXT("Ninth waypoint rejected"), Encode().IsEmpty());
+    Route.Pop();
+    const auto Valid = Route.Last();
+    auto Block = [&](const TCHAR* Label)
+    {
+        TestTrue(Label, Encode().IsEmpty());
+        Route.Last() = Valid;
+    };
+    Route.Last().PositionInches.X = std::numeric_limits<double>::quiet_NaN(); Block(TEXT("Nonfinite waypoint X"));
+    Route.Last().PositionInches.Y = std::numeric_limits<double>::infinity(); Block(TEXT("Nonfinite waypoint Y"));
+    Route.Last().PositionInches.X = -1000001; Block(TEXT("Waypoint X outside numeric range"));
+    Route.Last().PositionInches.Y = 1000001; Block(TEXT("Waypoint Y outside numeric range"));
+    Route.Last().FacingDegrees = std::numeric_limits<double>::quiet_NaN(); Block(TEXT("Nonfinite waypoint facing"));
+    Route.Last().FacingDegrees = -1; Block(TEXT("Negative waypoint facing"));
+    Route.Last().FacingDegrees = 360; Block(TEXT("Waypoint facing at upper bound"));
+    TestTrue(TEXT("Deployment cannot discard waypoints"), ReadOffer(LiveCoreDeploymentTest::Projection(2)) && Encode().IsEmpty());
+    TestTrue(TEXT("Redeployment cannot discard waypoints"), ReadOffer(LiveCoreDeploymentTest::RedeployProjection(2)) && Encode().IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentOfferTest, "Warhammer.LiveCore.Unit.DeploymentOffer", LiveCoreDeploymentTest::ProtocolFlags)
 bool FLiveCoreDeploymentOfferTest::RunTest(const FString& Parameters)
 {
