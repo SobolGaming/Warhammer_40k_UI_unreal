@@ -351,7 +351,10 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     if (bRedeploy)
     {
         // Only the pinned standard prebattle action, never a Scout or reserve proposal.
-        if (Proposal->Values.Num() != 20 || !Null(Proposal, TEXT("scout_distance_inches")) ||
+        // All 21 fields of Core 49.3 PreBattleProposalRequest are checked here,
+        // in the common header above and in DeploymentMission below.
+        constexpr int32 PreBattleRequestFields = 21;
+        if (Proposal->Values.Num() != PreBattleRequestFields || !Null(Proposal, TEXT("scout_distance_inches")) ||
             !IsString(Proposal, TEXT("source_rule_id"), *Offer.SourceRuleId) ||
             !IsString(Proposal, TEXT("action_kind"), TEXT("redeploy")) ||
             !IsString(Context, TEXT("action_kind"), TEXT("redeploy"))) { return {}; }

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 194, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 195, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -38,6 +38,10 @@ $taskExe = (Get-Content -LiteralPath './.local/p4redeploy-client-executable.txt'
 ```
 
 Record tester, UTC, source, binary and Core identities, observed results, private evidence location and cleanup. Keep the disposable ID, logs, receipts and captures private. No owner styling decision is required.
+
+### First candidate
+
+The Windows package built at `add5297`. Offline controls passed, but the native suite had 51 passes and two failures, Redeploy.Offer and Redeploy.Envelope. The reader expected 20 fields where the pinned request has 21. Independent source reviews requested changes. The repair uses the full 21-field request and tests rejection of an extra key. The two-view verifier now requires three deep strike models and one strategic reserve model with no poses. The original failures stand.
 
 ## P4-DEP3 — Pick deployment coordinates on the board
 

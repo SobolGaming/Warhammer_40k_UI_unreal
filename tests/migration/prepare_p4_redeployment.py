@@ -136,7 +136,13 @@ def check_board(view, scouts, after, picked):
     # Compare the remaining models within the same viewer, including reserve disclosure.
     rows = {key: row for key, row in models.items() if row["owner_player_id"] == A}
     require(len(rows) == 9, "unexpected A inventory")
-    unchanged = {key: (row["state"], row["pose"], row["unit_instance_id"]) for key, row in rows.items()}
+    reserves = [row for key, row in rows.items() if key not in scouts[A]]
+    require(len(reserves) == 4 and all(row["state"] == "reserves" and row["pose"] is None for row in reserves),
+            "expected four unplaced models in reserve")
+    kinds = sorted(row["state_context"]["reserve_kind"] for row in reserves)
+    require(kinds == ["deep_strike"] * 3 + ["strategic_reserves"], "wrong reserve declarations")
+    unchanged = {key: (row["state"], row["pose"], row["unit_instance_id"], row["state_context"]["reserve_kind"])
+                 for key, row in rows.items()}
     return first, hashlib.sha256(json.dumps(unchanged, sort_keys=True).encode()).hexdigest()
 
 

@@ -120,6 +120,7 @@ bool FLiveCoreRedeployOfferTest::RunTest(const FString& Parameters)
     Block(TEXT(R"("action_kind":"redeploy")"), TEXT(R"("action_kind":"scout_move")"));
     Block(TEXT(R"("placement_kind":"redeploy")"), TEXT(R"("placement_kind":"deployment")"));
     Block(TEXT("core_rules:redeploy"), TEXT("other"));
+    Block(TEXT(R"("scout_distance_inches":null)"), TEXT(R"("new_field":true,"scout_distance_inches":null)"));
     Block(TEXT(R"("scout_distance_inches":null)"), TEXT(R"("scout_distance_inches":6)"));
     Block(TEXT(R"("is_attached_rules_unit":false)"), TEXT(R"("is_attached_rules_unit":true)"));
     Block(TEXT(R"("z_inches":0)"), TEXT(R"("z_inches":1)"));
