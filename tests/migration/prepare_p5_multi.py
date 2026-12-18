@@ -187,30 +187,40 @@ def check_events(events, game, original, request):
                 "wrong group membership or attack count")
 
 
-def verify(saved):
+def viewer_events(session, viewer, original, row, view):
+    query = urlencode({"cursor": original["cursor"], "limit": 500})
+    delta = core.request(viewer, f"/sessions/{session}/events?{query}")
+    require(delta["schema_version"] == "event-delta-v6-viewer-identities"
+            and delta["visibility_role"] == "player" and delta["session_id"] == session
+            and delta["game_id"] == view["game_id"] and delta["supplied_cursor"] == original["cursor"]
+            and type(delta["from_revision"]) is int and delta["from_revision"] == original["revision"]
+            and type(delta["to_revision"]) is int and delta["to_revision"] == row["revision"]
+            and isinstance(delta["events"], list) and len(delta["events"]) == row["revision"] - original["revision"]
+            and all(type(event.get("sequence_number")) is int and event["sequence_number"] == sequence
+                    for sequence, event in enumerate(delta["events"], original["revision"] + 1))
+            and delta["projection_state_hash"] == view["projection_state_hash"]
+            and delta["has_more"] is False and delta["resync_required"] is False, "incomplete player events")
+    return delta["events"]
+
+
+def verify(saved, *, capture_groups=False):
+    verified = {}
     session, before = saved["session_id"], saved["baseline"]
     require(set(before) == {A, B} and all(type(row["revision"]) is int and row["revision"] >= 0
             and row["request"].strip() and row["cursor"].strip()
             and all(re.fullmatch(r"[0-9a-f]{64}", row[k]) for k in ("rows", "decision", "expected"))
             for row in before.values()), "invalid receipt")
     for viewer in (A, B):
-        row, view, request = decl.snapshot(session, viewer, GROUP)
+        row, view, request = decl.snapshot(session, viewer, GROUP, include_cursor=capture_groups)
         original = before[viewer]
         require(row["revision"] > original["revision"] and row["request"] != original["request"]
                 and row["rows"] == original["rows"], "unchanged decision or changed board")
-        query = urlencode({"cursor": original["cursor"], "limit": 500})
-        delta = core.request(viewer, f"/sessions/{session}/events?{query}")
-        require(delta["schema_version"] == "event-delta-v6-viewer-identities"
-                and delta["visibility_role"] == "player" and delta["session_id"] == session
-                and delta["game_id"] == view["game_id"] and delta["supplied_cursor"] == original["cursor"]
-                and type(delta["from_revision"]) is int and delta["from_revision"] == original["revision"]
-                and type(delta["to_revision"]) is int and delta["to_revision"] == row["revision"]
-                and isinstance(delta["events"], list) and len(delta["events"]) == row["revision"] - original["revision"]
-                and all(type(event.get("sequence_number")) is int and event["sequence_number"] == sequence
-                        for sequence, event in enumerate(delta["events"], original["revision"] + 1))
-                and delta["projection_state_hash"] == view["projection_state_hash"]
-                and delta["has_more"] is False and delta["resync_required"] is False, "incomplete player events")
-        check_events(delta["events"], view["game_id"], original, request)
+        events = viewer_events(session, viewer, original, row, view)
+        check_events(events, view["game_id"], original, request)
+        if capture_groups:
+            verified[viewer] = row, view, request
+    if capture_groups:
+        return verified
 
 
 def main():

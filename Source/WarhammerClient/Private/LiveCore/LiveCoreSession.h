@@ -264,6 +264,12 @@ struct FLiveCoreAttackDice
     int32 Faces[2] = {};
 };
 
+struct FLiveCoreWeaponGroups
+{
+    FString ShooterId;
+    FString TargetId;
+};
+
 struct FLiveCoreShot
 {
     FString WeaponId;
@@ -359,6 +365,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreShootingOffer> Shooting;
     TOptional<FLiveCoreAttackCount> AttackCount;
     TOptional<FLiveCoreAttackDice> AttackDice;
+    TOptional<FLiveCoreWeaponGroups> WeaponGroups;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;
     TArray<FLiveCoreTerrain> Terrain;
