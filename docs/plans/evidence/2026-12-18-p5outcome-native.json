@@ -1,0 +1,151 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "3008979769521958b9e6ff69c8f7f10cc9eb8344",
+  "criteria": "db98211b8fbe5135614d2227a2b8bada651c8e12",
+  "runtimeSource": "aa600c07321a33a9e44fda341ed4507e893e94ba",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 982191281,
+    "executableSha256": "abaf9d20d14f51e25ce0ea69a537d91858e4fc79c8eab550672af09b0db68969",
+    "inventory": {
+      "privatePath": ".local/development/p5outcome-outside-copy.json",
+      "sha256": "debd2bd36879bcdc9dcc28cea4cb8971d089133366321da70843fb65af4ae9b7"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5outcome-package-result.json",
+      "sha256": "e9faf06a0138b2cf00245414c41ced582693bff925c2d9843235793289283b52"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T225449Z-38895186/uat-stdout.log",
+      "sha256": "109dd25bc6de68669c0969b5aa4f2ee64a49fe79f7f0f7658c3e7b4f52778bd3"
+    },
+    "startedUtc": "2026-12-18T22:54:49.9206717Z",
+    "finishedUtc": "2026-12-18T22:55:39.9546129Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5outcome-offline.json",
+    "sha256": "3bcc615be372dfde1006a1f805e5e9029f8a3dcbc1066ee3c198b38cc01e6b5f"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T225605Z-f99294427ffa4920a09b782261c8e3f2/result.json",
+        "sha256": "a425a0f836077d95a26c74b15da3b7061a1d230545fc390189a65d39eb298940"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T225612Z-f1c13e22becf4f4197a9b37f6833c263/result.json",
+        "sha256": "9657a16a5743c82314ab71d23835e9fc11cb7245db13d383fd3bd1aabbe56a30"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 95,
+      "report": {
+        "privatePath": ".local/development/p5outcome-unit-20261218T225543Z/result.json",
+        "sha256": "aa255da8551523c9ce4cf63ae4b173e6ffd854095012a4b65dbdf56432e27b30"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T225659Z-ecf832564c0949d796e7be378038dbcb/result.json",
+        "sha256": "20d962e9fbcd0bb2b015876804610d5aef113853dd595d4bea92acee14dbe182"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5outcome-attach-result.json",
+        "sha256": "0e63841222ca3a74f94d218657163e9bcb63961bdf2daa1e22887275ea7b6c07"
+      }
+    },
+    "AttackDieSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5outcome-ingress-20261218T225851Z/result.json",
+        "sha256": "1287191b1f49da245c5be991e47ed861f60b6297545cc4750f4ffcb5da3d08db"
+      },
+      "views": {
+        "privatePath": ".local/development/p5outcome-ingress-verification.json",
+        "sha256": "c377d4b393c45a7482dd8ea8fd1f193332a639c7613aadf9e7872c3d00a83f19"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5outcome-real-outer-stop.json",
+    "sha256": "21a1ef9f6424448ed3d87c4fdabfd8248d086230b374ed737fbb57134f93816a"
+  },
+  "testsFinishedUtc": "2026-12-18T22:59:19.7188614Z",
+  "helperRevision": "aa600c07321a33a9e44fda341ed4507e893e94ba",
+  "offlineVerifier": {
+    "passed": 104,
+    "report": {
+      "privatePath": ".local/development/p5outcome-verifier.json",
+      "sha256": "00c0b1241706b907372f545cf007cf394cda4190f3db5df41c2091d33af308cf"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The initial build repeated the existing E02 warnings C4701 for Pixel and Origin. The final incremental build logged no C4701 warnings. This PR does not change E02.",
+  "automatedPassed": 360,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5outcome-code.md",
+      "sha256": "c8b63dbf3721438c247c5982a3dc770856fdfedf23961afb8e8fd2f4cb71657e"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5outcome-req.md",
+      "sha256": "faa79df5ee920e3d6a40b104cefd1c3fae6cc6593321c5bdda21d986c7c013ff"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-attack-outcome.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "The native client submitted Die 2 once and checked its original face, replacement, total and gathered attack count. A refresh and private handoff cleared the result. Both histories confirmed the replacement, unchanged first die and the single attack pool with no additional CP spend. Offline controls included same-face replacement, a missing history credential, stale and malformed history.",
+  "limits": "One two-die attack re-roll with a single gathered entry at pool zero. The client copies the attack count from Core. Other pools, full combat history, network failure injection against a real service and Linux remain unverified.",
+  "superseded": {
+    "source": "fc341a826ebea1b451265d9bc613b9318cac2911",
+    "code": "CHANGES_REQUESTED",
+    "requirements": "PASS",
+    "reports": {
+      "code.md": {
+        "privatePath": ".local/development/p5outcome-initial-fc341a8/p5outcome-code.md",
+        "sha256": "7f5f515d27011495974f069c746b776f25f57b759871e12cd6720fdbe5d14a8f"
+      },
+      "req.md": {
+        "privatePath": ".local/development/p5outcome-initial-fc341a8/p5outcome-req.md",
+        "sha256": "a7629590714ad017c919046ebc9d890ee14ec9096765a8cacd22ddcccfb26e61"
+      },
+      "unit-summary.json": {
+        "privatePath": ".local/development/p5outcome-initial-fc341a8/p5outcome-unit-summary.json",
+        "sha256": "7a130af23156b534763b686008b9bf619c461efa729040da6fb88054e581b094"
+      },
+      "ingress-summary.json": {
+        "privatePath": ".local/development/p5outcome-initial-fc341a8/p5outcome-ingress-summary.json",
+        "sha256": "0122ba23866d19add9c0b86f7580aa57a35465a2ce3430138979ad26f02ff483"
+      }
+    },
+    "reason": "An echoed replacement without a valid die specification could be presented. Require one unmodified D6 from this viewer, the expected re-roll type and a nonblank replacement ID. Repeat both reviews and all checks."
+  }
+}

@@ -2,6 +2,14 @@
 
 Use the head of `codex/p5-attack-outcome` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Start a dedicated game at the private two-die choice following a Command Re-roll.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `aa600c0` has 50 files (982,191,281 bytes). The nested executable SHA-256 is `abaf9d20d14f51e25ce0ea69a537d91858e4fc79c8eab550672af09b0db68969`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5outcome\aa600c0\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.

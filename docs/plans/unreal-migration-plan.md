@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 265, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 266, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-SH7 — Show the result of a re-rolled attack die
 
-[PR #38](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/38) merged at 2026-12-18 22:47:54 UTC as `3008979769521958b9e6ff69c8f7f10cc9eb8344`. Branch `codex/p5-attack-outcome` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See the public [command checkpoint](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/adapters/session_protocol.py#L123-L152), [viewer event pages](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/adapters/server_sync.py#L188-L224) and [roll contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2586-L2606).
+[PR #38](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/38) merged at 2026-12-18 22:47:54 UTC as `3008979769521958b9e6ff69c8f7f10cc9eb8344`. [PR #39](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/39) starts there on `codex/p5-attack-outcome`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See the public [command checkpoint](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/adapters/session_protocol.py#L123-L152), [viewer event pages](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/adapters/server_sync.py#L188-L224) and [roll contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2586-L2606).
 
 ### Implementation
 
-- [ ] After the supported private die choice, show its position, original face, replacement, roll total and the separate gathered attack count returned by Core. Support a single gathered row at pool zero. Leave the next decision independent. Clear the summary on refresh, handoff, another action or shutdown.
-- [ ] Read at most one bounded event page as the same player after a validated committed acceptance and a matching projection. Check viewer, request, selected position, roll, cursor bounds, revisions, projection hash and next decision before displaying the result. Never derive a modifier, expose raw events in the HUD or request administrator history.
-- [ ] On incomplete, stale or failed history omit the annotation and keep the authoritative next decision and command outcome intact. Never replay the command for a failed read. Broader battle history, wound and damage summaries and additional pools remain separate.
+- [x] After the supported private die choice, show its position, original face, replacement, roll total and the separate gathered attack count returned by Core. Support a single gathered row at pool zero. Leave the next decision independent. Clear the summary on refresh, handoff, another action or shutdown.
+- [x] Read at most one bounded event page as the same player after a validated committed acceptance and a matching projection. Check viewer, request, selected position, roll, cursor bounds, revisions, projection hash and next decision before displaying the result. Never derive a modifier, expose raw events in the HUD or request administrator history.
+- [x] On incomplete, stale or failed history omit the annotation and keep the authoritative next decision and command outcome intact. Never replay the command for a failed read. Broader battle history, wound and damage summaries and additional pools remain separate.
 
 ### Verification
 
-- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live private die selection. Check both viewer histories, CP and host cleanup.
+- [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live private die selection. Check both viewer histories, CP and host cleanup.
 - [ ] **P5OUTCOME-V1 — Read the attack count.** Open as A. Note both faces privately. Pick Die 2 once. Expect HTTP 200, one acceptance, the next decision, original and replacement face, updated roll total and separate attack count. A same-face result is valid. Compare the result with Core’s recorded count.
 - [ ] **P5OUTCOME-V2 — Clear the result.** Hand off to B and back to A, then refresh. The prior result must remain absent. Do not select another action. Close and verify both histories, one replacement, the reported count and host cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-outcome.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+
+### Windows checks on 2026-12-18
+
+CODE review requested changes to `fc341a8`. Matching copies of a replacement roll could omit its specification. The revised reader and verifier require the same player’s attack re-roll, a nonblank ID and one unmodified D6. New tests alter all copies together. The first review and test reports remain separate.
+
+Codex verified runtime `aa600c07321a33a9e44fda341ed4507e893e94ba` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [360 checks and both source reviews](evidence/2026-12-18-p5outcome-native.json) passed. The initial build repeated the existing E02 warnings C4701 for Pixel and Origin. The final incremental build logged no C4701 warnings. This PR does not change E02. The native client submitted Die 2 once and checked its original face, replacement, total and gathered attack count. A refresh and private handoff cleared the result. Both histories confirmed the replacement, unchanged first die and the single attack pool with no additional CP spend. Offline controls included same-face replacement, a missing history credential, stale and malformed history. One two-die attack re-roll with a single gathered entry at pool zero. The client copies the attack count from Core. Other pools, full combat history, network failure injection against a real service and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `aa600c0` has 50 files (982,191,281 bytes). The nested executable SHA-256 is `abaf9d20d14f51e25ce0ea69a537d91858e4fc79c8eab550672af09b0db68969`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-attack-outcome.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5outcome\aa600c0\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SH6 — Choose which weapon resolves first
 
