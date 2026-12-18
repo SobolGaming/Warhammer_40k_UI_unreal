@@ -427,7 +427,7 @@ public:
                     if (V.AttackDice.IsSet()) { return FText::FromString(TEXT("Re-roll one attack die")); }
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
                     if (V.Shooting)
-                    { return FText::FromString(ReviewingShot.Pin() == V.Shooting ? TEXT("Review shot") : TEXT("Declare shooting")); }
+                    { return FText::FromString(ReviewingShot.Pin() == V.Shooting ? TEXT("Review shooting") : TEXT("Declare shooting")); }
                     if (V.Deployment.IsSet()) { return FText::FromString(V.Deployment->IsPathMove() ? TEXT("Plan a path") : TEXT("Place models")); }
                     return FText::FromString(V.Options.IsEmpty() ? TEXT("Decision status") : TEXT("Choose an option"));
                 })]
@@ -443,10 +443,13 @@ public:
                             return FText::FromString(TEXT("Core has hidden the pending decision from this viewer. No hidden details are displayed."));
                         case ELiveCoreDecisionPresentation::Shooting:
                             return FText::FromString(ReviewingShot.Pin() == Value.Shooting
-                                ? TEXT("Confirm to send this declaration to Core.") : TEXT("Review the available shot before sending."));
+                                ? TEXT("Confirm to send this declaration to Core.")
+                                : (Value.Shooting && Value.Shooting->EligibleCount > 1
+                                    ? TEXT("Select one or both weapons. Review your choices before sending.")
+                                    : TEXT("Review the available shot before sending.")));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
-                            { return FText::FromString(TEXT("Unsupported declaration. This editor needs one Normal weapon choice between two single-model units without extra selections.")); }
+                            { return FText::FromString(TEXT("Unsupported declaration. This editor needs one or two Normal weapon choices between two single-model units without extra selections.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
@@ -817,23 +820,36 @@ public:
             [Label(TEXT("Submit now"), 10, Ink, true)]];
     }
 
-    enum class EShotAction { Review, Cancel, Confirm };
+    enum class EShotAction { Toggle, Review, Cancel, Confirm };
+    TArray<int32> SelectedShots;
     TWeakPtr<const FLiveCoreShootingOffer> ReviewingShot;
 
-    FReply ShotAction(EShotAction Action, uint64 Version)
+    FReply ShotAction(EShotAction Action, uint64 Version, int32 WeaponIndex)
     {
         if (!Scene || !Scene->Session || Version != EditorVersion || State().bBusy || State().bHandoffPending ||
             State().bUnknown || State().bCanReconcile ||
             State().DecisionPresentation != ELiveCoreDecisionPresentation::Shooting) { return FReply::Handled(); }
         const auto Offer = State().Shooting;
-        if (!Offer || (Action != EShotAction::Review) != (ReviewingShot.Pin() == Offer)) { return FReply::Handled(); }
-        if (Action == EShotAction::Confirm)
+        const bool bReview = Action == EShotAction::Confirm || Action == EShotAction::Cancel;
+        if (!Offer || bReview != (ReviewingShot.Pin() == Offer) || EditorProjection != State().ProjectionVersion)
+        { return FReply::Handled(); }
+        if (Action == EShotAction::Toggle)
         {
-            Scene->Session->SubmitShooting(*Offer);
+            if (Offer->EligibleCount != 2 || !Offer->Weapons.IsValidIndex(WeaponIndex) ||
+                !Offer->Weapons[WeaponIndex].UnavailableReason.IsEmpty()) { return FReply::Handled(); }
+            if (!SelectedShots.Remove(WeaponIndex)) { SelectedShots.Add(WeaponIndex); }
+        }
+        else if (Action == EShotAction::Review)
+        {
+            if (SelectedShots.IsEmpty()) { return FReply::Handled(); }
+            ReviewingShot = Offer;
+        }
+        else if (Action == EShotAction::Cancel) { ReviewingShot.Reset(); }
+        else
+        {
+            Scene->Session->SubmitShooting(*Offer, SelectedShots);
             return FReply::Handled();
         }
-        if (Action == EShotAction::Review) { ReviewingShot = Offer; }
-        else { ReviewingShot.Reset(); }
         RefreshOptions();
         OrdersScroll->ScrollToStart();
         return FReply::Handled();
@@ -843,7 +859,7 @@ public:
     {
         using namespace LiveHud;
         const auto& Offer = *State().Shooting;
-        const auto& Weapon = Offer.Weapons[Offer.EligibleIndex];
+        const bool bMultiple = Offer.EligibleCount == 2;
         const bool bReview = ReviewingShot.Pin() == State().Shooting;
         const auto Line = [this](const FString& Text, FLinearColor Color, bool bBold = false)
         {
@@ -853,7 +869,25 @@ public:
         };
         Line(TEXT("Shooter   /   ") + Offer.UnitId, Ice);
         Line(TEXT("Target   /   ") + Offer.TargetUnitId, Ice);
-        Line(Weapon.WeaponName + TEXT("   /   Normal"), Mint, true);
+        for (int32 Index = 0; Index < Offer.Weapons.Num(); ++Index)
+        {
+            const auto& Weapon = Offer.Weapons[Index];
+            if (!Weapon.UnavailableReason.IsEmpty()) { continue; }
+            const bool bSelected = SelectedShots.Contains(Index);
+            const FString Name = bMultiple
+                ? FString::Printf(TEXT("%d. %s"), Index + 1, *Weapon.WeaponName)
+                : Weapon.WeaponName;
+            if (bReview || !bMultiple)
+            {
+                if (bSelected) { Line(Name + TEXT("   /   Normal"), Mint, true); }
+                continue;
+            }
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 8))
+                .OnClicked(this, &SLiveCorePanel::ShotAction, EShotAction::Toggle, EditorVersion, Index)
+                [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bSelected ? Mint : Ice).AutoWrapText(true)
+                    .Text(FText::FromString((bSelected ? TEXT("[x]   ") : TEXT("[ ]   ")) + Name))]];
+        }
         if (!bReview)
         {
             for (const auto& Other : Offer.Weapons)
@@ -865,16 +899,21 @@ public:
                 }
             }
         }
+        const FString ConfirmLabel = bMultiple ? TEXT("Confirm shooting") : TEXT("Confirm shot");
+        const FString ReviewLabel = bMultiple ? FString::Printf(TEXT("Review selected (%d)"), SelectedShots.Num())
+            : TEXT("Review ") + Offer.Weapons[Offer.EligibleIndex].WeaponName;
         Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
         [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
-            .OnClicked(this, &SLiveCorePanel::ShotAction, bReview ? EShotAction::Confirm : EShotAction::Review, EditorVersion)
+            .IsEnabled(!SelectedShots.IsEmpty())
+            .OnClicked(this, &SLiveCorePanel::ShotAction, bReview ? EShotAction::Confirm : EShotAction::Review,
+                EditorVersion, int32(INDEX_NONE))
             [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ink).AutoWrapText(true)
-                .Text(FText::FromString(bReview ? FString(TEXT("Confirm shot")) : TEXT("Review ") + Weapon.WeaponName))]];
+                .Text(FText::FromString(bReview ? ConfirmLabel : ReviewLabel))]];
         if (bReview)
         {
             Options->AddSlot().AutoHeight()
             [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
-                .OnClicked(this, &SLiveCorePanel::ShotAction, EShotAction::Cancel, EditorVersion)
+                .OnClicked(this, &SLiveCorePanel::ShotAction, EShotAction::Cancel, EditorVersion, int32(INDEX_NONE))
                 [Label(TEXT("Cancel"), 11, Ice, true)]];
         }
     }
@@ -981,6 +1020,9 @@ public:
         }
         if (State().bBusy || State().bHandoffPending) { OrdersScroll->ScrollToStart(); }
         ReviewingShot.Reset();
+        SelectedShots.Reset();
+        if (State().Shooting && State().Shooting->EligibleCount == 1)
+        { SelectedShots.Add(State().Shooting->EligibleIndex); }
         Draft.OnSessionChanged(State());
         RefreshOptions();
     }

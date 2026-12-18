@@ -289,7 +289,9 @@ struct FLiveCoreShootingOffer
     FString SourceResultId;
     FString VisibilityKey;
     TArray<FLiveCoreShot> Weapons;
+    // Only the original single-choice workflow may infer a selection.
     int32 EligibleIndex = INDEX_NONE;
+    int32 EligibleCount = 0;
 };
 
 struct FLiveCoreOverwatchOffer
@@ -427,6 +429,8 @@ bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bP
 FString MakeStartCommand(const FString& SessionId, const FString& CommandId);
 FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId,
     int64 Revision, const FString& RequestId, const FString& OptionId);
+FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId,
+    const TArray<int32>& Selected);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
 FString MakeOverwatchDecline(const FLiveCoreState& State, const FLiveCoreOverwatchOffer& Offer, const FString& CommandId);
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
@@ -453,6 +457,7 @@ public:
     void SelectOfferedOption(const FString& OptionId);
     void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer);
+    bool SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected);
     bool DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer);
     // Only explicit confirmation of the complete reviewed offer may submit a placement.
     bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses,

@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 258, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 261, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH5 — Review and declare two Normal weapons
+
+[PR #36](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/36) merged at 2026-12-18 22:22:18 UTC as `568813013b4b12bee89e59e1c32a8793dd88b303`. [PR #37](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/37) starts there on `codex/p5-shooting-multiple`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [declaration contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2555-L2606), [vehicle equipment example](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/factions/world_eaters/unit/test_vehicle_variant_admission.py#L103-L136) and [two-group test](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/rules/section10/test_random_attack_count_reroll.py#L24-L50).
+
+### Implementation
+
+- [x] Extend the current single-model, one-target Normal editor to two legal physical weapons. Keep one candidate and one fixed profile per copy. Retain the original single legal weapon path, including unavailable reasons. Do not infer new targets or legal options.
+- [x] Start the two-weapon draft empty. Allow either or both, with clear selection status. Require a nonempty review, allow cancellation back to editing and explicitly confirm once. Reject stale offers, duplicates, unavailable or invalid indices. Serialize in Core offer order. Clear drafts on refresh and handoff.
+- [x] Use the public A-only Ichor plus Skullhurler equipment variant. Verify both accepted pools, the automatic target decision and two pending groups before rolling attack counts. Group selection, split fire, profile selection, Firing Deck and other declaration forms stay separate.
+
+### Verification
+
+- [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live two-weapon declaration. Verify both viewer histories and host cleanup.
+- [x] **P5MULTI-V1 — Review individual weapons.** Open the prepared game as A. Check disabled empty review. Review just the first, cancel, then just the second and cancel. Select both, review and refresh to clear. Select one, hand off to B and back. Check B has no controls and A has an empty draft and zero accepted commands.
+- [x] **P5MULTI-V2 — Confirm both weapons.** Select both in reverse order. Review the ordered pair once each with shooter and target. Confirm once. Expect HTTP 200, one acceptance and the pending weapon group choice. Select neither. Close and verify both players, the two pools and groups, no early attack-count roll and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-shooting-multiple.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `44c1e01a45c9ecc311613d85238bee45aa20cdca` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [344 checks and both source reviews](evidence/2026-12-18-p5multi-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. The native client checked opposing view isolation and refused implicit, empty, repeated, stale and out-of-range choices. One declaration selected both weapons in reverse order. Each viewer’s history recorded the two rows in offer order, two accepted pools, automatic target selection and two distinct pending groups before the attack-count rolls. One or two legal Normal weapons with fixed profiles on one model facing a single enemy model. Split fire, additional profiles, Firing Deck, group resolution and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `44c1e01` has 50 files (981,600,945 bytes). The nested executable SHA-256 is `d27ce8d331381a343756bfe6cfa439e780e8a813c6397cc81c9ecdde6817d9c8`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-shooting-multiple.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5multi\44c1e01\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5MULTI-V1 and P5MULTI-V2 passed](evidence/2026-12-18-p5multi-visible.json) using Computer Use from 22:33:40 to 22:35:06 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `44c1e01` at checkpoint `66ae399` with a separate Core 49.3.0 host. The empty review was disabled. A reviewed Ichor cannon alone, cancelled, then reviewed Skullhurler alone and cancelled. Refresh cleared the combined review. B saw only a waiting message behind the handoff. A returned to zero choices and zero acceptances. A clicked Skullhurler then Ichor cannon. Review listed Ichor cannon then Skullhurler once each, with shooter and target. One confirmation advanced revision 99 to 105, HTTP 200, accepted 1. The two group buttons remained untouched. Both players’ histories verified one declaration, two matching pools and two pending groups before any attack-count roll. The game and launcher exited normally. The verifier checked both histories, pools and the pending two-group decision. The host survived the client and stopped normally. The linked evidence indexes the private reports and 24 screenshots. No owner retest is required.
 
 ## P5-SH4 — Choose one attack die
 

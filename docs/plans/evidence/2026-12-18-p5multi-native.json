@@ -1,0 +1,127 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "568813013b4b12bee89e59e1c32a8793dd88b303",
+  "criteria": "15123561cf2e6d4034ad1d137ed7e93d878c1093",
+  "runtimeSource": "44c1e01a45c9ecc311613d85238bee45aa20cdca",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 981600945,
+    "executableSha256": "d27ce8d331381a343756bfe6cfa439e780e8a813c6397cc81c9ecdde6817d9c8",
+    "inventory": {
+      "privatePath": ".local/development/p5multi-outside-copy.json",
+      "sha256": "cc654f562d51b873b41de772e5e0be1f1768053d6dae921ec6c79b6e2d3db7fb"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5multi-package-result.json",
+      "sha256": "af63d09669acbb44ab963afbee08ad4911d12fecadd2df568de3a7f011028160"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T222626Z-ffae2534/uat-stdout.log",
+      "sha256": "23e705d21cf14c6beb701db53a543bdf4a66ada8c28be257aaf36f21ebaeca15"
+    },
+    "startedUtc": "2026-12-18T22:26:26.5581564Z",
+    "finishedUtc": "2026-12-18T22:27:40.2494752Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5multi-offline.json",
+    "sha256": "294d8192b0023ff60911ba964f6bb70d73f4353dd1ad11d9b80a09570e13babe"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T222806Z-d12c6b98a3f745978906cd7b687054ca/result.json",
+        "sha256": "46377356be08f1c3de97f69d21905ca46abe6a54cdebd6fa5b7cf7e18695f16b"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T222813Z-d520496d2be7452f9d5ecc3467eb14bf/result.json",
+        "sha256": "1b23106b2aa5090948a8291e917e5b8cd6d8791d424baf0280d3dfd5602f53b5"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 90,
+      "report": {
+        "privatePath": ".local/development/p5multi-unit-20261218T222744Z/result.json",
+        "sha256": "e904ace4bbe9ab2fb2c2e95f29b4578c75be2dd18c1146b21e1ba79163f7d35c"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T222859Z-1e14e623004e4fcfac79a6d33e2c77e1/result.json",
+        "sha256": "6137ddca0d5585b34e88979bcd5d717d4213eb3db73d90cd94bba5511ebdf7a3"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5multi-attach-result.json",
+        "sha256": "067cfefc8eea1aaeedf772618b96cc2ea13e0566e35705db3e797ad29a30f710"
+      }
+    },
+    "MultiDeclarationSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5multi-ingress-20261218T223038Z/result.json",
+        "sha256": "f4d63e88f3d0d9b905726669e031c24f246545f042dccb713c5de06686d08056"
+      },
+      "views": {
+        "privatePath": ".local/development/p5multi-ingress-verification.json",
+        "sha256": "59e2f50235a591fe5eacb73976cbf7f43b6ea7d7d3e700185d4beb49e4f283a9"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5multi-real-outer-stop.json",
+    "sha256": "82f8e288d97761dfc578ca4fb05374b34cc36e15c9c65dddbddccb444b92fea7"
+  },
+  "testsFinishedUtc": "2026-12-18T22:31:02.8461997Z",
+  "helperRevision": "44c1e01a45c9ecc311613d85238bee45aa20cdca",
+  "offlineVerifier": {
+    "passed": 93,
+    "report": {
+      "privatePath": ".local/development/p5multi-verifier.json",
+      "sha256": "76c79ee00a5e44abd05838b13a3c9b8459a09f2068855917427b7c7ece0f4075"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 344,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5multi-code.md",
+      "sha256": "1c2a52e40d4987f20817ab89fcc4f2a14fc181bc3da6c9865d2a87b6594c029f"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5multi-req.md",
+      "sha256": "ac41f6cbaf44730ea940395ed5e67691dcc39951dcd59bbe51a270cb83086a1e"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-shooting-multiple.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "The native client checked opposing view isolation and refused implicit, empty, repeated, stale and out-of-range choices. One declaration selected both weapons in reverse order. Each viewer’s history recorded the two rows in offer order, two accepted pools, automatic target selection and two distinct pending groups before the attack-count rolls.",
+  "limits": "One or two legal Normal weapons with fixed profiles on one model facing a single enemy model. Split fire, additional profiles, Firing Deck, group resolution and Linux remain unverified."
+}

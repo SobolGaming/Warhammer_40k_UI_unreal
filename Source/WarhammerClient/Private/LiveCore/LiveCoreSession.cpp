@@ -1265,15 +1265,15 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
                 Shot.UnavailableReason.TrimStartAndEnd().IsEmpty()) { return false; }
             continue;
         }
-        if (Offer.EligibleIndex != INDEX_NONE || !MatchesShotWitness(Candidate, Offer, Ruleset) ||
+        if (++Offer.EligibleCount > 2 || !MatchesShotWitness(Candidate, Offer, Ruleset) ||
             !Null(Candidate, TEXT("violation_code")) ||
             !ExactStrings(Candidate, TEXT("shooting_types"), {TEXT("normal")}) ||
             !IsString(Candidate, TEXT("observer_model_id"), *Offer.AttackerModelId) ||
             !ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {*Offer.TargetModelId}) ||
             !ExactStrings(Candidate, TEXT("target_visible_model_ids"), {*Offer.TargetModelId})) { return false; }
-        Offer.EligibleIndex = Index;
+        Offer.EligibleIndex = Offer.EligibleCount == 1 ? Index : INDEX_NONE;
     }
-    return Indices.IsEmpty() && Offer.EligibleIndex != INDEX_NONE;
+    return Indices.IsEmpty() && Offer.EligibleCount > 0;
 }
 
 TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObject>& Projection,
@@ -2094,6 +2094,13 @@ FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId, in
 }
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId)
 {
+    if (Offer.EligibleCount != 1) { return {}; }
+    return MakeShootingCommand(State, Offer, CommandId, {Offer.EligibleIndex});
+}
+
+FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId,
+    const TArray<int32>& Selected)
+{
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Shooting || State.Shooting.Get() != &Offer ||
         !State.bHasSession || State.bBusy || State.bUnknown || State.bHandoffPending || State.bCanReconcile ||
         !SafeId(CommandId) || !SafeId(State.SessionId) || !KnownPlayer(State.ViewerPlayerId) ||
@@ -2101,21 +2108,31 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
         !Exact(State.ViewerPlayerId, Offer.ViewerId) || !Exact(State.RequestId, Offer.RequestId) ||
         State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
         State.SessionRevision != State.ProjectionRevision || State.ProjectionRevision != Offer.Revision ||
-        State.ProjectionVersion != Offer.ProjectionVersion || !Offer.Weapons.IsValidIndex(Offer.EligibleIndex))
+        State.ProjectionVersion != Offer.ProjectionVersion || Selected.IsEmpty() || Selected.Num() > Offer.EligibleCount)
     { return {}; }
-    const auto& Shot = Offer.Weapons[Offer.EligibleIndex];
-    if (!Shot.UnavailableReason.IsEmpty()) { return {}; }
 
-    auto Row = MakeShared<FJsonObject>();
-    Row->SetStringField(TEXT("attacker_model_instance_id"), Offer.AttackerModelId);
-    Row->SetStringField(TEXT("weapon_instance_id"), Shot.WeaponId);
-    Row->SetStringField(TEXT("wargear_id"), Shot.WargearId);
-    Row->SetStringField(TEXT("weapon_profile_id"), Shot.ProfileId);
-    Row->SetStringField(TEXT("target_unit_instance_id"), Offer.TargetUnitId);
-    Row->SetStringField(TEXT("shooting_type"), TEXT("normal"));
-    Row->SetArrayField(TEXT("selected_weapon_ability_ids"), TArray<TSharedPtr<FJsonValue>>{});
-    Row->SetField(TEXT("firing_deck_source_unit_instance_id"), MakeShared<FJsonValueNull>());
-    Row->SetField(TEXT("firing_deck_source_model_instance_id"), MakeShared<FJsonValueNull>());
+    // Walk the projection, not the click order. Missing, repeated and invalid
+    // indices must fail the whole submission, never silently drop a choice.
+    TArray<TSharedPtr<FJsonValue>> Rows;
+    for (int32 Index = 0; Index < Offer.Weapons.Num(); ++Index)
+    {
+        if (!Selected.Contains(Index)) { continue; }
+        const auto& Shot = Offer.Weapons[Index];
+        if (!Shot.UnavailableReason.IsEmpty()) { return {}; }
+
+        auto Row = MakeShared<FJsonObject>();
+        Row->SetStringField(TEXT("attacker_model_instance_id"), Offer.AttackerModelId);
+        Row->SetStringField(TEXT("weapon_instance_id"), Shot.WeaponId);
+        Row->SetStringField(TEXT("wargear_id"), Shot.WargearId);
+        Row->SetStringField(TEXT("weapon_profile_id"), Shot.ProfileId);
+        Row->SetStringField(TEXT("target_unit_instance_id"), Offer.TargetUnitId);
+        Row->SetStringField(TEXT("shooting_type"), TEXT("normal"));
+        Row->SetArrayField(TEXT("selected_weapon_ability_ids"), TArray<TSharedPtr<FJsonValue>>{});
+        Row->SetField(TEXT("firing_deck_source_unit_instance_id"), MakeShared<FJsonValueNull>());
+        Row->SetField(TEXT("firing_deck_source_model_instance_id"), MakeShared<FJsonValueNull>());
+        Rows.Add(MakeShared<FJsonValueObject>(Row));
+    }
+    if (Rows.Num() != Selected.Num()) { return {}; }
 
     auto Payload = MakeShared<FJsonObject>();
     Payload->SetStringField(TEXT("proposal_kind"), TEXT("shooting_declaration"));
@@ -2127,7 +2144,7 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
     Payload->SetStringField(TEXT("source_decision_result_id"), Offer.SourceResultId);
     Payload->SetStringField(TEXT("visibility_cache_key"), Offer.VisibilityKey);
     Payload->SetField(TEXT("firing_deck_selection"), MakeShared<FJsonValueNull>());
-    Payload->SetArrayField(TEXT("declarations"), {MakeShared<FJsonValueObject>(Row)});
+    Payload->SetArrayField(TEXT("declarations"), MoveTemp(Rows));
     auto Submission = MakeShared<FJsonObject>();
     Submission->SetStringField(TEXT("submission_kind"), TEXT("parameterized_payload"));
     Submission->SetObjectField(TEXT("payload"), Payload);
@@ -2568,6 +2585,12 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
 }
 bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer)
 {
+    if (Offer.EligibleCount != 1) { return false; }
+    return SubmitShooting(Offer, {Offer.EligibleIndex});
+}
+
+bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected)
+{
     check(IsInGameThread());
     if (bStopped || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
@@ -2575,7 +2598,7 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer)
     Command.Id = TEXT("unreal-shoot-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = State.SessionRevision;
     Command.Operation = TEXT("submit_parameterized_decision");
-    Command.Body = LiveCoreProtocol::MakeShootingCommand(State, Offer, Command.Id);
+    Command.Body = LiveCoreProtocol::MakeShootingCommand(State, Offer, Command.Id, Selected);
     if (Command.Body.IsEmpty()) { return false; }
     BeginPlayerCommand(MoveTemp(Command));
     return true;

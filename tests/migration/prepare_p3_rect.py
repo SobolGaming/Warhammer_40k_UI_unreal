@@ -85,8 +85,10 @@ def creation_payload(*, prefix="p3rect-"):
     return {"schema_version": "session-create-v6-numerical-identity", "config": config.to_payload()}
 
 
-def create(*, prefix="p3rect-"):
+def create(*, prefix="p3rect-", equipment=None):
     payload = creation_payload(prefix=prefix)
+    if equipment is not None:
+        equipment(payload)
     game = payload["config"]["game_id"]
     session = "session-" + game
     created = core.request(core.ADMIN, "/sessions", payload, expected=201)
@@ -118,8 +120,8 @@ def deployment(actor, view, request):
     return {"submission_kind": "parameterized_payload", "payload": payload}
 
 
-def prepare(*, prefix="p3rect-"):
-    session = create(prefix=prefix)
+def prepare(*, prefix="p3rect-", equipment=None):
+    session = create(prefix=prefix) if equipment is None else create(prefix=prefix, equipment=equipment)
     seen = set()
     for _ in range(36):
         actor, revision, view, request = flow.current(session)
