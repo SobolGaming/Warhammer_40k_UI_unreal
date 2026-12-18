@@ -579,11 +579,16 @@ public:
                 .Text_Lambda([this]()
                 {
                     if (Scene && State().Options.IsValidIndex(Scene->FocusedOption))
-                    { return FText::FromString(TEXT("HIGHLIGHTED   /   ") + State().Options[Scene->FocusedOption].Label); }
+                    { return FText::FromString(TEXT("HIGHLIGHTED UNIT")); }
                     return FText::FromString(TEXT("MODEL INSPECTOR"));
                 })]
             + SVerticalBox::Slot().FillHeight(1)
             [SNew(SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
+                + SScrollBox::Slot()
+                [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ice).AutoWrapText(true)
+                    .Visibility_Lambda([this]() { return Visible(Scene && State().Options.IsValidIndex(Scene->FocusedOption)); })
+                    .Text_Lambda([this]() { return Scene && State().Options.IsValidIndex(Scene->FocusedOption)
+                        ? FText::FromString(State().Options[Scene->FocusedOption].Label) : FText::GetEmpty(); })]
                 + SScrollBox::Slot()
                 [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Ice).AutoWrapText(true)
                     .Text_Lambda([this]() { return Scene ? FText::FromString(

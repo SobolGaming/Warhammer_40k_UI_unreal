@@ -424,6 +424,13 @@ bool FLiveCoreHandoffRetryTest::RunTest(const FString& Parameters)
     FLiveCoreSessionCreationTestAccess::ExistingReply(Client.Get(), 401, HttpError, SessionId);
     TestTrue(TEXT("Real-shaped HTTP failure keeps privacy curtain retryable"), DisplayClearedForHandoff(Client->GetState()));
     TestTrue(TEXT("Actual status/code remains visible"), Client->GetState().Error.Contains(TEXT("HTTP 401")) && Client->GetState().Error.Contains(TEXT("authentication_required")));
+    TestEqual(TEXT("Denied handoff retains its own status"), Client->GetState().LastHttpStatus, 401);
+    FPlatformMisc::SetEnvironmentVar(TEXT("WH_CORE_PLAYER_B_TOKEN"), TEXT(""));
+    Attempts.Reset(); Client->ContinuePlayerHandoff();
+    TestEqual(TEXT("A failed local retry cannot report the prior HTTP 401"), Client->GetState().LastHttpStatus, 0);
+    TestEqual(TEXT("A failed local retry sent no reads"), Attempts.Num(), 0);
+    TestTrue(TEXT("No credentials on retry keeps the curtain closed"), DisplayClearedForHandoff(Client->GetState()));
+    FPlatformMisc::SetEnvironmentVar(TEXT("WH_CORE_PLAYER_B_TOKEN"), TEXT("synthetic-handoff-player-b"));
     Client->ContinuePlayerHandoff();
     FLiveCoreSessionCreationTestAccess::ExistingReply(Client.Get(), 200, MetadataA, SessionId);
     TestTrue(TEXT("Wrong-player metadata cannot publish any prior/new partial state"), DisplayClearedForHandoff(Client->GetState()));
@@ -431,6 +438,7 @@ bool FLiveCoreHandoffRetryTest::RunTest(const FString& Parameters)
     FLiveCoreSessionCreationTestAccess::ExistingReply(Client.Get(), 200, MetadataB, SessionId);
     TestTrue(TEXT("Metadata success does not uncover the screen before a validated projection"), DisplayClearedForHandoff(Client->GetState()));
     TestEqual(TEXT("Ready metadata/projection path is exactly two requests"), Attempts.Num(), 2);
+    TestEqual(TEXT("A blocked projection request cannot report the metadata HTTP 200"), Client->GetState().LastHttpStatus, 0);
     FLiveCoreSessionCreationTestAccess::ProjectionReply(Client.Get(), 200, ProjectionA);
     TestTrue(TEXT("Wrong-player projection leaves the entire display cleared"), DisplayClearedForHandoff(Client->GetState()));
     Attempts.Reset(); Client->ContinuePlayerHandoff();
