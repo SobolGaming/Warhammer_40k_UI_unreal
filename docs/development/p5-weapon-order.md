@@ -2,6 +2,14 @@
 
 Use the head of `codex/p5-weapon-order` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Start a disposable game at A’s choice between two groups after declaring both weapons.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `f06b1d1` has 50 files (981,824,177 bytes). The nested executable SHA-256 is `664c4a79694e1663ad435bd2da923d0e03d32dd97173c5a4d03863afdc6188bd`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5group\f06b1d1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.

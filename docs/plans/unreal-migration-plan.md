@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 262, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 263, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-SH6 — Choose which weapon resolves first
 
-[PR #37](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/37) merged at 2026-12-18 22:35:59 UTC as `363cd972536c528e49bec860cefbd9d329af9630`. Branch `codex/p5-weapon-order` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See the [group selection contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2586-L2606) and [two-group example](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/rules/section10/test_random_attack_count_reroll.py#L24-L50).
+[PR #37](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/37) merged at 2026-12-18 22:35:59 UTC as `363cd972536c528e49bec860cefbd9d329af9630`. [PR #38](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/38) starts there on `codex/p5-weapon-order`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See the [group selection contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2586-L2606) and [two-group example](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/rules/section10/test_random_attack_count_reroll.py#L24-L50).
 
 ### Implementation
 
-- [ ] Show the shooter, target and two readable weapon choices on A’s finite weapon group request after the two-weapon declaration. Derive presentation names from distinct standard profile identifiers. Do not show zero as a final attack count.
-- [ ] Require one model per side, a consistent Normal shooting context and one distinct pending weapon contribution per group. Preserve original IDs and option order. Leave unfamiliar shapes on the existing finite route. Clear annotations on invalidation, refresh and handoff. B must have no resolution controls.
-- [ ] Verify selecting the Skullhurler once records the exact issued group and opens its 2D6 attack-count opportunity in both viewer histories with no CP spent. Stop there. Additional groups, split fire, melee, profiles and attack results remain separate.
+- [x] Show the shooter, target and two readable weapon choices on A’s finite weapon group request after the two-weapon declaration. Derive presentation names from distinct standard profile identifiers. Do not show zero as a final attack count.
+- [x] Require one model per side, a consistent Normal shooting context and one distinct pending weapon contribution per group. Preserve original IDs and option order. Leave unfamiliar shapes on the existing finite route. Clear annotations on invalidation, refresh and handoff. B must have no resolution controls.
+- [x] Verify selecting the Skullhurler once records the exact issued group and opens its 2D6 attack-count opportunity in both viewer histories with no CP spent. Stop there. Additional groups, split fire, melee, profiles and attack results remain separate.
 
 ### Verification
 
-- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live weapon group selection. Verify both viewer histories and host cleanup.
+- [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live weapon group selection. Verify both viewer histories and host cleanup.
 - [ ] **P5GROUP-V1 — Read the weapon order choices.** Open the prepared game as A. Check the shooter, target and two named weapons with no final count. Refresh. Hand off to B and back. Check that B sees only a waiting message and A sees the same options with zero accepted commands.
 - [ ] **P5GROUP-V2 — Resolve the Skullhurler first.** Choose Resolve Skullhurler once. Check HTTP 200, one acceptance and replacement of both buttons with a two-die attack-count choice. Leave that choice pending. Close and verify the selection and attack-count roll for both viewers and host cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-weapon-order.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `f06b1d1f24c0432c43be17899f8a8f27644458b4` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [356 checks and both source reviews](evidence/2026-12-18-p5group-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A retained both named weapon choices through refresh and a private handoff. B saw no controls. A submitted one freshly issued Skullhurler group ID. Both viewer histories linked the recorded choice to that weapon’s 2D6 attack roll and the pending Command Re-roll offer with unchanged CP. Two single-weapon groups against one enemy. Labels are formatted from standard profile IDs. Split targets, additional groups, melee resolution, attack results and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `f06b1d1` has 50 files (981,824,177 bytes). The nested executable SHA-256 is `664c4a79694e1663ad435bd2da923d0e03d32dd97173c5a4d03863afdc6188bd`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-weapon-order.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5group\f06b1d1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SH5 — Review and declare two Normal weapons
 
