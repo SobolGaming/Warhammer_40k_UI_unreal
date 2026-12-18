@@ -31,8 +31,13 @@ struct FDeploymentDraft
     TArray<FLiveCoreDeploymentPose> Poses;
     TOptional<FLiveCoreDeploymentRequest> Offer;
 
+    ELiveCorePlacementChoice PlacementChoice() const { return Choice; }
+    bool ToggleDisembark(const FLiveCoreDeploymentRequest& Current);
     bool Review(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows);
     void Edit();
     void OnSessionChanged(const FLiveCoreState& State);
+
+private:
+    ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered;
 };
 }

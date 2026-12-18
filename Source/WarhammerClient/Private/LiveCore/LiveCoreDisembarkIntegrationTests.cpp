@@ -7,13 +7,17 @@
 
 namespace
 {
+enum class EDisembarkTestCase { Tactical, Rapid, CombatRecovery };
+
 // The disposable game starts at A's placement offer. Tactical keeps the passenger
 // active. Rapid follows the carrier's Normal Move and completes the activation.
+// Combat uses a fresh Tactical game where Core can still place the passenger tactically.
 class FDisembarkSessionCheck final : public IAutomationLatentCommand
 {
 public:
-    FDisembarkSessionCheck(FAutomationTestBase* InTest, FString InId, bool bInRapid)
-        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()), bRapid(bInRapid) {}
+    FDisembarkSessionCheck(FAutomationTestBase* InTest, FString InId, EDisembarkTestCase TestCase)
+        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()),
+          bRapid(TestCase == EDisembarkTestCase::Rapid), bCombat(TestCase == EDisembarkTestCase::CombatRecovery) {}
 
     virtual bool Update() override
     {
@@ -29,10 +33,12 @@ public:
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
         const TCHAR* Viewer = Step == EStep::OtherViewer ? TEXT("player-b") : TEXT("player-a");
-        if (!State.bHasSession || State.bHandoffPending || State.bUnknown || State.bCanReconcile ||
+        if (!State.bHasSession || State.bHandoffPending ||
             !State.SessionId.Equals(Id, ESearchCase::CaseSensitive) || State.SessionRevision != State.ProjectionRevision ||
-            State.LastHttpStatus != 200 || !State.ViewerPlayerId.Equals(Viewer, ESearchCase::CaseSensitive) ||
-            State.Phase != TEXT("battle / movement") || State.RequestId.IsEmpty())
+            !State.ViewerPlayerId.Equals(Viewer, ESearchCase::CaseSensitive) || State.Phase != TEXT("battle / movement"))
+        { return Finish(TEXT("Expected the current viewer's Movement projection.")); }
+        if (Step != EStep::CombatLocked &&
+            (State.bUnknown || State.bCanReconcile || State.LastHttpStatus != 200 || State.RequestId.IsEmpty()))
         { return Finish(TEXT("Expected the current viewer's Movement projection and no uncertain command.")); }
 
         switch (Step)
@@ -46,6 +52,15 @@ public:
             FirstOffer = State.Deployment.GetValue();
             Poses.Add(FLiveCoreDeploymentPose{FirstOffer.Members[0].ModelId, FVector2D(bRapid ? 8.5 : 10.5, 57), 0});
             if (!BoardMatches(State, false)) { return Finish(TEXT("Expected the passenger to be unplaced.")); }
+            if (bCombat)
+            {
+                FirstVersion = State.ProjectionVersion;
+                Step = EStep::CombatLocked;
+                if (!FirstOffer.AllowsCombatDisembark() ||
+                    !Session->SubmitDeployment(FirstOffer, Poses, ELiveCorePlacementChoice::Combat))
+                { return Finish(TEXT("Expected an offered Combat Disembark and an explicit Combat submission.")); }
+                return false;
+            }
             auto Invalid = Poses;
             Invalid[0].PositionInches.X = 15;
             Step = EStep::Rejected;
@@ -53,6 +68,26 @@ public:
             { return Finish(TEXT("The out-of-range placement did not dispatch.")); }
             return false;
         }
+        case EStep::CombatLocked:
+            // This 422 has no bound outcome. A second action must stay blocked
+            // until an explicit replay and a fresh projection confirm the offer.
+            if (!State.bUnknown || !State.bCanReconcile || State.LastHttpStatus != 422 ||
+                !HasCombatDiagnostic(State) || State.ProjectionVersion != FirstVersion ||
+                State.Deployment.IsSet() || !State.Options.IsEmpty() || !State.RequestId.IsEmpty() ||
+                State.DecisionPresentation != ELiveCoreDecisionPresentation::Unavailable ||
+                Session->CanBeginPlayerHandoff() || Session->SubmitDeployment(FirstOffer, Poses))
+            { return Finish(TEXT("Expected an unresolved HTTP 422 combat_disembark_tactical_available with actions locked.")); }
+            Step = EStep::CombatReconciled;
+            Session->ReconcileUnknown();
+            return false;
+        case EStep::CombatReconciled:
+            if (!HasCombatDiagnostic(State) || State.ProjectionVersion <= FirstVersion ||
+                !HasOffer(State) || !State.Deployment->Matches(FirstOffer) || !BoardMatches(State, false))
+            { return Finish(TEXT("Expected a verified reread of the original offer and unchanged board without a receipt.")); }
+            Step = EStep::Placed;
+            if (!Session->SubmitDeployment(FirstOffer, Poses, ELiveCorePlacementChoice::Offered))
+            { return Finish(TEXT("The explicit Tactical recovery at the same pose did not dispatch.")); }
+            return false;
         case EStep::Rejected:
         {
             // The latest HTTP status belongs to the projection GET. Inspect the
@@ -101,7 +136,7 @@ public:
             return false;
         }
         case EStep::Placed:
-            if (!Accepted(State, 3) || !BoardMatches(State, true))
+            if (!Accepted(State, bCombat ? 1 : 3) || !BoardMatches(State, true))
             { return Finish(TEXT("Expected A to see the placed passenger and six unchanged tokens.")); }
             if (!bRapid)
             {
@@ -132,6 +167,15 @@ public:
 
 private:
     static constexpr const TCHAR* DeepUnit = TEXT("army-alpha:deep-strike-unit");
+
+    bool HasCombatDiagnostic(const FLiveCoreState& State) const
+    {
+        return State.SessionRevision == FirstOffer.Revision && State.AcceptedActionCount == 0 &&
+            !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted &&
+            State.RecordedCommandError.IsEmpty() && State.LastOutcomeCode == TEXT("proposal_invalid") &&
+            State.Error.Contains(TEXT("HTTP 422")) &&
+            State.Error.Contains(TEXT("combat_disembark_tactical_available"), ESearchCase::CaseSensitive);
+    }
 
     bool HasOffer(const FLiveCoreState& State) const
     {
@@ -221,11 +265,13 @@ private:
         return true;
     }
 
-    enum class EStep { Open, Rejected, Action, FreshPlacement, Placed, OtherViewer };
+    enum class EStep { Open, CombatLocked, CombatReconciled, Rejected, Action, FreshPlacement, Placed, OtherViewer };
     FAutomationTestBase* Test;
     FString Id;
     double Started;
     bool bRapid;
+    bool bCombat;
+    uint64 FirstVersion = 0;
     TSharedPtr<FLiveCoreSession> Session;
     EStep Step = EStep::Open;
     TArray<FLiveCoreModel> Originals;
@@ -233,21 +279,21 @@ private:
     TArray<FLiveCoreDeploymentPose> Poses;
 };
 
-bool StartDisembarkTest(FAutomationTestBase* Test, ELiveCoreGroundAction Action)
+bool StartDisembarkTest(FAutomationTestBase* Test, EDisembarkTestCase TestCase)
 {
-    const bool bRapid = Action == ELiveCoreGroundAction::RapidDisembark;
-    const FString Id = FPlatformMisc::GetEnvironmentVariable(
-        bRapid ? TEXT("WH_P4RP_DISPOSABLE_SESSION") : TEXT("WH_P4DS_DISPOSABLE_SESSION"));
+    const bool bRapid = TestCase == EDisembarkTestCase::Rapid;
+    const TCHAR* Variable = bRapid ? TEXT("WH_P4RP_DISPOSABLE_SESSION") : TEXT("WH_P4DS_DISPOSABLE_SESSION");
+    if (TestCase == EDisembarkTestCase::CombatRecovery) { Variable = TEXT("WH_P4CD_DISPOSABLE_SESSION"); }
+    const FString Id = FPlatformMisc::GetEnvironmentVariable(Variable);
     const FString Prefix = bRapid ? TEXT("session-p4rp-") : TEXT("session-p4ds-");
     FGuid Suffix;
     if (!Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix))
     {
-        Test->AddError(bRapid ? TEXT("Prepare a fresh disposable Rapid Disembark game on loopback port 19159.") :
-            TEXT("Prepare a fresh disposable Tactical Disembark game on loopback port 19159."));
+        Test->AddError(FString::Printf(TEXT("Prepare a fresh disposable Disembark game on loopback port 19159 and set %s."), Variable));
         return false;
     }
-    ADD_LATENT_AUTOMATION_COMMAND(FDisembarkSessionCheck(Test, Id, bRapid));
+    ADD_LATENT_AUTOMATION_COMMAND(FDisembarkSessionCheck(Test, Id, TestCase));
     return true;
 }
 }
@@ -256,13 +302,20 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreTacticalDisembarkRealTest,
     "Warhammer.LiveCore.Placement.TacticalDisembarkSession", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FLiveCoreTacticalDisembarkRealTest::RunTest(const FString& Parameters)
 {
-    return StartDisembarkTest(this, ELiveCoreGroundAction::TacticalDisembark);
+    return StartDisembarkTest(this, EDisembarkTestCase::Tactical);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRapidDisembarkRealTest,
     "Warhammer.LiveCore.Placement.RapidDisembarkSession", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FLiveCoreRapidDisembarkRealTest::RunTest(const FString& Parameters)
 {
-    return StartDisembarkTest(this, ELiveCoreGroundAction::RapidDisembark);
+    return StartDisembarkTest(this, EDisembarkTestCase::Rapid);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCombatDisembarkRealTest,
+    "Warhammer.LiveCore.Placement.CombatDisembarkSession", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreCombatDisembarkRealTest::RunTest(const FString& Parameters)
+{
+    return StartDisembarkTest(this, EDisembarkTestCase::CombatRecovery);
 }
 #endif

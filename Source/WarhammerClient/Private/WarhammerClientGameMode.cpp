@@ -456,7 +456,7 @@ public:
                             }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsTacticalDisembark())
                             {
-                                return FText::FromString(FString::Printf(TEXT("Tactical Disembark from %s\nPick or type X/Y in inches on the ground, then enter facing in degrees. Core checks distance. Combat Disembark is unavailable here."),
+                                return FText::FromString(FString::Printf(TEXT("Disembark from %s\nEnter X/Y in inches and facing in degrees. Core checks Tactical availability before allowing Combat."),
                                     *Value.Deployment->TransportUnitId));
                             }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsStrategicReserves())
@@ -1047,6 +1047,16 @@ private:
         AddPoint(*Body, {Row.X, Row.Y, Row.Facing}, Fields ? &Fields->End : nullptr, false);
     }
 
+    FReply ToggleDisembark(uint64 Version)
+    {
+        if (!CurrentRow(0, Version) || State().bBusy || State().bUnknown || State().bHandoffPending ||
+            !Draft.ToggleDisembark(*State().Deployment)) { return FReply::Handled(); }
+        Draft.Rows = ReadRows();
+        Draft.Error.Reset();
+        RebuildDeployment();
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
+    }
+
     void RebuildDeployment()
     {
         ++EditorVersion;
@@ -1058,7 +1068,9 @@ private:
             State().bHandoffPending || Draft.Stage == FDeploymentDraft::EStage::Submitted) { return; }
         const auto& Offer = State().Deployment.GetValue();
         const bool bReviewing = Draft.Stage == FDeploymentDraft::EStage::Review;
-        const TCHAR* Title = Offer.IsRapidDisembark() ? TEXT("Rapid Disembark")
+        const bool bCombat = Draft.PlacementChoice() == ELiveCorePlacementChoice::Combat;
+        const TCHAR* Title = bCombat ? TEXT("Combat Disembark")
+            : Offer.IsRapidDisembark() ? TEXT("Rapid Disembark")
             : Offer.IsTacticalDisembark() ? TEXT("Tactical Disembark")
             : Offer.IsStrategicReserves() ? TEXT("Strategic Reserves")
             : Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
@@ -1084,6 +1096,13 @@ private:
                     .Text(FText::FromString(bReviewing ? ReviewTitle
                         : FString::Printf(TEXT("%s  /  %d %s"), *Heading, Offer.Members.Num(), Offer.Members.Num() == 1 ? TEXT("model") : TEXT("models"))))]
             ]];
+        if (Offer.AllowsCombatDisembark() && !bReviewing)
+        {
+            Content->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
+            [SNew(SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(8, 6)).HAlign(HAlign_Center)
+                .OnClicked(this, &SLiveCorePanel::ToggleDisembark, EditorVersion)
+                [LiveHud::Label(bCombat ? TEXT("Switch to Tactical") : TEXT("Switch to Combat"), 10, LiveHud::Ice, true)]];
+        }
         for (int32 Index = 0; Index < Offer.Members.Num(); ++Index)
         {
             FDeploymentRow Row;
@@ -1120,7 +1139,7 @@ private:
                 : Offer.IsRedeployment() ? FString(TEXT("Confirm unit redeployment"))
                 : Offer.Members.Num() == 1 ? FString(TEXT("Confirm deployment"))
                     : FString::Printf(TEXT("Confirm all %d placements"), Offer.Members.Num())))
-                .OnClicked(this, &SLiveCorePanel::ConfirmDeployment)];
+                .OnClicked(this, &SLiveCorePanel::ConfirmDeployment, EditorVersion)];
         }
     }
 
@@ -1155,16 +1174,18 @@ private:
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
 
-    FReply ConfirmDeployment()
+    FReply ConfirmDeployment(uint64 Version)
     {
-        if (!Scene || !Scene->Session || !Scene->HasFullPreview(Draft.Poses.Num()) ||
+        if (!Scene || Version != EditorVersion || EditorProjection != State().ProjectionVersion ||
+            !Scene->Session || !Scene->HasFullPreview(Draft.Poses.Num()) ||
             Draft.Stage != FDeploymentDraft::EStage::Review || !Draft.Offer.IsSet()) { return FReply::Handled(); }
         // Dispatch can synchronously invalidate the widgets and session offer.
         const auto Offer = *Draft.Offer;
         const auto Poses = Draft.Poses;
+        const auto Choice = Draft.PlacementChoice();
         Draft.Stage = FDeploymentDraft::EStage::Submitted;
         Scene->ClearPreview();
-        if (!Scene->Session->SubmitDeployment(Offer, Poses))
+        if (!Scene->Session->SubmitDeployment(Offer, Poses, Choice))
         {
             Draft = FDeploymentDraft();
             Draft.Error = TEXT("Placement was not sent. Review the current offer again.");
