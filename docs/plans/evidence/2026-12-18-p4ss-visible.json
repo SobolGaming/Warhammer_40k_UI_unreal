@@ -1,0 +1,79 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "60eeff76cc378dd03434298e5049e333d11afce0",
+  "criteria": "a28d304a682ddadf1fcb8cb2bc5b7f2555e6b842",
+  "runtimeSource": "824b2119b7d420f71b024101ec32a85d4dc05f25",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 980311729,
+    "executableSha256": "43695a45dc3f2ecbc32f27066a689e586f510dc89b67fbf47178eb89bdd5daf9",
+    "inventory": {
+      "privatePath": ".local/development/p4ss-outside-copy.json",
+      "sha256": "e8427290f3e720510b6c6591bb72473f0a09cb552bff52ef0d54223732871dcd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4ss-package-result.json",
+      "sha256": "86cb51d034745bc14f413e32d7e8edfa9e40f86a37ffb8bde60709a2d43caf15"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f4ba17535612c467fab07479b7d5c73479d601c4",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4ss-visible-20261218T203650Z-c37d0c04520d47b5aecf55d53250702f/result.json",
+    "sha256": "5334846f9c3bd6320f1e879f67c3b495225979d90b79c345888e7d99f59886af"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T20:36:50.1316043Z",
+    "finishedUtc": "2026-12-18T20:39:06.0937752Z",
+    "gameLifetimeSeconds": 133.385866,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 44,
+    "index": {
+      "privatePath": ".local/development/p4ss-visible-captures/index.json",
+      "sha256": "097b5d6999d7b7231050f0efc8c621cda03a6e10bd7ce743b7f48a83da43e0bf"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4ss-screen-verify.json",
+    "sha256": "8f8c858ee9d754aa4b3450ade438b01bd0b49a123d91a2e9a9f186e361a9f616"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4ss-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T20:39:07.4757751Z"
+  },
+  "P4SS-V1": "A opened on ten placed and eight unplaced, chose Scout Reserve Setup and saw one acceptance and five rows without waypoints. Reviewing with only the first X filled flagged the missing Y locally. Cancel cleared X without changing the board or acceptance count.",
+  "P4SS-V2": "Review showed five pink markers next to the deployed squad. Edit removed the markers and retained the coordinates. Reviewing again and confirming once returned HTTP 200, two acceptances and fifteen placed with three unplaced. Handoff hid the board. B saw Scout Move and Complete Pre-battle Actions. No further command was sent.",
+  "limits": "One Windows x64 development roster with five reserve Scouts. Special sources, attached units, later decisions and Linux remain unverified.",
+  "helperRevision": "824b2119b7d420f71b024101ec32a85d4dc05f25"
+}

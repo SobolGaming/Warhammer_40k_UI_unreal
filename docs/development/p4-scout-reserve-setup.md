@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4ss-client-executable.txt' -Raw 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p4ss-native.json) and [P4SS-V1 and V2](../plans/evidence/2026-12-18-p4ss-visible.json) passed. Reproduction is optional.
+
 ## P4SS-V1 — Select and edit
 
 1. Open the game as A. Verify ten placed and eight unplaced. Submit the **Scout reserve setup** choice for the reserve unit. Leave the separate Scout move and completion choices alone.
