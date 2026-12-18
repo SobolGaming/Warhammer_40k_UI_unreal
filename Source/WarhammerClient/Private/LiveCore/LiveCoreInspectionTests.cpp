@@ -43,7 +43,7 @@ bool FLiveCoreInspectionFocusTest::RunTest(const FString& Parameters)
     }
     FLiveCoreOption Squad;
     Squad.Id = TEXT("squad");
-    Squad.MovementUnit.Emplace().ModelIds = { TEXT("second"), TEXT("first") };
+    Squad.OfferedUnit.Emplace().ModelIds = { TEXT("second"), TEXT("first") };
     State.Options.AddDefaulted();
     State.Options.Add(Squad);
     TestEqual(TEXT("Inspect either member"), FocusForModel(State, 1), 1);
@@ -53,12 +53,12 @@ bool FLiveCoreInspectionFocusTest::RunTest(const FString& Parameters)
         FocusForModel(State, 0) == INDEX_NONE && FocusForModel(State, INDEX_NONE) == INDEX_NONE &&
         FocusMembers(State, 0).IsEmpty() && FocusMembers(State, 2).IsEmpty());
     auto Blocked = [&]() { return FocusForModel(State, 1) == INDEX_NONE && FocusMembers(State, 1).IsEmpty(); };
-    State.Options[1].MovementUnit->Location = ELiveCoreUnitLocation::Reserve;
+    State.Options[1].OfferedUnit->Location = ELiveCoreUnitLocation::Reserve;
     TestTrue(TEXT("No invented reserve pose"), Blocked());
-    State.Options[1].MovementUnit->Location = ELiveCoreUnitLocation::Embarked;
+    State.Options[1].OfferedUnit->Location = ELiveCoreUnitLocation::Embarked;
     TestTrue(TEXT("No passenger pose"), Blocked());
     State.Options[1] = Squad;
-    State.Options[1].MovementUnit->ModelIds[0] = TEXT("SECOND");
+    State.Options[1].OfferedUnit->ModelIds[0] = TEXT("SECOND");
     TestTrue(TEXT("No partial or folded match"), Blocked());
     State.Options[1] = Squad;
     State.Options.Add(Squad);
@@ -76,6 +76,38 @@ bool FLiveCoreInspectionFocusTest::RunTest(const FString& Parameters)
     ++State.SessionRevision;
     TestTrue(TEXT("Stale projection"), Blocked());
     TestEqual(TEXT("No accepted actions"), State.AcceptedActionCount, 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShooterFocusTest,
+    "Warhammer.LiveCore.Unit.Inspection.ShooterFocus", InspectionFlags)
+bool FLiveCoreShooterFocusTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
+    State.RequestType = TEXT("select_shooting_unit");
+    State.RequestId = TEXT("shooter");
+    State.Models[0].OwnerPlayerId = State.ViewerPlayerId;
+    FLiveCoreOption& Shooter = State.Options.AddDefaulted_GetRef();
+    Shooter.Id = TEXT("squad");
+    Shooter.OfferedUnit.Emplace().ModelIds.Add(State.Models[0].Id);
+    State.Options.AddDefaulted_GetRef().Id = TEXT("complete_shooting_phase");
+    TestTrue(TEXT("Local focus works both ways for the current shooter"),
+        FocusMembers(State, 0) == TArray<int32>{0} && FocusForModel(State, 0) == 0);
+    TestTrue(TEXT("Completion has no members"), FocusMembers(State, 1).IsEmpty());
+    auto Blocked = [&]() { return FocusForModel(State, 0) == INDEX_NONE && FocusMembers(State, 0).IsEmpty(); };
+    State.RequestType = TEXT("select_shooting_type");
+    TestTrue(TEXT("Shooting type cannot reuse shooter focus"), Blocked());
+    State.RequestType = TEXT("SELECT_SHOOTING_UNIT");
+    TestTrue(TEXT("Request type is exact"), Blocked());
+    State.RequestType = TEXT("select_shooting_unit");
+    State.bHandoffPending = true;
+    TestTrue(TEXT("Focus does not cross handoff"), Blocked());
+    State.bHandoffPending = false;
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::OtherActor;
+    TestTrue(TEXT("No opponent focus"), Blocked());
+    TestEqual(TEXT("No local submission"), State.AcceptedActionCount, 0);
     return true;
 }
 

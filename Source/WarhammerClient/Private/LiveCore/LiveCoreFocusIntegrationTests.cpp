@@ -110,7 +110,7 @@ private:
     {
         const int32 Index = Choice(State, Expected);
         if (Index == INDEX_NONE) { return false; }
-        const auto& Unit = State.Options[Index].MovementUnit;
+        const auto& Unit = State.Options[Index].OfferedUnit;
         if (!Unit.IsSet() || Unit->Location != ELiveCoreUnitLocation::Reserve || Unit->ModelIds.Num() != Count ||
             !Warhammer::LiveCore::FocusMembers(State, Index).IsEmpty()) { return false; }
         for (const FString& Member : Unit->ModelIds)
@@ -130,7 +130,7 @@ private:
             State.Options.Num() != 3 || SquadIndex == INDEX_NONE ||
             !Reserve(State, TEXT("army-alpha:deep-strike-unit"), 3) ||
             !Reserve(State, TEXT("army-alpha:strategic-reserve-unit"), 1)) { return false; }
-        const auto& Squad = State.Options[SquadIndex].MovementUnit;
+        const auto& Squad = State.Options[SquadIndex].OfferedUnit;
         const auto Members = Warhammer::LiveCore::FocusMembers(State, SquadIndex);
         if (!Squad.IsSet() || Squad->Location != ELiveCoreUnitLocation::Battlefield ||
             Squad->ModelIds.Num() != 5 || Members.Num() != 5) { return false; }
@@ -161,7 +161,7 @@ private:
         if (!Warhammer::LiveCore::FocusMembers(State, SquadIndex).IsEmpty()) { return false; }
         for (const auto& Option : State.Options)
         {
-            if (Option.MovementUnit.IsSet()) { return false; }
+            if (Option.OfferedUnit.IsSet()) { return false; }
         }
         for (int32 Index = 0; Index < Originals.Num(); ++Index)
         {

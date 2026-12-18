@@ -200,6 +200,12 @@ For [Movement unit selection](docs/development/p3-movement-focus.md), Core’s f
 
 [Inspection](Source/WarhammerClient/Private/LiveCore/LiveCoreInspection.cpp) maps placed model indices to the current option and back using case-sensitive membership. Inspecting one token preserves its individual readout and highlights all verified members. Showing a unit from the list keeps the current member when possible, otherwise it inspects the first issued member. An unlisted model still supports ordinary inspection. Local highlighting has no session mutation or HTTP dependency. Rebuilding the controls invalidates old button callbacks even at the same revision. A separate immediate-submit button copies the current option ID before dispatch.
 
+### Shooting unit focus
+
+[Selecting a shooter](docs/development/p5-shooting-selection.md) reuses the two-way local highlight. An ordinary Shooting option provides a unit ID alone. Require the exact own finite entity request in the Shooting phase and the exact unit payload. Use only same-viewer placed rows from this snapshot whose rules unit and physical unit match. Unsupported groups and phase completion stay plain finite choices. Selection and shooting type use separate immediate submissions. Clear focus on a new projection or handoff. Never derive targets or shot outcomes on the client.
+
+The disposable [Shooting verifier](tests/migration/prepare_p5_shooting.py) uses the P4-IN1 public roster variant. It checks unchanged model rows and a continuous sequence of events from each player's own cursor through Core’s completion without attacks. These verification reads do not add an event feed to the client.
+
 ### Read-only model inspection
 
 [LiveCoreInspection](Source/WarhammerClient/Private/LiveCore/LiveCoreInspection.cpp) reads the authenticated projection. Only explicitly placed models with a valid pose and centered circular support become tokens. Other supplied placement states contribute to a single unplaced count. Their previous poses, if any, never become targets. The client makes no inference about absent models or hidden formations.

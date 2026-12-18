@@ -416,6 +416,10 @@ public:
                         V.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden)
                     { return FText::FromString(TEXT("Waiting for a decision")); }
                     if (V.RequestType == TEXT("select_movement_unit")) { return FText::FromString(TEXT("Choose a unit")); }
+                    if (V.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive))
+                    { return FText::FromString(TEXT("Choose a shooter")); }
+                    if (V.RequestType.Equals(TEXT("select_shooting_type"), ESearchCase::CaseSensitive))
+                    { return FText::FromString(TEXT("Choose a shooting type")); }
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
                     if (V.Deployment.IsSet()) { return FText::FromString(V.Deployment->IsPathMove() ? TEXT("Plan a path") : TEXT("Place models")); }
                     return FText::FromString(V.Options.IsEmpty() ? TEXT("Decision status") : TEXT("Choose an option"));
@@ -473,7 +477,15 @@ public:
                             { return FText::FromString(TEXT("Redeploy on the ground (Z 0). Blue tokens show current positions. Type new X/Y in inches or use Pick X/Y, then set facing in degrees.")); }
                             return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
                         case ELiveCoreDecisionPresentation::FiniteOptions:
-                            if (Value.Options.ContainsByPredicate([](const FLiveCoreOption& Item) { return Item.MovementUnit.IsSet(); }))
+                            if (Value.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive))
+                            {
+                                return FText::FromString(TEXT("Use Show on board when available. Submit now selects the shooter or ends the phase."));
+                            }
+                            if (Value.RequestType.Equals(TEXT("select_shooting_type"), ESearchCase::CaseSensitive))
+                            {
+                                return FText::FromString(TEXT("Submit now sends the shooting type. Core may finish without attacks if there are no targets."));
+                            }
+                            if (Value.Options.ContainsByPredicate([](const FLiveCoreOption& Item) { return Item.OfferedUnit.IsSet(); }))
                             {
                                 return FText::FromString(TEXT("Show on board previews the squad. Submit now commits your choice."));
                             }
@@ -735,10 +747,10 @@ public:
         RefreshOptions();
     }
 
-    void AddMovementChoice(const FLiveCoreOption& Option, int32 Index)
+    void AddUnitChoice(const FLiveCoreOption& Option, int32 Index)
     {
         using namespace LiveHud;
-        const auto& Unit = Option.MovementUnit.GetValue();
+        const auto& Unit = Option.OfferedUnit.GetValue();
         const bool bPlaced = Unit.Location == ELiveCoreUnitLocation::Battlefield;
         const TCHAR* Where = bPlaced ? TEXT("Battlefield")
             : Unit.Location == ELiveCoreUnitLocation::Embarked ? TEXT("Embarked") : TEXT("In reserve");
@@ -805,9 +817,9 @@ public:
         {
             const auto& Option = State().Options[Index];
             const bool bAvailable = Option.bAvailable;
-            if (Option.MovementUnit.IsSet())
+            if (Option.OfferedUnit.IsSet())
             {
-                AddMovementChoice(Option, Index);
+                AddUnitChoice(Option, Index);
                 continue;
             }
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)

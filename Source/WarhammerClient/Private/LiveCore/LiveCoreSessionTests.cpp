@@ -435,35 +435,20 @@ bool FLiveCoreDecisionPresentationTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreMovementUnitProjectionTest, "Warhammer.LiveCore.Unit.Movement.UnitProjection", LiveSessionTestFlags)
-bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
+namespace
 {
-    FString Text, Error;
-    TSharedPtr<FJsonObject> Root, Pending;
+bool LoadUnitSelectionControl(FAutomationTestBase& Test, const FString& Decision, const TCHAR* Phase,
+    TSharedPtr<FJsonObject>& Root, TSharedPtr<FJsonObject>& Pending)
+{
+    FString Text;
     E01::FReadError ParseError;
-    const FString Decision = TEXT(R"({
-        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a","request_id":"request-A",
-        "decision_type":"select_movement_unit","is_parameterized":false,
-        "payload":{"game_id":"game-1","battle_round":1,"phase":"movement","active_player_id":"player-a",
-            "source_rule_id":"gw-11e-core-rules:movement-phase:move-units-step"},
-        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"entity_selection",
-            "submission_kind":"finite","proposal_kind":null,
-            "constraints":{"entity_kinds":["unit"],"candidate_option_ids":["Alpha","Bravo","Charlie"]}},
-        "options":[
-            {"option_id":"Alpha","label":"Same label","payload":{"unit_instance_id":"Alpha","unit_location":"battlefield",
-                "component_unit_instance_ids":["Alpha"],"model_instance_ids":["m2","m1"]}},
-            {"option_id":"Bravo","label":"Same label","payload":{"unit_instance_id":"Bravo","unit_location":"strategic_reserves",
-                "component_unit_instance_ids":["Bravo"],"model_instance_ids":["m3"]}},
-            {"option_id":"Charlie","label":"Riders","payload":{"unit_instance_id":"Charlie","unit_location":"embarked",
-                "component_unit_instance_ids":["Charlie"],"model_instance_ids":["m4"],"transport_unit_instance_id":"carrier"}}
-        ]})");
-    if (!Load(*this, TEXT("wire/view_initial/playerA.json"), Text) || !E01::ParseObject(Text, Root, ParseError) ||
-        !E01::ParseObject(Decision, Pending, ParseError)) { AddError(TEXT("Invalid synthetic Movement control")); return false; }
+    if (!Load(Test, TEXT("wire/view_initial/playerA.json"), Text) || !E01::ParseObject(Text, Root, ParseError) ||
+        !E01::ParseObject(Decision, Pending, ParseError)) { Test.AddError(TEXT("Invalid synthetic unit selection control")); return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     View->SetObjectField(TEXT("pending_decision"), Pending);
     View->SetStringField(TEXT("game_id"), TEXT("game-1"));
     View->SetStringField(TEXT("stage"), TEXT("battle"));
-    View->SetStringField(TEXT("current_battle_phase"), TEXT("movement"));
+    View->SetStringField(TEXT("current_battle_phase"), Phase);
     View->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
     View->SetNumberField(TEXT("battle_round"), 1);
     View->SetField(TEXT("current_setup_step"), MakeShared<FJsonValueNull>());
@@ -490,30 +475,60 @@ bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
             TSharedPtr<FJsonObject> Geometry, Pose;
             if (!E01::ParseObject(TEXT(R"({"support_shape":{"kind":"circle","radius_inches":1,"center":{"x_inches":0,"y_inches":0}}})"), Geometry, ParseError) ||
                 !E01::ParseObject(TEXT(R"({"position":{"x_inches":2,"y_inches":4,"z_inches":0},"facing_degrees":0})"), Pose, ParseError))
-            { AddError(TEXT("Invalid synthetic Movement geometry")); }
+            { Test.AddError(TEXT("Invalid synthetic unit selection geometry")); }
             Model->SetObjectField(TEXT("geometry"), Geometry);
             Model->SetObjectField(TEXT("pose"), Pose);
         }
         Models->SetObjectField(Id, Model);
         return Model;
     };
-    const auto Member = AddMember(TEXT("m1"), TEXT("Alpha"), TEXT("placed"));
+    AddMember(TEXT("m1"), TEXT("Alpha"), TEXT("placed"));
     AddMember(TEXT("m2"), TEXT("Alpha"), TEXT("placed"));
     AddMember(TEXT("m3"), TEXT("Bravo"), TEXT("reserves"))->GetObjectField(TEXT("state_context"))->SetStringField(TEXT("reserve_kind"), TEXT("deep_strike"));
     const auto Cargo = AddMember(TEXT("m4"), TEXT("Charlie"), TEXT("embarked"))->GetObjectField(TEXT("state_context"));
     Cargo->SetStringField(TEXT("transport_unit_instance_id"), TEXT("carrier"));
     AddMember(TEXT("m5"), TEXT("carrier"), TEXT("placed"));
     AddMember(TEXT("m6"), TEXT("Alpha"), TEXT("destroyed"));
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreMovementUnitProjectionTest, "Warhammer.LiveCore.Unit.Movement.UnitProjection", LiveSessionTestFlags)
+bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
+{
+    FString Error;
+    TSharedPtr<FJsonObject> Root, Pending;
+    const FString Decision = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a","request_id":"request-A",
+        "decision_type":"select_movement_unit","is_parameterized":false,
+        "payload":{"game_id":"game-1","battle_round":1,"phase":"movement","active_player_id":"player-a",
+            "source_rule_id":"gw-11e-core-rules:movement-phase:move-units-step"},
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"entity_selection",
+            "submission_kind":"finite","proposal_kind":null,
+            "constraints":{"entity_kinds":["unit"],"candidate_option_ids":["Alpha","Bravo","Charlie"]}},
+        "options":[
+            {"option_id":"Alpha","label":"Same label","payload":{"unit_instance_id":"Alpha","unit_location":"battlefield",
+                "component_unit_instance_ids":["Alpha"],"model_instance_ids":["m2","m1"]}},
+            {"option_id":"Bravo","label":"Same label","payload":{"unit_instance_id":"Bravo","unit_location":"strategic_reserves",
+                "component_unit_instance_ids":["Bravo"],"model_instance_ids":["m3"]}},
+            {"option_id":"Charlie","label":"Riders","payload":{"unit_instance_id":"Charlie","unit_location":"embarked",
+                "component_unit_instance_ids":["Charlie"],"model_instance_ids":["m4"],"transport_unit_instance_id":"carrier"}}
+        ]})");
+    if (!LoadUnitSelectionControl(*this, Decision, TEXT("movement"), Root, Pending)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Member = Models->GetObjectField(TEXT("m1"));
+    const auto Cargo = Models->GetObjectField(TEXT("m4"))->GetObjectField(TEXT("state_context"));
     FLiveCoreState State;
     const FString Session = Root->GetStringField(TEXT("session_id"));
     auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a"), TEXT("game-1")); };
     using Location = ELiveCoreUnitLocation;
     if (!TestTrue(TEXT("Bind exact options despite shared labels, keeping issued order and unplaced members off-board"),
         Read() && State.Options.Num() == 3 && State.Models.Num() == 3 &&
-        State.Options[0].MovementUnit && State.Options[0].MovementUnit->Location == Location::Battlefield &&
-        State.Options[0].MovementUnit->ModelIds == TArray<FString>{TEXT("m2"), TEXT("m1")} &&
-        State.Options[1].MovementUnit && State.Options[1].MovementUnit->Location == Location::Reserve &&
-        State.Options[2].MovementUnit && State.Options[2].MovementUnit->Location == Location::Embarked)) { return false; }
+        State.Options[0].OfferedUnit && State.Options[0].OfferedUnit->Location == Location::Battlefield &&
+        State.Options[0].OfferedUnit->ModelIds == TArray<FString>{TEXT("m2"), TEXT("m1")} &&
+        State.Options[1].OfferedUnit && State.Options[1].OfferedUnit->Location == Location::Reserve &&
+        State.Options[2].OfferedUnit && State.Options[2].OfferedUnit->Location == Location::Embarked)) { return false; }
 
     const auto& Options = Pending->GetArrayField(TEXT("options"));
     const auto Payload = Options[0]->AsObject()->GetObjectField(TEXT("payload"));
@@ -523,7 +538,7 @@ bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
         const auto Saved = Source->TryGetField(Key);
         Source->SetField(Key, Value);
         TestTrue(Label, Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
-            State.Options.Num() == 3 && State.Options[0].Id == TEXT("Alpha") && !State.Options[Index].MovementUnit);
+            State.Options.Num() == 3 && State.Options[0].Id == TEXT("Alpha") && !State.Options[Index].OfferedUnit);
         if (Saved) { Source->SetField(Key, Saved); } else { Source->RemoveField(Key); }
     };
     auto StringValue = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
@@ -547,6 +562,77 @@ bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("No other actor options"), Read() && State.Options.IsEmpty());
     Pending->SetStringField(TEXT("decision_type"), TEXT("hidden_decision"));
     TestTrue(TEXT("No hidden option or request survives"), Read() && State.Options.IsEmpty() && State.RequestId.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingUnitProjectionTest, "Warhammer.LiveCore.Unit.Shooting.UnitProjection", LiveSessionTestFlags)
+bool FLiveCoreShootingUnitProjectionTest::RunTest(const FString& Parameters)
+{
+    const FString Decision = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a","request_id":"request-A",
+        "decision_type":"select_shooting_unit","is_parameterized":false,
+        "payload":{"game_id":"game-1","battle_round":1,"phase":"shooting","active_player_id":"player-a"},
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"entity_selection",
+            "submission_kind":"finite","proposal_kind":null,
+            "constraints":{"entity_kinds":["unit"],"candidate_option_ids":["Alpha","Bravo","complete_shooting_phase"]}},
+        "options":[
+            {"option_id":"Alpha","label":"Same label","payload":{"unit_instance_id":"Alpha"}},
+            {"option_id":"Bravo","label":"Same label","payload":{"unit_instance_id":"Bravo"}},
+            {"option_id":"complete_shooting_phase","label":"Alpha","payload":{"submission_kind":"complete_shooting_phase",
+                "game_id":"game-1","battle_round":1,"phase":"shooting","active_player_id":"player-a",
+                "phase_body_status":"shooting_phase_complete","skipped_unit_ids":["Alpha","Bravo"]}}
+        ]})");
+    TSharedPtr<FJsonObject> Root, Pending;
+    if (!LoadUnitSelectionControl(*this, Decision, TEXT("shooting"), Root, Pending)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Member = Models->GetObjectField(TEXT("m1"));
+    const auto& Options = Pending->GetArrayField(TEXT("options"));
+    const auto Payload = Options[0]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Request = Pending->GetObjectField(TEXT("payload"));
+    const auto Constraints = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a"), TEXT("game-1")); };
+    auto Finite = [&]()
+    {
+        return Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            State.Options.Num() == 3 && State.Options[0].Id == TEXT("Alpha") && State.Options[1].Id == TEXT("Bravo") &&
+            State.Options[2].Id == TEXT("complete_shooting_phase") && !State.Options[1].OfferedUnit && !State.Options[2].OfferedUnit;
+    };
+    if (!TestTrue(TEXT("Only live placed members of the offered shooter bind, never reserves or completion"),
+        Finite() && State.Options[0].OfferedUnit && State.Options[0].OfferedUnit->Location == ELiveCoreUnitLocation::Battlefield &&
+        State.Options[0].OfferedUnit->ModelIds == TArray<FString>{TEXT("m1"), TEXT("m2")})) { return false; }
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Source, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Source->TryGetField(Key);
+        Source->SetField(Key, Value);
+        TestTrue(Label, Finite() && !State.Options[0].OfferedUnit);
+        if (Saved) { Source->SetField(Key, Saved); } else { Source->RemoveField(Key); }
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    Block(TEXT("Other phase"), View, TEXT("current_battle_phase"), Str(TEXT("movement")));
+    Block(TEXT("Other turn"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Different game"), Request, TEXT("game_id"), Str(TEXT("game-2")));
+    Block(TEXT("Different round"), Request, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Unsupported context"), Request, TEXT("extra"), Str(TEXT("other")));
+    Block(TEXT("Shooting type has no unit focus"), Pending, TEXT("decision_type"), Str(TEXT("select_shooting_type")));
+    Block(TEXT("Candidate order"), Constraints, TEXT("candidate_option_ids"), MakeShared<FJsonValueArray>(
+        TArray<TSharedPtr<FJsonValue>>{Str(TEXT("Bravo")), Str(TEXT("Alpha")), Str(TEXT("complete_shooting_phase"))}));
+    Block(TEXT("Wrong option case"), Payload, TEXT("unit_instance_id"), Str(TEXT("alpha")));
+    Block(TEXT("Malformed payload"), Options[0]->AsObject(), TEXT("payload"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Unexpected member claim"), Payload, TEXT("model_instance_ids"), Str(TEXT("m1")));
+    Block(TEXT("Later duplicate claim"), Options[1]->AsObject()->GetObjectField(TEXT("payload")), TEXT("unit_instance_id"), Str(TEXT("Alpha")));
+    Block(TEXT("Wrong owner"), Member, TEXT("owner_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Other physical unit"), Member, TEXT("unit_instance_id"), Str(TEXT("other")));
+    Block(TEXT("Other rules unit"), Member, TEXT("rules_unit_instance_id"), Str(TEXT("alpha")));
+    Block(TEXT("Attached component"), Models->GetObjectField(TEXT("m5")), TEXT("rules_unit_instance_id"), Str(TEXT("Alpha")));
+    Block(TEXT("Split member"), Member, TEXT("split_origin"), Str(TEXT("split")));
+    Block(TEXT("Partly unplaced"), Member, TEXT("state"), Str(TEXT("undeployed")));
+    Block(TEXT("Transport mismatch"), Member->GetObjectField(TEXT("state_context")), TEXT("transport_unit_instance_id"), Str(TEXT("carrier")));
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    TestTrue(TEXT("Other actor has no selectable shooter"), Read() && State.Options.IsEmpty());
     return true;
 }
 
