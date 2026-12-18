@@ -65,9 +65,44 @@ function Write-Receipt([string]$Path, $Value) {
     [IO.File]::WriteAllText($temporary, ($Value | ConvertTo-Json -Depth 12) + "`n", $utf8)
     [IO.File]::Move($temporary, $Path, $true)
 }
-function Get-OwnedIdentity([Diagnostics.Process]$Process) {
-    $null = $Process.SafeHandle # Retain the actual process handle before observing identity.
-    [ordered]@{ pid = $Process.Id; startTimeUtcTicks = $Process.StartTime.ToUniversalTime().Ticks; executable = $Process.MainModule.FileName }
+function Read-OwnedExecutable($Process, [string[]]$Allowed, $Clock, [long]$DeadlineMs) {
+    # Windows can expose a live process handle before its loader publishes the
+    # main module. Refresh only this object. Never reacquire it by PID or name.
+    $lastFailure = $null
+    for ($attempt = 1; $attempt -le 20; $attempt++) {
+        if ($Process.HasExited) { throw 'Owned Core process exited during identity verification.' }
+        if ($Clock.ElapsedMilliseconds -ge $DeadlineMs) { break }
+        $path = $null
+        try {
+            # Explicit getter keeps Win32 errors distinct from a missing module.
+            $module = $Process.get_MainModule()
+            if ($null -ne $module) { $path = $module.FileName }
+        } catch {
+            $cause = $_.Exception.GetBaseException()
+            if ($cause -isnot [ComponentModel.Win32Exception] -or $cause.NativeErrorCode -ne 299) { throw }
+            $lastFailure = $_ # ERROR_PARTIAL_COPY while the module list changes
+        }
+        if ($Process.HasExited) { throw 'Owned Core process exited during identity verification.' }
+        if (![string]::IsNullOrWhiteSpace($path)) {
+            if ($path -notin $Allowed) { throw 'Owned Core process executable differs.' }
+            if ($Clock.ElapsedMilliseconds -ge $DeadlineMs) { break }
+            return $path
+        }
+        $remaining = $DeadlineMs - $Clock.ElapsedMilliseconds
+        if ($attempt -eq 20 -or $remaining -le 0) { break }
+        if ($Process.WaitForExit([int][Math]::Min([long]25, $remaining))) {
+            throw 'Owned Core process exited during identity verification.'
+        }
+        $Process.Refresh()
+    }
+    if ($lastFailure) { throw $lastFailure }
+    throw 'Owned Core process executable was unavailable within the startup identity budget.'
+}
+function Get-OwnedIdentity([Diagnostics.Process]$Process, [string[]]$Allowed, [Diagnostics.Stopwatch]$Clock, [int]$Seconds) {
+    $null = $Process.SafeHandle
+    $ticks = $Process.StartTime.ToUniversalTime().Ticks
+    $path = Read-OwnedExecutable $Process $Allowed $Clock ($Seconds * 1000)
+    [ordered]@{ pid = $Process.Id; startTimeUtcTicks = $ticks; executable = $path }
 }
 function Stop-StartedCoreProcesses($Launcher, $VerifiedServer, [string]$ShutdownFile) {
     # These are actual retained objects from this launch, not receipt/PID lookups.
@@ -232,11 +267,11 @@ runpy.run_path(launcher, run_name='__main__')
     $arguments = @('-I', '-B', '-u', $bootstrapPath, $runtime, (Join-Path $CoreRoot 'scripts/run_phase18m_reference_server.py'), $expectedBuild, [string]$runtimeProfile.resourceCount, $CoreVersion, [string]$Port, $shutdown, $nonce)
     $quoted = @($arguments | ForEach-Object { if ($_.Contains('"') -or $_.EndsWith('\')) { throw 'Unsupported quote/trailing separator in launch argument.' }; '"' + $_ + '"' }) -join ' '
     $launcher = Start-Process -FilePath $python -ArgumentList $quoted -WorkingDirectory $runRoot -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     $null = $launcher.SafeHandle
-    $receipt = [ordered]@{ recordKind = 'WARHAMMER_CORE_DEVELOPMENT_HOST'; mode = 'Managed'; owned = $true; status = 'STARTING'; endpoint = $Endpoint.AbsoluteUri; coreCommit = $expectedCommit; contractVersion = $CoreVersion; runtimeBuildId = $expectedBuild; runtimeResourceCount = $runtimeProfile.resourceCount; runRoot = $runRoot; nonce = $nonce; launcher = (Get-OwnedIdentity $launcher); server = $null; expectedServerExecutable = $basePython; shutdownFile = $shutdown; stdout = $stdout; stderr = $stderr; createdUtc = [DateTime]::UtcNow.ToString('o'); portExclusivity = 'Prelaunch availability probe only; Core #589 remains.' }
+    $receipt = [ordered]@{ recordKind = 'WARHAMMER_CORE_DEVELOPMENT_HOST'; mode = 'Managed'; owned = $true; status = 'STARTING'; endpoint = $Endpoint.AbsoluteUri; coreCommit = $expectedCommit; contractVersion = $CoreVersion; runtimeBuildId = $expectedBuild; runtimeResourceCount = $runtimeProfile.resourceCount; runRoot = $runRoot; nonce = $nonce; launcher = (Get-OwnedIdentity $launcher @($python) $clock $ReadinessSeconds); server = $null; expectedServerExecutable = $basePython; shutdownFile = $shutdown; stdout = $stdout; stderr = $stderr; createdUtc = [DateTime]::UtcNow.ToString('o'); portExclusivity = 'Prelaunch availability probe only; Core #589 remains.' }
     Write-Receipt $receiptPath $receipt
     Write-Receipt $current ([ordered]@{ receiptPath = $receiptPath })
-    $clock = [Diagnostics.Stopwatch]::StartNew()
     $healthFailure = 'Core readiness marker not observed.'
     while ($clock.Elapsed.TotalSeconds -lt $ReadinessSeconds) {
         if ($launcher.HasExited) { throw 'Core launcher exited before readiness. Inspect the owned logs.' }
@@ -250,8 +285,7 @@ runpy.run_path(launcher, run_name='__main__')
                 if ($identity.nonce -cne $nonce -or ($identity.pid -ne $launcher.Id -and $identity.parentPid -ne $launcher.Id) -or $identity.baseExecutable -ine $basePython) { throw 'Owned Core process identity marker differs.' }
                 $observedServer = [Diagnostics.Process]::GetProcessById([int]$identity.pid)
                 try {
-                    $serverIdentity = Get-OwnedIdentity $observedServer
-                    if ($serverIdentity.executable -ine $basePython -and $serverIdentity.executable -ine $python) { throw 'Owned Core process executable differs.' }
+                    $serverIdentity = Get-OwnedIdentity $observedServer @($basePython, $python) $clock $ReadinessSeconds
                     $receipt.server = $serverIdentity
                     $server = $observedServer; $observedServer = $null
                 } finally { if ($observedServer) { $observedServer.Dispose() } }

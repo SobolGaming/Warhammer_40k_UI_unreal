@@ -93,7 +93,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p3c-client-executable.txt' -Raw).
 
 The [P3c guide](p3c-manual-testing.md) creates this dedicated path file after a successful build and whole-folder copy. If the path is absent, complete those steps first. Older executables require their own explicit profiles.
 
-Managed validates interpreter/base-interpreter hashes, selected source/provenance and installed Core, then starts the existing source host hidden. Readiness requires owned process identity, verified-build marker, its own flushed bind marker and authenticated catalog HTTP200. The default 60-second budget includes verification; `-ReadinessSeconds 120` diagnoses startup, not gameplay responsiveness. `-Port` selects a dedicated port. A Managed `-Endpoint` must match that port.
+Managed validates interpreter/base-interpreter hashes, selected source/provenance and installed Core, then starts the existing source host hidden. Windows may briefly withhold the executable while initializing a live process. Managed checks the same retained launcher or server up to 20 times with waits of at most 25 ms inside the readiness budget. A different path, exit or unexpected OS failure stops startup and triggers owned cleanup. Readiness requires owned process identity, verified-build marker, its own flushed bind marker and authenticated catalog HTTP200. The default 60-second budget includes verification; `-ReadinessSeconds 120` diagnoses startup, not gameplay responsiveness. `-Port` selects a dedicated port. A Managed `-Endpoint` must match that port.
 
 For separate management in the same shell:
 
