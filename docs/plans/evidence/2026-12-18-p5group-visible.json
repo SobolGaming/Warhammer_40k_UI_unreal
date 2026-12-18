@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "363cd972536c528e49bec860cefbd9d329af9630",
+  "criteria": "b4f68fed1c5a0965ac244084668150664a6d1d74",
+  "runtimeSource": "f06b1d1f24c0432c43be17899f8a8f27644458b4",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 981824177,
+    "executableSha256": "664c4a79694e1663ad435bd2da923d0e03d32dd97173c5a4d03863afdc6188bd",
+    "inventory": {
+      "privatePath": ".local/development/p5group-outside-copy.json",
+      "sha256": "8dd121968e8ba9f85aae97f92e0eb3638d994656c99b4989cccbb6dbba26fbba"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5group-package-result.json",
+      "sha256": "8fb89adf766580c143da5326a2478a9768f15f4186a14410ed2c4651d8894c9e"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f1b195c7cf7ac93fae5cccb0d687f9ae2d113c64",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5group-visible-20261218T224615Z-e84b2aa6052f44c398ab7dd9f9d7a5c6/result.json",
+    "sha256": "0a3a97358b4ee9193efeeb7f12f6add2a7f68f83ad2b901fe8c44c8ebaab4055"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T22:46:15.1049505Z",
+    "finishedUtc": "2026-12-18T22:47:12.0622843Z",
+    "gameLifetimeSeconds": 54.2598504,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 11,
+    "index": {
+      "privatePath": ".local/development/p5group-visible-captures/index.json",
+      "sha256": "2be2c1ae7ef0d4798e8b49481b5256dfb8422517731876187ea2063ce4e60ac8"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5group-screen-verify.json",
+    "sha256": "bf5a7dd32d97ac4cb803fde5c10c005ba99afb373ebd7d23278e50fbbf6a03e2"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5group-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T22:47:13.8638177Z"
+  },
+  "P5GROUP-V1": "A saw the shooter and target with Resolve Ichor cannon and Resolve Skullhurler. No final attack count appeared. The same choices survived refresh and a private handoff to B and back with zero acceptances. B saw a waiting message without controls.",
+  "P5GROUP-V2": "A chose Resolve Skullhurler once. Revision 105 advanced to 109, HTTP 200 and accepted 1. Both weapon choices cleared. The HUD showed 4 and 2, pending total 6 and the 1 CP re-roll offer. That offer was left untouched.",
+  "limits": "Windows x64. This run covers one Skullhurler selection with two independent single-weapon groups. Ichor first, later attack resolution, additional groups and Linux are unverified.",
+  "log": {
+    "privatePath": ".local/development/p5group-visible-20261218T224615Z-e84b2aa6052f44c398ab7dd9f9d7a5c6/native.log",
+    "sha256": "f41171cdec5c3c85b0ed79f4f8204c929ccb7bcf8146e9316027eda740b57712"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "f06b1d1f24c0432c43be17899f8a8f27644458b4"
+}

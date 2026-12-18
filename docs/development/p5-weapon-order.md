@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5group-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p5group-native.json) and [P5GROUP-V1 and V2](../plans/evidence/2026-12-18-p5group-visible.json) passed. Reproduction is optional.
+
 ## P5GROUP-V1 — Read the weapon order choices
 
 1. Open as A. Check the shooter, target and buttons to resolve the Ichor cannon and Skullhurler. No attack count is final yet. Check zero commands accepted in this client.

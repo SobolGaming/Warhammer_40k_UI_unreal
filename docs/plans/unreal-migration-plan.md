@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 263, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 264, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live weapon group selection. Verify both viewer histories and host cleanup.
-- [ ] **P5GROUP-V1 — Read the weapon order choices.** Open the prepared game as A. Check the shooter, target and two named weapons with no final count. Refresh. Hand off to B and back. Check that B sees only a waiting message and A sees the same options with zero accepted commands.
-- [ ] **P5GROUP-V2 — Resolve the Skullhurler first.** Choose Resolve Skullhurler once. Check HTTP 200, one acceptance and replacement of both buttons with a two-die attack-count choice. Leave that choice pending. Close and verify the selection and attack-count roll for both viewers and host cleanup.
+- [x] **P5GROUP-V1 — Read the weapon order choices.** Open the prepared game as A. Check the shooter, target and two named weapons with no final count. Refresh. Hand off to B and back. Check that B sees only a waiting message and A sees the same options with zero accepted commands.
+- [x] **P5GROUP-V2 — Resolve the Skullhurler first.** Choose Resolve Skullhurler once. Check HTTP 200, one acceptance and replacement of both buttons with a two-die attack-count choice. Leave that choice pending. Close and verify the selection and attack-count roll for both viewers and host cleanup.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-weapon-order.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-weapon-order.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
 
 ### Windows checks on 2026-12-18
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `f06b1d1` has 50 files (981,824,177 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5group\f06b1d1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5GROUP-V1 and P5GROUP-V2 passed](evidence/2026-12-18-p5group-visible.json) using Computer Use from 22:46:15 to 22:47:12 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `f06b1d1` at checkpoint `f1b195c` with a separate Core 49.3.0 host. A saw the shooter and target with Resolve Ichor cannon and Resolve Skullhurler. No final attack count appeared. The same choices survived refresh and a private handoff to B and back with zero acceptances. B saw a waiting message without controls. A chose Resolve Skullhurler once. Revision 105 advanced to 109, HTTP 200 and accepted 1. Both weapon choices cleared. The HUD showed 4 and 2, pending total 6 and the 1 CP re-roll offer. That offer was left untouched. The game and launcher exited normally. The verifier checked both histories and CP ledgers. The host survived the client and stopped normally. The linked evidence indexes the private reports and 11 screenshots. No owner retest is required.
 
 ## P5-SH5 — Review and declare two Normal weapons
 
