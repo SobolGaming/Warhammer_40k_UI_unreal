@@ -4,6 +4,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Live battlefield HUD](docs/development/p6-live-hud.md)** opens on the connection form. During play, use **Action** for the current choice, **Roster** for disclosed public information and **Session** for the ID, server details and command outcome. The inspector sits below the board in compact windows and beside it in wide windows. The top bar offers **Frame board**, **Refresh** and **Hand off**. Only the next player should select Ready.
 
+**[Scout reserve setup](docs/development/p4-scout-reserve-setup.md)** lets you place a squad from Strategic Reserves during prebattle. Choose the reserve setup action and enter or pick each model’s position in your deployment zone. Review the pink markers and confirm once. Core checks the positions. The separate Scout move uses paths for models already on the battlefield.
+
 **[Select a shooter](docs/development/p5-shooting-selection.md)** in Shooting. Use **Show on board** for a local preview when the unit is identified, then **Submit now** to select it. Choose the shooting type separately. The tested case uses Normal with no targets. Core completes the choice without attacks. Finishing the phase is a separate option.
 
 **[Find a Movement unit](docs/development/p3-movement-focus.md)** before committing a choice. Look for the location and model count beside a verified unit. Click **Show on board** or inspect one of your placed models. The whole squad turns green and its row says **Highlighted**. Click empty ground to clear. Only **Submit now** selects the unit in Core. Units in reserve or embarked have no board button.

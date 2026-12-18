@@ -330,8 +330,15 @@ bool ExactStrings(const TSharedPtr<FJsonObject>& O, const TCHAR* Key, std::initi
     return true;
 }
 
-bool MovementPhaseInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Option,
-    const FLiveCoreDeploymentRequest& Offer)
+// Use the exact integer token for counts, roll traces and reaction rounds.
+bool MatchesInteger(const TSharedPtr<FJsonObject>& ObjectValue, const TCHAR* Key, int64 Expected)
+{
+    int64 Actual;
+    return Revision(ObjectValue, Key, Actual) && Actual == Expected;
+}
+
+bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Option,
+    const FLiveCoreDeploymentRequest& Offer, int32 SetupCount = 0)
 {
     const auto OptionPayload = Object(Option, TEXT("payload"));
     const auto Interaction = Object(Pending, TEXT("interaction"));
@@ -341,8 +348,10 @@ bool MovementPhaseInteraction(const TSharedPtr<FJsonObject>& Pending, const TSha
     if (!Array(Interaction, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
         (*Variants)[0]->Type != EJson::Object) { return false; }
     const auto Variant = (*Variants)[0]->AsObject();
-    const bool bArrival = Offer.IsMovementPlacement();
-    const TCHAR* Schema = bArrival ? TEXT("proposal-payload.schema.json#/$defs/generic_placement") :
+    const bool bSetup = Offer.IsScoutReserveSetup();
+    const bool bArrival = bSetup || Offer.IsMovementPlacement();
+    const TCHAR* Schema = bSetup ? TEXT("proposal-payload.schema.json#/$defs/prebattle_placement")
+        : bArrival ? TEXT("proposal-payload.schema.json#/$defs/generic_placement") :
         TEXT("proposal-payload.schema.json#/$defs/movement");
     const auto MatchesEditor = [bArrival](const TSharedPtr<FJsonObject>& Descriptor)
     {
@@ -354,12 +363,17 @@ bool MovementPhaseInteraction(const TSharedPtr<FJsonObject>& Pending, const TSha
         return IsString(Descriptor, TEXT("interaction_kind"), TEXT("path_editor")) &&
             ExactStrings(Descriptor, TEXT("required_inputs"), {TEXT("model_paths"), TEXT("final_poses")});
     };
+    // Prebattle publishes the exact squad size. Movement cardinalities are null.
+    for (const TCHAR* Key : {TEXT("exact_model_count"), TEXT("minimum_selections"), TEXT("maximum_selections")})
+    {
+        if (bSetup ? !MatchesInteger(Constraints, Key, SetupCount) : !Null(Constraints, Key)) { return false; }
+    }
     bool bEngagement = false, bCoherency = false;
     FString Label;
     if (bArrival && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
         !IsString(Hints, TEXT("confirm_label"), TEXT("Submit Placement")) ||
         !IsString(Variant, TEXT("display_label"), TEXT("Submit Placement")) ||
-        !ExactStrings(Constraints, TEXT("placement_kinds"), {Offer.MovementPlacementKind()}) ||
+        !ExactStrings(Constraints, TEXT("placement_kinds"), {bSetup ? Offer.SetupPlacementKind() : Offer.MovementPlacementKind()}) ||
         !Null(Constraints, TEXT("may_enter_engagement_range")))) { return false; }
     if (!bArrival && (!ExactStrings(Constraints, TEXT("placement_kinds"), {}) ||
         !Boolean(Constraints, TEXT("may_enter_engagement_range"), bEngagement) || bEngagement)) { return false; }
@@ -377,17 +391,8 @@ bool MovementPhaseInteraction(const TSharedPtr<FJsonObject>& Pending, const TSha
         IsString(Constraints, TEXT("submission_schema_ref"), TEXT("parameterized-submission.schema.json")) &&
         ExactStrings(Constraints, TEXT("candidate_option_ids"), {TEXT("submit_parameterized_payload")}) &&
         ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("unit"), TEXT("model")}) &&
-        Null(Constraints, TEXT("exact_model_count")) &&
         Null(Constraints, TEXT("maximum_distance_in")) && Null(Constraints, TEXT("minimum_enemy_distance_in")) &&
-        Null(Constraints, TEXT("maximum_selections")) && Null(Constraints, TEXT("minimum_selections")) &&
         Boolean(Constraints, TEXT("must_preserve_coherency"), bCoherency) && bCoherency;
-}
-
-// Use the exact integer token for both roll traces and reaction rounds.
-bool MatchesInteger(const TSharedPtr<FJsonObject>& ObjectValue, const TCHAR* Key, int64 Expected)
-{
-    int64 Actual;
-    return Revision(ObjectValue, Key, Actual) && Actual == Expected;
 }
 
 bool MatchesUnitLocation(const TSharedPtr<FJsonObject>& Model, ELiveCoreUnitLocation Location, const FString& Transport)
@@ -714,7 +719,7 @@ bool SetupProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
     {
         // Core 49.3 uses the same 21-field request for placement and movement.
         // Check both discriminators before exposing a shared endpoint editor.
-        const TCHAR* ActionKind = Offer.IsScoutMove() ? TEXT("scout_move") : TEXT("redeploy");
+        const TCHAR* ActionKind = Offer.PrebattleActionKind();
         if (Proposal->Values.Num() != 21 || !IsString(Proposal, TEXT("source_rule_id"), *Offer.SourceRuleId) ||
             !IsString(Proposal, TEXT("action_kind"), ActionKind) || !IsString(Context, TEXT("action_kind"), ActionKind))
         { return false; }
@@ -724,7 +729,7 @@ bool SetupProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
                 !Number(Proposal, TEXT("scout_distance_inches"), Offer.ScoutDistanceInches) || Offer.ScoutDistanceInches <= 0.0)
             { return false; }
         }
-        else if (!IsString(Proposal, TEXT("placement_kind"), TEXT("redeploy")) ||
+        else if (!IsString(Proposal, TEXT("placement_kind"), Offer.SetupPlacementKind()) ||
             !Null(Proposal, TEXT("scout_distance_inches"))) { return false; }
     }
     else if (!IsString(Proposal, TEXT("placement_kind"), TEXT("deployment")) ||
@@ -840,6 +845,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     const auto Payload = Object(Pending, TEXT("payload"));
     const auto Proposal = Object(Payload, TEXT("proposal_request"));
     if (Exact(State.RequestType, TEXT("submit_scout_move"))) { Offer.Action = ELiveCoreGroundAction::ScoutMove; }
+    else if (Exact(State.RequestType, TEXT("submit_scout_reserve_setup"))) { Offer.Action = ELiveCoreGroundAction::ScoutReserveSetup; }
     else if (Exact(State.RequestType, TEXT("submit_redeploy_placement"))) { Offer.Action = ELiveCoreGroundAction::Redeployment; }
     else if (Exact(State.RequestType, TEXT("submit_placement_proposal")))
     {
@@ -887,9 +893,20 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             Offer.RequestId.TrimStartAndEnd().IsEmpty() || Offer.GameId.TrimStartAndEnd().IsEmpty() ||
             Offer.UnitId.TrimStartAndEnd().IsEmpty() || Exact(SourceRequest, Offer.RequestId) ||
             !MovementPhaseProposal(Projection, Proposal, Offer, ModelIds) ||
-            !MovementPhaseInteraction(Pending, (*Options)[0]->AsObject(), Offer)) { return {}; }
+            !GroundInteraction(Pending, (*Options)[0]->AsObject(), Offer)) { return {}; }
     }
-    else if (!SetupProposal(Projection, Proposal, Offer, ModelIds)) { return {}; }
+    else
+    {
+        if (!SetupProposal(Projection, Proposal, Offer, ModelIds)) { return {}; }
+        // Scout reserve setup uses Core's parameterized prebattle placement variant.
+        if (Offer.IsScoutReserveSetup() &&
+            (!GroundInteraction(Pending, (*Options)[0]->AsObject(), Offer, ModelIds.Num()) ||
+             SourceRequest.TrimStartAndEnd().IsEmpty() || SourceResult.TrimStartAndEnd().IsEmpty() ||
+             Offer.RequestId.TrimStartAndEnd().IsEmpty() || Offer.GameId.TrimStartAndEnd().IsEmpty() ||
+             Offer.UnitId.TrimStartAndEnd().IsEmpty() || Exact(SourceRequest, Offer.RequestId) ||
+             ModelIds.ContainsByPredicate([](const FString& Id) { return Id.TrimStartAndEnd().IsEmpty(); })))
+        { return {}; }
+    }
 
     // Setup and Movement placement proposals publish their own ordered inventories. For battle
     // paths the current rules actor on each placed row supplies membership.
@@ -912,7 +929,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             ModelIds.Emplace(Pair.Key.Len(), *Pair.Key);
             continue;
         }
-        if (Offer.IsMovementPlacement())
+        if (Offer.IsMovementPlacement() || Offer.IsScoutReserveSetup())
         {
             FString Physical, Rules;
             if (!String(Model, TEXT("unit_instance_id"), Physical) || Physical.TrimStartAndEnd().IsEmpty() ||
@@ -953,7 +970,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             Field(Model, TEXT("split_origin")).IsValid() || !CenteredCircle(Model, Radius))
         { return {}; }
         FLiveCoreDeploymentMember Member{Id, Radius};
-        if (Offer.IsPrebattle() || Offer.IsBattleMove())
+        if (Offer.RequiresPlacedStart())
         {
             // ReadProjection has already validated this model's pose and facing.
             const auto Pose = Object(Model, TEXT("pose"));
@@ -971,7 +988,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
                 !Null(Location, TEXT("reserve_kind")) || !IsString(Location, TEXT("transport_unit_instance_id"), *Offer.TransportUnitId) ||
                 Location->Values.Num() != 2) { return {}; }
         }
-        else if (Offer.IsReserveArrival())
+        else if (Offer.IsReserveArrival() || Offer.IsScoutReserveSetup())
         {
             const auto Context = Object(Model, TEXT("state_context"));
             if (!IsString(Model, TEXT("state"), TEXT("reserves")) || !Null(Model, TEXT("pose")) ||
@@ -1023,13 +1040,18 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
         if (!Exact(SourceRuleId, TEXT("core_rules:scouts")) ||
             !FMath::IsFinite(ScoutDistanceInches) || ScoutDistanceInches <= 0.0) { return false; }
     }
+    else if (IsScoutReserveSetup())
+    {
+        if (ScoutDistanceInches != 0.0 || !Exact(SourceRuleId, TEXT("core_rules:scouts")) ||
+            RulesetHash.TrimStartAndEnd().IsEmpty() || Members.IsEmpty() || Members.Num() > MaxMembers) { return false; }
+    }
     else if (ScoutDistanceInches != 0.0 ||
         !Exact(SourceRuleId, IsRedeployment() ? TEXT("core_rules:redeploy") : TEXT("core_rules_deploy_armies")))
     { return false; }
     for (const auto& Member : Members)
     {
         const bool bOriginallyPlaced = !Member.PlacedPoseDigest.IsEmpty();
-        if (bOriginallyPlaced != (IsPrebattle() || IsBattleMove())) { return false; }
+        if (bOriginallyPlaced != RequiresPlacedStart()) { return false; }
         if (IsPathMove() && !IsEncodableGroundPose(Member.StartInches, Member.StartFacingDegrees)) { return false; }
     }
     return true;
@@ -1270,6 +1292,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             else if (Exact(Candidate.RequestType, TEXT("submit_deployment_placement")) ||
                 Exact(Candidate.RequestType, TEXT("submit_redeploy_placement")) ||
                 Exact(Candidate.RequestType, TEXT("submit_scout_move")) ||
+                Exact(Candidate.RequestType, TEXT("submit_scout_reserve_setup")) ||
                 Exact(Candidate.RequestType, TEXT("submit_placement_proposal")) ||
                 Exact(Candidate.RequestType, TEXT("submit_movement_proposal")))
             {
@@ -1572,7 +1595,7 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
         Context->SetStringField(TEXT("source_rule_id"), Offer.SourceRuleId);
         if (Offer.IsPrebattle())
         {
-            const TCHAR* ActionKind = Offer.IsScoutMove() ? TEXT("scout_move") : TEXT("redeploy");
+            const TCHAR* ActionKind = Offer.PrebattleActionKind();
             Context->SetStringField(TEXT("action_kind"), ActionKind);
             Payload->SetStringField(TEXT("action_kind"), ActionKind);
             Payload->SetStringField(TEXT("source_rule_id"), Offer.SourceRuleId);
@@ -1609,7 +1632,7 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
     }
     else
     {
-        Payload->SetStringField(TEXT("placement_kind"), Offer.IsRedeployment() ? TEXT("redeploy") : TEXT("deployment"));
+        Payload->SetStringField(TEXT("placement_kind"), Offer.SetupPlacementKind());
         Payload->SetArrayField(TEXT("model_placements"), MoveTemp(Entries));
     }
     auto Submission = MakeShared<FJsonObject>();

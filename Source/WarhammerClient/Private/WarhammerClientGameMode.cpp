@@ -471,6 +471,8 @@ public:
                             { return FText::FromString(TEXT("Advance\nCore rolled the bonus shown below. Pick or type each destination in inches and facing in degrees. Add up to 8 waypoints per model on the ground (Z 0). Core checks the paths.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsNormalMove())
                             { return FText::FromString(TEXT("Normal Move\nPick or type each destination in inches and set facing in degrees. Add up to 8 waypoints per model before its destination. All points use Z 0. Core checks the paths.")); }
+                            if (Value.Deployment.IsSet() && Value.Deployment->IsScoutReserveSetup())
+                            { return FText::FromString(TEXT("Place each Scout from Strategic Reserves in your deployment zone. Pick or enter X/Y in inches and set facing in degrees. Core checks the placement.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsScoutMove())
                             { return FText::FromString(FString::Printf(TEXT("Scout move   /   %.15g in\nPick or type each destination in inches and set facing in degrees. Add up to 8 waypoints per model before its destination. All points use Z 0."), Value.Deployment->ScoutDistanceInches)); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRedeployment())
@@ -1087,13 +1089,14 @@ private:
             : Offer.IsStrategicReserves() ? TEXT("Strategic Reserves")
             : Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
             : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
+            : Offer.IsScoutReserveSetup() ? TEXT("Scout reserve setup")
             : Offer.IsRedeployment() ? TEXT("Redeployment") : TEXT("Deployment");
         const FString Heading = Offer.IsAdvance()
             ? FString::Printf(TEXT("Advance   /   Roll bonus +%d in"), Offer.AdvanceBonusInches)
             : FString(Title);
         const FString ReviewTitle = Offer.IsPathMove()
             ? FString::Printf(TEXT("%s   /   Pink destinations, amber paths. Core checks movement."), *Heading)
-            : Offer.IsMovementPlacement() ? FString::Printf(TEXT("%s   /   Pink markers are advisory. Core checks the arrival."), Title)
+            : (Offer.IsMovementPlacement() || Offer.IsScoutReserveSetup()) ? FString::Printf(TEXT("%s   /   Pink markers are advisory. Core checks the arrival."), Title)
             : Offer.IsRedeployment() ? TEXT("Pink shows proposed replacements. Core checks placement.")
             : TEXT("Pink preview only. Core checks placement.");
         TSharedPtr<SVerticalBox> Content;
@@ -1147,7 +1150,7 @@ private:
         {
             Content->AddSlot().AutoHeight().Padding(0, 10, 0, 0)
             [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(
-                Offer.IsPathMove() || Offer.IsMovementPlacement() ? FString::Printf(TEXT("Confirm %s"), Title)
+                Offer.IsPathMove() || Offer.IsMovementPlacement() || Offer.IsScoutReserveSetup() ? FString::Printf(TEXT("Confirm %s"), Title)
                 : Offer.IsRedeployment() ? FString(TEXT("Confirm unit redeployment"))
                 : Offer.Members.Num() == 1 ? FString(TEXT("Confirm deployment"))
                     : FString::Printf(TEXT("Confirm all %d placements"), Offer.Members.Num())))

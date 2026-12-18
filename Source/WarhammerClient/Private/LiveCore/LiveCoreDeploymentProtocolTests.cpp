@@ -85,6 +85,9 @@ FString Projection(int32 Count)
     return Json;
 }
 
+constexpr TCHAR PlacedGroundModel[] =
+    TEXT(R"("state":"placed","pose":{"position":{"x_inches":2,"y_inches":3,"z_inches":0},"facing_degrees":90})");
+
 FString RedeployProjection(int32 Count)
 {
     FString Body = Projection(Count);
@@ -96,8 +99,40 @@ FString RedeployProjection(int32 Count)
         TEXT(R"("source_rule_id":"core_rules:redeploy","action_kind":"redeploy")"));
     Body.ReplaceInline(TEXT(R"("mission_pack_id":"pack","source_id":"source","deployment_map_id":"map","terrain_layout_id":"layout",
         "mission_setup":)"), TEXT(R"("source_rule_id":"core_rules:redeploy","action_kind":"redeploy","scout_distance_inches":null,"mission_setup":)"));
-    Body.ReplaceInline(TEXT(R"("state":"undeployed","pose":null)"),
-        TEXT(R"("state":"placed","pose":{"position":{"x_inches":2,"y_inches":3,"z_inches":0},"facing_degrees":90})"));
+    Body.ReplaceInline(TEXT(R"("state":"undeployed","pose":null)"), PlacedGroundModel);
+    return Body;
+}
+
+FString ScoutReserveProjection(int32 Count)
+{
+    FString Body = RedeployProjection(Count);
+    Body.ReplaceInline(TEXT("submit_redeploy_placement"), TEXT("submit_scout_reserve_setup"));
+    Body.ReplaceInline(TEXT("redeploy_units"), TEXT("resolve_prebattle_actions"));
+    Body.ReplaceInline(TEXT("core_rules:redeploy"), TEXT("core_rules:scouts"));
+    Body.ReplaceInline(TEXT(R"("action_kind":"redeploy")"), TEXT(R"("action_kind":"scout_reserve_setup")"));
+    Body.ReplaceInline(TEXT(R"("proposal_kind":"redeploy_placement","placement_kind":"redeploy")"),
+        TEXT(R"("proposal_kind":"scout_reserve_setup","placement_kind":"strategic_reserves")"));
+    Body.ReplaceInline(PlacedGroundModel, TEXT(R"("state":"reserves","pose":null,
+            "state_context":{"reserve_kind":"strategic_reserves","transport_unit_instance_id":null})"));
+    Body.ReplaceInline(TEXT(R"("label":"Submit"}])"), TEXT(R"("label":"Submit Parameterized Payload","payload":{"submission_kind":"parameterized"}}],
+        "interaction":{
+            "schema_version":"interaction-descriptor-v2-variants","interaction_kind":"multi_model_placement",
+            "proposal_kind":"scout_reserve_setup","required_inputs":["model_poses"],
+            "selected_entity_ids":["unit-1"],"submission_kind":"parameterized",
+            "display_hints":{"confirm_label":"Submit Placement","decline_label":null},
+            "constraints":{
+                "candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
+                "exact_model_count":$count,"maximum_distance_in":null,"maximum_selections":$count,
+                "minimum_enemy_distance_in":null,"minimum_selections":$count,"may_enter_engagement_range":null,
+                "must_preserve_coherency":true,"placement_kinds":["strategic_reserves"],
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/prebattle_placement",
+                "submission_schema_ref":"parameterized-submission.schema.json"
+            },
+            "submission_variants":[{"display_label":"Submit Placement","interaction_kind":"multi_model_placement",
+                "required_inputs":["model_poses"],"variant_id":"scout_reserve_setup",
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/prebattle_placement"}]
+        })"));
+    Body.ReplaceInline(TEXT("$count"), *FString::FromInt(Count));
     return Body;
 }
 
@@ -1140,6 +1175,194 @@ bool FLiveCoreRedeployEnvelopeTest::RunTest(const FString& Parameters)
     Offer = *State.Deployment;
     Offer.Members[0].PlacedPoseDigest.Reset();
     TestTrue(TEXT("Missing original rejected"), Encode().IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutReserveOfferTest,
+    "Warhammer.LiveCore.Unit.ScoutReserveSetup.Offer", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreScoutReserveOfferTest::RunTest(const FString& Parameters)
+{
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&](const FString& Body)
+    { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")); };
+    for (int32 Count = 1; Count <= 5; ++Count)
+    {
+        if (!TestTrue(TEXT("Complete Scout reserve squad"), Read(LiveCoreDeploymentTest::ScoutReserveProjection(Count)) &&
+            State.Deployment.IsSet() && State.Deployment->Members.Num() == Count)) { return false; }
+        const auto& Current = *State.Deployment;
+        TestTrue(TEXT("Prebattle ground editor without tokens, finite buttons or paths"),
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty() &&
+            State.UnplacedModelCount == Count && State.Models.IsEmpty() && Current.HasPlacementContext() &&
+            Current.IsScoutReserveSetup() && Current.IsPrebattle() && !Current.IsRedeployment() &&
+            !Current.IsPathMove() && !Current.IsMovementPlacement() && Current.ScoutDistanceInches == 0);
+        for (int32 Index = 0; Index < Count; ++Index)
+        {
+            const auto& Member = Current.Members[Index];
+            TestTrue(TEXT("Issued order, matching footprint and no placed start"), Member.ModelId.Equals(
+                FString::Printf(TEXT("model-%d"), Count - Index), ESearchCase::CaseSensitive) &&
+                Member.RadiusInches == Count - Index + 0.125 && Member.PlacedPoseDigest.IsEmpty());
+        }
+    }
+    const auto Offer = *State.Deployment;
+    const FString Original = LiveCoreDeploymentTest::ScoutReserveProjection(5);
+    auto Withheld = [&](const FString& Body)
+    {
+        return Read(Body) && !State.Deployment.IsSet() && State.Options.IsEmpty() &&
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment;
+    };
+    TestTrue(TEXT("Empty and oversized squads withheld"), Withheld(LiveCoreDeploymentTest::ScoutReserveProjection(0)) &&
+        Withheld(LiveCoreDeploymentTest::ScoutReserveProjection(6)));
+    auto Block = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Original, ESearchCase::CaseSensitive) && Withheld(Changed));
+    };
+    Block(TEXT("submit_scout_reserve_setup"), TEXT("submit_scout_move"));
+    Block(TEXT("resolve_prebattle_actions"), TEXT("redeploy_units"));
+    Block(TEXT(R"("option_id":"submit_parameterized_payload")"), TEXT(R"("option_id":"other")"));
+    Block(TEXT(R"(,"payload":{"submission_kind":"parameterized"})"), TEXT(""));
+    Block(TEXT(R"("payload":{"submission_kind":"parameterized"})"), TEXT(R"("payload":{"submission_kind":"finite"})"));
+    Block(TEXT(R"("interaction":)"), TEXT(R"("ignored":)"));
+    Block(TEXT("interaction-descriptor-v2-variants"), TEXT("interaction-descriptor-v1"));
+    Block(TEXT(R"("interaction_kind":"multi_model_placement")"), TEXT(R"("interaction_kind":"path_editor")"));
+    Block(TEXT(R"("proposal_kind":"scout_reserve_setup","required_inputs")"), TEXT(R"("proposal_kind":"scout_move","required_inputs")"));
+    Block(TEXT(R"("selected_entity_ids":["unit-1"])"), TEXT(R"("selected_entity_ids":["other"])"));
+    Block(TEXT(R"("candidate_option_ids":["submit_parameterized_payload"])"), TEXT(R"("candidate_option_ids":["other"])"));
+    Block(TEXT(R"("exact_model_count":5)"), TEXT(R"("exact_model_count":null)"));
+    Block(TEXT(R"("exact_model_count":5,)"), TEXT(R"("exact_model_count":4,)"));
+    Block(TEXT(R"("minimum_selections":5)"), TEXT(R"("minimum_selections":4)"));
+    Block(TEXT(R"("maximum_selections":5)"), TEXT(R"("maximum_selections":6)"));
+    Block(TEXT(R"("maximum_distance_in":null)"), TEXT(R"("maximum_distance_in":6)"));
+    Block(TEXT(R"("minimum_enemy_distance_in":null)"), TEXT(R"("minimum_enemy_distance_in":9)"));
+    Block(TEXT(R"("may_enter_engagement_range":null)"), TEXT(R"("may_enter_engagement_range":false)"));
+    Block(TEXT(R"("placement_kinds":["strategic_reserves"])"), TEXT(R"("placement_kinds":["redeploy"])"));
+    Block(TEXT("parameterized-submission.schema.json"), TEXT("finite-submission.schema.json"));
+    Block(TEXT(R"(#/$defs/prebattle_placement",)"), TEXT(R"(#/$defs/generic_placement",)"));
+    Block(TEXT(R"("submission_variants":)"), TEXT(R"("ignored_variants":)"));
+    Block(TEXT(R"("variant_id":"scout_reserve_setup")"), TEXT(R"("variant_id":"scout_move")"));
+    Block(TEXT(R"("required_inputs":["model_poses"],"variant_id")"), TEXT(R"("required_inputs":["model_paths"],"variant_id")"));
+    Block(TEXT(R"(#/$defs/prebattle_placement"}])"), TEXT(R"(#/$defs/generic_placement"}])"));
+    Block(TEXT("choice-1"), TEXT("request-1"));
+    Block(TEXT("result-1"), TEXT(" "));
+    Block(TEXT("rules-1"), TEXT(" "));
+    Block(TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"));
+    Block(TEXT(R"("is_parameterized":true)"), TEXT(R"("is_parameterized":false)"));
+    Block(TEXT("core_rules:scouts"), TEXT("core_rules:redeploy"));
+    Block(TEXT(R"("action_kind":"scout_reserve_setup"})"), TEXT(R"("action_kind":"scout_move"})"));
+    Block(TEXT(R"("proposal_kind":"scout_reserve_setup")"), TEXT(R"("proposal_kind":"strategic_reserves_placement")"));
+    Block(TEXT(R"("action_kind":"scout_reserve_setup")"), TEXT(R"("action_kind":"scout_move")"));
+    Block(TEXT(R"("placement_kind":"strategic_reserves")"), TEXT(R"("placement_kind":"redeploy")"));
+    Block(TEXT(R"("scout_distance_inches":null)"), TEXT(R"("scout_distance_inches":6)"));
+    Block(TEXT(R"("is_attached_rules_unit":false)"), TEXT(R"("is_attached_rules_unit":true)"));
+    Block(TEXT(R"("is_attached_rules_unit":false,)"), TEXT(R"("is_attached_rules_unit":false,"extra":true,)"));
+    Block(TEXT(R"("component_unit_instance_ids":["unit-1"])"), TEXT(R"("component_unit_instance_ids":["unit-1","leader"])"));
+    Block(TEXT(R"("model-2","model-1")"), TEXT(R"("model-2")"));
+    Block(TEXT(R"("model-2","model-1")"), TEXT(R"("model-2","model-2")"));
+    Block(TEXT(R"("model-2","model-1")"), TEXT(R"("model-2","MODEL-1")"));
+    Block(TEXT(R"("owner_player_id":"player-a")"), TEXT(R"("owner_player_id":"player-b")"));
+    Block(TEXT(R"("rules_unit_instance_id":"unit-1")"), TEXT(R"("rules_unit_instance_id":"other")"));
+    Block(TEXT(R"("model_instance_id":"model-1")"), TEXT(R"("model_instance_id":"model-1","split_origin":{})"));
+    Block(TEXT(R"("state":"reserves")"), TEXT(R"("state":"undeployed")"));
+    Block(TEXT(R"("state":"reserves","pose":null)"), LiveCoreDeploymentTest::PlacedGroundModel);
+    Block(TEXT(R"("pose":null)"), TEXT(R"("pose":{"position":{"x_inches":2,"y_inches":3,"z_inches":0},"facing_degrees":90})"));
+    Block(TEXT(R"("reserve_kind":"strategic_reserves")"), TEXT(R"("reserve_kind":"deep_strike")"));
+    Block(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"carrier")"));
+
+    FString Divergent = Original;
+    const int32 LastResult = Original.Find(TEXT("result-1"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+    if (LastResult == INDEX_NONE) { return false; }
+    Divergent[LastResult] = TEXT('R');
+    TestTrue(TEXT("Mismatched pending proposal withheld"), Withheld(Divergent));
+    TestTrue(TEXT("Identical snapshot matches"), Read(Original) && State.Deployment.IsSet() && Offer.Matches(*State.Deployment));
+    TestTrue(TEXT("New request invalidates the old draft"),
+        Read(Original.Replace(TEXT("request-1"), TEXT("request-2"))) && State.Deployment.IsSet() && !Offer.Matches(*State.Deployment));
+    TestTrue(TEXT("New source result invalidates the old draft at the same revision"),
+        Read(Original.Replace(TEXT("result-1"), TEXT("result-2"))) && State.Deployment.IsSet() && !Offer.Matches(*State.Deployment));
+    TestTrue(TEXT("Reordered offer invalidates the old draft"),
+        Read(Original.Replace(TEXT(R"("model-2","model-1")"), TEXT(R"("model-1","model-2")"))) &&
+        State.Deployment.IsSet() && !Offer.Matches(*State.Deployment));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutReserveEnvelopeTest,
+    "Warhammer.LiveCore.Unit.ScoutReserveSetup.Envelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreScoutReserveEnvelopeTest::RunTest(const FString& Parameters)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    FLiveCoreState State;
+    FString Error;
+    if (!TestTrue(TEXT("Synthetic reserve offer"), LiveCoreProtocol::ReadProjection(
+        LiveCoreDeploymentTest::ScoutReserveProjection(5), TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")) &&
+        State.Deployment.IsSet() && State.Deployment->Members.Num() == 5)) { return false; }
+    auto Offer = *State.Deployment;
+    TArray<FLiveCoreDeploymentPose> Reviewed = {
+        {TEXT("model-5"), FVector2D(6, 50), 0}, {TEXT("model-4"), FVector2D(6, 51.8), 45},
+        {TEXT("model-3"), FVector2D(6, 53.6), 90}, {TEXT("model-2"), FVector2D(7.8, 50), 180},
+        {TEXT("model-1"), FVector2D(7.8, 51.8), 359.875}
+    };
+    auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Reviewed); };
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("One public placement command"), Boundary::ReadCommandEnvelope(
+        Encode(), Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
+    TestTrue(TEXT("Binds current session, command, request and revision"),
+        Envelope.SessionId.Equals(TEXT("session-test"), ESearchCase::CaseSensitive) && Envelope.ExpectedSessionRevision == 29 &&
+        Envelope.CommandId.Equals(TEXT("cmd"), ESearchCase::CaseSensitive) &&
+        Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(TEXT("request-1"), ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive));
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto Context = Payload->GetObjectField(TEXT("context"));
+    TestTrue(TEXT("Exact prebattle placement fields without witness, distance or battle arrival"),
+        Payload->Values.Num() == 12 && !Payload->HasField(TEXT("witness")) &&
+        !Payload->HasField(TEXT("scout_distance_inches")) && !Payload->HasField(TEXT("attempted_placement")) &&
+        Payload->GetStringField(TEXT("proposal_request_id")).Equals(TEXT("request-1"), ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("proposal_kind")).Equals(TEXT("scout_reserve_setup"), ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("game_id")).Equals(TEXT("game-1"), ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("ruleset_descriptor_hash")).Equals(TEXT("rules-1"), ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("setup_step")).Equals(TEXT("resolve_prebattle_actions"), ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("player_id")).Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("unit_instance_id")).Equals(TEXT("unit-1"), ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("placement_kind")).Equals(TEXT("strategic_reserves"), ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("action_kind")).Equals(TEXT("scout_reserve_setup"), ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("source_rule_id")).Equals(TEXT("core_rules:scouts"), ESearchCase::CaseSensitive) &&
+        Context->Values.Num() == 3 && !Context->GetBoolField(TEXT("is_attached_rules_unit")) &&
+        Context->GetStringField(TEXT("action_kind")).Equals(TEXT("scout_reserve_setup"), ESearchCase::CaseSensitive) &&
+        Context->GetStringField(TEXT("source_rule_id")).Equals(TEXT("core_rules:scouts"), ESearchCase::CaseSensitive));
+    const auto& Rows = Payload->GetArrayField(TEXT("model_placements"));
+    if (!TestEqual(TEXT("All reviewed poses"), Rows.Num(), Reviewed.Num())) { return false; }
+    for (int32 Index = 0; Index < Rows.Num(); ++Index)
+    {
+        const auto& Expected = Reviewed[Index];
+        const auto Row = Rows[Index]->AsObject();
+        const auto Pose = Row->GetObjectField(TEXT("pose"));
+        const auto Point = Pose->GetObjectField(TEXT("position"));
+        TestTrue(TEXT("One ground pose per issued model in order"), Row->Values.Num() == 5 &&
+            Row->GetStringField(TEXT("army_id")).Equals(TEXT("army-1"), ESearchCase::CaseSensitive) &&
+            Row->GetStringField(TEXT("player_id")).Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+            Row->GetStringField(TEXT("unit_instance_id")).Equals(TEXT("unit-1"), ESearchCase::CaseSensitive) &&
+            Row->GetStringField(TEXT("model_instance_id")).Equals(Expected.ModelId, ESearchCase::CaseSensitive) &&
+            Pose->Values.Num() == 2 && Point->GetNumberField(TEXT("x")) == Expected.PositionInches.X &&
+            Point->GetNumberField(TEXT("y")) == Expected.PositionInches.Y && Point->GetNumberField(TEXT("z")) == 0 &&
+            Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == Expected.FacingDegrees);
+    }
+    Offer.SourceRuleId = TEXT("core_rules:redeploy");
+    TestTrue(TEXT("Other source rejected"), Encode().IsEmpty());
+    Offer = *State.Deployment;
+    Offer.ScoutDistanceInches = 6;
+    TestTrue(TEXT("Scout move distance rejected"), Encode().IsEmpty());
+    Offer = *State.Deployment;
+    Offer.Members.Last().PlacedPoseDigest = TEXT("placed");
+    TestTrue(TEXT("A placed member invalidates the group"), Encode().IsEmpty());
+    Offer = *State.Deployment;
+    Reviewed.Last().Waypoints.Add(FLiveCoreWaypoint{FVector2D(6, 51), 0});
+    TestTrue(TEXT("Waypoint rejected"), Encode().IsEmpty());
+    Reviewed.Last().Waypoints.Reset();
+    Reviewed.Swap(0, 4);
+    TestTrue(TEXT("Reordered poses rejected"), Encode().IsEmpty());
+    Reviewed.Swap(0, 4);
+    Reviewed.RemoveAt(4);
+    TestTrue(TEXT("Incomplete squad rejected"), Encode().IsEmpty());
     return true;
 }
 

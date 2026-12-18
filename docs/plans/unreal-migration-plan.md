@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 240, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 243, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-SS1 — Scout reserve setup before battle
+
+[PR #30](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/30) merged at 2026-12-18 20:23:40 UTC as `60eeff76cc378dd03434298e5049e333d11afce0`. [PR #31](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/31) starts there on `codex/p4-scout-reserve-setup`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [prebattle placement contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3321-L3343) defines this placement independently of Scout movement and ordinary second-round arrivals. A disposable public probe successfully set up five Scouts from Strategic Reserves.
+
+### Implementation
+
+- [x] Recognize A’s own standard `submit_scout_reserve_setup` during prebattle. Require the exact ordinary Scout rule, action, context, member order and reserve state for a single unattached squad of up to five models. Reject unsupported groups, incorrect membership, mismatched offers and placed starts.
+- [x] Use a labeled ground placement draft for every member with advisory previews, edit, cancellation and explicit confirmation. Preserve request, viewer and model identities. Submit a prebattle placement with no path or invented starting position. Keep redeployment, Scout movement and battle arrivals separate.
+- [x] Verify the five assigned positions and B’s next prebattle choices through both players’ views. Preserve all thirteen other model rows. Leave additional sources, groups, rejected variants and later decisions for separate work.
+
+### Verification
+
+- [x] Obtain independent code and requirements reviews and run launcher, verifier, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live placement test. Check both player views and host cleanup.
+- [x] **P4SS-V1 — Select and edit.** Start as A with ten placed and eight unplaced. Choose Scout reserve setup. Verify a five-row placement editor with no path controls, an incomplete review stays local and cancellation clears edits. No placement has been accepted.
+- [x] **P4SS-V2 — Place the squad.** In row order enter (6,50), (6,51.8), (6,53.6), (7.8,50), (7.8,51.8), all facing zero. Review five pink markers, edit and review again. Confirm once. Check HTTP 200, two accepted actions including selection, fifteen placed and three unplaced. Hand off to B and verify Scout Move and Complete without submitting. Close and check both players and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-scout-reserve-setup.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these basic controls.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `824b2119b7d420f71b024101ec32a85d4dc05f25` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [252 checks and both source reviews](evidence/2026-12-18-p4ss-native.json) passed. The final build reported existing warning C4701 in E02WorldProofGameMode.cpp. The initial build also reported it in E02WorldInputTests.cpp. No E02 changes. A selected Scout reserve setup and submitted five ground poses in the issued order. Core accepted both commands. Both players saw the five arrivals alongside the original ten deployed models and the three remaining reserves. B received Scout Move and Complete. No further action was submitted. Single ordinary five-model Scout reserve unit on a disposable roster. Does not establish special sources, attached units, rejected placement variants, subsequent play or Linux.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `824b211` has 50 files (980,311,729 bytes). The nested executable SHA-256 is `43695a45dc3f2ecbc32f27066a689e586f510dc89b67fbf47178eb89bdd5daf9`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-scout-reserve-setup.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4ss\824b211\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4SS-V1 and P4SS-V2 passed](evidence/2026-12-18-p4ss-visible.json) using Computer Use from 20:36:50 to 20:39:06 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `824b211` at checkpoint `f4ba175` with a separate Core 49.3.0 host. A opened on ten placed and eight unplaced, chose Scout Reserve Setup and saw one acceptance and five rows without waypoints. Reviewing with only the first X filled flagged the missing Y locally. Cancel cleared X without changing the board or acceptance count. Review showed five pink markers next to the deployed squad. Edit removed the markers and retained the coordinates. Reviewing again and confirming once returned HTTP 200, two acceptances and fifteen placed with three unplaced. Handoff hid the board. B saw Scout Move and Complete Pre-battle Actions. No further command was sent. The game and launcher exited normally. Both player views confirmed all five arrivals at the assigned poses and thirteen unchanged rows. The host survived the client and stopped normally. The linked evidence indexes the private reports and 44 screenshots. No owner retest is required.
 
 ## P5-SH1 — Select a shooter and a shooting type
 
@@ -1276,7 +1310,7 @@ Verification:
 
 ### P4 — Play setup, placement and movement through Core
 
-[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. [P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verified the blocked end-of-Movement reaction. [P4-IN1](#p4-in1--deep-strike-during-the-second-movement-phase) verified one Deep Strike arrival including reselection after a recorded rejection. [P4-IN2](#p4-in2--strategic-reserves-during-the-second-movement-phase) verified an ordinary Strategic Reserves vehicle arrival and recovery after a recorded edge rejection. [P4-DS1](#p4-ds1--tactical-disembark-from-a-stationary-transport) verified Tactical Disembark and recovery after a recorded distance rejection. [P4-DS2](#p4-ds2--rapid-disembark-after-a-normal-move) verified Rapid Disembark after a Normal Move through the next unit selection. [P4-DS3](#p4-ds3--explicit-combat-disembark) verified Combat selection, explicit HTTP 422 reconciliation and Tactical recovery. The broader setup, placement and movement criteria remain open.
+[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. [P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verified the blocked end-of-Movement reaction. [P4-IN1](#p4-in1--deep-strike-during-the-second-movement-phase) verified one Deep Strike arrival including reselection after a recorded rejection. [P4-IN2](#p4-in2--strategic-reserves-during-the-second-movement-phase) verified an ordinary Strategic Reserves vehicle arrival and recovery after a recorded edge rejection. [P4-DS1](#p4-ds1--tactical-disembark-from-a-stationary-transport) verified Tactical Disembark and recovery after a recorded distance rejection. [P4-DS2](#p4-ds2--rapid-disembark-after-a-normal-move) verified Rapid Disembark after a Normal Move through the next unit selection. [P4-DS3](#p4-ds3--explicit-combat-disembark) verified Combat selection, explicit HTTP 422 reconciliation and Tactical recovery. [P4-SS1](#p4-ss1--scout-reserve-setup-before-battle) verified standard Scout reserve setup from an ordinary prebattle choice. The broader setup, placement and movement criteria remain open.
 
 Implementation:
 
