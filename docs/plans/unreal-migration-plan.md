@@ -1,10 +1,29 @@
 # Unreal client migration and development plan
 
-**Revision 200, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 201, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-SC2 — Scout waypoints
+
+[PR #17](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/17) merged at 2026-12-18 14:39:48 UTC as `1f1abaa10aa567bfe961b8581fa5848bf5480d46`. Branch `codex/p4-scout-waypoints` starts there. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3345-L3364) and the P4-SC1 membership limits. This increment ends at the other player’s next prebattle choices. Ordinary Movement phase actions follow separately.
+
+### Implementation
+
+- [ ] Support zero to eight ordered intermediate ground poses per Scout model. This is an editor limit. Keep straight paths, destination fields, full original poses and submitted facings. Placement and redeployment must reject intermediate poses.
+- [ ] Add, remove, type or board-pick a waypoint without losing other edits. Show ordered poses and advisory paths at review. Clear all preview geometry on edit, cancellation, refresh or handoff. Retain edits only for the verified same offer after recovery.
+- [ ] Send the exact ordered paths on explicit confirmation. Keep distance, collisions and legality in Core.
+
+### Verification
+
+- [ ] Obtain separate code and requirements reviews. Build Windows Editor and standalone Game, cook, compare the copied package and run automated checks including picking, invalid input, order, recovery and retained placement flows.
+- [ ] On a disposable Core game reject a detour with unchanged endpoints, reconcile the original command, then commit a corrected multi-segment path. Verify both player views, opponent and reserves.
+- [ ] **P4W-V1 — Editing and privacy.** Choose Scout for A. Add a waypoint, pick it on the board, remove it and verify the destination is separate. Arm another waypoint and hand off. Check the curtain, no editor for B and a clean editor for A.
+- [ ] **P4W-V2 — Path preview and submission.** Enter one intermediate pose, pick or type the five destinations, check the ordered review and path markers. Edit, verify marker removal and retained fields, review again and confirm once. Verify the original clears, B sees the same result and both choices, then close and verify both projections and host ownership.
+
+Both screen checks block this PR. Codex uses Computer Use, one Windows x64 Development Game window for up to ten minutes. No visual design decision is required. Use the [build, launch, input and recovery guide](../development/p4-scout-waypoints.md) with the branch’s own full package. Keep IDs, logs and screenshots private. Record tester, UTC, source and package identity, Core, actions, observations, evidence paths and cleanup.
 
 ## P4-SC1 — One straight Scout move
 
