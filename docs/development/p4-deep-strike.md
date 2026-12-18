@@ -88,6 +88,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Arrival verification failed.' }
 
 ## Automated live checks
 
+Run the two offline controls from the checkout root. They test a swap of model positions in B's view and a replacement model ID.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+python -I -B -m unittest discover -s tests/migration -p test_prepare_p4_ingress.py
+if ($LASTEXITCODE -ne 0) { throw 'Arrival verifier controls failed.' }
+```
+
 Use the same terminal 1 setup and a new terminal 2 session. The native test overlaps two models on purpose and expects HTTP 422 with a recorded overlap. It verifies unit reselection, a fresh Ingress request, rejection of the obsolete control and the accepted three-model arrival in a disposable game. The helper compares the final two player views with the pre-action model inventory.
 
 ```powershell

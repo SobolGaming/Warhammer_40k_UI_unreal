@@ -156,7 +156,7 @@ def offer(view):
     return p
 
 
-def board_digest(view, after):
+def board_digest(view, after, issued_order):
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
     require(len(rows) == 12 and all(r["entity_kind"] == "model" and r["model_instance_id"] == key
                                     for key, r in rows.items()), "unexpected model inventory")
@@ -170,7 +170,6 @@ def board_digest(view, after):
             (r["state"] == "placed" and r["pose"] is not None) if reserve is None else
             (r["state"] == "reserves" and r["pose"] is None and r["state_context"]["reserve_kind"] == reserve)
             for r in group), "wrong scouts or reserves")
-    ordered = sorted(arrivals)
     if after:
         points = {}
         for key, row in arrivals.items():
@@ -182,24 +181,23 @@ def board_digest(view, after):
                     and point["z_inches"] == pose["facing_degrees"] == 0, "wrong arrival pose")
             points[xy] = key
         require(set(points) == set(POINTS), "wrong arrival positions")
-        if view["viewer_player_id"] == A:
-            ordered = [points[xy] for xy in POINTS]
+        ordered = [points[xy] for xy in POINTS]
         setup.check_offer(view, A, "select_movement_unit", VEHICLE)
         require(sorted(item["option_id"] for item in view["pending_decision"]["options"])
                 == sorted((VEHICLE, setup.UNITS[A])), "wrong remaining movement choices")
     else:
         require(all(r["state"] == "reserves" and r["pose"] is None and r["state_context"]["reserve_kind"] == "deep_strike"
                     for r in arrivals.values()), "expected three unplaced arrivals")
-        if view["viewer_player_id"] == A:
-            ordered = offer(view)["context"]["model_instance_ids"]
-            require(sorted(ordered) == sorted(arrivals), "wrong arrival membership")
-    # Keep A's issued model order and compare B's visible membership separately.
+        require(issued_order and sorted(issued_order) == sorted(arrivals), "wrong arrival membership")
+        ordered = issued_order
+    # Only stable model identities cross views. Hash each viewer's other rows independently.
     return hashlib.sha256(json.dumps([ordered, others], sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
 def snapshot(session, after=False):
     require(re.fullmatch(r"session-p4in-[0-9a-f]{32}", session), "invalid session")
     result = {}
+    issued_order = None
     for actor in (A, B):
         metadata = core.request(actor, f"/sessions/{session}")
         core.check_metadata(metadata, session, actor)
@@ -213,7 +211,9 @@ def snapshot(session, after=False):
         require(view["stage"] == "battle" and view["battle_round"] == 2 and view["current_setup_step"] is None
                 and view["active_player_id"] == A and view["current_battle_phase"] == "movement",
                 "expected A's second Movement phase")
-        result[actor] = board_digest(view, after)
+        if not after and actor == A:
+            issued_order = offer(view)["context"]["model_instance_ids"]
+        result[actor] = board_digest(view, after, issued_order)
     return result
 
 
