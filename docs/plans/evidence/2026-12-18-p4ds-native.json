@@ -1,0 +1,148 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "accaa4292310489b6077d4432b273a55e6f0d65f",
+  "criteria": "f42215a2d2309884912cdbe4b90af0f5ec9e04ae",
+  "runtimeSource": "429e50cf93f4c99c28a44138b9caa65c1030d624",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978860209,
+    "executableSha256": "f9066685d45ad9a8582a37e5d0bc10936e8191416d36aad10a98c320997c59ed",
+    "inventory": {
+      "privatePath": ".local/development/p4ds-outside-copy.json",
+      "sha256": "1b9a937956707798cf559568aa8f2ab7834953aa2eb1a982865ec228d40a41e3"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4ds-package-result.json",
+      "sha256": "b3b8fadae31040bc0b44f535fe86b12279e8a2946161162fdf781b13b6b9b123"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T175012Z-66bc9a2c/uat-stdout.log",
+      "sha256": "4e2497a1ac0b7a22a021937f79b200d1366184bc757c460b7be2b927a9e554d9"
+    },
+    "startedUtc": "2026-12-18T17:50:13.0148145Z",
+    "finishedUtc": "2026-12-18T17:50:56.2751562Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4ds-offline.json",
+    "sha256": "e724d35ecd60dc1ac706234fc095018ec0c690bf280bcbd4f16097fd7ea50e18"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T175120Z-250932bdaf644b94b8af1ec2e3af5975/result.json",
+        "sha256": "25984d92a2106f7ccbecfcf8ef4a5668b49167e4dd593a60522e5ca761731033"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T175127Z-cdbb5d02ba5b457ca25b68a726f4bb97/result.json",
+        "sha256": "b6c1dc73a07c8d02be8f9dcd9cc067d3c85213e017b01d2618c5796b475cb85a"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 71,
+      "report": {
+        "privatePath": ".local/development/p4ds-unit-20261218T175100Z/result.json",
+        "sha256": "1e459165bcad0d9692b39206bebd9da1b6b68013c11b8e0db2dbbee2b312717e"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T175215Z-93c89663fd0647ed83803266a155d0ce/result.json",
+        "sha256": "9001d1b2be979dfe74d2e242e36e4cc080ae622d625b324915ebe2b19467a49f"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4ds-attach-result.json",
+        "sha256": "83413434fe7c7eef9b440fa3278e1948a346e54067c277f12088f26d9786c767"
+      }
+    },
+    "TacticalDisembark": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4ds-ingress-20261218T175313Z/result.json",
+        "sha256": "d65669d7ee8f1ca2c9457de8dcc0b28f46029d30d27e6738735aad9c643debbe"
+      },
+      "views": {
+        "privatePath": ".local/development/p4ds-ingress-verification.json",
+        "sha256": "47253f2cb83d5b8d288bdd78b5a2569e882d1a7a11ea4851ce3b765160e9d516"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4ds-real-outer-stop.json",
+    "sha256": "9d200e750d9fba6ff14c0c440527482c500ce5af30b9b1cc0b5e8d2e3d8df90d"
+  },
+  "testsFinishedUtc": "2026-12-18T17:53:55.0839884Z",
+  "helperRevision": "429e50cf93f4c99c28a44138b9caa65c1030d624",
+  "offlineVerifier": {
+    "passed": 6,
+    "report": {
+      "privatePath": ".local/development/p4ds-verifier.json",
+      "sha256": "6ddcf806004186d1be38d8ae26381c5cf2617b1cf04994d2e5a88c80bcfd6eaa"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p test_prepare_p4_disembark.py"
+  },
+  "initialBuild": {
+    "source": "bb05c0f22b077bc2ffd5bce49ffa40663238925b",
+    "result": {
+      "privatePath": ".local/packages/20261218T174854Z-8a588c6a/package-result.json",
+      "sha256": "5aa712ef7961241e9056efb886b3735d1e9b08305bd7b39189615113be8e21fe"
+    },
+    "log": {
+      "privatePath": ".local/packages/20261218T174854Z-8a588c6a/uat-stdout.log",
+      "sha256": "f475f7a722aadc0131ec6fde939da1bbaa4930bee6013ae98de802dd78c7ca99"
+    },
+    "status": "FAILED",
+    "reason": "C2039 on TrimStartAndEnd for the JSON shared key. Fixed via FStringView and rebuilt.",
+    "launcher": {
+      "privatePath": ".local/development/p4ds-bb05c0f-offline.json",
+      "sha256": "b129276e275766d5f819752adbbb1e1ad85d16502322b86b9766b993b6ab811c"
+    },
+    "verifier": {
+      "privatePath": ".local/development/p4ds-bb05c0f-verifier.json",
+      "sha256": "42153c317cbd6283b4260c02e4eec1c9277c57ee3daba7bdbf0b6034fbfa4b88"
+    }
+  },
+  "buildNotes": "The build at bb05c0f failed with C2039. UE 5.8 uses a shared string for the map key. Checking an FStringView fixed compilation. The affected source was reviewed again. The initial build also reported existing C4701 warnings in two unchanged E02 files. The initial requirements review requested the key fix. The initial code review missed it. Both passed on the repair.",
+  "automatedPassed": 238,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4ds-code.md",
+      "sha256": "cd77b78e1cc8bc93e650b9fd65a609f416121d29a1d082b275b6ec906bf0540b"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4ds-req.md",
+      "sha256": "0ea86d971cac38210cc6becb23a0ea61b2e2956e95ff237f7ce24a028a6453f7"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-tactical-disembark.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A opened a first-round Tactical Disembark offer. Core recorded HTTP 422 proposal_invalid with disembark_distance at (15,57). The original six tokens stayed in place and the passenger remained unplaced. Stale placement controls failed before and after explicit passenger and action reselection. Core accepted (10.5,57) facing 0 on the new offer. Both players saw the passenger there, six unchanged models and only Normal Move and Advance for that passenger.",
+  "limits": "Test-only non-strict starting cargo in an isolated session. Other disembark modes, strict muster, post-disembark movement, the blocked Overwatch response and Linux execution remain separate."
+}

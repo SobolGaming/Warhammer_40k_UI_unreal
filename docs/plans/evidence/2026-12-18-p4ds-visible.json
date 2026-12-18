@@ -1,0 +1,79 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "accaa4292310489b6077d4432b273a55e6f0d65f",
+  "criteria": "f42215a2d2309884912cdbe4b90af0f5ec9e04ae",
+  "runtimeSource": "429e50cf93f4c99c28a44138b9caa65c1030d624",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978860209,
+    "executableSha256": "f9066685d45ad9a8582a37e5d0bc10936e8191416d36aad10a98c320997c59ed",
+    "inventory": {
+      "privatePath": ".local/development/p4ds-outside-copy.json",
+      "sha256": "1b9a937956707798cf559568aa8f2ab7834953aa2eb1a982865ec228d40a41e3"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4ds-package-result.json",
+      "sha256": "b3b8fadae31040bc0b44f535fe86b12279e8a2946161162fdf781b13b6b9b123"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "720163d1484b8894d8b257febde62b63a27ccb49",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4ds-visible-20261218T175516Z-e2e377653f6f4fa282ab34733d58ec42/result.json",
+    "sha256": "78835be2f8b731d19990791cf29f81874c0d49349e21895ffd582bb6b70b7bcd"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T17:55:16.7511765Z",
+    "finishedUtc": "2026-12-18T17:57:00.7144508Z",
+    "gameLifetimeSeconds": 101.2526671,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 23,
+    "index": {
+      "privatePath": ".local/development/p4ds-visible-captures/index.json",
+      "sha256": "bffa4f46c3ae2acb748668ceee6a0e19ff16c9667352d4ce515cb4daed8aeaf4"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4ds-screen-verify.json",
+    "sha256": "426c57a98cdd451fb8347ac4a693f1d00b643192c571128353a3bd6d8553edd1"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4ds-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T17:57:01.8405355Z"
+  },
+  "P4DS-V1": "Player A saw six placed and one unplaced, one blank Tactical Disembark row, no path controls and the transport at (7,57). Picking filled X and Y. Cancel cleared the fields without placing a model.",
+  "P4DS-V2": "A reviewed the pink marker at (10.5,57) facing 0. Editing removed it and retained the values. A reviewed again and confirmed once. HTTP 200 showed seven placed and none unplaced, with Advance and Normal Move offered. The handoff hid the board and private controls. B inspected the same passenger and could not act for A.",
+  "limits": "Windows standalone Development game using a non-strict test fixture only. Other modes and Linux remain separate.",
+  "helperRevision": "429e50cf93f4c99c28a44138b9caa65c1030d624"
+}

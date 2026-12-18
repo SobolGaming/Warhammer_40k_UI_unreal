@@ -1,10 +1,48 @@
 # Unreal client migration and development plan
 
-**Revision 221, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 224, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-DS1 — Tactical Disembark from a stationary transport
+
+[PR #24](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/24) merged at 2026-12-18 17:42:13 UTC as `accaa4292310489b6077d4432b273a55e6f0d65f`. [PR #25](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/25) starts there on `codex/p4-tactical-disembark`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [public contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L1199-L1213) keeps the same passenger active when ordinary Tactical Disembark succeeds.
+
+### Implementation
+
+- [x] Support one round-one Tactical Disembark for an unattached single circular model aboard one distinct unmoved transport. Match both proposal copies, authenticated viewer and game, active turn, single interaction variant, exact passenger and carrier rows and unmodified context. Bind the carrier and its pose to draft freshness. Reject mismatched cargo, ambiguous membership, stale data, other modes and overrides.
+- [x] Label Tactical Disembark explicitly. Use the advisory ground editor, board picker, cancel, review and explicit confirmation. Submit only the generic placement, issued transport, tactical mode, movement status and empty overrides. Core alone judges legality. Report a recorded rejection with its supplied reason and require fresh unit and action selection. Preserve uncertain-command handling.
+- [x] Use a disposable public HTTP game with a starting cargo manifest in the existing non-strict development profile. Keep the shipped creation fixture untouched. Independently compare the placed passenger and six unchanged models for both players. Stop at the passenger’s Normal Move and Advance offers.
+
+### Verification
+
+- [x] Obtain separate code and requirements source reviews. Run launcher checks, Editor and Game builds, Unit and Camera suites, copied Resources, Managed and Attach workflows, and a live native test. Verify unsupported and stale inputs, a recorded distance rejection at (15,57), explicit reselection, a fresh successful placement at (10.5,57) and both player projections.
+- [x] **P4DS-V1 — Draft without moving.** Open the prepared game as A. Verify six placed and one unplaced model, one blank Tactical Disembark row and no path controls. Inspect the transport at (7,57). Pick a point and cancel. Confirm no passenger token appeared and the fields cleared.
+- [x] **P4DS-V2 — Place and hand off.** Enter X 10.5, Y 57, facing 0. Review the pink passenger marker, edit, check retained fields and review again. Confirm once. Check HTTP 200, seven placed, none unplaced and A’s two follow-up choices. Inspect the passenger and hand off. Check the privacy curtain and B’s board without A’s controls. Close normally, verify both snapshots and stop the server.
+
+Both required graphical criteria passed. Codex performed the [complete Windows procedure](../development/p4-tactical-disembark.md) using Computer Use with one standalone Windows x64 Development Game on this candidate for at most ten minutes. Record tester, UTC time, revisions, observations, private evidence and cleanup. No owner style decision. Linux remains untested. Strict army construction, other modes, attached groups, post-disembark movement and Fire Overwatch resolution remain separate.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `429e50cf93f4c99c28a44138b9caa65c1030d624` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [238 checks and both source reviews](evidence/2026-12-18-p4ds-native.json) passed. The build at bb05c0f failed with C2039. UE 5.8 uses a shared string for the map key. Checking an FStringView fixed compilation. The affected source was reviewed again. The initial build also reported existing C4701 warnings in two unchanged E02 files. The initial requirements review requested the key fix. The initial code review missed it. Both passed on the repair. A opened a first-round Tactical Disembark offer. Core recorded HTTP 422 proposal_invalid with disembark_distance at (15,57). The original six tokens stayed in place and the passenger remained unplaced. Stale placement controls failed before and after explicit passenger and action reselection. Core accepted (10.5,57) facing 0 on the new offer. Both players saw the passenger there, six unchanged models and only Normal Move and Advance for that passenger. Test-only non-strict starting cargo in an isolated session. Other disembark modes, strict muster, post-disembark movement, the blocked Overwatch response and Linux execution remain separate.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `429e50c` has 50 files (978,860,209 bytes). The nested executable SHA-256 is `f9066685d45ad9a8582a37e5d0bc10936e8191416d36aad10a98c320997c59ed`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-tactical-disembark.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4ds\429e50c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4DS-V1 and P4DS-V2 passed](evidence/2026-12-18-p4ds-visible.json) using Computer Use from 17:55:16 to 17:57:00 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `429e50c` at checkpoint `720163d` with a separate Core 49.3.0 host. Player A saw six placed and one unplaced, one blank Tactical Disembark row, no path controls and the transport at (7,57). Picking filled X and Y. Cancel cleared the fields without placing a model. A reviewed the pink marker at (10.5,57) facing 0. Editing removed it and retained the values. A reviewed again and confirmed once. HTTP 200 showed seven placed and none unplaced, with Advance and Normal Move offered. The handoff hid the board and private controls. B inspected the same passenger and could not act for A. The game and launcher exited normally. Both player views confirmed the passenger at its assigned position and six other unchanged rows. The host survived the client and stopped normally. The linked evidence indexes the private reports and 23 screenshots. No owner retest is required.
+
+### Next placement
+
+- [ ] **P4-DS2** will support one ordinary Rapid Disembark after a transport’s Normal Move. Stop at the next unit selection and keep other modes separate.
 
 ## P4-IN2 — Strategic Reserves during the second Movement phase
 
@@ -42,7 +80,7 @@ The tested Windows x64 Development Game at `937464e` has 50 files (978,866,865 b
 
 ### Next placement
 
-- [ ] **P4-DS1** will cover ordinary Tactical Disembark from an unmoved transport through the next offered action, subject to a public setup recipe. Keep other modes and post-arrival movement separate.
+- [x] **[P4-DS1](#p4-ds1--tactical-disembark-from-a-stationary-transport)** covered ordinary Tactical Disembark from an unmoved transport through the next offered action, subject to a public setup recipe. Keep other modes and post-arrival movement separate.
 
 ## P4-IN1 — Deep Strike during the second Movement phase
 
@@ -1027,7 +1065,7 @@ Verification:
 
 ### P4 — Play setup, placement and movement through Core
 
-[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. [P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verified the blocked end-of-Movement reaction. [P4-IN1](#p4-in1--deep-strike-during-the-second-movement-phase) verified one Deep Strike arrival including reselection after a recorded rejection. [P4-IN2](#p4-in2--strategic-reserves-during-the-second-movement-phase) verified an ordinary Strategic Reserves vehicle arrival and recovery after a recorded edge rejection. The broader setup, placement and movement criteria remain open.
+[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. [P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verified the blocked end-of-Movement reaction. [P4-IN1](#p4-in1--deep-strike-during-the-second-movement-phase) verified one Deep Strike arrival including reselection after a recorded rejection. [P4-IN2](#p4-in2--strategic-reserves-during-the-second-movement-phase) verified an ordinary Strategic Reserves vehicle arrival and recovery after a recorded edge rejection. [P4-DS1](#p4-ds1--tactical-disembark-from-a-stationary-transport) verified Tactical Disembark and recovery after a recorded distance rejection. The broader setup, placement and movement criteria remain open.
 
 Implementation:
 

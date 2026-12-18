@@ -341,7 +341,7 @@ bool MovementPhaseInteraction(const TSharedPtr<FJsonObject>& Pending, const TSha
     if (!Array(Interaction, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
         (*Variants)[0]->Type != EJson::Object) { return false; }
     const auto Variant = (*Variants)[0]->AsObject();
-    const bool bArrival = Offer.IsReserveArrival();
+    const bool bArrival = Offer.IsMovementPlacement();
     const TCHAR* Schema = bArrival ? TEXT("proposal-payload.schema.json#/$defs/generic_placement") :
         TEXT("proposal-payload.schema.json#/$defs/movement");
     const auto MatchesEditor = [bArrival](const TSharedPtr<FJsonObject>& Descriptor)
@@ -359,7 +359,7 @@ bool MovementPhaseInteraction(const TSharedPtr<FJsonObject>& Pending, const TSha
     if (bArrival && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
         !IsString(Hints, TEXT("confirm_label"), TEXT("Submit Placement")) ||
         !IsString(Variant, TEXT("display_label"), TEXT("Submit Placement")) ||
-        !ExactStrings(Constraints, TEXT("placement_kinds"), {Offer.ReserveKind()}) ||
+        !ExactStrings(Constraints, TEXT("placement_kinds"), {Offer.MovementPlacementKind()}) ||
         !Null(Constraints, TEXT("may_enter_engagement_range")))) { return false; }
     if (!bArrival && (!ExactStrings(Constraints, TEXT("placement_kinds"), {}) ||
         !Boolean(Constraints, TEXT("may_enter_engagement_range"), bEngagement) || bEngagement)) { return false; }
@@ -495,6 +495,23 @@ bool ReserveArrivalContext(const TSharedPtr<FJsonObject>& Context, const FLiveCo
     return true;
 }
 
+bool TacticalDisembarkContext(const TSharedPtr<FJsonObject>& Context, FLiveCoreDeploymentRequest& Offer,
+    TArray<FString>& ModelIds)
+{
+    // Core advertises Combat as a possible alternative. Only accept its ordinary
+    // Tactical default, and never change mode on the basis of local geometry.
+    return Context.IsValid() && Context->Values.Num() == 7 &&
+        ExactStrings(Context, TEXT("component_unit_instance_ids"), {*Offer.UnitId}) &&
+        StringIds(Context, TEXT("model_instance_ids"), ModelIds) && ModelIds.Num() == 1 &&
+        !ModelIds[0].TrimStartAndEnd().IsEmpty() &&
+        String(Context, TEXT("transport_unit_instance_id"), Offer.TransportUnitId) &&
+        !Offer.TransportUnitId.TrimStartAndEnd().IsEmpty() && !Exact(Offer.TransportUnitId, Offer.UnitId) &&
+        IsString(Context, TEXT("disembark_mode"), TEXT("tactical_disembark")) &&
+        ExactStrings(Context, TEXT("allowed_disembark_modes"), {TEXT("tactical_disembark"), TEXT("combat_disembark")}) &&
+        IsString(Context, TEXT("transport_movement_status"), TEXT("not_moved")) &&
+        ExactStrings(Context, TEXT("restriction_overrides"), {});
+}
+
 // The spatial token is opaque. OfferDigest binds the entire request including source
 // aliases for recovery. The client never generates or submits a spatial token.
 bool MovementPhaseProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Proposal,
@@ -513,11 +530,15 @@ bool MovementPhaseProposal(const TSharedPtr<FJsonObject>& Projection, const TSha
     {
         if (!(C >= TEXT('0') && C <= TEXT('9')) && !(C >= TEXT('a') && C <= TEXT('f'))) { return false; }
     }
-    if (Offer.IsReserveArrival())
+    if (Offer.IsMovementPlacement())
     {
-        return BattleRound == 2 && Null(Proposal, TEXT("movement_phase_action")) &&
-            ExactStrings(Proposal, TEXT("placement_kinds"), {Offer.ReserveKind()}) &&
-            ReserveArrivalContext(Context, Offer, ModelIds);
+        if (!Null(Proposal, TEXT("movement_phase_action")) ||
+            !ExactStrings(Proposal, TEXT("placement_kinds"), {Offer.MovementPlacementKind()})) { return false; }
+        if (Offer.IsTacticalDisembark())
+        {
+            return BattleRound == 1 && TacticalDisembarkContext(Context, Offer, ModelIds);
+        }
+        return BattleRound == 2 && ReserveArrivalContext(Context, Offer, ModelIds);
     }
     if (!IsString(Proposal, TEXT("movement_phase_action"), Offer.ProposalKind()) ||
         !ExactStrings(Proposal, TEXT("placement_kinds"), {}) ||
@@ -688,6 +709,8 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     else if (Exact(State.RequestType, TEXT("submit_placement_proposal")))
     {
         if (IsString(Proposal, TEXT("proposal_kind"), TEXT("deep_strike_placement"))) { Offer.Action = ELiveCoreGroundAction::DeepStrike; }
+        else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("disembark_placement")))
+        { Offer.Action = ELiveCoreGroundAction::TacticalDisembark; }
         else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("strategic_reserves_placement")))
         { Offer.Action = ELiveCoreGroundAction::StrategicReserves; }
         else { return {}; }
@@ -715,7 +738,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     { return {}; }
 
     TArray<FString> ModelIds;
-    if (Offer.IsBattleMove() || Offer.IsReserveArrival())
+    if (Offer.IsBattleMove() || Offer.IsMovementPlacement())
     {
         // These are opaque viewer aliases. Reject blanks without changing any issued identity.
         if (SourceRequest.TrimStartAndEnd().IsEmpty() || SourceResult.TrimStartAndEnd().IsEmpty() ||
@@ -726,7 +749,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     }
     else if (!SetupProposal(Projection, Proposal, Offer, ModelIds)) { return {}; }
 
-    // Setup and reserve proposals publish their own ordered inventories. For battle
+    // Setup and Movement placement proposals publish their own ordered inventories. For battle
     // paths the current rules actor on each placed row supplies membership.
     for (const auto& Pair : Models->Values)
     {
@@ -747,13 +770,29 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             ModelIds.Emplace(Pair.Key.Len(), *Pair.Key);
             continue;
         }
-        if (Offer.IsReserveArrival())
+        if (Offer.IsMovementPlacement())
         {
             FString Physical, Rules;
             if (!String(Model, TEXT("unit_instance_id"), Physical) || Physical.TrimStartAndEnd().IsEmpty() ||
                 (!Null(Model, TEXT("rules_unit_instance_id")) &&
                     (!String(Model, TEXT("rules_unit_instance_id"), Rules) || Rules.TrimStartAndEnd().IsEmpty())))
             { return {}; }
+            if (Offer.IsTacticalDisembark() && (Exact(Physical, Offer.TransportUnitId) || Exact(Rules, Offer.TransportUnitId)))
+            {
+                // ReadProjection already validated the key, facing and circular geometry of placed rows.
+                const auto Location = Object(Model, TEXT("state_context"));
+                FVector PositionInches;
+                if (!Offer.TransportDigest.IsEmpty() || !Exact(Physical, Offer.TransportUnitId) ||
+                    !Exact(Rules, Offer.TransportUnitId) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
+                    FStringView(*Pair.Key, Pair.Key.Len()).TrimStartAndEnd().IsEmpty() || Field(Model, TEXT("split_origin")).IsValid() ||
+                    !IsString(Model, TEXT("state"), TEXT("placed")) ||
+                    !Null(Location, TEXT("reserve_kind")) || !Null(Location, TEXT("transport_unit_instance_id")) ||
+                    Location->Values.Num() != 2 ||
+                    !Position(Object(Object(Model, TEXT("pose")), TEXT("position")), PositionInches) ||
+                    PositionInches.Z != 0.0) { return {}; }
+                Offer.TransportDigest = OfferDigest(Model);
+                continue;
+            }
         }
         if (!IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) &&
             !IsString(Model, TEXT("rules_unit_instance_id"), *Offer.UnitId)) { continue; }
@@ -783,6 +822,13 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             Member.StartInches = FVector2D(Start.X, Start.Y);
             Member.PlacedPoseDigest = OfferDigest(Pose);
         }
+        else if (Offer.IsTacticalDisembark())
+        {
+            const auto Location = Object(Model, TEXT("state_context"));
+            if (!IsString(Model, TEXT("state"), TEXT("embarked")) || !Null(Model, TEXT("pose")) ||
+                !Null(Location, TEXT("reserve_kind")) || !IsString(Location, TEXT("transport_unit_instance_id"), *Offer.TransportUnitId) ||
+                Location->Values.Num() != 2) { return {}; }
+        }
         else if (Offer.IsReserveArrival())
         {
             const auto Context = Object(Model, TEXT("state_context"));
@@ -811,6 +857,12 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
 
 bool FLiveCoreDeploymentRequest::HasPlacementContext() const
 {
+    if (IsTacticalDisembark())
+    {
+        if (Members.Num() != 1 || TransportUnitId.TrimStartAndEnd().IsEmpty() ||
+            Exact(UnitId, TransportUnitId) || TransportDigest.IsEmpty()) { return false; }
+    }
+    else if (!TransportUnitId.IsEmpty() || !TransportDigest.IsEmpty()) { return false; }
     // Strategic Reserves currently supports only the single-model editor path.
     if (IsStrategicReserves() && Members.Num() != 1) { return false; }
     if (IsAdvance())
@@ -818,7 +870,7 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
         if (AdvanceBonusInches < 1 || AdvanceBonusInches > 6 || AdvanceRollDigest.IsEmpty()) { return false; }
     }
     else if (AdvanceBonusInches != 0 || !AdvanceRollDigest.IsEmpty()) { return false; }
-    if (IsBattleMove() || IsReserveArrival())
+    if (IsBattleMove() || IsMovementPlacement())
     {
         if (!RulesetHash.IsEmpty() || !SourceRuleId.IsEmpty() || ScoutDistanceInches != 0.0) { return false; }
     }
@@ -846,6 +898,7 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
         AdvanceBonusInches == Other.AdvanceBonusInches && Exact(AdvanceRollDigest, Other.AdvanceRollDigest) &&
         Revision == Other.Revision && Exact(SessionId, Other.SessionId) && Exact(PlayerId, Other.PlayerId) &&
         Exact(ArmyId, Other.ArmyId) && Exact(UnitId, Other.UnitId) && Members == Other.Members &&
+        Exact(TransportUnitId, Other.TransportUnitId) && Exact(TransportDigest, Other.TransportDigest) &&
         Exact(RequestId, Other.RequestId) && Exact(GameId, Other.GameId) && Exact(RulesetHash, Other.RulesetHash) &&
         Exact(SourceRuleId, Other.SourceRuleId) && Exact(ProposalDigest, Other.ProposalDigest);
 }
@@ -1195,14 +1248,15 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         const auto ViolationCode = Field(Payload, TEXT("violation_code"));
         if (ViolationCode.IsValid() && ViolationCode->Type != EJson::Null && !String(Payload, TEXT("violation_code"), Candidate.ReturnedViolationCode))
         { OutError = TEXT("Returned lifecycle violation code is invalid."); return false; }
-        // A recorded reserve arrival failure reports rows directly on the lifecycle payload.
+        // A recorded Movement placement failure reports rows directly on the lifecycle payload.
         // Only the code and message are for display. Do not expose the optional blocker IDs.
         const bool bArrivalFailure = HttpStatus == 422 && Parsed.bCommitted && !Parsed.bAccepted &&
             !bAdministrator && Exact(Operation, TEXT("submit_parameterized_decision")) &&
             Exact(Candidate.Code, TEXT("proposal_invalid")) &&
-            IsString(Payload, TEXT("phase_body_status"), TEXT("reinforcement_placement_invalid")) &&
-            (IsString(Payload, TEXT("placement_kind"), TEXT("deep_strike")) ||
-                IsString(Payload, TEXT("placement_kind"), TEXT("strategic_reserves"))) &&
+            (IsString(Payload, TEXT("phase_body_status"), TEXT("disembark_placement_invalid")) ||
+                (IsString(Payload, TEXT("phase_body_status"), TEXT("reinforcement_placement_invalid")) &&
+                    (IsString(Payload, TEXT("placement_kind"), TEXT("deep_strike")) ||
+                        IsString(Payload, TEXT("placement_kind"), TEXT("strategic_reserves"))))) &&
             IsString(Payload, TEXT("active_player_id"), *ExpectedViewerPlayerId);
         const auto ValidationValue = Field(Payload, bArrivalFailure ? TEXT("violations") : TEXT("proposal_validation"));
         if (ValidationValue.IsValid() && ValidationValue->Type != EJson::Null)
@@ -1363,7 +1417,7 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
         Payload->SetStringField(TEXT("movement_phase_action"), Offer.ProposalKind());
         Payload->SetStringField(TEXT("movement_mode"), Offer.MovementMode());
     }
-    else if (!Offer.IsReserveArrival())
+    else if (!Offer.IsMovementPlacement())
     {
         auto Context = MakeShared<FJsonObject>();
         Context->SetBoolField(TEXT("is_attached_rules_unit"), false);
@@ -1388,14 +1442,21 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
         Payload->SetObjectField(TEXT("witness"), Witness);
         if (Offer.IsScoutMove()) { Payload->SetNumberField(TEXT("scout_distance_inches"), Offer.ScoutDistanceInches); }
     }
-    else if (Offer.IsReserveArrival())
+    else if (Offer.IsMovementPlacement())
     {
         auto Attempt = MakeShared<FJsonObject>();
         Attempt->SetStringField(TEXT("army_id"), Offer.ArmyId);
         Attempt->SetStringField(TEXT("player_id"), Offer.PlayerId);
         Attempt->SetStringField(TEXT("unit_instance_id"), Offer.UnitId);
         Attempt->SetArrayField(TEXT("model_placements"), MoveTemp(Entries));
-        Payload->SetStringField(TEXT("placement_kind"), Offer.ReserveKind());
+        if (Offer.IsTacticalDisembark())
+        {
+            Payload->SetStringField(TEXT("transport_unit_instance_id"), Offer.TransportUnitId);
+            Payload->SetStringField(TEXT("disembark_mode"), TEXT("tactical_disembark"));
+            Payload->SetStringField(TEXT("transport_movement_status"), TEXT("not_moved"));
+            Payload->SetArrayField(TEXT("restriction_overrides"), TArray<TSharedPtr<FJsonValue>>{});
+        }
+        Payload->SetStringField(TEXT("placement_kind"), Offer.MovementPlacementKind());
         Payload->SetObjectField(TEXT("attempted_placement"), Attempt);
     }
     else
