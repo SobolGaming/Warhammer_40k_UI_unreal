@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 232, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 233, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -19,16 +19,16 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain separate code and requirements source reviews. Run launcher, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and native Movement tests. Include responsive layout checks.
-- [ ] **P6HUD-V1 — Read and navigate.** Open a prepared Movement game using the packaged client. Check the disconnected form, phase, viewer, board framing, roster, model readout and unit choices at compact and larger sizes. Exercise panel scrolling, board zoom and framing, inspect one squad and verify the highlight. Check unchanged revision and zero accepted actions.
-- [ ] **P6HUD-V2 — Change viewers and act.** Pass control to B. Verify the curtain and absence of A’s private data and submission controls. Return to A and submit only the placed unit. Verify HTTP 200, one acceptance, A’s three issued actions and unchanged models for both viewers. Close normally and verify host cleanup.
-- [ ] **P6HUD-V3 — Failed handoff.** Launch again with only B’s disposable credential invalid in the child. Check HTTP 401 on the curtain, retry once, and verify that both failures keep the previous game hidden. Close and compare both players’ models and choices again before stopping the host.
+- [x] **P6HUD-V1 — Read and navigate.** Open a prepared Movement game using the packaged client. Check the disconnected form, phase, viewer, board framing, roster, model readout and unit choices at compact and larger sizes. Exercise panel scrolling, board zoom and framing, inspect one squad and verify the highlight. Check unchanged revision and zero accepted actions.
+- [x] **P6HUD-V2 — Change viewers and act.** Pass control to B. Verify the curtain and absence of A’s private data and submission controls. Return to A and submit only the placed unit. Verify HTTP 200, one acceptance, A’s three issued actions and unchanged models for both viewers. Close normally and verify host cleanup.
+- [x] **P6HUD-V3 — Failed handoff.** Launch again with only B’s disposable credential invalid in the child. Check HTTP 401 on the curtain, retry once, and verify that both failures keep the previous game hidden. Close and compare both players’ models and choices again before stopping the host.
 - [ ] **P6HUD-H1 — Owner visual direction, blocks merge.** Inspect the verified compact and large captures linked below. Judge text size, contrast, panel density, clarity of the highlighted unit and space for the board. Approve this direction or describe the specific adjustments needed. No commands or functional retesting required. Record the decision against the tested build before merge.
 
 Both initial source reviews of `c4f78b7` requested changes. The curtain concealed the failure after a rejected handoff and the layout test omitted the inspector and help band. The repair at `6e29b27` passed both source reviews. Follow-up checks cover clearing a stale status before a local retry or projection dispatch and keeping long highlighted names inside the scrollable inspector. The [complete Windows procedure](../development/p6-live-hud.md) covers build, preparation, test steps and cleanup. Codex runs the functional checks with one visible Windows x64 Development Game at a time for at most ten minutes per run. The owner reviews visual style only. Keep raw captures and credentials private.
 
 ### Windows checks on 2026-12-18
 
-Codex verified the standalone package and Editor for runtime `d47772891c008f192f080f4e5d02c9a56fc8a66b` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [241 checks and both source reviews](evidence/2026-12-18-p6hud-native.json) passed. The build emitted existing C4701 warnings for Pixel in E02WorldInputTests.cpp line 273 and Origin in E02WorldProofGameMode.cpp line 544. This PR leaves the E02 code unchanged. Responsive layout, compact camera bounds, and privacy-safe handoff failure and retry messages are covered by the native tests. On a dedicated session, local focus, refresh, player handoff and explicit unit selection passed. Both player views were checked for exact issued choices and unchanged positions. One built-in layout and disposable local games. The LIVE footer indicates an attached session. It can still appear alongside an explicit failure after an ordinary refresh. Profile import, additional layouts and exports, Linux and owner style judgment remain separate.
+Codex verified the standalone package and Editor for runtime `d47772891c008f192f080f4e5d02c9a56fc8a66b` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [241 checks and both source reviews](evidence/2026-12-18-p6hud-native.json) passed. The build emitted existing C4701 warnings for Pixel in E02WorldInputTests.cpp line 273 and Origin in E02WorldProofGameMode.cpp line 544. This PR leaves the E02 code unchanged. Responsive layout, compact camera bounds, and privacy-safe handoff failure and retry messages are covered by the native tests. On a dedicated session, local focus, refresh, player handoff and explicit unit selection passed. Both player views were checked for exact issued choices and unchanged positions. These checks used one built-in layout and disposable local games. The LIVE footer indicates an attached session. It can still appear alongside an explicit failure after an ordinary refresh. Profile import, additional layouts and exports, Linux and owner style judgment remain separate.
 
 ### Verified Windows copy
 
@@ -37,6 +37,27 @@ The tested Windows x64 Development Game at `d477728` has 50 files (979,968,177 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6hud\d477728\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen results on 2026-12-18 UTC
+
+Codex ran [three graphical checks](evidence/2026-12-18-p6hud-visible.json) on Windows x64 using launch checkpoint `7dc97c12372d81adb20ff74918b3426a053c358a`, runtime `d47772891c008f192f080f4e5d02c9a56fc8a66b` and the verified copy above against the same local Core 49.3.0. The private evidence index is `.local/development/p6hud-visible-captures/index.json` with 58 captures.
+
+- **P6HUD-V1 passed.** A opened the prepared Movement game from the session form. Compact and maximized views showed the full board, player, phase, fixed missions and three choices. At this desktop scale the inspector sat below the board at 1201 × 721 and 1600 × 946, then moved to the right with the public roster at 3840 × 2088. Dimensions include the title bar. Scrolling the roster and inspector left the camera still. The wheel zoomed over the board and F restored framing. Show on board and model picking each highlighted the same five infantry. A stayed at revision 80 with zero accepted actions.
+- **P6HUD-V2 passed.** The opaque handoff screen hid the prior view in each direction. B saw revision 73 with no highlight or submission controls. A returned to a clean view. One explicit infantry selection gave HTTP 200, revision 83, one acceptance and the Advance, Normal Move and Remain Stationary choices. All fourteen model records stayed unchanged for both players.
+- **P6HUD-V3 passed.** The next launch reopened A at revision 83. With an invalid B credential scoped to that launcher, Ready and one Retry both showed HTTP 401 and an access-denied message. The screen disclosed no previous board, session, roster or actions. Both views still matched after exit.
+
+The first V3 attempt stopped before the game opened. The test supervisor requested the new launcher’s executable path too early. It closed that launcher and retained the failure. After adding a bounded wait for the same identity check, Codex repeated V1–V3 against a new host. A separate copy matching all 50 archived files verified the intermediate window size and a single selection in a fresh session.
+
+All four game windows closed normally. The service remained available after each exit. Codex checked both player projections after each game and stopped all three owned hosts without force. No credentials or game IDs are published.
+
+### Owner review for P6HUD-H1
+
+Open these two local files at native size on the test workstation. They show the same placed unit in the tested build. No new session, build or gameplay test is needed.
+
+- Compact (1201 × 721) — `C:\SWDev\warhammer\Warhammer_40k_UI_unreal\.local\development\p6hud-visible-captures\37-compact-approval.jpg`
+- Wide (3840 × 2088) — `C:\SWDev\warhammer\Warhammer_40k_UI_unreal\.local\development\p6hud-visible-captures\36-wide-approval.jpg`
+
+Judge how easily you can read the labels, distinguish the highlighted squad and tell the preview from the submit button. Check whether the contrast, spacing and board area feel right. Reply with approval for **P6HUD-H1** or name the changes you want. This is the only outstanding verification for PR #28. The raw captures stay on the workstation.
 
 ## P3-SEL1 — Find the offered Movement unit on the board
 
@@ -74,7 +95,7 @@ The tested Windows x64 Development Game at `7d782aa` has 50 files (979,328,689 b
 
 ### Next increment
 
-- [ ] **P6-HUD1** will introduce the first live HUD layout for the existing board, session, unit inspection, roster and action controls. The preview scales the text down too far in compact windows. Keep board gestures isolated from panels, protect the handoff and verify readability and navigation at two sizes. Owner review covers the visual direction only.
+- [ ] **P6-HUD1** passed functional verification for the first live HUD. [Visual approval](#owner-review-for-p6hud-h1) remains open.
 
 ## P4-DS2 — Rapid Disembark after a Normal Move
 
@@ -1207,6 +1228,8 @@ Verification:
 - [ ] Preserve baseline highlight-then-confirm versus direct context-action semantics. Keep roster selection local; validate new roster/mustering inputs through the supported Core path and distinguish supported pre-session APIs from absent service/editor routes.
 
 ### P6 — Preserve profiles, adaptive HUD, preview and diagnostics
+
+[P6-HUD1](#p6-hud1--first-live-battlefield-hud) verifies a first built-in layout in the packaged game. Owner visual approval is pending. Profile compatibility and preview work remain open.
 
 Start shared presentation/view-model and composition interfaces alongside P2/P3; do not wait until all gameplay is complete to design profile compatibility.
 

@@ -79,7 +79,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p6hud-client-executable.txt' -Raw
 
 ## P6HUD-V1 — Read and navigate
 
-1. Confirm the endpoint and game controls are visible. Paste the prepared ID into **Session ID** and choose **Open existing session** as A. Note the current revision. Review the Movement choices at a compact size around 1200×720 and a larger size around 1600×900. Check the entire board fits and the viewer, phase and missions remain readable.
+1. Confirm the endpoint and game controls are visible. Paste the prepared ID into **Session ID** and choose **Open existing session** as A. Note the current revision. Review the Movement choices at a compact size around 1200×720 and a larger size around 1600×900. Maximize, then restore the game to check both inspector placements. Window borders and desktop scaling affect the breakpoint. Check the entire board fits and the viewer, phase and missions remain readable.
 2. Inspect the roster, scroll its contents and check the camera does not move. Zoom with the wheel over the board and press F with board focus. Inspect the placed infantry or choose **Show on board**. Check the matching unit, five highlighted tokens and the selected member’s pose. Confirm navigation leaves the revision and zero accepted actions unchanged.
 
 ## P6HUD-V2 — Change viewers and act
@@ -111,7 +111,7 @@ Open the same ID as A. Hand off and select Ready. Check HTTP 401 and the retry b
 
 ## P6HUD-H1 — Visual direction
 
-The coordinator supplies compact and large captures of this build. Inspect both at native size. Check whether the text and contrast are comfortable, the panels leave enough board space, and the selected unit and command buttons are easy to identify. Reply with approval or specific changes. This owner decision blocks merge. Running the game again is optional.
+The coordinator supplies compact and large captures of this build. Inspect both at native size. Check whether the text and contrast are comfortable, the panels leave enough board space, and the selected unit and command buttons are easy to identify. Reply with approval or specific changes. This owner decision blocks merge. Running the game again is optional. The [owner review section](../plans/unreal-migration-plan.md#owner-review-for-p6hud-h1) lists the two local captures and decision criteria.
 
 ## Automated live checks
 
