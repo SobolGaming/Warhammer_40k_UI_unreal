@@ -74,11 +74,11 @@ def placement(actor, proposal):
     return {"submission_kind": "parameterized_payload", "payload": payload}
 
 
-def prepare():
+def prepare(*, prefix="p4r-", steps=STEPS):
     raw = (core.ROOT / "Content/RuntimeData/Core" / core.PIN / "session-create.json").read_bytes()
     require(hashlib.sha256(raw).hexdigest() == core.FIXTURE_SHA256, "unexpected creation fixture")
     payload = json.loads(raw)
-    game = "p4r-" + secrets.token_hex(16)
+    game = prefix + secrets.token_hex(16)
     payload["config"].update(game_id=game, private_rng_seed=secrets.token_hex(32))
     created = core.request(core.ADMIN, "/sessions", payload, expected=201)
     session = "session-" + game
@@ -87,7 +87,7 @@ def prepare():
             and created["session_revision"] == 0, "unexpected creation response")
     core.command(session, core.ADMIN, 0, {"submission_kind": "start_session"})
     scouts = {}
-    for actor, decision, option in STEPS:
+    for actor, decision, option in steps:
         revision, view = core.projection(session, actor)
         request_id = check_offer(view, actor, decision, option)
         if option is None:

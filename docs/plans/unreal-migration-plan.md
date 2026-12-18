@@ -1,10 +1,70 @@
 # Unreal client migration and development plan
 
-**Revision 197, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 200, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-SC1 — One straight Scout move
+
+[PR #16](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/16) merged as `24b4e0a47d33a08cdec8c6f82eb3e1f425026d9a` at 2026-12-18 14:01:40 UTC. Branch `codex/p4-scout-move` for [PR #17](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/17) starts at that merge. Use [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3345-L3364) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
+
+**Stop after the first ordinary Scout move and the next player's prebattle choices.** Support one unsplit, unattached ground unit of one to five placed, centered circular models. Leave transports, reserves, intermediate waypoints, other movement kinds and Linux acceptance open.
+
+### Implementation
+
+- [x] Bind the standard `submit_scout_move` offer to the current viewer, revision, action, rule, issued distance, proposal context, ordered members and original poses. Block stale, mixed and unsupported offers.
+- [x] Show the issued distance, each starting pose and a typed or board-picked destination. Review straight ground paths with pink endpoints and inspectable original models. Support edit, cancel and privacy-cleared handoff.
+- [x] Confirm once using a public `ScoutMoveProposal` and a two-pose `PathWitness` entry per member, including unchanged models. Preserve full starts and facings. Core alone validates movement. Reconcile the original rejected command and verify the unchanged offer before restoring edits.
+
+### Verification
+
+- [x] Independent code and requirements reviews. Build Windows x64 Editor and standalone Game, cook, compare the entire copied package, run offline, Unit, Camera, packaged resources, Managed and Attach tests.
+- [x] Run live single and group placement, redeployment and Scout tests. Verify HTTP 422 lock, explicit recovery, unchanged starts, one corrected group, both player views, unchanged opposing models and four unplaced reserves.
+- [x] **P4S-V1 — Scout editing and privacy.** Open the prepared game as A. Inspect A's scout at (2,50). Choose Scout Move, check the six-inch offer and five starts. Pick a destination, cancel, then pick again and arm another row. Hand off to B. Check the curtain, no A editor for B and clean fields with no armed row on return.
+- [x] **P4S-V2 — Review and movement.** Pick near (6,50), type the other four destinations from the guide, all facing zero. Review five pink endpoints, inspect the original, edit and review again. Confirm once. Inspect the moved scout and empty start, refresh and hand off to B. Verify B's choices and both views. Close normally and check server ownership.
+
+Both required screen checks passed. For an optional repeat, use a single Windows x64 standalone Development Game window for up to ten minutes. Follow the [build, copy, dedicated server and input guide](../development/p4-scout-testing.md). With terminal 1 running Core on port 19159, use PowerShell 7 in the Unreal repository root in terminal 2.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+& ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
+$receiptPath = & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_scout.py
+if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
+(Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).session_id
+$taskExe = (Get-Content -LiteralPath './.local/p4scout-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+& ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
+```
+
+Record tester, UTC, frozen source, binary and Core identities, observations, private evidence location and cleanup. Keep captures, IDs, logs and receipts private. No owner style decision is required.
+
+### Initial verification
+
+The first candidate `e767c58` passed the offline controls. The Windows build failed when Unreal compiled two existing JSON field helpers together. A source audit also found a missing Python import for the disposable receipt name. The repair distinguishes the test helper, initializes the parsed start vector explicitly and restores the import. Keep the failed build and review separate from the next candidate.
+
+### Windows build and regression results
+
+[Independent code and requirements reviews and 341 automated cases](evidence/2026-12-18-p4scout-native.json) passed on `6a13823ee1d366dc8c4db2de10232c8ca2f2effe`. Both Windows targets built. The copied Development Game matched the archive across all 50 files. The total comprises 139 offline checks, 56 Unit and Camera cases, 132 historical E01 boundary cases, four resource checks, three workflows per Core mode and four live sessions.
+
+The first boundary invocation omitted its fixture root. After supplying it, Unreal passed the 132 expanded cases but the supervisor timed out waiting for owned descendants. The isolated repeat checked all 132 and exited normally. The build still reports C4701 warnings at two unchanged E02 sites. Start labels use 15 significant digits, so retyping them can lose precision. The submitted starting poses retain their full values.
+
+Single, group and redeployment regressions passed. An over-budget fifth Scout path returned HTTP 422. Explicit reconciliation verified the original offer and unchanged starts. The corrected four-inch move updated all five scouts. Both player views agreed, with B’s models and all four reserves unchanged and B offered the next choices.
+
+After the dedicated server and fresh game are ready, the following command can replace the final two lines of terminal 2’s setup block on this workstation. Run just one copy. Enter the printed ID and choose **Open existing session**.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4scout\6a13823\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen results
+
+**P4S-V1 and P4S-V2 passed. No owner retest is required.** Codex used Computer Use on 2026-12-18 from 14:18 to 14:22 UTC. The [screen record](evidence/2026-12-18-p4scout-visible.json) binds launch checkpoint `23f814a07f8f6b5de01238dac2f338dcc17e20c1` to the packaged Windows game from `6a13823` and the pinned Core 49.3.0. The game ran for 264 seconds. The 54 private captures are under `.local/development/p4scout-visible-captures/`.
+
+- **P4S-V1** — A saw all five starts and the six-inch offer. Picking and cancelling affected only the draft. Handing off with row two armed hid the board and removed the editor. A returned to blank destinations with no active pick.
+- **P4S-V2** — A picked (5.850,50.143) and typed the other four endpoints. Review showed five pink markers alongside ten actual models. Scout 001 remained inspectable at (2,50,0). Edit kept the values and removed the markers. One confirmation moved all five. The old start was empty. After refresh and handoff B saw 001 at (5.850,50.143,0), facing 0°, and both next choices. We stopped before either choice.
+
+The launcher and game exited normally. Both Core views confirmed the positions, unchanged opposing models and four unplaced reserves. The attached server stayed healthy until the test owner stopped it without force. Linux and broader P4 acceptance remain open.
 
 ## P4-RD1 — Redeploy one placed unit
 
@@ -599,7 +659,7 @@ The owner explicitly confirmed on 2026-10-24 that the Python UI baseline is `War
 
 ## What exists today
 
-The current Windows development preview has Editor and standalone Development Game routes. It creates/starts one canonical development session or reopens a known active ID as player-a on a retained Core service, displays that viewer's projection, offers nonparameterized finite choices, submits one offered setup choice and refreshes the authoritative result. It supports local handoff, a read-only public roster scoped to the current viewer, token inspection and ordinary ground deployment of one to five models per supported unit with review and explicit confirmation. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) lets the player type X/Y or pick a ground point for each row. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) lets the player review and replace an eligible placed unit while keeping the original tokens available for inspection until confirmation. Its current world DTO and fixed panel are deliberately small. It has basic 3D board rendering, managed/attached Core startup and camera controls. P1b passed bounded non-visible and visible Windows package checks, including the actual manual launcher, viewer-safe status, camera/UI behavior, HTTP401 and normal ownership cleanup. See the [migration evidence index](README.md) for exact revisions and limits.
+The current Windows development preview has Editor and standalone Development Game routes. It creates/starts one canonical development session or reopens a known active ID as player-a on a retained Core service, displays that viewer's projection, offers nonparameterized finite choices, submits one offered setup choice and refreshes the authoritative result. It supports local handoff, a read-only public roster scoped to the current viewer, token inspection and ordinary ground deployment of one to five models per supported unit with review and explicit confirmation. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) lets the player type X/Y or pick a ground point for each row. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) lets the player review and replace an eligible placed unit while keeping the original tokens available for inspection until confirmation. [P4-SC1](#p4-sc1--one-straight-scout-move) adds a straight Scout move for one eligible unit with editable destinations and a preview before confirmation. Its current world DTO and fixed panel are deliberately small. It has basic 3D board rendering, managed/attached Core startup and camera controls. P1b passed bounded non-visible and visible Windows package checks, including the actual manual launcher, viewer-safe status, camera/UI behavior, HTTP401 and normal ownership cleanup. See the [migration evidence index](README.md) for exact revisions and limits.
 
 It does not yet provide general parameterized gameplay editors, complete roster/world/HUD synchronization, configurable live HUD/profile parity, other viewer modes or durable recovery. The Development folder is not clean-machine or release delivery. The older cooked Game parser/caller proof is narrower than the current package checks. Authored profile roundtrip source at `0719125` remains deferred, unreviewed and unexecuted; earlier parser/P0 passes do not establish live profile parity.
 
@@ -695,7 +755,7 @@ Verification:
 
 ### P4 — Play setup, placement and movement through Core
 
-[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. The broader setup, placement and movement criteria remain open.
+[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. The broader setup, placement and movement criteria remain open.
 
 Implementation:
 

@@ -69,7 +69,14 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
         };
         if (!Coordinate(Row.X, TEXT("X"), Pose.PositionInches.X) ||
             !Coordinate(Row.Y, TEXT("Y"), Pose.PositionInches.Y)) { return false; }
-        if (!ReadDecimal(Row.Facing, Pose.FacingDegrees) || Pose.FacingDegrees < 0.0 || Pose.FacingDegrees >= 360.0)
+        // Keep an untouched Scout facing exact, even for a small angle whose
+        // round-trip display uses scientific notation. Typed edits stay decimal.
+        const double StartFacing = Current.Members[Index].StartFacingDegrees;
+        if (Current.IsScoutMove() && Row.Facing.Equals(FString::Printf(TEXT("%.17g"), StartFacing), ESearchCase::CaseSensitive))
+        {
+            Pose.FacingDegrees = StartFacing;
+        }
+        else if (!ReadDecimal(Row.Facing, Pose.FacingDegrees) || Pose.FacingDegrees < 0.0 || Pose.FacingDegrees >= 360.0)
         {
             Error = FString::Printf(TEXT("Row %d needs a facing of at least 0 and less than 360 degrees."), Index + 1);
             return false;

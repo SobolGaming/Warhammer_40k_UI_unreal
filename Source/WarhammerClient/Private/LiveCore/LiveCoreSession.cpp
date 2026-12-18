@@ -293,7 +293,7 @@ bool DeploymentMission(const TSharedPtr<FJsonObject>& Projection, const TSharedP
     {
         FString Id;
         // PreBattleProposalRequest carries these IDs only inside mission_setup.
-        if (!String(Mission, Key, Id) || (!Offer.bRedeployment && !IsString(Proposal, Key, *Id))) { return false; }
+        if (!String(Mission, Key, Id) || (!Offer.IsPrebattle() && !IsString(Proposal, Key, *Id))) { return false; }
     }
     TArray<FString> ZoneIds;
     const TArray<TSharedPtr<FJsonValue>>* Zones = nullptr;
@@ -314,9 +314,9 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     const FString& SessionId, const FLiveCoreState& State)
 {
     FLiveCoreDeploymentRequest Offer;
-    Offer.bRedeployment = Exact(State.RequestType, TEXT("submit_redeploy_placement"));
-    const bool bRedeploy = Offer.bRedeployment;
-    const TCHAR* Step = bRedeploy ? TEXT("redeploy_units") : TEXT("deploy_armies");
+    if (Exact(State.RequestType, TEXT("submit_scout_move"))) { Offer.Action = ELiveCoreGroundAction::ScoutMove; }
+    else if (Exact(State.RequestType, TEXT("submit_redeploy_placement"))) { Offer.Action = ELiveCoreGroundAction::Redeployment; }
+    const TCHAR* Step = Offer.SetupStep();
     Offer.SessionId = SessionId;
     Offer.Revision = State.ProjectionRevision;
     Offer.PlayerId = State.ViewerPlayerId;
@@ -335,12 +335,11 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         !IsString(Proposal, TEXT("decision_type"), Offer.DecisionType()) ||
         !IsString(Proposal, TEXT("actor_id"), *Offer.PlayerId) || !IsString(Proposal, TEXT("player_id"), *Offer.PlayerId) ||
         !IsString(Proposal, TEXT("setup_step"), Step) ||
-        !IsString(Proposal, TEXT("proposal_kind"), bRedeploy ? TEXT("redeploy_placement") : TEXT("deployment_placement")) ||
-        !IsString(Proposal, TEXT("placement_kind"), bRedeploy ? TEXT("redeploy") : TEXT("deployment")) ||
+        !IsString(Proposal, TEXT("proposal_kind"), Offer.ProposalKind()) ||
         !String(Proposal, TEXT("game_id"), Offer.GameId) || !IsString(Projection, TEXT("game_id"), *Offer.GameId) ||
         !String(Proposal, TEXT("ruleset_descriptor_hash"), Offer.RulesetHash) ||
         !String(Proposal, TEXT("source_decision_request_id"), SourceRequest) || !String(Proposal, TEXT("source_decision_result_id"), SourceResult) ||
-        !Context.IsValid() || Context->Values.Num() != (bRedeploy ? 3 : 2) || !Boolean(Context, TEXT("is_attached_rules_unit"), bAttached) || bAttached ||
+        !Context.IsValid() || Context->Values.Num() != (Offer.IsPrebattle() ? 3 : 2) || !Boolean(Context, TEXT("is_attached_rules_unit"), bAttached) || bAttached ||
         !String(Context, TEXT("source_rule_id"), Offer.SourceRuleId) ||
         !String(Proposal, TEXT("unit_instance_id"), Offer.UnitId) ||
         !StringIds(Proposal, TEXT("component_unit_instance_ids"), Components) || Components.Num() != 1 || !Exact(Components[0], Offer.UnitId) ||
@@ -348,18 +347,25 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         ModelIds.IsEmpty() || ModelIds.Num() > FLiveCoreDeploymentRequest::MaxMembers)
     { return {}; }
 
-    if (bRedeploy)
+    if (Offer.IsPrebattle())
     {
-        // Only the pinned standard prebattle action, never a Scout or reserve proposal.
-        // All 21 fields of Core 49.3 PreBattleProposalRequest are checked here,
-        // in the common header above and in DeploymentMission below.
-        constexpr int32 PreBattleRequestFields = 21;
-        if (Proposal->Values.Num() != PreBattleRequestFields || !Null(Proposal, TEXT("scout_distance_inches")) ||
-            !IsString(Proposal, TEXT("source_rule_id"), *Offer.SourceRuleId) ||
-            !IsString(Proposal, TEXT("action_kind"), TEXT("redeploy")) ||
-            !IsString(Context, TEXT("action_kind"), TEXT("redeploy"))) { return {}; }
+        // Core 49.3 uses the same 21-field request for placement and movement.
+        // Check both discriminators before exposing a shared endpoint editor.
+        const TCHAR* ActionKind = Offer.IsScoutMove() ? TEXT("scout_move") : TEXT("redeploy");
+        if (Proposal->Values.Num() != 21 || !IsString(Proposal, TEXT("source_rule_id"), *Offer.SourceRuleId) ||
+            !IsString(Proposal, TEXT("action_kind"), ActionKind) || !IsString(Context, TEXT("action_kind"), ActionKind))
+        { return {}; }
+        if (Offer.IsScoutMove())
+        {
+            if (!Null(Proposal, TEXT("placement_kind")) ||
+                !Number(Proposal, TEXT("scout_distance_inches"), Offer.ScoutDistanceInches) || Offer.ScoutDistanceInches <= 0.0)
+            { return {}; }
+        }
+        else if (!IsString(Proposal, TEXT("placement_kind"), TEXT("redeploy")) ||
+            !Null(Proposal, TEXT("scout_distance_inches"))) { return {}; }
     }
-    else if (Field(Proposal, TEXT("action_kind")).IsValid() || Field(Proposal, TEXT("scout_distance_inches")).IsValid() ||
+    else if (!IsString(Proposal, TEXT("placement_kind"), TEXT("deployment")) ||
+        Field(Proposal, TEXT("action_kind")).IsValid() || Field(Proposal, TEXT("scout_distance_inches")).IsValid() ||
         Field(Proposal, TEXT("source_rule_id")).IsValid()) { return {}; }
 
     // The proposal supplies row order. The map supplies current ownership and
@@ -373,13 +379,15 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             Field(Model, TEXT("split_origin")).IsValid() || !CenteredCircle(Model, Radius))
         { return {}; }
         FLiveCoreDeploymentMember Member{Id, Radius};
-        if (bRedeploy)
+        if (Offer.IsPrebattle())
         {
             // ReadProjection has already validated this model's pose and facing.
             const auto Pose = Object(Model, TEXT("pose"));
-            double Z;
+            FVector Start = FVector::ZeroVector;
             if (!IsString(Model, TEXT("state"), TEXT("placed")) ||
-                !Number(Object(Pose, TEXT("position")), TEXT("z_inches"), Z) || Z != 0.0) { return {}; }
+                !Position(Object(Pose, TEXT("position")), Start) || Start.Z != 0.0 ||
+                !Number(Pose, TEXT("facing_degrees"), Member.StartFacingDegrees)) { return {}; }
+            Member.StartInches = FVector2D(Start.X, Start.Y);
             Member.PlacedPoseDigest = OfferDigest(Pose);
         }
         else if (!IsString(Model, TEXT("state"), TEXT("undeployed")) || !Null(Model, TEXT("pose"))) { return {}; }
@@ -414,18 +422,29 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
 
 bool FLiveCoreDeploymentRequest::HasPlacementContext() const
 {
-    if (!Exact(SourceRuleId, bRedeployment ? TEXT("core_rules:redeploy") : TEXT("core_rules_deploy_armies"))) { return false; }
+    if (IsScoutMove())
+    {
+        if (!Exact(SourceRuleId, TEXT("core_rules:scouts")) ||
+            !FMath::IsFinite(ScoutDistanceInches) || ScoutDistanceInches <= 0.0) { return false; }
+    }
+    else if (ScoutDistanceInches != 0.0 ||
+        !Exact(SourceRuleId, IsRedeployment() ? TEXT("core_rules:redeploy") : TEXT("core_rules_deploy_armies")))
+    { return false; }
     for (const auto& Member : Members)
     {
         const bool bOriginallyPlaced = !Member.PlacedPoseDigest.IsEmpty();
-        if (bOriginallyPlaced != bRedeployment) { return false; }
+        if (bOriginallyPlaced != IsPrebattle()) { return false; }
+        if (IsScoutMove() && (Member.StartInches.ContainsNaN() || FMath::Abs(Member.StartInches.X) > 1.e6 ||
+            FMath::Abs(Member.StartInches.Y) > 1.e6 || !FMath::IsFinite(Member.StartFacingDegrees) ||
+            Member.StartFacingDegrees < 0.0 || Member.StartFacingDegrees >= 360.0)) { return false; }
     }
     return true;
 }
 
 bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other) const
 {
-    return bRedeployment == Other.bRedeployment && Revision == Other.Revision && Exact(SessionId, Other.SessionId) && Exact(PlayerId, Other.PlayerId) &&
+    return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
+        Revision == Other.Revision && Exact(SessionId, Other.SessionId) && Exact(PlayerId, Other.PlayerId) &&
         Exact(ArmyId, Other.ArmyId) && Exact(UnitId, Other.UnitId) && Members == Other.Members &&
         Exact(RequestId, Other.RequestId) && Exact(GameId, Other.GameId) && Exact(RulesetHash, Other.RulesetHash) &&
         Exact(SourceRuleId, Other.SourceRuleId) && Exact(ProposalDigest, Other.ProposalDigest);
@@ -649,7 +668,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             if (!bHasActor) { Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedActor; }
             else if (!Exact(Actor, ExpectedViewerPlayerId)) { Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::OtherActor; }
             else if (Exact(Candidate.RequestType, TEXT("submit_deployment_placement")) ||
-                Exact(Candidate.RequestType, TEXT("submit_redeploy_placement")))
+                Exact(Candidate.RequestType, TEXT("submit_redeploy_placement")) ||
+                Exact(Candidate.RequestType, TEXT("submit_scout_move")))
             {
                 if (Parameterized) { Candidate.Deployment = DeploymentOffer(P, Pending, Models, SessionId, Candidate); }
                 Candidate.DecisionPresentation = Candidate.Deployment.IsSet() ? ELiveCoreDecisionPresentation::Deployment :
@@ -822,6 +842,20 @@ FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId, in
     Submission->SetStringField(TEXT("option_id"), OptionId);
     return Command(SessionId, CommandId, RevisionValue, &RequestId, Submission);
 }
+static TSharedRef<FJsonObject> GroundPose(const FVector2D& PositionInches, double FacingDegrees)
+{
+    auto Point = MakeShared<FJsonObject>();
+    Point->SetNumberField(TEXT("x"), PositionInches.X);
+    Point->SetNumberField(TEXT("y"), PositionInches.Y);
+    Point->SetNumberField(TEXT("z"), 0.0);
+    auto Facing = MakeShared<FJsonObject>();
+    Facing->SetNumberField(TEXT("degrees"), FacingDegrees);
+    auto Pose = MakeShared<FJsonObject>();
+    Pose->SetObjectField(TEXT("position"), Point);
+    Pose->SetObjectField(TEXT("facing"), Facing);
+    return Pose;
+}
+
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
     const TArray<FLiveCoreDeploymentPose>& Poses)
 {
@@ -832,7 +866,7 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
         Poses.IsEmpty() || Poses.Num() > FLiveCoreDeploymentRequest::MaxMembers || Poses.Num() != Offer.Members.Num())
     { return FString(); }
 
-    TArray<TSharedPtr<FJsonValue>> Placements;
+    TArray<TSharedPtr<FJsonValue>> Entries;
     TSet<FString> Seen;
     for (int32 Index = 0; Index < Poses.Num(); ++Index)
     {
@@ -846,22 +880,28 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
         { return FString(); }
         Seen.Add(Row.ModelId);
 
-        auto Point = MakeShared<FJsonObject>();
-        Point->SetNumberField(TEXT("x"), PositionInches.X);
-        Point->SetNumberField(TEXT("y"), PositionInches.Y);
-        Point->SetNumberField(TEXT("z"), 0.0);
-        auto Facing = MakeShared<FJsonObject>();
-        Facing->SetNumberField(TEXT("degrees"), Row.FacingDegrees);
-        auto Pose = MakeShared<FJsonObject>();
-        Pose->SetObjectField(TEXT("position"), Point);
-        Pose->SetObjectField(TEXT("facing"), Facing);
+        const auto Pose = GroundPose(PositionInches, Row.FacingDegrees);
+        if (Offer.IsScoutMove())
+        {
+            // Every issued model gets one segment, even when both poses match.
+            // Use the projection's actual start, never the formatted UI text.
+            const auto& Member = Offer.Members[Index];
+            TArray<TSharedPtr<FJsonValue>> Segment;
+            Segment.Add(MakeShared<FJsonValueObject>(GroundPose(Member.StartInches, Member.StartFacingDegrees)));
+            Segment.Add(MakeShared<FJsonValueObject>(Pose));
+            auto Path = MakeShared<FJsonObject>();
+            Path->SetStringField(TEXT("model_id"), Row.ModelId);
+            Path->SetArrayField(TEXT("poses"), MoveTemp(Segment));
+            Entries.Add(MakeShared<FJsonValueObject>(Path));
+            continue;
+        }
         auto Placement = MakeShared<FJsonObject>();
         Placement->SetStringField(TEXT("army_id"), Offer.ArmyId);
         Placement->SetStringField(TEXT("player_id"), Offer.PlayerId);
         Placement->SetStringField(TEXT("unit_instance_id"), Offer.UnitId);
         Placement->SetStringField(TEXT("model_instance_id"), Row.ModelId);
         Placement->SetObjectField(TEXT("pose"), Pose);
-        Placements.Add(MakeShared<FJsonValueObject>(Placement));
+        Entries.Add(MakeShared<FJsonValueObject>(Placement));
     }
 
     auto Context = MakeShared<FJsonObject>();
@@ -869,21 +909,32 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
     Context->SetStringField(TEXT("source_rule_id"), Offer.SourceRuleId);
     auto Payload = MakeShared<FJsonObject>();
     Payload->SetStringField(TEXT("proposal_request_id"), Offer.RequestId);
-    if (Offer.bRedeployment)
+    if (Offer.IsPrebattle())
     {
-        Context->SetStringField(TEXT("action_kind"), TEXT("redeploy"));
-        Payload->SetStringField(TEXT("action_kind"), TEXT("redeploy"));
+        const TCHAR* ActionKind = Offer.IsScoutMove() ? TEXT("scout_move") : TEXT("redeploy");
+        Context->SetStringField(TEXT("action_kind"), ActionKind);
+        Payload->SetStringField(TEXT("action_kind"), ActionKind);
         Payload->SetStringField(TEXT("source_rule_id"), Offer.SourceRuleId);
     }
-    Payload->SetStringField(TEXT("proposal_kind"), Offer.bRedeployment ? TEXT("redeploy_placement") : TEXT("deployment_placement"));
+    Payload->SetStringField(TEXT("proposal_kind"), Offer.ProposalKind());
     Payload->SetStringField(TEXT("game_id"), Offer.GameId);
     Payload->SetStringField(TEXT("ruleset_descriptor_hash"), Offer.RulesetHash);
-    Payload->SetStringField(TEXT("setup_step"), Offer.bRedeployment ? TEXT("redeploy_units") : TEXT("deploy_armies"));
+    Payload->SetStringField(TEXT("setup_step"), Offer.SetupStep());
     Payload->SetStringField(TEXT("player_id"), Offer.PlayerId);
     Payload->SetStringField(TEXT("unit_instance_id"), Offer.UnitId);
-    Payload->SetStringField(TEXT("placement_kind"), Offer.bRedeployment ? TEXT("redeploy") : TEXT("deployment"));
     Payload->SetObjectField(TEXT("context"), Context);
-    Payload->SetArrayField(TEXT("model_placements"), MoveTemp(Placements));
+    if (Offer.IsScoutMove())
+    {
+        auto Witness = MakeShared<FJsonObject>();
+        Witness->SetArrayField(TEXT("model_paths"), MoveTemp(Entries));
+        Payload->SetObjectField(TEXT("witness"), Witness);
+        Payload->SetNumberField(TEXT("scout_distance_inches"), Offer.ScoutDistanceInches);
+    }
+    else
+    {
+        Payload->SetStringField(TEXT("placement_kind"), Offer.IsRedeployment() ? TEXT("redeploy") : TEXT("deployment"));
+        Payload->SetArrayField(TEXT("model_placements"), MoveTemp(Entries));
+    }
     auto Submission = MakeShared<FJsonObject>();
     Submission->SetStringField(TEXT("submission_kind"), TEXT("parameterized_payload"));
     Submission->SetObjectField(TEXT("payload"), Payload);
@@ -1168,12 +1219,12 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
         !Exact(State.SessionId, Offer.SessionId) || !Exact(State.ViewerPlayerId, Offer.PlayerId) ||
         !Exact(ExpectedViewerPlayerId, Offer.PlayerId) || State.SessionRevision != Offer.Revision ||
         State.ProjectionRevision != Offer.Revision || Offer.Revision < 0 || Offer.Revision >= E01::MaximumExactRevision)
-    { Fail(TEXT("Only a reviewed deployment from this player's current projection may be submitted.")); return false; }
+    { Fail(TEXT("Only a reviewed action from this player's current projection may be submitted.")); return false; }
     FPendingCommand Command;
     Command.Id = TEXT("unreal-deploy-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = Offer.Revision; Command.Operation = TEXT("submit_parameterized_decision");
     Command.Body = LiveCoreProtocol::MakeDeploymentCommand(Offer, Command.Id, Poses);
-    if (Command.Body.IsEmpty()) { Fail(TEXT("The reviewed deployment could not be encoded.")); return false; }
+    if (Command.Body.IsEmpty()) { Fail(TEXT("The reviewed action could not be encoded.")); return false; }
     Command.Deployment = Offer;
     BeginPlayerCommand(MoveTemp(Command));
     return true;
@@ -1219,7 +1270,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         // read. Remain UNKNOWN with the original body until scope is revalidated.
         if (bInvalidDeployment && State.bUnknown && Exact(Retained.InvalidDeploymentResponse, Diagnostic))
         {
-            State.Status = TEXT("Checking whether Core still offers the same deployment…");
+            State.Status = TEXT("Checking whether Core still offers the same request and starting state…");
             FetchProjection();
             return;
         }
@@ -1268,7 +1319,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text)
     if (State.bUnknown)
     {
         // Never publish a different offer, actor or revision as evidence that
-        // the previous deployment can be edited again. A GET is not a receipt.
+        // the previous draft can be edited again. A GET is not a receipt.
         if (!PendingCommand.IsSet() || PendingCommand->InvalidDeploymentResponse.IsEmpty() ||
             !PendingCommand->Deployment.IsSet() || !Candidate.Deployment.IsSet() ||
             Candidate.SessionRevision != PendingCommand->ExpectedRevision ||
@@ -1277,11 +1328,11 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text)
             // Observed drift permanently disqualifies this draft. Keep the exact
             // command for receipt recovery, even if the old offer appears later.
             if (PendingCommand.IsSet()) { PendingCommand->Deployment.Reset(); }
-            MarkUnknown(TEXT("Core did not confirm the same deployment. The command remains unresolved."), false);
+            MarkUnknown(TEXT("Core did not confirm the same request and starting state. The command remains unresolved."), false);
             return;
         }
         Candidate.Error = PendingCommand->InvalidDeploymentResponse;
-        Candidate.Status = TEXT("Core still offers the same deployment. Edit and review again. No command receipt was supplied.");
+        Candidate.Status = TEXT("Core still offers the same request and starting state. Edit and review again. No command receipt was supplied.");
         Candidate.bUnknown = false; Candidate.bCanReconcile = false;
         PendingCommand.Reset();
         State = MoveTemp(Candidate);

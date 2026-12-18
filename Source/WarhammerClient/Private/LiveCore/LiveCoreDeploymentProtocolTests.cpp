@@ -91,6 +91,28 @@ FString RedeployProjection(int32 Count)
         TEXT(R"("state":"placed","pose":{"position":{"x_inches":2,"y_inches":3,"z_inches":0},"facing_degrees":90})"));
     return Body;
 }
+
+FString ScoutProjection(int32 Count)
+{
+    FString Body = RedeployProjection(Count);
+    Body.ReplaceInline(TEXT("submit_redeploy_placement"), TEXT("submit_scout_move"));
+    Body.ReplaceInline(TEXT("redeploy_units"), TEXT("resolve_prebattle_actions"));
+    Body.ReplaceInline(TEXT("core_rules:redeploy"), TEXT("core_rules:scouts"));
+    Body.ReplaceInline(TEXT(R"("action_kind":"redeploy")"), TEXT(R"("action_kind":"scout_move")"));
+    Body.ReplaceInline(TEXT(R"("proposal_kind":"redeploy_placement","placement_kind":"redeploy")"),
+        TEXT(R"("proposal_kind":"scout_move","placement_kind":null)"));
+    Body.ReplaceInline(TEXT(R"("scout_distance_inches":null)"), TEXT(R"("scout_distance_inches":6)"));
+
+    // Model 1 is first in the map and last in the requested move order.
+    const FString Start = TEXT(R"("x_inches":2,"y_inches":3,"z_inches":0},"facing_degrees":90)");
+    const int32 At = Body.Find(Start, ESearchCase::CaseSensitive);
+    if (At != INDEX_NONE)
+    {
+        Body = Body.Left(At) + TEXT(R"("x_inches":9.123456789012345,"y_inches":7.25,"z_inches":0},"facing_degrees":21.5)")
+            + Body.Mid(At + Start.Len());
+    }
+    return Body;
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRedeployOfferTest, "Warhammer.LiveCore.Unit.Redeploy.Offer", LiveCoreDeploymentTest::ProtocolFlags)
@@ -104,7 +126,8 @@ bool FLiveCoreRedeployOfferTest::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("Placed five model unit"), Read(Original) && State.Deployment.IsSet())) { return false; }
     const auto Offer = *State.Deployment;
     TestTrue(TEXT("Original tokens and exact request order"), State.Models.Num() == 5 && State.UnplacedModelCount == 0 &&
-        State.Options.IsEmpty() && Offer.bRedeployment && Offer.HasPlacementContext() && Offer.Members.Num() == 5 &&
+        State.Options.IsEmpty() && Offer.Action == ELiveCoreGroundAction::Redeployment &&
+        Offer.HasPlacementContext() && Offer.Members.Num() == 5 &&
         Offer.Members[0].ModelId == TEXT("model-5") && Offer.Members[0].RadiusInches == 5.125);
 
     auto Block = [&](const TCHAR* Before, const TCHAR* After)
@@ -170,6 +193,131 @@ bool FLiveCoreRedeployEnvelopeTest::RunTest(const FString& Parameters)
     Offer = *State.Deployment;
     Offer.Members[0].PlacedPoseDigest.Reset();
     TestTrue(TEXT("Missing original rejected"), Encode().IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutOfferTest, "Warhammer.LiveCore.Unit.Scout.Offer", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreScoutOfferTest::RunTest(const FString& Parameters)
+{
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&](const FString& Body)
+    { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error); };
+    const FString Original = LiveCoreDeploymentTest::ScoutProjection(5);
+    if (!TestTrue(TEXT("Standard Scout offer"), Read(Original) && State.Deployment.IsSet())) { return false; }
+    const auto Offer = *State.Deployment;
+    TestTrue(TEXT("Exact ordered members with their own starts"), State.Options.IsEmpty() && State.Models.Num() == 5 &&
+        Offer.IsScoutMove() && Offer.HasPlacementContext() && Offer.ScoutDistanceInches == 6 && Offer.Members.Num() == 5 &&
+        Offer.Members[0].ModelId == TEXT("model-5") && Offer.Members[0].StartInches == FVector2D(2, 3) &&
+        Offer.Members.Last().ModelId == TEXT("model-1") && Offer.Members.Last().StartFacingDegrees == 21.5);
+
+    auto Block = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Original, ESearchCase::CaseSensitive) && Read(Changed) &&
+            !State.Deployment.IsSet() && State.Options.IsEmpty() &&
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment);
+    };
+    Block(TEXT("submit_scout_move"), TEXT("submit_redeploy_placement"));
+    Block(TEXT("resolve_prebattle_actions"), TEXT("redeploy_units"));
+    Block(TEXT("core_rules:scouts"), TEXT("core_rules:redeploy"));
+    Block(TEXT(R"("action_kind":"scout_move")"), TEXT(R"("action_kind":"dedicated_transport_scout_move")"));
+    Block(TEXT(R"("proposal_kind":"scout_move")"), TEXT(R"("proposal_kind":"scout_reserve_setup")"));
+    Block(TEXT(R"("placement_kind":null)"), TEXT(R"("placement_kind":"redeploy")"));
+    Block(TEXT(R"("scout_distance_inches":6)"), TEXT(R"("scout_distance_inches":null)"));
+    Block(TEXT(R"("scout_distance_inches":6)"), TEXT(R"("scout_distance_inches":"6")"));
+    Block(TEXT(R"("scout_distance_inches":6)"), TEXT(R"("scout_distance_inches":0)"));
+    Block(TEXT(R"("scout_distance_inches":6)"), TEXT(R"("scout_distance_inches":-1)"));
+    Block(TEXT(R"("scout_distance_inches":6)"), TEXT(R"("scout_distance_inches":6,"extra":true)"));
+    Block(TEXT(R"("is_parameterized":true)"), TEXT(R"("is_parameterized":false)"));
+    Block(TEXT(R"("is_attached_rules_unit":false)"), TEXT(R"("is_attached_rules_unit":true)"));
+    Block(TEXT(R"("owner_player_id":"player-a")"), TEXT(R"("owner_player_id":"player-b")"));
+    Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"placed","split_origin":{})"));
+    Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"reserves")"));
+    Block(TEXT(R"("z_inches":0)"), TEXT(R"("z_inches":1)"));
+    Block(TEXT(R"("model-2","model-1")"), TEXT(R"("model-2")"));
+    Block(TEXT(R"("model-2","model-1")"), TEXT(R"("model-2","model-2")"));
+    TestTrue(TEXT("Oversize unit withheld"), Read(LiveCoreDeploymentTest::ScoutProjection(6)) &&
+        !State.Deployment.IsSet() && State.Options.IsEmpty());
+    TestTrue(TEXT("Different starting pose invalidates the same-revision offer"), Read(Original.Replace(
+        TEXT(R"("facing_degrees":21.5)"), TEXT(R"("facing_degrees":22)"))) &&
+        State.Deployment.IsSet() && !Offer.Matches(*State.Deployment));
+    TestTrue(TEXT("Distance follows the request and invalidates the old offer"), Read(Original.Replace(
+        TEXT(R"("scout_distance_inches":6)"), TEXT(R"("scout_distance_inches":4.75)"))) &&
+        State.Deployment.IsSet() && State.Deployment->ScoutDistanceInches == 4.75 && !Offer.Matches(*State.Deployment));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutEnvelopeTest, "Warhammer.LiveCore.Unit.Scout.Envelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreScoutEnvelopeTest::RunTest(const FString& Parameters)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    FLiveCoreState State;
+    FString Error;
+    const FString Projection = LiveCoreDeploymentTest::ScoutProjection(2).Replace(
+        TEXT(R"("scout_distance_inches":6)"), TEXT(R"("scout_distance_inches":4.75)"));
+    if (!TestTrue(TEXT("Two-model Scout offer"), LiveCoreProtocol::ReadProjection(Projection, TEXT("session-test"),
+        State, Error) && State.Deployment.IsSet() && State.Deployment->Members.Num() == 2)) { return false; }
+    auto Offer = *State.Deployment;
+    TArray<FLiveCoreDeploymentPose> Ends = {
+        {TEXT("model-2"), FVector2D(2, 3), 90},
+        {TEXT("model-1"), FVector2D(10.125, 8.5), 359.875}
+    };
+    auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Ends); };
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("Public Scout command"), Boundary::ReadCommandEnvelope(
+        Encode(), Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto Context = Payload->GetObjectField(TEXT("context"));
+    TestTrue(TEXT("Issued Scout context without placement fields"), Payload->Values.Num() == 12 &&
+        Payload->GetStringField(TEXT("proposal_request_id")) == TEXT("request-1") &&
+        Payload->GetStringField(TEXT("proposal_kind")) == TEXT("scout_move") &&
+        Payload->GetStringField(TEXT("game_id")) == TEXT("game-1") &&
+        Payload->GetStringField(TEXT("ruleset_descriptor_hash")) == TEXT("rules-1") &&
+        Payload->GetStringField(TEXT("setup_step")) == TEXT("resolve_prebattle_actions") &&
+        Payload->GetStringField(TEXT("player_id")) == TEXT("player-a") &&
+        Payload->GetStringField(TEXT("unit_instance_id")) == TEXT("unit-1") &&
+        Payload->GetStringField(TEXT("action_kind")) == TEXT("scout_move") &&
+        Payload->GetStringField(TEXT("source_rule_id")) == TEXT("core_rules:scouts") &&
+        Payload->GetNumberField(TEXT("scout_distance_inches")) == 4.75 &&
+        Context->Values.Num() == 3 && Context->GetStringField(TEXT("action_kind")) == TEXT("scout_move") &&
+        Context->GetStringField(TEXT("source_rule_id")) == TEXT("core_rules:scouts") &&
+        !Context->GetBoolField(TEXT("is_attached_rules_unit")));
+    const auto Witness = Payload->GetObjectField(TEXT("witness"));
+    const auto& Paths = Witness->GetArrayField(TEXT("model_paths"));
+    if (!TestTrue(TEXT("Every model, including stationary"), Witness->Values.Num() == 1 && Paths.Num() == 2)) { return false; }
+    for (int32 Index = 0; Index < Paths.Num(); ++Index)
+    {
+        const auto Path = Paths[Index]->AsObject();
+        const auto& Poses = Path->GetArrayField(TEXT("poses"));
+        if (!TestTrue(TEXT("Only the start and end in issued order"), Path->Values.Num() == 2 &&
+            Path->GetStringField(TEXT("model_id")) == Ends[Index].ModelId && Poses.Num() == 2)) { return false; }
+        auto CheckPose = [&](int32 At, FVector2D XY, double Facing)
+        {
+            const auto Pose = Poses[At]->AsObject();
+            const auto Point = Pose->GetObjectField(TEXT("position"));
+            TestTrue(TEXT("Exact ground pose"), Point->GetNumberField(TEXT("x")) == XY.X &&
+                Point->GetNumberField(TEXT("y")) == XY.Y && Point->GetNumberField(TEXT("z")) == 0 &&
+                Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == Facing);
+        };
+        CheckPose(0, Index == 0 ? FVector2D(2, 3) : FVector2D(9.123456789012345, 7.25), Index == 0 ? 90 : 21.5);
+        CheckPose(1, Ends[Index].PositionInches, Ends[Index].FacingDegrees);
+    }
+    Ends.Swap(0, 1);
+    TestTrue(TEXT("Reordered endpoints rejected"), Encode().IsEmpty());
+    Ends.Swap(0, 1);
+    Offer.Members[0].StartInches.X += 0.25;
+    TestFalse(TEXT("Typed start drift"), Offer.Matches(*State.Deployment));
+    Offer = *State.Deployment;
+    Offer.Members[0].StartFacingDegrees += 1;
+    TestFalse(TEXT("Typed start facing drift"), Offer.Matches(*State.Deployment));
+    Offer = *State.Deployment;
+    Offer.ScoutDistanceInches = 0;
+    TestTrue(TEXT("Invalid distance rejected"), !Offer.Matches(*State.Deployment) && Encode().IsEmpty());
+    Offer = *State.Deployment;
+    Offer.Members[0].PlacedPoseDigest.Reset();
+    TestTrue(TEXT("Missing original pose rejected"), Encode().IsEmpty());
     return true;
 }
 

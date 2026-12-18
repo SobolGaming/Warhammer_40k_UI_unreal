@@ -206,7 +206,7 @@ bool FLiveCoreRedeployAimTest::RunTest(const FString& Parameters)
     using namespace Warhammer::LiveCore;
     auto State = AimState();
     auto& Offer = *State.Deployment;
-    Offer.bRedeployment = true;
+    Offer.Action = ELiveCoreGroundAction::Redeployment;
     Offer.SourceRuleId = TEXT("core_rules:redeploy");
     for (auto& Member : Offer.Members) { Member.PlacedPoseDigest = TEXT("original"); }
     FDeploymentAim Aim;
@@ -228,6 +228,39 @@ bool FLiveCoreRedeployAimTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Stale aim cannot apply"), Aim.Apply(State, FVector2D(9, 4), Rows));
     OriginalDraft.OnSessionChanged(State);
     TestTrue(TEXT("Changed original discards submitted rows"), OriginalDraft.Rows.IsEmpty() && !OriginalDraft.Offer.IsSet());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutAimTest, "Warhammer.LiveCore.Unit.Scout.AimAndRecovery", AimFlags)
+bool FLiveCoreScoutAimTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    auto State = AimState();
+    auto& Offer = *State.Deployment;
+    Offer.Action = ELiveCoreGroundAction::ScoutMove;
+    Offer.SourceRuleId = TEXT("core_rules:scouts");
+    Offer.ScoutDistanceInches = 6;
+    for (auto& Member : Offer.Members) { Member.PlacedPoseDigest = TEXT("original"); }
+    State.RequestType = Offer.DecisionType();
+    FDeploymentAim Aim;
+    auto Rows = AimRows();
+    Offer.Members[0].StartFacingDegrees = 0.000000001;
+    Rows[0].Facing = FString::Printf(TEXT("%.17g"), Offer.Members[0].StartFacingDegrees);
+    TestTrue(TEXT("Pick a Scout endpoint"), Aim.Arm(State, 1) && Aim.Apply(State, FVector2D(6, 50), Rows) &&
+        Rows[1].X == TEXT("6.000") && Rows[1].Y == TEXT("50.000") && Rows[1].Facing == TEXT("180"));
+    FDeploymentDraft Draft;
+    if (!TestTrue(TEXT("Review paths"), Draft.Review(Offer, Rows))) { return false; }
+    Draft.Stage = FDeploymentDraft::EStage::Submitted;
+    TestTrue(TEXT("Original Scout facing retained"), Draft.Poses[0].FacingDegrees == Offer.Members[0].StartFacingDegrees);
+    auto Recovered = Draft;
+    Recovered.OnSessionChanged(State);
+    TestTrue(TEXT("Matching starts restore all inputs"), Recovered.Stage == FDeploymentDraft::EStage::Editing &&
+        SameInputs(Rows, Recovered.Rows) && Recovered.Poses.IsEmpty());
+    TestTrue(TEXT("New pick"), Aim.Arm(State, 0));
+    Offer.Members.Last().StartInches.X += 0.001;
+    TestFalse(TEXT("Changed start cancels pick"), Aim.Apply(State, FVector2D(3, 7), Rows));
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Different path drops submitted draft"), Draft.Rows.IsEmpty() && !Draft.Offer.IsSet());
     return true;
 }
 

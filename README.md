@@ -2,7 +2,9 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
-**P4-RD1 adds standard redeployment.** When Core offers redeployment, select a unit of up to five placed circular models. Pick or type every replacement position and facing. Review the pink markers alongside the current tokens, then choose **Confirm unit redeployment**. Core replaces the unit together. The [redeployment guide](docs/development/p4-redeployment-testing.md) provides a disposable game for this step. Scout movement and reserve arrivals remain separate work.
+**P4-SC1 adds a straight Scout move.** Choose the Scout Move offered by Core. Check the starting poses and distance, pick or type each destination and set its facing. Review the pink endpoints, then select **Confirm Scout move**. Core checks every path together. This first editor supports one unattached, unsplit unit of up to five placed circular models on the ground. See the [Scout walkthrough and packaged launch](docs/development/p4-scout-testing.md).
+
+**P4-RD1 adds standard redeployment.** When Core offers redeployment, select a unit of up to five placed circular models. Pick or type every replacement position and facing. Review the pink markers alongside the current tokens, then choose **Confirm unit redeployment**. Core replaces the unit together. The [redeployment guide](docs/development/p4-redeployment-testing.md) provides a disposable game for this step. Reserve arrivals remain separate work.
 
 **P4-DEP3 adds board input for ordinary deployment of one to five models.** Start a game and follow the [five-model walkthrough](docs/development/p4-board-deployment-testing.md#p4b-v1--input-and-privacy). Type X and Y in inches, or choose **Pick X/Y** for a model and click once on the board. The client fills only that row’s coordinates. You can edit them and enter a facing in degrees. Review the pink markers, then edit, cancel or confirm the entire unit. Only Core determines legality. A generic HTTP 422 locks further changes until explicit reconciliation and verification of the unchanged offer. Attached and split units remain unsupported.
 
@@ -16,15 +18,15 @@ Read [architecture.md](architecture.md) for the source tree, component boundarie
 
 ## Get started playing
 
-Run the commands below from the `Warhammer_40k_UI_unreal` repository root. For a standalone executable, use the [deployment package instructions](docs/development/p4-redeployment-testing.md). For the Editor route, complete [first-time setup and build](#first-time-setup-and-build).
+Run the commands below from the `Warhammer_40k_UI_unreal` repository root. For a standalone executable, use the [deployment package instructions](docs/development/p4-scout-testing.md). For the Editor route, complete [first-time setup and build](#first-time-setup-and-build).
 
 ### Windows: routine launch
 
-The launcher opens a built client. For a standalone launch, the [deployment guide](docs/development/p4-redeployment-testing.md) explains how to prepare Core, build and copy the whole Windows folder, run checks and save the executable path for later shells. After preparation, run this block in PowerShell 7.
+The launcher opens a built client. For a standalone launch, the [deployment guide](docs/development/p4-scout-testing.md) explains how to prepare Core, build and copy the whole Windows folder, run checks and save the executable path for later shells. After preparation, run this block in PowerShell 7.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
-$taskExe = (Get-Content -LiteralPath './.local/p4redeploy-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+$taskExe = (Get-Content -LiteralPath './.local/p4scout-client-executable.txt' -Raw -ErrorAction Stop).Trim()
 & ./scripts/Start-Client.ps1 -CoreVersion 49.3.0 -CoreMode Managed -Port 19158 -ClientExecutable $taskExe
 ```
 
@@ -102,7 +104,7 @@ UI clicks, text entry and panel scrolling retain their own input. Camera gesture
 
 ### Build a Windows standalone Development package
 
-The [complete build and copy recipe](docs/development/p4-redeployment-testing.md) builds the Game, copies the full folder outside the checkout and records the nested executable path. To build the archive alone in PowerShell 7, run the following command.
+The [complete build and copy recipe](docs/development/p4-scout-testing.md) builds the Game, copies the full folder outside the checkout and records the nested executable path. To build the archive alone in PowerShell 7, run the following command.
 
 ```powershell
 $package = & ./scripts/Build-ClientPackage.ps1
@@ -113,7 +115,7 @@ The command builds the Game and required Editor/cook targets, cooks the startup 
 The folder contains a root bootstrap executable, `WarhammerClient/Binaries/Win64/WarhammerClient.exe`, cooked content/engine dependencies and a separate prerequisite installer. Keep the entire folder together. Python Core remains separately installed/checked out; it is not embedded in this package. After following the full copy recipe, use the [Managed launch](#windows-routine-launch) above. To attach to a [separately started Core](docs/development/core-startup.md#windows-foreground-core-and-attach) on port 8765, run the following block.
 
 ```powershell
-$taskExe = (Get-Content -LiteralPath './.local/p4redeploy-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+$taskExe = (Get-Content -LiteralPath './.local/p4scout-client-executable.txt' -Raw -ErrorAction Stop).Trim()
 & ./scripts/Start-Client.ps1 -CoreVersion 49.3.0 -CoreMode Attach -Endpoint 'http://127.0.0.1:8765/' -ClientExecutable $taskExe
 ```
 
@@ -121,10 +123,10 @@ The manual Python launcher supports `--client-executable /absolute/path/to/Warha
 
 P1b verified three bounded visible packaged launches on this workstation: Managed, Attach and an intentional player-authentication error. All three Game/launcher pairs closed normally with exit 0, unchanged binary/four Config files and restored parent environment. Managed stopped its own Core; attached services survived client closure with HTTP200 health before their separate owner stopped them. This establishes the observed preview rendering/controls and lifecycle only. A Windows machine without Unreal installed, native Linux, general gameplay and packaged held-button/OS-switch behavior remain unverified.
 
-For the offscreen checks, use the [complete build and copy steps](docs/development/p4-redeployment-testing.md) first. These commands read the saved path to the nested executable.
+For the offscreen checks, use the [complete build and copy steps](docs/development/p4-scout-testing.md) first. These commands read the saved path to the nested executable.
 
 ```powershell
-$taskCopiedExe = (Get-Content -LiteralPath './.local/p4redeploy-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+$taskCopiedExe = (Get-Content -LiteralPath './.local/p4scout-client-executable.txt' -Raw -ErrorAction Stop).Trim()
 & ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskCopiedExe -Mode Resources
 & ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskCopiedExe -Mode Core -CoreVersion 49.3.0 -CoreMode Managed -Port 19084
 ```
