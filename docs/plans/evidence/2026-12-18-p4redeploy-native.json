@@ -1,0 +1,187 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "f4d7e9bb39ffd93e462e784d6bdec1b0e10f1ab0",
+  "criteria": "357128c3bdfa83514eaf18425ccf5065e9eadbe0",
+  "runtimeSource": "5b507dcf11a4b2b56082eefe14fc2a6c067ef156",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977510065,
+    "executableSha256": "dd57ad7258e04630f21afaf3acd728bb83593dd9d12dcbb5ff3fc7713379c58d",
+    "inventory": {
+      "privatePath": ".local/development/p4redeploy-outside-copy.json",
+      "sha256": "430e62ac516a2c90d5466a21c03f24fc284df5bc05e268240badb8aa828bf180"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4redeploy-package-result.json",
+      "sha256": "6b975eb22fb45fe9164b062c445be61b71c18a5dc278d347bb7ba37fd520f92b"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T044723Z-5f159403/uat-stdout.log",
+      "sha256": "010f49ebde624f63851ccfac07112e4ee2726b2b98f153bfe3c48c5515b24b48"
+    },
+    "startedUtc": "2026-12-18T04:47:23.5582160Z",
+    "finishedUtc": "2026-12-18T04:48:02.3942992Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 28,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4redeploy-offline.json",
+    "sha256": "6165528d993bb9fbf7aeabfff729d340a4b399e8aad37e32de1bd6366dcd9a51"
+  },
+  "native": {
+    "UnitAndCamera": {
+      "passed": 53,
+      "report": {
+        "privatePath": ".local/development/p4redeploy-unit-20261218T044806Z/result.json",
+        "sha256": "f15f50cc615a92d4f5c7f74004eef85e3f5a397feaec4e1cd2a3ebb3506b9bd4"
+      }
+    },
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T044826Z-58c0373967c644bf9564a85f8f678a4e/result.json",
+        "sha256": "e3d977b292914f1d5ba1af3523685573e700de0b9319cd54d0701cb79152d93d"
+      },
+      "hostStop": null
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T044833Z-57b2d99a1eab42479b06bacf6e351758/result.json",
+        "sha256": "12ed515e263f8b20cd8979b9310b29aa0795f147d111a8eb966ee3cedeb12aca"
+      },
+      "hostStop": {
+        "owned": true,
+        "status": "STOPPED",
+        "forcedTermination": false
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T044958Z-e2b3555df8b7497e9f85a38136ce5ced/result.json",
+        "sha256": "a9d0cbbaef4699800717cdcc3b6ea8f49698f541a80660d90be34bdb7071b905"
+      },
+      "hostStop": {
+        "owned": false,
+        "status": "ATTACHED_NOT_STOPPED"
+      },
+      "health": "ATTACHED_HEALTHY",
+      "ownerStop": "STOPPED",
+      "receipt": {
+        "privatePath": ".local/development/p4redeploy-attach-result.json",
+        "sha256": "46e94cc2c5985b66241422408014eb121e7043dd4ab3c69cc06992e03e271993"
+      }
+    },
+    "RealSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4redeploy-real-20261218T045058Z/result.json",
+        "sha256": "0c1e027793ff7b4dc94634a108c24903a57b84565f99eefda123ddb218b48c3b"
+      },
+      "finalViews": {
+        "privatePath": ".local/development/p4redeploy-real-recovery-check.json",
+        "sha256": "1e17f9b68b0d425635d3673cd1938cd7cbd84a59b422bb8053162b045f0ea201"
+      },
+      "ownerStop": {
+        "privatePath": ".local/development/p4redeploy-real-outer-stop.json",
+        "sha256": "6532ce5be9d773a4f7ee427ea57462fe2dc82667b6972488b125c01a0e25cacb"
+      },
+      "observations": "First HTTP 422 locked the command. Explicit replay and a matching offer restored editing. Corrected placement was committed. Both views confirmed six placed and eight undeployed, including player A at (7,57,0), facing zero, and five unchanged scouts."
+    },
+    "GroupSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4redeploy-fresh-20261218T045124Z/result.json",
+        "sha256": "b7bcbb726cf281c8498c24685098616853055b5f8442c1a32118247b61b3cdef"
+      },
+      "observations": "Fresh game and player handoffs through public commands. Invalid group returned 422. Explicit replay and re-read verified the original offer without partial placement. One corrected submission placed all five with their issued identities, coordinates, radii and facings on both player projections."
+    },
+    "RedeploymentSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4redeploy-move-20261218T045214Z/result.json",
+        "sha256": "1cb1c2f289fe945682f159e41a6c24d718f94a0258ed1ba1560902ec0bc9a8d0"
+      },
+      "verification": {
+        "privatePath": ".local/development/p4redeploy-move-verification.json",
+        "sha256": "1f21571c4b2ad9740f4b201f3aaa083a89cb630a7b1d9dc20b5f072b2630acfc"
+      },
+      "observations": "The player selected the five scouts through the public option. Invalid final X returned HTTP 422. The client locked changes pending explicit replay. The same offer returned with five original positions. A corrected whole-unit command relocated the five issued IDs. Both viewers showed ten placed and four reserves, with all A positions unchanged and prebattle choices for A."
+    }
+  },
+  "automatedPassed": 205,
+  "testsFinishedUtc": "2026-12-18T04:52:40.8639225Z",
+  "commands": [
+    "See docs/development/p4-redeployment-testing.md for build, native, package, ordinary deployment and redeployment commands.",
+    "Run each tests/migration/Test-*.ps1 named in offlinePassed with PowerShell 7, then python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Two separate fresh Codex subagents per source revision. No inherited conversation. Read only, no approvals, network, memory, code execution, author notes or peer reports by instruction. Local source inspection via shell. No separate OS read-only sandbox claimed. No runtime or graphical acceptance inferred.",
+    "current": {
+      "code": {
+        "privatePath": ".local/development/p4redeploy-code2.md",
+        "sha256": "34c98bce876e5af2565c61fa8a1be7881d53f7f79479787deeab81e7a71f20a6"
+      },
+      "req": {
+        "privatePath": ".local/development/p4redeploy-req2.md",
+        "sha256": "0d12613312afc41c48698c3a802f64fa6967db8624fa690c38c0873a10a13367"
+      }
+    }
+  },
+  "earlierCandidate": {
+    "runtimeSource": "add5297aaff9c4b75ce1ae55828610f1fcabd3e8",
+    "result": "CHANGES_REQUESTED",
+    "reviews": {
+      "code": {
+        "privatePath": ".local/development/p4redeploy-code1.md",
+        "sha256": "99caaa3ac2cd521d4b7cb158a93996aa0b3513de85eb982f2f03eb1d2bf2b3b8"
+      },
+      "req": {
+        "privatePath": ".local/development/p4redeploy-req1.md",
+        "sha256": "3688153a645022c1f8dd7b9bcbbbfe6f78c1edde9bd0a3342244ea9c5349efb6"
+      }
+    },
+    "native": {
+      "privatePath": ".local/development/p4redeploy-unit-20261218T044622Z/report/index.json",
+      "sha256": "a704b92d7bec1179915cdc12e9dc11e9e526ba7e270fc6f97f617cf831a6bffa"
+    },
+    "passed": 51,
+    "failures": [
+      "Warhammer.LiveCore.Unit.Redeploy.Envelope",
+      "Warhammer.LiveCore.Unit.Redeploy.Offer"
+    ],
+    "resolution": "Corrected a 20-field count to 21 for the standard redeploy offer and added an unexpected-field control. Verified four reserves with null poses and the expected reserve kinds before and after in both views.",
+    "buildNotes": "MSVC C4701 in unchanged E02WorldInputTests.cpp:273 and E02WorldProofGameMode.cpp:544 on the first build."
+  },
+  "attachFirstAttempt": {
+    "result": "FAILED",
+    "record": {
+      "privatePath": ".local/development/p4redeploy-attach-failed1.json",
+      "sha256": "b9b5297d1b2e1f5ce2e2f97173935bc0447c5ac283bbb11512b2d0fd092f806b"
+    },
+    "observation": "Start-CoreDevelopmentServer.ps1:70 could not read FileName during dedicated host process identification. No client result. Both test ports were clear before the fresh PowerShell retry. This intermittent startup issue remains unresolved."
+  },
+  "liveHostFirstAttempt": {
+    "result": "FAILED",
+    "observation": "After Attach passed, the next managed host for live regressions failed at Start-CoreDevelopmentServer.ps1:70 on FileName before client launch. Test ports were clear and a fresh shell started the dedicated host.",
+    "marker": {
+      "privatePath": ".local/development/core-host/20261218T045018Z-7ed863247ad640e2b1940bba35ca30e5/shutdown.requested",
+      "sha256": "b7c765d8d29b309c2d26b1e80363cba269ac3a4f6e1458b6f1ec1303e31446dc"
+    }
+  },
+  "limits": "Windows x64 development build. Local Core 49.3.0 with one two-player test fixture. Live relocation uses five scouts. Synthetic tests include one model. No Scout movement, reserve arrival, Linux, remote or distribution result. Screen checks recorded separately."
+}

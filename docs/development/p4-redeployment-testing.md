@@ -2,6 +2,14 @@
 
 The [canonical plan](../plans/unreal-migration-plan.md) owns scope and status. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep previous packages intact.
 
+## Prepared workstation copy
+
+The Windows x64 standalone Development Game from `5b507dcf11a4b2b56082eefe14fc2a6c067ef156` is ready on this workstation. All 50 files (977,510,065 bytes) matched their relative paths and hashes. The nested executable SHA-256 is `dd57ad7258e04630f21afaf3acd728bb83593dd9d12dcbb5ff3fc7713379c58d`. No rebuild is needed. Go to [Dedicated game](#dedicated-game) to start the server and prepare a disposable session. After preparing the disposable game in terminal 2, this command launches the verified copy without rebuilding or setting an executable variable. Enter the private ID in the client and choose **Open existing session**.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4redeploy\5b507dc\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
@@ -87,3 +95,27 @@ $taskExe = (Get-Content -LiteralPath './.local/p4redeploy-client-executable.txt'
 & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_redeployment.py --verify $receiptPath --picked-first
 if ($LASTEXITCODE -ne 0) { throw 'Redeployment verification failed.' }
 ```
+
+## Automated tests against a dedicated host
+
+Use a fresh session for each test. Start the dedicated server in terminal 1. In terminal 2 run the [single-model test block](../development/p4-deployment-testing.md#optional-automated-reproduction) and the [group regression](../development/p4-board-deployment-testing.md#automated-deployment-checks) using this branch’s Editor. For the group block, read `./.local/p4redeploy-client-executable.txt` in place of the old executable path. Leave terminal 1 open for the next block. The following test selects redeployment, sends a group with an off-board final member, expects a locked HTTP 422, explicitly reconciles the same command and then corrects all five placements.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+& ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
+$receiptPath = & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_redeployment.py
+if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
+$report = Join-Path (Get-Location).Path ('.local/redeploy-' + [guid]::NewGuid().ToString('N'))
+try {
+    $env:WH_P4R_DISPOSABLE_SESSION = (Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).session_id
+    & 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' (Join-Path (Get-Location).Path 'WarhammerClient.uproject') -NullRHI -RenderOffScreen -unattended -nosplash -nosound -NoCrashDialog -NoLiveCoding "-ReportExportPath=$report" '-ExecCmds=Automation RunTests Warhammer.LiveCore.Deployment.RedeploymentSession' '-TestExit=Automation Test Queue Empty'
+    if ($LASTEXITCODE -ne 0) { throw 'Redeployment test process failed.' }
+    $result = Get-Content -LiteralPath (Join-Path $report 'index.json') -Raw | ConvertFrom-Json
+    if ($result.succeeded -ne 1 -or $result.tests.Count -ne 1 -or $result.tests[0].fullTestPath -cne 'Warhammer.LiveCore.Deployment.RedeploymentSession' -or $result.tests[0].state -cne 'Success') { throw 'Check the redeployment report.' }
+} finally { $env:WH_P4R_DISPOSABLE_SESSION = $null }
+& ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_redeployment.py --verify $receiptPath
+if ($LASTEXITCODE -ne 0) { throw 'Check both player views.' }
+```
+
+Stop terminal 1 with Ctrl+C after testing. For graphical verification start again at **Dedicated game** with a fresh server and receipt.

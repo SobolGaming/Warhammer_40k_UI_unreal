@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 195, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 196, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -20,8 +20,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Verification
 
-- [ ] Independent CODE and requirements reviews of the frozen source. Build Windows x64 Editor and standalone Game. Cook and compare the entire package. Run offline, Unit and Camera, packaged resources, Managed and Attach checks.
-- [ ] Run both ordinary deployment regressions and one real redeployment from a fresh public setup recipe. Verify 422 recovery, no partial move, same five model identities at new poses, four reserves, unchanged opposing models and both player projections.
+- [x] Independent CODE and requirements reviews of the frozen source. Build Windows x64 Editor and standalone Game. Cook and compare the entire package. Run offline, Unit and Camera, packaged resources, Managed and Attach checks.
+- [x] Run both ordinary deployment regressions and one real redeployment from a fresh public setup recipe. Verify 422 recovery, no partial move, same five model identities at new poses, four reserves, unchanged opposing models and both player projections.
 - [ ] **P4R-V1 — Original positions and privacy.** Open the disposable game as A. Inspect B's original scout at (3,3). Hand off to B, select the offered scout redeployment and pick a point. Arm another row and hand off. Check the curtain, no editor for A, then fresh fields and no active pick for B.
 - [ ] **P4R-V2 — Replacement and inspection.** Pick near (40,8) and type the remaining four positions from the guide, facing 180°. Review, inspect the original, edit and review again. Check ten placed and four unplaced. Confirm once, inspect the new first position, check the old position is empty, refresh and hand off to A. Verify A's prebattle choices and both views. Close normally, verify the attached host survived and stop the dedicated server.
 
@@ -42,6 +42,20 @@ Record tester, UTC, source, binary and Core identities, observed results, privat
 ### First candidate
 
 The Windows package built at `add5297`. Offline controls passed, but the native suite had 51 passes and two failures, Redeploy.Offer and Redeploy.Envelope. The reader expected 20 fields where the pinned request has 21. Independent source reviews requested changes. The repair uses the full 21-field request and tests rejection of an extra key. The two-view verifier now requires three deep strike models and one strategic reserve model with no poses. The original failures stand.
+
+### Windows package and automated results
+
+[Independent source reviews and automated verification](evidence/2026-12-18-p4redeploy-native.json) passed for `5b507dcf11a4b2b56082eefe14fc2a6c067ef156`. Windows Editor and standalone Game built, cooked and passed the package comparison. The final run passed 205 checks including 139 offline, 53 Unit and Camera, four packaged resources, three workflows each in Managed and Attach, two ordinary placement regressions and one redeployment workflow.
+
+The live redeployment test submitted an off-board final member. HTTP 422 locked further actions. Explicit reconciliation recovered the same offer and original positions. One corrected confirmation moved the five issued scouts. Both projections showed A's unchanged scouts and four reserves with no poses. A received the next prebattle choices.
+
+The first attempt to start the dedicated Attach host failed in `Start-CoreDevelopmentServer.ps1` at line 70 while reading the process executable. After Attach passed in a fresh shell, the next dedicated host failed at the same line before running the live regressions. Both ports were clear before each retry. Running the live suite in its own fresh PowerShell process succeeded. The intermittent failure remains unresolved. The first build also reported two C4701 warnings in unchanged E02 proof files.
+
+After preparing the disposable game in terminal 2, this command launches the verified copy without rebuilding or setting an executable variable. Enter the private ID in the client and choose **Open existing session**.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4redeploy\5b507dc\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-DEP3 — Pick deployment coordinates on the board
 
