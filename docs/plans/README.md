@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-CH2** in [PR #41](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/41) covers [Charge re-roll offer](../development/p5-charge-roll.md). [381 automated checks](evidence/2026-12-18-p5chroll-native.json) and [both screen checks](evidence/2026-12-18-p5chroll-visible.json) passed.
+
 **P5-CH1** in [PR #40](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/40) covers [Charge unit selection](../development/p5-charge-selection.md). [372 automated checks](evidence/2026-12-18-p5charge-native.json) and [both screen checks](evidence/2026-12-18-p5charge-visible.json) passed.
 
 **P5-SH7** in [PR #39](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/39) covers [Attack roll result](../development/p5-attack-outcome.md). [360 automated checks](evidence/2026-12-18-p5outcome-native.json) and [both screen checks](evidence/2026-12-18-p5outcome-visible.json) passed.

@@ -849,9 +849,20 @@ bool SetupProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
     return DeploymentMission(Projection, Proposal, Offer);
 }
 
-// Read only the initial unmodified 2D6 attack-count roll in this opportunity.
-// Other dice sources and replacement results retain ordinary finite controls.
-bool ReadAttackDice(const TSharedPtr<FJsonObject>& Trigger, const FString& Actor, FLiveCoreAttackCount& Out)
+// Only the ordinary, initial 2D6 windows share this annotation. The private
+// attack-die selector and its event reader always use the attack descriptor.
+struct FInitialRollKind
+{
+    const TCHAR* Phase;
+    const TCHAR* RollType;
+    const TCHAR* Scope;
+    bool bExactTrigger;
+};
+
+constexpr FInitialRollKind AttackRollKind{TEXT("shooting"), TEXT("number_of_attacks_roll"), TEXT("ranged_attack_count_scope_id"), false};
+constexpr FInitialRollKind ChargeRollKind{TEXT("charge"), TEXT("charge_roll"), TEXT("charge_action_id"), true};
+
+bool ReadInitialDice(const FInitialRollKind& Kind, const TSharedPtr<FJsonObject>& Trigger, const FString& Actor, FLiveCoreRollOffer& Out)
 {
     const auto Roll = Object(Trigger, TEXT("dice_roll_state"));
     const auto Original = Object(Roll, TEXT("original_result"));
@@ -860,13 +871,14 @@ bool ReadAttackDice(const TSharedPtr<FJsonObject>& Trigger, const FString& Actor
     FString RollId, Scope;
     const TArray<TSharedPtr<FJsonValue>> *Current = nullptr, *Initial = nullptr;
     int64 Total = 0;
-    if (!IsString(Trigger, TEXT("source_phase"), TEXT("shooting")) ||
-        !IsString(Trigger, TEXT("roll_type"), TEXT("number_of_attacks_roll")) ||
-        !String(Trigger, TEXT("ranged_attack_count_scope_id"), Scope) || Scope.TrimStartAndEnd().IsEmpty() ||
+    if ((Kind.bExactTrigger && (!Trigger || Trigger->Values.Num() != 6)) ||
+        !IsString(Trigger, TEXT("source_phase"), Kind.Phase) ||
+        !IsString(Trigger, TEXT("roll_type"), Kind.RollType) ||
+        !String(Trigger, Kind.Scope, Scope) || Scope.TrimStartAndEnd().IsEmpty() ||
         !String(Trigger, TEXT("affected_unit_instance_id"), Out.UnitId) || Out.UnitId.TrimStartAndEnd().IsEmpty() ||
         !String(Trigger, TEXT("roll_id"), RollId) || RollId.TrimStartAndEnd().IsEmpty() ||
         !IsString(Original, TEXT("roll_id"), *RollId) || !IsString(Spec, TEXT("actor_id"), *Actor) ||
-        !IsString(Spec, TEXT("roll_type"), TEXT("number_of_attacks_roll")) ||
+        !IsString(Spec, TEXT("roll_type"), Kind.RollType) ||
         !MatchesInteger(Expression, TEXT("quantity"), 2) || !MatchesInteger(Expression, TEXT("sides"), 6) ||
         !MatchesInteger(Expression, TEXT("modifier"), 0) || !Null(Roll, TEXT("result_override")) ||
         !ExactStrings(Roll, TEXT("rerolls"), {}) || !ExactStrings(Spec, TEXT("reroll_forbidden_rule_ids"), {}) ||
@@ -917,7 +929,7 @@ bool SameWindowAction(const TSharedPtr<FJsonObject>& Option, const TSharedPtr<FJ
 
 // Catalog identity determines what the finite option selects. Price comes
 // from the matched legal action, including zero after a Core discount.
-bool AttackCountCatalog(const TSharedPtr<FJsonObject>& Payload)
+bool RerollCatalog(const FInitialRollKind& Kind, const TSharedPtr<FJsonObject>& Payload)
 {
     const auto Catalog = Object(Payload, TEXT("catalog_record"));
     const auto Definition = Object(Catalog, TEXT("definition"));
@@ -938,14 +950,14 @@ bool AttackCountCatalog(const TSharedPtr<FJsonObject>& Payload)
     for (const auto& Type : *Types)
     {
         if (Type->Type != EJson::String) { return false; }
-        if (Exact(Type->AsString(), TEXT("number_of_attacks_roll"))) { ++Matches; }
+        if (Exact(Type->AsString(), Kind.RollType)) { ++Matches; }
     }
     return Matches == 1;
 }
 
-bool AttackCountChoices(const TArray<TSharedPtr<FJsonValue>>& Options, const TSharedPtr<FJsonObject>& Context,
+bool RerollChoices(const FInitialRollKind& Kind, const TArray<TSharedPtr<FJsonValue>>& Options, const TSharedPtr<FJsonObject>& Context,
     const TSharedPtr<FJsonObject>& Window, const FString& WindowId, const FString& Fingerprint, const FString& Actor,
-    FLiveCoreAttackCount& Out)
+    FLiveCoreRollOffer& Out)
 {
     const auto Trigger = Object(Context, TEXT("trigger_payload"));
     const auto Roll = Object(Trigger, TEXT("dice_roll_state"));
@@ -958,11 +970,11 @@ bool AttackCountChoices(const TArray<TSharedPtr<FJsonValue>>& Options, const TSh
         !ExactStrings(Window, TEXT("anchor_event_ids"), {*Anchor}) ||
         !ExactStrings(Window, TEXT("priority_order"), {*Actor}) ||
         !IsString(Metadata, TEXT("roll_id"), *RollId) ||
-        !IsString(Metadata, TEXT("roll_type"), TEXT("number_of_attacks_roll")) ||
-        !IsString(Metadata, TEXT("phase"), TEXT("shooting")) ||
-        !IsString(Descriptor, TEXT("phase"), TEXT("shooting")) ||
+        !IsString(Metadata, TEXT("roll_type"), Kind.RollType) ||
+        !IsString(Metadata, TEXT("phase"), Kind.Phase) ||
+        !IsString(Descriptor, TEXT("phase"), Kind.Phase) ||
         !IsString(Descriptor, TEXT("source_rule_id"), TEXT("core:command-reroll")) ||
-        !IsString(Descriptor, TEXT("source_step"), TEXT("number_of_attacks_roll")) ||
+        !IsString(Descriptor, TEXT("source_step"), Kind.RollType) ||
         !IsString(Descriptor, TEXT("trigger_kind"), TEXT("after_dice_roll"))) { return false; }
     const TCHAR* Decline = TEXT("decline_stratagem_window");
     bool bPass = false;
@@ -992,7 +1004,7 @@ bool AttackCountChoices(const TArray<TSharedPtr<FJsonValue>>& Options, const TSh
         for (const auto& Source : {Object(Action, TEXT("target_spec")), Object(Descriptor, TEXT("metadata"))})
         {
             if (!IsString(Source, TEXT("roll_id"), *RollId) ||
-                !IsString(Source, TEXT("roll_type"), TEXT("number_of_attacks_roll")) ||
+                !IsString(Source, TEXT("roll_type"), Kind.RollType) ||
                 !IsString(Source, TEXT("affected_unit_instance_id"), *Out.UnitId)) { return false; }
         }
         const TArray<TSharedPtr<FJsonValue>>* Cost = nullptr;
@@ -1005,7 +1017,7 @@ bool AttackCountChoices(const TArray<TSharedPtr<FJsonValue>>& Options, const TSh
             !IsString(Binding, TEXT("target_kind"), TEXT("friendly_unit")) ||
             !IsString(Binding, TEXT("target_player_id"), *Actor) ||
             !IsString(Binding, TEXT("target_unit_instance_id"), *Out.UnitId) ||
-            !AttackCountCatalog(Payload) || !IsString(Action, TEXT("batching_mode"), TEXT("one_of")) ||
+            !RerollCatalog(Kind, Payload) || !IsString(Action, TEXT("batching_mode"), TEXT("one_of")) ||
             !IsString(Action, TEXT("action_kind"), TEXT("reroll")) ||
             !IsString(Action, TEXT("source_id"), TEXT("core:command-reroll")) ||
             !IsString(Action, TEXT("controller_id"), *Actor) ||
@@ -1021,7 +1033,7 @@ bool AttackCountChoices(const TArray<TSharedPtr<FJsonValue>>& Options, const TSh
     return bPass && !Out.RerollOption.IsEmpty();
 }
 
-TOptional<FLiveCoreAttackCount> AttackCountOffer(const TSharedPtr<FJsonObject>& Projection,
+TOptional<FLiveCoreRollOffer> RerollOffer(const FInitialRollKind& Kind, const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
     const FString& GameId, const FString& Actor)
 {
@@ -1029,14 +1041,14 @@ TOptional<FLiveCoreAttackCount> AttackCountOffer(const TSharedPtr<FJsonObject>& 
     const auto Context = Object(Payload, TEXT("stratagem_context"));
     const auto Window = Object(Payload, TEXT("opportunity_window"));
     const auto Timing = Object(Window, TEXT("timing_window"));
-    FLiveCoreAttackCount Result;
+    FLiveCoreRollOffer Result;
     FString RequestId, WindowId, Fingerprint;
     int64 Round = 0;
     bool bFinite = false;
     if (Options.Num() != 2 || GameId.IsEmpty() || !IsString(Projection, TEXT("stage"), TEXT("battle")) ||
         !String(Pending, TEXT("request_id"), RequestId) || RequestId.TrimStartAndEnd().IsEmpty() ||
         !Null(Projection, TEXT("current_setup_step")) || !Null(Projection, TEXT("pending_proposal")) ||
-        !IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")) ||
+        !IsString(Projection, TEXT("current_battle_phase"), Kind.Phase) ||
         !IsString(Projection, TEXT("active_player_id"), *Actor) || !Revision(Projection, TEXT("battle_round"), Round) ||
         Round < 1 || !Boolean(Payload, TEXT("finite"), bFinite) || !bFinite ||
         !IsString(Payload, TEXT("submission_family"), TEXT("opportunity_window")) ||
@@ -1052,12 +1064,12 @@ TOptional<FLiveCoreAttackCount> AttackCountOffer(const TSharedPtr<FJsonObject>& 
         !IsString(Context, TEXT("trigger_kind"), TEXT("after_dice_roll"))) { return {}; }
     for (const auto& Part : {Context, Timing})
     {
-        if (!IsString(Part, TEXT("phase"), TEXT("shooting")) || !IsString(Part, TEXT("game_id"), *GameId) ||
+        if (!IsString(Part, TEXT("phase"), Kind.Phase) || !IsString(Part, TEXT("game_id"), *GameId) ||
             !MatchesInteger(Part, TEXT("battle_round"), Round) ||
             !IsString(Part, TEXT("active_player_id"), *Actor)) { return {}; }
     }
-    if (!ReadAttackDice(Object(Context, TEXT("trigger_payload")), Actor, Result) ||
-        !AttackCountChoices(Options, Context, Window, WindowId, Fingerprint, Actor, Result)) { return {}; }
+    if (!ReadInitialDice(Kind, Object(Context, TEXT("trigger_payload")), Actor, Result) ||
+        !RerollChoices(Kind, Options, Context, Window, WindowId, Fingerprint, Actor, Result)) { return {}; }
     return Result;
 }
 
@@ -1133,7 +1145,7 @@ TOptional<FLiveCoreAttackDice> AttackDieOffer(const TSharedPtr<FJsonObject>& Pro
     const auto Context = Object(Link, TEXT("stratagem_context"));
     const auto Trigger = Object(Context, TEXT("trigger_payload"));
     const auto Roll = Object(Trigger, TEXT("dice_roll_state"));
-    FLiveCoreAttackCount Count;
+    FLiveCoreRollOffer Count;
     FString Request, Parent, Source, Window, RollId, UseId, ResultId;
     int64 Round = 0;
     bool bResolved = false;
@@ -1144,7 +1156,7 @@ TOptional<FLiveCoreAttackDice> AttackDieOffer(const TSharedPtr<FJsonObject>& Pro
         !IsString(Projection, TEXT("active_player_id"), *Actor) || !Revision(Projection, TEXT("battle_round"), Round) || Round < 1 ||
         !IsString(Context, TEXT("game_id"), *GameId) || !IsString(Context, TEXT("trigger_kind"), TEXT("after_dice_roll")) ||
         !String(Context, TEXT("timing_window_id"), Window) || Window.TrimStartAndEnd().IsEmpty() ||
-        !ReadAttackDice(Trigger, Actor, Count) ||
+        !ReadInitialDice(AttackRollKind, Trigger, Actor, Count) ||
         !Exact(OfferDigest(Object(Link, TEXT("roll_state"))), OfferDigest(Roll))) { return {}; }
     for (const auto& Part : {Use, Context})
     {
@@ -1968,12 +1980,12 @@ static TOptional<FResult> ReadResolution(const FRange& Range, const FChoice& Cho
         !Null(Roll, TEXT("result_override"))) { return {}; }
 
     const auto Trigger = Object(Object(Link, TEXT("stratagem_context")), TEXT("trigger_payload"));
-    FLiveCoreAttackCount Original;
+    FLiveCoreRollOffer Original;
     const auto Spec = Object(Replacement, TEXT("spec"));
     const auto Expression = Object(Spec, TEXT("expression"));
     FString OriginalId, ReplacementId;
     int64 Face = 0, Total = 0;
-    if (!ReadAttackDice(Trigger, Range.Viewer, Original) || !String(Initial, TEXT("roll_id"), OriginalId) ||
+    if (!ReadInitialDice(AttackRollKind, Trigger, Range.Viewer, Original) || !String(Initial, TEXT("roll_id"), OriginalId) ||
         !String(Replacement, TEXT("roll_id"), ReplacementId) || ReplacementId.TrimStartAndEnd().IsEmpty() ||
         Exact(OriginalId, ReplacementId) || !IsString(Spec, TEXT("actor_id"), *Range.Viewer) ||
         !IsString(Spec, TEXT("roll_type"), TEXT("number_of_attacks_roll.reroll")) ||
@@ -2152,7 +2164,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -2319,7 +2331,12 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     Exact(Candidate.RequestType, TEXT("select_shooting_unit")) || Exact(Candidate.RequestType, TEXT("select_charging_unit")))
                 { BindUnitOptions(P, Pending, *Options, Models, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("use_stratagem")))
-                { Candidate.AttackCount = AttackCountOffer(P, Pending, *Options, ExpectedGameId, Actor); }
+                {
+                    if (IsString(P, TEXT("current_battle_phase"), TEXT("charge")))
+                    { Candidate.ChargeRoll = RerollOffer(ChargeRollKind, P, Pending, *Options, ExpectedGameId, Actor); }
+                    else
+                    { Candidate.AttackCount = RerollOffer(AttackRollKind, P, Pending, *Options, ExpectedGameId, Actor); }
+                }
                 else if (Exact(Candidate.RequestType, TEXT("select_attack_weapon_group")))
                 { BindWeaponGroups(P, Pending, Models, *Options, ExpectedGameId, Actor, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_dice_reroll")))
@@ -2348,7 +2365,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 

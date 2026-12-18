@@ -1,0 +1,85 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "fc26fdbc90cdccfe6dc29bc26646d667cee6337f",
+  "criteria": "1222e35cb85ccaab4b381f350671f77283b77867",
+  "runtimeSource": "a4185f65e1a569d8c5dd6e9b0f0965ffcf2bd1d9",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 982615729,
+    "executableSha256": "07e0b58000131191eff5ccfba851d859a5727cd9caaaede690f2418db7ac7131",
+    "inventory": {
+      "privatePath": ".local/development/p5chroll-outside-copy.json",
+      "sha256": "8bee23145b9ac06cc870cd4f16dcbcbed5839d1d7d7e5ef50bd2d8dcd7b9296a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5chroll-package-result.json",
+      "sha256": "c8bb2594465119974b291dadb92a68858661b3971228d0e34c8a1fca2f4cd7fb"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "ab788be10396ffde39dc5b7338e1870bdbb13432",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5chroll-visible-20261218T232751Z-f10fbce673db4e54b06a565bf0f51c94/result.json",
+    "sha256": "289592cf480e0500370dfa8c4ccb9d99097639d8b7f0a6e5ce21f62b87b6d84c"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T23:27:51.1443999Z",
+    "finishedUtc": "2026-12-18T23:28:51.0925665Z",
+    "gameLifetimeSeconds": 57.3602817,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 11,
+    "index": {
+      "privatePath": ".local/development/p5chroll-visible-captures/index.json",
+      "sha256": "d8ec40ac4b42b72da7752c9b1c0a1a56bc7f7f6b699f218a43809eae1189eb81"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5chroll-screen-verify.json",
+    "sha256": "510acad9d6456be4e8b251ce3d2b926c3295f6d864c383eb1896b83c09427527"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5chroll-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T23:28:52.9396573Z"
+  },
+  "P5CHROLL-V1": "A’s vehicle showed 6 + 3 for a pending 9, one CP and a clear explanation that Command Re-roll replaces both dice. Both histories confirmed the faces. Refresh and private handoff preserved A’s choices and zero acceptances. B saw only a waiting message.",
+  "P5CHROLL-V2": "A clicked Command Re-roll once. HTTP 200 and one acceptance. The offer cleared without a die-selection prompt and A waited for B’s Movement decision. Both histories, CP records and the pair of replacement dice verified. One viewport drain marker was logged.",
+  "limits": "One initial Charge Command Re-roll. The packaged game advanced to Movement. Explaining the final Charge outcome after a short roll, target selection, Charge movement and Linux remain open.",
+  "log": {
+    "privatePath": ".local/development/p5chroll-visible-20261218T232751Z-f10fbce673db4e54b06a565bf0f51c94/native.log",
+    "sha256": "401be7f97a20e734746a80b79f550af58e3812e0be018ecfd95183bbd343ad5e"
+  },
+  "closeMarkers": 1,
+  "displayMatchesVerifiedRoll": true,
+  "helperRevision": "a4185f65e1a569d8c5dd6e9b0f0965ffcf2bd1d9"
+}

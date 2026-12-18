@@ -230,4 +230,75 @@ bool FLiveCoreAttackCountScopeTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeRollDetailsTest,
+    "Warhammer.LiveCore.Unit.Charge.RollDetails", LiveCoreAttackCountTest::CountFlags)
+bool FLiveCoreChargeRollDetailsTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackCountTest;
+    using Presentation = ELiveCoreDecisionPresentation;
+    const FString Shooting = CountProjection();
+    FString Wire = Shooting;
+    Wire.ReplaceInline(TEXT("shooting"), TEXT("charge"));
+    Wire.ReplaceInline(TEXT("number_of_attacks_roll"), TEXT("charge_roll"));
+    Wire.ReplaceInline(TEXT("ranged_attack_count_scope_id"), TEXT("charge_action_id"));
+    Wire.ReplaceInline(TEXT("Scope-A"), TEXT("charge-roll:Result-A"));
+    Wire.ReplaceInline(TEXT("Attack count"), TEXT("Charge distance for Unit-A"));
+
+    FLiveCoreState State;
+    auto Refresh = [&]()
+    {
+        return ReadCount(Wire, State) && HasChoices(State) && State.ChargeRoll.IsSet() && !State.AttackCount.IsSet();
+    };
+    if (!TestTrue(TEXT("Only the Charge offer annotates the issued choices"), Refresh())) { return false; }
+    TestEqualSensitive(TEXT("Charging unit"), State.ChargeRoll->UnitId, FString(TEXT("Unit-A")));
+    TestEqualSensitive(TEXT("Issued re-roll ID"), State.ChargeRoll->RerollOption, State.Options[0].Id);
+    TestTrue(TEXT("Original ordered dice, pending total and price"), State.ChargeRoll->First == 5 &&
+        State.ChargeRoll->Second == 2 && State.ChargeRoll->Total == 7 && State.ChargeRoll->Cost == 1);
+    TestTrue(TEXT("The offered price can be zero despite the catalog cost"),
+        ReadCount(Wire.Replace(TEXT(R"("amount":1)"), TEXT(R"("amount":0)")), State) &&
+        HasChoices(State) && State.ChargeRoll.IsSet() && State.ChargeRoll->Cost == 0);
+
+    // Corrupt both copies unless testing the join between an option and its window.
+    auto Withheld = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To, bool bOneCopy = false)
+    {
+        const int32 At = Wire.Find(From, ESearchCase::CaseSensitive);
+        if (!TestTrue(Label, At != INDEX_NONE)) { return; }
+        const FString Changed = bOneCopy ? Wire.Left(At) + To + Wire.Mid(At + FCString::Strlen(From)) :
+            Wire.Replace(From, To, ESearchCase::CaseSensitive);
+        TestTrue(Label, ReadCount(Changed, State) && HasChoices(State) && !State.ChargeRoll.IsSet() && !State.AttackCount.IsSet());
+    };
+    Withheld(TEXT("Wrong battle phase"), TEXT(R"("current_battle_phase":"charge")"), TEXT(R"("current_battle_phase":"fight")"));
+    Withheld(TEXT("Wrong source phase"), TEXT(R"("source_phase":"charge")"), TEXT(R"("source_phase":"shooting")"));
+    Withheld(TEXT("Wrong roll type"), TEXT("charge_roll"), TEXT("number_of_attacks_roll"));
+    Withheld(TEXT("Blank charge action"), TEXT("charge-roll:Result-A"), TEXT(" "));
+    Withheld(TEXT("Other scope"), TEXT("charge_action_id"), TEXT("ranged_attack_count_scope_id"));
+    Withheld(TEXT("Additional trigger field"), TEXT(R"("charge_action_id":)"), TEXT(R"("extra":true,"charge_action_id":)"));
+    Withheld(TEXT("Different action in the option"), TEXT("charge-roll:Result-A"), TEXT("charge-roll:Result-B"), true);
+    Withheld(TEXT("Modified roll"), TEXT(R"("modifier":0)"), TEXT(R"("modifier":1)"));
+    Withheld(TEXT("Invalid D6 faces"), TEXT("[5,2]"), TEXT("[7,0]"));
+    Withheld(TEXT("Inconsistent total"), TEXT(R"("current_total":7)"), TEXT(R"("current_total":8)"));
+    Withheld(TEXT("Already re-rolled"), TEXT(R"("rerolls":[])"), TEXT(R"("rerolls":[{}])"));
+    Withheld(TEXT("Ineligible catalog entry"), TEXT(R"("hit_roll","charge_roll")"), TEXT(R"("hit_roll")"));
+    Withheld(TEXT("Wrong controller"), TEXT(R"("controller_id":"player-a")"), TEXT(R"("controller_id":"player-b")"));
+    Withheld(TEXT("Stale submission"), TEXT("Fingerprint"), TEXT("Other"), true);
+    Withheld(TEXT("Contradictory CP costs"), TEXT(R"("amount":1)"), TEXT(R"("amount":2)"), true);
+    Withheld(TEXT("Negative CP cost"), TEXT(R"("amount":1)"), TEXT(R"("amount":-1)"));
+
+    FLiveCoreState Other;
+    const FString B = Wire.Replace(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
+    TestTrue(TEXT("B cannot see A's roll or act"), ReadCount(B, Other, TEXT("player-b")) &&
+        Other.DecisionPresentation == Presentation::OtherActor && Other.Options.IsEmpty() && !Other.ChargeRoll.IsSet());
+    TestTrue(TEXT("Shooting replaces the Charge summary"), Refresh() && ReadCount(Shooting, State) &&
+        HasChoices(State) && State.AttackCount.IsSet() && !State.ChargeRoll.IsSet());
+    if (!TestTrue(TEXT("Charge replaces the shooting summary"), Refresh())) { return false; }
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    TestTrue(TEXT("A stale response cannot restore the roll after refresh"),
+        !ReadCount(Wire.Replace(TEXT(R"("session_revision":56)"), TEXT(R"("session_revision":55)")), State) &&
+        State.DecisionPresentation == Presentation::Unavailable && State.Options.IsEmpty() && !State.ChargeRoll.IsSet());
+    if (!TestTrue(TEXT("A current response restores the Charge offer"), Refresh())) { return false; }
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Dispatch clears the roll and its choices"), !State.ChargeRoll.IsSet() && State.Options.IsEmpty());
+    return true;
+}
+
 #endif

@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 270, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 273, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CH2 — Read the Charge roll and re-roll both dice
+
+[PR #40](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/40) merged at 2026-12-18 23:18:33 UTC as `fc26fdbc90cdccfe6dc29bc26646d667cee6337f`. [PR #41](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/41) starts there on `codex/p5-charge-roll`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See [Core’s Charge re-roll tests](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/unit/test_charge_rerolls.py), [the resolution flow](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/charge_roll_flow.py#L270-L345) and [Charge unit selection](../development/p5-charge-selection.md).
+
+### Implementation
+
+- [x] On A’s initial unmodified 2D6 Charge offer, show the unit, both ordered faces, pending total and Core’s CP cost. Explain that using Command Re-roll replaces both dice together. Keep both issued options and preserve the separate shooting and die-choice flows.
+- [x] Match the trigger, current player, window and legal actions. Other viewers cannot submit or see this summary. Unsupported shapes keep the generic finite presentation. Clear the summary when the projection changes.
+- [x] Prepare from Charge unit selection. Use Command Re-roll once. Verify the spend and both dice using Core records. Accept the resulting decision without choosing a target, moving, or predicting reach in the client. Outcome presentation, Charge targeting and movement are separate.
+
+### Verification
+
+- [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a real Charge re-roll against Core. Check both viewer histories, CP transactions and host cleanup.
+- [x] **P5CHROLL-V1 — Inspect the Charge roll.** Open A’s prepared game. Read both faces, their sum, one CP and the replacement explanation. Refresh, then hand off privately to B and back. Expect B to wait and A to retain the original offer with zero accepted commands.
+- [x] **P5CHROLL-V2 — Replace both dice.** Choose Command Re-roll once. Check HTTP 200, one acceptance and a fresh request without the old summary. Do not send a second command. Close the game. Verify both histories, the original faces, replacement of both dice, one CP spend and normal shutdown.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-roll.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `a4185f65e1a569d8c5dd6e9b0f0965ffcf2bd1d9` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [381 checks and both source reviews](evidence/2026-12-18-p5chroll-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A’s two dice and issued one CP price persisted through refresh and private handoff. B could not submit. One Command Re-roll received HTTP 200 and an accepted commitment. Both histories verified the single spend, replacement of both dice, the resolved roll and subsequent CP transactions. The client exposed the next request without an intermediate die choice. One initial ground Charge roll in the two-vehicle game. The new action panel describes the offer. Charge outcome presentation, targets, movement, Fight, later re-rolls and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `a4185f6` has 50 files (982,615,729 bytes). The nested executable SHA-256 is `07e0b58000131191eff5ccfba851d859a5727cd9caaaede690f2418db7ac7131`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-charge-roll.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5chroll\a4185f6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5CHROLL-V1 and P5CHROLL-V2 passed](evidence/2026-12-18-p5chroll-visible.json) using Computer Use from 23:27:51 to 23:28:51 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `a4185f6` at checkpoint `ab788be` with a separate Core 49.3.0 host. A’s vehicle showed 6 + 3 for a pending 9, one CP and a clear explanation that Command Re-roll replaces both dice. Both histories confirmed the faces. Refresh and private handoff preserved A’s choices and zero acceptances. B saw only a waiting message. A clicked Command Re-roll once. HTTP 200 and one acceptance. The offer cleared without a die-selection prompt and A waited for B’s Movement decision. Both histories, CP records and the pair of replacement dice verified. One viewport drain marker was logged. The game and launcher exited normally. The verifier compared both histories, the original faces, the replacement and CP transactions. The host survived the client and stopped normally. The linked evidence indexes the private reports and 11 screenshots. No owner retest is required.
 
 ## P5-CH1 — Choose a charging unit
 
