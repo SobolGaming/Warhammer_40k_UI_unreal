@@ -6,8 +6,9 @@ namespace
 {
 // Explicit decimal syntax. Never turn partial input, exponents, overflow or
 // locale-specific punctuation into a different pose via a prefix conversion.
-bool ReadDecimal(const FString& Text, double& Value)
+bool ReadDecimal(const FString& Input, double& Value)
 {
+    const FString Text = Input.TrimStartAndEnd();
     if (Text.IsEmpty() || Text.Len() > 24) { return false; }
     bool bPoint = false;
     bool bDigit = false;
@@ -23,32 +24,60 @@ bool ReadDecimal(const FString& Text, double& Value)
     Value = FCString::Atod(*Text);
     return FMath::IsFinite(Value);
 }
+
+bool RowsMatch(const FLiveCoreDeploymentRequest& Current, const TArray<FDeploymentRow>& Rows)
+{
+    if (Rows.IsEmpty() || Rows.Num() > FLiveCoreDeploymentRequest::MaxMembers ||
+        Rows.Num() != Current.Members.Num()) { return false; }
+    for (int32 Index = 0; Index < Rows.Num(); ++Index)
+    {
+        const FString& Id = Rows[Index].ModelId;
+        if (Id.IsEmpty() || !Id.Equals(Current.Members[Index].ModelId, ESearchCase::CaseSensitive)) { return false; }
+        for (int32 Prior = 0; Prior < Index; ++Prior)
+        {
+            if (Id.Equals(Rows[Prior].ModelId, ESearchCase::CaseSensitive)) { return false; }
+        }
+    }
+    return true;
+}
 }
 
-bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current,
-    FString InX, FString InY, FString InFacing)
+bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows)
 {
     if (Stage != EStage::Editing) { return false; }
-    X = InX.TrimStartAndEnd();
-    Y = InY.TrimStartAndEnd();
-    Facing = InFacing.TrimStartAndEnd();
-    FVector2D Position;
-    double Degrees;
-    if (!ReadDecimal(X, Position.X) || !ReadDecimal(Y, Position.Y) ||
-        FMath::Abs(Position.X) > 1.e6 || FMath::Abs(Position.Y) > 1.e6)
+    if (!RowsMatch(Current, InRows))
     {
-        Error = TEXT("Enter X and Y as decimal inches between -1000000 and 1000000.");
+        Rows.Reset();
+        Error = TEXT("The draft no longer matches the offered models. Re-enter the current unit.");
         return false;
     }
-    if (!ReadDecimal(Facing, Degrees) || Degrees < 0.0 || Degrees >= 360.0)
+
+    // Keep even the rows after an invalid field, but publish no partial preview.
+    Rows = MoveTemp(InRows);
+    TArray<FLiveCoreDeploymentPose> Parsed;
+    Parsed.Reserve(Rows.Num());
+    for (int32 Index = 0; Index < Rows.Num(); ++Index)
     {
-        Error = TEXT("Enter facing in decimal degrees from 0 up to, but excluding, 360.");
-        return false;
+        const FDeploymentRow& Row = Rows[Index];
+        FLiveCoreDeploymentPose& Pose = Parsed.AddDefaulted_GetRef();
+        Pose.ModelId = Row.ModelId;
+        auto Coordinate = [&](const FString& Value, const TCHAR* Axis, double& Inches)
+        {
+            if (ReadDecimal(Value, Inches) && FMath::Abs(Inches) <= 1.e6) { return true; }
+            Error = FString::Printf(TEXT("Row %d needs %s in decimal inches between -1000000 and 1000000."), Index + 1, Axis);
+            return false;
+        };
+        if (!Coordinate(Row.X, TEXT("X"), Pose.PositionInches.X) ||
+            !Coordinate(Row.Y, TEXT("Y"), Pose.PositionInches.Y)) { return false; }
+        if (!ReadDecimal(Row.Facing, Pose.FacingDegrees) || Pose.FacingDegrees < 0.0 || Pose.FacingDegrees >= 360.0)
+        {
+            Error = FString::Printf(TEXT("Row %d needs a facing of at least 0 and less than 360 degrees."), Index + 1);
+            return false;
+        }
     }
     Error.Reset();
     Offer = Current;
-    PositionInches = Position;
-    FacingDegrees = Degrees;
+    Poses = MoveTemp(Parsed);
     Stage = EStage::Review;
     return true;
 }
@@ -57,6 +86,7 @@ void FDeploymentDraft::Edit()
 {
     Stage = EStage::Editing;
     Offer.Reset();
+    Poses.Reset();
     Error.Reset();
 }
 
@@ -68,7 +98,8 @@ void FDeploymentDraft::OnSessionChanged(const FLiveCoreState& State)
         !(State.bLastCommandHasOutcome && State.bLastCommandAccepted))
     {
         if (State.bBusy || State.bUnknown) { return; }
-        if (State.Deployment.IsSet() && Offer->Matches(*State.Deployment))
+        if (State.Deployment.IsSet() && State.SessionRevision == Offer->Revision &&
+            State.ProjectionRevision == Offer->Revision && Offer->Matches(*State.Deployment))
         {
             Edit();
             return;

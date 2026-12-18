@@ -13,7 +13,7 @@
 #include "Serialization/JsonSerializer.h"
 
 // Shared synthetic 49.3 offer from LiveCoreDeploymentProtocolTests.cpp.
-namespace LiveCoreDeploymentTest { FString Projection(); }
+namespace LiveCoreDeploymentTest { FString Projection(int32 Count); }
 
 struct FOpenRequestAttempt
 {
@@ -445,13 +445,24 @@ namespace
 const TCHAR* const InvalidDeploymentReply =
     TEXT("{\"schema_version\":\"error-envelope-v2-diagnostics\",\"error\":{\"code\":\"proposal_invalid\",\"message\":\"Submitted proposal was invalid.\"}}");
 
-bool SeedDeployment(FAutomationTestBase& Test, FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts)
+bool SeedDeployment(FAutomationTestBase& Test, FLiveCoreSession& Client, TArray<FOpenRequestAttempt>& Attempts, int32 Count)
 {
     FLiveCoreSessionCreationTestAccess::RecordAndBlockRequests(Client, Attempts);
     auto& State = FLiveCoreSessionCreationTestAccess::MutableState(Client);
     State.SessionId = TEXT("session-test"); State.bHasSession = true;
-    FLiveCoreSessionCreationTestAccess::ProjectionReply(Client, 200, LiveCoreDeploymentTest::Projection());
-    return Test.TestTrue(TEXT("Synthetic player projection offers a deployment"), State.Deployment.IsSet());
+    FLiveCoreSessionCreationTestAccess::ProjectionReply(Client, 200, LiveCoreDeploymentTest::Projection(Count));
+    return Test.TestTrue(TEXT("Synthetic player projection offers a complete deployment"),
+        State.Deployment.IsSet() && State.Deployment->Members.Num() == Count);
+}
+
+TArray<FLiveCoreDeploymentPose> DeploymentPoses(const FLiveCoreDeploymentRequest& Offer)
+{
+    TArray<FLiveCoreDeploymentPose> Poses;
+    for (const auto& Member : Offer.Members)
+    {
+        Poses.Add(FLiveCoreDeploymentPose{Member.ModelId, FVector2D(20 + Poses.Num(), 10), 30.0 * Poses.Num()});
+    }
+    return Poses;
 }
 }
 
@@ -462,30 +473,39 @@ bool FLiveCoreDeploymentReconcileTest::RunTest(const FString& Parameters)
     using Access = FLiveCoreSessionCreationTestAccess;
     const auto Client = FLiveCoreSession::Create();
     TArray<FOpenRequestAttempt> Attempts;
-    if (!SeedDeployment(*this, Client.Get(), Attempts)) { return false; }
+    if (!SeedDeployment(*this, Client.Get(), Attempts, 5)) { return false; }
     const auto& State = Client->GetState();
     const auto Offer = State.Deployment.GetValue();
     // Selecting the unit already succeeded before this deployment request.
     Access::MutableState(Client.Get()).AcceptedActionCount = 1;
-    const FVector2D Position(20, 10);
+    auto Poses = DeploymentPoses(Offer);
     auto Changed = Offer;
     ++Changed.Revision;
-    TestFalse(TEXT("Stale revision blocked"), Client->SubmitDeployment(Changed, Position, 0));
-    Changed = Offer; Changed.ModelId = Offer.ModelId.ToUpper();
-    TestFalse(TEXT("Case-changed model blocked"), Client->SubmitDeployment(Changed, Position, 0));
+    TestFalse(TEXT("Stale revision blocked"), Client->SubmitDeployment(Changed, Poses));
+    Changed = Offer; Changed.Members.Last().ModelId = Offer.Members.Last().ModelId.ToUpper();
+    TestFalse(TEXT("Case-changed model blocked"), Client->SubmitDeployment(Changed, Poses));
+    Changed = Offer; Changed.Members.Last().RadiusInches += 0.125;
+    TestFalse(TEXT("Changed footprint blocked"), Client->SubmitDeployment(Changed, Poses));
+    Changed = Offer; Changed.Members.Swap(0, 4); Poses.Swap(0, 4);
+    TestFalse(TEXT("Reordered offer and matching poses blocked"), Client->SubmitDeployment(Changed, Poses));
+    Poses.Swap(0, 4);
     Changed = Offer; Changed.PlayerId = TEXT("player-b");
-    TestFalse(TEXT("Other actor blocked"), Client->SubmitDeployment(Changed, Position, 0));
-    TestFalse(TEXT("Invalid facing blocked"), Client->SubmitDeployment(Offer, Position, 360));
+    TestFalse(TEXT("Other actor blocked"), Client->SubmitDeployment(Changed, Poses));
+    Poses.Last().FacingDegrees = 360;
+    TestFalse(TEXT("Invalid facing blocked"), Client->SubmitDeployment(Offer, Poses));
+    Poses.RemoveAt(4);
+    TestFalse(TEXT("Partial confirmation blocked"), Client->SubmitDeployment(Offer, Poses));
+    Poses = DeploymentPoses(Offer);
     TestEqual(TEXT("Blocked submissions make no request"), Attempts.Num(), 0);
-    if (!TestTrue(TEXT("Current deployment submitted"), Client->SubmitDeployment(Offer, Position, 0))) { return false; }
+    if (!TestTrue(TEXT("Current deployment submitted"), Client->SubmitDeployment(Offer, Poses))) { return false; }
     const FString Original = Access::PendingBody(Client.Get());
     TestFalse(TEXT("Reviewed deployment has an envelope"), Original.IsEmpty());
     TestFalse(TEXT("Dispatch removes controls"), State.Deployment.IsSet());
-    TestFalse(TEXT("Duplicate confirmation while pending is blocked"), Client->SubmitDeployment(Offer, Position, 0));
+    TestFalse(TEXT("Duplicate confirmation while pending is blocked"), Client->SubmitDeployment(Offer, Poses));
     Access::CommandReply(Client.Get(), 422, InvalidDeploymentReply);
     TestTrue(TEXT("Unbound error keeps the command locked"), State.bUnknown && State.bCanReconcile && !State.bLastCommandHasOutcome);
     TestFalse(TEXT("No handoff while uncertain"), Client->BeginPlayerHandoff());
-    TestFalse(TEXT("No fresh command while uncertain"), Client->SubmitDeployment(Offer, Position, 0));
+    TestFalse(TEXT("No fresh command while uncertain"), Client->SubmitDeployment(Offer, Poses));
     Client->Refresh();
     if (!TestEqual(TEXT("One dispatch and no automatic retry or refresh"), Attempts.Num(), 1)) { return false; }
     Client->ReconcileUnknown();
@@ -502,7 +522,7 @@ bool FLiveCoreDeploymentReconcileTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Verification is a player projection GET"), Read.Verb == TEXT("GET") && !Read.bMutation &&
         !Read.bAdministrator && Read.Path == TEXT("/sessions/session-test/projection"));
     TestTrue(TEXT("No draft or outcome while verification is pending"), State.bUnknown && !State.Deployment.IsSet() && !State.bLastCommandHasOutcome);
-    Access::ProjectionReply(Client.Get(), 200, LiveCoreDeploymentTest::Projection());
+    Access::ProjectionReply(Client.Get(), 200, LiveCoreDeploymentTest::Projection(5));
     TestTrue(TEXT("Unchanged scope restores the offer"), !State.bUnknown && !State.bCanReconcile && State.Deployment.IsSet() &&
         State.Deployment->Matches(Offer) && Access::PendingBody(Client.Get()).IsEmpty());
     TestTrue(TEXT("The original HTTP error and missing detail survive the read"), State.Error.Contains(TEXT("HTTP 422")) &&
@@ -511,11 +531,12 @@ bool FLiveCoreDeploymentReconcileTest::RunTest(const FString& Parameters)
         !State.bLastCommandAccepted && State.RecordedCommandError.IsEmpty() && State.AcceptedActionCount == 1);
     TestEqual(TEXT("Restoration never submits automatically"), Attempts.Num(), 3);
     Client->Refresh();
-    Access::ProjectionReply(Client.Get(), 200, LiveCoreDeploymentTest::Projection());
+    Access::ProjectionReply(Client.Get(), 200, LiveCoreDeploymentTest::Projection(5));
     TestTrue(TEXT("Refresh cannot report an earlier accepted choice as deployment success"),
         !State.Status.Contains(TEXT("accepted")) && State.AcceptedActionCount == 1 && !State.bLastCommandHasOutcome &&
         State.Deployment.IsSet() && State.Deployment->Matches(Offer));
-    TestTrue(TEXT("Explicit new confirmation can send a corrected pose"), Client->SubmitDeployment(Offer, FVector2D(7, 57), 0));
+    Poses.Last().PositionInches = FVector2D(7, 57);
+    TestTrue(TEXT("Explicit new confirmation can send a corrected group"), Client->SubmitDeployment(Offer, Poses));
     TestEqual(TEXT("One corrected submission"), Attempts.Num(), 5);
     Client->Shutdown();
     return true;
@@ -538,16 +559,19 @@ bool FLiveCoreDeploymentUncertaintyTest::RunTest(const FString& Parameters)
             Requests == 1 && Client->GetState().bUnknown && Access::HasExactRetainedCommand(Client.Get()));
         Client->Shutdown();
     }
-    const FString Projection = LiveCoreDeploymentTest::Projection();
-    enum class ECase { Conflict, ChangedError, ReadFailure, WrongViewer, ChangedOffer, NewerRevision };
-    for (ECase Case : {ECase::Conflict, ECase::ChangedError, ECase::ReadFailure, ECase::WrongViewer, ECase::ChangedOffer, ECase::NewerRevision})
+    enum class ECase { Conflict, ChangedError, ReadFailure, WrongViewer, ChangedOffer, NewerRevision, LastFootprint, Reordered };
+    for (ECase Case : {ECase::Conflict, ECase::ChangedError, ECase::ReadFailure, ECase::WrongViewer, ECase::ChangedOffer,
+        ECase::NewerRevision, ECase::LastFootprint, ECase::Reordered})
     {
         const auto Client = FLiveCoreSession::Create();
         TArray<FOpenRequestAttempt> Attempts;
-        if (!SeedDeployment(*this, Client.Get(), Attempts)) { return false; }
+        const int32 Count = Case == ECase::LastFootprint || Case == ECase::Reordered ? 5 : 1;
+        const FString Projection = LiveCoreDeploymentTest::Projection(Count);
+        if (!SeedDeployment(*this, Client.Get(), Attempts, Count)) { return false; }
         const auto& State = Client->GetState();
         const auto Offer = State.Deployment.GetValue();
-        if (!Client->SubmitDeployment(Offer, FVector2D(20, 10), 0)) { AddError(TEXT("Synthetic submission failed")); return false; }
+        const auto Poses = DeploymentPoses(Offer);
+        if (!Client->SubmitDeployment(Offer, Poses)) { AddError(TEXT("Synthetic submission failed")); return false; }
         const FString Original = Access::PendingBody(Client.Get());
         Access::CommandReply(Client.Get(), 422, InvalidDeploymentReply);
         Client->ReconcileUnknown();
@@ -564,6 +588,8 @@ bool FLiveCoreDeploymentUncertaintyTest::RunTest(const FString& Parameters)
             FString Reply = Projection;
             if (Case == ECase::WrongViewer) { Reply = Reply.Replace(TEXT("player-a"), TEXT("player-b")); }
             if (Case == ECase::ChangedOffer) { Reply = Reply.Replace(*Offer.RequestId, TEXT("new-request")); }
+            if (Case == ECase::LastFootprint) { Reply = Reply.Replace(TEXT("1.125"), TEXT("1.25")); }
+            if (Case == ECase::Reordered) { Reply = Reply.Replace(TEXT(R"("model-2","model-1")"), TEXT(R"("model-1","model-2")")); }
             if (Case == ECase::NewerRevision)
             {
                 TSharedPtr<FJsonObject> Root; Warhammer::Migration::E01::FReadError Error;
@@ -577,7 +603,7 @@ bool FLiveCoreDeploymentUncertaintyTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Only the original command can be reconciled"), State.bUnknown && State.bCanReconcile &&
             !State.Deployment.IsSet() && !State.bLastCommandHasOutcome && State.SessionRevision == Offer.Revision &&
             Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
-        TestFalse(TEXT("A new deployment stays blocked"), Client->SubmitDeployment(Offer, FVector2D(7, 57), 0));
+        TestFalse(TEXT("A new deployment stays blocked"), Client->SubmitDeployment(Offer, Poses));
         Client->Shutdown();
     }
     return true;

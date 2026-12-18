@@ -12,9 +12,19 @@ namespace LiveCoreDeploymentTest
 {
 constexpr EAutomationTestFlags ProtocolFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
 
-// Synthetic reader controls only. The IDs deliberately have no common prefix.
-FString Projection()
+// Synthetic reader controls only. Keep map insertion order opposite the
+// proposal and vary the footprints so a positional join cannot pass.
+FString Projection(int32 Count)
 {
+    TArray<FString> Ids, Models;
+    for (int32 Number = 1; Number <= Count; ++Number)
+    {
+        Ids.Insert(FString::Printf(TEXT(R"("model-%d")"), Number), 0);
+        Models.Add(FString::Printf(TEXT(R"("model-%d":{"entity_kind":"model","model_instance_id":"model-%d","owner_player_id":"player-a",
+            "unit_instance_id":"unit-1","rules_unit_instance_id":"unit-1","state":"undeployed","pose":null,
+            "geometry":{"support_shape":{"kind":"circle","center":{"x_inches":0,"y_inches":0},"radius_inches":%d.125}}})"),
+            Number, Number, Number));
+    }
     FString Json = TEXT(R"({
         "schema_version":"session-projection-v10-viewer-identities","session_id":"session-test",
         "visibility_role":"player","session_revision":29,"projection_state_hash":"synthetic",
@@ -33,11 +43,7 @@ FString Projection()
             "battlefield_view":{
                 "coordinate_space":"battlefield_inches_right_handed_z_up",
                 "bounds":{"min_x_inches":0,"min_y_inches":0,"max_x_inches":44,"max_y_inches":60},
-                "authoritative":{"terrain_features_by_id":{},"objectives_by_id":{},"models_by_id":{
-                    "model-1":{"entity_kind":"model","model_instance_id":"model-1","owner_player_id":"player-a",
-                        "unit_instance_id":"unit-1","rules_unit_instance_id":"unit-1","state":"undeployed","pose":null,
-                        "geometry":{"support_shape":{"kind":"circle","center":{"x_inches":0,"y_inches":0},"radius_inches":1.125}}}
-                }}
+                "authoritative":{"terrain_features_by_id":{},"objectives_by_id":{},"models_by_id":{$models}}
             },
             "pending_decision":{
                 "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
@@ -52,13 +58,15 @@ FString Projection()
         "request_id":"request-1","decision_type":"submit_deployment_placement","actor_id":"player-a",
         "player_id":"player-a","game_id":"game-1","setup_step":"deploy_armies",
         "proposal_kind":"deployment_placement","placement_kind":"deployment",
-        "unit_instance_id":"unit-1","component_unit_instance_ids":["unit-1"],"model_instance_ids":["model-1"],
+        "unit_instance_id":"unit-1","component_unit_instance_ids":["unit-1"],"model_instance_ids":[$ids],
         "ruleset_descriptor_hash":"rules-1","source_decision_request_id":"choice-1","source_decision_result_id":"result-1",
         "context":{"is_attached_rules_unit":false,"source_rule_id":"core_rules_deploy_armies"},
         "deployment_zone_ids":["zone-1"],"legal_deployment_zones":[$zone],
         "mission_pack_id":"pack","source_id":"source","deployment_map_id":"map","terrain_layout_id":"layout",
         "mission_setup":$mission
     })"));
+    Json.ReplaceInline(TEXT("$models"), *FString::Join(Models, TEXT(",")));
+    Json.ReplaceInline(TEXT("$ids"), *FString::Join(Ids, TEXT(",")));
     Json.ReplaceInline(TEXT("$mission"), TEXT(R"({
         "mission_pack_id":"pack","source_id":"source","deployment_map_id":"map","terrain_layout_id":"layout",
         "deployment_zones":[$zone]
@@ -72,7 +80,7 @@ FString Projection()
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentOfferTest, "Warhammer.LiveCore.Unit.DeploymentOffer", LiveCoreDeploymentTest::ProtocolFlags)
 bool FLiveCoreDeploymentOfferTest::RunTest(const FString& Parameters)
 {
-    const FString Original = LiveCoreDeploymentTest::Projection();
+    const FString Original = LiveCoreDeploymentTest::Projection(1);
     FLiveCoreState State;
     FString Error;
     auto Read = [&](const FString& Body)
@@ -81,7 +89,7 @@ bool FLiveCoreDeploymentOfferTest::RunTest(const FString& Parameters)
     const auto Offer = State.Deployment.GetValue();
     TestTrue(TEXT("Single deployment, no finite action or phantom pose"),
         State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty() &&
-        State.UnplacedModelCount == 1 && State.Models.IsEmpty() && Offer.RadiusInches == 1.125);
+        State.UnplacedModelCount == 1 && State.Models.IsEmpty() && Offer.Members.Num() == 1 && Offer.Members[0].RadiusInches == 1.125);
     auto Unsupported = [&](const TCHAR* Before, const TCHAR* After)
     {
         const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
@@ -131,10 +139,11 @@ bool FLiveCoreDeploymentEnvelopeTest::RunTest(const FString& Parameters)
     FLiveCoreState State;
     FString Error;
     if (!TestTrue(TEXT("Synthetic offer"), LiveCoreProtocol::ReadProjection(
-        LiveCoreDeploymentTest::Projection(), TEXT("session-test"), State, Error) && State.Deployment.IsSet())) { return false; }
+        LiveCoreDeploymentTest::Projection(1), TEXT("session-test"), State, Error) && State.Deployment.IsSet())) { return false; }
     auto Offer = State.Deployment.GetValue();
     const FVector2D Position(7.123456789012345, 57.25);
-    const FString Body = LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Position, 359.125);
+    TArray<FLiveCoreDeploymentPose> Poses = {{TEXT("model-1"), Position, 359.125}};
+    const FString Body = LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Poses);
     Boundary::FCommandEnvelope Envelope;
     Boundary::FReadError ReadError;
     if (!TestTrue(TEXT("Public v3 parameterized envelope"), Boundary::ReadCommandEnvelope(
@@ -164,10 +173,111 @@ bool FLiveCoreDeploymentEnvelopeTest::RunTest(const FString& Parameters)
         Placement->GetStringField(TEXT("unit_instance_id")) == TEXT("unit-1") && Placement->GetStringField(TEXT("model_instance_id")) == TEXT("model-1") &&
         Point->GetNumberField(TEXT("x")) == Position.X && Point->GetNumberField(TEXT("y")) == Position.Y && Point->GetNumberField(TEXT("z")) == 0.0 &&
         Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == 359.125);
-    TestTrue(TEXT("Invalid facing blocked"), LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Position, 360).IsEmpty());
-    TestTrue(TEXT("Nonfinite facing blocked"), LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Position, std::numeric_limits<double>::quiet_NaN()).IsEmpty());
+    Poses[0].FacingDegrees = 360;
+    TestTrue(TEXT("Invalid facing blocked"), LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Poses).IsEmpty());
+    Poses[0].FacingDegrees = std::numeric_limits<double>::quiet_NaN();
+    TestTrue(TEXT("Nonfinite facing blocked"), LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Poses).IsEmpty());
+    Poses[0].FacingDegrees = 0;
     Offer.Revision = -1;
-    TestTrue(TEXT("Missing revision blocked"), LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Position, 0).IsEmpty());
+    TestTrue(TEXT("Missing revision blocked"), LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Poses).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentGroupOfferTest,
+    "Warhammer.LiveCore.Unit.Deployment.GroupOffer", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreDeploymentGroupOfferTest::RunTest(const FString& Parameters)
+{
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&](const FString& Body)
+    { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error); };
+    for (int32 Count = 0; Count <= 6; ++Count)
+    {
+        if (!TestTrue(TEXT("Valid viewer projection"), Read(LiveCoreDeploymentTest::Projection(Count)))) { return false; }
+        TestTrue(TEXT("No finite action or committed token"), State.Options.IsEmpty() && State.Models.IsEmpty() &&
+            State.UnplacedModelCount == Count);
+        if (Count == 0 || Count == 6)
+        {
+            TestFalse(TEXT("Outside preview capacity"), State.Deployment.IsSet());
+            continue;
+        }
+        if (!TestTrue(TEXT("Every requested row is editable"), State.Deployment.IsSet() &&
+            State.Deployment->Members.Num() == Count)) { return false; }
+        for (int32 Index = 0; Index < Count; ++Index)
+        {
+            const auto& Member = State.Deployment->Members[Index];
+            TestTrue(TEXT("Proposal order and individual footprint"), Member.ModelId.Equals(
+                FString::Printf(TEXT("model-%d"), Count - Index), ESearchCase::CaseSensitive) &&
+                Member.RadiusInches == Count - Index + 0.125);
+        }
+    }
+
+    const FString Original = LiveCoreDeploymentTest::Projection(5);
+    auto Unsupported = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, Read(Changed) && State.Options.IsEmpty() && !State.Deployment.IsSet());
+    };
+    Unsupported(TEXT(R"("component_unit_instance_ids":["unit-1"])"), TEXT(R"("component_unit_instance_ids":["unit-1","unit-2"])"));
+    Unsupported(TEXT(R"("model-2","model-1")"), TEXT(R"("model-2","model-2")"));
+    Unsupported(TEXT(R"("model-2","model-1")"), TEXT(R"("model-2")"));
+    Unsupported(TEXT(R"("model-2","model-1")"), TEXT(R"("model-2","unknown")"));
+    Unsupported(TEXT(R"("model-2","model-1")"), TEXT(R"("model-2","MODEL-1")"));
+    Unsupported(TEXT(R"("model_instance_id":"model-1","owner_player_id":"player-a")"),
+        TEXT(R"("model_instance_id":"model-1","owner_player_id":"player-b")"));
+    Unsupported(TEXT(R"("radius_inches":1.125)"), TEXT(R"("radius_inches":0)"));
+    Unsupported(TEXT(R"("model_instance_id":"model-1")"), TEXT(R"("model_instance_id":"model-1","split_origin":{})"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentGroupEnvelopeTest,
+    "Warhammer.LiveCore.Unit.Deployment.GroupEnvelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreDeploymentGroupEnvelopeTest::RunTest(const FString& Parameters)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    FLiveCoreState State;
+    FString Error;
+    const FString ProjectionB = LiveCoreDeploymentTest::Projection(5).Replace(TEXT("player-a"), TEXT("player-b"));
+    if (!TestTrue(TEXT("Player B group"), LiveCoreProtocol::ReadProjection(ProjectionB, TEXT("session-test"),
+        State, Error, TEXT("player-b")) && State.Deployment.IsSet() && State.Deployment->Members.Num() == 5)) { return false; }
+    const auto& Offer = State.Deployment.GetValue();
+    TArray<FLiveCoreDeploymentPose> Poses;
+    for (int32 Index = 0; Index < 5; ++Index)
+    {
+        Poses.Add(FLiveCoreDeploymentPose{Offer.Members[Index].ModelId,
+            FVector2D(3.123456789012345 + Index, 9.25 - Index), 45.125 * Index});
+    }
+    const FString Body = LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Poses);
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("One public command"), Boundary::ReadCommandEnvelope(
+        Body, Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto& Placements = Payload->GetArrayField(TEXT("model_placements"));
+    if (!TestEqual(TEXT("Complete unit"), Placements.Num(), Poses.Num())) { return false; }
+    for (int32 Index = 0; Index < Poses.Num(); ++Index)
+    {
+        const auto& Expected = Poses[Index];
+        const auto Placement = Placements[Index]->AsObject();
+        const auto Pose = Placement->GetObjectField(TEXT("pose"));
+        const auto Point = Pose->GetObjectField(TEXT("position"));
+        TestTrue(TEXT("Each model retains its identity, position and facing"), Placement->Values.Num() == 5 &&
+            Placement->GetStringField(TEXT("army_id")) == TEXT("army-1") && Placement->GetStringField(TEXT("player_id")) == TEXT("player-b") &&
+            Placement->GetStringField(TEXT("unit_instance_id")) == TEXT("unit-1") &&
+            Placement->GetStringField(TEXT("model_instance_id")).Equals(Expected.ModelId, ESearchCase::CaseSensitive) &&
+            Point->GetNumberField(TEXT("x")) == Expected.PositionInches.X && Point->GetNumberField(TEXT("y")) == Expected.PositionInches.Y &&
+            Point->GetNumberField(TEXT("z")) == 0.0 && Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == Expected.FacingDegrees);
+    }
+    auto Blocked = [&](const TCHAR* Label, const TArray<FLiveCoreDeploymentPose>& Invalid)
+    { TestTrue(Label, LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Invalid).IsEmpty()); };
+    auto Changed = Poses;
+    Changed.RemoveAt(4); Blocked(TEXT("Missing pose"), Changed);
+    Changed = Poses; Changed.Add(FLiveCoreDeploymentPose{TEXT("extra"), FVector2D(9, 2), 0}); Blocked(TEXT("Extra pose"), Changed);
+    Changed = Poses; Changed.Swap(0, 4); Blocked(TEXT("Reordered poses"), Changed);
+    Changed = Poses; Changed.Last() = Poses[0]; Blocked(TEXT("Duplicate pose"), Changed);
+    Changed = Poses; Changed.Last().ModelId = Poses.Last().ModelId.ToUpper(); Blocked(TEXT("Case drift"), Changed);
+    Changed = Poses; Changed.Last().PositionInches.X = std::numeric_limits<double>::infinity(); Blocked(TEXT("Invalid coordinate"), Changed);
+    Changed = Poses; Changed.Last().FacingDegrees = -1; Blocked(TEXT("Invalid last facing"), Changed);
     return true;
 }
 

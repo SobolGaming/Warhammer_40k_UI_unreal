@@ -45,10 +45,11 @@ public:
             return false;
         }
         case 1:
-            if (State.AcceptedActionCount != 1 || !State.Deployment.IsSet() || !State.Options.IsEmpty())
+            if (State.AcceptedActionCount != 1 || !State.Deployment.IsSet() || State.Deployment->Members.Num() != 1 ||
+                !State.Options.IsEmpty())
             { return End(TEXT("Expected a player-owned single-model deployment.")); }
             Offer = State.Deployment.GetValue();
-            if (!Session->SubmitDeployment(Offer, FVector2D(20, 10), 0))
+            if (!Session->SubmitDeployment(Offer, {FLiveCoreDeploymentPose{Offer.Members[0].ModelId, FVector2D(20, 10), 0}}))
             { return End(TEXT("Initial submission did not start.")); }
             return false;
         case 2:
@@ -63,7 +64,7 @@ public:
                 State.bLastCommandHasOutcome || State.AcceptedActionCount != 1 || !State.Error.Contains(TEXT("422")) ||
                 State.Models.Num() != 5 || State.UnplacedModelCount != 9)
             { return End(TEXT("Expected unchanged verified offer and retained HTTP diagnostic.")); }
-            if (!Session->SubmitDeployment(Offer, FVector2D(7, 57), 0))
+            if (!Session->SubmitDeployment(Offer, {FLiveCoreDeploymentPose{Offer.Members[0].ModelId, FVector2D(7, 57), 0}}))
             { return End(TEXT("Corrected deployment did not start.")); }
             return false;
         default:
@@ -72,8 +73,9 @@ public:
                 State.SessionRevision != State.ProjectionRevision || State.ProjectionRevision <= Offer.Revision ||
                 !State.Models.ContainsByPredicate([this](const FLiveCoreModel& Model)
                 {
-                    return Model.Id.Equals(Offer.ModelId, ESearchCase::CaseSensitive) &&
-                        Model.OwnerPlayerId == Offer.PlayerId && Model.PositionInches == FVector(7, 57, 0);
+                    return Model.Id.Equals(Offer.Members[0].ModelId, ESearchCase::CaseSensitive) &&
+                        Model.OwnerPlayerId == Offer.PlayerId && Model.PositionInches == FVector(7, 57, 0) &&
+                        Model.FacingDegrees == 0;
                 }))
             { return End(TEXT("Expected a committed command and authoritative sixth model.")); }
             return End(nullptr);

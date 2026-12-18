@@ -1,0 +1,85 @@
+{
+  "dateUtc": "2026-12-17",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "c0279c3181ec0300f4a28f61922d71e4ccad7fe9",
+  "criteria": "56b6c3947bacc6972ea00e9f20f5ede526228878",
+  "runtimeSource": "b27f8350dbbd4bafea69c8479d563d190f3c8a0e",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977586865,
+    "executableSha256": "778173d0e2e353b72f23967349d74374b20dd417d9151c1a662800990e42ef49",
+    "inventory": {
+      "privatePath": ".local/development/p4group-outside-copy.json",
+      "sha256": "e7b72fb2ce0db522fc41b21292d1282f3cd512193e94b33bcc5e7636e90b6cf1"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4group-package-result.json",
+      "sha256": "0267dd235dfb04f6ec2f0c9d35885ecab3ba00d75845a2564fb833a64642113b"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with the Windows desktop and private captures",
+  "launchCheckpoint": "9ffce955076dae5c3e8e662829e800dce281d423",
+  "mode": "Managed",
+  "launch": {
+    "privatePath": ".local/development/p4group-visible-20261217T234753Z-a0aa420ee28a4e459a4c514b9ff46a17/result.json",
+    "sha256": "dd3637758ad402625142382af6a539e3e94fafc8358829f315c4c17c2a2e050e"
+  },
+  "observation": {
+    "startedUtc": "2026-12-17T23:47:53.9851219Z",
+    "finishedUtc": "2026-12-17T23:52:57.9202013Z",
+    "gameLifetimeSeconds": 289.3690315,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true,
+    "managedStopObserved": {
+      "status": "STOPPED",
+      "owned": true,
+      "forcedTermination": false
+    }
+  },
+  "captures": {
+    "count": 79,
+    "index": {
+      "privatePath": ".local/development/p4group-visible-captures/index.json",
+      "sha256": "a7cffe8c4385163d62037b04162cf7c57610cafd52dc81bf5e04e17d938aeccd"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "endpoint": "http://127.0.0.1:19158/",
+  "P4G-V1": {
+    "status": "PASS",
+    "captures": "01–30",
+    "observed": [
+      "Created a fresh game from the packaged client. Both players chose the fixed pair Assassination and Bring It Down through the private handoff screen. Player A completed reserve declarations. Player B selected the scout unit and saw five issued rows with zero placed and fourteen unplaced.",
+      "Entering only X on row one showed a row-specific Y error. No preview appeared. Cancel cleared the draft. The next handoff hid a partial X of 17.25. A had no B editor. On return B saw five fresh rows and no markers."
+    ]
+  },
+  "P4G-V2": {
+    "status": "PASS",
+    "captures": "31–79",
+    "observed": [
+      "Used Tab and numeric entry across fifteen fields. The review showed five pink markers and zero placed. Clicking the isolated fifth preview gave the board focus without a model selection. Edit cleared all markers and retained all inputs. Review rebuilt all five.",
+      "One confirmation with the last Y at 45 showed HTTP 422 proposal_invalid. The server supplied no detailed reason. No new deployment or handoff was available. Explicit reconciliation restored all five rows at the original viewer revision of 19 with zero placed and fourteen unplaced.",
+      "Changed only the fifth Y from 45 to 4.8. Review brought it into the cluster. Confirming once gave one accepted action in the current B view, five blue tokens and nine unplaced. Inspection showed scout 005 at (4.8, 4.8, 0) facing 180 degrees. Refresh preserved the placements.",
+      "Handoff hid the board. A saw the same counts and three deployment choices. Selecting scout 005 as A showed the same B ownership, position and facing. Stopped before any further deployment. Alt+F4 closed the game and the launcher stopped its owned server normally."
+    ]
+  },
+  "limits": "One fresh game and one packaged Windows window. An optional attempt to enlarge the window after the checks was refused by the input tool because the drag endpoint was outside the window. The remaining inspection used the unchanged smaller window. No wider placement, styling, Linux or distribution acceptance."
+}

@@ -118,31 +118,41 @@ struct FLiveCoreScene
         TintToken(SelectedModel, SelectedModelGreen);
     }
 
-    // Kept out of ModelTokens and added only after the authoritative board
-    // bounds are set. The advisory marker owns no collision or selection.
-    TWeakObjectPtr<AActor> DeploymentPreview;
+    // Advisory markers never enter ModelTokens or the camera bounds.
+    TArray<TWeakObjectPtr<AActor>> DeploymentPreview;
 
     void ClearPreview()
     {
-        if (AActor* Actor = DeploymentPreview.Get())
+        for (const auto& Marker : DeploymentPreview)
         {
-            BoardActors.Remove(DeploymentPreview);
-            Actor->Destroy();
+            BoardActors.Remove(Marker);
+            if (Marker.IsValid()) { Marker->Destroy(); }
         }
         DeploymentPreview.Reset();
+    }
+
+    bool HasFullPreview(int32 Count) const
+    {
+        return Count > 0 && DeploymentPreview.Num() == Count &&
+            !DeploymentPreview.ContainsByPredicate([](const auto& Marker) { return !Marker.IsValid(); });
     }
 
     bool ShowPreview(const Warhammer::LiveCore::FDeploymentDraft& Draft)
     {
         ClearPreview();
         const auto& Bounds = Session->GetState().BoardBoundsInches;
-        if (!Bounds.bIsValid || !Draft.Offer.IsSet()) { return false; }
-        const FVector Location = DisplayPoint(FVector(Draft.PositionInches, 0), Bounds.GetCenter());
-        const auto Marker = Disc(Location + FVector(0, 0, 1.1), Draft.Offer->RadiusInches,
-            2.0, FLinearColor(0.97f, 0.12f, 0.72f));
-        if (!Marker) { return false; }
-        DeploymentPreview = Marker->GetOwner();
-        return DeploymentPreview.IsValid();
+        if (!Bounds.bIsValid || !Draft.Offer.IsSet() || Draft.Offer->Members.Num() != Draft.Poses.Num()) { return false; }
+        for (int32 Index = 0; Index < Draft.Poses.Num(); ++Index)
+        {
+            const FVector Location = DisplayPoint(FVector(Draft.Poses[Index].PositionInches, 0), Bounds.GetCenter());
+            const auto Marker = Disc(Location + FVector(0, 0, 1.1), Draft.Offer->Members[Index].RadiusInches,
+                2.0, FLinearColor(0.97f, 0.12f, 0.72f));
+            if (!Marker) { break; }
+            DeploymentPreview.Add(Marker->GetOwner());
+        }
+        if (HasFullPreview(Draft.Poses.Num())) { return true; }
+        ClearPreview();
+        return false;
     }
 
     void ClearBoard()
@@ -363,14 +373,14 @@ public:
                             return FText::FromString(TEXT("Core has hidden the pending decision from this viewer. No hidden details are displayed."));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
                             if (Value.RequestType == TEXT("submit_deployment_placement"))
-                            { return FText::FromString(TEXT("This preview supports ordinary deployment of one unattached circular model only.")); }
+                            { return FText::FromString(TEXT("This editor supports one unattached, unsplit unit of up to five circular models for ordinary deployment.")); }
                             return FText::FromString(TEXT("This visible decision needs an editor that this preview does not yet support.\nDecision: ") + Value.RequestType);
                         case ELiveCoreDecisionPresentation::OtherActor:
                             return FText::FromString(TEXT("This visible decision belongs to a different actor. This preview cannot submit it."));
                         case ELiveCoreDecisionPresentation::UnsupportedActor:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
                         case ELiveCoreDecisionPresentation::Deployment:
-                            return FText::FromString(TEXT("Deploy one model at ground level (Z 0). Enter Core coordinates and facing, then review."));
+                            return FText::FromString(TEXT("Ground deployment (Z 0). Enter each model’s pose in Core inches and degrees. Review the full unit before confirming."));
                         case ELiveCoreDecisionPresentation::FiniteOptions:
                             return FText::FromString((Value.Options.IsEmpty()
                                 ? FString(TEXT("Core currently offers no finite options for this decision."))
@@ -446,9 +456,7 @@ public:
     void Detach()
     {
         Draft = FDeploymentDraft();
-        DeployX.Reset();
-        DeployY.Reset();
-        DeployFacing.Reset();
+        DeploymentFields.Reset();
         // Slate can retain this widget after it leaves the viewport (for example, focus).
         // Its callbacks must outlive the scene without retaining or dereferencing it.
         Scene = nullptr;
@@ -459,14 +467,59 @@ public:
 private:
     using FDeploymentDraft = Warhammer::LiveCore::FDeploymentDraft;
     FDeploymentDraft Draft;
-    TSharedPtr<SEditableTextBox> DeployX, DeployY, DeployFacing;
+    using FDeploymentRow = Warhammer::LiveCore::FDeploymentRow;
+    struct FRowFields
+    {
+        FString ModelId;
+        TSharedPtr<SEditableTextBox> X, Y, Facing;
+    };
+    TArray<FRowFields> DeploymentFields;
+
+    void AddDeploymentRow(SVerticalBox& Content, const FDeploymentRow& Row, int32 Index, bool bReviewing)
+    {
+        TSharedPtr<SVerticalBox> Body;
+        Content.AddSlot().AutoHeight().Padding(0, 0, 0, 5)
+        [SNew(SBorder)
+            .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+            .BorderBackgroundColor(FLinearColor(0.06f, 0.08f, 0.12f))
+            .Padding(7)
+            [SAssignNew(Body, SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
+                [SNew(STextBlock).AutoWrapText(true)
+                    .Text(FText::FromString(FString::Printf(TEXT("%d   %s"), Index + 1, *Row.ModelId)))]
+            ]];
+        if (bReviewing)
+        {
+            // Reserve room for the removed controls so Confirm cannot move
+            // under the pointer when the user double-clicks Review.
+            Body->AddSlot().AutoHeight()
+            [SNew(SBox).MinDesiredHeight(48)
+                [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor(1.0f, 0.65f, 0.88f))
+                    .Text(FText::FromString(FString::Printf(TEXT("X %s in    Y %s in    Z 0 in    Facing %s°"),
+                        *Row.X, *Row.Y, *Row.Facing)))]];
+            return;
+        }
+        auto& Fields = DeploymentFields.AddDefaulted_GetRef();
+        Fields.ModelId = Row.ModelId;
+        auto Field = [](const TCHAR* Label, const FString& Value, TSharedPtr<SEditableTextBox>& Box)
+        {
+            return SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 3)
+                [SNew(STextBlock).Text(FText::FromString(Label)).ColorAndOpacity(FLinearColor(0.66f, 0.8f, 0.91f))]
+                + SVerticalBox::Slot().AutoHeight()
+                [SAssignNew(Box, SEditableTextBox).SelectAllTextWhenFocused(true).Text(FText::FromString(Value))];
+        };
+        Body->AddSlot().AutoHeight()
+        [SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)[Field(TEXT("X (in)"), Row.X, Fields.X)]
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)[Field(TEXT("Y (in)"), Row.Y, Fields.Y)]
+            + SHorizontalBox::Slot().FillWidth(1)[Field(TEXT("Facing (°)"), Row.Facing, Fields.Facing)]];
+    }
 
     void RebuildDeployment()
     {
         Options->ClearChildren();
-        DeployX.Reset();
-        DeployY.Reset();
-        DeployFacing.Reset();
+        DeploymentFields.Reset();
         if (!Scene || !State().Deployment.IsSet() || State().bBusy || State().bUnknown ||
             State().bHandoffPending || Draft.Stage == FDeploymentDraft::EStage::Submitted) { return; }
         const auto& Offer = State().Deployment.GetValue();
@@ -475,42 +528,27 @@ private:
         Options->AddSlot().AutoHeight()
         [SNew(SBorder)
             .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
-            .BorderBackgroundColor(FLinearColor(0.065f, 0.055f, 0.105f))
-            .Padding(10)
+            .BorderBackgroundColor(FLinearColor(0.045f, 0.045f, 0.08f))
+            .Padding(8)
             [SAssignNew(Content, SVerticalBox)
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(Offer.ModelId))]
+                [SNew(STextBlock).AutoWrapText(true).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 11))
+                    .Text(FText::FromString(bReviewing ? TEXT("Pink preview only. Core checks placement.")
+                        : FString::Printf(TEXT("Deployment  /  %d %s"), Offer.Members.Num(), Offer.Members.Num() == 1 ? TEXT("model") : TEXT("models"))))]
             ]];
-
-        if (!bReviewing)
+        for (int32 Index = 0; Index < Offer.Members.Num(); ++Index)
         {
-            auto Field = [](const TCHAR* Label, const FString& Value, TSharedPtr<SEditableTextBox>& Box)
-            {
-                return SNew(SVerticalBox)
-                    + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
-                    [SNew(STextBlock).Text(FText::FromString(Label))]
-                    + SVerticalBox::Slot().AutoHeight()
-                    [SAssignNew(Box, SEditableTextBox).SelectAllTextWhenFocused(true).Text(FText::FromString(Value))];
-            };
-            Content->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
-            [SNew(SHorizontalBox)
-                + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)[Field(TEXT("X (in)"), Draft.X, DeployX)]
-                + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)[Field(TEXT("Y (in)"), Draft.Y, DeployY)]
-                + SHorizontalBox::Slot().FillWidth(1)[Field(TEXT("Facing (°)"), Draft.Facing, DeployFacing)]];
-        }
-        else
-        {
-            Content->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
-            [SNew(SBox).MinDesiredHeight(54)
-                [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor(1.0f, 0.55f, 0.88f))
-                    .Text(FText::FromString(FString::Printf(
-                        TEXT("Pink preview only. Core checks placement.\nX %s in   Y %s in   Z 0 in   Facing %s°"), *Draft.X, *Draft.Y, *Draft.Facing)))]];
+            FDeploymentRow Row;
+            Row.ModelId = Offer.Members[Index].ModelId;
+            if (Draft.Rows.IsValidIndex(Index) && Draft.Rows[Index].ModelId.Equals(Row.ModelId, ESearchCase::CaseSensitive))
+            { Row = Draft.Rows[Index]; }
+            AddDeploymentRow(*Content, Row, Index, bReviewing);
         }
         // Confirm is a separate action below Edit and Cancel.
         Content->AddSlot().AutoHeight()
         [SNew(SHorizontalBox)
             + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)
-            [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(bReviewing ? TEXT("Edit pose") : TEXT("Review pose")))
+            [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(bReviewing ? TEXT("Edit draft") : TEXT("Review draft")))
                 .OnClicked(this, &SLiveCorePanel::ToggleReview)]
             + SHorizontalBox::Slot().FillWidth(1)
             [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Cancel draft")))
@@ -527,7 +565,9 @@ private:
         else
         {
             Content->AddSlot().AutoHeight().Padding(0, 10, 0, 0)
-            [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Confirm deployment")))
+            [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(
+                Offer.Members.Num() == 1 ? FString(TEXT("Confirm deployment"))
+                    : FString::Printf(TEXT("Confirm all %d placements"), Offer.Members.Num())))
                 .OnClicked(this, &SLiveCorePanel::ConfirmDeployment)];
         }
     }
@@ -540,13 +580,19 @@ private:
             Scene->ClearPreview();
             Draft.Edit();
         }
-        else if (DeployX && DeployY && DeployFacing &&
-            Draft.Review(*State().Deployment, DeployX->GetText().ToString(),
-                DeployY->GetText().ToString(), DeployFacing->GetText().ToString()) &&
-            !Scene->ShowPreview(Draft))
+        else
         {
-            Draft.Edit();
-            Draft.Error = TEXT("Could not display the preview. Check the board before trying again.");
+            TArray<FDeploymentRow> Rows;
+            for (const auto& Fields : DeploymentFields)
+            {
+                Rows.Add(FDeploymentRow{Fields.ModelId, Fields.X->GetText().ToString(),
+                    Fields.Y->GetText().ToString(), Fields.Facing->GetText().ToString()});
+            }
+            if (Draft.Review(*State().Deployment, MoveTemp(Rows)) && !Scene->ShowPreview(Draft))
+            {
+                Draft.Edit();
+                Draft.Error = TEXT("Could not display every marker. Check the board before trying again.");
+            }
         }
         RebuildDeployment();
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
@@ -565,14 +611,14 @@ private:
 
     FReply ConfirmDeployment()
     {
-        if (!Scene || !Scene->Session || !Scene->DeploymentPreview.IsValid() ||
+        if (!Scene || !Scene->Session || !Scene->HasFullPreview(Draft.Poses.Num()) ||
             Draft.Stage != FDeploymentDraft::EStage::Review || !Draft.Offer.IsSet()) { return FReply::Handled(); }
         // Dispatch can synchronously invalidate the widgets and session offer.
         const auto Offer = *Draft.Offer;
-        const FVector2D Position = Draft.PositionInches;
+        const auto Poses = Draft.Poses;
         Draft.Stage = FDeploymentDraft::EStage::Submitted;
         Scene->ClearPreview();
-        if (!Scene->Session->SubmitDeployment(Offer, Position, Draft.FacingDegrees))
+        if (!Scene->Session->SubmitDeployment(Offer, Poses))
         {
             Draft = FDeploymentDraft();
             Draft.Error = TEXT("Placement was not sent. Review the current offer again.");

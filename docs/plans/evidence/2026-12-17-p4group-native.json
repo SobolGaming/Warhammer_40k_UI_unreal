@@ -1,0 +1,189 @@
+{
+  "dateUtc": "2026-12-17",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "c0279c3181ec0300f4a28f61922d71e4ccad7fe9",
+  "criteria": "56b6c3947bacc6972ea00e9f20f5ede526228878",
+  "runtimeSource": "b27f8350dbbd4bafea69c8479d563d190f3c8a0e",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977586865,
+    "executableSha256": "778173d0e2e353b72f23967349d74374b20dd417d9151c1a662800990e42ef49",
+    "inventory": {
+      "privatePath": ".local/development/p4group-outside-copy.json",
+      "sha256": "e7b72fb2ce0db522fc41b21292d1282f3cd512193e94b33bcc5e7636e90b6cf1"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4group-package-result.json",
+      "sha256": "0267dd235dfb04f6ec2f0c9d35885ecab3ba00d75845a2564fb833a64642113b"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261217T234347Z-05821a8e/uat-stdout.log",
+      "sha256": "351cb69d6de036f457bda989fdbef02aacf5bd2d37c5cd3c0ae51ecab6b5e506"
+    },
+    "startedUtc": "2026-12-17T23:43:47.6073653Z",
+    "finishedUtc": "2026-12-17T23:44:21.5323756Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 28,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4group-offline.json",
+    "sha256": "e46ded75be368b7f84a2a2118d382ef05600def608957dabd25e6021b33de164"
+  },
+  "native": {
+    "UnitAndCamera": {
+      "passed": 44,
+      "report": {
+        "privatePath": ".local/development/p4group-unit-20261217T234425Z/result.json",
+        "sha256": "f564e63a7aaae67caa2dd1e60a173202cab8250936e4d66cc20e143e101e3ec8"
+      }
+    },
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261217T234445Z-393c4dae196c409e968a072cd1dea550/result.json",
+        "sha256": "eda85e346b51ae4c8ed31202121d96e13fb3ee04e5604f6bdac2b07319503897"
+      },
+      "hostStop": null
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261217T234452Z-ec14728159434e0d8f528dd071d33801/result.json",
+        "sha256": "3cda575411d5c6ae0fddd3e27568de93063db3fede10232aaf82bea4377bcfb4"
+      },
+      "hostStop": {
+        "owned": true,
+        "forcedTermination": false,
+        "status": "STOPPED"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261217T234539Z-bec58b82a0944209bdd8570a4790856e/result.json",
+        "sha256": "dab8edd9c9620a0555cbe953a25291a9e5380e297fd619d5bc4cabd5dd312823"
+      },
+      "hostStop": {
+        "status": "ATTACHED_NOT_STOPPED",
+        "owned": false
+      },
+      "health": "ATTACHED_HEALTHY",
+      "ownerStop": "STOPPED",
+      "receipt": {
+        "privatePath": ".local/development/p4group-attach-result.json",
+        "sha256": "898448b7b02dcc55750ced3a076a8d0d66f21d8532773f81959be3daeedfb948"
+      }
+    },
+    "RealSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4group-real-20261217T234624Z/result.json",
+        "sha256": "d3448fd97e8e066ac9c9f88fae243c588406ecfaf4c87d04a8e424b9c24b2a55"
+      },
+      "finalViews": {
+        "privatePath": ".local/development/p4group-real-recovery-check.json",
+        "sha256": "e4eba7119a452ffde899aaf370bf87d059a3c901bde6433f31bb57e5e9a9f4e4"
+      },
+      "ownerStop": {
+        "privatePath": ".local/development/p4group-real-outer-stop.json",
+        "sha256": "bf05c44a127dde7285742f0715cf5fc7d452121cfadd761ca1c1e93dc30f306a"
+      },
+      "observations": "First HTTP 422 locked the command. Explicit replay and a matching offer restored editing. Corrected placement was committed. Both views confirmed six placed and eight undeployed, including player A at (7,57,0), facing zero, and five unchanged scouts."
+    },
+    "GroupSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4group-fresh-20261217T234651Z/result.json",
+        "sha256": "2ed4715e7751f2fad2f17a75ba9426c566f9bf961add2989aa3329f51ef77666"
+      },
+      "observations": "Fresh game and player handoffs through public commands. Invalid group returned 422. Explicit replay and re-read verified the original offer without partial placement. One corrected submission placed all five with their issued identities, coordinates, radii and facings on both player projections."
+    }
+  },
+  "testsFinishedUtc": "2026-12-17T23:47:21.6100289Z",
+  "commands": [
+    "See docs/development/p4-group-deployment-testing.md for build, unit, resource, Managed, Attach, fresh game and single-model instructions.",
+    "Run each tests/migration/Test-*.ps1 named in offlinePassed with PowerShell 7, then python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Two separate fresh Codex subagents per source revision. No inherited conversation. Read only, no approvals, network, memory, code execution, author notes or peer reports by instruction. Local source inspection via shell. No separate OS read-only sandbox claimed. No runtime or graphical acceptance inferred.",
+    "current": {
+      "code2": {
+        "privatePath": ".local/development/p4group-code2.md",
+        "sha256": "8e9fa9f8d79c447f061f10ece6bd03361300be6fbe90e9ecc3e2bd828ebbb813"
+      },
+      "req2": {
+        "privatePath": ".local/development/p4group-req2.md",
+        "sha256": "e41325cb549d5e0ffb21336594ee2db3ccd8b340bfb502a333755f18afc03ea7"
+      }
+    }
+  },
+  "prior": {
+    "runtimeSource": "19b10975d3798c5bb72795fc70bda766ea2b8e39",
+    "results": "Both SOURCE reviews, 139 offline, 44 Unit and Camera, resources, Managed, RealSession and GroupSession passed. MSVC warning C4701 for the temporary radius. Initialized it explicitly, rebuilt and reran the checks for the new candidate including Attach before graphics.",
+    "reviews": {
+      "code1": {
+        "privatePath": ".local/development/p4group-code1.md",
+        "sha256": "a51af7e6d57a0749a2491c4c51a2f55b408c818b1e1e7e855d854a1d954a40f0"
+      },
+      "req1": {
+        "privatePath": ".local/development/p4group-req1.md",
+        "sha256": "72cf8f3d36e55c7b1ef0af70f7fa1879604bd00f384715abfe4aec64dd69cd8b"
+      }
+    },
+    "privateSummaries": [
+      {
+        "privatePath": ".local/development/p4group-19b1097/p4group-fresh-summary.json",
+        "sha256": "1b8dd200151478bbc34260ace0fef5c108479b1a9576a8b8dce13e524fcd83ab"
+      },
+      {
+        "privatePath": ".local/development/p4group-19b1097/p4group-managed-result.json",
+        "sha256": "50500c2d6b5dc2c196e73e365b80995709e02bb63aaf68568c5045f65737e344"
+      },
+      {
+        "privatePath": ".local/development/p4group-19b1097/p4group-offline.json",
+        "sha256": "473bb78e90b57817012d6da9f0c074a4b9328cb6391a1ccc06ef50bae32a3df3"
+      },
+      {
+        "privatePath": ".local/development/p4group-19b1097/p4group-outside-copy.json",
+        "sha256": "06ac9f0c539bbc995b5b0351eb5e55385840de0be92d770c004fc396864f845f"
+      },
+      {
+        "privatePath": ".local/development/p4group-19b1097/p4group-package-result.json",
+        "sha256": "00754c9f657ff1814cb6caf763d98d222155b65d423df950f263f100de814fb0"
+      },
+      {
+        "privatePath": ".local/development/p4group-19b1097/p4group-real-outer-stop.json",
+        "sha256": "f0ee36117dc89887cfd8c12f00f10617b5e8d396cfe38c584124a0c37fa0aebb"
+      },
+      {
+        "privatePath": ".local/development/p4group-19b1097/p4group-real-recovery-check.json",
+        "sha256": "5dc1a1b1201744350ec050ea0af043103c3a31d390ab6efb448a3feba6af968b"
+      },
+      {
+        "privatePath": ".local/development/p4group-19b1097/p4group-real-summary.json",
+        "sha256": "e4222450f49108b54dc6106da8a571818ebe61dc5ef15174ff126c81c79026d6"
+      },
+      {
+        "privatePath": ".local/development/p4group-19b1097/p4group-resource-result.json",
+        "sha256": "4c515ded28347a2884fbe17276da65d762a98f7ba4b34d7180615dc76eb56363"
+      },
+      {
+        "privatePath": ".local/development/p4group-19b1097/p4group-unit-summary.json",
+        "sha256": "58c74fb459bb885ed7c961605e195388e6aba4fce0458d7766aa7097e330fc61"
+      }
+    ]
+  },
+  "limits": "Real Core 49.3.0 development recipe on loopback Windows. Group proof covers five and regression covers one. No general placement acceptance, real network, packaged distribution or Linux result. Graphical criteria tracked separately."
+}

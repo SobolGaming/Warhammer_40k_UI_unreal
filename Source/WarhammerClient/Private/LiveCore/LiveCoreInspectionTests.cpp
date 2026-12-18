@@ -21,7 +21,7 @@ FLiveCoreState InspectionState()
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Hidden;
     State.BoardBoundsInches = FBox2D(FVector2D(5, 5), FVector2D(45, 65));
     State.UnplacedModelCount = 13;
-    State.Models.Add(FLiveCoreModel{TEXT("model:a/Issued"), TEXT("player-b"), FVector(29.25, 31.5, 2.75), 0.75});
+    State.Models.Add(FLiveCoreModel{TEXT("model:a/Issued"), TEXT("player-b"), FVector(29.25, 31.5, 2.75), 0.75, 123.875});
     return State;
 }
 }
@@ -74,6 +74,7 @@ bool FLiveCoreInspectionDisclosureTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Exact issued model identity"), Selected.Contains(Model.Id, ESearchCase::CaseSensitive));
     TestTrue(TEXT("Supplied owner differs from viewer"), Selected.Contains(Model.OwnerPlayerId, ESearchCase::CaseSensitive));
     TestTrue(TEXT("Source position in inches"), Selected.Contains(TEXT("29.25")) && Selected.Contains(TEXT("31.5")) && Selected.Contains(TEXT("2.75")));
+    TestTrue(TEXT("Source facing in degrees"), Selected.Contains(TEXT("123.875°")));
     TestFalse(TEXT("Session ID stays out of the inspector"), Selected.Contains(Current.SessionId));
     TestFalse(TEXT("Empty click removes selected identity"), ModelSummary(Current, INDEX_NONE).Contains(Model.Id));
     TestFalse(TEXT("Stale index does not substitute another model"), ModelSummary(Current, 1).Contains(Model.Id));
