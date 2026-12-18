@@ -2,6 +2,14 @@
 
 Use the head of `codex/p5-attack-die` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. A disposable game with one equipped vehicle per player starts at the private decision to replace one of two attack dice. Core owns the result and automatically processes intervening steps.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `f672042` has 50 files (981,409,457 bytes). The nested executable SHA-256 is `ef6486622b538e0d79833ed56cc8fa3d68ad8ff3e7570cbd088b051d4d15ebc2`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5die\f672042\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
