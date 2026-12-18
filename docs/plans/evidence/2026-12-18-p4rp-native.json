@@ -1,0 +1,142 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "c7c3daeef831592c82b480951f5c39b627bad05c",
+  "criteria": "14d00b9c19666ef911abd0113be90c722275e6c4",
+  "runtimeSource": "0100a85b0254bd8324e0268b81f684f3281dbb61",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978898609,
+    "executableSha256": "613753f3f8edd5e9bc482d8ca5beb1a492b8dde18001b007b05914ea2efee632",
+    "inventory": {
+      "privatePath": ".local/development/p4rp-outside-copy.json",
+      "sha256": "3baab12db438ab2af64f7db2048f0a19e9a00edcc1b1f37133e2ac59cdc2a03d"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4rp-package-result.json",
+      "sha256": "939b7628b2dacf7c869f59cdc87f5f75d1e81e6c60fb4d8b3906bd78ca0c74e4"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T180206Z-a758fb4f/uat-stdout.log",
+      "sha256": "4d859e723be4a5fe5e0bf3af708f4dec608c2db6870bb3933e6ce529cab9c11b"
+    },
+    "startedUtc": "2026-12-18T18:02:06.4018367Z",
+    "finishedUtc": "2026-12-18T18:03:09.4591366Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4rp-offline.json",
+    "sha256": "15b5a424a0dca8215be8c2663f0466582f89890e1602952bf9cea1950e3a7fe3"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T180333Z-af792f8a79af4b1482946792a270ddb9/result.json",
+        "sha256": "9a60e4482293a6f127a32be7e94ef31bba7676b2913fb3061c2ccc466afe031e"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T180340Z-95adf5e7f89e478086398511f70fa40d/result.json",
+        "sha256": "522e2c7b20c997cf3548f84a4f28e81f732a1d4a0948461258db1f496f2bbfee"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 72,
+      "report": {
+        "privatePath": ".local/development/p4rp-unit-20261218T180313Z/result.json",
+        "sha256": "481a54c6ec8794f73bcf617418d63bf2add6d2ef3040d3ce783070736c17a61c"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T180430Z-2ac358a02baf4b00ab569fe78a95246b/result.json",
+        "sha256": "ced4ca18b6538838a9383398f47a60f67ef716ac22a8e6caf28cf3f9f78ed888"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4rp-attach-result.json",
+        "sha256": "39883e772fd3b33c38a44e6172cc9067b97f84b681e2965b4a9f4d799bf766b9"
+      }
+    },
+    "RapidDisembark": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4rp-ingress-20261218T180538Z/result.json",
+        "sha256": "52b7e1f936089d19c14876f2623a053ba62d785e2b42c11d94a2e745e17efd4b"
+      },
+      "views": {
+        "privatePath": ".local/development/p4rp-ingress-verification.json",
+        "sha256": "03f643ac00cd8f2780c52e3d5e943c4cdd3f8d468b57af76e3dbc6a40a69eb4e"
+      }
+    },
+    "TacticalDisembark": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4rp-regression-ingress-20261218T180659Z/result.json",
+        "sha256": "34d36957e9226ade5737c1750f952d7997066771c86402ad460e8a0adb760b6c"
+      },
+      "views": {
+        "privatePath": ".local/development/p4rp-regression-ingress-verification.json",
+        "sha256": "137ce82b00d2e52c8566cc8bfc5da76a6d65654eaf2b9fcda16e01af28bf49fd"
+      },
+      "ownerStop": {
+        "privatePath": ".local/development/p4rp-regression-real-outer-stop.json",
+        "sha256": "751cb5befa702ad7822d60af3234dfc828d4c0c8a27bded871105e83c695f643"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4rp-real-outer-stop.json",
+    "sha256": "de54989a638784c6a4de18063c193d242ae1ea74cad4472d493eb4a097baa206"
+  },
+  "testsFinishedUtc": "2026-12-18T18:07:41.2840300Z",
+  "helperRevision": "0100a85b0254bd8324e0268b81f684f3281dbb61",
+  "offlineVerifier": {
+    "passed": 11,
+    "report": {
+      "privatePath": ".local/development/p4rp-verifier.json",
+      "sha256": "f5c1a6fb0608516c1411d90bb0d9ae9b0a8cfde5c6c424842a29267d14c210f3"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p test_prepare_p4_disembark.py"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 245,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4rp-code.md",
+      "sha256": "237bfffacb85225771b8ebbb423f5defc5ff2d4d9573ac2fbad2271432009754"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4rp-req.md",
+      "sha256": "5ca2fa8f30183ee7cd0cbd6a10196b6835d1a0d1e1d981ad2ddb3a5d63279ef2"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-rapid-disembark.md for the exact Windows build, copy, Unit, Camera and live test commands. The Tactical regression used docs/development/p4-tactical-disembark.md on this candidate, with current Unit membership. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "In a fresh game the transport moved from (7,57) to (5,57). Core rejected (15,57) with a recorded HTTP 422 proposal_invalid and disembark_distance. Both stale attempts were blocked. After passenger and action reselection Core accepted (8.5,57) facing 0. Both players saw the passenger, nine unchanged rows and only A’s Deep Strike unit left for selection. The separate stationary transport regression also passed, including its rejection and the successful placement at (10.5,57) before Normal Move and Advance.",
+  "limits": "Test-only non-strict starting cargo. Other modes, grants, attached groups, reaction resolution and Linux execution remain separate."
+}
