@@ -158,6 +158,27 @@ FString NormalProjection(int32 Count)
     })"));
     return Body;
 }
+
+FString AdvanceProjection(int32 Count, int32 Bonus = 4)
+{
+    FString Body = NormalProjection(Count);
+    Body.ReplaceInline(TEXT("normal_move"), TEXT("advance"));
+    Body.ReplaceInline(TEXT(R"("movement_mode":"normal")"), TEXT(R"("movement_mode":"advance","advance_roll":{
+        "request":{"request_id":"result-1:advance-roll","game_id":"game-1","battle_round":1,
+            "player_id":"player-a","unit_instance_id":"unit-1","spec":$spec,"roll_modifiers":[],"reroll_permission":null},
+        "roll_state":{"original_result":{"roll_id":"die-1","spec":$spec,"values":[$die],"total":$die,"source":"rng"},
+            "current_values":[$die],"current_total":$die,"rerolls":[],"result_override":null},
+        "value":$die,"modified_roll":{
+            "unmodified":{"roll_id":"die-1","roll_type":"advance_roll","value":$die,
+                "component_values":[$die],"result_override":null},
+            "intrinsic_offset":0,"modifiers":[],"unbounded_value":$die,"modified_value":$die,
+            "final_value":$die,"applied_modifier_ids":[]}
+    })"));
+    Body.ReplaceInline(TEXT("$spec"), TEXT(R"({"expression":{"quantity":1,"sides":6,"modifier":0},
+        "reason":"Advance roll for unit-1","roll_type":"advance_roll","actor_id":"unit-1","reroll_forbidden_rule_ids":[]})"));
+    Body.ReplaceInline(TEXT("$die"), *FString::FromInt(Bonus));
+    return Body;
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalOfferTest, "Warhammer.LiveCore.Unit.NormalMove.Offer", LiveCoreDeploymentTest::ProtocolFlags)
@@ -230,14 +251,97 @@ bool FLiveCoreNormalOfferTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalEnvelopeTest, "Warhammer.LiveCore.Unit.NormalMove.Envelope", LiveCoreDeploymentTest::ProtocolFlags)
-bool FLiveCoreNormalEnvelopeTest::RunTest(const FString& Parameters)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAdvanceOfferTest, "Warhammer.LiveCore.Unit.Advance.Offer", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreAdvanceOfferTest::RunTest(const FString& Parameters)
+{
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&](const FString& Body)
+    { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error); };
+    const FString Original = LiveCoreDeploymentTest::AdvanceProjection(5);
+    if (!TestTrue(TEXT("Ordinary settled Advance"), Read(Original) && State.Deployment.IsSet())) { return false; }
+    const auto Offer = *State.Deployment;
+    TestTrue(TEXT("The issued bonus belongs to the placed unit"), State.Options.IsEmpty() &&
+        Offer.IsAdvance() && Offer.IsBattleMove() && Offer.IsPathMove() && !Offer.IsNormalMove() && !Offer.IsPrebattle() &&
+        Offer.HasPlacementContext() && Offer.Members.Num() == 5 && Offer.ScoutDistanceInches == 0 &&
+        Offer.AdvanceBonusInches == 4 && !Offer.AdvanceRollDigest.IsEmpty());
+
+    auto Withheld = [&](const FString& Body)
+    {
+        return Read(Body) && !State.Deployment.IsSet() && State.Options.IsEmpty() &&
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment;
+    };
+    auto Block = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Original, ESearchCase::CaseSensitive) && Withheld(Changed));
+    };
+    Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Block(TEXT(R"("current_battle_phase":"movement")"), TEXT(R"("current_battle_phase":"charge")"));
+    Block(TEXT(R"("variant_id":"advance")"), TEXT(R"("variant_id":"normal_move")"));
+    Block(TEXT(R"("movement_phase_action":"advance")"), TEXT(R"("movement_phase_action":"normal_move")"));
+    Block(TEXT(R"("movement_mode":"advance")"), TEXT(R"("movement_mode":"normal")"));
+    Block(TEXT(R"("source_selected_option_id":"advance")"), TEXT(R"("source_selected_option_id":"normal_move")"));
+    Block(TEXT(R"("selected_movement_action_grants":[])"), TEXT(R"("selected_movement_action_grants":[{}])"));
+    Block(TEXT(R"("selected_movement_action_grant_hook_ids":[])"), TEXT(R"("selected_movement_action_grant_hook_ids":["grant"])"));
+    Block(TEXT(R"("advance_roll":)"), TEXT(R"("unknown_roll":)"));
+    Block(TEXT(R"("result-1:advance-roll")"), TEXT(R"("")"));
+    Block(TEXT(R"("result-1:advance-roll")"), TEXT(R"(" ")"));
+    Block(TEXT(R"("die-1")"), TEXT(R"(" ")"));
+    Block(TEXT(R"("Advance roll for unit-1")"), TEXT(R"(" ")"));
+    Block(TEXT(R"("source-1")"), TEXT(R"(" ")"));
+    Block(TEXT(R"("result-1")"), TEXT(R"(" ")"));
+    Block(TEXT(R"("game_id":"game-1","battle_round":1)"), TEXT(R"("game_id":"game-2","battle_round":1)"));
+    Block(TEXT(R"("game_id":"game-1","battle_round":1)"), TEXT(R"("game_id":"game-1","battle_round":2)"));
+    Block(TEXT(R"("player_id":"player-a","unit_instance_id")"), TEXT(R"("player_id":"player-b","unit_instance_id")"));
+    Block(TEXT(R"("unit_instance_id":"unit-1","spec")"), TEXT(R"("unit_instance_id":"unit-2","spec")"));
+    Block(TEXT(R"("actor_id":"unit-1")"), TEXT(R"("actor_id":"unit-2")"));
+    Block(TEXT(R"("roll_type":"advance_roll")"), TEXT(R"("roll_type":"charge_roll")"));
+    Block(TEXT(R"("sides":6)"), TEXT(R"("sides":3)"));
+    Block(TEXT(R"("roll_modifiers":[])"), TEXT(R"("roll_modifiers":[{}])"));
+    Block(TEXT(R"("reroll_permission":null)"), TEXT(R"("reroll_permission":{})"));
+    Block(TEXT(R"("rerolls":[])"), TEXT(R"("rerolls":[{}])"));
+    Block(TEXT(R"("result_override":null)"), TEXT(R"("result_override":{})"));
+    Block(TEXT(R"("source":"rng")"), TEXT(R"("source":"injected")"));
+    Block(TEXT(R"("values":[4])"), TEXT(R"("values":[3])"));
+    Block(TEXT(R"("current_values":[4])"), TEXT(R"("current_values":[4,4])"));
+    Block(TEXT(R"("current_total":4)"), TEXT(R"("current_total":3)"));
+    Block(TEXT(R"("value":4,"modified_roll")"), TEXT(R"("value":4.5,"modified_roll")"));
+    Block(TEXT(R"("roll_id":"die-1","roll_type")"), TEXT(R"("roll_id":"die-2","roll_type")"));
+    Block(TEXT(R"("component_values":[4])"), TEXT(R"("component_values":["4"])"));
+    Block(TEXT(R"("modifiers":[])"), TEXT(R"("modifiers":[{}])"));
+    Block(TEXT(R"("final_value":4)"), TEXT(R"("final_value":3)"));
+    TestTrue(TEXT("Outside the ordinary D6 range"), Withheld(LiveCoreDeploymentTest::AdvanceProjection(5, 0)) &&
+        Withheld(LiveCoreDeploymentTest::AdvanceProjection(5, 7)));
+
+    const FString RollRequest = TEXT("result-1:advance-roll");
+    const int32 At = Original.Find(RollRequest, ESearchCase::CaseSensitive);
+    if (At == INDEX_NONE) { return false; }
+    TestTrue(TEXT("The two projected copies must agree on the roll request"),
+        Withheld(Original.Left(At) + TEXT("other-1:advance-roll") + Original.Mid(At + RollRequest.Len())));
+    TestTrue(TEXT("Same roll and proposal retain the offer"), Read(Original) && State.Deployment.IsSet() &&
+        Offer.Matches(*State.Deployment));
+    TestTrue(TEXT("New roll identity with the same value invalidates the offer"),
+        Read(Original.Replace(TEXT("die-1"), TEXT("die-2"))) && State.Deployment.IsSet() &&
+        State.Deployment->AdvanceBonusInches == 4 && Offer.AdvanceRollDigest != State.Deployment->AdvanceRollDigest &&
+        !Offer.Matches(*State.Deployment));
+    for (int32 Bonus : {1, 6})
+    {
+        TestTrue(TEXT("Changed settled bonus invalidates the offer"), Read(LiveCoreDeploymentTest::AdvanceProjection(5, Bonus)) &&
+            State.Deployment.IsSet() && State.Deployment->AdvanceBonusInches == Bonus && !Offer.Matches(*State.Deployment));
+    }
+    return true;
+}
+
+namespace LiveCoreDeploymentTest
+{
+bool CheckBattleEnvelope(FAutomationTestBase& Test, const FString& Body, const TCHAR* Kind, const TCHAR* Mode)
 {
     namespace Boundary = Warhammer::Migration::E01;
     FLiveCoreState State;
     FString Error;
-    if (!TestTrue(TEXT("Two-model Normal Move"), LiveCoreProtocol::ReadProjection(
-        LiveCoreDeploymentTest::NormalProjection(2), TEXT("session-test"), State, Error) && State.Deployment.IsSet() &&
+    if (!Test.TestTrue(TEXT("Two-model battle move"), LiveCoreProtocol::ReadProjection(
+        Body, TEXT("session-test"), State, Error) && State.Deployment.IsSet() &&
         State.Deployment->Members.Num() == 2)) { return false; }
     auto Offer = *State.Deployment;
     TArray<FLiveCoreDeploymentPose> Ends = {
@@ -247,28 +351,29 @@ bool FLiveCoreNormalEnvelopeTest::RunTest(const FString& Parameters)
     auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Ends); };
     Boundary::FCommandEnvelope Envelope;
     Boundary::FReadError ReadError;
-    if (!TestTrue(TEXT("Public parameterized proposal"), Boundary::ReadCommandEnvelope(
+    if (!Test.TestTrue(TEXT("Public parameterized proposal"), Boundary::ReadCommandEnvelope(
         Encode(), Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
     const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
     const auto Witness = Payload->GetObjectField(TEXT("witness"));
     const auto& Paths = Witness->GetArrayField(TEXT("model_paths"));
-    if (!TestTrue(TEXT("Only the six movement fields, without setup or spatial annotations"), Payload->Values.Num() == 6 &&
+    if (!Test.TestTrue(TEXT("Only the six movement fields, without setup, roll or spatial annotations"), Payload->Values.Num() == 6 &&
         Payload->GetStringField(TEXT("proposal_request_id")) == TEXT("move-1") &&
-        Payload->GetStringField(TEXT("proposal_kind")) == TEXT("normal_move") &&
-        Payload->GetStringField(TEXT("movement_phase_action")) == TEXT("normal_move") &&
-        Payload->GetStringField(TEXT("movement_mode")) == TEXT("normal") &&
+        Payload->GetStringField(TEXT("proposal_kind")).Equals(Kind, ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("movement_phase_action")).Equals(Kind, ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("movement_mode")).Equals(Mode, ESearchCase::CaseSensitive) &&
         Payload->GetStringField(TEXT("unit_instance_id")) == TEXT("unit-1") &&
         Witness->Values.Num() == 1 && Paths.Num() == 2)) { return false; }
     auto Check = [&](int32 Index, int32 At, FVector2D XY, double Degrees)
     {
         const auto Path = Paths[Index]->AsObject();
         const auto& Poses = Path->GetArrayField(TEXT("poses"));
-        if (!TestTrue(TEXT("Model and pose count"), Path->Values.Num() == 2 &&
+        if (!Test.TestTrue(TEXT("Model and pose count"), Path->Values.Num() == 2 &&
             Path->GetStringField(TEXT("model_id")) == Ends[Index].ModelId && Poses.Num() == Ends[Index].Waypoints.Num() + 2))
         { return; }
         const auto Pose = Poses[At]->AsObject();
         const auto Point = Pose->GetObjectField(TEXT("position"));
-        TestTrue(TEXT("Exact ground pose and facing"), Point->GetNumberField(TEXT("x")) == XY.X &&
+        Test.TestTrue(TEXT("Exact ground pose and facing"), Pose->Values.Num() == 2 && Point->Values.Num() == 3 &&
+            Pose->GetObjectField(TEXT("facing"))->Values.Num() == 1 && Point->GetNumberField(TEXT("x")) == XY.X &&
             Point->GetNumberField(TEXT("y")) == XY.Y && Point->GetNumberField(TEXT("z")) == 0 &&
             Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == Degrees);
     };
@@ -277,14 +382,47 @@ bool FLiveCoreNormalEnvelopeTest::RunTest(const FString& Parameters)
     Check(0, 2, FVector2D(10.5, 8), 123.5);
     Check(1, 0, FVector2D(2, 3), 90);
     Check(1, 1, FVector2D(2, 3), 90);
+    if (Offer.IsAdvance())
+    {
+        Offer.AdvanceBonusInches = 5;
+        Test.TestFalse(TEXT("Typed bonus drift"), Offer.Matches(*State.Deployment));
+        Offer.AdvanceBonusInches = 0;
+        Test.TestTrue(TEXT("Missing bonus rejected"), Encode().IsEmpty());
+        Offer = *State.Deployment;
+        Offer.AdvanceRollDigest = TEXT("stale");
+        Test.TestFalse(TEXT("Typed roll identity drift"), Offer.Matches(*State.Deployment));
+        Offer.AdvanceRollDigest.Reset();
+        Test.TestTrue(TEXT("Missing roll rejected"), !Offer.Matches(*State.Deployment) && Encode().IsEmpty());
+    }
+    else
+    {
+        Offer.AdvanceBonusInches = 4;
+        Test.TestTrue(TEXT("Normal Move cannot carry an Advance bonus"), Encode().IsEmpty());
+    }
+    Offer = *State.Deployment;
     Offer.RulesetHash = TEXT("setup");
-    TestTrue(TEXT("Mixed setup context rejected"), Encode().IsEmpty());
+    Test.TestTrue(TEXT("Mixed setup context rejected"), Encode().IsEmpty());
     Offer = *State.Deployment;
     Ends.Swap(0, 1);
-    TestTrue(TEXT("Row order protected"), Encode().IsEmpty());
+    Test.TestTrue(TEXT("Row order protected"), Encode().IsEmpty());
     Ends.Pop();
-    TestTrue(TEXT("Incomplete inventory rejected"), Encode().IsEmpty());
+    Test.TestTrue(TEXT("Incomplete inventory rejected"), Encode().IsEmpty());
     return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalEnvelopeTest, "Warhammer.LiveCore.Unit.NormalMove.Envelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreNormalEnvelopeTest::RunTest(const FString& Parameters)
+{
+    return LiveCoreDeploymentTest::CheckBattleEnvelope(*this, LiveCoreDeploymentTest::NormalProjection(2),
+        TEXT("normal_move"), TEXT("normal"));
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAdvanceEnvelopeTest, "Warhammer.LiveCore.Unit.Advance.Envelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreAdvanceEnvelopeTest::RunTest(const FString& Parameters)
+{
+    return LiveCoreDeploymentTest::CheckBattleEnvelope(*this, LiveCoreDeploymentTest::AdvanceProjection(2),
+        TEXT("advance"), TEXT("advance"));
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRedeployOfferTest, "Warhammer.LiveCore.Unit.Redeploy.Offer", LiveCoreDeploymentTest::ProtocolFlags)

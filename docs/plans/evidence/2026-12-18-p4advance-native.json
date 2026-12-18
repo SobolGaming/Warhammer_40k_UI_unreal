@@ -1,0 +1,196 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "345b90a9c4762c2820fdec31cb6dcf6f964f4743",
+  "criteria": "5330708e89ae7c36b0a0523f691f611307ba0b89",
+  "runtimeSource": "340286c29d0fac1a7b1e9bbdee76eb18748ead19",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978214065,
+    "executableSha256": "cb96d366ea0b908bf42e6b670b25f11b16cbedca02a458f3417560d7f4ba0a13",
+    "inventory": {
+      "privatePath": ".local/development/p4advance-outside-copy.json",
+      "sha256": "806147e3530f9cbc431bf6ac55e248d5df9e5eb4a48f50371b9e95207157a4c6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4advance-package-result.json",
+      "sha256": "98786e4d5be1901e9775c3d5fe715049ea2daa5a4a5b2f7a63608c4e8577901a"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T152548Z-fd922c6a/uat-stdout.log",
+      "sha256": "47e363df14f9654bdc81ae0cb5edf4e9e339c2d556a2daa03d6bf6a18e01f8a2"
+    },
+    "startedUtc": "2026-12-18T15:25:48.8688872Z",
+    "finishedUtc": "2026-12-18T15:26:28.7860481Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 28,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4advance-offline.json",
+    "sha256": "fe7fa2eeda837b96255edf5be6e1317a5e31c2970053b133b655b07b9b0326d6"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T152653Z-d8ef83fd195d4ea5bbd9fa0155c24dcd/result.json",
+        "sha256": "0b6ccede9815fc04a080d0dd4aa501dd8f343cbbe438dca8a3d12f0169e20537"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T152659Z-382e0d32dba7402192d9c1f1dfc27091/result.json",
+        "sha256": "4ed3beb001cc10797c58722e7220dd2e1eac7d726d420b5a9aa50690d6433408"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 63,
+      "report": {
+        "privatePath": ".local/development/p4advance-unit-20261218T152632Z/result.json",
+        "sha256": "d04dfc96ab67c14a790629acb7966306d51743ce240254b6b6874d1457a561a4"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T152747Z-79be1cc3cf0843448e425899532b3178/result.json",
+        "sha256": "3ab47dd8df22e4a7d457e8b24c22af15fb8c00e297cd65bba98c2912315265c5"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4advance-attach-result.json",
+        "sha256": "80ac713d909258489a87edaeee40be716ee30f2d62b9cb127bada38735ec6d6e"
+      }
+    },
+    "Single": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4advance-real-20261218T152957Z/result.json",
+        "sha256": "f6a64fbdb62097a7019b6d7b2afd8fcd6086fae487fb0271ccd33c0c2ac2828f"
+      }
+    },
+    "Group": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4advance-fresh-20261218T153023Z/result.json",
+        "sha256": "62633d5fd86f4145aa3ef47bdd022114a539da49d48bbfcf5946062f99bcc986"
+      }
+    },
+    "Redeployment": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4advance-move-20261218T153112Z/result.json",
+        "sha256": "936611a67a3b4461ab67bba60ff38f0e270fd151c6d9bb5a5d63c97d1197d1fa"
+      },
+      "views": {
+        "privatePath": ".local/development/p4advance-move-verification.json",
+        "sha256": "1fd2b4f7177311b7367bc65ea27f77c79c66dfd0e847f05e23290de163eed0c7"
+      }
+    },
+    "Scout": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4advance-scout-20261218T153159Z/result.json",
+        "sha256": "fcdba23c470d76a242ac30d602db4fd6e7122ac9ac03a91b7936798e48d106ec"
+      },
+      "views": {
+        "privatePath": ".local/development/p4advance-scout-verification.json",
+        "sha256": "0a48f09308bc0e702e226af34ef220c10e32b9e3fe0090dcc90fa1bb60c9cf40"
+      }
+    },
+    "NormalMove": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4advance-normal-20261218T153251Z/result.json",
+        "sha256": "86bd006671832f84b9a1177249a9aaee28a50ab00ed15042b2b0aed1f1e86915"
+      },
+      "views": {
+        "privatePath": ".local/development/p4advance-normal-verification.json",
+        "sha256": "7982b1041638e8c8d14e0c2e83aa27295440923913f4ec3ca81bc4e6fee1e5bc"
+      }
+    },
+    "Advance": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4advance-advance-20261218T152915Z/result.json",
+        "sha256": "308af505007c5fe3983bf65e1513db281da021b694c73ef0c8efb9f98c9f7658"
+      },
+      "views": {
+        "privatePath": ".local/development/p4advance-advance-verification.json",
+        "sha256": "a70fef8e2eb9f0f87ca34408e433923b4232734b4b147beee8b5c25216ac0d92"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4advance-real-outer-stop.json",
+    "sha256": "1dea954db99262d2fa2acb16008348518060bbbed756c116549ddb5a450ce4e6"
+  },
+  "testsFinishedUtc": "2026-12-18T15:33:23.3366220Z",
+  "automatedPassed": 218,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4advance-code.md",
+      "sha256": "b281cf6048bc4313baf4a1aeeaf7de040e27645bd7b7449bc8d089d3d5034cbd"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4advance-req.md",
+      "sha256": "2eed628d807fbc5bc26496cf9e17410ad207c7d5a2437694cb55232c650ac934"
+    }
+  },
+  "earlierCandidate": {
+    "runtimeSource": "7a5ac5ec1039ed2d48b4e0c8a12d1c5fda1cc743",
+    "code": {
+      "privatePath": ".local/development/p4advance-7a5ac5e/p4advance-code.md",
+      "sha256": "46c86045f34d2eadeb821d615e613455ed4fa0f451383fd0fada9dd6a6cfd517"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4advance-7a5ac5e/p4advance-req.md",
+      "sha256": "2304c5dda92bf24c3fb89d1cbf398d022b45f69f456ffeede914940e57152666"
+    },
+    "review": "CODE PASS, requirements CHANGES_REQUESTED. Added blank-identity guards and corresponding regressions.",
+    "firstManaged": {
+      "privatePath": ".local/testpackage/20261218T152337Z-80a51d8e27b54f83a4364859da2e0941/result.json",
+      "sha256": "5568e12d3377c74a4effdcce4d8b8150efb538ad29ab3393257dcce9fd53fc53"
+    },
+    "managedRetry": {
+      "privatePath": ".local/development/p4advance-7a5ac5e/p4advance-managed-result.json",
+      "sha256": "705dc3ffdd82e9f782738fe071332e81937b51e2702cc614da3c702a40c06487"
+    },
+    "result": "First Managed call failed at CORE_START before game launch. Retry passed. Earlier checks excluded from repaired-candidate totals."
+  },
+  "initialLiveStartup": {
+    "result": "FAILED before any session. Windows returned no MainModule.FileName at startup. No ready receipt. Retried on a new owned server after a fresh port check.",
+    "privateOutput": {
+      "privatePath": ".local/development/core-host/20261218T152808Z-621ec4e5aac34032964a7ace07aa407b/stdout.log",
+      "sha256": "73b2138f238292b4c372021598a58b85d2c011944f48a99dd92057096bfce8b0"
+    },
+    "shutdownRequest": {
+      "privatePath": ".local/development/core-host/20261218T152808Z-621ec4e5aac34032964a7ace07aa407b/shutdown.requested",
+      "sha256": "d622fa32b025acf5ce6839d1004c8a26d743cfbea7af5bd4ef48aece7fcc67be"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-advance.md and the linked P4-SC1 recipes for Windows build, copied package and live checks.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "Advance detour via (16,50) returned recorded HTTP 422. Core replaced the request with the identical settled roll, and the client blocked the previous offer before dispatch. All five starts remained unchanged. The same destinations with waypoints (3,50.1) and (5,50.1) on the first path were accepted. Both players saw all five endpoints. B and four reserves stayed unchanged.",
+  "limits": "One ordinary Windows Advance with unmodified roll. No grants, split units, attachments, general movement or Linux acceptance. Graphical results recorded separately."
+}
