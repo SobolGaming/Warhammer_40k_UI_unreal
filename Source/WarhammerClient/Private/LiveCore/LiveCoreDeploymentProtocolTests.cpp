@@ -286,6 +286,11 @@ bool FLiveCoreAdvanceOfferTest::RunTest(const FString& Parameters)
     Block(TEXT(R"("selected_movement_action_grant_hook_ids":[])"), TEXT(R"("selected_movement_action_grant_hook_ids":["grant"])"));
     Block(TEXT(R"("advance_roll":)"), TEXT(R"("unknown_roll":)"));
     Block(TEXT(R"("result-1:advance-roll")"), TEXT(R"("")"));
+    Block(TEXT(R"("result-1:advance-roll")"), TEXT(R"(" ")"));
+    Block(TEXT(R"("die-1")"), TEXT(R"(" ")"));
+    Block(TEXT(R"("Advance roll for unit-1")"), TEXT(R"(" ")"));
+    Block(TEXT(R"("source-1")"), TEXT(R"(" ")"));
+    Block(TEXT(R"("result-1")"), TEXT(R"(" ")"));
     Block(TEXT(R"("game_id":"game-1","battle_round":1)"), TEXT(R"("game_id":"game-2","battle_round":1)"));
     Block(TEXT(R"("game_id":"game-1","battle_round":1)"), TEXT(R"("game_id":"game-1","battle_round":2)"));
     Block(TEXT(R"("player_id":"player-a","unit_instance_id")"), TEXT(R"("player_id":"player-b","unit_instance_id")"));

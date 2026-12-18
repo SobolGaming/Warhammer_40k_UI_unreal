@@ -399,11 +399,11 @@ bool ReadSettledAdvance(const TSharedPtr<FJsonObject>& Roll, int64 Round, FLiveC
     int64 Bonus;
     FString RequestId, Reason, RollId;
     if (!Revision(Roll, TEXT("value"), Bonus) || Bonus < 1 || Bonus > 6 || Roll->Values.Num() != 4 ||
-        !String(Request, TEXT("request_id"), RequestId) || Request->Values.Num() != 8 ||
+        !String(Request, TEXT("request_id"), RequestId) || RequestId.TrimStartAndEnd().IsEmpty() || Request->Values.Num() != 8 ||
         !IsString(Request, TEXT("game_id"), *Offer.GameId) || !RollInteger(Request, TEXT("battle_round"), Round) ||
         !IsString(Request, TEXT("player_id"), *Offer.PlayerId) || !IsString(Request, TEXT("unit_instance_id"), *Offer.UnitId) ||
         !Null(Request, TEXT("reroll_permission")) || !ExactStrings(Request, TEXT("roll_modifiers"), {}) ||
-        !String(Spec, TEXT("reason"), Reason) || Spec->Values.Num() != 5 ||
+        !String(Spec, TEXT("reason"), Reason) || Reason.TrimStartAndEnd().IsEmpty() || Spec->Values.Num() != 5 ||
         !IsString(Spec, TEXT("actor_id"), *Offer.UnitId) || !IsString(Spec, TEXT("roll_type"), TEXT("advance_roll")) ||
         !ExactStrings(Spec, TEXT("reroll_forbidden_rule_ids"), {}) ||
         !RollInteger(Expression, TEXT("quantity"), 1) || Expression->Values.Num() != 3 ||
@@ -412,7 +412,7 @@ bool ReadSettledAdvance(const TSharedPtr<FJsonObject>& Roll, int64 Round, FLiveC
 
     if (!ExactStrings(State, TEXT("rerolls"), {}) || State->Values.Num() != 5 || !Null(State, TEXT("result_override")) ||
         !SingleDie(State, TEXT("current_values"), Bonus) || !RollInteger(State, TEXT("current_total"), Bonus) ||
-        !String(Original, TEXT("roll_id"), RollId) || Original->Values.Num() != 5 ||
+        !String(Original, TEXT("roll_id"), RollId) || RollId.TrimStartAndEnd().IsEmpty() || Original->Values.Num() != 5 ||
         !IsString(Original, TEXT("source"), TEXT("rng")) ||
         !Exact(OfferDigest(Spec), OfferDigest(Object(Original, TEXT("spec")))) ||
         !SingleDie(Original, TEXT("values"), Bonus) || !RollInteger(Original, TEXT("total"), Bonus))
@@ -544,7 +544,11 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     TArray<FString> ModelIds;
     if (Offer.IsBattleMove())
     {
-        if (Exact(SourceRequest, Offer.RequestId) || !BattleMoveProposal(Projection, Proposal, Offer) ||
+        // These are opaque viewer aliases. Reject blanks without changing any issued identity.
+        if (SourceRequest.TrimStartAndEnd().IsEmpty() || SourceResult.TrimStartAndEnd().IsEmpty() ||
+            Offer.RequestId.TrimStartAndEnd().IsEmpty() || Offer.GameId.TrimStartAndEnd().IsEmpty() ||
+            Offer.UnitId.TrimStartAndEnd().IsEmpty() || Exact(SourceRequest, Offer.RequestId) ||
+            !BattleMoveProposal(Projection, Proposal, Offer) ||
             !BattleMoveInteraction(Pending, (*Options)[0]->AsObject(), Offer)) { return {}; }
     }
     else if (!SetupProposal(Projection, Proposal, Offer, ModelIds)) { return {}; }
