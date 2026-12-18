@@ -77,6 +77,8 @@ struct FLiveCoreScene
     // Parallel to the current projection's placed-model array. Never join by roster position.
     TArray<TWeakObjectPtr<UStaticMeshComponent>> ModelTokens;
     int32 SelectedModel = INDEX_NONE;
+    int32 FocusedOption = INDEX_NONE;
+    TArray<int32> FocusedModels;
     FString Endpoint = TEXT("http://127.0.0.1:8765");
     FString SceneError;
     FString CameraError;
@@ -121,8 +123,13 @@ struct FLiveCoreScene
                 { Tint->SetVectorParameterValue(TEXT("Color"), Colour); }
             }
         };
+        for (int32 Member : FocusedModels) { TintToken(Member, ModelBlue); }
         TintToken(SelectedModel, ModelBlue);
         SelectedModel = Index;
+        const auto& State = Session->GetState();
+        FocusedOption = Warhammer::LiveCore::FocusForModel(State, Index);
+        FocusedModels = Warhammer::LiveCore::FocusMembers(State, FocusedOption);
+        for (int32 Member : FocusedModels) { TintToken(Member, SelectedModelGreen); }
         TintToken(SelectedModel, SelectedModelGreen);
     }
 
@@ -200,7 +207,8 @@ struct FLiveCoreScene
     void ClearBoard()
     {
         ClearPreview();
-        SelectedModel = INDEX_NONE;
+        SelectedModel = FocusedOption = INDEX_NONE;
+        FocusedModels.Reset();
         ModelTokens.Reset();
         for (const auto& Actor : BoardActors) { if (Actor.IsValid()) { Actor->Destroy(); } }
         BoardActors.Empty();
@@ -376,8 +384,14 @@ public:
                         .ColorAndOpacity(FLinearColor(0.72f, 0.94f, 1.0f))
                         .Text_Lambda([this]()
                         {
-                            return Scene ? FText::FromString(Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel))
-                                : FText::GetEmpty();
+                            if (!Scene) { return FText::GetEmpty(); }
+                            FString Summary = Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel);
+                            if (State().Options.IsValidIndex(Scene->FocusedOption))
+                            {
+                                Summary += TEXT("\nHighlighted unit   ");
+                                Summary += State().Options[Scene->FocusedOption].Label;
+                            }
+                            return FText::FromString(Summary);
                         })]]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SNew(SButton).Text(FText::FromString(TEXT("Frame board")))
@@ -456,6 +470,10 @@ public:
                             { return FText::FromString(TEXT("Redeploy on the ground (Z 0). Blue tokens show current positions. Type new X/Y in inches or use Pick X/Y, then set facing in degrees.")); }
                             return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
                         case ELiveCoreDecisionPresentation::FiniteOptions:
+                            if (Value.Options.ContainsByPredicate([](const FLiveCoreOption& Item) { return Item.MovementUnit.IsSet(); }))
+                            {
+                                return FText::FromString(TEXT("Choose a unit to move. Show on board highlights the unit locally. Submit now sends your choice to Core."));
+                            }
                             return FText::FromString((Value.Options.IsEmpty()
                                 ? FString(TEXT("Core currently offers no finite options for this decision."))
                                 : FString(TEXT("Choose a Core-offered option below. Submit now sends the choice immediately."))) + TEXT("\n") + Value.RequestType);
@@ -514,18 +532,37 @@ public:
                 })
                 [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Send decline now (diagnostic)")))]];
         }
-        for (const auto& Option : State().Options)
+        for (int32 Index = 0; Index < State().Options.Num(); ++Index)
         {
-            const FString Id = Option.Id;
+            const auto& Option = State().Options[Index];
             const bool bAvailable = Option.bAvailable;
+            if (Option.MovementUnit.IsSet())
+            {
+                const auto& Unit = Option.MovementUnit.GetValue();
+                const bool bPlaced = Unit.Location == ELiveCoreUnitLocation::Battlefield;
+                const TCHAR* Where = bPlaced ? TEXT("Battlefield")
+                    : Unit.Location == ELiveCoreUnitLocation::Embarked ? TEXT("Embarked") : TEXT("In reserve");
+                const FString Detail = FString::Printf(TEXT("%s   /   %d %s"), Where, Unit.ModelIds.Num(),
+                    Unit.ModelIds.Num() == 1 ? TEXT("model") : TEXT("models"));
+                Options->AddSlot().AutoHeight().Padding(0, 4, 0, 3)
+                [SNew(STextBlock).AutoWrapText(true).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 11))
+                    .Text_Lambda([this, Detail, Index]()
+                    {
+                        return FText::FromString(Scene && Scene->FocusedOption == Index
+                            ? FString(TEXT("Highlighted   /   ")) + Detail : Detail);
+                    })];
+                if (bPlaced)
+                {
+                    Options->AddSlot().AutoHeight().Padding(0, 0, 0, 3)
+                    [SNew(SButton).Text(FText::FromString(TEXT("Show on board")))
+                        .IsEnabled(bAvailable && Warhammer::LiveCore::CanInspect(State()))
+                        .OnClicked(this, &SLiveCorePanel::ShowUnit, Index, EditorVersion)];
+                }
+            }
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(SButton)
                 .IsEnabled_Lambda([this, bAvailable]() { return bAvailable && !State().bBusy && !State().bUnknown; })
-                .OnClicked_Lambda([this, Id]()
-                {
-                    if (Scene && Scene->Session.IsValid()) { Scene->Session->SelectOfferedOption(Id); }
-                    return FReply::Handled();
-                })
+                .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion)
                 [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Submit now: ") + Option.Label))]];
         }
     }
@@ -543,6 +580,36 @@ public:
         Draft.Rows = MoveTemp(Rows);
         Draft.Error.Reset();
         RebuildDeployment();
+    }
+
+    FReply ShowUnit(int32 Index, uint64 Version)
+    {
+        if (!Scene || Version != EditorVersion || Scene->RenderedProjectionVersion != State().ProjectionVersion ||
+            !Scene->RenderedSession.Equals(State().SessionId, ESearchCase::CaseSensitive) ||
+            !Scene->RenderedViewer.Equals(State().ViewerPlayerId, ESearchCase::CaseSensitive)) { return FReply::Handled(); }
+
+        const auto Members = Warhammer::LiveCore::FocusMembers(State(), Index);
+        if (Members.IsEmpty() || Warhammer::LiveCore::FocusForModel(State(), Members[0]) != Index)
+        { return FReply::Handled(); }
+        for (int32 Member : Members)
+        {
+            if (!Scene->ModelTokens.IsValidIndex(Member) || !Scene->ModelTokens[Member].IsValid())
+            { return FReply::Handled(); }
+        }
+        // Preserve the inspected model when it already belongs to this unit.
+        Scene->SetSelectedModel(Members.Contains(Scene->SelectedModel) ? Scene->SelectedModel : Members[0]);
+        return FReply::Handled();
+    }
+
+    FReply SubmitOption(int32 Index, uint64 Version)
+    {
+        if (Scene && Scene->Session.IsValid() && Version == EditorVersion && State().Options.IsValidIndex(Index))
+        {
+            // Dispatch can synchronously invalidate the option list.
+            const FString Id = State().Options[Index].Id;
+            Scene->Session->SelectOfferedOption(Id);
+        }
+        return FReply::Handled();
     }
 
     void SessionChanged()

@@ -21,5 +21,9 @@ bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSes
     const FString& RenderedViewer, uint64 RenderedVersion);
 // Return a local index into this projection only. The display cylinder has no rules significance.
 int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction);
+// These indices are local to the current projection. A reserve or cargo choice
+// never borrows a placed model (including its transport) for focus.
+int32 FocusForModel(const FLiveCoreState& State, int32 ModelIndex);
+TArray<int32> FocusMembers(const FLiveCoreState& State, int32 OptionIndex);
 FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex);
 }
