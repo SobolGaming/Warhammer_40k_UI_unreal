@@ -41,7 +41,7 @@ $taskUnitReport = Join-Path (Get-Location).Path ('.local/unit-reproduction-' + [
 if ($LASTEXITCODE -ne 0) { throw 'Native Unit process failed; preserve its report/logs.' }
 $taskUnitResult = Get-Content -LiteralPath (Join-Path $taskUnitReport 'index.json') -Raw | ConvertFrom-Json
 $taskExpected = @(Select-String -Path Source/WarhammerClient/Private/LiveCore/*Tests.cpp,Source/WarhammerClient/Private/Tests/LiveCoreCameraTests.cpp -Pattern '"(Warhammer.LiveCore.(?:Unit|Camera).[^"]+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
-if ($taskExpected.Count -lt 66 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
+if ($taskExpected.Count -ne 69 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
 if ($taskUnitResult.succeeded -ne $taskExpected.Count -or $taskUnitResult.tests.Count -ne $taskExpected.Count -or $taskUnitResult.failed -ne 0 -or $taskUnitResult.succeededWithWarnings -ne 0 -or $taskUnitResult.notRun -ne 0 -or $taskUnitResult.inProcess -ne 0) { throw 'Expected successful Unit and Camera tests for this exact P4-IN1 source.' }
 if (@($taskUnitResult.tests | Where-Object { $_.state -cne 'Success' -or $_.errors -ne 0 -or $_.warnings -ne 0 }).Count -gt 0) { throw 'A test failed or emitted a warning.' }
 $taskUnitResult | Select-Object succeeded, failed, notRun
@@ -88,7 +88,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Arrival verification failed.' }
 
 ## Automated live checks
 
-Use the same terminal 1 setup and a new terminal 2 session. The native test checks reserve placement and recovery using a fresh disposable game. The helper compares the final two player views with the pre-action model inventory.
+Use the same terminal 1 setup and a new terminal 2 session. The native test overlaps two models on purpose and expects HTTP 422 with a recorded overlap. It verifies unit reselection, a fresh Ingress request, rejection of the obsolete control and the accepted three-model arrival in a disposable game. The helper compares the final two player views with the pre-action model inventory.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'

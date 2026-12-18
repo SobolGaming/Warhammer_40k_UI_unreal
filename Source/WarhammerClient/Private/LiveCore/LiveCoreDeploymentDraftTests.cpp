@@ -108,6 +108,44 @@ bool FLiveCoreDeploymentGroupDraftTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeepStrikeDraftTest,
+    "Warhammer.LiveCore.Unit.DeepStrike.Draft", DraftFlags)
+bool FLiveCoreDeepStrikeDraftTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    auto Arrival = DraftOffer();
+    Arrival.Action = ELiveCoreGroundAction::DeepStrike;
+    Arrival.Members.SetNum(3);
+    auto Rows = DraftInputs();
+    Rows.SetNum(3);
+    FDeploymentDraft Draft;
+    Rows[2].Facing.Reset();
+    TestFalse(TEXT("Arrival needs an explicit facing"), Draft.Review(Arrival, Rows));
+    TestTrue(TEXT("Incomplete reserve unit has no preview"), Draft.Poses.IsEmpty() && !Draft.Offer.IsSet());
+    Rows[2].Facing = TEXT("0");
+    Rows[1].Waypoints.AddDefaulted();
+    TestFalse(TEXT("Arrival has no starting path"), Draft.Review(Arrival, Rows));
+    Rows[1].Waypoints.Reset();
+    if (!TestTrue(TEXT("Review all three at once"), Draft.Review(Arrival, Rows) && Draft.Poses.Num() == 3)) { return false; }
+    Draft.Edit();
+    TestTrue(TEXT("Editing keeps inputs but clears the preview"), Draft.Rows.Num() == 3 &&
+        Draft.Rows[2].Facing == TEXT("0") && Draft.Poses.IsEmpty());
+    if (!TestTrue(TEXT("Review corrected inputs"), Draft.Review(Arrival, Rows))) { return false; }
+    Draft.Stage = FDeploymentDraft::EStage::Submitted;
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Arrival.SessionId;
+    State.ViewerPlayerId = Arrival.PlayerId;
+    State.bLastCommandHasOutcome = true;
+    State.bLastCommandCommitted = true;
+    State.RequestType = TEXT("select_movement_unit");
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("A recorded failed Ingress clears the draft at unit selection"),
+        Draft.Stage == FDeploymentDraft::EStage::Editing && Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty() && !Draft.Offer.IsSet());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentDraftTest,
     "Warhammer.LiveCore.Unit.Deployment.DraftLifetime", DraftFlags)
 bool FLiveCoreDeploymentDraftTest::RunTest(const FString& Parameters)

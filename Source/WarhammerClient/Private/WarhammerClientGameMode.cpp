@@ -414,6 +414,8 @@ public:
                         case ELiveCoreDecisionPresentation::Hidden:
                             return FText::FromString(TEXT("Core has hidden the pending decision from this viewer. No hidden details are displayed."));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
+                            if (Value.RequestType == TEXT("submit_placement_proposal"))
+                            { return FText::FromString(TEXT("Unsupported placement. This editor supports ordinary round-two Deep Strike for one unattached, unsplit reserve unit of up to five circular models.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
                             { return FText::FromString(TEXT("Unsupported movement offer. This editor needs an ordinary Normal Move or unmodified Advance. Use one unsplit unit of up to five placed circular models on the ground without attachments or special grants.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
@@ -430,6 +432,8 @@ public:
                         case ELiveCoreDecisionPresentation::Overwatch:
                             return FText::FromString(TEXT("Fire Overwatch   /   Optional response\nMovement is paused. Target selection is unavailable. Core 49.3.0 rejects declines over HTTP. Test only on a disposable game. The command will remain unresolved."));
                         case ELiveCoreDecisionPresentation::Deployment:
+                            if (Value.Deployment.IsSet() && Value.Deployment->IsDeepStrike())
+                            { return FText::FromString(TEXT("Deep Strike from reserves\nChoose each model's ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsAdvance())
                             { return FText::FromString(TEXT("Advance\nCore rolled the bonus shown below. Pick or type each destination in inches and facing in degrees. Add up to 8 waypoints per model on the ground (Z 0). Core checks the paths.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsNormalMove())
@@ -717,7 +721,7 @@ private:
             State().bHandoffPending || Draft.Stage == FDeploymentDraft::EStage::Submitted) { return; }
         const auto& Offer = State().Deployment.GetValue();
         const bool bReviewing = Draft.Stage == FDeploymentDraft::EStage::Review;
-        const TCHAR* Title = Offer.IsAdvance() ? TEXT("Advance")
+        const TCHAR* Title = Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
             : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
             : Offer.IsRedeployment() ? TEXT("Redeployment") : TEXT("Deployment");
         const FString Heading = Offer.IsAdvance()
@@ -725,6 +729,7 @@ private:
             : FString(Title);
         const FString ReviewTitle = Offer.IsPathMove()
             ? FString::Printf(TEXT("%s   /   Pink destinations, amber paths. Core checks movement."), *Heading)
+            : Offer.IsDeepStrike() ? TEXT("Deep Strike   /   Pink markers are advisory. Core checks the arrival.")
             : Offer.IsRedeployment() ? TEXT("Pink shows proposed replacements. Core checks placement.")
             : TEXT("Pink preview only. Core checks placement.");
         TSharedPtr<SVerticalBox> Content;
@@ -744,6 +749,7 @@ private:
             FDeploymentRow Row;
             Row.ModelId = Offer.Members[Index].ModelId;
             if (Offer.IsPathMove()) { Row.Facing = FString::Printf(TEXT("%.17g"), Offer.Members[Index].StartFacingDegrees); }
+            else if (Offer.IsDeepStrike()) { Row.Facing.Reset(); }
             if (Draft.Rows.IsValidIndex(Index) && Draft.Rows[Index].ModelId.Equals(Row.ModelId, ESearchCase::CaseSensitive))
             { Row = Draft.Rows[Index]; }
             AddDeploymentRow(*Content, Row, Index, bReviewing);
@@ -770,7 +776,7 @@ private:
         {
             Content->AddSlot().AutoHeight().Padding(0, 10, 0, 0)
             [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(
-                Offer.IsPathMove() ? FString::Printf(TEXT("Confirm %s"), Title)
+                Offer.IsPathMove() || Offer.IsDeepStrike() ? FString::Printf(TEXT("Confirm %s"), Title)
                 : Offer.IsRedeployment() ? FString(TEXT("Confirm unit redeployment"))
                 : Offer.Members.Num() == 1 ? FString(TEXT("Confirm deployment"))
                     : FString::Printf(TEXT("Confirm all %d placements"), Offer.Members.Num())))
