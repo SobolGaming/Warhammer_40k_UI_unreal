@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 245, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 246, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live inspection test. Verify unchanged player views and owned host cleanup.
-- [ ] **P3RECT-V1 — Inspect both vehicles.** Open as A. Inspect two rectangular supports, each 7.5 × 5 inches. The inspector must distinguish these dimensions from the rules measurement footprint. Verify A at (6.6, 57.4) facing 0° and B at (40, 57.4) facing 180°. Only A can focus a shooter choice. Clear with an empty click. Do not submit.
-- [ ] **P3RECT-V2 — Check focus and privacy.** Focus A from the list, check the board and inspector, refresh and verify focus clears with zero accepted. Hand off privately to B. Inspect A and verify no control to submit A’s choice. Close, check both players’ views and stop the host.
+- [x] **P3RECT-V1 — Inspect both vehicles.** Open as A. Inspect two rectangular supports, each 7.5 × 5 inches. The inspector must distinguish these dimensions from the rules measurement footprint. Verify A at (6.6, 57.4) facing 0° and B at (40, 57.4) facing 180°. Only A can focus a shooter choice. Clear with an empty click. Do not submit.
+- [x] **P3RECT-V2 — Check focus and privacy.** Focus A from the list, check the board and inspector, refresh and verify focus clears with zero accepted. Hand off privately to B. Inspect A and verify no control to submit A’s choice. Close, check both players’ views and stop the host.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-rectangular-hulls.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-rectangular-hulls.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
 
 ### Windows checks on 2026-12-18
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `6bebf7b` has 50 files (980,400,817 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3rect\6bebf7b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P3RECT-V1 and P3RECT-V2 passed](evidence/2026-12-18-p3rect-visible.json) using Computer Use from 21:03:27 to 21:04:28 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `6bebf7b` at checkpoint `6c9948e` with a separate Core 49.3.0 host. Both blue rectangles appeared with two placed and zero unplaced. The inspector showed each owner, A at (6.6, 57.4) facing 0° and B at (40, 57.4) facing 180°, each with a 7.5 × 5 inch rectangular support. Only A’s vehicle highlighted the shooter card. Clicking empty space cleared the selection. The list showed completion first. Show on board highlighted A’s vehicle and the inspector. Refresh cleared both with zero acceptances. Handoff hid the board. B could inspect A’s vehicle without receiving any submission controls. The game and launcher exited normally. Both player projections, requests and revisions were unchanged. The host survived the client and stopped normally. The linked evidence indexes the private reports and 16 screenshots. No owner retest is required.
 
 ## P4-SS1 — Scout reserve setup before battle
 

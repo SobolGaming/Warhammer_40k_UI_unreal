@@ -1,0 +1,79 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "972268bd9d9254f7c90376bf52d7e9854dfcd60e",
+  "criteria": "e415952fe6df67992287b4bef9eab88ae04db106",
+  "runtimeSource": "6bebf7b723b98200a780f61f1fa7fc80fac0b289",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 980400817,
+    "executableSha256": "77c8463db1f7f80ad0f91ab93ae7c7f7e556b98ad1a32955ed01f798d63f047d",
+    "inventory": {
+      "privatePath": ".local/development/p3rect-outside-copy.json",
+      "sha256": "ef1382e21b66996411b51a0a946ea8863429d92c50bdd6c872508eee69edc3fc"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3rect-package-result.json",
+      "sha256": "235dfa6e1129438611a18ea2a7ee12544be91d837858573b2d5c8ec889420dee"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "6c9948ea5c7dd170b31bf3c1ddaca32b5016df4a",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3rect-visible-20261218T210327Z-b2158a64be574242ab7d7e6c43127fff/result.json",
+    "sha256": "6af9efd2f256e6c7865196fee86c0bc6b77e9e4fee38d33e337d7626cb6a8d01"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T21:03:27.7776592Z",
+    "finishedUtc": "2026-12-18T21:04:28.8958305Z",
+    "gameLifetimeSeconds": 58.2887218,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 16,
+    "index": {
+      "privatePath": ".local/development/p3rect-visible-captures/index.json",
+      "sha256": "6b05e0179ad25e91f07aaadebada3fdcb2daf77ed6a4d83a23b14998f97650aa"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3rect-screen-verify.json",
+    "sha256": "02c16abcaf668dcdd437997e866746688700c20aa2bff8da4f2d85351fd7c3e7"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3rect-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T21:04:30.0777427Z"
+  },
+  "P3RECT-V1": "Both blue rectangles appeared with two placed and zero unplaced. The inspector showed each owner, A at (6.6, 57.4) facing 0° and B at (40, 57.4) facing 180°, each with a 7.5 × 5 inch rectangular support. Only A’s vehicle highlighted the shooter card. Clicking empty space cleared the selection.",
+  "P3RECT-V2": "The list showed completion first. Show on board highlighted A’s vehicle and the inspector. Refresh cleared both with zero acceptances. Handoff hid the board. B could inspect A’s vehicle without receiving any submission controls.",
+  "limits": "One Windows x64 development game with two provisional rectangular supports. No shooting submission, vehicle movement, rules geometry or Linux acceptance.",
+  "helperRevision": "6bebf7b723b98200a780f61f1fa7fc80fac0b289"
+}
