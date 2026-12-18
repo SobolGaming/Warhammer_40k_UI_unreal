@@ -161,7 +161,7 @@ private:
     double Started;
     TSharedPtr<FLiveCoreSession> Session;
     EStep Step = EStep::Open;
-    FLiveCoreAttackCount Original;
+    FLiveCoreRollOffer Original;
     FString RequestA;
     int64 RevisionA = -1;
     uint64 DeliveryA = 0;

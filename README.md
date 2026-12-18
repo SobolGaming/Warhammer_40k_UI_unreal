@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Charge roll](docs/development/p5-charge-roll.md)** shows the unit, both dice, their pending total and the CP cost when Core offers Command Re-roll. Decline to keep the roll. Command Re-roll replaces both dice together, without a second die selection.
+
 **[Choose a charging unit](docs/development/p5-charge-selection.md)** previews an eligible ground unit on the board. Click its token to locate the matching choice, then submit once to select the unit. Completing Charge skips the remaining units. Core determines the roll and any later target choices.
 
 **[Attack roll result](docs/development/p5-attack-outcome.md)** shows which die you replaced, its old and new face, the roll total and the attack count Core recorded. The two totals can differ because Core applies weapon rules. The summary covers one gathered weapon at the first pool. It clears on refresh, handoff or the next action. If the event history is unavailable, check the current action. An accepted selection remains accepted.

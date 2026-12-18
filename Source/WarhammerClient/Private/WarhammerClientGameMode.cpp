@@ -439,6 +439,7 @@ public:
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
                     if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
                     if (V.AttackDice.IsSet()) { return FText::FromString(TEXT("Re-roll one attack die")); }
+                    if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
                     if (V.Shooting)
                     { return FText::FromString(ReviewingShot.Pin() == V.Shooting ? TEXT("Review shooting") : TEXT("Declare shooting")); }
@@ -521,6 +522,13 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("%s\n\nNumber of attacks   /   %d  +  %d\n\nCommand Re-roll is active. Pick one die to replace now. The other die stays as rolled."),
                                     *Dice.UnitId, Dice.Faces[0], Dice.Faces[1]));
+                            }
+                            if (Value.ChargeRoll.IsSet())
+                            {
+                                const auto& Roll = Value.ChargeRoll.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("%s\n\nDice   /   %d  +  %d\nPending total   /   %d\n\nCommand Re-roll replaces both dice together for %d CP. Decline to keep this roll."),
+                                    *Roll.UnitId, Roll.First, Roll.Second, Roll.Total, Roll.Cost));
                             }
                             if (Value.AttackCount.IsSet())
                             {

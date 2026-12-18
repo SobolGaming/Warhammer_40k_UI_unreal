@@ -247,7 +247,7 @@ struct FLiveCoreDeploymentRequest
 };
 
 // A projection-only annotation on an already issued finite decision.
-struct FLiveCoreAttackCount
+struct FLiveCoreRollOffer
 {
     FString UnitId;
     FString RerollOption;
@@ -365,7 +365,8 @@ struct FLiveCoreState
     // Replace on every snapshot. Old Slate callbacks cannot submit a refreshed offer.
     TSharedPtr<const FLiveCoreOverwatchOffer> Overwatch;
     TSharedPtr<const FLiveCoreShootingOffer> Shooting;
-    TOptional<FLiveCoreAttackCount> AttackCount;
+    TOptional<FLiveCoreRollOffer> AttackCount;
+    TOptional<FLiveCoreRollOffer> ChargeRoll;
     TOptional<FLiveCoreAttackDice> AttackDice;
     TOptional<LiveCoreAttackOutcome::FResult> AttackOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
