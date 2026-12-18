@@ -117,7 +117,7 @@ struct FLiveCoreDeploymentPose
     TArray<FLiveCoreWaypoint> Waypoints = {}; // Ordered intermediate poses only.
 };
 
-enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark };
+enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark };
 
 // A single-component ground offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
@@ -158,8 +158,20 @@ struct FLiveCoreDeploymentRequest
         return IsDeepStrike() ? TEXT("deep_strike") : TEXT("");
     }
     bool IsTacticalDisembark() const { return Action == ELiveCoreGroundAction::TacticalDisembark; }
-    bool IsMovementPlacement() const { return IsReserveArrival() || IsTacticalDisembark(); }
-    const TCHAR* MovementPlacementKind() const { return IsTacticalDisembark() ? TEXT("disembark") : ReserveKind(); }
+    bool IsRapidDisembark() const { return Action == ELiveCoreGroundAction::RapidDisembark; }
+    bool IsDisembark() const { return IsTacticalDisembark() || IsRapidDisembark(); }
+    const TCHAR* DisembarkMode() const
+    {
+        if (IsRapidDisembark()) { return TEXT("rapid_disembark"); }
+        return IsTacticalDisembark() ? TEXT("tactical_disembark") : TEXT("");
+    }
+    const TCHAR* TransportMovementStatus() const
+    {
+        if (IsRapidDisembark()) { return TEXT("normal_move"); }
+        return IsTacticalDisembark() ? TEXT("not_moved") : TEXT("");
+    }
+    bool IsMovementPlacement() const { return IsReserveArrival() || IsDisembark(); }
+    const TCHAR* MovementPlacementKind() const { return IsDisembark() ? TEXT("disembark") : ReserveKind(); }
     bool IsBattleMove() const { return IsNormalMove() || IsAdvance(); }
     bool IsPathMove() const { return IsScoutMove() || IsBattleMove(); }
     const TCHAR* MovementMode() const
@@ -177,7 +189,7 @@ struct FLiveCoreDeploymentRequest
     }
     const TCHAR* ProposalKind() const
     {
-        if (IsTacticalDisembark()) { return TEXT("disembark_placement"); }
+        if (IsDisembark()) { return TEXT("disembark_placement"); }
         if (IsDeepStrike()) { return TEXT("deep_strike_placement"); }
         if (IsStrategicReserves()) { return TEXT("strategic_reserves_placement"); }
         if (IsNormalMove()) { return TEXT("normal_move"); }

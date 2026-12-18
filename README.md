@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Rapid Disembark](docs/development/p4-rapid-disembark.md)** supports a single passenger after the transport completes a Normal Move in round one. Select the passenger and Disembark. Check the transport and mode, choose the passenger’s position and facing, review and select **Confirm Rapid Disembark**. After success, follow Core’s next unit choice. The guide includes a game with another unit in reserve.
+
 **[Tactical Disembark](docs/development/p4-tactical-disembark.md)** works for a single passenger aboard an unmoved transport in round one. Select the passenger and **Tactical Disembark**, pick or enter a point, enter facing and review. **Confirm Tactical Disembark** asks Core to place the passenger. A recorded rejection returns to unit selection. The linked guide prepares a disposable game with starting cargo.
 
 **[Strategic Reserves](docs/development/p4-strategic-reserves.md)** supports one ordinary single-model arrival in round two. Select the unit and **Ingress**. Pick or enter its ground position, enter facing, review and select **Confirm Strategic Reserves**. Core checks the edge distance. If Core records a rejected placement and returns to unit selection, choose the unit and action again.
