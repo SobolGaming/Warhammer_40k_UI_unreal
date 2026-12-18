@@ -86,9 +86,14 @@ struct FLiveCoreDeploymentMember
     FString ModelId;
     double RadiusInches = 0.0;
 
+    // Empty for unplaced models. A redeploy retry also binds the original pose,
+    // which is supplied in the model map rather than in the proposal.
+    FString PlacedPoseDigest = {};
+
     bool operator==(const FLiveCoreDeploymentMember& Other) const
     {
-        return ModelId.Equals(Other.ModelId, ESearchCase::CaseSensitive) && RadiusInches == Other.RadiusInches;
+        return ModelId.Equals(Other.ModelId, ESearchCase::CaseSensitive) && RadiusInches == Other.RadiusInches &&
+            PlacedPoseDigest.Equals(Other.PlacedPoseDigest, ESearchCase::CaseSensitive);
     }
 };
 
@@ -99,7 +104,7 @@ struct FLiveCoreDeploymentPose
     double FacingDegrees = 0.0;
 };
 
-// An ordinary, single-component offer from the current player projection.
+// A single-component deployment or redeployment offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
 // without passing an arbitrary JSON object through the UI or into a submission.
 struct FLiveCoreDeploymentRequest
@@ -117,6 +122,13 @@ struct FLiveCoreDeploymentRequest
     FString SourceRuleId;
     FString ProposalDigest;
 
+    bool bRedeployment = false;
+
+    const TCHAR* DecisionType() const
+    {
+        return bRedeployment ? TEXT("submit_redeploy_placement") : TEXT("submit_deployment_placement");
+    }
+    bool HasPlacementContext() const;
     bool Matches(const FLiveCoreDeploymentRequest& Other) const;
 };
 

@@ -200,4 +200,35 @@ bool FLiveCoreDeploymentAimScopeTest::RunTest(const FString& Parameters)
     CheckChange(TEXT("New session"), [](auto& S) { S.SessionId = S.Deployment->SessionId = TEXT("new"); }, true);
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRedeployAimTest, "Warhammer.LiveCore.Unit.Redeploy.AimAndRecovery", AimFlags)
+bool FLiveCoreRedeployAimTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    auto State = AimState();
+    auto& Offer = *State.Deployment;
+    Offer.bRedeployment = true;
+    Offer.SourceRuleId = TEXT("core_rules:redeploy");
+    for (auto& Member : Offer.Members) { Member.PlacedPoseDigest = TEXT("original"); }
+    FDeploymentAim Aim;
+    TestFalse(TEXT("Mismatched family"), Aim.Arm(State, 0));
+    State.RequestType = TEXT("submit_redeploy_placement");
+    auto Rows = AimRows();
+    Rows[1].X = TEXT("8");
+    TestTrue(TEXT("Pick replacement"), Aim.Arm(State, 0) && Aim.Apply(State, FVector2D(6, 7), Rows) &&
+        Rows[0].X == TEXT("6.000") && Rows[0].Y == TEXT("7.000"));
+    FDeploymentDraft Draft;
+    if (!TestTrue(TEXT("Review"), Draft.Review(Offer, Rows))) { return false; }
+    Draft.Stage = FDeploymentDraft::EStage::Submitted;
+    auto OriginalDraft = Draft;
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Unchanged offer recovers reviewed values"), Draft.Stage == FDeploymentDraft::EStage::Editing &&
+        SameInputs(Rows, Draft.Rows) && Draft.Poses.IsEmpty());
+    TestTrue(TEXT("Arm again"), Aim.Arm(State, 1));
+    Offer.Members.Last().PlacedPoseDigest = TEXT("changed");
+    TestFalse(TEXT("Stale aim cannot apply"), Aim.Apply(State, FVector2D(9, 4), Rows));
+    OriginalDraft.OnSessionChanged(State);
+    TestTrue(TEXT("Changed original discards submitted rows"), OriginalDraft.Rows.IsEmpty() && !OriginalDraft.Offer.IsSet());
+    return true;
+}
+
 #endif

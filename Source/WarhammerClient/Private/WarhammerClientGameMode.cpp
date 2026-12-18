@@ -379,6 +379,8 @@ public:
                         case ELiveCoreDecisionPresentation::Hidden:
                             return FText::FromString(TEXT("Core has hidden the pending decision from this viewer. No hidden details are displayed."));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
+                            if (Value.RequestType == TEXT("submit_redeploy_placement"))
+                            { return FText::FromString(TEXT("Unsupported redeployment. This editor requires a standard offer for up to five placed circular models in one unattached, unsplit unit on the ground.")); }
                             if (Value.RequestType == TEXT("submit_deployment_placement"))
                             { return FText::FromString(TEXT("This editor supports one unattached, unsplit unit of up to five circular models for ordinary deployment.")); }
                             return FText::FromString(TEXT("This visible decision needs an editor that this preview does not yet support.\nDecision: ") + Value.RequestType);
@@ -387,6 +389,8 @@ public:
                         case ELiveCoreDecisionPresentation::UnsupportedActor:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
                         case ELiveCoreDecisionPresentation::Deployment:
+                            if (Value.Deployment.IsSet() && Value.Deployment->bRedeployment)
+                            { return FText::FromString(TEXT("Redeploy on the ground (Z 0). Blue tokens show current positions. Type new X/Y in inches or use Pick X/Y, then set facing in degrees.")); }
                             return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
                         case ELiveCoreDecisionPresentation::FiniteOptions:
                             return FText::FromString((Value.Options.IsEmpty()
@@ -571,6 +575,9 @@ private:
             State().bHandoffPending || Draft.Stage == FDeploymentDraft::EStage::Submitted) { return; }
         const auto& Offer = State().Deployment.GetValue();
         const bool bReviewing = Draft.Stage == FDeploymentDraft::EStage::Review;
+        const TCHAR* Title = Offer.bRedeployment ? TEXT("Redeployment") : TEXT("Deployment");
+        const TCHAR* ReviewTitle = Offer.bRedeployment ? TEXT("Pink shows proposed replacements. Core checks placement.")
+            : TEXT("Pink preview only. Core checks placement.");
         TSharedPtr<SVerticalBox> Content;
         Options->AddSlot().AutoHeight()
         [SNew(SBorder)
@@ -580,8 +587,8 @@ private:
             [SAssignNew(Content, SVerticalBox)
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SNew(STextBlock).AutoWrapText(true).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 11))
-                    .Text(FText::FromString(bReviewing ? TEXT("Pink preview only. Core checks placement.")
-                        : FString::Printf(TEXT("Deployment  /  %d %s"), Offer.Members.Num(), Offer.Members.Num() == 1 ? TEXT("model") : TEXT("models"))))]
+                    .Text(FText::FromString(bReviewing ? ReviewTitle
+                        : FString::Printf(TEXT("%s  /  %d %s"), Title, Offer.Members.Num(), Offer.Members.Num() == 1 ? TEXT("model") : TEXT("models"))))]
             ]];
         for (int32 Index = 0; Index < Offer.Members.Num(); ++Index)
         {
@@ -613,7 +620,8 @@ private:
         {
             Content->AddSlot().AutoHeight().Padding(0, 10, 0, 0)
             [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(
-                Offer.Members.Num() == 1 ? FString(TEXT("Confirm deployment"))
+                Offer.bRedeployment ? FString(TEXT("Confirm unit redeployment"))
+                : Offer.Members.Num() == 1 ? FString(TEXT("Confirm deployment"))
                     : FString::Printf(TEXT("Confirm all %d placements"), Offer.Members.Num())))
                 .OnClicked(this, &SLiveCorePanel::ConfirmDeployment)];
         }
