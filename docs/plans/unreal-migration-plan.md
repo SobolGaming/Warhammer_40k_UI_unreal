@@ -1,10 +1,29 @@
 # Unreal client migration and development plan
 
-**Revision 206, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 207, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-MV2 — One ordinary Advance
+
+[PR #19](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/19) merged at 2026-12-18 15:18:51 UTC as `345b90a9c4762c2820fdec31cb6dcf6f964f4743`. Branch `codex/p4-advance` starts there. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L4648-L4695). This increment covers the first placed unit’s ordinary Advance through the next unit choice. Special movement grants, roll modifiers, overrides, rerolls, attachments and splits remain separate.
+
+### Implementation
+
+- [ ] Require an issued Advance for the active viewer with matching round, unit, phase, source and ordinary settled roll. Bind the complete context including the roll to the offer. Leave unsupported variants uneditable.
+- [ ] Display Core’s settled Advance bonus in inches during editing and review. Keep the same ground editor, starts, waypoints, review, cancellation and explicit confirmation. Core owns the roll, movement allowance and legality.
+- [ ] Submit only the movement identity, mode and ordered path witness. Keep pending inputs private and clear them on a changed offer or handoff. Preserve Normal Move, Scout and placement.
+
+### Verification
+
+- [ ] Obtain independent source and requirements reviews. Build Windows Editor and Game, cook, compare the copied package and run automated regressions including changed roll and malformed context cases.
+- [ ] On a real game select Advance. Reject an overlong detour via (16,50) with committed HTTP 422. Verify a fresh request, unchanged starts and unchanged roll, then submit the shorter route with the same ends. Check both viewers and reserves without assuming a die value.
+- [ ] **P4A-V1 — Select and edit.** Open the prepared session in the packaged game. Select A’s placed unit then Advance. Check the five starts and settled bonus. Pick a waypoint and cancel. Verify the unit stayed put, fields cleared and the bonus stayed the same.
+- [ ] **P4A-V2 — Review and advance.** Enter a waypoint and the five destinations. Check the bonus, ordered paths and originals in review. Edit and review again, then confirm once. Verify the moved unit, vacated start, refresh and handoff. Check that B sees the same board without A’s controls. Verify both projections and server ownership.
+
+Both screen checks block this PR. Codex uses Computer Use on Windows x64, one Development Game window for up to ten minutes. See the [Advance verification guide](../development/p4-advance.md). Record tester, UTC, source, package, Core, actions, results, private evidence references and cleanup. No new styling decision. Linux remains deferred.
 
 ## P4-MV1 — One ordinary Normal Move
 
