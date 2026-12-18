@@ -2,6 +2,8 @@
 
 Use Windows x64, PowerShell 7 and the `codex/p4-host-identity` launcher with Core 49.3.0. Keep port 19159 free and close earlier sessions normally before beginning. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist.
 
+[Automated checks](../plans/evidence/2026-12-18-p4host-native.json) and [P4H-V1](../plans/evidence/2026-12-18-p4host-visible.json) passed. Reproduction is optional.
+
 ## P4H-V1 — Managed standalone launch
 
 This machine has the [verified whole PR #20 package](../plans/evidence/2026-12-18-p4advance-native.json) from `340286c`. Use this command from a fresh shell. One window, ten minutes maximum.

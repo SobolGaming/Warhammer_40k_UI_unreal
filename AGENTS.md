@@ -4,7 +4,7 @@
 
 Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [single canonical migration plan](docs/plans/unreal-migration-plan.md) before work. It alone owns scope, priorities, milestone checklists and parity acceptance. `unreal-development-plan.md` is a compatibility pointer, and other plans/research/evidence are supporting documents. The owner explicitly confirmed Arcade as the Python UI baseline; `_python` was a naming mistake.
 
-Active **P4-HOST1** on `codex/p4-host-identity` from PR #20 merge `4c02699`. Follow the [startup guide](docs/development/p4-host-identity.md). Leave the client and Core unchanged.
+Completed **[P4-HOST1 / PR #21](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/21)** on `codex/p4-host-identity` from PR #20 merge `4c02699`. Follow the [startup guide](docs/development/p4-host-identity.md). [223 distinct automated checks](docs/plans/evidence/2026-12-18-p4host-native.json) and the [packaged screen check](docs/plans/evidence/2026-12-18-p4host-visible.json) passed using the previous Game and Core. No owner retest is required.
 
 Completed **[P4-MV2 / PR #20](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/20)** on `codex/p4-advance` from PR #19 merge `345b90a`. Use the [Advance guide](docs/development/p4-advance.md). [218 automated checks](docs/plans/evidence/2026-12-18-p4advance-native.json) and [both screen checks](docs/plans/evidence/2026-12-18-p4advance-visible.json) passed. Preserve Core 49.3.0, the tested package and startup failure records. No owner retest is required.
 

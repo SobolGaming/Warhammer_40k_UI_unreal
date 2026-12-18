@@ -1,0 +1,75 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "4c026997ab5da19a2fdad75e1c1fb30e52e15800",
+  "criteria": "d3f9243fbcbd500f57730ebeabe3f2f7f7eaeb17",
+  "packageSource": "340286c29d0fac1a7b1e9bbdee76eb18748ead19",
+  "launcherSource": "455204e7f3df1a93873d06a3ddb4380698e876ed",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978214065,
+    "executableSha256": "cb96d366ea0b908bf42e6b670b25f11b16cbedca02a458f3417560d7f4ba0a13",
+    "inventory": {
+      "privatePath": ".local/development/p4advance-outside-copy.json",
+      "sha256": "806147e3530f9cbc431bf6ac55e248d5df9e5eb4a48f50371b9e95207157a4c6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4advance-package-result.json",
+      "sha256": "98786e4d5be1901e9775c3d5fe715049ea2daa5a4a5b2f7a63608c4e8577901a"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "50d85d9819599900e505b1960ad2ae7003a5e76c",
+  "mode": "Managed",
+  "launch": {
+    "privatePath": ".local/development/p4host-visible-20261218T154544Z-3a7d29fb264945d2a9d2d3882b6f8936/result.json",
+    "sha256": "918b33c4590bc4ffacb8c314820f97033266d791a36d9ff8a7504bb2f688b0a6"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T15:45:44.0768066Z",
+    "finishedUtc": "2026-12-18T15:46:16.1607774Z",
+    "gameLifetimeSeconds": 18.0726946,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 2,
+    "index": {
+      "privatePath": ".local/development/p4host-visible-captures/index.json",
+      "sha256": "565c3f82d10a731d598461b451f340e9763441fde834afbc72ee1557a9a7afa0"
+    },
+    "initial": [
+      1201,
+      721
+    ]
+  },
+  "managed": {
+    "receipt": {
+      "privatePath": ".local/development/core-host/20261218T154545Z-48a17cc6b38e4cbcb2bab5e2ddb7ffa8/receipt.json",
+      "sha256": "986062952301bf824f8ee1c4a748d91966a393f6acb8c271ff8a502c430c8f7f"
+    },
+    "createdUtc": "2026-12-18T15:45:45.2566545Z",
+    "readyUtc": "2026-12-18T15:45:56.4424814Z",
+    "stoppedUtc": "2026-12-18T15:46:15.6195671Z",
+    "status": "STOPPED",
+    "forcedTermination": false
+  },
+  "P4H-V1": {
+    "status": "PASS",
+    "observed": [
+      "Windows standalone connected to the managed endpoint at 127.0.0.1 port 19159 after one click. A saw the board, 14 unplaced models, HTTP 200 and four secondary mission choices. No option selected.",
+      "Alt+F4 closed the one visible window. The game and launcher exited normally and the exact owned host stopped without force."
+    ]
+  }
+}
