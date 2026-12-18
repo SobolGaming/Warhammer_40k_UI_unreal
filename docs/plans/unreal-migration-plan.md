@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 270, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 271, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CH2 — Read the Charge roll and re-roll both dice
+
+[PR #40](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/40) merged at 2026-12-18 23:18:33 UTC as `fc26fdbc90cdccfe6dc29bc26646d667cee6337f`. Branch `codex/p5-charge-roll` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See [Core’s Charge re-roll tests](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/unit/test_charge_rerolls.py), [the resolution flow](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/charge_roll_flow.py#L270-L345) and [Charge unit selection](../development/p5-charge-selection.md).
+
+### Implementation
+
+- [ ] On A’s initial unmodified 2D6 Charge offer, show the unit, both ordered faces, pending total and Core’s CP cost. Explain that using Command Re-roll replaces both dice together. Keep both issued options and preserve the separate shooting and die-choice flows.
+- [ ] Match the trigger, current player, window and legal actions. Other viewers cannot submit or see this summary. Unsupported shapes keep the generic finite presentation. Clear the summary when the projection changes.
+- [ ] Prepare from Charge unit selection. Use Command Re-roll once. Verify the spend and both dice using Core records. Accept the resulting decision without choosing a target, moving, or predicting reach in the client. Outcome presentation, Charge targeting and movement are separate.
+
+### Verification
+
+- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a real Charge re-roll against Core. Check both viewer histories, CP transactions and host cleanup.
+- [ ] **P5CHROLL-V1 — Inspect the Charge roll.** Open A’s prepared game. Read both faces, their sum, one CP and the replacement explanation. Refresh, then hand off privately to B and back. Expect B to wait and A to retain the original offer with zero accepted commands.
+- [ ] **P5CHROLL-V2 — Replace both dice.** Choose Command Re-roll once. Check HTTP 200, one acceptance and a fresh request without the old summary. Do not send a second command. Close the game. Verify both histories, the original faces, replacement of both dice, one CP spend and normal shutdown.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-roll.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-CH1 — Choose a charging unit
 
