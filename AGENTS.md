@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P5-SH2** on `codex/p5-normal-declaration` from PR #32 merge `ef1b8f6`. Follow [Normal shooting declaration](docs/development/p5-normal-declaration.md) with Core 49.3.0. Stop at A’s next stratagem decision after one declaration.
+Completed **[P5-SH2 / PR #33](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/33)** on `codex/p5-normal-declaration` from PR #32 merge `ef1b8f6`. Follow [Normal shooting declaration](docs/development/p5-normal-declaration.md) with Core 49.3.0. Acceptance ends at A’s next stratagem decision after one declaration. [308 checks](docs/plans/evidence/2026-12-18-p5decl-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p5decl-visible.json) passed. No owner retest is required.
 
 Completed **[P3-RECT1 / PR #32](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/32)** on `codex/p3-rectangular-hulls` from PR #31 merge `972268b`. Follow [rectangular hull inspection](docs/development/p3-rectangular-hulls.md) with Core 49.3.0. Acceptance ends at A’s shooter choice with no submissions. [255 checks](docs/plans/evidence/2026-12-18-p3rect-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p3rect-visible.json) passed. No owner retest is required.
 

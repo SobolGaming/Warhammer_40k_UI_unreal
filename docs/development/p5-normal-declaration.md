@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5decl-client-executable.txt' -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p5decl-native.json) and [P5DECL-V1 and V2](../plans/evidence/2026-12-18-p5decl-visible.json) passed. Reproduction is optional.
+
 ## P5DECL-V1 — Review without sending
 
 1. Open the prepared game as A. Check both vehicle tokens and zero accepted commands in this client. Verify that the out-of-range weapon is unavailable and only the Skullhurler can be reviewed against B. Read the weapon, shooter and target identities.

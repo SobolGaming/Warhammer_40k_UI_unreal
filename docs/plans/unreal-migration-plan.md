@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 248, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 249, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live declaration test. Check both player views and owned host cleanup.
-- [ ] **P5DECL-V1 — Review without sending.** Open as A. Check two vehicle tokens and zero accepted commands. Verify the out-of-range weapon is unavailable. Review the Skullhurler against B and cancel. Review and refresh to clear the draft. Hand off privately to B, check no submission control, then return to A. No command should have been sent.
-- [ ] **P5DECL-V2 — Confirm one declaration.** Review again and confirm once. Expect HTTP 200, one acceptance and a finite two-option stratagem request for A. Submit nothing else. Close and verify both players, one matching attack pool and host cleanup.
+- [x] **P5DECL-V1 — Review without sending.** Open as A. Check two vehicle tokens and zero accepted commands. Verify the out-of-range weapon is unavailable. Review the Skullhurler against B and cancel. Review and refresh to clear the draft. Hand off privately to B, check no submission control, then return to A. No command should have been sent.
+- [x] **P5DECL-V2 — Confirm one declaration.** Review again and confirm once. Expect HTTP 200, one acceptance and a finite two-option stratagem request for A. Submit nothing else. Close and verify both players, one matching attack pool and host cleanup.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-normal-declaration.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-normal-declaration.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
 
 ### Windows checks on 2026-12-18
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `c481398` has 50 files (980,896,433 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5decl\c481398\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5DECL-V1 and P5DECL-V2 passed](evidence/2026-12-18-p5decl-visible.json) using Computer Use from 21:30:45 to 21:32:03 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `c481398` at checkpoint `b6f4ed5` with a separate Core 49.3.0 host. At revision 99, Player A saw two placed vehicles, a Normal Skullhurler shot against B and the out-of-range Gorestorm cannon. Cancel, refresh during review and private handoff during review all returned A to the initial offer with zero accepted commands. Both handoff screens hid the board. B had no submission control. A reviewed again and confirmed once. The controls cleared while syncing. Revision 110 showed HTTP 200, one acceptance and the choice between declining the stratagem and Command Re-roll. Neither was submitted. The game and launcher exited normally. Both player views and the single matching attack pool were verified. The host survived the client and stopped normally. The linked evidence indexes the private reports and 18 screenshots. No owner retest is required.
 
 ## P3-RECT1 — Inspect rectangular vehicle hulls
 
