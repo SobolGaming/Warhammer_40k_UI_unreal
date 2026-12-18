@@ -747,6 +747,115 @@ bool FLiveCoreShootingUnitProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeUnitProjectionTest, "Warhammer.LiveCore.Unit.Charge.UnitProjection", LiveSessionTestFlags)
+bool FLiveCoreChargeUnitProjectionTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    const FString Decision = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a","request_id":"request-C",
+        "decision_type":"select_charging_unit","is_parameterized":false,
+        "payload":{"game_id":"game-1","battle_round":1,"phase":"charge","active_player_id":"player-a"},
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"entity_selection",
+            "submission_kind":"finite","proposal_kind":null,
+            "constraints":{"entity_kinds":["unit"],"candidate_option_ids":["Alpha","complete_charge_phase"]}},
+        "options":[
+            {"option_id":"Alpha","label":"Charging unit","payload":{"submission_kind":"select_charging_unit",
+                "game_id":"game-1","battle_round":1,"phase":"charge","active_player_id":"player-a",
+                "unit_instance_id":"Alpha","take_to_the_skies":false,"flying_model_instance_ids":[],"flight_penalty_inches":0,
+                "eligibility_context":{"player_id":"player-a","battle_round":1,"unit_instance_id":"Alpha",
+                    "ineligible_reason":null,"target_candidates":[{"target_unit_instance_id":"carrier",
+                        "closest_distance_inches":6,"is_legal":true,"violation_code":null}]}}},
+            {"option_id":"complete_charge_phase","label":"Complete Charge Phase","payload":{"submission_kind":"complete_charge_phase",
+                "game_id":"game-1","battle_round":1,"phase":"charge","active_player_id":"player-a",
+                "phase_body_status":"charge_phase_complete","skipped_unit_ids":["Alpha"]}}
+        ]})");
+    TSharedPtr<FJsonObject> Root, Pending;
+    if (!LoadUnitSelectionControl(*this, Decision, TEXT("charge"), Root, Pending)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    Models->RemoveField(TEXT("m4"));
+    Models->GetObjectField(TEXT("m2"))->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), 4);
+    const auto Other = Models->GetObjectField(TEXT("m5"));
+    Other->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
+    Other->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), 12);
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Payload = Options[0]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Eligibility = Payload->GetObjectField(TEXT("eligibility_context"));
+    const auto Constraints = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Ids = Constraints->GetArrayField(TEXT("candidate_option_ids"));
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    FLiveCoreState State;
+    State.SessionId = Session;
+    State.bHasSession = true;
+    FString Error;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a"), TEXT("game-1")); };
+    auto Finite = [&]()
+    {
+        return Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.Options.Num() == 2 &&
+            State.Options[0].Id == TEXT("Alpha") && State.Options[0].Label == TEXT("Charging unit") && State.Options[0].bAvailable &&
+            State.Options[1].Id == TEXT("complete_charge_phase") && State.Options[1].bAvailable && !State.Options[1].OfferedUnit;
+    };
+    if (!TestTrue(TEXT("Only live members of the charging unit bind"), Finite() && State.Options[0].OfferedUnit &&
+        State.Options[0].OfferedUnit->ModelIds == TArray<FString>{TEXT("m1"), TEXT("m2")})) { return false; }
+    const auto Members = FocusMembers(State, 0);
+    if (!TestTrue(TEXT("Focus works both ways and completion has no focus"), Members.Num() == 2 &&
+        FocusForModel(State, Members[0]) == 0 && FocusForModel(State, Members[1]) == 0 && FocusMembers(State, 1).IsEmpty())) { return false; }
+    ++State.SessionRevision;
+    TestTrue(TEXT("Stale focus is blocked"), FocusMembers(State, 0).IsEmpty() && FocusForModel(State, Members[0]) == INDEX_NONE);
+    --State.SessionRevision;
+    State.bHandoffPending = true;
+    TestTrue(TEXT("Focus stays private across handoff"), FocusMembers(State, 0).IsEmpty() && FocusForModel(State, Members[0]) == INDEX_NONE);
+    State.bHandoffPending = false;
+
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Source, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Source->TryGetField(Key);
+        Source->SetField(Key, Value);
+        TestTrue(Label, Finite() && !State.Options[0].OfferedUnit);
+        Source->SetField(Key, Saved);
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    Block(TEXT("Different turn"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Different phase"), View, TEXT("current_battle_phase"), Str(TEXT("shooting")));
+    Block(TEXT("Different game"), Payload, TEXT("game_id"), Str(TEXT("game-2")));
+    Block(TEXT("Wrong option identity"), Payload, TEXT("unit_instance_id"), Str(TEXT("alpha")));
+    Block(TEXT("Wrong completion"), Options[1]->AsObject()->GetObjectField(TEXT("payload")), TEXT("phase_body_status"), Str(TEXT("shooting_phase_complete")));
+    Block(TEXT("Wrong eligible unit"), Eligibility, TEXT("unit_instance_id"), Str(TEXT("Bravo")));
+    Block(TEXT("Different eligible player"), Eligibility, TEXT("player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Stale eligibility"), Eligibility, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Partial ownership"), Models->GetObjectField(TEXT("m2")), TEXT("owner_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Candidate order mismatch"), Constraints, TEXT("candidate_option_ids"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Ids[1], Ids[0]}));
+    Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
+    TestTrue(TEXT("Completion first preserves Core order and focus index"), Read() && State.Options.Num() == 2 &&
+        State.Options[0].Id == TEXT("complete_charge_phase") && !State.Options[0].OfferedUnit &&
+        State.Options[1].Id == TEXT("Alpha") && FocusMembers(State, 1).Num() == 2);
+    Pending->SetArrayField(TEXT("options"), {Options[0]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0]});
+    TestTrue(TEXT("Interrupted Charge stays finite without unit focus"), Read() && State.Options.Num() == 1 &&
+        State.Options[0].Id == TEXT("Alpha") && State.Options[0].bAvailable && !State.Options[0].OfferedUnit);
+    TSharedPtr<FJsonObject> Flight;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("Synthetic flight variant"), E01::ParseObject(Serialize(Options[0]->AsObject().ToSharedRef()), Flight, ParseError))) { return false; }
+    const FString Variant = TEXT("Alpha:take_to_the_skies");
+    Flight->SetStringField(TEXT("option_id"), Variant);
+    Flight->SetStringField(TEXT("label"), TEXT("Charging unit - Take to the Skies"));
+    Flight->GetObjectField(TEXT("payload"))->SetBoolField(TEXT("take_to_the_skies"), true);
+    Flight->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("flying_model_instance_ids"), {Str(TEXT("m1")), Str(TEXT("m2"))});
+    Payload->SetArrayField(TEXT("flying_model_instance_ids"), {Str(TEXT("m1")), Str(TEXT("m2"))});
+    Pending->SetArrayField(TEXT("options"), {Options[0], MakeShared<FJsonValueObject>(Flight), Options[1]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0], Str(*Variant), Ids[1]});
+    TestTrue(TEXT("Distinct flight choices retain both commands and never share focus"), Read() && State.Options.Num() == 3 &&
+        State.Options[0].Id == TEXT("Alpha") && State.Options[0].bAvailable && !State.Options[0].OfferedUnit &&
+        State.Options[1].Id == Variant && State.Options[1].bAvailable && !State.Options[1].OfferedUnit &&
+        State.Options[2].Id == TEXT("complete_charge_phase") && State.Options[2].bAvailable);
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    TestTrue(TEXT("Another actor exposes no local choices"), Read() && State.Options.IsEmpty());
+    TestEqual(TEXT("Board focus submits nothing"), State.AcceptedActionCount, 0);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOfferTest, "Warhammer.LiveCore.Unit.Overwatch.Offer", LiveSessionTestFlags)
 bool FLiveCoreOverwatchOfferTest::RunTest(const FString& Parameters)
 {
