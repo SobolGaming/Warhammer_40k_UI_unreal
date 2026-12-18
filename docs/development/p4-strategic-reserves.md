@@ -77,6 +77,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4sr-client-executable.txt' -Raw 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p4sr-native.json) and [P4SR-V1 and V2](../plans/evidence/2026-12-18-p4sr-visible.json) passed. Reproduction is optional.
+
 ## P4SR-V1 — Advisory placement
 
 1. Paste the printed ID into **Session ID** and click **Open existing session** as A. Check Movement, five placed and seven unplaced models and one blank Strategic Reserves row for the vehicle. Scroll in the left panel if needed. There should be no path controls.
