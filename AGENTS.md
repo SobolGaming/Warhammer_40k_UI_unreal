@@ -4,6 +4,8 @@
 
 Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [single canonical migration plan](docs/plans/unreal-migration-plan.md) before work. It alone owns scope, priorities, milestone checklists and parity acceptance. `unreal-development-plan.md` is a compatibility pointer, and other plans/research/evidence are supporting documents. The owner explicitly confirmed Arcade as the Python UI baseline; `_python` was a naming mistake.
 
+Active **P3-SEL1** on `codex/p3-movement-focus` from PR #26 merge `219d457`. Follow [the Movement unit focus guide](docs/development/p3-movement-focus.md) with pinned Core 49.3.0. Stop at A’s next Movement action choices. Preserve P4-DS2.
+
 Completed **[P4-DS2 / PR #26](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/26)** on `codex/p4-rapid-disembark` from PR #25 merge `c7c3dae`. Follow [the Rapid Disembark guide](docs/development/p4-rapid-disembark.md) with pinned Core 49.3.0. Stop at the next unit selection. Preserve P4-DS1. [245 checks](docs/plans/evidence/2026-12-18-p4rp-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p4rp-visible.json) passed. No owner retest is required.
 
 Completed **[P4-DS1 / PR #25](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/25)** on `codex/p4-tactical-disembark` from PR #24 merge `accaa42`. Follow [the Tactical Disembark guide](docs/development/p4-tactical-disembark.md) with pinned Core 49.3.0. Stop at the passenger’s follow-up movement choices. Preserve P4-IN2. [238 checks](docs/plans/evidence/2026-12-18-p4ds-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p4ds-visible.json) passed. No owner retest is required.
