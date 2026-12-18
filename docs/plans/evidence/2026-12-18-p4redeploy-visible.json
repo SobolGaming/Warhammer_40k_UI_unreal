@@ -1,0 +1,100 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "f4d7e9bb39ffd93e462e784d6bdec1b0e10f1ab0",
+  "criteria": "357128c3bdfa83514eaf18425ccf5065e9eadbe0",
+  "runtimeSource": "5b507dcf11a4b2b56082eefe14fc2a6c067ef156",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977510065,
+    "executableSha256": "dd57ad7258e04630f21afaf3acd728bb83593dd9d12dcbb5ff3fc7713379c58d",
+    "inventory": {
+      "privatePath": ".local/development/p4redeploy-outside-copy.json",
+      "sha256": "430e62ac516a2c90d5466a21c03f24fc284df5bc05e268240badb8aa828bf180"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4redeploy-package-result.json",
+      "sha256": "6b975eb22fb45fe9164b062c445be61b71c18a5dc278d347bb7ba37fd520f92b"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with the Windows desktop and private captures",
+  "launchCheckpoint": "eb81616dbfb2c9f0e57d730e57323d56e207122a",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4redeploy-visible-20261218T045358Z-e19ce6ba4ca541388d5ece93e6a60836/result.json",
+    "sha256": "a92dd37586d6a56bfff4a379456bb46960298f94e59d3f8252cfc3c1f35bfb51"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T04:53:58.1450311Z",
+    "finishedUtc": "2026-12-18T04:59:33.0027676Z",
+    "gameLifetimeSeconds": 332.3884079,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 63,
+    "index": {
+      "privatePath": ".local/development/p4redeploy-visible-captures/index.json",
+      "sha256": "9f35ccb606f1c88c497d4a521389b2bfdaba4b06b4cfa53f0a94588aa4ecec79"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4redeploy-screen-verify.json",
+    "sha256": "01eb7b2ed497a2032ea05bbdc764b180f51c904bd991521fa69acafad0c78ae4"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4redeploy-screen-stop.json",
+    "sha256": "e85fd3aaf75ed733901042404f338ba20429e0954c91bb40f4029c7b49946bd5"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "pickedXY": [
+      39.961,
+      8.081
+    ],
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T04:59:34.694371+00:00"
+  },
+  "P4R-V1": {
+    "status": "PASS",
+    "captures": "01–21",
+    "observed": [
+      "Opened the prepared session as A. Ten placed and four unplaced. B's scout 001 inspected at (3,3,0), facing 180 degrees.",
+      "Handed off to B, chose the offered scout unit, saw a pending command, then five blank X/Y rows. The first board pick filled only row one. The originals remained in place.",
+      "Armed row two, handed off and saw the privacy curtain. A had no editor. B returned to five blank rows and no active pick."
+    ]
+  },
+  "P4R-V2": {
+    "status": "PASS",
+    "captures": "22–63",
+    "observed": [
+      "Picked (39.961,8.081) and typed (40,9.8), (40,11.6), (38.2,8) and (38.2,9.8), all with facing 180 degrees and Z zero.",
+      "Reviewed five pink markers and ten actual models. The original scout remained inspectable at (3,3,0). Enlarged the window to check the values. Editing removed the preview and retained all five rows. Reviewed again.",
+      "Confirmed once. The game showed a committed command and ten placed, four unplaced. Inspected B's scout 001 at the reviewed point. Clicking the old location cleared inspection.",
+      "Refreshed and handed off through the curtain to A. A could inspect the same scout at the new position and saw the prebattle choices. No further action was submitted.",
+      "Closed normally with Alt+F4. The attached server stayed healthy. Both player projections agreed on all five replacements, with A's scouts unchanged and four reserves unplaced. The harness then stopped its own server normally."
+    ]
+  },
+  "limits": "One Windows x64 Development Game in Attach mode with a local Core fixture. HTTP 422 and recovery exercised separately in the automated suite. No Scout movement, remote, Linux or distribution acceptance."
+}

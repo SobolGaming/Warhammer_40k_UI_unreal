@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 196, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 197, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -22,10 +22,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 - [x] Independent CODE and requirements reviews of the frozen source. Build Windows x64 Editor and standalone Game. Cook and compare the entire package. Run offline, Unit and Camera, packaged resources, Managed and Attach checks.
 - [x] Run both ordinary deployment regressions and one real redeployment from a fresh public setup recipe. Verify 422 recovery, no partial move, same five model identities at new poses, four reserves, unchanged opposing models and both player projections.
-- [ ] **P4R-V1 — Original positions and privacy.** Open the disposable game as A. Inspect B's original scout at (3,3). Hand off to B, select the offered scout redeployment and pick a point. Arm another row and hand off. Check the curtain, no editor for A, then fresh fields and no active pick for B.
-- [ ] **P4R-V2 — Replacement and inspection.** Pick near (40,8) and type the remaining four positions from the guide, facing 180°. Review, inspect the original, edit and review again. Check ten placed and four unplaced. Confirm once, inspect the new first position, check the old position is empty, refresh and hand off to A. Verify A's prebattle choices and both views. Close normally, verify the attached host survived and stop the dedicated server.
+- [x] **P4R-V1 — Original positions and privacy.** Open the disposable game as A. Inspect B's original scout at (3,3). Hand off to B, select the offered scout redeployment and pick a point. Arm another row and hand off. Check the curtain, no editor for A, then fresh fields and no active pick for B.
+- [x] **P4R-V2 — Replacement and inspection.** Pick near (40,8) and type the remaining four positions from the guide, facing 180°. Review, inspect the original, edit and review again. Check ten placed and four unplaced. Confirm once, inspect the new first position, check the old position is empty, refresh and hand off to A. Verify A's prebattle choices and both views. Close normally, verify the attached host survived and stop the dedicated server.
 
-Both screen checks block this increment. Codex uses Computer Use with one Windows x64 packaged Development Game for up to ten minutes. Follow the [build, dedicated Core setup, session preparation and input guide](../development/p4-redeployment-testing.md) on this branch. In PowerShell 7 from the repository root with the dedicated server on port 19159, prepare and launch a fresh test game as follows.
+Both required screen checks passed. The steps below reproduce them. Codex uses Computer Use with one Windows x64 packaged Development Game for up to ten minutes. Follow the [build, dedicated Core setup, session preparation and input guide](../development/p4-redeployment-testing.md) on this branch. In PowerShell 7 from the repository root with the dedicated server on port 19159, prepare and launch a fresh test game as follows.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -56,6 +56,15 @@ After preparing the disposable game in terminal 2, this command launches the ver
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4redeploy\5b507dc\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Screen results
+
+Codex completed [both Windows x64 screen checks](evidence/2026-12-18-p4redeploy-visible.json) with Computer Use on 2026-12-18 UTC. Launch checkpoint `eb81616dbfb2c9f0e57d730e57323d56e207122a` used the standalone Game from `5b507dc` and the pinned Core 49.3.0 in Attach mode. The run took 332 seconds. The record includes the binary hash and paths to the 63 private captures and verification receipts.
+
+- **P4R-V1 passed.** A inspected B’s first scout at (3,3,0). Picking for B filled one row. Handoff with row two armed hid the board and cleared the draft and pending pick. A had no editor. B returned to five empty coordinate pairs.
+- **P4R-V2 passed.** The first pick was (39.961,8.081). Five pink proposals left the originals inspectable. Edit preserved all entries. One confirmation replaced the five scouts. The old location was empty. Both players saw the new position at Z zero, facing 180°. Both projections matched the five replacements, unchanged opposing scouts and four unplaced reserves. A received the prebattle choices. No Scout move was submitted.
+
+The launcher and game exited normally. The attached host stayed healthy for verification and its owner stopped it without force. All 50 package files still matched. No owner retest or style decision remains for this increment. Linux remains untested.
 
 ## P4-DEP3 — Pick deployment coordinates on the board
 
@@ -590,7 +599,7 @@ The owner explicitly confirmed on 2026-10-24 that the Python UI baseline is `War
 
 ## What exists today
 
-The current Windows development preview has Editor and standalone Development Game routes. It creates/starts one canonical development session or reopens a known active ID as player-a on a retained Core service, displays that viewer's projection, offers nonparameterized finite choices, submits one offered setup choice and refreshes the authoritative result. It supports local handoff, a read-only public roster scoped to the current viewer, token inspection and ordinary ground deployment of one to five models per supported unit with review and explicit confirmation. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) lets the player type X/Y or pick a ground point for each row. Its current world DTO and fixed panel are deliberately small. It has basic 3D board rendering, managed/attached Core startup and camera controls. P1b passed bounded non-visible and visible Windows package checks, including the actual manual launcher, viewer-safe status, camera/UI behavior, HTTP401 and normal ownership cleanup. See the [migration evidence index](README.md) for exact revisions and limits.
+The current Windows development preview has Editor and standalone Development Game routes. It creates/starts one canonical development session or reopens a known active ID as player-a on a retained Core service, displays that viewer's projection, offers nonparameterized finite choices, submits one offered setup choice and refreshes the authoritative result. It supports local handoff, a read-only public roster scoped to the current viewer, token inspection and ordinary ground deployment of one to five models per supported unit with review and explicit confirmation. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) lets the player type X/Y or pick a ground point for each row. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) lets the player review and replace an eligible placed unit while keeping the original tokens available for inspection until confirmation. Its current world DTO and fixed panel are deliberately small. It has basic 3D board rendering, managed/attached Core startup and camera controls. P1b passed bounded non-visible and visible Windows package checks, including the actual manual launcher, viewer-safe status, camera/UI behavior, HTTP401 and normal ownership cleanup. See the [migration evidence index](README.md) for exact revisions and limits.
 
 It does not yet provide general parameterized gameplay editors, complete roster/world/HUD synchronization, configurable live HUD/profile parity, other viewer modes or durable recovery. The Development folder is not clean-machine or release delivery. The older cooked Game parser/caller proof is narrower than the current package checks. Authored profile roundtrip source at `0719125` remains deferred, unreviewed and unexecuted; earlier parser/P0 passes do not establish live profile parity.
 
@@ -686,7 +695,7 @@ Verification:
 
 ### P4 — Play setup, placement and movement through Core
 
-[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. The broader setup, placement and movement criteria remain open.
+[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. The broader setup, placement and movement criteria remain open.
 
 Implementation:
 

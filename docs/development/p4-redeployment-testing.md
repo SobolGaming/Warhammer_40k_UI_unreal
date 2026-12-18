@@ -2,6 +2,8 @@
 
 The [canonical plan](../plans/unreal-migration-plan.md) owns scope and status. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep previous packages intact.
 
+Codex completed [205 automated checks](../plans/evidence/2026-12-18-p4redeploy-native.json) and [both graphical checks](../plans/evidence/2026-12-18-p4redeploy-visible.json) on Windows x64. No owner retest is required. For an optional repeat, use a fresh disposable game.
+
 ## Prepared workstation copy
 
 The Windows x64 standalone Development Game from `5b507dcf11a4b2b56082eefe14fc2a6c067ef156` is ready on this workstation. All 50 files (977,510,065 bytes) matched their relative paths and hashes. The nested executable SHA-256 is `dd57ad7258e04630f21afaf3acd728bb83593dd9d12dcbb5ff3fc7713379c58d`. No rebuild is needed. Go to [Dedicated game](#dedicated-game) to start the server and prepare a disposable session. After preparing the disposable game in terminal 2, this command launches the verified copy without rebuilding or setting an executable variable. Enter the private ID in the client and choose **Open existing session**.
@@ -64,7 +66,7 @@ Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 & ./.local/core-49.3.0/Scripts/python.exe -I -B ./.local/core-source-49.3.0/scripts/run_phase18m_reference_server.py --host 127.0.0.1 --port 19159
 ```
 
-In terminal 2 use the following block. The test helper creates a fresh disposable game through authenticated public commands. Both players select Assassination and Bring It Down. A declares strategic reserves and deep strike. B deploys scouts near (3,3), A deploys scouts near (2,50), then A completes redeploys. Keep the printed session ID private.
+In terminal 2 use the following block once. It launches the game using the saved executable path. The absolute launch command above is an alternative to its last two lines. The test helper creates a fresh disposable game through authenticated public commands. Both players select Assassination and Bring It Down. A declares strategic reserves and deep strike. B deploys scouts near (3,3), A deploys scouts near (2,50), then A completes redeploys. Keep the printed session ID private.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
