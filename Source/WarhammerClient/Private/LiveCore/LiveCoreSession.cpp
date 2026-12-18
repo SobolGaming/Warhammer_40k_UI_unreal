@@ -330,8 +330,15 @@ bool ExactStrings(const TSharedPtr<FJsonObject>& O, const TCHAR* Key, std::initi
     return true;
 }
 
-bool MovementPhaseInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Option,
-    const FLiveCoreDeploymentRequest& Offer)
+// Use the exact integer token for counts, roll traces and reaction rounds.
+bool MatchesInteger(const TSharedPtr<FJsonObject>& ObjectValue, const TCHAR* Key, int64 Expected)
+{
+    int64 Actual;
+    return Revision(ObjectValue, Key, Actual) && Actual == Expected;
+}
+
+bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Option,
+    const FLiveCoreDeploymentRequest& Offer, int32 SetupCount = 0)
 {
     const auto OptionPayload = Object(Option, TEXT("payload"));
     const auto Interaction = Object(Pending, TEXT("interaction"));
@@ -341,8 +348,10 @@ bool MovementPhaseInteraction(const TSharedPtr<FJsonObject>& Pending, const TSha
     if (!Array(Interaction, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
         (*Variants)[0]->Type != EJson::Object) { return false; }
     const auto Variant = (*Variants)[0]->AsObject();
-    const bool bArrival = Offer.IsMovementPlacement();
-    const TCHAR* Schema = bArrival ? TEXT("proposal-payload.schema.json#/$defs/generic_placement") :
+    const bool bSetup = Offer.IsScoutReserveSetup();
+    const bool bArrival = bSetup || Offer.IsMovementPlacement();
+    const TCHAR* Schema = bSetup ? TEXT("proposal-payload.schema.json#/$defs/prebattle_placement")
+        : bArrival ? TEXT("proposal-payload.schema.json#/$defs/generic_placement") :
         TEXT("proposal-payload.schema.json#/$defs/movement");
     const auto MatchesEditor = [bArrival](const TSharedPtr<FJsonObject>& Descriptor)
     {
@@ -354,12 +363,17 @@ bool MovementPhaseInteraction(const TSharedPtr<FJsonObject>& Pending, const TSha
         return IsString(Descriptor, TEXT("interaction_kind"), TEXT("path_editor")) &&
             ExactStrings(Descriptor, TEXT("required_inputs"), {TEXT("model_paths"), TEXT("final_poses")});
     };
+    // Prebattle publishes the exact squad size. Movement cardinalities are null.
+    for (const TCHAR* Key : {TEXT("exact_model_count"), TEXT("minimum_selections"), TEXT("maximum_selections")})
+    {
+        if (bSetup ? !MatchesInteger(Constraints, Key, SetupCount) : !Null(Constraints, Key)) { return false; }
+    }
     bool bEngagement = false, bCoherency = false;
     FString Label;
     if (bArrival && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
         !IsString(Hints, TEXT("confirm_label"), TEXT("Submit Placement")) ||
         !IsString(Variant, TEXT("display_label"), TEXT("Submit Placement")) ||
-        !ExactStrings(Constraints, TEXT("placement_kinds"), {Offer.MovementPlacementKind()}) ||
+        !ExactStrings(Constraints, TEXT("placement_kinds"), {bSetup ? Offer.SetupPlacementKind() : Offer.MovementPlacementKind()}) ||
         !Null(Constraints, TEXT("may_enter_engagement_range")))) { return false; }
     if (!bArrival && (!ExactStrings(Constraints, TEXT("placement_kinds"), {}) ||
         !Boolean(Constraints, TEXT("may_enter_engagement_range"), bEngagement) || bEngagement)) { return false; }
@@ -377,17 +391,8 @@ bool MovementPhaseInteraction(const TSharedPtr<FJsonObject>& Pending, const TSha
         IsString(Constraints, TEXT("submission_schema_ref"), TEXT("parameterized-submission.schema.json")) &&
         ExactStrings(Constraints, TEXT("candidate_option_ids"), {TEXT("submit_parameterized_payload")}) &&
         ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("unit"), TEXT("model")}) &&
-        Null(Constraints, TEXT("exact_model_count")) &&
         Null(Constraints, TEXT("maximum_distance_in")) && Null(Constraints, TEXT("minimum_enemy_distance_in")) &&
-        Null(Constraints, TEXT("maximum_selections")) && Null(Constraints, TEXT("minimum_selections")) &&
         Boolean(Constraints, TEXT("must_preserve_coherency"), bCoherency) && bCoherency;
-}
-
-// Use the exact integer token for both roll traces and reaction rounds.
-bool MatchesInteger(const TSharedPtr<FJsonObject>& ObjectValue, const TCHAR* Key, int64 Expected)
-{
-    int64 Actual;
-    return Revision(ObjectValue, Key, Actual) && Actual == Expected;
 }
 
 bool MatchesUnitLocation(const TSharedPtr<FJsonObject>& Model, ELiveCoreUnitLocation Location, const FString& Transport)
@@ -888,13 +893,15 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             Offer.RequestId.TrimStartAndEnd().IsEmpty() || Offer.GameId.TrimStartAndEnd().IsEmpty() ||
             Offer.UnitId.TrimStartAndEnd().IsEmpty() || Exact(SourceRequest, Offer.RequestId) ||
             !MovementPhaseProposal(Projection, Proposal, Offer, ModelIds) ||
-            !MovementPhaseInteraction(Pending, (*Options)[0]->AsObject(), Offer)) { return {}; }
+            !GroundInteraction(Pending, (*Options)[0]->AsObject(), Offer)) { return {}; }
     }
     else
     {
         if (!SetupProposal(Projection, Proposal, Offer, ModelIds)) { return {}; }
+        // Scout reserve setup uses Core's parameterized prebattle placement variant.
         if (Offer.IsScoutReserveSetup() &&
-            (SourceRequest.TrimStartAndEnd().IsEmpty() || SourceResult.TrimStartAndEnd().IsEmpty() ||
+            (!GroundInteraction(Pending, (*Options)[0]->AsObject(), Offer, ModelIds.Num()) ||
+             SourceRequest.TrimStartAndEnd().IsEmpty() || SourceResult.TrimStartAndEnd().IsEmpty() ||
              Offer.RequestId.TrimStartAndEnd().IsEmpty() || Offer.GameId.TrimStartAndEnd().IsEmpty() ||
              Offer.UnitId.TrimStartAndEnd().IsEmpty() || Exact(SourceRequest, Offer.RequestId) ||
              ModelIds.ContainsByPredicate([](const FString& Id) { return Id.TrimStartAndEnd().IsEmpty(); })))

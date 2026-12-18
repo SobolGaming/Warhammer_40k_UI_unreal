@@ -114,6 +114,25 @@ FString ScoutReserveProjection(int32 Count)
         TEXT(R"("proposal_kind":"scout_reserve_setup","placement_kind":"strategic_reserves")"));
     Body.ReplaceInline(PlacedGroundModel, TEXT(R"("state":"reserves","pose":null,
             "state_context":{"reserve_kind":"strategic_reserves","transport_unit_instance_id":null})"));
+    Body.ReplaceInline(TEXT(R"("label":"Submit"}])"), TEXT(R"("label":"Submit Parameterized Payload","payload":{"submission_kind":"parameterized"}}],
+        "interaction":{
+            "schema_version":"interaction-descriptor-v2-variants","interaction_kind":"multi_model_placement",
+            "proposal_kind":"scout_reserve_setup","required_inputs":["model_poses"],
+            "selected_entity_ids":["unit-1"],"submission_kind":"parameterized",
+            "display_hints":{"confirm_label":"Submit Placement","decline_label":null},
+            "constraints":{
+                "candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
+                "exact_model_count":$count,"maximum_distance_in":null,"maximum_selections":$count,
+                "minimum_enemy_distance_in":null,"minimum_selections":$count,"may_enter_engagement_range":null,
+                "must_preserve_coherency":true,"placement_kinds":["strategic_reserves"],
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/prebattle_placement",
+                "submission_schema_ref":"parameterized-submission.schema.json"
+            },
+            "submission_variants":[{"display_label":"Submit Placement","interaction_kind":"multi_model_placement",
+                "required_inputs":["model_poses"],"variant_id":"scout_reserve_setup",
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/prebattle_placement"}]
+        })"));
+    Body.ReplaceInline(TEXT("$count"), *FString::FromInt(Count));
     return Body;
 }
 
@@ -1201,7 +1220,29 @@ bool FLiveCoreScoutReserveOfferTest::RunTest(const FString& Parameters)
     };
     Block(TEXT("submit_scout_reserve_setup"), TEXT("submit_scout_move"));
     Block(TEXT("resolve_prebattle_actions"), TEXT("redeploy_units"));
-    Block(TEXT("submit_parameterized_payload"), TEXT("other"));
+    Block(TEXT(R"("option_id":"submit_parameterized_payload")"), TEXT(R"("option_id":"other")"));
+    Block(TEXT(R"(,"payload":{"submission_kind":"parameterized"})"), TEXT(""));
+    Block(TEXT(R"("payload":{"submission_kind":"parameterized"})"), TEXT(R"("payload":{"submission_kind":"finite"})"));
+    Block(TEXT(R"("interaction":)"), TEXT(R"("ignored":)"));
+    Block(TEXT("interaction-descriptor-v2-variants"), TEXT("interaction-descriptor-v1"));
+    Block(TEXT(R"("interaction_kind":"multi_model_placement")"), TEXT(R"("interaction_kind":"path_editor")"));
+    Block(TEXT(R"("proposal_kind":"scout_reserve_setup","required_inputs")"), TEXT(R"("proposal_kind":"scout_move","required_inputs")"));
+    Block(TEXT(R"("selected_entity_ids":["unit-1"])"), TEXT(R"("selected_entity_ids":["other"])"));
+    Block(TEXT(R"("candidate_option_ids":["submit_parameterized_payload"])"), TEXT(R"("candidate_option_ids":["other"])"));
+    Block(TEXT(R"("exact_model_count":5)"), TEXT(R"("exact_model_count":null)"));
+    Block(TEXT(R"("exact_model_count":5,)"), TEXT(R"("exact_model_count":4,)"));
+    Block(TEXT(R"("minimum_selections":5)"), TEXT(R"("minimum_selections":4)"));
+    Block(TEXT(R"("maximum_selections":5)"), TEXT(R"("maximum_selections":6)"));
+    Block(TEXT(R"("maximum_distance_in":null)"), TEXT(R"("maximum_distance_in":6)"));
+    Block(TEXT(R"("minimum_enemy_distance_in":null)"), TEXT(R"("minimum_enemy_distance_in":9)"));
+    Block(TEXT(R"("may_enter_engagement_range":null)"), TEXT(R"("may_enter_engagement_range":false)"));
+    Block(TEXT(R"("placement_kinds":["strategic_reserves"])"), TEXT(R"("placement_kinds":["redeploy"])"));
+    Block(TEXT("parameterized-submission.schema.json"), TEXT("finite-submission.schema.json"));
+    Block(TEXT(R"(#/$defs/prebattle_placement",)"), TEXT(R"(#/$defs/generic_placement",)"));
+    Block(TEXT(R"("submission_variants":)"), TEXT(R"("ignored_variants":)"));
+    Block(TEXT(R"("variant_id":"scout_reserve_setup")"), TEXT(R"("variant_id":"scout_move")"));
+    Block(TEXT(R"("required_inputs":["model_poses"],"variant_id")"), TEXT(R"("required_inputs":["model_paths"],"variant_id")"));
+    Block(TEXT(R"(#/$defs/prebattle_placement"}])"), TEXT(R"(#/$defs/generic_placement"}])"));
     Block(TEXT("choice-1"), TEXT("request-1"));
     Block(TEXT("result-1"), TEXT(" "));
     Block(TEXT("rules-1"), TEXT(" "));
