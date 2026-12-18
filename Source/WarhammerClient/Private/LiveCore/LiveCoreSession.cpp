@@ -519,6 +519,7 @@ bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TShared
     const auto Proposal = Object(Payload, TEXT("proposal_request"));
     const auto Catalog = Object(Proposal, TEXT("catalog_record"));
     const auto Definition = Object(Catalog, TEXT("definition"));
+    const auto CatalogTiming = Object(Definition, TEXT("timing"));
     const auto Context = Object(Proposal, TEXT("context"));
     const auto Trigger = Object(Context, TEXT("trigger_payload"));
     const auto Reaction = Object(Payload, TEXT("reaction_window"));
@@ -555,7 +556,10 @@ bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TShared
         !IsString(Context, TEXT("player_id"), *Viewer) || !IsString(Context, TEXT("trigger_kind"), TEXT("end_phase")) ||
         !IsString(Object(Payload, TEXT("parent")), TEXT("phase"), TEXT("movement")) ||
         !String(Context, TEXT("timing_window_id"), Window) || Window.TrimStartAndEnd().IsEmpty() ||
-        !IsString(Trigger, TEXT("timing_window_id"), *Window) ||
+        !IsString(CatalogTiming, TEXT("trigger_kind"), TEXT("end_phase")) ||
+        !IsString(CatalogTiming, TEXT("phase"), TEXT("movement")) ||
+        (!Null(CatalogTiming, TEXT("timing_window_id")) && !IsString(CatalogTiming, TEXT("timing_window_id"), *Window)) ||
+        !IsString(Trigger, TEXT("timing_window_id"), *Window) || Trigger->Values.Num() != 2 ||
         !IsString(Trigger, TEXT("trigger_window"), TEXT("end_opponent_movement_phase")) ||
         !IsString(Timing, TEXT("window_id"), *Window) ||
         !IsString(Descriptor, TEXT("trigger_kind"), TEXT("end_phase")) ||
@@ -1302,7 +1306,7 @@ void FLiveCoreSession::Fail(const FString& Message)
     }
     State.bBusy = false; State.Error = Message; State.Status = TEXT("Core operation stopped."); Changed();
 }
-void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment)
+void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment, bool bDeclineSchemaError)
 {
     State.bBusy = false; State.bUnknown = true; State.bCanReconcile = !bCreation && PendingCommand.IsSet();
     if (PendingCommand.IsSet())
@@ -1310,9 +1314,9 @@ void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool 
     LiveCoreProtocol::InvalidateProjectionPresentation(State); State.Error = Message;
     State.Status = bCreation ? TEXT("Session creation UNKNOWN. No retry or recreation is safe in this client.") :
         TEXT("Command outcome UNKNOWN. No new action is allowed; explicitly reconcile the retained command.");
-    if (PendingCommand.IsSet() && PendingCommand->bOverwatchDecline &&
-        State.LastHttpStatus == 400 && Exact(State.LastOutcomeCode, TEXT("canonical_schema_invalid")))
+    if (bDeclineSchemaError)
     {
+        State.bCanReconcile = false;
         State.Status = TEXT("Decline unresolved. Core returned a schema error without a command receipt. Movement is paused. Close this test game.");
     }
     Changed();
@@ -1637,7 +1641,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             FetchProjection();
             return;
         }
-        MarkUnknown(Diagnostic, false, bInvalidDeployment);
+        const bool bDeclineSchemaError = Retained.bOverwatchDecline && Status == 400 && Exact(Outcome.Code, TEXT("canonical_schema_invalid"));
+        MarkUnknown(Diagnostic, false, bInvalidDeployment, bDeclineSchemaError);
         return;
     }
     if (!LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, Status, !bAdministrator, State))

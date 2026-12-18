@@ -31,7 +31,7 @@ public:
 
         if (Step == EStep::Rejected)
         {
-            if (!State.bUnknown || !State.bCanReconcile || State.bLastCommandHasOutcome || State.Overwatch ||
+            if (!State.bUnknown || State.bCanReconcile || State.bLastCommandHasOutcome || State.Overwatch ||
                 State.LastHttpStatus != 400 || State.LastOutcomeCode != TEXT("canonical_schema_invalid") ||
                 !State.Error.Contains(TEXT("$.submission")) || State.SessionRevision != Original->Revision ||
                 Session->CanBeginPlayerHandoff() || Session->DeclineOverwatch(*Original))

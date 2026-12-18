@@ -471,46 +471,56 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchReconcileTest,
 bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
-    TArray<FOpenRequestAttempt> Attempts;
-    const auto Client = FLiveCoreSession::Create();
-    Access::RecordAndBlockRequests(Client.Get(), Attempts);
-    Access::SeedPrivateDisplay(Client.Get());
-    auto& State = Access::MutableState(Client.Get());
-    State.Options.Reset();
-    State.RequestType = TEXT("submit_stratagem_target_proposal");
-    State.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
-    const auto Offer = MakeShared<FLiveCoreOverwatchOffer>(FLiveCoreOverwatchOffer{
-        State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion});
-    State.Overwatch = Offer;
-    const auto Stale = *Offer;
-    TestFalse(TEXT("Copied old control cannot submit"), Client->DeclineOverwatch(Stale));
-    State.bBusy = true;
-    TestFalse(TEXT("Busy blocks the current control"), Client->DeclineOverwatch(*Offer));
-    State.bBusy = false;
-    if (!TestTrue(TEXT("Responder confirms once"), Client->DeclineOverwatch(*Offer))) { return false; }
-    const FString Original = Access::PendingBody(Client.Get());
-    TestTrue(TEXT("No other control survives the post"), !State.Overwatch && State.Options.IsEmpty());
-    TestFalse(TEXT("No double dispatch"), Client->DeclineOverwatch(*Offer));
-    Access::CommandReply(Client.Get(), 400, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{"code":"canonical_schema_invalid","message":"session command envelope failed canonical schema validation at $.submission."}})"));
-    TestTrue(TEXT("Unbound error is explicit"), State.Error.Contains(TEXT("HTTP 400")) &&
-        State.Error.Contains(TEXT("canonical_schema_invalid")) && State.Error.Contains(TEXT("$.submission")));
-    TestTrue(TEXT("Uncertain rather than a receipt"), State.bUnknown && State.bCanReconcile &&
-        !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted);
-    TestTrue(TEXT("Same revision and action count"), State.SessionRevision == 2 && State.AcceptedActionCount == 9);
-    TestFalse(TEXT("Handoff remains blocked"), Client->BeginPlayerHandoff());
-    TestFalse(TEXT("No new decline"), Client->DeclineOverwatch(*Offer));
-    Client->Refresh();
-    if (!TestEqual(TEXT("No automatic replay or read"), Attempts.Num(), 1)) { return false; }
-    Client->ReconcileUnknown();
-    if (!TestEqual(TEXT("Only explicit reconciliation replays"), Attempts.Num(), 2)) { return false; }
-    TestTrue(TEXT("Retained exact original request"), !Original.IsEmpty() &&
-        Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
-    for (const auto& Attempt : Attempts)
+    for (const bool bSchemaError : {true, false})
     {
-        TestTrue(TEXT("Player mutation only"), Attempt.bMutation && !Attempt.bAdministrator &&
-            Attempt.Verb == TEXT("POST") && Attempt.Path == TEXT("/sessions/session-synthetic-handoff/commands"));
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = FLiveCoreSession::Create();
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        Access::SeedPrivateDisplay(Client.Get());
+        auto& State = Access::MutableState(Client.Get());
+        State.Options.Reset();
+        State.RequestType = TEXT("submit_stratagem_target_proposal");
+        State.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
+        const auto Offer = MakeShared<FLiveCoreOverwatchOffer>(FLiveCoreOverwatchOffer{
+            State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion});
+        State.Overwatch = Offer;
+        const auto Stale = *Offer;
+        TestFalse(TEXT("Copied old control cannot submit"), Client->DeclineOverwatch(Stale));
+        State.bBusy = true;
+        TestFalse(TEXT("Busy blocks the current control"), Client->DeclineOverwatch(*Offer));
+        State.bBusy = false;
+        if (!TestTrue(TEXT("Responder confirms once"), Client->DeclineOverwatch(*Offer))) { return false; }
+        const FString Original = Access::PendingBody(Client.Get());
+        TestTrue(TEXT("No other control survives the post"), !State.Overwatch && State.Options.IsEmpty());
+        TestFalse(TEXT("No double dispatch"), Client->DeclineOverwatch(*Offer));
+        if (bSchemaError)
+        {
+            Access::CommandReply(Client.Get(), 400, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{"code":"canonical_schema_invalid","message":"session command envelope failed canonical schema validation at $.submission."}})"));
+            TestTrue(TEXT("Unbound error is explicit"), State.Error.Contains(TEXT("HTTP 400")) &&
+                State.Error.Contains(TEXT("canonical_schema_invalid")) && State.Error.Contains(TEXT("$.submission")));
+        }
+        else
+        {
+            Access::CommandReply(Client.Get(), 503, FString());
+        }
+        TestTrue(TEXT("Uncertain rather than a receipt"), State.bUnknown && State.bCanReconcile == !bSchemaError &&
+            !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted);
+        TestTrue(TEXT("Same revision and action count"), State.SessionRevision == 2 && State.AcceptedActionCount == 9);
+        TestFalse(TEXT("Handoff remains blocked"), Client->BeginPlayerHandoff());
+        TestFalse(TEXT("No new decline"), Client->DeclineOverwatch(*Offer));
+        Client->Refresh();
+        if (!TestEqual(TEXT("No automatic replay or read"), Attempts.Num(), 1)) { return false; }
+        Client->ReconcileUnknown();
+        if (!TestEqual(TEXT("Only a transport failure can be reconciled here"), Attempts.Num(), bSchemaError ? 1 : 2)) { return false; }
+        TestTrue(TEXT("Retained exact original request"), !Original.IsEmpty() &&
+            Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+        for (const auto& Attempt : Attempts)
+        {
+            TestTrue(TEXT("Player mutation only"), Attempt.bMutation && !Attempt.bAdministrator &&
+                Attempt.Verb == TEXT("POST") && Attempt.Path == TEXT("/sessions/session-synthetic-handoff/commands"));
+        }
+        Client->Shutdown();
     }
-    Client->Shutdown();
     return true;
 }
 

@@ -134,7 +134,8 @@ bool LoadOverwatchControl(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Ro
             "proposal_request":{
                 "request_id":"viewer-B:Rx.41","decision_type":"submit_stratagem_target_proposal","actor_id":"player-b",
                 "proposal_kind":"stratagem_target_binding","target_binding":null,"effect_selection":null,
-                "catalog_record":{"disabled":false,"definition":{"stratagem_id":"fire-overwatch","handler_id":"core:fire-overwatch"}},
+                "catalog_record":{"disabled":false,"definition":{"stratagem_id":"fire-overwatch","handler_id":"core:fire-overwatch",
+                    "timing":{"trigger_kind":"end_phase","phase":"movement","timing_window_id":null}}},
                 "context":{"game_id":"game-1","battle_round":1,"phase":"movement","active_player_id":"player-a",
                     "player_id":"player-b","trigger_kind":"end_phase","timing_window_id":"window-1",
                     "trigger_payload":{"timing_window_id":"window-1","trigger_window":"end_opponent_movement_phase"}}
@@ -496,7 +497,18 @@ bool FLiveCoreOverwatchOfferTest::RunTest(const FString& Parameters)
     Block(TEXT("Conflicting handler proposal"), Handler, TEXT("proposal_request"), MakeShared<FJsonValueObject>(Conflict));
     Block(TEXT("Missing catalog status"), Catalog, TEXT("disabled"), nullptr);
     Block(TEXT("Disabled catalog record"), Catalog, TEXT("disabled"), MakeShared<FJsonValueBoolean>(true));
-    Block(TEXT("Other stratagem"), Catalog->GetObjectField(TEXT("definition")), TEXT("stratagem_id"), StringValue(TEXT("rapid-ingress")));
+    const auto Definition = Catalog->GetObjectField(TEXT("definition"));
+    const auto CatalogTiming = Definition->GetObjectField(TEXT("timing"));
+    Block(TEXT("Missing catalog timing"), Definition, TEXT("timing"), nullptr);
+    Block(TEXT("Wrong catalog phase"), CatalogTiming, TEXT("phase"), StringValue(TEXT("charge")));
+    Block(TEXT("Wrong catalog trigger"), CatalogTiming, TEXT("trigger_kind"), StringValue(TEXT("start_phase")));
+    Block(TEXT("Wrong catalog window"), CatalogTiming, TEXT("timing_window_id"), StringValue(TEXT("another-window")));
+    const auto Metadata = Descriptor->GetObjectField(TEXT("metadata"));
+    Metadata->SetStringField(TEXT("moved_unit_instance_id"), TEXT("unit-1"));
+    Block(TEXT("Mirrored extra trigger field"), Context->GetObjectField(TEXT("trigger_payload")),
+        TEXT("moved_unit_instance_id"), StringValue(TEXT("unit-1")));
+    Metadata->RemoveField(TEXT("moved_unit_instance_id"));
+    Block(TEXT("Other stratagem"), Definition, TEXT("stratagem_id"), StringValue(TEXT("rapid-ingress")));
     Block(TEXT("Wrong phase"), View, TEXT("current_battle_phase"), StringValue(TEXT("charge")));
     Block(TEXT("Own movement phase"), View, TEXT("active_player_id"), StringValue(TEXT("player-b")));
     Block(TEXT("Wrong context player"), Context, TEXT("player_id"), StringValue(TEXT("player-a")));

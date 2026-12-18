@@ -13,7 +13,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Implementation
 
 - [ ] Recognize an explicitly declinable, parameterized Fire Overwatch at the end of Movement for the authenticated responding player. Match both proposal copies, actor, request, game, round, phase, timing, active player and option. Reject unsupported, ambiguous, stale or malformed offers. Keep hidden and other-player decisions non-actionable.
-- [ ] Explain the known limitation before submission. Provide an explicit diagnostic decline only for the responder. Use the documented payload and current viewer revision. Preserve the exact original command on an unbound error. Never submit automatically or advance the board locally.
+- [ ] Explain the known limitation before submission. Provide an explicit diagnostic decline only for the responder. Use the documented payload and current viewer revision. Preserve the exact original command on an unbound error. Disable reconciliation for the known decline schema error. Never submit automatically or advance the board locally.
 - [ ] Prepare a disposable canonical game using public commands only. Check both views independently after the diagnostic, including revisions, hashes, board and still-pending reaction. Keep private evidence out of Git.
 
 ### Verification

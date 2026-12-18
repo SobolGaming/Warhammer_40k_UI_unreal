@@ -383,7 +383,7 @@ private:
 #endif
     void Changed();
     void Fail(const FString& Message);
-    void MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment = false);
+    void MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment = false, bool bDeclineSchemaError = false);
     void Request(const FString& Verb, const FString& Path, ECredential Credential,
         const FString& Body, bool bMutation, FReadReply&& OnReply);
     void CreateCanonicalSession();
