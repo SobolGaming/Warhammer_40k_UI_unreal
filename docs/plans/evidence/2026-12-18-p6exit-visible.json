@@ -1,0 +1,142 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "20a36a4d39f2b642d29e357d8dd049fe7b7499f7",
+  "criteria": "16058180469d1a04f6f7386e66b53c6657f16ca1",
+  "runtimeSource": "777a7f014f815f02a673f764d9bb024a7c165121",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 981202609,
+    "executableSha256": "6bfe63986012cbec2af853fc40b9c819dbbcdd55862c521824bbf830bab89433",
+    "inventory": {
+      "privatePath": ".local/development/p6exit-outside-copy.json",
+      "sha256": "72978ce0b60aac02ea307b3bd89fbaa6b3ba398bdf4c6387f0b2e283209d4c66"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6exit-package-result.json",
+      "sha256": "2a028093af0da053002275d234af2820b013eedceca0cc591b190c722d2b60c4"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "815adcdc684bc46f1e70cf03db919a5f9dd25d2c",
+  "mode": "Attach",
+  "runs": {
+    "V1": {
+      "launch": {
+        "privatePath": ".local/development/p6exit-visible-20261218T220730Z-cad1bf09240d43f4a26ea4e3506a4316/result.json",
+        "sha256": "f05f098cb9e9061685d64b76ab2c66c0a85b38e07b7059a4796e579d1098dcdf"
+      },
+      "observation": {
+        "startedUtc": "2026-12-18T22:07:30.0181065Z",
+        "finishedUtc": "2026-12-18T22:08:50.1356150Z",
+        "gameLifetimeSeconds": 77.2939153,
+        "maximumVisibleSeconds": 600,
+        "gameExit": 0,
+        "launcherExit": 0,
+        "binaryUnchanged": true,
+        "configFourUnchanged": true,
+        "parentEnvironmentRestored": true,
+        "forcedGameCleanup": false,
+        "forcedLauncherCleanup": false,
+        "coreCleanupConfirmed": true
+      },
+      "captures": {
+        "count": 15,
+        "index": {
+          "privatePath": ".local/development/p6exit-visible-captures/index.json",
+          "sha256": "39e4e3db8195dae643321d505558c47b13b29bd8059885a09a848957044cca9f"
+        },
+        "initial": [
+          2882,
+          1668
+        ],
+        "resized": [
+          1201,
+          721
+        ]
+      },
+      "verification": {
+        "privatePath": ".local/development/p6exit-visible-20261218T220730Z-cad1bf09240d43f4a26ea4e3506a4316/p6exit-screen-verify.json",
+        "sha256": "23436c9c02011d1a168647109fbbfcc9b93b2b0bec0b3a87cb2e79fe31eada16"
+      },
+      "ownerStop": {
+        "privatePath": ".local/development/p6exit-visible-20261218T220730Z-cad1bf09240d43f4a26ea4e3506a4316/p6exit-screen-stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      },
+      "attachedHostSurvived": true,
+      "screenResult": {
+        "status": "PASS",
+        "confirmedViews": 2,
+        "health": "ATTACHED_HEALTHY",
+        "verifiedUtc": "2026-12-18T22:08:52.4275443Z"
+      },
+      "log": {
+        "privatePath": ".local/development/p6exit-visible-20261218T220730Z-cad1bf09240d43f4a26ea4e3506a4316/native.log",
+        "sha256": "bdbee8d87527081df5e276077f94482fac8c190f9075531ef966f58d6fab2476"
+      },
+      "closeMarkers": 1
+    },
+    "V2": {
+      "launch": {
+        "privatePath": ".local/development/p6exit-visible-20261218T221030Z-8fcb723a63e440c68ad4ac6c6410752c/result.json",
+        "sha256": "f5d1ae15a8f3730795a33ca95506700ea55792449a5fcd984c1bb7b07253871d"
+      },
+      "observation": {
+        "startedUtc": "2026-12-18T22:10:30.1065376Z",
+        "finishedUtc": "2026-12-18T22:11:34.1838575Z",
+        "gameLifetimeSeconds": 61.2410533,
+        "maximumVisibleSeconds": 600,
+        "gameExit": 0,
+        "launcherExit": 0,
+        "binaryUnchanged": true,
+        "configFourUnchanged": true,
+        "parentEnvironmentRestored": true,
+        "forcedGameCleanup": false,
+        "forcedLauncherCleanup": false,
+        "coreCleanupConfirmed": true
+      },
+      "captures": {
+        "count": 14,
+        "index": {
+          "privatePath": ".local/development/p6exit-second-captures/index.json",
+          "sha256": "cdd5f8d4b8c24ae94a14c408f3cd9150c9a195b1089e1cc2dc80b03dfef80e58"
+        },
+        "initial": [
+          1201,
+          721
+        ],
+        "compact": [
+          1201,
+          721
+        ]
+      },
+      "verification": {
+        "privatePath": ".local/development/p6exit-visible-20261218T221030Z-8fcb723a63e440c68ad4ac6c6410752c/p6exit-screen-verify.json",
+        "sha256": "2651f3b8cc3d9f0e7c2abd689303ceecdc54b3ce991864476a4d3128d5cdbdfc"
+      },
+      "ownerStop": {
+        "privatePath": ".local/development/p6exit-visible-20261218T221030Z-8fcb723a63e440c68ad4ac6c6410752c/p6exit-screen-stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      },
+      "attachedHostSurvived": true,
+      "screenResult": {
+        "status": "PASS",
+        "confirmedViews": 2,
+        "health": "ATTACHED_HEALTHY",
+        "verifiedUtc": "2026-12-18T22:11:35.9593089Z"
+      },
+      "log": {
+        "privatePath": ".local/development/p6exit-visible-20261218T221030Z-8fcb723a63e440c68ad4ac6c6410752c/native.log",
+        "sha256": "0556a849b6383905717cbba6257b86c4a720ca0849f288919412ae01a75ec019"
+      },
+      "closeMarkers": 1
+    }
+  },
+  "P6EXIT-V1": "After a refresh and return to A with 1 + 4, Core accepted Command Re-roll once. B saw a hidden decision. A returned to two choices and closed with Alt+F4 before choosing a die.",
+  "P6EXIT-V2": "The same package reopened at compact size on a new host. A saw 1 + 1 before and after refresh and handoff. After one acceptance B saw a hidden decision. A returned to both options and closed with Alt+F4 without choosing either. Both verifiers confirmed the spend and pending choice.",
+  "helperRevision": "777a7f014f815f02a673f764d9bb024a7c165121"
+}

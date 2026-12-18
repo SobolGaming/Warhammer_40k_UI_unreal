@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 252, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 255, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P6-EXIT1 — Drain pending Slate draws on game window close
+
+[PR #34](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/34) merged at 2026-12-18 21:58:42 UTC as `20a36a4d39f2b642d29e357d8dd049fe7b7499f7`. [PR #35](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/35) starts there on `codex/p6-viewport-shutdown`. The [first P5-SH3 run](evidence/2026-12-18-p5roll-visible.json) crashed during Alt+F4 in UE 5.8. Its render thread released a scene viewport whose destruction requires the game thread. The same build later exited cleanly. Address this intermittent risk before continuing shooting. Use the existing Core 49.3.0 fixture.
+
+### Implementation
+
+- [x] On close of the attached live game viewport, drain queued Slate draws on the game thread while the engine still owns that viewport. Record a single non-sensitive completion message. Keep normal frame rendering and engine window handling intact.
+- [x] Detach from the original viewport on shutdown. Avoid retaining the scene or viewport. Handle unavailable Slate or renderer safely. Leave the engine, Core, game decisions and launcher unchanged.
+- [x] Reuse the P5-SH3 attack-count scenario. Confirm two independent clean closures on the same package, each after private handoff back to the unselected dice. This addresses the observed close path only.
+
+### Verification
+
+- [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and live Command Re-roll regression. Verify host cleanup.
+- [x] **P6EXIT-V1 — Close after handoff.** Open the prepared game as A, refresh and hand off to B and back. Spend one CP, check two choices, B’s hidden view and A’s restored options. Press Alt+F4. Check exactly one drain message, no crash, zero game and launcher exits, both player histories, no re-rolled die and normal host cleanup.
+- [x] **P6EXIT-V2 — Repeat on a fresh host.** Repeat V1 with a fresh session and host on the same package. Require all the same checks independently. Preserve both results.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p6-viewport-shutdown.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `777a7f014f815f02a673f764d9bb024a7c165121` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [318 checks and both source reviews](evidence/2026-12-18-p6exit-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. The live regression checked the Command Re-roll spend and A’s pending two-die request, B’s private-view boundary and host cleanup. The attached game exit itself needs packaged graphical verification. This mitigation covers the attached live game viewport in UE 5.8. It does not address forced termination or early startup. Linux remains untested.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `777a7f0` has 50 files (981,202,609 bytes). The nested executable SHA-256 is `6bfe63986012cbec2af853fc40b9c819dbbcdd55862c521824bbf830bab89433`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p6-viewport-shutdown.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch per fresh host. Repeat with the same binary for V2.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6exit\777a7f0\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P6EXIT-V1 and P6EXIT-V2 passed](evidence/2026-12-18-p6exit-visible.json) using Computer Use from 22:07:30 to 22:11:34 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `777a7f0` at checkpoint `815adcd` with a separate Core 49.3.0 host. After a refresh and return to A with 1 + 4, Core accepted Command Re-roll once. B saw a hidden decision. A returned to two choices and closed with Alt+F4 before choosing a die. The same package reopened at compact size on a new host. A saw 1 + 1 before and after refresh and handoff. After one acceptance B saw a hidden decision. A returned to both options and closed with Alt+F4 without choosing either. Both verifiers confirmed the spend and pending choice. The game and launcher exited normally in both runs. Each log contained exactly one close-time drain marker. Both hosts survived their clients and stopped normally. These checks demonstrate the mitigation ran twice. A rare shutdown race could still recur. The linked evidence indexes the private reports and 29 screenshots. No owner retest is required.
 
 ## P5-SH3 — Read the attack roll and spend a Command Re-roll
 

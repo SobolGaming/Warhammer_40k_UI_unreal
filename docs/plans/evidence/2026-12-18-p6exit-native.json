@@ -1,0 +1,127 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "20a36a4d39f2b642d29e357d8dd049fe7b7499f7",
+  "criteria": "16058180469d1a04f6f7386e66b53c6657f16ca1",
+  "runtimeSource": "777a7f014f815f02a673f764d9bb024a7c165121",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 981202609,
+    "executableSha256": "6bfe63986012cbec2af853fc40b9c819dbbcdd55862c521824bbf830bab89433",
+    "inventory": {
+      "privatePath": ".local/development/p6exit-outside-copy.json",
+      "sha256": "72978ce0b60aac02ea307b3bd89fbaa6b3ba398bdf4c6387f0b2e283209d4c66"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6exit-package-result.json",
+      "sha256": "2a028093af0da053002275d234af2820b013eedceca0cc591b190c722d2b60c4"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T220051Z-90739ebe/uat-stdout.log",
+      "sha256": "823b4008f3c399a15993386b5ab6f1c0c2c80f01ca06bd9d2d983ec1a2209ed7"
+    },
+    "startedUtc": "2026-12-18T22:00:51.8757324Z",
+    "finishedUtc": "2026-12-18T22:02:02.4570772Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p6exit-offline.json",
+    "sha256": "4a66f949c7552e2c9252bbc8d52ba3802b472b5e46dcb3e78b96a2922958e55f"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T220228Z-f21e393918ae4799a478ac87ed477ab0/result.json",
+        "sha256": "2bd855aff585a762eac9985da7d739c41ddae3281ec69298946588cdaf01177c"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T220235Z-11d2fcb7310b47fd8def4b0cf94adf51/result.json",
+        "sha256": "ca761a8236073370a0a9599325c1f5bb46a2b087dd370e856744d4432a7fa2d0"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 87,
+      "report": {
+        "privatePath": ".local/development/p6exit-unit-20261218T220206Z/result.json",
+        "sha256": "00f7dc1e9281dc788237c694a4b672edf7894cdcc2395a4000cbfd93e9b50a33"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T220321Z-7ffb45e3991f4e03b134b21a7d361ae6/result.json",
+        "sha256": "64ba2240393421efae4095f02708d64b9ce7dbfd2bc77ce0d6e0fd858f717ecd"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p6exit-attach-result.json",
+        "sha256": "2ec41f7145e8d57b06a1075c1dedabc8d9bd1431df605fd26be3d3121d9e1437"
+      }
+    },
+    "AttackCountSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p6exit-ingress-20261218T220507Z/result.json",
+        "sha256": "20f3f0e0cfe48918cb04f7d0b3eaadc804dd607d4f3bac155348bc97ade2fba2"
+      },
+      "views": {
+        "privatePath": ".local/development/p6exit-ingress-verification.json",
+        "sha256": "e6869494dd1fc738025101c12a266a125289845ecfbeedd1fce7d7b0e7bc13be"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p6exit-real-outer-stop.json",
+    "sha256": "0de08f76f91e2fea88064463c6b637d01cca46e5b3089f8194a05b2f881edd74"
+  },
+  "testsFinishedUtc": "2026-12-18T22:05:36.0361601Z",
+  "helperRevision": "777a7f014f815f02a673f764d9bb024a7c165121",
+  "offlineVerifier": {
+    "passed": 70,
+    "report": {
+      "privatePath": ".local/development/p6exit-verifier.json",
+      "sha256": "38c877f1fc12a73d93f5309fa561c7851ce6b391f8a3987c0ee86ee0304be8b9"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 318,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p6exit-code.md",
+      "sha256": "e9898620c51dbeeaf024c491dd56a5e205648ec0531c7df6df69c3f0b5e3d0f5"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p6exit-req.md",
+      "sha256": "a13910169a9c1d5e9746ecc46234f60211279d7f94ad558147567daa6d9efece"
+    }
+  },
+  "commands": [
+    "See docs/development/p6-viewport-shutdown.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "The live regression checked the Command Re-roll spend and A’s pending two-die request, B’s private-view boundary and host cleanup. The attached game exit itself needs packaged graphical verification.",
+  "limits": "This mitigation covers the attached live game viewport in UE 5.8. It does not address forced termination or early startup. Linux remains untested."
+}
