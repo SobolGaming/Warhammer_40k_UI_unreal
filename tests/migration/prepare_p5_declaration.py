@@ -174,7 +174,7 @@ def declaration(view, request):
     return payload
 
 
-def snapshot(session, viewer, kind):
+def snapshot(session, viewer, kind, *, include_cursor=False):
     revision, view, request = read(session, viewer, kind)
     metadata = core.request(viewer, f"/sessions/{session}")
     core.check_metadata(metadata, session, viewer)
@@ -184,7 +184,7 @@ def snapshot(session, viewer, kind):
             and metadata["projection_state_hash"] == view["projection_state_hash"], "inconsistent projection")
     row = {"revision": revision, "request": request["request_id"],
            "rows": digest(view["battlefield_view"]["authoritative"]["models_by_id"])}
-    if kind == DECLARE:
+    if include_cursor or kind == DECLARE:
         require(metadata["event_cursor"].strip(), "missing event cursor")
         row["cursor"] = metadata["event_cursor"]
     return row, view, request

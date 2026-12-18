@@ -424,6 +424,7 @@ public:
                     if (V.RequestType.Equals(TEXT("select_shooting_type"), ESearchCase::CaseSensitive))
                     { return FText::FromString(TEXT("Choose a shooting type")); }
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
+                    if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
                     if (V.AttackDice.IsSet()) { return FText::FromString(TEXT("Re-roll one attack die")); }
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
                     if (V.Shooting)
@@ -494,6 +495,13 @@ public:
                             { return FText::FromString(TEXT("Redeploy on the ground (Z 0). Blue tokens show current positions. Type new X/Y in inches or use Pick X/Y, then set facing in degrees.")); }
                             return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
                         case ELiveCoreDecisionPresentation::FiniteOptions:
+                            if (Value.WeaponGroups.IsSet())
+                            {
+                                const auto& Groups = Value.WeaponGroups.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Shooter   /   %s\nTarget   /   %s\n\nPick the first weapon to resolve. Core handles the attack rolls."),
+                                    *Groups.ShooterId, *Groups.TargetId));
+                            }
                             if (Value.AttackDice.IsSet())
                             {
                                 const auto& Dice = Value.AttackDice.GetValue();

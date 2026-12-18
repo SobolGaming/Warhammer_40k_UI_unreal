@@ -1200,8 +1200,119 @@ bool MatchesShotWitness(const TSharedPtr<FJsonObject>& Candidate, const FLiveCor
         Boolean(Evidence, TEXT("model_fully_visible"), bEvidenceFull) && bEvidenceFull == bModelFull;
 }
 
-// This first declaration surface accepts a single opponent and one legal
-// normal shot. Unsupported matrices must stay whole for a later editor.
+// Format the slug only for a known standard profile shape. This is a
+// presentation hint, never a source of weapon identity or rules.
+bool WeaponDisplayName(const TSharedPtr<FJsonObject>& Contribution, FString& Name)
+{
+    FString Wargear, Profile, CatalogId, Slug;
+    if (!String(Contribution, TEXT("wargear_id"), Wargear) ||
+        !String(Contribution, TEXT("weapon_profile_id"), Profile) || !Exact(Profile, Wargear + TEXT(":standard")) ||
+        !Wargear.Split(TEXT(":"), &CatalogId, &Slug) || CatalogId.Len() != 9 || Slug.IsEmpty() || Slug.Len() > 64 ||
+        Slug.StartsWith(TEXT("-")) || Slug.EndsWith(TEXT("-")) || Slug.Contains(TEXT("--"))) { return false; }
+    for (const TCHAR C : CatalogId) { if (C < '0' || C > '9') { return false; } }
+    for (const TCHAR C : Slug)
+    {
+        if ((C < 'a' || C > 'z') && (C < '0' || C > '9') && C != '-') { return false; }
+    }
+    Name = Slug.Replace(TEXT("-"), TEXT(" "));
+    Name[0] = FChar::ToUpper(Name[0]);
+    return true;
+}
+
+bool SingleWeaponGroup(const TSharedPtr<FJsonObject>& Option, const FString& Sequence,
+    const FString& Target, const FString& AttackerModel, const FString& TargetModel,
+    FString& Name, FString& Weapon, int64& Pool)
+{
+    const auto Detail = Object(Option, TEXT("payload"));
+    const auto Group = Object(Detail, TEXT("gathered_group"));
+    const auto Signature = Object(Group, TEXT("signature"));
+    const TArray<TSharedPtr<FJsonValue>> *Contributions = nullptr, *Indices = nullptr;
+    E01::FReadError Error;
+    FString Id;
+    if (!String(Option, TEXT("option_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Detail, TEXT("submission_kind"), TEXT("select_attack_weapon_group")) ||
+        !IsString(Detail, TEXT("sequence_id"), *Sequence) || !IsString(Detail, TEXT("target_unit_instance_id"), *Target) ||
+        !IsString(Group, TEXT("group_id"), *Id) || !IsString(Group, TEXT("target_unit_instance_id"), *Target) ||
+        !MatchesInteger(Group, TEXT("total_attacks"), 0) ||
+        !IsString(Signature, TEXT("shooting_type"), TEXT("normal")) ||
+        !IsString(Signature, TEXT("attacker_model_instance_id"), *AttackerModel) ||
+        !Null(Signature, TEXT("firing_deck_source_unit_instance_id")) ||
+        !Null(Signature, TEXT("firing_deck_source_model_instance_id")) ||
+        !ExactStrings(Signature, TEXT("target_in_range_model_ids"), {*TargetModel}) ||
+        !ExactStrings(Signature, TEXT("target_visible_model_ids"), {*TargetModel}) ||
+        !Array(Group, TEXT("pool_indices"), Indices) || Indices->Num() != 1 ||
+        !E01::ReadExactRevision((*Indices)[0], Pool, Error) || Pool < 0 || Pool > 1 ||
+        !Array(Group, TEXT("contributions"), Contributions) || Contributions->Num() != 1 ||
+        (*Contributions)[0]->Type != EJson::Object) { return false; }
+    const auto Row = (*Contributions)[0]->AsObject();
+    return MatchesInteger(Row, TEXT("pool_index"), Pool) && MatchesInteger(Row, TEXT("attacks"), 0) &&
+        IsString(Row, TEXT("attacker_model_instance_id"), *AttackerModel) &&
+        IsString(Row, TEXT("target_unit_instance_id"), *Target) &&
+        String(Row, TEXT("weapon_instance_id"), Weapon) && !Weapon.TrimStartAndEnd().IsEmpty() &&
+        Null(Row, TEXT("firing_deck_source_unit_instance_id")) && Null(Row, TEXT("firing_deck_source_model_instance_id")) &&
+        WeaponDisplayName(Row, Name);
+}
+
+void BindWeaponGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const TSharedPtr<FJsonObject>& Models, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const FString& Game, const FString& Actor, FLiveCoreState& State)
+{
+    const auto Context = Object(Pending, TEXT("payload"));
+    const auto UI = Object(Pending, TEXT("interaction"));
+    const auto Constraints = Object(UI, TEXT("constraints"));
+    FLiveCoreWeaponGroups Groups;
+    FString Sequence, AttackerModel, EnemyModel;
+    const FString Enemy = Exact(Actor, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a");
+    int64 Round = 0;
+    if (!Models || Game.IsEmpty() || Options.Num() != 2 || State.RequestId.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
+        !Null(Projection, TEXT("pending_proposal")) || !IsString(Projection, TEXT("active_player_id"), *Actor) ||
+        !IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")) ||
+        !Revision(Projection, TEXT("battle_round"), Round) || Round < 1 ||
+        !IsString(Context, TEXT("game_id"), *Game) || !MatchesInteger(Context, TEXT("battle_round"), Round) ||
+        !IsString(Context, TEXT("phase"), TEXT("shooting")) || !IsString(Context, TEXT("attacker_player_id"), *Actor) ||
+        !IsString(Context, TEXT("submission_kind"), TEXT("select_attack_weapon_group")) ||
+        !String(Context, TEXT("sequence_id"), Sequence) || Sequence.TrimStartAndEnd().IsEmpty() ||
+        !String(Context, TEXT("attacking_unit_instance_id"), Groups.ShooterId) || Groups.ShooterId.TrimStartAndEnd().IsEmpty() ||
+        !String(Context, TEXT("target_unit_instance_id"), Groups.TargetId) || Groups.TargetId.TrimStartAndEnd().IsEmpty() ||
+        !SingleShotModel(Models, Groups.ShooterId, Actor, AttackerModel) ||
+        !SingleShotModel(Models, Groups.TargetId, Enemy, EnemyModel)) { return; }
+
+    const auto MatchesPair = [&State](const TSharedPtr<FJsonObject>& Source, const TCHAR* Key)
+    {
+        const auto& A = State.Options[0].Id;
+        const auto& B = State.Options[1].Id;
+        return ExactStrings(Source, Key, {*A, *B}) || ExactStrings(Source, Key, {*B, *A});
+    };
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    if (!MatchesPair(Context, TEXT("group_ids")) || !MatchesPair(Constraints, TEXT("candidate_option_ids")) ||
+        !IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) ||
+        !IsString(UI, TEXT("interaction_kind"), TEXT("weapon_allocation_matrix")) ||
+        !IsString(UI, TEXT("submission_kind"), TEXT("finite")) || !Null(UI, TEXT("proposal_kind")) ||
+        !ExactStrings(UI, TEXT("selected_entity_ids"), {*Groups.TargetId}) ||
+        !ExactStrings(UI, TEXT("required_inputs"), {TEXT("weapon_allocations"), TEXT("target_allocations")}) ||
+        !ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("weapon_group")}) ||
+        !IsString(Constraints, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json")) ||
+        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
+        (*Variants)[0]->Type != EJson::Object) { return; }
+    const auto Variant = (*Variants)[0]->AsObject();
+    if (!IsString(Variant, TEXT("variant_id"), TEXT("finite_option")) ||
+        !IsString(Variant, TEXT("interaction_kind"), TEXT("weapon_allocation_matrix")) ||
+        !ExactStrings(Variant, TEXT("required_inputs"), {TEXT("weapon_allocations"), TEXT("target_allocations")})) { return; }
+
+    FString Names[2], Weapons[2];
+    int64 Pools[2] = {};
+    for (int32 I = 0; I < 2; ++I)
+    {
+        if (!SingleWeaponGroup(Options[I]->AsObject(), Sequence, Groups.TargetId, AttackerModel,
+            EnemyModel, Names[I], Weapons[I], Pools[I])) { return; }
+    }
+    if (Pools[0] == Pools[1] || Exact(Weapons[0], Weapons[1]) || Exact(Names[0], Names[1])) { return; }
+    State.WeaponGroups = MoveTemp(Groups);
+    for (int32 I = 0; I < 2; ++I) { State.Options[I].Label = TEXT("Resolve ") + Names[I]; }
+}
+
+// The declaration editor supports one opponent and one or two eligible Normal weapons.
 bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonObject>& Models,
     FLiveCoreShootingOffer& Offer, const FString& Ruleset)
 {
@@ -1749,7 +1860,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.AttackDice.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.AttackDice.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -1916,6 +2027,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 { BindUnitOptions(P, Pending, *Options, Models, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("use_stratagem")))
                 { Candidate.AttackCount = AttackCountOffer(P, Pending, *Options, ExpectedGameId, Actor); }
+                else if (Exact(Candidate.RequestType, TEXT("select_attack_weapon_group")))
+                { BindWeaponGroups(P, Pending, Models, *Options, ExpectedGameId, Actor, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_dice_reroll")))
                 {
                     Candidate.AttackDice = AttackDieOffer(P, Pending, *Options, ExpectedGameId, Actor);
@@ -1940,7 +2053,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.AttackDice.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.AttackDice.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 
