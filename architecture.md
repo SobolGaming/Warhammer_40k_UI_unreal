@@ -49,7 +49,7 @@ flowchart LR
     User[Player]
     subgraph Unreal[Unreal client process]
         Panel[Slate session and choices panel]
-        Draft[Ground placements or ordered Scout paths for one unit]
+        Draft[Ground placements or ordered movement paths for one unit]
         Surface[Slate board input surface]
         Session[FLiveCoreSession and LiveCoreProtocol]
         State[Viewer-scoped state, roster subset and decision status]
@@ -99,7 +99,7 @@ Only one request is active at a time. HTTP completion is delivered on the game t
 
 `SessionRevision` and `ProjectionRevision` carry the current authenticated viewer namespace. Player revisions count visible events: a committed receipt can jump by several events or leave the count unchanged; administrator command-boundary revisions and another player's counts are separate. First player load after administrator start and handoff after another player's view establish a fresh same-viewer baseline. The client copies issued request/option/entity aliases and never reconstructs them or compares revision values across viewers. `ProjectionRevision` changes only after a validated projection; `ProjectionVersion` is a local delivery counter, including a same-revision refresh. The scene uses that delivery counter; a receipt alone never pretends new geometry arrived. Player `last_activity_at` is null. HTTP cursors remain opaque viewer-bound tokens.
 
-`ELiveCoreDecisionPresentation` separates unavailable data, no pending decision, a hidden placeholder, an unsupported parameterized editor, another actor, an unsupported actor, own finite options and a supported deployment, redeployment or Scout offer. Empty finite inventories stay distinct from no pending decision. Only the current authenticated player receives submission controls for their supported requests. Hidden placeholders yield no actor, request identity or options for display. `InvalidateDecisionPresentation` clears the deployment offer, local options, request identity and type together before refresh, on dispatch and on unknown completion or projection-parse failure; it preserves the separately retained command and authoritative revision. A valid atomic snapshot restores the current presentation. These are UI states, not inferred legality or permission to fetch another viewer's data.
+`ELiveCoreDecisionPresentation` separates unavailable data, no pending decision, a hidden placeholder, an unsupported parameterized editor, another actor, an unsupported actor, own finite options and a supported deployment, redeployment, Scout or Normal Move offer. Empty finite inventories stay distinct from no pending decision. Only the current authenticated player receives submission controls for their supported requests. Hidden placeholders yield no actor, request identity or options for display. `InvalidateDecisionPresentation` clears the deployment offer, local options, request identity and type together before refresh, on dispatch and on unknown completion or projection-parse failure; it preserves the separately retained command and authoritative revision. A valid atomic snapshot restores the current presentation. These are UI states, not inferred legality or permission to fetch another viewer's data.
 
 ### Public army roster seam
 
@@ -214,11 +214,19 @@ The board retains its authoritative tokens for inspection during review. Pink re
 
 ### Standard Scout move
 
-After a finite Scout selection, the [session reader](Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp) accepts only a standard `submit_scout_move` with `core_rules:scouts`, null placement kind, positive issued distance and exact prebattle context. The shared ground editor distinguishes its three actions with `ELiveCoreGroundAction`. Each ordered Scout member carries the projected ground coordinates and facing at double precision alongside the pose digest. The offer, starts and distance participate in matching for picks, confirmation and recovery.
+After a finite Scout selection, the [session reader](Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp) accepts only a standard `submit_scout_move` with `core_rules:scouts`, null placement kind, positive issued distance and exact prebattle context. The shared ground editor distinguishes its actions with `ELiveCoreGroundAction`. Each ordered Scout member carries the projected ground coordinates and facing at double precision alongside the pose digest. The offer, starts and distance participate in matching for picks, confirmation and recovery.
 
 Slate shows the starts, issued distance, editable destinations and up to eight intermediate ground poses per model. Each waypoint has independent X, Y and facing fields. Rebuilding the editor invalidates pending picks. Review draws amber segments and waypoint discs as well as the pink endpoints. All these advisory meshes share the same cleanup and stay outside inspection and camera bounds. The five-model limit, ground picks, inspectable originals, endpoint markers and handoff cleanup follow the existing editor. The player reviews each straight segment. Confirmation builds a [ScoutMoveProposal](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/prebattle.py#L698-L814) with one ordered `witness.model_paths` entry per member. Every path uses the original start, ordered player-entered waypoints and the reviewed end, even for zero displacement. The encoder omits placement fields and preserves the issued distance. Core validates and samples paths. The same retained-command recovery applies to a rejected Scout move.
 
 The [live test](Source/WarhammerClient/Private/LiveCore/LiveCoreScoutIntegrationTests.cpp) uses a [disposable public game](tests/migration/prepare_p4_scout.py) to exercise rejection and confirmation through both views. [Verification steps](docs/development/p4-scout-testing.md) stop at B’s choices. The [waypoint flow](docs/development/p4-scout-waypoints.md) exercises a detour and recovery with identical endpoints. Transports and other movement editors remain open.
+
+### Ordinary Normal Move
+
+A finite unit selection followed by the offered Normal Move opens a [battle movement request](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L4648-L4695). Require the active viewer, Movement phase, matching positive battle round, issued Normal Move path editor and ordinary context. The offer digest binds the full proposal including source request, source result and opaque spatial hash. A changed proposal or changed starts invalidates existing inputs. This action carries no Scout distance or setup envelope.
+
+Use the projection’s current placed model rows in map traversal order, matching the selected rules and physical unit IDs. Omit destroyed or removed members. Reject ambiguous membership, other unplaced members in the unit, attachments, splits, grants, unsupported bases and heights. The editor and pick checks use the same model sequence. Confirm sends proposal request, kind, unit, action, movement mode and the reviewed paths. Core computes distance and resolves the move.
+
+A recorded invalid move can advance the session revision without moving the unit. The existing receipt handler displays the HTTP error, fetches the new proposal and discards stale edits. A [live test](Source/WarhammerClient/Private/LiveCore/LiveCoreNormalIntegrationTests.cpp) uses [both public player views](tests/migration/prepare_p4_normal.py) and checks stale offer rejection before the correction. The [packaged walkthrough](docs/development/p4-normal-move.md) stops at the next unit choice.
 
 ### Picking one deployment position
 

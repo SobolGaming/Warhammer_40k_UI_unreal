@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 204, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 205, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -8,22 +8,36 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-MV1 — One ordinary Normal Move
 
-[PR #18](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/18) merged at 2026-12-18 14:59:08 UTC as `2f05cf4cd9e7d25e49e6702040a4d732c8fa3ae0`. Branch `codex/p4-normal-move` starts there. Use [Core 49.3.0 movement proposals](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L4648-L4695). This increment runs from A’s first Movement phase unit choice through the next unit choice. Advance, Fall Back, reinforcements, grants, attachments, split units and other movement variants remain separate.
+[PR #18](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/18) merged at 2026-12-18 14:59:08 UTC as `2f05cf4cd9e7d25e49e6702040a4d732c8fa3ae0`. Branch `codex/p4-normal-move` starts there for [PR #19](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/19). Use [Core 49.3.0 movement proposals](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L4648-L4695). This increment runs from A’s first Movement phase unit choice through the next unit choice. Advance, Fall Back, reinforcements, grants, attachments, split units and other movement variants remain separate.
 
 ### Implementation
 
-- [ ] Accept only a current ordinary Normal Move for the active viewer. Bind the issued proposal, round, source choice and spatial context. Use the projection’s placed physical members for one standard unit with one to five circular ground models.
-- [ ] Reuse typed and board-picked destinations and up to eight intermediate poses per model. Show starts, ordered paths and facings. Keep review, edit, cancellation and explicit confirmation. Preserve all placement and Scout flows.
-- [ ] Submit the ordered witness with the issued movement identity. Core owns legality and any committed rejection. Discard drafts for replaced requests and retain edits only on a verified identical offer.
+- [x] Accept only a current ordinary Normal Move for the active viewer. Bind the issued proposal, round, source choice and spatial context. Use the projection’s placed physical members for one standard unit with one to five circular ground models.
+- [x] Reuse typed and board-picked destinations and up to eight intermediate poses per model. Show starts, ordered paths and facings. Keep review, edit, cancellation and explicit confirmation. Preserve all placement and Scout flows.
+- [x] Submit the ordered witness with the issued movement identity. Core owns legality and any committed rejection. Discard drafts for replaced requests and retain edits only on a verified identical offer.
 
 ### Verification
 
-- [ ] Obtain independent code and requirements reviews. Build Windows Editor and Game, cook, verify the whole copy and run automated regressions. Include offer and payload guards, full recovered waypoint comparisons and the placement rejection test carried from PR #18.
-- [ ] In a disposable game choose A’s placed unit then Normal Move. Test an illegal detour, committed HTTP 422 and fresh request. Submit a corrected path and verify both views, opponent and reserves.
+- [x] Obtain independent code and requirements reviews. Build Windows Editor and Game, cook, verify the whole copy and run automated regressions. Include offer and payload guards, full recovered waypoint comparisons and the placement rejection test carried from PR #18.
+- [x] In a disposable game choose A’s placed unit then Normal Move. Test an illegal detour, committed HTTP 422 and fresh request. Submit a corrected path and verify both views, opponent and reserves.
 - [ ] **P4M-V1 — Select and edit.** Start the packaged game and open the prepared session. Choose A’s placed Scout unit, then Normal Move. Check the five starts and ground editor, pick a waypoint and cancel. Verify no move and a clean editor on return.
 - [ ] **P4M-V2 — Review and move.** Enter one waypoint, pick or type all five destinations and review the paths. Edit, check retained values and cleared markers, review and confirm once. Inspect the moved unit and empty start, refresh and hand off. Verify B sees the same result without A’s controls. Check both projections and host cleanup.
 
 Both graphical checks block this PR. Codex uses Computer Use, one Windows x64 Development Game window for up to ten minutes. No visual design decision is required. See [build, launch and expected observations](../development/p4-normal-move.md). Keep sessions and screenshots private. Record UTC, tester, source and package identity, Core, results, private evidence paths and cleanup. Linux remains deferred.
+
+### Windows automation
+
+[Independent reviews and 214 checks](evidence/2026-12-18-p4normal-native.json) passed for `6b94b599ac97c5c90549a7ea8980c92a0f4a5967`. Coverage includes 139 offline checks, 60 Unit and Camera tests, four packaged resources, three Managed and three Attach workflows and five live games. Windows Editor and Game built and all 50 copied files matched. The first build at `d3b466c` failed on an implicit UE JSON key conversion. Copying the key by length and pointer resolved it. The first live host failed at process identity lookup before any session began. The startup wrapper requested shutdown. A new server passed a fresh port check and hosted the five live tests. The [architecture](../../architecture.md#ordinary-normal-move) now describes the battle path.
+
+Core recorded HTTP 422 for a detour via (12,50), kept all starts, and issued a fresh request. The client blocked the stale offer. The same five endpoints with the first path via (3,50.1) and (5,50.1) succeeded. Both views matched. A retained only the two reserve choices. B could inspect the board without submitting A’s choices.
+
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `6b94b59` has 50 files (978,067,633 bytes). The nested executable SHA-256 is `3fd4d024247ec99d7fcfdacddf9c574af580febf401f875fd2f487541863bb0a`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-normal-move.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4normal\6b94b59\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-SC2 — Scout waypoints
 
