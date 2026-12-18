@@ -4,6 +4,28 @@
 
 namespace Warhammer::LiveCore
 {
+inline constexpr double HudHeaderHeight = 68;
+inline constexpr double HudDividerHeight = 2;
+inline constexpr double HudFooterHeight = 40;
+inline constexpr double HudInspectorHeight = 122;
+inline constexpr double HudHelpHeight = 32;
+
+// The curtain must not echo a response body or any data from the previous viewer.
+inline FString HandoffNotice(bool bBusy, bool bFailed, int32 HttpStatus)
+{
+    if (bBusy) { return TEXT("Opening the next player’s view…"); }
+    if (!bFailed) { return TEXT("Pass control to the next player."); }
+    if (HttpStatus == 401 || HttpStatus == 403)
+    {
+        return FString::Printf(TEXT("HTTP %d   /   Access denied. Check the next player’s credentials before retrying."), HttpStatus);
+    }
+    if (HttpStatus > 0)
+    {
+        return FString::Printf(TEXT("HTTP %d   /   Could not verify the next player’s view. Check the server and retry."), HttpStatus);
+    }
+    return TEXT("Unable to open the next player’s view. Check the connection and credentials, then retry.");
+}
+
 struct FLiveHudLayout
 {
     float Scale = 1.f;

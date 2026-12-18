@@ -21,7 +21,12 @@ bool FLiveCoreHudLayoutTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("Separate intel panel"), Layout.bWide, bWide);
         TestEqual(TEXT("Action panel width"), Layout.ActionWidth, bWide ? 365.f : 340.f);
         TestEqual(TEXT("Intel panel width"), Layout.IntelWidth, 270.f);
-        TestTrue(TEXT("Room for board between panels and bars"), BoardWidth >= 660.0 && Canvas.Y - 68 - 42 >= 500.0);
+        const double BoardHeight = Canvas.Y - HudHeaderHeight - HudDividerHeight - HudFooterHeight -
+            HudHelpHeight - (Layout.bWide ? 0 : HudInspectorHeight);
+        TestTrue(TEXT("Usable camera surface includes neither help nor inspector"),
+            BoardWidth >= 660.0 && BoardHeight >= (bWide ? 477.9 : 355.9));
+        if (Pixels == FVector2D(1200, 674))
+        { TestTrue(TEXT("Compact play leaves 410 units"), FMath::IsNearlyEqual(BoardHeight, 410.0, 0.01)); }
     };
 
     CheckLayout({1200, 674}, 1.f, 1.f, false);
@@ -41,6 +46,16 @@ bool FLiveCoreHudLayoutTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Zero parent scale"), ComputeLiveHudLayout({1600, 854}, 0.f).Scale, 1.f);
     TestEqual(TEXT("Invalid parent scale"),
         ComputeLiveHudLayout({1600, 854}, std::numeric_limits<float>::quiet_NaN()).Scale, 1.f);
+    TestTrue(TEXT("A denied handoff leaves a safe explanation"),
+        HandoffNotice(false, true, 401).Contains(TEXT("HTTP 401")) &&
+        HandoffNotice(false, true, 401).Contains(TEXT("credentials")));
+    TestTrue(TEXT("A retry does not display the previous failure"),
+        HandoffNotice(true, true, 401) == HandoffNotice(true, false, 0));
+    TestTrue(TEXT("Idle handoff ignores previous HTTP status"),
+        HandoffNotice(false, false, 401) == HandoffNotice(false, false, 0));
+    TestTrue(TEXT("Connection and invalid projection have feedback"),
+        HandoffNotice(false, true, 0).Contains(TEXT("connection")) &&
+        HandoffNotice(false, true, 200).Contains(TEXT("verify")));
     return true;
 }
 #endif

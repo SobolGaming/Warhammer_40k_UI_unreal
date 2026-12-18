@@ -50,7 +50,7 @@ namespace
 {
 using Warhammer::LiveCore::CmPerInch;
 using Warhammer::LiveCore::DisplayPoint;
-constexpr double CameraHelpHeight = 32.0;
+constexpr double CameraHelpHeight = Warhammer::LiveCore::HudHelpHeight;
 const FLinearColor ModelBlue(0.20f, 0.65f, 0.90f);
 const FLinearColor SelectedModelGreen(0.16f, 1.0f, 0.28f);
 }
@@ -687,8 +687,8 @@ public:
         [SNew(SOverlay)
             + SOverlay::Slot()
             [SNew(SVerticalBox).Visibility_Lambda([this]() { return Visible(!State().bHandoffPending); })
-                + SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(68)[Header()]]
-                + SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(2)[SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Brass)]]
+                + SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(HudHeaderHeight)[Header()]]
+                + SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(HudDividerHeight)[SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Brass)]]
                 + SVerticalBox::Slot().FillHeight(1)
                 [SNew(SHorizontalBox)
                     + SHorizontalBox::Slot().AutoWidth()[Side()]
@@ -696,10 +696,10 @@ public:
                     [SNew(SVerticalBox)
                         + SVerticalBox::Slot().FillHeight(1)[Board]
                         + SVerticalBox::Slot().AutoHeight()
-                        [SNew(SBox).HeightOverride(122)
+                        [SNew(SBox).HeightOverride(HudInspectorHeight)
                             .Visibility_Lambda([this]() { return Visible(!HudSize.bWide && State().bHasSession); })[Inspector()]]]
                     + SHorizontalBox::Slot().AutoWidth()[Intel()]]
-                + SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(40)[Footer()]]]
+                + SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(HudFooterHeight)[Footer()]]]
             + SOverlay::Slot()
             [SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Ink).HAlign(HAlign_Center).VAlign(VAlign_Center)
                 .Visibility_Lambda([this]() { return Visible(State().bHandoffPending); })
@@ -708,7 +708,11 @@ public:
                     + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 20)
                     [Label(TEXT("Private view hidden"), 22, Ice, true)]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 20)
-                    [Label(TEXT("Pass control to the next player."), 13, Muted)]
+                    [SNew(STextBlock).WrapTextAt(460).Justification(ETextJustify::Center).Font(Font(13))
+                        .ColorAndOpacity_Lambda([this]() { return FSlateColor(State().Error.IsEmpty() || State().bBusy
+                            ? LiveHud::Muted : LiveHud::Warning); })
+                        .Text_Lambda([this]() { return FText::FromString(Warhammer::LiveCore::HandoffNotice(
+                            State().bBusy, !State().Error.IsEmpty(), State().LastHttpStatus)); })]
                     + SVerticalBox::Slot().AutoHeight()
                     [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(16, 12)).HAlign(HAlign_Center)
                         .IsEnabled_Lambda([this]() { return State().bHandoffPending && !State().bBusy && !State().bUnknown; })
@@ -718,7 +722,11 @@ public:
                             return FReply::Handled();
                         })
                         [SNew(STextBlock).ColorAndOpacity(Ink).Font(Font(12, true))
-                            .Text_Lambda([this]() { return FText::FromString(TEXT("Ready   /   ") + LiveHud::Player(State().HandoffTargetPlayerId)); })]]]]]];
+                            .Text_Lambda([this]()
+                            {
+                                const FString Verb = State().Error.IsEmpty() || State().bBusy ? TEXT("Ready") : TEXT("Retry");
+                                return FText::FromString(Verb + TEXT("   /   ") + LiveHud::Player(State().HandoffTargetPlayerId));
+                            })]]]]]];
         RefreshOptions();
     }
 

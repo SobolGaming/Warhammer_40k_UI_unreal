@@ -78,17 +78,32 @@ $taskExe = (Get-Content -LiteralPath './.local/p6hud-client-executable.txt' -Raw
 
 1. Hand off, confirm the board and private controls disappear and select Ready as B. Verify B cannot use A’s unit controls. Return to A through the curtain. Verify the old highlight is gone.
 2. Submit only the placed infantry once. Confirm HTTP 200, one accepted action and the next three choices. Stop before another command. Preserve unresolved commands without retry.
-3. Close with Alt+F4. Verify both players’ views in terminal 2, then stop terminal 1 with Ctrl+C. Retain captures locally.
-
-## P6HUD-H1 — Visual direction
-
-The coordinator supplies compact and large captures of this build. Inspect both at native size. Check whether the text and contrast are comfortable, the panels leave enough board space, and the selected unit and command buttons are easy to identify. Reply with approval or specific changes. This owner decision blocks merge. Running the game again is optional.
+3. Close with Alt+F4. Verify both players’ views in terminal 2 with the following commands. Leave terminal 1 running through V3. Retain captures locally.
 
 ```powershell
 & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
 & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p3_focus.py --verify $receiptPath
 if ($LASTEXITCODE -ne 0) { throw 'Movement focus verification failed.' }
 ```
+
+## P6HUD-V3 — Failed handoff
+
+Use the same prepared session with a child-only invalid test credential for B. The launcher inherits the change only in this block. Restore the environment even if the game fails.
+
+```powershell
+$previousB = $env:WH_CORE_PLAYER_B_TOKEN
+try {
+    $env:WH_CORE_PLAYER_B_TOKEN = 'hud-invalid-' + [guid]::NewGuid().ToString('N')
+    $taskExe = (Get-Content -LiteralPath './.local/p6hud-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+    & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
+} finally { $env:WH_CORE_PLAYER_B_TOKEN = $previousB }
+```
+
+Open the same ID as A. Hand off and select Ready. Check HTTP 401 and the retry button on an opaque screen without the previous player’s session, roster, choices or board. Retry the read once, verify the same protection and close normally. Repeat the V2 verification block with the restored credentials. Stop terminal 1 with Ctrl+C.
+
+## P6HUD-H1 — Visual direction
+
+The coordinator supplies compact and large captures of this build. Inspect both at native size. Check whether the text and contrast are comfortable, the panels leave enough board space, and the selected unit and command buttons are easy to identify. Reply with approval or specific changes. This owner decision blocks merge. Running the game again is optional.
 
 ## Automated live checks
 
