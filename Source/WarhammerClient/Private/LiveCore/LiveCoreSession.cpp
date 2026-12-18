@@ -495,7 +495,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             // The common checks below require both IDs, rejecting attached,
             // ambiguous or partly unplaced inventories instead of guessing.
             if (ModelIds.Num() == FLiveCoreDeploymentRequest::MaxMembers) { return {}; }
-            ModelIds.Add(Pair.Key);
+            ModelIds.Emplace(Pair.Key.Len(), *Pair.Key);
             continue;
         }
         if (!IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) &&
