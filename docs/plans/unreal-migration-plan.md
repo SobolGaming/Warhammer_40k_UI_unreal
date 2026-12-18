@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 213, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 214, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -8,21 +8,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-RX1 — Optional Fire Overwatch at the end of Movement
 
-[PR #21](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/21) merged at 2026-12-18 15:47:36 UTC as `cacd87b23c237e7aabbd7186fb648ea927e9c96f`. Branch `codex/p4-overwatch-decline` starts there. This increment exposes the first optional reaction and the [Core 49.3.0 HTTP limitation](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2222) in disposable development games. Target selection, successful decline and resuming the parent phase are separate work. The pinned server rejects the documented decline before recording an outcome.
+[PR #21](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/21) merged at 2026-12-18 15:47:36 UTC as `cacd87b23c237e7aabbd7186fb648ea927e9c96f`. [PR #22](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/22) starts there on `codex/p4-overwatch-decline`. This increment exposes the first optional reaction and the [Core 49.3.0 HTTP limitation](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2222) in disposable development games. Target selection, successful decline and resuming the parent phase are separate work. The pinned server rejects the documented decline before recording an outcome.
 
 ### Implementation
 
-- [ ] Recognize an explicitly declinable, parameterized Fire Overwatch at the end of Movement for the authenticated responding player. Match both proposal copies, actor, request, game, round, phase, timing, active player and option. Reject unsupported, ambiguous, stale or malformed offers. Keep hidden and other-player decisions non-actionable.
-- [ ] Explain the known limitation before submission. Provide an explicit diagnostic decline only for the responder. Use the documented payload and current viewer revision. Preserve the exact original command on an unbound error. Disable reconciliation for the known decline schema error. Never submit automatically or advance the board locally.
-- [ ] Prepare a disposable canonical game using public commands only. Check both views independently after the diagnostic, including revisions, hashes, board and still-pending reaction. Keep private evidence out of Git.
+- [x] Recognize an explicitly declinable, parameterized Fire Overwatch at the end of Movement for the authenticated responding player. Match both proposal copies, actor, request, game, round, phase, timing, active player and option. Reject unsupported, ambiguous, stale or malformed offers. Keep hidden and other-player decisions non-actionable.
+- [x] Explain the known limitation before submission. Provide an explicit diagnostic decline only for the responder. Use the documented payload and current viewer revision. Preserve the exact original command on an unbound error. Disable reconciliation for the known decline schema error. Never submit automatically or advance the board locally.
+- [x] Prepare a disposable canonical game using public commands only. Check both views independently after the diagnostic, including revisions, hashes, board and still-pending reaction. Keep private evidence out of Git.
 
 ### Verification
 
-- [ ] Obtain separate source and requirements reviews. Run positive and negative parser and command controls, Windows Editor and packaged Game builds, launcher, Unit, Camera, resource, Managed and Attach checks.
+- [x] Obtain separate source and requirements reviews. Run positive and negative parser and command controls, Windows Editor and packaged Game builds, launcher, Unit, Camera, resource, Managed and Attach checks.
 - [ ] **P4RX-V1 — Response ownership.** Open the prepared game as A. Check the ten models and four reserves with no response action. Hand off through the privacy curtain. As B check the named reaction, explicit limitation and diagnostic action. Refresh and check the same offer.
 - [ ] **P4RX-V2 — Rejected decline.** Submit the diagnostic decline once. Expect HTTP 400 `canonical_schema_invalid`, no accepted action, no further submission, the same ten visible tokens with inspection paused and a retained unresolved command. Do not replay the request. Close normally, verify both player views and stop the separate host.
 
 Both graphical criteria block this PR. Codex uses Computer Use on Windows x64 with one standalone Development Game window for at most ten minutes. Follow the [two-terminal setup and test steps](../development/p4-overwatch-decline.md) on this candidate with Core 49.3.0. Record tester, UTC, exact revisions, observations, private evidence and cleanup. No owner style choice. Linux is untested.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `99956a53837f068eeaf696e56313a5e66573301e` on Windows x64 with Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [227 checks and both source reviews](evidence/2026-12-18-p4rx-native.json) passed. The live test inspected both players after one HTTP 400 `canonical_schema_invalid` at `$.submission`. The command stayed unresolved, replay stayed disabled and both projections were unchanged. The automated test expects the failure. P4-RX2 remains open.
+
+The first Editor build failed on a duplicate test constant in a shared compilation unit. After that fix both independent reviewers requested changes. The final parser checks the catalog timing and exact two-field trigger. The client also distinguishes the known schema failure from a lost reply. A second review required matching the game to authenticated metadata and checking the complete option and target type. A third review found that disabling inspection also hid the model tokens. The tested revision separates those decisions and checks the rendered session, viewer and projection version before retaining the tokens. The evidence preserves all four earlier results.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `99956a5` has 50 files (978,559,153 bytes). The nested executable SHA-256 is `5e6406868ea1046b33aa4c41fa88d3b2bffe0445c5e62c45adf5bf8af9764c96`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-overwatch-decline.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4rx\99956a5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ### Separate follow-up
 

@@ -2,6 +2,14 @@
 
 Use the head of `codex/p4-overwatch-decline` with the exact Core 49.3.0 development server. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. This is a diagnostic for a known HTTP failure. Use a new disposable game only. The test cannot prove progression past the reaction.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `99956a5` has 50 files (978,559,153 bytes). The nested executable SHA-256 is `5e6406868ea1046b33aa4c41fa88d3b2bffe0445c5e62c45adf5bf8af9764c96`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4rx\99956a5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
