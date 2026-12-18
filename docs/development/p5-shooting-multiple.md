@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5multi-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p5multi-native.json) and [P5MULTI-V1 and V2](../plans/evidence/2026-12-18-p5multi-visible.json) passed. Reproduction is optional.
+
 ## P5MULTI-V1 — Review individual weapons
 
 1. Open the prepared session as A. Check the shooter and one enemy target, two available weapons, zero selections and disabled review. Select only the first, review one Normal shot and cancel. Deselect it, select only the second, review just that shot and cancel.

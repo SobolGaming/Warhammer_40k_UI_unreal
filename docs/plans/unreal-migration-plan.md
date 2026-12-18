@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 260, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 261, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live two-weapon declaration. Verify both viewer histories and host cleanup.
-- [ ] **P5MULTI-V1 — Review individual weapons.** Open the prepared game as A. Check disabled empty review. Review just the first, cancel, then just the second and cancel. Select both, review and refresh to clear. Select one, hand off to B and back. Check B has no controls and A has an empty draft and zero accepted commands.
-- [ ] **P5MULTI-V2 — Confirm both weapons.** Select both in reverse order. Review the ordered pair once each with shooter and target. Confirm once. Expect HTTP 200, one acceptance and the pending weapon group choice. Select neither. Close and verify both players, the two pools and groups, no early attack-count roll and host cleanup.
+- [x] **P5MULTI-V1 — Review individual weapons.** Open the prepared game as A. Check disabled empty review. Review just the first, cancel, then just the second and cancel. Select both, review and refresh to clear. Select one, hand off to B and back. Check B has no controls and A has an empty draft and zero accepted commands.
+- [x] **P5MULTI-V2 — Confirm both weapons.** Select both in reverse order. Review the ordered pair once each with shooter and target. Confirm once. Expect HTTP 200, one acceptance and the pending weapon group choice. Select neither. Close and verify both players, the two pools and groups, no early attack-count roll and host cleanup.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-shooting-multiple.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-shooting-multiple.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
 
 ### Windows checks on 2026-12-18
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `44c1e01` has 50 files (981,600,945 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5multi\44c1e01\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5MULTI-V1 and P5MULTI-V2 passed](evidence/2026-12-18-p5multi-visible.json) using Computer Use from 22:33:40 to 22:35:06 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `44c1e01` at checkpoint `66ae399` with a separate Core 49.3.0 host. The empty review was disabled. A reviewed Ichor cannon alone, cancelled, then reviewed Skullhurler alone and cancelled. Refresh cleared the combined review. B saw only a waiting message behind the handoff. A returned to zero choices and zero acceptances. A clicked Skullhurler then Ichor cannon. Review listed Ichor cannon then Skullhurler once each, with shooter and target. One confirmation advanced revision 99 to 105, HTTP 200, accepted 1. The two group buttons remained untouched. Both players’ histories verified one declaration, two matching pools and two pending groups before any attack-count roll. The game and launcher exited normally. The verifier checked both histories, pools and the pending two-group decision. The host survived the client and stopped normally. The linked evidence indexes the private reports and 24 screenshots. No owner retest is required.
 
 ## P5-SH4 — Choose one attack die
 

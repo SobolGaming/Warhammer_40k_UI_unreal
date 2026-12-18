@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "568813013b4b12bee89e59e1c32a8793dd88b303",
+  "criteria": "15123561cf2e6d4034ad1d137ed7e93d878c1093",
+  "runtimeSource": "44c1e01a45c9ecc311613d85238bee45aa20cdca",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 981600945,
+    "executableSha256": "d27ce8d331381a343756bfe6cfa439e780e8a813c6397cc81c9ecdde6817d9c8",
+    "inventory": {
+      "privatePath": ".local/development/p5multi-outside-copy.json",
+      "sha256": "cc654f562d51b873b41de772e5e0be1f1768053d6dae921ec6c79b6e2d3db7fb"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5multi-package-result.json",
+      "sha256": "af63d09669acbb44ab963afbee08ad4911d12fecadd2df568de3a7f011028160"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "66ae39984d11e0d33312aba21686bff371f6a780",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5multi-visible-20261218T223340Z-22a754f44914414f9c8c2dffb2f97c05/result.json",
+    "sha256": "913d1bea282dce71c64f5baaba1d1ddc8bceabda7ff2a9f59360472a3f54be7d"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T22:33:40.9015818Z",
+    "finishedUtc": "2026-12-18T22:35:06.8456629Z",
+    "gameLifetimeSeconds": 83.3038466,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 24,
+    "index": {
+      "privatePath": ".local/development/p5multi-visible-captures/index.json",
+      "sha256": "4acc7a2ffdc231da6da0ff87faf482a95021ea66cd8ac33e258e4df4ac913cc3"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5multi-screen-verify.json",
+    "sha256": "13fd97fbc90fca4a644dd14f942de173bb4978d5d67b27f7b97eca0b4929722c"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5multi-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T22:35:08.5740808Z"
+  },
+  "P5MULTI-V1": "The empty review was disabled. A reviewed Ichor cannon alone, cancelled, then reviewed Skullhurler alone and cancelled. Refresh cleared the combined review. B saw only a waiting message behind the handoff. A returned to zero choices and zero acceptances.",
+  "P5MULTI-V2": "A clicked Skullhurler then Ichor cannon. Review listed Ichor cannon then Skullhurler once each, with shooter and target. One confirmation advanced revision 99 to 105, HTTP 200, accepted 1. The two group buttons remained untouched. Both players’ histories verified one declaration, two matching pools and two pending groups before any attack-count roll.",
+  "limits": "Windows x64, two fixed profiles against one enemy. The next group buttons still show opaque IDs. Split targets, additional profiles and Linux remain unverified.",
+  "log": {
+    "privatePath": ".local/development/p5multi-visible-20261218T223340Z-22a754f44914414f9c8c2dffb2f97c05/native.log",
+    "sha256": "b3700f995127c14dfc305987d4a38890bed4b7b1be774c1a3ac9029cc053df50"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "44c1e01a45c9ecc311613d85238bee45aa20cdca"
+}
