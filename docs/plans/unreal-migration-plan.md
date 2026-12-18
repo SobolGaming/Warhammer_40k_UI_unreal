@@ -1,10 +1,28 @@
 # Unreal client migration and development plan
 
-**Revision 224, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 225, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-DS2 — Rapid Disembark after a Normal Move
+
+[PR #25](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/25) merged at 2026-12-18 17:57:42 UTC as `c7c3daeef831592c82b480951f5c39b627bad05c`. Branch `codex/p4-rapid-disembark` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [public contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L1199-L1213) closes this activation on a successful Rapid Disembark.
+
+### Implementation
+
+- [ ] Open one ordinary first-round Rapid Disembark for one embarked circular model after its single-model carrier completes a Normal Move. Accept only the issued rapid mode, singleton mode list, matching movement status and empty overrides. Keep Tactical separate. Retain the existing authenticated scope, matching proposal, interaction, passenger, carrier and freshness checks.
+- [ ] Display the exact mode and carrier. Review and confirm only the passenger pose through the existing advisory editor. Send the nine-field placement with the current mode and transport status. Surface the recorded rejection reason, block stale controls and require explicit fresh selections. Never infer a follow-up action.
+- [ ] Exercise a separate disposable game with a transport moving from (7,57) to (5,57), its passenger, a Deep Strike unit in reserve and B’s five infantry. Keep the shipped creation fixture unchanged. Verify the passenger, nine other unchanged rows and the next unit selection for both players. Keep the Tactical route reproducible.
+
+### Verification
+
+- [ ] Obtain separate code and requirements source reviews. Run launch checks, Editor and Game builds, Unit and Camera suites, copied Resources and Managed and Attach workflows. Exercise a real recorded rejection at (15,57), reselect passenger and action, complete a fresh Rapid Disembark at (8.5,57) and verify both player snapshots. Cover wrong modes, stale offers and Tactical regression.
+- [ ] **P4RP-V1 — Review a passenger draft.** Open the prepared session as A. Check six placed, four unplaced, a single blank Rapid Disembark row and no path controls. Inspect the transport at (5,57). Pick a point and cancel. Verify clear fields and an unchanged board.
+- [ ] **P4RP-V2 — Complete the activation.** Enter X 8.5, Y 57, facing 0. Review a pink marker, edit, check the retained values and review again. Confirm once. Verify HTTP 200, seven placed and three unplaced, with only the remaining Deep Strike unit offered to A. Inspect the passenger on both sides of the privacy curtain. Verify B cannot act for A. Close normally, compare both views and stop the server.
+
+Both graphical criteria block this PR. Codex follows the [complete Windows procedure](../development/p4-rapid-disembark.md) using Computer Use with one standalone Windows x64 Development Game on this candidate for at most ten minutes. Record tester, UTC time, revisions, observations, private evidence and cleanup. No owner style decision. Linux remains untested. Ingress transports, other transport actions, grants, attached units and Fire Overwatch resolution remain separate.
 
 ## P4-DS1 — Tactical Disembark from a stationary transport
 
