@@ -1,0 +1,203 @@
+#include "LiveCore/LiveCoreDeploymentAim.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Migration/CoreBoundaryEvidence.h"
+#include "Misc/AutomationTest.h"
+#include <limits>
+
+namespace
+{
+using Warhammer::LiveCore::FDeploymentRow;
+constexpr EAutomationTestFlags AimFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
+
+FLiveCoreState AimState()
+{
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = TEXT("aim-test");
+    State.ViewerPlayerId = TEXT("player-b");
+    State.SessionRevision = State.ProjectionRevision = 29;
+    State.ProjectionVersion = 6;
+    State.BoardBoundsInches = FBox2D(FVector2D(-5, -3), FVector2D(39, 57));
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::Deployment;
+    State.RequestId = TEXT("Request");
+    State.RequestType = TEXT("submit_deployment_placement");
+    FLiveCoreDeploymentRequest Offer;
+    Offer.PlayerId = State.ViewerPlayerId;
+    Offer.SessionId = State.SessionId;
+    Offer.RequestId = State.RequestId;
+    Offer.Revision = State.SessionRevision;
+    Offer.ArmyId = TEXT("Army");
+    Offer.UnitId = TEXT("Unit");
+    Offer.GameId = TEXT("Game");
+    Offer.RulesetHash = TEXT("Rules");
+    Offer.SourceRuleId = TEXT("core_rules_deploy_armies");
+    Offer.ProposalDigest = TEXT("Proposal");
+    Offer.Members = {{TEXT("Third"), 1.125}, {TEXT("First"), 0.5}, {TEXT("Second"), 1.25},
+        {TEXT("Fifth"), 0.75}, {TEXT("Fourth"), 0.625}};
+    State.Deployment = Offer;
+    return State;
+}
+
+TArray<FDeploymentRow> AimRows()
+{
+    return {
+        {TEXT("Third"), TEXT(" .25 "), TEXT("9.999999"), TEXT(" 7 ")},
+        {TEXT("First"), TEXT(""), TEXT("3"), TEXT("180")},
+        {TEXT("Second"), TEXT("1."), TEXT("2"), TEXT("123.456789")},
+        {TEXT("Fifth"), TEXT("4"), TEXT("5"), TEXT("0")},
+        {TEXT("Fourth"), TEXT("6"), TEXT("7"), TEXT("90")}
+    };
+}
+
+bool SameInputs(const TArray<FDeploymentRow>& A, const TArray<FDeploymentRow>& B)
+{
+    if (A.Num() != B.Num()) { return false; }
+    for (int32 Index = 0; Index < A.Num(); ++Index)
+    {
+        const auto& L = A[Index];
+        const auto& R = B[Index];
+        if (!L.ModelId.Equals(R.ModelId, ESearchCase::CaseSensitive) || !L.X.Equals(R.X, ESearchCase::CaseSensitive) ||
+            !L.Y.Equals(R.Y, ESearchCase::CaseSensitive) || !L.Facing.Equals(R.Facing, ESearchCase::CaseSensitive)) { return false; }
+    }
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentAimTest,
+    "Warhammer.LiveCore.Unit.Deployment.OneShotPick", AimFlags)
+bool FLiveCoreDeploymentAimTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FDeploymentAim Aim;
+    auto State = AimState();
+    auto Rows = AimRows();
+    const FVector2D Point(7.12385, 3.0001);
+    TestEqual(TEXT("Initially unarmed"), Aim.ActiveRow(State), INDEX_NONE);
+    TestFalse(TEXT("No implicit first row"), Aim.Apply(State, Point, Rows));
+    TestTrue(TEXT("Select then cancel"), Aim.Arm(State, 0));
+    Aim.Reset();
+    TestFalse(TEXT("Cancelled pick"), Aim.Apply(State, Point, Rows));
+    TestTrue(TEXT("Bad replacement disarms"), Aim.Arm(State, 4) && !Aim.Arm(State, 5) &&
+        Aim.ActiveRow(State) == INDEX_NONE && !Aim.Arm(State, INDEX_NONE));
+    TestTrue(TEXT("Retarget while editing"), Aim.Arm(State, 1) && Aim.Arm(State, 2) && Aim.ActiveRow(State) == 2);
+    TestTrue(TEXT("A pick needs no other completed fields or existing tokens"), Aim.Apply(State, Point, Rows));
+    auto Expected = AimRows();
+    Expected[2].X = TEXT("7.124");
+    Expected[2].Y = TEXT("3.000");
+    TestTrue(TEXT("Only X and Y of the selected model change"), SameInputs(Rows, Expected));
+    TestEqual(TEXT("Success disarms"), Aim.ActiveRow(State), INDEX_NONE);
+    TestFalse(TEXT("Second click ignored"), Aim.Apply(State, FVector2D::ZeroVector, Rows));
+    TestTrue(TEXT("Second click preserves all fields"), SameInputs(Rows, Expected));
+    TestTrue(TEXT("Another explicit pick"), Aim.Arm(State, 1) && Aim.Apply(State, FVector2D(-0.0004, -1.0008), Rows));
+    Expected[1].X = TEXT("0.000");
+    Expected[1].Y = TEXT("-1.001");
+    TestTrue(TEXT("Negative near zero, sign and padding"), SameInputs(Rows, Expected));
+    FDeploymentDraft Draft;
+    if (!TestTrue(TEXT("Existing review accepts the draft"), Draft.Review(*State.Deployment, Rows) && Draft.Poses.Num() == 5))
+    { return false; }
+    TestTrue(TEXT("Review uses the displayed decimals and original facing"),
+        Draft.Poses[2].PositionInches == FVector2D(7.124, 3) && Draft.Poses[2].FacingDegrees == 123.456789);
+    Draft.Edit();
+    TestTrue(TEXT("Back to editing without losing typed precision"), SameInputs(Draft.Rows, Expected));
+
+    State.Deployment->Members.SetNum(1);
+    State.ViewerPlayerId = State.Deployment->PlayerId = TEXT("player-a");
+    State.Error = TEXT("Previous rejection with a verified current offer");
+    Rows.SetNum(1);
+    TestTrue(TEXT("A single model can target a board edge after recovery"), Aim.Arm(State, 0) &&
+        Aim.Apply(State, FVector2D(-5, 57), Rows) && Rows[0].X == TEXT("-5.000") && Rows[0].Y == TEXT("57.000"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentAimRowsTest,
+    "Warhammer.LiveCore.Unit.Deployment.PickRowIntegrity", AimFlags)
+bool FLiveCoreDeploymentAimRowsTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    const auto State = AimState();
+    auto Reject = [&](const TCHAR* Label, TArray<FDeploymentRow> Rows, FVector2D Point)
+    {
+        const auto Before = Rows;
+        FDeploymentAim Aim;
+        TestTrue(Label, Aim.Arm(State, 1) && !Aim.Apply(State, Point, Rows) &&
+            SameInputs(Rows, Before) && Aim.ActiveRow(State) == INDEX_NONE);
+    };
+    auto Rows = AimRows();
+    const FVector2D Point(2, 9);
+    Rows.Pop();
+    Reject(TEXT("Omitted last member"), Rows, Point);
+    Rows = AimRows();
+    Rows.Add(FDeploymentRow{TEXT("extra"), TEXT(""), TEXT(""), TEXT("0")});
+    Reject(TEXT("Extra row"), Rows, Point);
+    Rows = AimRows();
+    Rows.Swap(0, 4);
+    Reject(TEXT("Reordered neighbours"), Rows, Point);
+    Rows = AimRows();
+    Rows[1].ModelId = TEXT("first");
+    Reject(TEXT("Case drift on target"), Rows, Point);
+    Rows = AimRows();
+    Rows.Last().ModelId = Rows[0].ModelId;
+    Reject(TEXT("Duplicate after target"), Rows, Point);
+
+    Reject(TEXT("No rounding outside the lower edge"), AimRows(), FVector2D(-5.0001, 0));
+    Reject(TEXT("No clamping beyond the upper edge"), AimRows(), FVector2D(1, 57.0001));
+    FVector2D Invalid = Point;
+    Invalid.X = std::numeric_limits<double>::quiet_NaN();
+    Reject(TEXT("Nonfinite X"), AimRows(), Invalid);
+    Invalid = Point;
+    Invalid.Y = std::numeric_limits<double>::infinity();
+    Reject(TEXT("Nonfinite Y"), AimRows(), Invalid);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentAimScopeTest,
+    "Warhammer.LiveCore.Unit.Deployment.PickCurrentOffer", AimFlags)
+bool FLiveCoreDeploymentAimScopeTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    const auto Current = AimState();
+    const auto Before = AimRows();
+    auto CheckChange = [&](const TCHAR* Label, auto Change, bool bCanStartNewPick = false)
+    {
+        auto Changed = Current;
+        Change(Changed);
+        FDeploymentAim Aim;
+        auto Rows = Before;
+        TestTrue(Label, Aim.Arm(Current, 2) && Aim.ActiveRow(Changed) == INDEX_NONE &&
+            !Aim.Apply(Changed, FVector2D(3, 4), Rows) && SameInputs(Rows, Before) &&
+            Aim.ActiveRow(Current) == INDEX_NONE && Aim.Arm(Changed, 2) == bCanStartNewPick);
+    };
+    CheckChange(TEXT("Busy"), [](auto& S) { S.bBusy = true; });
+    CheckChange(TEXT("Unknown"), [](auto& S) { S.bUnknown = true; });
+    CheckChange(TEXT("Reconciliation pending"), [](auto& S) { S.bCanReconcile = true; });
+    CheckChange(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    CheckChange(TEXT("Detached"), [](auto& S) { S.bHasSession = false; });
+    CheckChange(TEXT("Hidden"), [](auto& S) { S.DecisionPresentation = ELiveCoreDecisionPresentation::Hidden; });
+    CheckChange(TEXT("Invalidated"), [](auto& S) { LiveCoreProtocol::InvalidateDecisionPresentation(S); });
+    CheckChange(TEXT("Wrong type"), [](auto& S) { S.RequestType = TEXT("movement"); });
+    CheckChange(TEXT("Wrong viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-a"); });
+    CheckChange(TEXT("Wrong session"), [](auto& S) { S.SessionId = TEXT("AIM-test"); });
+    CheckChange(TEXT("Wrong request"), [](auto& S) { S.RequestId = TEXT("request"); });
+    CheckChange(TEXT("Receipt ahead"), [](auto& S) { ++S.SessionRevision; });
+    CheckChange(TEXT("Older offer"), [](auto& S) { --S.Deployment->Revision; });
+    CheckChange(TEXT("Revision limit"), [](auto& S)
+    { S.SessionRevision = S.ProjectionRevision = S.Deployment->Revision = Warhammer::Migration::E01::MaximumExactRevision; });
+    CheckChange(TEXT("No applied projection"), [](auto& S) { S.ProjectionVersion = 0; });
+    CheckChange(TEXT("No board"), [](auto& S) { S.BoardBoundsInches = FBox2D(ForceInit); });
+    CheckChange(TEXT("Empty board"), [](auto& S) { S.BoardBoundsInches.Min = S.BoardBoundsInches.Max; });
+    CheckChange(TEXT("No digest"), [](auto& S) { S.Deployment->ProposalDigest.Reset(); });
+    CheckChange(TEXT("Unidentified member"), [](auto& S) { S.Deployment->Members[1].ModelId.Reset(); });
+    CheckChange(TEXT("Duplicate member"), [](auto& S) { S.Deployment->Members[3] = S.Deployment->Members[4]; });
+    CheckChange(TEXT("Oversize unit"), [](auto& S) { S.Deployment->Members.Add(FLiveCoreDeploymentMember{TEXT("Extra"), 1}); });
+    CheckChange(TEXT("Invalid base"), [](auto& S) { S.Deployment->Members[4].RadiusInches = 0; });
+    CheckChange(TEXT("Same revision, new projection"), [](auto& S) { ++S.ProjectionVersion; }, true);
+    CheckChange(TEXT("Different board"), [](auto& S) { S.BoardBoundsInches.Min.X -= 1; }, true);
+    CheckChange(TEXT("Different context"), [](auto& S) { S.Deployment->ProposalDigest = TEXT("proposal"); }, true);
+    CheckChange(TEXT("Changed member order"), [](auto& S) { S.Deployment->Members.Swap(1, 4); }, true);
+    CheckChange(TEXT("Changed footprint"), [](auto& S) { S.Deployment->Members[4].RadiusInches = 2; }, true);
+    CheckChange(TEXT("New viewer"), [](auto& S) { S.ViewerPlayerId = S.Deployment->PlayerId = TEXT("player-a"); }, true);
+    CheckChange(TEXT("New session"), [](auto& S) { S.SessionId = S.Deployment->SessionId = TEXT("new"); }, true);
+    return true;
+}
+#endif
