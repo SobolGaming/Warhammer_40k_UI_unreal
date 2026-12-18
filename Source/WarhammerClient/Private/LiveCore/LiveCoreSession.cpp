@@ -832,10 +832,36 @@ bool SingleShotModel(const TSharedPtr<FJsonObject>& Models, const FString& Unit,
     return !Id.IsEmpty();
 }
 
+// Bind the public line-of-sight record to this exact one-model pair.
+// A partially visible model is still a valid target when Core offers it.
+bool MatchesShotWitness(const TSharedPtr<FJsonObject>& Candidate, const FLiveCoreShootingOffer& Offer,
+    const FString& Ruleset)
+{
+    const auto Witness = Object(Candidate, TEXT("line_of_sight_witness"));
+    const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
+    bool bVisible = false, bFull = false;
+    if (!IsString(Witness, TEXT("los_cache_key"), *Offer.VisibilityKey) ||
+        !IsString(Witness, TEXT("ruleset_descriptor_hash"), *Ruleset) ||
+        !IsString(Witness, TEXT("observer_model_id"), *Offer.AttackerModelId) ||
+        !ExactStrings(Witness, TEXT("target_model_ids"), {*Offer.TargetModelId}) ||
+        !ExactStrings(Witness, TEXT("visible_model_ids"), {*Offer.TargetModelId}) ||
+        !Boolean(Witness, TEXT("unit_visible"), bVisible) || !bVisible ||
+        !Boolean(Witness, TEXT("unit_fully_visible"), bFull) ||
+        !(bFull ? ExactStrings(Witness, TEXT("fully_visible_model_ids"), {*Offer.TargetModelId}) :
+                  ExactStrings(Witness, TEXT("fully_visible_model_ids"), {})) ||
+        !Array(Witness, TEXT("model_records"), Records) || Records->Num() != 1 ||
+        (*Records)[0]->Type != EJson::Object) { return false; }
+    const auto Record = (*Records)[0]->AsObject();
+    bool bModelVisible = false, bModelFull = false;
+    return IsString(Record, TEXT("target_model_id"), *Offer.TargetModelId) &&
+        Boolean(Record, TEXT("model_visible"), bModelVisible) && bModelVisible &&
+        Boolean(Record, TEXT("model_fully_visible"), bModelFull) && bModelFull == bFull;
+}
+
 // This first declaration surface accepts a single opponent and one legal
 // normal shot. Unsupported matrices must stay whole for a later editor.
 bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonObject>& Models,
-    FLiveCoreShootingOffer& Offer)
+    FLiveCoreShootingOffer& Offer, const FString& Ruleset)
 {
     const TArray<TSharedPtr<FJsonValue>> *Weapons = nullptr, *Candidates = nullptr;
     if (!Array(Proposal, TEXT("available_weapons"), Weapons) || Weapons->IsEmpty() || Weapons->Num() > 64 ||
@@ -863,8 +889,8 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         if (Value->Type != EJson::Object) { return false; }
         const auto Candidate = Value->AsObject();
         FString WeaponId, Target;
-        int32 Index;
-        bool bLegal;
+        int32 Index = INDEX_NONE;
+        bool bLegal = false;
         if (!String(Candidate, TEXT("weapon_instance_id"), WeaponId) ||
             !Indices.RemoveAndCopyValue(WeaponId, Index) || !Boolean(Candidate, TEXT("is_legal"), bLegal) ||
             !IsString(Candidate, TEXT("attacker_unit_instance_id"), *Offer.UnitId) ||
@@ -895,7 +921,8 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
                 Shot.UnavailableReason.TrimStartAndEnd().IsEmpty()) { return false; }
             continue;
         }
-        if (Offer.EligibleIndex != INDEX_NONE || !Null(Candidate, TEXT("violation_code")) ||
+        if (Offer.EligibleIndex != INDEX_NONE || !MatchesShotWitness(Candidate, Offer, Ruleset) ||
+            !Null(Candidate, TEXT("violation_code")) ||
             !ExactStrings(Candidate, TEXT("shooting_types"), {TEXT("normal")}) ||
             !IsString(Candidate, TEXT("observer_model_id"), *Offer.AttackerModelId) ||
             !ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {*Offer.TargetModelId}) ||
@@ -941,7 +968,7 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
         !String(Proposal, TEXT("source_decision_result_id"), Offer.SourceResultId) || Offer.SourceResultId.TrimStartAndEnd().IsEmpty() ||
         !String(Proposal, TEXT("visibility_cache_key"), Offer.VisibilityKey) || Offer.VisibilityKey.TrimStartAndEnd().IsEmpty() ||
         !String(Proposal, TEXT("ruleset_descriptor_hash"), Ruleset) || Ruleset.TrimStartAndEnd().IsEmpty() ||
-        !ShotInteraction(Pending, Offer.UnitId) || !ReadShots(Proposal, Models, Offer)) { return {}; }
+        !ShotInteraction(Pending, Offer.UnitId) || !ReadShots(Proposal, Models, Offer, Ruleset)) { return {}; }
     return MakeShared<FLiveCoreShootingOffer>(MoveTemp(Offer));
 }
 
