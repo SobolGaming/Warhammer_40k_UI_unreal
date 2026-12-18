@@ -8,7 +8,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-DEP3 — Pick deployment coordinates on the board
 
-[PR #14](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/14) merged from `42c22761bc33302293ce20ac52d2a542e43c7d6c` as `af0601a842bf37bdcef89ba6dfbdb5fd0dc57b21` at 2026-12-18 02:20:42 UTC. Branch `codex/p4-board-deployment` starts at that merge. Retain [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3269) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
+[PR #14](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/14) merged from `42c22761bc33302293ce20ac52d2a542e43c7d6c` as `af0601a842bf37bdcef89ba6dfbdb5fd0dc57b21` at 2026-12-18 02:20:42 UTC. Branch `codex/p4-board-deployment` for [PR #15](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/15) starts at that merge. Retain [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3269) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
 
 **Stop at optional board input for the existing ordinary deployment editor.** One deliberate click supplies one row’s X and Y at Z zero. Preserve numeric editing and the existing one-to-five-model limit. Defer drag placement, formation tools, automatic facing, other geometry, legality overlays, terrain height, new commands, movement and Linux acceptance.
 

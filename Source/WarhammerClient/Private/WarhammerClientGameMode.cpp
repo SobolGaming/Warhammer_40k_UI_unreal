@@ -2,7 +2,9 @@
 
 #include "LiveCore/LiveCoreSession.h"
 #include "LiveCore/LiveCoreCamera.h"
+#include "LiveCore/LiveCoreDeploymentAim.h"
 #include "LiveCore/LiveCoreDeploymentDraft.h"
+#include "LiveCore/LiveCoreDeploymentGround.h"
 #include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreRosterPresentation.h"
 #include "Migration/E02InputPolicy.h"
@@ -101,7 +103,12 @@ struct FLiveCoreScene
     void UpdateCamera();
     void FrameBoard();
 
-    void InspectAt(const FVector2D& Absolute);
+    Warhammer::LiveCore::FDeploymentAim Aim;
+    bool bMissedGround = false;
+    int32 AimingRow() const { return Aim.ActiveRow(Session->GetState()); }
+    FReply BeginAim(int32 Index);
+    void CancelAim();
+    void ClickAt(const FVector2D& Absolute, bool bAimingAtPress);
     void SetSelectedModel(int32 Index)
     {
         auto TintToken = [this](int32 TokenIndex, const FLinearColor& Colour)
@@ -380,7 +387,7 @@ public:
                         case ELiveCoreDecisionPresentation::UnsupportedActor:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
                         case ELiveCoreDecisionPresentation::Deployment:
-                            return FText::FromString(TEXT("Ground deployment (Z 0). Enter each model’s pose in Core inches and degrees. Review the full unit before confirming."));
+                            return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
                         case ELiveCoreDecisionPresentation::FiniteOptions:
                             return FText::FromString((Value.Options.IsEmpty()
                                 ? FString(TEXT("Core currently offers no finite options for this decision."))
@@ -446,6 +453,17 @@ public:
     TWeakPtr<SEditableTextBox> EndpointForInputProof() const { return EndpointBox; }
 #endif
 
+    void ApplyGroundPoint(const FVector2D& Point)
+    {
+        if (!Scene || Draft.Stage != Warhammer::LiveCore::FDeploymentDraft::EStage::Editing) { return; }
+        auto Rows = ReadRows();
+        if (!Scene->Aim.Apply(State(), Point, Rows)) { return; }
+        // Keep the other edits exactly as typed, including incomplete rows.
+        Draft.Rows = MoveTemp(Rows);
+        Draft.Error.Reset();
+        RebuildDeployment();
+    }
+
     void SessionChanged()
     {
         if (Scene) { Scene->ClearPreview(); }
@@ -475,6 +493,26 @@ private:
     };
     TArray<FRowFields> DeploymentFields;
 
+    TArray<FDeploymentRow> ReadRows() const
+    {
+        TArray<FDeploymentRow> Rows;
+        for (const auto& Fields : DeploymentFields)
+        {
+            Rows.Add(FDeploymentRow{Fields.ModelId, Fields.X->GetText().ToString(),
+                Fields.Y->GetText().ToString(), Fields.Facing->GetText().ToString()});
+        }
+        return Rows;
+    }
+
+    FReply PickCoordinates(int32 Index, FString ModelId, uint64 Version)
+    {
+        if (!Scene || Draft.Stage != FDeploymentDraft::EStage::Editing ||
+            State().ProjectionVersion != Version || !DeploymentFields.IsValidIndex(Index) ||
+            !DeploymentFields[Index].ModelId.Equals(ModelId, ESearchCase::CaseSensitive))
+        { return FReply::Handled(); }
+        return Scene->BeginAim(Index);
+    }
+
     void AddDeploymentRow(SVerticalBox& Content, const FDeploymentRow& Row, int32 Index, bool bReviewing)
     {
         TSharedPtr<SVerticalBox> Body;
@@ -485,8 +523,16 @@ private:
             .Padding(7)
             [SAssignNew(Body, SVerticalBox)
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
-                [SNew(STextBlock).AutoWrapText(true)
-                    .Text(FText::FromString(FString::Printf(TEXT("%d   %s"), Index + 1, *Row.ModelId)))]
+                [SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(0, 0, 5, 0)
+                    [SNew(STextBlock).AutoWrapText(true)
+                        .Text(FText::FromString(FString::Printf(TEXT("%d   %s"), Index + 1, *Row.ModelId)))]
+                    + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+                    [SNew(SButton).IsFocusable(false)
+                        .Visibility(bReviewing ? EVisibility::Hidden : EVisibility::Visible)
+                        .Text(FText::FromString(TEXT("Pick X/Y")))
+                        .OnClicked(this, &SLiveCorePanel::PickCoordinates, Index, Row.ModelId, State().ProjectionVersion)]
+                ]
             ]];
         if (bReviewing)
         {
@@ -518,6 +564,7 @@ private:
 
     void RebuildDeployment()
     {
+        if (Scene) { Scene->CancelAim(); }
         Options->ClearChildren();
         DeploymentFields.Reset();
         if (!Scene || !State().Deployment.IsSet() || State().bBusy || State().bUnknown ||
@@ -582,13 +629,7 @@ private:
         }
         else
         {
-            TArray<FDeploymentRow> Rows;
-            for (const auto& Fields : DeploymentFields)
-            {
-                Rows.Add(FDeploymentRow{Fields.ModelId, Fields.X->GetText().ToString(),
-                    Fields.Y->GetText().ToString(), Fields.Facing->GetText().ToString()});
-            }
-            if (Draft.Review(*State().Deployment, MoveTemp(Rows)) && !Scene->ShowPreview(Draft))
+            if (Draft.Review(*State().Deployment, ReadRows()) && !Scene->ShowPreview(Draft))
             {
                 Draft.Edit();
                 Draft.Error = TEXT("Could not display every marker. Check the board before trying again.");
@@ -657,16 +698,22 @@ public:
     virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&,
         FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
     {
-        const FString Help = HasKeyboardFocus()
+        const int32 Row = Scene ? Scene->AimingRow() : INDEX_NONE;
+        const FString Help = Row != INDEX_NONE
+            ? FString::Printf(TEXT("%sRow %d   |   Click the board for X/Y   |   Esc to cancel"),
+                Scene->bMissedGround ? TEXT("Outside the board.   ") : TEXT(""), Row + 1)
+            : HasKeyboardFocus()
             ? TEXT("Board has keyboard focus  |  RMB: orbit  MMB: pan  Wheel: zoom  F: frame")
             : TEXT("Click board for keyboard focus  |  RMB: orbit  MMB: pan  Wheel: zoom  F: frame");
         FSlateDrawElement::MakeText(Elements, Layer, G.ToPaintGeometry(FVector2D(G.GetLocalSize().X, CameraHelpHeight),
             FSlateLayoutTransform(FVector2D(8, 8))), Help,
-            FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 11), ESlateDrawEffect::None, FLinearColor::White);
+            FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 11), ESlateDrawEffect::None,
+            Row == INDEX_NONE ? FLinearColor::White : FLinearColor(1.0f, 0.65f, 0.88f));
         return Layer + 1;
     }
     void Cancel(bool bDeactivate = true)
     {
+        if (Scene) { Scene->CancelAim(); }
         if (bDeactivate) { Policy.FocusChanged(false); } else { Policy.CaptureLost(); }
         if (FSlateApplication::IsInitialized() && HasMouseCaptureByUser(CaptureUser, CapturePointer))
         {
@@ -693,13 +740,15 @@ public:
         if (!Scene->CameraNavigation.IsReady()) { return Reply; }
         const auto& State = Scene->Session->GetState();
         // Preserve focus-only primary clicks before setup and during camera proofs.
-        if (Button == EKeys::LeftMouseButton && (!Warhammer::LiveCore::CanInspect(State) || State.Models.IsEmpty()))
+        const bool bAiming = Scene->AimingRow() != INDEX_NONE;
+        if (Button == EKeys::LeftMouseButton && (!Warhammer::LiveCore::CanInspect(State) || (State.Models.IsEmpty() && !bAiming)))
         { return Reply; }
         const auto Pointer = Button == EKeys::LeftMouseButton ? EPointerButton::Primary :
             Button == EKeys::RightMouseButton ? EPointerButton::Secondary : EPointerButton::Middle;
         const auto Effect = Policy.Press(Sample(G, E), Pointer, {});
         if (Effect.bAcquireCapture)
         {
+            bAimingAtPress = bAiming;
             CaptureUser = static_cast<int32>(E.GetUserIndex());
             CapturePointer = static_cast<int32>(E.GetPointerIndex());
             Reply.CaptureMouse(SharedThis(this));
@@ -725,7 +774,7 @@ public:
             Button == EKeys::RightMouseButton ? EPointerButton::Secondary : EPointerButton::Middle;
         const auto Effect = Policy.Release(Sample(G, E), Pointer, {});
         if (Effect.bRequestWorldPick && Scene && HasMouseCaptureByUser(CaptureUser, CapturePointer))
-        { Scene->InspectAt(E.GetScreenSpacePosition()); }
+        { Scene->ClickAt(E.GetScreenSpacePosition(), bAimingAtPress); }
         FReply Reply = FReply::Handled();
         if (Effect.bReleaseCapture) { Reply.ReleaseMouseCapture(); }
         return Reply;
@@ -743,6 +792,7 @@ public:
         using namespace Warhammer::Migration::E02;
         if (E.GetKey() == EKeys::Escape)
         {
+            if (Scene) { Scene->CancelAim(); }
             const auto Effect = Policy.Escape(); FReply Reply = FReply::Handled();
             if (Effect.bReleaseCapture) { Reply.ReleaseMouseCapture(); }
             return Reply;
@@ -780,6 +830,7 @@ public:
     }
 #endif
 private:
+    bool bAimingAtPress = false;
     bool MatchesCapture(const FPointerEvent& E) const
     { return CaptureUser == static_cast<int32>(E.GetUserIndex()) && CapturePointer == static_cast<int32>(E.GetPointerIndex()); }
     Warhammer::Migration::E02::FPointerSample Sample(const FGeometry& G, const FPointerEvent& E) const
@@ -923,7 +974,23 @@ void FLiveCoreScene::Attach()
     bAttached = true;
 }
 
-void FLiveCoreScene::InspectAt(const FVector2D& Absolute)
+FReply FLiveCoreScene::BeginAim(int32 Index)
+{
+    CancelAim();
+    if (!CameraSurface.IsValid() || !CameraNavigation.IsReady() || !CameraError.IsEmpty() ||
+        !Aim.Arm(Session->GetState(), Index)) { return FReply::Handled(); }
+    // The next board click is a coordinate even when there are no placed tokens.
+    return FReply::Handled().SetUserFocus(CameraSurface.ToSharedRef(), EFocusCause::SetDirectly);
+}
+
+void FLiveCoreScene::CancelAim()
+{
+    Aim.Reset();
+    bMissedGround = false;
+    if (CameraSurface.IsValid()) { CameraSurface->Invalidate(EInvalidateWidgetReason::Paint); }
+}
+
+void FLiveCoreScene::ClickAt(const FVector2D& Absolute, bool bAimingAtPress)
 {
     const auto& State = Session->GetState();
     if (!Warhammer::LiveCore::CanInspect(State) || !CameraNavigation.IsReady() || !CameraError.IsEmpty()
@@ -939,6 +1006,21 @@ void FLiveCoreScene::InspectAt(const FVector2D& Absolute)
     const FVector2D Pixel = Root.AbsoluteToLocal(Absolute) * FVector2D(Viewport()->Viewport->GetSizeXY()) / Size;
     FVector Origin, Ray;
     if (!Controller->DeprojectScreenPositionToWorld(Pixel.X, Pixel.Y, Origin, Ray)) { return; }
+    const bool bAiming = AimingRow() != INDEX_NONE;
+    if (bAimingAtPress != bAiming) { return; }
+    if (bAiming)
+    {
+        const auto Point = Warhammer::LiveCore::DeploymentGroundInches(State.BoardBoundsInches, Origin, Ray);
+        if (!Point.IsSet())
+        {
+            bMissedGround = true;
+            CameraSurface->Invalidate(EInvalidateWidgetReason::Paint);
+            return;
+        }
+        if (Panel.IsValid()) { Panel->ApplyGroundPoint(*Point); }
+        CancelAim();
+        return;
+    }
     const int32 Hit = Warhammer::LiveCore::PickModel(State, Origin, Ray);
     SetSelectedModel(ModelTokens.IsValidIndex(Hit) && ModelTokens[Hit].IsValid() ? Hit : INDEX_NONE);
 }

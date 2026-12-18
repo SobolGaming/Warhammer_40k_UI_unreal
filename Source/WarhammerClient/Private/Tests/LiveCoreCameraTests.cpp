@@ -1,8 +1,13 @@
 #include "LiveCore/LiveCoreCamera.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Camera/CameraTypes.h"
+#include "Kismet/GameplayStatics.h"
+#include "LiveCore/LiveCoreDeploymentGround.h"
+#include "LiveCore/LiveCoreInspection.h"
 #include "Migration/E02InputPolicy.h"
 #include "Misc/AutomationTest.h"
+#include "SceneView.h"
 #include <limits>
 
 using namespace Warhammer::LiveCore;
@@ -98,6 +103,45 @@ bool FLiveCoreNavigationBoundsTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Equal logical pan is DPI independent"), DpiA.GetFocus().Equals(DpiB.GetFocus(),1.e-6));
     FTabletopCamera Bad;
     TestFalse(TEXT("Nonfinite board bounds rejected"), Bad.SetBounds(FBox(FVector(0,0,0),FVector(std::numeric_limits<double>::infinity(),1,1))));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentGroundCameraTest, "Warhammer.LiveCore.Camera.DeploymentGroundRoundTrip", CameraFlags)
+bool FLiveCoreDeploymentGroundCameraTest::RunTest(const FString& Parameters)
+{
+    const FBox2D BoundsInches(FVector2D(-7, 11), FVector2D(37, 71));
+    for (const FCameraLayout& View : {Layout(1920, 1200, 1.5), Layout(3440, 1440, 1.25)})
+    {
+        FTabletopCamera Camera;
+        if (!TestTrue(TEXT("Navigate the framed board beside the panel"),
+            Camera.SetBounds(Table) && Camera.SetLayout(View) && Camera.Orbit(FVector2D(-140, 44))
+            && Camera.Pan(FVector2D(18, -12)) && Camera.Zoom(1))) { continue; }
+
+        FMinimalViewInfo Info;
+        Info.Location = Camera.GetLocation();
+        Info.Rotation = Camera.GetRotation();
+        Info.FOV = static_cast<float>(View.HorizontalFovDegrees);
+        Info.AspectRatio = static_cast<float>(View.ViewportPixels.X / View.ViewportPixels.Y);
+        Info.PerspectiveNearClipPlane = static_cast<float>(View.NearClipCm);
+        FMatrix ViewMatrix, ProjectionMatrix, ViewProjection;
+        UGameplayStatics::GetViewProjectionMatrix(Info, ViewMatrix, ProjectionMatrix, ViewProjection);
+        const FIntRect Viewport(FIntPoint::ZeroValue, View.ViewportPixels.IntPoint());
+        const FMatrix Inverse = ViewProjection.Inverse();
+        for (const FVector2D& Expected : {FVector2D(4.25, 28.5), FVector2D(24.375, 54.125)})
+        {
+            const FVector World = DisplayPoint(FVector(Expected, 0), BoundsInches.GetCenter());
+            FVector2D Pixel;
+            if (!TestTrue(TEXT("Ground point projects inside the board input surface"),
+                FSceneView::ProjectWorldToScreen(World, Viewport, ViewProjection, Pixel)
+                && View.SurfacePixels.IsInside(Pixel))) { continue; }
+
+            FVector OriginCm, Direction;
+            FSceneView::DeprojectScreenToWorld(Pixel, Viewport, Inverse, OriginCm, Direction);
+            const auto Hit = DeploymentGroundInches(BoundsInches, OriginCm, Direction);
+            // Unreal truncates to whole viewport pixels during deprojection.
+            TestTrue(TEXT("Ground hit recovers the original Core inches"), Hit.IsSet() && Hit->Equals(Expected, 0.1));
+        }
+    }
     return true;
 }
 
