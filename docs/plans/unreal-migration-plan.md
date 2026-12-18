@@ -1,10 +1,43 @@
 # Unreal client migration and development plan
 
-**Revision 192, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 193, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-RD1 — Redeploy one placed unit
+
+[PR #15](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/15) merged at 2026-12-18 04:37:38 UTC as `f4d7e9bb39ffd93e462e784d6bdec1b0e10f1ab0`. Branch `codex/p4-redeployment` starts at that merge. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3311-L3343) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
+
+**Stop after one Core-issued redeployment and the next player's prebattle choices.** Support the standard redeploy rule for one unsplit, unattached unit of one to five already placed centered circular models on the ground. Defer Scout movement, reserve arrivals, other placement families, formation tools and Linux acceptance.
+
+### Implementation
+
+- [ ] Bind the redeploy editor to the current player, revision, request, exact prebattle action, source rule, context and ordered membership. Require current placed poses. Reject incomplete, stale, mixed-family, attached, split or unsupported offers without falling through to immediate submission.
+- [ ] Distinguish redeployment in the editor and confirmation. Reuse typed input and board picking. Keep original models inspectable and the pink draft separate during review. Clear private drafts and picks on handoff.
+- [ ] Send all reviewed replacements once via the public prebattle placement command. Preserve ordinary deployment. Restore a rejected draft only after explicit reconciliation and verification of the unchanged offer including original poses. Core alone checks legality and updates positions.
+
+### Verification
+
+- [ ] Independent CODE and requirements reviews of the frozen source. Build Windows x64 Editor and standalone Game. Cook and compare the entire package. Run offline, Unit and Camera, packaged resources, Managed and Attach checks.
+- [ ] Run both ordinary deployment regressions and one real redeployment from a fresh public setup recipe. Verify 422 recovery, no partial move, same five model identities at new poses, four reserves, unchanged opposing models and both player projections.
+- [ ] **P4R-V1 — Original positions and privacy.** Open the disposable game as A. Inspect B's original scout at (3,3). Hand off to B, select the offered scout redeployment and pick a point. Arm another row and hand off. Check the curtain, no editor for A, then fresh fields and no active pick for B.
+- [ ] **P4R-V2 — Replacement and inspection.** Pick near (40,8) and type the remaining four positions from the guide, facing 180°. Review, inspect the original, edit and review again. Check ten placed and four unplaced. Confirm once, inspect the new first position, check the old position is empty, refresh and hand off to A. Verify A's prebattle choices and both views. Close normally, verify the attached host survived and stop the dedicated server.
+
+Both screen checks block this increment. Codex uses Computer Use with one Windows x64 packaged Development Game for up to ten minutes. Follow the [build, dedicated Core setup, session preparation and input guide](../development/p4-redeployment-testing.md) on this branch. In PowerShell 7 from the repository root with the dedicated server on port 19159, prepare and launch a fresh test game as follows.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+& ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
+$receiptPath = & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_redeployment.py
+if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
+(Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).session_id
+$taskExe = (Get-Content -LiteralPath './.local/p4redeploy-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+& ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
+```
+
+Record tester, UTC, source, binary and Core identities, observed results, private evidence location and cleanup. Keep the disposable ID, logs, receipts and captures private. No owner styling decision is required.
 
 ## P4-DEP3 — Pick deployment coordinates on the board
 
