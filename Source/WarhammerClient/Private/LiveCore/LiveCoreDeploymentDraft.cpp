@@ -62,7 +62,7 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
         FLiveCoreDeploymentPose& Pose = Parsed.AddDefaulted_GetRef();
         Pose.ModelId = Row.ModelId;
         if (Row.Waypoints.Num() > FLiveCoreDeploymentPose::MaxWaypoints ||
-            (!Current.IsScoutMove() && !Row.Waypoints.IsEmpty()))
+            (!Current.IsPathMove() && !Row.Waypoints.IsEmpty()))
         {
             Error = FString::Printf(TEXT("Unsupported waypoint list on row %d."), Index + 1);
             return false;
@@ -79,7 +79,7 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
             if (!Coordinate(Input.X, TEXT("X"), Output.PositionInches.X) ||
                 !Coordinate(Input.Y, TEXT("Y"), Output.PositionInches.Y)) { return false; }
             // Preserve an unchanged projected angle even if displayed in scientific notation.
-            if (Current.IsScoutMove() && Input.Facing.Equals(FString::Printf(TEXT("%.17g"), StartFacing), ESearchCase::CaseSensitive))
+            if (Current.IsPathMove() && Input.Facing.Equals(FString::Printf(TEXT("%.17g"), StartFacing), ESearchCase::CaseSensitive))
             {
                 Output.FacingDegrees = StartFacing;
             }

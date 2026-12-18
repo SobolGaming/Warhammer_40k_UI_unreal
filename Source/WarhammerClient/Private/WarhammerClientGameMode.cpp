@@ -164,7 +164,7 @@ struct FLiveCoreScene
             const auto& End = Draft.Poses[Index];
             const auto& Member = Draft.Offer->Members[Index];
             const FVector Location = DisplayPoint(FVector(End.PositionInches, 0), Bounds.GetCenter());
-            if (Draft.Offer->IsScoutMove())
+            if (Draft.Offer->IsPathMove())
             {
                 FVector From = DisplayPoint(FVector(Member.StartInches, 0), Bounds.GetCenter());
                 auto Segment = [&](const FVector& To)
@@ -413,6 +413,8 @@ public:
                         case ELiveCoreDecisionPresentation::Hidden:
                             return FText::FromString(TEXT("Core has hidden the pending decision from this viewer. No hidden details are displayed."));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
+                            if (Value.RequestType == TEXT("submit_movement_proposal"))
+                            { return FText::FromString(TEXT("Unsupported movement offer. This editor needs an ordinary Normal Move for one unsplit unit of up to five placed circular models on the ground, without attachments or special grants.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -425,6 +427,8 @@ public:
                         case ELiveCoreDecisionPresentation::UnsupportedActor:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
                         case ELiveCoreDecisionPresentation::Deployment:
+                            if (Value.Deployment.IsSet() && Value.Deployment->IsNormalMove())
+                            { return FText::FromString(TEXT("Normal Move\nPick or type each destination in inches and set facing in degrees. Add up to 8 waypoints per model before its destination. All points use Z 0. Core checks the paths.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsScoutMove())
                             { return FText::FromString(FString::Printf(TEXT("Scout move   /   %.15g in\nPick or type each destination in inches and set facing in degrees. Add up to 8 waypoints per model before its destination. All points use Z 0."), Value.Deployment->ScoutDistanceInches)); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRedeployment())
@@ -577,7 +581,7 @@ private:
 
     FReply ChangeWaypoints(int32 Index, int32 Remove, uint64 Version)
     {
-        if (!CurrentRow(Index, Version) || !State().Deployment->IsScoutMove()) { return FReply::Handled(); }
+        if (!CurrentRow(Index, Version) || !State().Deployment->IsPathMove()) { return FReply::Handled(); }
         auto Rows = ReadRows();
         auto& Points = Rows[Index].Waypoints;
         if (Remove == INDEX_NONE && Points.Num() < FLiveCoreDeploymentPose::MaxWaypoints)
@@ -637,12 +641,12 @@ private:
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
                     [SNew(SButton).IsFocusable(false)
                         .Visibility(bReviewing ? EVisibility::Hidden : EVisibility::Visible)
-                        .Text(FText::FromString(State().Deployment->IsScoutMove() ? TEXT("Pick end") : TEXT("Pick X/Y")))
+                        .Text(FText::FromString(State().Deployment->IsPathMove() ? TEXT("Pick end") : TEXT("Pick X/Y")))
                         .OnClicked(this, &SLiveCorePanel::PickCoordinates, Index, static_cast<int32>(INDEX_NONE), EditorVersion)]
                 ]
             ]];
         const auto& Offer = State().Deployment.GetValue();
-        if (Offer.IsScoutMove())
+        if (Offer.IsPathMove())
         {
             const auto& Member = Offer.Members[Index];
             Body->AddSlot().AutoHeight().Padding(0, 0, 0, 4)
@@ -652,7 +656,7 @@ private:
         }
         FRowFields* Fields = bReviewing ? nullptr : &DeploymentFields.AddDefaulted_GetRef();
         if (Fields) { Fields->ModelId = Row.ModelId; }
-        if (Offer.IsScoutMove())
+        if (Offer.IsPathMove())
         {
             // Reserve the same space in review. A second click must not land on Confirm.
             const auto Controls = bReviewing ? EVisibility::Hidden : EVisibility::Visible;
@@ -694,9 +698,10 @@ private:
             State().bHandoffPending || Draft.Stage == FDeploymentDraft::EStage::Submitted) { return; }
         const auto& Offer = State().Deployment.GetValue();
         const bool bReviewing = Draft.Stage == FDeploymentDraft::EStage::Review;
-        const TCHAR* Title = Offer.IsScoutMove() ? TEXT("Scout move")
+        const TCHAR* Title = Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
             : Offer.IsRedeployment() ? TEXT("Redeployment") : TEXT("Deployment");
-        const TCHAR* ReviewTitle = Offer.IsScoutMove() ? TEXT("Scout move   /   Pink destinations, amber paths. Core checks movement.")
+        const FString ReviewTitle = Offer.IsPathMove()
+            ? FString::Printf(TEXT("%s   /   Pink destinations, amber paths. Core checks movement."), Title)
             : Offer.IsRedeployment() ? TEXT("Pink shows proposed replacements. Core checks placement.")
             : TEXT("Pink preview only. Core checks placement.");
         TSharedPtr<SVerticalBox> Content;
@@ -715,7 +720,7 @@ private:
         {
             FDeploymentRow Row;
             Row.ModelId = Offer.Members[Index].ModelId;
-            if (Offer.IsScoutMove()) { Row.Facing = FString::Printf(TEXT("%.17g"), Offer.Members[Index].StartFacingDegrees); }
+            if (Offer.IsPathMove()) { Row.Facing = FString::Printf(TEXT("%.17g"), Offer.Members[Index].StartFacingDegrees); }
             if (Draft.Rows.IsValidIndex(Index) && Draft.Rows[Index].ModelId.Equals(Row.ModelId, ESearchCase::CaseSensitive))
             { Row = Draft.Rows[Index]; }
             AddDeploymentRow(*Content, Row, Index, bReviewing);
@@ -742,7 +747,7 @@ private:
         {
             Content->AddSlot().AutoHeight().Padding(0, 10, 0, 0)
             [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(
-                Offer.IsScoutMove() ? FString(TEXT("Confirm Scout move"))
+                Offer.IsPathMove() ? FString::Printf(TEXT("Confirm %s"), Title)
                 : Offer.IsRedeployment() ? FString(TEXT("Confirm unit redeployment"))
                 : Offer.Members.Num() == 1 ? FString(TEXT("Confirm deployment"))
                     : FString::Printf(TEXT("Confirm all %d placements"), Offer.Members.Num())))
