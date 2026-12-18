@@ -4,11 +4,21 @@
 
 class IHttpRequest;
 
+enum class ELiveCoreUnitLocation : uint8 { Battlefield, Reserve, Embarked };
+
+struct FLiveCoreMovementUnit
+{
+    ELiveCoreUnitLocation Location = ELiveCoreUnitLocation::Battlefield;
+    TArray<FString> ModelIds;
+};
+
 struct FLiveCoreOption
 {
     FString Id;
     FString Label;
     bool bAvailable = true;
+    // Present only when this exact finite option matches the viewer's public model map.
+    TOptional<FLiveCoreMovementUnit> MovementUnit = {};
 };
 
 struct FLiveCoreTerrain

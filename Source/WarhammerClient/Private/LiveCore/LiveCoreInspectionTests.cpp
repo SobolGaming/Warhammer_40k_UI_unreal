@@ -26,6 +26,59 @@ FLiveCoreState InspectionState()
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInspectionFocusTest,
+    "Warhammer.LiveCore.Unit.Inspection.MovementFocus", InspectionFlags)
+bool FLiveCoreInspectionFocusTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
+    State.RequestType = TEXT("select_movement_unit");
+    State.RequestId = TEXT("choose-unit");
+    for (const TCHAR* Id : { TEXT("first"), TEXT("second") })
+    {
+        auto& Member = State.Models.AddDefaulted_GetRef();
+        Member.Id = Id;
+        Member.OwnerPlayerId = State.ViewerPlayerId;
+    }
+    FLiveCoreOption Squad;
+    Squad.Id = TEXT("squad");
+    Squad.MovementUnit.Emplace().ModelIds = { TEXT("second"), TEXT("first") };
+    State.Options.AddDefaulted();
+    State.Options.Add(Squad);
+    TestEqual(TEXT("Inspect either member"), FocusForModel(State, 1), 1);
+    TestEqual(TEXT("Same squad for both"), FocusForModel(State, 2), 1);
+    TestTrue(TEXT("Highlight in offer order"), FocusMembers(State, 1) == TArray<int32>{2, 1});
+    TestTrue(TEXT("No focus for opponent, blank hit or missing option"),
+        FocusForModel(State, 0) == INDEX_NONE && FocusForModel(State, INDEX_NONE) == INDEX_NONE &&
+        FocusMembers(State, 0).IsEmpty() && FocusMembers(State, 2).IsEmpty());
+    auto Blocked = [&]() { return FocusForModel(State, 1) == INDEX_NONE && FocusMembers(State, 1).IsEmpty(); };
+    State.Options[1].MovementUnit->Location = ELiveCoreUnitLocation::Reserve;
+    TestTrue(TEXT("No invented reserve pose"), Blocked());
+    State.Options[1].MovementUnit->Location = ELiveCoreUnitLocation::Embarked;
+    TestTrue(TEXT("No passenger pose"), Blocked());
+    State.Options[1] = Squad;
+    State.Options[1].MovementUnit->ModelIds[0] = TEXT("SECOND");
+    TestTrue(TEXT("No partial or folded match"), Blocked());
+    State.Options[1] = Squad;
+    State.Options.Add(Squad);
+    TestEqual(TEXT("No ambiguous member"), FocusForModel(State, 1), INDEX_NONE);
+    State.Options.Pop();
+    State.bBusy = true;
+    TestTrue(TEXT("Refresh clears"), Blocked());
+    State.bBusy = false;
+    State.bHandoffPending = true;
+    TestTrue(TEXT("Handoff clears"), Blocked());
+    State.bHandoffPending = false;
+    State.ViewerPlayerId = TEXT("player-b");
+    TestTrue(TEXT("Viewer mismatch"), Blocked());
+    State.ViewerPlayerId = TEXT("player-a");
+    ++State.SessionRevision;
+    TestTrue(TEXT("Stale projection"), Blocked());
+    TestEqual(TEXT("No accepted actions"), State.AcceptedActionCount, 0);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInspectionRayTest,
     "Warhammer.LiveCore.Unit.Inspection.DisplayedTokenRay", InspectionFlags)
 bool FLiveCoreInspectionRayTest::RunTest(const FString& Parameters)

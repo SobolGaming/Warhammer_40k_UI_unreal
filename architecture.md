@@ -188,6 +188,12 @@ The existing launchers supply player-a and player-b through distinct environment
 
 The renderer loads `/Engine/BasicShapes/Cube`, `Cylinder` and `BasicShapeMaterial`; the material must expose its `Color` parameter. These are explicit package resources, not imported miniature art. The current board is an advisory rendering of a narrow DTO subset, not complete terrain/line-of-sight or gameplay visualization.
 
+### Movement unit focus
+
+For [Movement unit selection](docs/development/p3-movement-focus.md), Core’s finite options disclose an instance ID, component list, model list and location. Treat the label as display text. The optional typed details on a choice require an exact match to the active player’s public projection. A missing or unsupported join leaves a plain finite choice. There is no roster-selection lookup or synthetic position for absent models.
+
+[Inspection](Source/WarhammerClient/Private/LiveCore/LiveCoreInspection.cpp) maps placed model indices to the current option and back using case-sensitive membership. Inspecting one token preserves its individual readout and highlights all verified members. Showing a unit from the list keeps the current member when possible, otherwise it inspects the first issued member. An unlisted model still supports ordinary inspection. Local highlighting has no session mutation or HTTP dependency. Rebuilding the controls invalidates old button callbacks even at the same revision. A separate immediate-submit button copies the current option ID before dispatch.
+
 ### Read-only model inspection
 
 [LiveCoreInspection](Source/WarhammerClient/Private/LiveCore/LiveCoreInspection.cpp) reads the authenticated projection. Only explicitly placed models with a valid pose and centered circular support become tokens. Other supplied placement states contribute to a single unplaced count. Their previous poses, if any, never become targets. The client makes no inference about absent models or hidden formations.
