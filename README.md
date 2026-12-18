@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Attack count re-roll](docs/development/p5-attack-count-reroll.md)** shows the affected unit, both dice, the pending total and Core’s CP cost for a supported 2D6 shooting roll. **Command Re-roll** spends the indicated points immediately. The player then chooses a die in a private decision. **Decline Stratagem Window** leaves the roll unchanged.
+
 **[Normal shooting declaration](docs/development/p5-normal-declaration.md)** supports a single legal weapon and a single opposing target between two single-model units. Check the shooter, target and weapon under **Action**. Choose **Review**, then **Confirm shot** to send once. **Cancel**, **Refresh** and **Hand off** discard the review. Core determines which weapons are available and issues the next decision.
 
 **[Live battlefield HUD](docs/development/p6-live-hud.md)** opens on the connection form. During play, use **Action** for the current choice, **Roster** for disclosed public information and **Session** for the ID, server details and command outcome. The inspector sits below the board in compact windows and beside it in wide windows. The top bar offers **Frame board**, **Refresh** and **Hand off**. Only the next player should select Ready.
