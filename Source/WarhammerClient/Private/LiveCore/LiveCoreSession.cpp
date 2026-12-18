@@ -496,7 +496,7 @@ void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
     const bool bCharge = Exact(State.RequestType, TEXT("select_charging_unit"));
     const bool bUseBoardMembers = bShooting || bCharge;
     const TCHAR* Phase = bCharge ? TEXT("charge") : (bShooting ? TEXT("shooting") : TEXT("movement"));
-    int64 Round;
+    int64 Round = 0;
     TArray<FString> Candidates;
     if (GameId.TrimStartAndEnd().IsEmpty() || State.RequestId.TrimStartAndEnd().IsEmpty() ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
@@ -540,6 +540,8 @@ void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
     TMap<int32, FLiveCoreOfferedUnit> Verified;
     bool bSawCompletion = false;
     TArray<FString> Skipped;
+    // One entry per actual unit, including those with more than one option.
+    TMap<FString, TPair<FString, int32>> ChargeRows;
     for (int32 Index = 0; Index < Options.Num(); ++Index)
     {
         const auto& Item = State.Options[Index];
@@ -558,7 +560,13 @@ void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
                 bSawCompletion = true;
                 continue;
             }
-            if (!OrdinaryCharge(Payload, Item.Id, State.ViewerPlayerId, Round)) { return; }
+            FString UnitId;
+            if (!IsString(Payload, TEXT("submission_kind"), TEXT("select_charging_unit")) ||
+                !String(Payload, TEXT("unit_instance_id"), UnitId) || UnitId.TrimStartAndEnd().IsEmpty()) { return; }
+            auto& Row = ChargeRows.FindOrAdd(UnitId, TPair<FString, int32>(UnitId, 0));
+            if (!Exact(Row.Key, UnitId)) { return; }
+            ++Row.Value;
+            if (!Exact(UnitId, Item.Id) || !OrdinaryCharge(Payload, Item.Id, State.ViewerPlayerId, Round)) { continue; }
         }
         // Keep the issued order. Completion can precede a unit.
         if (bShooting && Exact(Item.Id, TEXT("complete_shooting_phase")))
@@ -611,13 +619,17 @@ void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
     if (bUseBoardMembers && !bSawCompletion) { return; }
     if (bCharge)
     {
-        if (Skipped.Num() != Options.Num() - 1) { return; }
-        TSet<FString> Units;
-        for (const FLiveCoreOption& Item : State.Options)
+        if (Skipped.Num() != ChargeRows.Num()) { return; }
+        for (const FString& Id : Skipped)
         {
-            if (!Exact(Item.Id, TEXT("complete_charge_phase"))) { Units.Add(Item.Id); }
+            // Map lookups can ignore case. Compare the original key too.
+            const auto* Row = ChargeRows.Find(Id);
+            if (!Row || !Exact(Row->Key, Id)) { return; }
         }
-        for (const FString& Id : Skipped) { if (!Units.Remove(Id)) { return; } }
+        for (auto It = Verified.CreateIterator(); It; ++It)
+        {
+            if (ChargeRows.FindChecked(State.Options[It.Key()].Id).Value != 1) { It.RemoveCurrent(); }
+        }
     }
     for (auto& Pair : Verified) { State.Options[Pair.Key].OfferedUnit = MoveTemp(Pair.Value); }
 }

@@ -152,6 +152,15 @@ class ChargingUnitChecks(unittest.TestCase):
                      (self.trigger, "source_phase", "shooting"), (self.trigger, "affected_unit_instance_id", UNITS[B]),
                      (self.trigger["dice_roll_state"], "current_values", [6, 3])), sync_request=True)
 
+    def test_action_must_match_window_and_current_charge_even_if_repeated(self):
+        action = self.offered["options"][0]["payload"]["opportunity_submission"]["action"]
+        window = self.offered["payload"]["opportunity_window"]["legal_actions"]
+        self.reject(((window[1], "controller_id", B),), sync_request=True)
+        window[1] = action
+        self.reject(((action["target_spec"], "roll_id", "previous"), (action["target_spec"], "roll_type", "hit_roll"),
+                     (action["target_spec"], "affected_unit_instance_id", UNITS[B]), (action, "target_ids", [UNITS[B]]),
+                     (action["payload"]["roll_state"], "current_total", 8)), sync_request=True)
+
     def test_command_reroll_action_and_cost(self):
         action = self.offered["options"][0]["payload"]["opportunity_submission"]["action"]
         self.reject(((action, "action_id", "other"), (action, "controller_id", B),

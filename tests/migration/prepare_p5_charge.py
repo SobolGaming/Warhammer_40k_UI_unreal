@@ -212,6 +212,14 @@ def check_events(events, game, original, request):
     decline = recorded_option(asked, multi.decl.DECLINE)["payload"]
     use = recorded_option(asked, multi.decl.REROLL)["payload"]
     action = use["opportunity_submission"]["action"]
+    actions = asked["payload"]["opportunity_window"]["legal_actions"]
+    matches = [item for item in actions if item["action_id"] == multi.decl.REROLL]
+    target = {key: trigger[key] for key in ("roll_type", "roll_id", "affected_unit_instance_id")}
+    require(len(actions) == 2 and len(matches) == 1 and digest(matches[0]) == digest(action)
+            and action["target_ids"] == [UNITS[A]] and digest(action["target_spec"]) == digest(target)
+            and action["action_kind"] == "reroll" and action["source_id"] == "core:command-reroll"
+            and action["payload"]["option_id"] == multi.decl.REROLL
+            and digest(action["payload"]["roll_state"]) == digest(state), "wrong legal action or roll target")
     require(decline["submission_kind"] == multi.decl.DECLINE and digest(use["context"]) == digest(ctx)
             and action["controller_id"] == A and action["action_id"] == multi.decl.REROLL
             and digest(action["cost"]) == digest([{"resource": "cp", "amount": 1}]), "unexpected Command Re-roll")

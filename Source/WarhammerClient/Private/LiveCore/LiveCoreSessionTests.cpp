@@ -821,6 +821,11 @@ bool FLiveCoreChargeUnitProjectionTest::RunTest(const FString& Parameters)
     Block(TEXT("Wrong option identity"), Payload, TEXT("unit_instance_id"), Str(TEXT("alpha")));
     Block(TEXT("Wrong completion"), Options[1]->AsObject()->GetObjectField(TEXT("payload")), TEXT("phase_body_status"), Str(TEXT("shooting_phase_complete")));
     Block(TEXT("Wrong eligible unit"), Eligibility, TEXT("unit_instance_id"), Str(TEXT("Bravo")));
+    Block(TEXT("Completion ids require exact case"), Options[1]->AsObject()->GetObjectField(TEXT("payload")), TEXT("skipped_unit_ids"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("alpha"))}));
+    Payload->SetArrayField(TEXT("roll_modifiers"), {});
+    TestTrue(TEXT("A modifier variant does not acquire focus"), Finite() && !State.Options[0].OfferedUnit);
+    Payload->RemoveField(TEXT("roll_modifiers"));
     Block(TEXT("Different eligible player"), Eligibility, TEXT("player_id"), Str(TEXT("player-b")));
     Block(TEXT("Stale eligibility"), Eligibility, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
     Block(TEXT("Partial ownership"), Models->GetObjectField(TEXT("m2")), TEXT("owner_player_id"), Str(TEXT("player-b")));
@@ -850,6 +855,25 @@ bool FLiveCoreChargeUnitProjectionTest::RunTest(const FString& Parameters)
         State.Options[0].Id == TEXT("Alpha") && State.Options[0].bAvailable && !State.Options[0].OfferedUnit &&
         State.Options[1].Id == Variant && State.Options[1].bAvailable && !State.Options[1].OfferedUnit &&
         State.Options[2].Id == TEXT("complete_charge_phase") && State.Options[2].bAvailable);
+    // A second, ordinary ground offer must still bind beside both flight rows.
+    TSharedPtr<FJsonObject> Ground;
+    if (!TestTrue(TEXT("Mixed ground choice"), E01::ParseObject(Serialize(Options[0]->AsObject().ToSharedRef()), Ground, ParseError))) { return false; }
+    Ground->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("flying_model_instance_ids"), {});
+    for (auto Flying : {Options[0]->AsObject(), Flight})
+    {
+        auto FlyingPayload = Flying->GetObjectField(TEXT("payload"));
+        FlyingPayload->SetStringField(TEXT("unit_instance_id"), TEXT("Bravo"));
+        FlyingPayload->GetObjectField(TEXT("eligibility_context"))->SetStringField(TEXT("unit_instance_id"), TEXT("Bravo"));
+        FlyingPayload->SetArrayField(TEXT("flying_model_instance_ids"), {Str(TEXT("m6"))});
+    }
+    Options[0]->AsObject()->SetStringField(TEXT("option_id"), TEXT("Bravo"));
+    Flight->SetStringField(TEXT("option_id"), TEXT("Bravo:take_to_the_skies"));
+    Options[1]->AsObject()->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("skipped_unit_ids"), {Ids[0], Str(TEXT("Bravo"))});
+    Pending->SetArrayField(TEXT("options"), {Options[0], MakeShared<FJsonValueObject>(Ground), Options[1], MakeShared<FJsonValueObject>(Flight)});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Str(TEXT("Bravo")), Ids[0], Ids[1], Str(TEXT("Bravo:take_to_the_skies"))});
+    TestTrue(TEXT("Mixed flight choices preserve both directions of ground focus and all options"), Read() && State.Options.Num() == 4 &&
+        !State.Options[0].OfferedUnit && FocusMembers(State, 1).Num() == 2 && !State.Options[2].OfferedUnit &&
+        !State.Options[3].OfferedUnit && FocusForModel(State, Members[0]) == 1 && FocusForModel(State, Members[1]) == 1);
     Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
     TestTrue(TEXT("Another actor exposes no local choices"), Read() && State.Options.IsEmpty());
     TestEqual(TEXT("Board focus submits nothing"), State.AcceptedActionCount, 0);
