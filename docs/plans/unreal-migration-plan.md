@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 254, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 255, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and live Command Re-roll regression. Verify host cleanup.
-- [ ] **P6EXIT-V1 — Close after handoff.** Open the prepared game as A, refresh and hand off to B and back. Spend one CP, check two choices, B’s hidden view and A’s restored options. Press Alt+F4. Check exactly one drain message, no crash, zero game and launcher exits, both player histories, no re-rolled die and normal host cleanup.
-- [ ] **P6EXIT-V2 — Repeat on a fresh host.** Repeat V1 with a fresh session and host on the same package. Require all the same checks independently. Preserve both results.
+- [x] **P6EXIT-V1 — Close after handoff.** Open the prepared game as A, refresh and hand off to B and back. Spend one CP, check two choices, B’s hidden view and A’s restored options. Press Alt+F4. Check exactly one drain message, no crash, zero game and launcher exits, both player histories, no re-rolled die and normal host cleanup.
+- [x] **P6EXIT-V2 — Repeat on a fresh host.** Repeat V1 with a fresh session and host on the same package. Require all the same checks independently. Preserve both results.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p6-viewport-shutdown.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p6-viewport-shutdown.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
 
 ### Windows checks on 2026-12-18
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `777a7f0` has 50 files (981,202,609 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6exit\777a7f0\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P6EXIT-V1 and P6EXIT-V2 passed](evidence/2026-12-18-p6exit-visible.json) using Computer Use from 22:07:30 to 22:11:34 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `777a7f0` at checkpoint `815adcd` with a separate Core 49.3.0 host. After a refresh and return to A with 1 + 4, Core accepted Command Re-roll once. B saw a hidden decision. A returned to two choices and closed with Alt+F4 before choosing a die. The same package reopened at compact size on a new host. A saw 1 + 1 before and after refresh and handoff. After one acceptance B saw a hidden decision. A returned to both options and closed with Alt+F4 without choosing either. Both verifiers confirmed the spend and pending choice. The game and launcher exited normally in both runs. Each log contained exactly one close-time drain marker. Both hosts survived their clients and stopped normally. These checks demonstrate the mitigation ran twice. A rare shutdown race could still recur. The linked evidence indexes the private reports and 29 screenshots. No owner retest is required.
 
 ## P5-SH3 — Read the attack roll and spend a Command Re-roll
 

@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p6exit-client-executable.txt' -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p6exit-native.json) and [P6EXIT-V1 and V2](../plans/evidence/2026-12-18-p6exit-visible.json) passed. Reproduction is optional.
+
 ## P6EXIT-V1 — Close after handoff
 
 1. Resize the game to about 1200 × 720. Open the prepared session as A. Refresh the two-die offer. Hand off to B and back. Verify the roll, pending total and price are unchanged.
