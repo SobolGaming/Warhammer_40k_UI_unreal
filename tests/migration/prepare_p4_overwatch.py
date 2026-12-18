@@ -45,6 +45,7 @@ def check_reaction(view):
         options = pending["options"]
         require(pending["payload"]["declinable"] is True and len(options) == 1
                 and options[0]["option_id"] == "submit_parameterized_payload"
+                and options[0]["label"] == "Submit Parameterized Payload"
                 and options[0]["payload"] == {"submission_kind": "parameterized"},
                 "expected one declinable parameterized offer")
         proposal = view["pending_proposal"]
@@ -54,6 +55,9 @@ def check_reaction(view):
                 and proposal["catalog_record"]["definition"]["stratagem_id"] == "fire-overwatch"
                 and proposal["target_binding"] is None and proposal["effect_selection"] is None,
                 "expected B's unbound Fire Overwatch proposal")
+        target = proposal["catalog_record"]["definition"]["target_spec"]
+        require(target["enumerable"] is False and target["target_kind"] == "friendly_unit"
+                and target["target_policy_id"] == "out_of_phase_shooting_unit", "unexpected target kind")
         context = proposal["context"]
         window = context["timing_window_id"]
         require(context["game_id"] == view["game_id"] and context["player_id"] == B

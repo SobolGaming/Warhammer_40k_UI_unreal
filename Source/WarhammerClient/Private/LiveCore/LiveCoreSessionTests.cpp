@@ -135,6 +135,7 @@ bool LoadOverwatchControl(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Ro
                 "request_id":"viewer-B:Rx.41","decision_type":"submit_stratagem_target_proposal","actor_id":"player-b",
                 "proposal_kind":"stratagem_target_binding","target_binding":null,"effect_selection":null,
                 "catalog_record":{"disabled":false,"definition":{"stratagem_id":"fire-overwatch","handler_id":"core:fire-overwatch",
+                    "target_spec":{"enumerable":false,"target_kind":"friendly_unit","target_policy_id":"out_of_phase_shooting_unit"},
                     "timing":{"trigger_kind":"end_phase","phase":"movement","timing_window_id":null}}},
                 "context":{"game_id":"game-1","battle_round":1,"phase":"movement","active_player_id":"player-a",
                     "player_id":"player-b","trigger_kind":"end_phase","timing_window_id":"window-1",
@@ -456,13 +457,19 @@ bool FLiveCoreOverwatchOfferTest::RunTest(const FString& Parameters)
     const auto Option = Pending->GetArrayField(TEXT("options"))[0]->AsObject();
     FLiveCoreState State;
     FString Error;
-    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-b")); };
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-b"), TEXT("game-1")); };
     using Presentation = ELiveCoreDecisionPresentation;
     if (!TestTrue(TEXT("Only B can answer A's end-of-Movement reaction"), Read() &&
         State.DecisionPresentation == Presentation::Overwatch && State.Overwatch.IsValid() &&
         State.Options.IsEmpty() && !State.Deployment.IsSet())) { return false; }
     const auto Original = State.Overwatch;
     TestFalse(TEXT("A cannot read B's offer"), LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a")));
+    const FString OtherGame = Serialize(Root.ToSharedRef()).Replace(TEXT("game-1"), TEXT("game-2"));
+    TestFalse(TEXT("Internally consistent different game cannot replace verified board"),
+        LiveCoreProtocol::ReadProjection(OtherGame, Session, State, Error, TEXT("player-b"), TEXT("game-1")));
+    FLiveCoreState Unverified;
+    TestTrue(TEXT("An unbound snapshot cannot authorize a decline"),
+        LiveCoreProtocol::ReadProjection(OtherGame, Session, Unverified, Error, TEXT("player-b")) && !Unverified.Overwatch);
     Root->SetNumberField(TEXT("session_revision"), 82);
     TestFalse(TEXT("Reject older viewer revision"), Read());
     TestTrue(TEXT("Rejected reads are atomic"), State.Overwatch == Original && State.SessionRevision == 83);
@@ -499,6 +506,13 @@ bool FLiveCoreOverwatchOfferTest::RunTest(const FString& Parameters)
     Block(TEXT("Disabled catalog record"), Catalog, TEXT("disabled"), MakeShared<FJsonValueBoolean>(true));
     const auto Definition = Catalog->GetObjectField(TEXT("definition"));
     const auto CatalogTiming = Definition->GetObjectField(TEXT("timing"));
+    const auto TargetSpec = Definition->GetObjectField(TEXT("target_spec"));
+    Block(TEXT("Missing target spec"), Definition, TEXT("target_spec"), nullptr);
+    Block(TEXT("Missing target flag"), TargetSpec, TEXT("enumerable"), nullptr);
+    Block(TEXT("Malformed target flag"), TargetSpec, TEXT("enumerable"), StringValue(TEXT("false")));
+    Block(TEXT("Enumerable targets"), TargetSpec, TEXT("enumerable"), MakeShared<FJsonValueBoolean>(true));
+    Block(TEXT("Wrong target policy"), TargetSpec, TEXT("target_policy_id"), StringValue(TEXT("other")));
+    Block(TEXT("Wrong option label"), Option, TEXT("label"), StringValue(TEXT("Submit parameterized payload")));
     Block(TEXT("Missing catalog timing"), Definition, TEXT("timing"), nullptr);
     Block(TEXT("Wrong catalog phase"), CatalogTiming, TEXT("phase"), StringValue(TEXT("charge")));
     Block(TEXT("Wrong catalog trigger"), CatalogTiming, TEXT("trigger_kind"), StringValue(TEXT("start_phase")));
@@ -548,7 +562,7 @@ bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
     const FString Text = Serialize(Root.ToSharedRef());
     const FString CommandId = TEXT("decline-Test.7");
     FString Error;
-    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error, TEXT("player-b")) && State.Overwatch.IsValid(); };
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error, TEXT("player-b"), TEXT("game-1")) && State.Overwatch.IsValid(); };
     if (!TestTrue(TEXT("Initial offer"), Read())) { return false; }
     const auto Previous = State.Overwatch;
     if (!TestTrue(TEXT("Identical projection refresh"), Read())) { return false; }

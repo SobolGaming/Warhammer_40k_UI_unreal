@@ -531,7 +531,8 @@ bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TShared
         bool Value = false;
         return Boolean(Source, Name, Value) && Value;
     };
-    bool bDisabled = true;
+    const auto TargetSpec = Object(Definition, TEXT("target_spec"));
+    bool bDisabled = true, bEnumerable = true;
     if (!IsTrue(Payload, TEXT("declinable")) || !IsTrue(Handler, TEXT("declinable")) ||
         !IsTrue(Payload, TEXT("interrupts_parent")) || !IsTrue(Reaction, TEXT("blocks_parent")) ||
         !ExactStrings(Reaction, TEXT("eligible_player_ids"), {*Viewer}) ||
@@ -541,6 +542,9 @@ bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TShared
         !Null(Proposal, TEXT("target_binding")) || !Null(Proposal, TEXT("effect_selection")) ||
         !Boolean(Catalog, TEXT("disabled"), bDisabled) || bDisabled ||
         !IsString(Definition, TEXT("stratagem_id"), TEXT("fire-overwatch")) ||
+        !Boolean(TargetSpec, TEXT("enumerable"), bEnumerable) || bEnumerable ||
+        !IsString(TargetSpec, TEXT("target_kind"), TEXT("friendly_unit")) ||
+        !IsString(TargetSpec, TEXT("target_policy_id"), TEXT("out_of_phase_shooting_unit")) ||
         !IsString(Definition, TEXT("handler_id"), TEXT("core:fire-overwatch"))) { return false; }
     const FString Digest = OfferDigest(Proposal);
     if (Digest.IsEmpty() || !Exact(Digest, OfferDigest(Object(Projection, TEXT("pending_proposal")))) ||
@@ -585,9 +589,8 @@ bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TShared
     const auto OptionPayload = Object(Option, TEXT("payload"));
     const auto Variant = (*Variants)[0]->AsObject();
     const TCHAR* Schema = TEXT("proposal-payload.schema.json#/$defs/stratagem_target_binding");
-    FString Label;
     return IsString(Option, TEXT("option_id"), TEXT("submit_parameterized_payload")) &&
-        Option->Values.Num() == 3 && String(Option, TEXT("label"), Label) && !Label.TrimStartAndEnd().IsEmpty() &&
+        Option->Values.Num() == 3 && IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) &&
         IsString(OptionPayload, TEXT("submission_kind"), TEXT("parameterized")) && OptionPayload->Values.Num() == 1 &&
         IsString(Interaction, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) &&
         IsString(Interaction, TEXT("interaction_kind"), TEXT("entity_selection")) &&
@@ -785,7 +788,7 @@ bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& Ou
     TSharedPtr<FJsonObject> O; FMetadata Candidate;
     if (!Parse(Text, O, OutError)) { return false; }
     if (!Identity(O) || !String(O, TEXT("session_id"), Candidate.SessionId) || !SafeId(Candidate.SessionId) ||
-        !String(O, TEXT("game_id"), Candidate.GameId) || !Revision(O, TEXT("session_revision"), Candidate.Revision) ||
+        !String(O, TEXT("game_id"), Candidate.GameId) || Candidate.GameId.TrimStartAndEnd().IsEmpty() || !Revision(O, TEXT("session_revision"), Candidate.Revision) ||
         Candidate.Revision != 0 || !IsString(O, TEXT("session_state"), TEXT("created")) || !Scope(Object(O, TEXT("visibility")), true))
     {
         OutError = TEXT("Created session identity, revision or administrator scope differs from the selected Core 49.3.0 build."); return false;
@@ -804,7 +807,7 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
     bool bMayMutateLifecycle, bMaySubmitDecision, bOmniscient;
     int64 DelayRevisions;
     if (!Identity(O) || !String(O, TEXT("session_id"), Candidate.SessionId) || !Exact(Candidate.SessionId, ExpectedSessionId) ||
-        !String(O, TEXT("game_id"), Candidate.GameId) || !Revision(O, TEXT("session_revision"), Candidate.Revision) ||
+        !String(O, TEXT("game_id"), Candidate.GameId) || Candidate.GameId.TrimStartAndEnd().IsEmpty() || !Revision(O, TEXT("session_revision"), Candidate.Revision) ||
         !Scope(Visibility, false, ExpectedViewerPlayerId) || !Revision(Visibility, TEXT("delay_revisions"), DelayRevisions) || DelayRevisions != 0 ||
         !Boolean(Visibility, TEXT("may_mutate_lifecycle"), bMayMutateLifecycle) || bMayMutateLifecycle ||
         !Boolean(Visibility, TEXT("may_submit_decision"), bMaySubmitDecision) || !bMaySubmitDecision ||
@@ -827,7 +830,7 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
 }
 
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
-    const FString& ExpectedViewerPlayerId)
+    const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId)
 {
     if (!KnownPlayer(ExpectedViewerPlayerId)) { OutError = TEXT("Unsupported expected player identity."); return false; }
     TSharedPtr<FJsonObject> O;
@@ -843,6 +846,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     {
         OutError = TEXT("Projection session, revision or expected authenticated player scope mismatch."); return false;
     }
+    if (!ExpectedGameId.IsEmpty() && !IsString(P, TEXT("game_id"), *ExpectedGameId))
+    { OutError = TEXT("Projection game differs from authenticated session metadata."); return false; }
     FString OuterHash, InnerHash;
     if (!String(O, TEXT("projection_state_hash"), OuterHash) || !String(P, TEXT("projection_state_hash"), InnerHash) || !Exact(OuterHash, InnerHash))
     { OutError = TEXT("Projection checkpoint hash mismatch."); return false; }
@@ -983,7 +988,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             else if (Exact(Candidate.RequestType, TEXT("submit_stratagem_target_proposal")))
             {
                 Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
-                if (Parameterized && IsOverwatchDecline(P, Pending, Candidate))
+                if (Parameterized && !ExpectedGameId.IsEmpty() && IsOverwatchDecline(P, Pending, Candidate))
                 {
                     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
                     Candidate.Overwatch = MakeShared<FLiveCoreOverwatchOffer>(FLiveCoreOverwatchOffer{
@@ -1389,7 +1394,7 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
     // No administrator credential or catalog/start operation is needed for these reads.
     const bool bHandoff = State.bHandoffPending;
     PlayerToken = Player; AdministratorToken.Reset(); ExpectedViewerPlayerId = ViewerPlayerId;
-    if (!bHandoff) { State = FLiveCoreState(); State.Endpoint = Endpoint; HandoffMinimumRevision = -1; }
+    if (!bHandoff) { State = FLiveCoreState(); State.Endpoint = Endpoint; HandoffMinimumRevision = -1; VerifiedGameId.Reset(); }
     PendingCommand.Reset(); CreatingGameId.Reset();
     State.Status = TEXT("Reading the existing active session as ") + ViewerPlayerId + TEXT("…");
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
@@ -1414,10 +1419,13 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     if (!LiveCoreProtocol::ReadExistingSession(Response, ExpectedSessionId, Metadata, Error, ExpectedViewerPlayerId)) { Fail(Error); return; }
     if (State.bHandoffPending)
     {
+        if (!VerifiedGameId.IsEmpty() && !Exact(VerifiedGameId, Metadata.GameId))
+        { Fail(TEXT("Handoff metadata changed the verified game identity.")); return; }
         if (Metadata.Revision < HandoffMinimumRevision) { Fail(TEXT("Handoff metadata regressed this target viewer's verified revision.")); return; }
         HandoffMinimumRevision = Metadata.Revision;
     }
     else { State.SessionId = Metadata.SessionId; State.SessionRevision = Metadata.Revision; State.bHasSession = true; }
+    VerifiedGameId = Metadata.GameId;
     State.Status = TEXT("Existing session verified. Reading the expected player's current projection…");
     // The service may advance between the two reads. ReadProjection accepts only
     // a matching session/viewer at this metadata revision or a later revision.
@@ -1437,7 +1445,7 @@ void FLiveCoreSession::NewSession()
     { Fail(TEXT("Set WH_CORE_ADMIN_TOKEN and WH_CORE_PLAYER_TOKEN for the approved development registry before starting the client. Values are never logged.")); return; }
     // Preserve exact credentials in memory for this session and any same-command reconciliation.
     AdministratorToken = Admin; PlayerToken = Player; ExpectedViewerPlayerId = TEXT("player-a");
-    State = FLiveCoreState(); State.Endpoint = Valid; PendingCommand.Reset(); CreatingGameId.Reset();
+    State = FLiveCoreState(); State.Endpoint = Valid; PendingCommand.Reset(); CreatingGameId.Reset(); VerifiedGameId.Reset();
     State.Status = TEXT("Checking the existing loopback Core service…");
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("GET"), TEXT("/rules-catalog"), ECredential::Administrator, FString(), false,
@@ -1541,6 +1549,7 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
     }
     if (!LiveCoreProtocol::ReadCreatedSession(Response, Metadata, Error) || !Exact(Metadata.GameId, CreatingGameId))
     { MarkUnknown(Error.IsEmpty() ? TEXT("Created game identity does not match the submitted configuration.") : Error, true); return; }
+    VerifiedGameId = Metadata.GameId;
     State.SessionId = Metadata.SessionId; State.SessionRevision = Metadata.Revision; State.bHasSession = true;
     FPendingCommand Command; Command.Id = TEXT("unreal-start-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.Body = LiveCoreProtocol::MakeStartCommand(Metadata.SessionId, Command.Id); Command.Operation = TEXT("start_session");
@@ -1682,7 +1691,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text)
         Candidate.Endpoint = HandoffEndpoint; Candidate.SessionId = HandoffSessionId;
         Candidate.SessionRevision = HandoffMinimumRevision; Candidate.bHasSession = true;
     }
-    if (!LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId))
+    if (!LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId))
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); Fail(Error); return; }
     if (State.bUnknown)
     {
@@ -1730,6 +1739,6 @@ void FLiveCoreSession::Shutdown()
     bStopped = true; ++Generation;
     if (ActiveRequest.IsValid()) { ActiveRequest->OnProcessRequestComplete().Unbind(); ActiveRequest->CancelRequest(); ActiveRequest.Reset(); }
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;
-    HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;
+    VerifiedGameId.Reset(); HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;
     // This client attaches to a service. It never stops a host or closes its sessions on teardown.
 }

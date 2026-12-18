@@ -377,13 +377,24 @@ bool FLiveCoreHandoffRetryTest::RunTest(const FString& Parameters)
     FScopedOpenCredentials Credentials;
     FString MetadataA, SessionId;
     if (!LoadActivePlayerMetadata(*this, MetadataA, SessionId)) { return false; }
-    const FString MetadataB = MetadataA.Replace(TEXT("player-a"), TEXT("player-b"));
+    FString MetadataB = MetadataA.Replace(TEXT("player-a"), TEXT("player-b"));
     FString ProjectionA;
     const FString ProjectionPath = FPaths::Combine(FPaths::ProjectDir(),
         TEXT("tests/migration/fixtures/5f509724da25a2f6ded0c2739a8e7c84bdf59c91/wire/view_initial/playerA.json"));
     if (!FFileHelper::LoadFileToString(ProjectionA, *ProjectionPath)) { AddError(TEXT("Projection parser control is unavailable.")); return false; }
     Warhammer::Migration::E01::FReadError Error; TSharedPtr<FJsonObject> Projection;
     if (!Warhammer::Migration::E01::ParseObject(ProjectionA, Projection, Error)) { AddError(TEXT("Projection parser control is invalid.")); return false; }
+    TSharedPtr<FJsonObject> SessionMetadata;
+    if (!Warhammer::Migration::E01::ParseObject(MetadataB, SessionMetadata, Error)) { return false; }
+    // Give the game a unique synthetic ID so the negative controls change only game_id.
+    SessionMetadata->SetStringField(TEXT("game_id"), TEXT("handoff-only-game"));
+    MetadataB.Reset();
+    { const auto Writer = TJsonWriterFactory<>::Create(&MetadataB); FJsonSerializer::Serialize(SessionMetadata.ToSharedRef(), Writer); }
+    LiveCoreProtocol::FMetadata Verified;
+    FString ParseError;
+    if (!LiveCoreProtocol::ReadExistingSession(MetadataB, SessionId, Verified, ParseError, TEXT("player-b")))
+    { AddError(TEXT("Metadata control is invalid.")); return false; }
+    Projection->GetObjectField(TEXT("projection"))->SetStringField(TEXT("game_id"), Verified.GameId);
     Projection->SetStringField(TEXT("session_id"), SessionId);
     Projection->SetStringField(TEXT("schema_version"), TEXT("session-projection-v10-viewer-identities"));
     Projection->GetObjectField(TEXT("projection"))->SetStringField(TEXT("projection_schema"), TEXT("game-view-v14-viewer-identities"));
@@ -421,6 +432,14 @@ bool FLiveCoreHandoffRetryTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Ready metadata/projection path is exactly two requests"), Attempts.Num(), 2);
     FLiveCoreSessionCreationTestAccess::ProjectionReply(Client.Get(), 200, ProjectionA);
     TestTrue(TEXT("Wrong-player projection leaves the entire display cleared"), DisplayClearedForHandoff(Client->GetState()));
+    Attempts.Reset(); Client->ContinuePlayerHandoff();
+    FLiveCoreSessionCreationTestAccess::ExistingReply(Client.Get(), 200, MetadataB, SessionId);
+    FLiveCoreSessionCreationTestAccess::ProjectionReply(Client.Get(), 200, ProjectionB.Replace(*Verified.GameId, TEXT("changed-game")));
+    TestTrue(TEXT("Mismatched projection cannot release the curtain"), DisplayClearedForHandoff(Client->GetState()));
+    Attempts.Reset(); Client->ContinuePlayerHandoff();
+    FLiveCoreSessionCreationTestAccess::ExistingReply(Client.Get(), 200, MetadataB.Replace(*Verified.GameId, TEXT("changed-game")), SessionId);
+    TestTrue(TEXT("Another game cannot release the curtain"), DisplayClearedForHandoff(Client->GetState()));
+    TestEqual(TEXT("No projection fetch for mismatched game metadata"), Attempts.Num(), 1);
     Attempts.Reset(); Client->ContinuePlayerHandoff();
     FLiveCoreSessionCreationTestAccess::ExistingReply(Client.Get(), 200, MetadataB, SessionId);
     const FString RegressedB = ProjectionB.Replace(TEXT("\"session_revision\": 1"), TEXT("\"session_revision\": 0"));

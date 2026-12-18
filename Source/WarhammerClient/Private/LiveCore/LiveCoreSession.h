@@ -292,7 +292,7 @@ bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& Ou
 bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, FMetadata& OutMetadata, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"));
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
-    const FString& ExpectedViewerPlayerId = TEXT("player-a"));
+    const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString());
 // Clear local decision controls while a fresh projection or command outcome is unavailable.
 // The separately retained command envelope and authoritative revision are unchanged.
 void InvalidateDecisionPresentation(FLiveCoreState& State);
@@ -367,6 +367,7 @@ private:
     FString AdministratorToken;
     FString PlayerToken;
     FString CreatingGameId;
+    FString VerifiedGameId; // Private session binding across viewer changes.
     FString ExpectedViewerPlayerId = TEXT("player-a");
     FString HandoffSessionId;
     FString HandoffEndpoint;
