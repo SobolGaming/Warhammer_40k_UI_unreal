@@ -31,3 +31,31 @@ if ($receipt.status -cne 'STOPPED' -or !$receipt.owned -or $receipt.endpoint -cn
 ```
 
 Record tester, UTC, launcher and package commits, Core identity, observations, private captures and exit results. Never publish credentials or session identifiers.
+
+## Automated reproduction
+
+Use the [Unit and Camera recipe](p4-advance.md#prepare-and-compile) on the unchanged Editor target. Run the following in a fresh disposable PowerShell 7 process. The host helper sets development credentials in that process only. Keep 19159 free. The path file selects the tested package or your fresh copy.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+foreach ($name in 'CoreRuntimeProfiles','StartClient','CoreStartupControls','CoreDevelopmentCredentials','CoreStopControls','ClientPackageGuards') {
+    & "./tests/migration/Test-$name.ps1"
+}
+python -B -m unittest discover -s tests/migration -p test_start_client.py
+if ($LASTEXITCODE) { throw 'Python checks failed.' }
+$taskExe = (Get-Content -LiteralPath './.local/p4advance-client-executable.txt' -Raw).Trim()
+& ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskExe -Mode Resources
+foreach ($cycle in 1..2) {
+    $owner = & ./scripts/Start-CoreDevelopmentServer.ps1 -CoreVersion 49.3.0 -Port 19159
+    try {
+        & ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskExe -Mode Core -CoreMode Attach -CoreVersion 49.3.0 -Port 19159
+        & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Port 19159 | Select-Object status
+    } finally {
+        if ($owner.owned) { & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $owner.receiptPath }
+    }
+    & ./scripts/Test-ClientPackage.ps1 -ClientExecutable $taskExe -Mode Core -CoreMode Managed -CoreVersion 49.3.0 -Port 19159
+}
+```
+
+Expect 150 offline cases, 63 Unit and Camera tests, four resource cases, three Attach and three Managed checks per cycle. Verify each owner’s recorded interpreter, authenticated health, survival after Attach and normal stop. Preserve failures and keep logs private.
