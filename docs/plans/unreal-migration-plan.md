@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 246, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 247, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH2 — Declare one Normal shot
+
+[PR #32](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/32) merged at 2026-12-18 21:05:12 UTC as `ef1b8f629f6a387d4501c126b31aa06aa2abc576`. Branch `codex/p5-normal-declaration` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [declaration contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2549-L2573). A disposable public probe stopped at an intervening optional stratagem. In a fresh game the helper declined the offered stratagem, selected Normal, then submitted one legal declaration. Core accepted one matching attack pool and issued a new stratagem decision.
+
+### Implementation
+
+- [ ] Read the current player’s in-phase Normal weapon allocation request for one placed attacking model with one opposing single-model target. Bind the exact weapon copies and profiles, legal candidate, target, source decision and visibility key from the current projection. Withhold unsupported or inconsistent variants. Use Core’s legality and reasons.
+- [ ] Show legal and unavailable weapons separately. Review one eligible weapon against its target, allow cancellation and require a separate confirmation. Prevent stale or cross-viewer actions on refresh, handoff or dispatch. Submit only issued identifiers on the ordinary player command route.
+- [ ] Verify one accepted declaration and one matching attack pool with the next finite decision. Stop there. Defer choosing among multiple legal targets or shots, multiple models, Firing Deck, grants and nested abilities, Overwatch and subsequent attack resolution.
+
+### Verification
+
+- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live declaration test. Check both player views and owned host cleanup.
+- [ ] **P5DECL-V1 — Review without sending.** Open as A. Check two vehicle tokens and zero accepted commands. Verify the out-of-range weapon is unavailable. Review the Skullhurler against B and cancel. Review and refresh to clear the draft. Hand off privately to B, check no submission control, then return to A. No command should have been sent.
+- [ ] **P5DECL-V2 — Confirm one declaration.** Review again and confirm once. Expect HTTP 200, one acceptance and a finite two-option stratagem request for A. Submit nothing else. Close and verify both players, one matching attack pool and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-normal-declaration.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
 
 ## P3-RECT1 — Inspect rectangular vehicle hulls
 
