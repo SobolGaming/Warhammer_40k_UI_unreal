@@ -77,6 +77,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4in-client-executable.txt' -Raw 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p4in-native.json) and [P4IN-V1 and V2](../plans/evidence/2026-12-18-p4in-visible.json) passed. Reproduction is optional.
+
 ## P4IN-V1 — Review before arrival
 
 1. Paste the printed ID into **Session ID** and click **Open existing session** as A. Verify Movement, five placed and seven unplaced models, and three blank Deep Strike rows. Scroll inside the left panel if needed.

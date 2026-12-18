@@ -1,0 +1,79 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "bedbb331b1afcd6ba1d6926472ae9e6b4ac0e8b6",
+  "criteria": "9511153589ac117f6593fbe89c7a6f7a26eff6fe",
+  "runtimeSource": "61fb83734a6f49f00d0ee8a31ba7175f5893322e",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978793649,
+    "executableSha256": "401fbdf935610fad47d1f099e5169a661ce681d2dbbaa20f3f1868eecf858d61",
+    "inventory": {
+      "privatePath": ".local/development/p4in-outside-copy.json",
+      "sha256": "de996cdf1206790a91ec84aa7719d521a5a7267c36c948ca8ad17d04b5444b83"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4in-package-result.json",
+      "sha256": "d7356f1449bf09993be560274e18feaec2b856eb17f9016bcc0bffe75e3abe68"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "8f75597207948fd19493cc1044b07d24903060ea",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4in-visible-20261218T163343Z-379dd2269c8e42a69100c5680c38f433/result.json",
+    "sha256": "0e9e68607f88874cac73021f6d8fde3bab41cba1289fbbc8660945efda530a0e"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T16:33:43.3355533Z",
+    "finishedUtc": "2026-12-18T16:38:04.3434201Z",
+    "gameLifetimeSeconds": 258.3296368,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 45,
+    "index": {
+      "privatePath": ".local/development/p4in-visible-captures/index.json",
+      "sha256": "6fbb8af129f7f12b2ab6aed1cee6fdecd457f02f7c7f9e6628c0a9b7643ce432"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4in-screen-verify.json",
+    "sha256": "cb5e64e2c8f4c3bb94fdde9b4793c7ffe09b7aaaf24e87e20f1e7895ec0b4cc8"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4in-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T16:38:05.4360030Z"
+  },
+  "P4IN-V1": "A saw five placed and seven in reserve. A board pick filled the first row. Cancel cleared all rows. The privacy curtain hid the board. B had no editor. Returning to A restored three blank rows.",
+  "P4IN-V2": "Review showed three pink markers. Edit removed them and retained all values. After a second review and one confirmation, HTTP 200 left eight placed, four unplaced and two movement choices. On both sides of the handoff I inspected all three arrivals at X 2, 4 and 6, Y 56, Z 0 and facing 0 degrees. B could inspect but could not act.",
+  "limits": "Windows packaged Development game only. One three-model ordinary Deep Strike in a disposable round-two game. Other arrivals, normal campaign progression, Linux and visual design acceptance remain separate.",
+  "helperRevision": "11b0a3dc425b95f47de0d36e5b72547fb03a7cdd"
+}
