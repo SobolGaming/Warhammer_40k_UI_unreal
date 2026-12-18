@@ -798,6 +798,16 @@ bool FLiveCoreReturnedDiagnosticsTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Report the supplied code and message only"), LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, 422, true, State) &&
         State.Error.Contains(TEXT("end_on_model_overlap")) && State.Error.Contains(TEXT("Synthetic overlap.")) &&
         !State.Error.Contains(TEXT("do-not-display")));
+    Payload->SetStringField(TEXT("placement_kind"), TEXT("special_arrival"));
+    TestTrue(TEXT("Do not assume other arrival details use this contract"), ReadArrival() && Outcome.ReturnedViolations.IsEmpty());
+    Payload->SetStringField(TEXT("placement_kind"), TEXT("strategic_reserves"));
+    Row->SetStringField(TEXT("violation_code"), TEXT("strategic_reserves_edge_distance"));
+    Row->SetStringField(TEXT("message"), TEXT("Synthetic edge failure."));
+    Row->SetStringField(TEXT("battlefield_edge"), TEXT("do-not-display-edge"));
+    TestTrue(TEXT("Strategic Reserves uses only returned code and message"), ReadArrival() &&
+        Outcome.ReturnedViolations.Num() == 1 && LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, 422, true, State) &&
+        State.Error.Contains(TEXT("strategic_reserves_edge_distance")) && State.Error.Contains(TEXT("Synthetic edge failure.")) &&
+        !State.Error.Contains(TEXT("do-not-display")));
     Payload->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
     TestTrue(TEXT("Do not use another player's direct details"), ReadArrival() && Outcome.ReturnedViolations.IsEmpty());
     Payload->SetStringField(TEXT("active_player_id"), TEXT("player-a"));

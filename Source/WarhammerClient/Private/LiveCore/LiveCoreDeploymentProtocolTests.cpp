@@ -191,7 +191,7 @@ FString AdvanceProjection(int32 Count, int32 Bonus = 4)
 
 // Synthetic ordinary Movement Ingress. The ordered inventory is nested in
 // context, so the top-level interaction carries no exact model count.
-FString DeepStrikeProjection(int32 Count)
+FString ReserveProjection(int32 Count, const TCHAR* Kind)
 {
     FString Body = Projection(Count);
     const int32 At = Body.Find(TEXT("\"pending_decision\""), ESearchCase::CaseSensitive);
@@ -200,7 +200,7 @@ FString DeepStrikeProjection(int32 Count)
     Body.ReplaceInline(TEXT(R"("stage":"setup","current_setup_step":"deploy_armies")"),
         TEXT(R"("stage":"battle","current_setup_step":null,"current_battle_phase":"movement","active_player_id":"player-a","battle_round":2)"));
     Body.ReplaceInline(TEXT(R"("state":"undeployed")"), TEXT(R"("state":"reserves",
-        "state_context":{"reserve_kind":"deep_strike","transport_unit_instance_id":null})"));
+        "state_context":{"reserve_kind":"$kind","transport_unit_instance_id":null})"));
     Body += TEXT(R"("pending_decision":{
         "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
         "request_id":"arrival-1","decision_type":"submit_placement_proposal","is_parameterized":true,
@@ -208,33 +208,33 @@ FString DeepStrikeProjection(int32 Count)
             "payload":{"submission_kind":"parameterized"}}],
         "interaction":{
             "schema_version":"interaction-descriptor-v2-variants","interaction_kind":"multi_model_placement",
-            "proposal_kind":"deep_strike_placement","required_inputs":["model_poses"],
+            "proposal_kind":"$kind_placement","required_inputs":["model_poses"],
             "selected_entity_ids":["unit-1"],"submission_kind":"parameterized",
             "display_hints":{"confirm_label":"Submit Placement","decline_label":null},
             "constraints":{
                 "candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
                 "exact_model_count":null,"maximum_distance_in":null,"maximum_selections":null,
                 "minimum_enemy_distance_in":null,"minimum_selections":null,"may_enter_engagement_range":null,
-                "must_preserve_coherency":true,"placement_kinds":["deep_strike"],
+                "must_preserve_coherency":true,"placement_kinds":["$kind"],
                 "proposal_schema_ref":"proposal-payload.schema.json#/$defs/generic_placement",
                 "submission_schema_ref":"parameterized-submission.schema.json"
             },
             "submission_variants":[{"display_label":"Submit Placement","interaction_kind":"multi_model_placement",
                 "proposal_schema_ref":"proposal-payload.schema.json#/$defs/generic_placement",
-                "required_inputs":["model_poses"],"variant_id":"deep_strike_placement"}]
+                "required_inputs":["model_poses"],"variant_id":"$kind_placement"}]
         },
         "payload":{"proposal_request":$proposal}
     },"pending_proposal":$proposal}})");
     Body.ReplaceInline(TEXT("$proposal"), TEXT(R"({
         "request_id":"arrival-1","decision_type":"submit_placement_proposal","actor_id":"player-a","game_id":"game-1",
-        "battle_round":2,"phase":"movement","unit_instance_id":"unit-1","proposal_kind":"deep_strike_placement",
+        "battle_round":2,"phase":"movement","unit_instance_id":"unit-1","proposal_kind":"$kind_placement",
         "source_decision_request_id":"source-1","source_decision_result_id":"result-1",
         "spatial_context_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-        "movement_phase_action":null,"placement_kinds":["deep_strike"],
+        "movement_phase_action":null,"placement_kinds":["$kind"],
         "context":{"step":"move_units","component_unit_instance_ids":["unit-1"],"model_instance_ids":[$ids],
             "reserve_state":{
                 "player_id":"player-a","unit_instance_id":"unit-1","reserve_origin":"declare_battle_formations",
-                "reserve_kind":"deep_strike","source_rule_ids":["deep_strike"],"points_contribution":0,
+                "reserve_kind":"$kind","source_rule_ids":["$kind"],"points_contribution":0,
                 "declared_during_step":"declare_battle_formations","entered_reserves_battle_round":null,
                 "entered_reserves_phase":null,"required_arrival_battle_round":null,"required_arrival_phase":null,
                 "required_arrival_source_rule_id":null,"required_arrival_placement_kind":null,
@@ -248,7 +248,13 @@ FString DeepStrikeProjection(int32 Count)
         }
     })"));
     Body.ReplaceInline(TEXT("$ids"), *ProposalModelIds(Count));
+    Body.ReplaceInline(TEXT("$kind"), Kind);
     return Body;
+}
+
+FString DeepStrikeProjection(int32 Count)
+{
+    return ReserveProjection(Count, TEXT("deep_strike"));
 }
 }
 
@@ -516,6 +522,8 @@ bool FLiveCoreDeepStrikeOfferTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Only a ground placement, with no placed tokens or finite submissions"),
         State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty() &&
         State.UnplacedModelCount == 3 && State.Models.IsEmpty() && Offer.IsDeepStrike() && Offer.HasPlacementContext() &&
+        Offer.IsReserveArrival() && !Offer.IsStrategicReserves() &&
+        FString(Offer.ReserveKind()).Equals(TEXT("deep_strike"), ESearchCase::CaseSensitive) &&
         !Offer.IsPathMove() && !Offer.IsPrebattle() && Offer.GameId == TEXT("game-1"));
     for (int32 Index = 0; Index < 3; ++Index)
     {
@@ -608,10 +616,62 @@ bool FLiveCoreDeepStrikeOfferTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace LiveCoreDeploymentTest
+{
+bool CheckReserveEnvelope(FAutomationTestBase& Test, const FLiveCoreDeploymentRequest& Offer,
+    const TArray<FLiveCoreDeploymentPose>& Reviewed, const TCHAR* PlayerId, const TCHAR* Kind, const TCHAR* ProposalKind)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    const FString Command = LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Reviewed);
+    if (!Test.TestTrue(TEXT("One v3 parameterized command"), Boundary::ReadCommandEnvelope(
+        Command, Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
+    Test.TestTrue(TEXT("Current session, request, result and revision"),
+        Envelope.CommandId.Equals(TEXT("cmd"), ESearchCase::CaseSensitive) &&
+        Envelope.SessionId.Equals(TEXT("session-test"), ESearchCase::CaseSensitive) && Envelope.ExpectedSessionRevision == 29 &&
+        Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(TEXT("arrival-1"), ESearchCase::CaseSensitive) &&
+        Envelope.ResultId.IsSet() && Envelope.ResultId->Equals(TEXT("cmd-result"), ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive));
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const TSharedPtr<FJsonObject>* Attempt = nullptr;
+    if (!Test.TestTrue(TEXT("Only the five generic reserve placement fields"),
+        Payload->Values.Num() == 5 && Payload->TryGetObjectField(TEXT("attempted_placement"), Attempt) &&
+        Payload->GetStringField(TEXT("proposal_request_id")).Equals(TEXT("arrival-1"), ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("proposal_kind")).Equals(ProposalKind, ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("placement_kind")).Equals(Kind, ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("unit_instance_id")).Equals(TEXT("unit-1"), ESearchCase::CaseSensitive))) { return false; }
+    auto MatchesUnit = [PlayerId](const TSharedPtr<FJsonObject>& Row)
+    {
+        return Row.IsValid() && Row->GetStringField(TEXT("army_id")).Equals(TEXT("army-1"), ESearchCase::CaseSensitive) &&
+            Row->GetStringField(TEXT("player_id")).Equals(PlayerId, ESearchCase::CaseSensitive) &&
+            Row->GetStringField(TEXT("unit_instance_id")).Equals(TEXT("unit-1"), ESearchCase::CaseSensitive);
+    };
+    if (!Test.TestTrue(TEXT("One physical unit placement"), MatchesUnit(*Attempt) && (*Attempt)->Values.Num() == 4)) { return false; }
+    const auto& Rows = (*Attempt)->GetArrayField(TEXT("model_placements"));
+    if (!Test.TestEqual(TEXT("Complete ordered inventory"), Rows.Num(), Reviewed.Num())) { return false; }
+    for (int32 Index = 0; Index < Rows.Num(); ++Index)
+    {
+        const auto Row = Rows[Index]->AsObject();
+        const auto& Expected = Reviewed[Index];
+        if (!Test.TestTrue(TEXT("Each physical model retains the issued aliases"), MatchesUnit(Row) && Row->Values.Num() == 5 &&
+            Row->GetStringField(TEXT("model_instance_id")).Equals(Expected.ModelId, ESearchCase::CaseSensitive))) { return false; }
+        const auto Pose = Row->GetObjectField(TEXT("pose"));
+        const auto Point = Pose->GetObjectField(TEXT("position"));
+        const auto Facing = Pose->GetObjectField(TEXT("facing"));
+        Test.TestTrue(TEXT("Only the reviewed ground pose and explicit facing"), Pose->Values.Num() == 2 &&
+            Point->Values.Num() == 3 && Facing->Values.Num() == 1 &&
+            Point->GetNumberField(TEXT("x")) == Expected.PositionInches.X &&
+            Point->GetNumberField(TEXT("y")) == Expected.PositionInches.Y && Point->GetNumberField(TEXT("z")) == 0 &&
+            Facing->GetNumberField(TEXT("degrees")) == Expected.FacingDegrees);
+    }
+    return true;
+}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeepStrikeEnvelopeTest, "Warhammer.LiveCore.Unit.DeepStrike.Envelope", LiveCoreDeploymentTest::ProtocolFlags)
 bool FLiveCoreDeepStrikeEnvelopeTest::RunTest(const FString& Parameters)
 {
-    namespace Boundary = Warhammer::Migration::E01;
     FLiveCoreState State;
     FString Error;
     const FString Body = LiveCoreDeploymentTest::DeepStrikeProjection(3).Replace(TEXT("player-a"), TEXT("player-b"));
@@ -624,50 +684,10 @@ bool FLiveCoreDeepStrikeEnvelopeTest::RunTest(const FString& Parameters)
         {TEXT("model-2"), FVector2D(4, 56.25), 45.5},
         {TEXT("model-1"), FVector2D(6, 56), 359.125}
     };
+    if (!LiveCoreDeploymentTest::CheckReserveEnvelope(*this, Offer, Reviewed, TEXT("player-b"),
+        TEXT("deep_strike"), TEXT("deep_strike_placement"))) { return false; }
     auto Poses = Reviewed;
     auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Poses); };
-    Boundary::FCommandEnvelope Envelope;
-    Boundary::FReadError ReadError;
-    if (!TestTrue(TEXT("One v3 parameterized command"), Boundary::ReadCommandEnvelope(
-        Encode(), Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
-    TestTrue(TEXT("Current session, request, result and revision"),
-        Envelope.CommandId.Equals(TEXT("cmd"), ESearchCase::CaseSensitive) &&
-        Envelope.SessionId.Equals(TEXT("session-test"), ESearchCase::CaseSensitive) && Envelope.ExpectedSessionRevision == 29 &&
-        Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(TEXT("arrival-1"), ESearchCase::CaseSensitive) &&
-        Envelope.ResultId.IsSet() && Envelope.ResultId->Equals(TEXT("cmd-result"), ESearchCase::CaseSensitive) &&
-        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive));
-    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
-    const TSharedPtr<FJsonObject>* Attempt = nullptr;
-    if (!TestTrue(TEXT("Only the five generic Deep Strike fields"),
-        Payload->Values.Num() == 5 && Payload->TryGetObjectField(TEXT("attempted_placement"), Attempt) &&
-        Payload->GetStringField(TEXT("proposal_request_id")).Equals(TEXT("arrival-1"), ESearchCase::CaseSensitive) &&
-        Payload->GetStringField(TEXT("proposal_kind")).Equals(TEXT("deep_strike_placement"), ESearchCase::CaseSensitive) &&
-        Payload->GetStringField(TEXT("placement_kind")).Equals(TEXT("deep_strike"), ESearchCase::CaseSensitive) &&
-        Payload->GetStringField(TEXT("unit_instance_id")).Equals(TEXT("unit-1"), ESearchCase::CaseSensitive))) { return false; }
-    auto MatchesUnit = [](const TSharedPtr<FJsonObject>& Row)
-    {
-        return Row.IsValid() && Row->GetStringField(TEXT("army_id")).Equals(TEXT("army-1"), ESearchCase::CaseSensitive) &&
-            Row->GetStringField(TEXT("player_id")).Equals(TEXT("player-b"), ESearchCase::CaseSensitive) &&
-            Row->GetStringField(TEXT("unit_instance_id")).Equals(TEXT("unit-1"), ESearchCase::CaseSensitive);
-    };
-    if (!TestTrue(TEXT("One physical unit placement"), MatchesUnit(*Attempt) && (*Attempt)->Values.Num() == 4)) { return false; }
-    const auto& Rows = (*Attempt)->GetArrayField(TEXT("model_placements"));
-    if (!TestEqual(TEXT("Complete ordered inventory"), Rows.Num(), Reviewed.Num())) { return false; }
-    for (int32 Index = 0; Index < Rows.Num(); ++Index)
-    {
-        const auto Row = Rows[Index]->AsObject();
-        const auto& Expected = Reviewed[Index];
-        if (!TestTrue(TEXT("Each physical model retains the issued aliases"), MatchesUnit(Row) && Row->Values.Num() == 5 &&
-            Row->GetStringField(TEXT("model_instance_id")).Equals(Expected.ModelId, ESearchCase::CaseSensitive))) { return false; }
-        const auto Pose = Row->GetObjectField(TEXT("pose"));
-        const auto Point = Pose->GetObjectField(TEXT("position"));
-        const auto Facing = Pose->GetObjectField(TEXT("facing"));
-        TestTrue(TEXT("Only the reviewed ground pose and explicit facing"), Pose->Values.Num() == 2 &&
-            Point->Values.Num() == 3 && Facing->Values.Num() == 1 &&
-            Point->GetNumberField(TEXT("x")) == Expected.PositionInches.X &&
-            Point->GetNumberField(TEXT("y")) == Expected.PositionInches.Y && Point->GetNumberField(TEXT("z")) == 0 &&
-            Facing->GetNumberField(TEXT("degrees")) == Expected.FacingDegrees);
-    }
     Poses.Swap(0, 2);
     TestTrue(TEXT("Reordered poses rejected"), Encode().IsEmpty());
     Poses = Reviewed; Poses.Pop();
@@ -682,6 +702,99 @@ bool FLiveCoreDeepStrikeEnvelopeTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Already placed model rejected"), Encode().IsEmpty());
     Offer = *State.Deployment; Offer.RulesetHash = TEXT("setup");
     TestTrue(TEXT("Mixed deployment context rejected"), Encode().IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreStrategicReservesTest, "Warhammer.LiveCore.Unit.StrategicReserves.OfferAndEnvelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreStrategicReservesTest::RunTest(const FString& Parameters)
+{
+    const FString Original = LiveCoreDeploymentTest::ReserveProjection(1, TEXT("strategic_reserves"));
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&](const FString& Body)
+    { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")); };
+    TestFalse(TEXT("Wrong authenticated viewer"), LiveCoreProtocol::ReadProjection(
+        Original, TEXT("session-test"), State, Error, TEXT("player-b"), TEXT("game-1")));
+    TestFalse(TEXT("Wrong authenticated game"), LiveCoreProtocol::ReadProjection(
+        Original, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-2")));
+    if (!TestTrue(TEXT("One ordinary round-two Strategic Reserves model"), Read(Original) &&
+        State.Deployment.IsSet() && State.Deployment->Members.Num() == 1)) { return false; }
+    const auto Offer = *State.Deployment;
+    TestTrue(TEXT("A single unplaced member with no path or finite options"),
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty() &&
+        State.UnplacedModelCount == 1 && State.Models.IsEmpty() && Offer.HasPlacementContext() &&
+        Offer.Action == ELiveCoreGroundAction::StrategicReserves && Offer.IsStrategicReserves() &&
+        Offer.IsReserveArrival() && !Offer.IsDeepStrike() && !Offer.IsPrebattle() && !Offer.IsPathMove() &&
+        FString(Offer.ReserveKind()).Equals(TEXT("strategic_reserves"), ESearchCase::CaseSensitive) &&
+        Offer.Members[0].ModelId.Equals(TEXT("model-1"), ESearchCase::CaseSensitive) &&
+        Offer.Members[0].RadiusInches == 1.125 && Offer.Members[0].PlacedPoseDigest.IsEmpty());
+
+    TArray<FLiveCoreDeploymentPose> Reviewed = {{TEXT("model-1"), FVector2D(7, 57), 0}};
+    if (!LiveCoreDeploymentTest::CheckReserveEnvelope(*this, Offer, Reviewed, TEXT("player-a"),
+        TEXT("strategic_reserves"), TEXT("strategic_reserves_placement"))) { return false; }
+    Reviewed[0].PositionInches.Y = 55;
+    TestFalse(TEXT("Edge legality belongs to Core"), LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Reviewed).IsEmpty());
+    Reviewed[0].Waypoints.Add(FLiveCoreWaypoint{FVector2D(7, 56), 0});
+    TestTrue(TEXT("No paths on arrival"), LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Reviewed).IsEmpty());
+    Reviewed[0].Waypoints.Reset();
+    auto Extra = Offer;
+    Extra.Members.Add(FLiveCoreDeploymentMember{TEXT("model-2"), 2.125});
+    Reviewed.Add(FLiveCoreDeploymentPose{TEXT("model-2"), FVector2D(9, 57), 0});
+    TestTrue(TEXT("Encoder also refuses a matching second member and pose"),
+        LiveCoreProtocol::MakeDeploymentCommand(Extra, TEXT("cmd"), Reviewed).IsEmpty());
+
+    auto Withheld = [&](const FString& Body)
+    {
+        return Read(Body) && !State.Deployment.IsSet() && State.Options.IsEmpty() &&
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment;
+    };
+    TestTrue(TEXT("No multi-model Strategic Reserves offer"),
+        Withheld(LiveCoreDeploymentTest::ReserveProjection(2, TEXT("strategic_reserves"))));
+    auto Block = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Original, ESearchCase::CaseSensitive) && Withheld(Changed));
+    };
+    Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Block(TEXT(R"("battle_round":2)"), TEXT(R"("battle_round":3)"));
+    Block(TEXT(R"("variant_id":"strategic_reserves_placement")"), TEXT(R"("variant_id":"deep_strike_placement")"));
+    Block(TEXT(R"("must_preserve_coherency":true,"placement_kinds":["strategic_reserves"])"),
+        TEXT(R"("must_preserve_coherency":true,"placement_kinds":["deep_strike"])"));
+    Block(TEXT(R"("movement_phase_action":null,"placement_kinds":["strategic_reserves"])"),
+        TEXT(R"("movement_phase_action":null,"placement_kinds":["strategic_reserves","deep_strike"])"));
+    Block(TEXT(R"("placement_kinds":["strategic_reserves"])"), TEXT(R"("placement_kinds":["strategic_reserves","deep_strike"])"));
+    Block(TEXT("strategic_reserves_placement"), TEXT("deep_strike_placement"));
+    Block(TEXT(R"("reserve_kind":"strategic_reserves","source_rule_ids")"), TEXT(R"("reserve_kind":"deep_strike","source_rule_ids")"));
+    Block(TEXT(R"("source_rule_ids":["strategic_reserves"])"), TEXT(R"("source_rule_ids":["deep_strike"])"));
+    Block(TEXT(R"("reserve_kind":"strategic_reserves","transport_unit_instance_id")"),
+        TEXT(R"("reserve_kind":"deep_strike","transport_unit_instance_id")"));
+    Block(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"carrier")"));
+    Block(TEXT(R"("embarked_unit_instance_ids":[])"), TEXT(R"("embarked_unit_instance_ids":["cargo"])"));
+    Block(TEXT(R"("large_model_exception_used":false)"), TEXT(R"("large_model_exception_used":true)"));
+    Block(TEXT(R"("component_unit_instance_ids":["unit-1"])"), TEXT(R"("component_unit_instance_ids":["unit-1","leader"])"));
+    Block(TEXT(R"("model_instance_ids":["model-1"])"), TEXT(R"("model_instance_ids":["other"])"));
+    Block(TEXT(R"("state":"reserves")"), TEXT(R"("state":"undeployed")"));
+    Block(TEXT(R"("radius_inches":1.125)"), TEXT(R"("radius_inches":0)"));
+    FString Divergent = Original;
+    const int32 LastResult = Original.Find(TEXT("result-1"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+    if (LastResult == INDEX_NONE) { return false; }
+    Divergent[LastResult] = TEXT('R');
+    TestTrue(TEXT("A stale second proposal withholds the editor"), Withheld(Divergent));
+
+    TestTrue(TEXT("Unchanged offer matches"), Read(Original) && State.Deployment.IsSet() && Offer.Matches(*State.Deployment));
+    auto Stale = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        TestTrue(Before, Read(Original.Replace(Before, After, ESearchCase::CaseSensitive)) &&
+            State.Deployment.IsSet() && !Offer.Matches(*State.Deployment));
+    };
+    Stale(TEXT("arrival-1"), TEXT("arrival-2"));
+    Stale(TEXT("result-1"), TEXT("result-2"));
+    Stale(TEXT("01234567"), TEXT("11234567"));
+    TestTrue(TEXT("The same single model offered for Deep Strike invalidates Strategic Reserves"),
+        Read(LiveCoreDeploymentTest::DeepStrikeProjection(1)) && State.Deployment.IsSet() &&
+        State.Deployment->IsDeepStrike() && !Offer.Matches(*State.Deployment));
+    Stale(TEXT(R"("session_revision":29)"), TEXT(R"("session_revision":30)"));
+    TestFalse(TEXT("An older projection cannot restore the offer"), Read(Original));
     return true;
 }
 
