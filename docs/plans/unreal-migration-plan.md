@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 255, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 256, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH4 — Choose one attack die
+
+[PR #35](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/35) merged at 2026-12-18 22:12:15 UTC as `a97eaa615c6e608042f12714b8c4e855bf0a03ec`. Branch `codex/p5-attack-die` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [attack count contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2596-L2606) and [two-die resolution test](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/rules/section10/test_random_attack_count_reroll.py#L252-L329).
+
+### Implementation
+
+- [ ] Identify the acting player’s private finite two-die attack count decision using Core’s current roll, Command Re-roll use and permission. Bind each option through its issued selection index. Display both faces with one-based positions, including equal faces and reversed option order. Keep the original option IDs.
+- [ ] Keep ordinary finite behavior for unsupported shapes and withhold private details for B. Clear the die details on refresh, dispatch, handoff and changed decisions. Submit only the selected option.
+- [ ] Confirm one replacement of the second die without another CP spend. Check both viewer histories and the gathered attacks including the fixture’s Rapid Fire 3 bonus. Core applies the [pending bonus](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/ranged_attack_count_gathering.py#L273-L277) after the roll. Only the verifier expects that number. Stop at the next Core decision. Leave other roll classes, an event history panel and subsequent decisions separate.
+
+### Verification
+
+- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live selection test. Check both views and owned host cleanup.
+- [ ] **P5DIE-V1 — Inspect the two dice.** Open as A. Check both positions, faces and zero accepted commands. Refresh, verify the same roll and hand off privately to B. Check that the request is hidden and the dice and options are absent. Return privately to A.
+- [ ] **P5DIE-V2 — Replace the second die.** Choose Die 2 once. Wait for HTTP 200 and one acceptance. Verify the picker clears. Do not submit another action. Close and check the replacement, unchanged first die, gathered attacks, both viewer histories, no second spend and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-die.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
 
 ## P6-EXIT1 — Drain pending Slate draws on game window close
 

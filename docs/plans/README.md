@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-SH4** covers [Attack die selection](../development/p5-attack-die.md).
+
 **P6-EXIT1** in [PR #35](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/35) covers [Viewport shutdown](../development/p6-viewport-shutdown.md). [318 automated checks](evidence/2026-12-18-p6exit-native.json) and [both screen checks](evidence/2026-12-18-p6exit-visible.json) passed.
 
 **P5-SH3** in [PR #34](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/34) covers [Attack count re-roll](../development/p5-attack-count-reroll.md). [318 automated checks](evidence/2026-12-18-p5roll-native.json) and [both screen checks](evidence/2026-12-18-p5roll-visible.json) passed.
