@@ -4,7 +4,7 @@
 
 Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [single canonical migration plan](docs/plans/unreal-migration-plan.md) before work. It alone owns scope, priorities, milestone checklists and parity acceptance. `unreal-development-plan.md` is a compatibility pointer, and other plans/research/evidence are supporting documents. The owner explicitly confirmed Arcade as the Python UI baseline; `_python` was a naming mistake.
 
-Active **P4-RX1** on `codex/p4-overwatch-decline` from PR #21 merge `cacd87b`. Follow the [Overwatch guide](docs/development/p4-overwatch-decline.md). Keep the HTTP limitation explicit. Successful decline and targeting remain separate.
+Completed **[P4-RX1 / PR #22](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/22)** on `codex/p4-overwatch-decline` from PR #21 merge `cacd87b`. Follow the [Overwatch guide](docs/development/p4-overwatch-decline.md). Keep the HTTP limitation explicit. Successful decline and targeting remain separate. [227 checks](docs/plans/evidence/2026-12-18-p4rx-native.json) and [the two screen checks](docs/plans/evidence/2026-12-18-p4rx-visible.json) passed for the diagnostic. No owner retest is required.
 
 Completed **[P4-HOST1 / PR #21](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/21)** on `codex/p4-host-identity` from PR #20 merge `4c02699`. Follow the [startup guide](docs/development/p4-host-identity.md). [223 distinct automated checks](docs/plans/evidence/2026-12-18-p4host-native.json) and the [packaged screen check](docs/plans/evidence/2026-12-18-p4host-visible.json) passed using the previous Game and Core. No owner retest is required.
 

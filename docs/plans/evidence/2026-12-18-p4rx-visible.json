@@ -1,0 +1,78 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "cacd87b23c237e7aabbd7186fb648ea927e9c96f",
+  "criteria": "33b14f6f8bf9fcd448a11df43fcac38fa3d7abc9",
+  "runtimeSource": "99956a53837f068eeaf696e56313a5e66573301e",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978559153,
+    "executableSha256": "5e6406868ea1046b33aa4c41fa88d3b2bffe0445c5e62c45adf5bf8af9764c96",
+    "inventory": {
+      "privatePath": ".local/development/p4rx-outside-copy.json",
+      "sha256": "0207f23b84d6600980cfcf49dfa3609ee6145c3a9f37a1cac9c34341d6c149cd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4rx-package-result.json",
+      "sha256": "2863b5e37ebc7fd844955708e670b6434bb1cfdd2e84d85e3aa3ce9bb9877884"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "ed35493cfd56e75030a39801eedb743c68eed47d",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4rx-visible-20261218T161805Z-37e6c6ef6ea5495793d89bfc25a60f57/result.json",
+    "sha256": "162458bb945855fb1124d40a50f7944f572c58b9c30f8cc149570470d7e88106"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T16:18:05.5252385Z",
+    "finishedUtc": "2026-12-18T16:18:59.2801943Z",
+    "gameLifetimeSeconds": 51.2058434,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 10,
+    "index": {
+      "privatePath": ".local/development/p4rx-visible-captures/index.json",
+      "sha256": "8192275bf03b584afa22490e1174102d5abd22bf4e37efbf9bdd68891c165cdc"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4rx-screen-verify.json",
+    "sha256": "e783725de06665a565f2fe5bff281c475704e95517852a99fd2757b70e331165"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4rx-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T16:19:00.4817722Z"
+  },
+  "P4RX-V1": "A saw ten placed models and four reserves with no response action. Handoff hid the board and player details. B saw the Fire Overwatch warning and diagnostic action, including after refresh.",
+  "P4RX-V2": "One explicit decline returned HTTP 400 canonical_schema_invalid at $.submission with zero actions accepted. All ten tokens remained visible in place. Clicking one left inspection paused. No handoff, replay or new decision was available.",
+  "limits": "The live game remained at the reaction. Successful resolution, targeting and Linux remain unverified."
+}

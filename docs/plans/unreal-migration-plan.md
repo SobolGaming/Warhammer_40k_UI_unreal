@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 214, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 215, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -19,10 +19,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain separate source and requirements reviews. Run positive and negative parser and command controls, Windows Editor and packaged Game builds, launcher, Unit, Camera, resource, Managed and Attach checks.
-- [ ] **P4RX-V1 — Response ownership.** Open the prepared game as A. Check the ten models and four reserves with no response action. Hand off through the privacy curtain. As B check the named reaction, explicit limitation and diagnostic action. Refresh and check the same offer.
-- [ ] **P4RX-V2 — Rejected decline.** Submit the diagnostic decline once. Expect HTTP 400 `canonical_schema_invalid`, no accepted action, no further submission, the same ten visible tokens with inspection paused and a retained unresolved command. Do not replay the request. Close normally, verify both player views and stop the separate host.
+- [x] **P4RX-V1 — Response ownership.** Open the prepared game as A. Check the ten models and four reserves with no response action. Hand off through the privacy curtain. As B check the named reaction, explicit limitation and diagnostic action. Refresh and check the same offer.
+- [x] **P4RX-V2 — Rejected decline.** Submit the diagnostic decline once. Expect HTTP 400 `canonical_schema_invalid`, no accepted action, no further submission, the same ten visible tokens with inspection paused and a retained unresolved command. Do not replay the request. Close normally, verify both player views and stop the separate host.
 
-Both graphical criteria block this PR. Codex uses Computer Use on Windows x64 with one standalone Development Game window for at most ten minutes. Follow the [two-terminal setup and test steps](../development/p4-overwatch-decline.md) on this candidate with Core 49.3.0. Record tester, UTC, exact revisions, observations, private evidence and cleanup. No owner style choice. Linux is untested.
+Both required graphical criteria passed. Codex used Computer Use on Windows x64 with one standalone Development Game window for at most ten minutes. Follow the [two-terminal setup and test steps](../development/p4-overwatch-decline.md) on this candidate with Core 49.3.0. Record tester, UTC, exact revisions, observations, private evidence and cleanup. No owner style choice. Linux is untested.
 
 ### Windows checks on 2026-12-18
 
@@ -38,9 +38,13 @@ The tested Windows x64 Development Game at `99956a5` has 50 files (978,559,153 b
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4rx\99956a5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
 
+### Packaged screen result
+
+[P4RX-V1 and P4RX-V2 passed](evidence/2026-12-18-p4rx-visible.json) using Computer Use from 16:18:05 to 16:18:59 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `99956a5` at checkpoint `ed35493` with a separate Core 49.3.0 host. A saw ten placed models and four reserves with no response action. Handoff hid the board and player details. B saw the Fire Overwatch warning and diagnostic action, including after refresh. One explicit decline returned HTTP 400 canonical_schema_invalid at $.submission with zero actions accepted. All ten tokens remained visible in place. Clicking one left inspection paused. No handoff, replay or new decision was available. The launcher and game exited normally. The host survived the client and stopped without force after both player snapshots matched. Private receipts and 10 captures are indexed in the evidence. No owner retest is required.
+
 ### Separate follow-up
 
-- [ ] **P4-RX2** needs Core to accept the decline before verifying no CP spent, no effect and a resumed parent. A passing diagnostic will leave this unchecked.
+- [ ] **P4-RX2** needs Core to accept the decline before verifying no CP spent, no effect and a resumed parent. The diagnostic leaves this unchecked.
 - [ ] **P4-IN1** can proceed independently. In a separate HTTP probe on 2026-12-18, B took the existing Deep Strike selection as its only unit and placed it in reserve. With no placed defender, both players completed round one and Core offered A round-two Ingress. A second public HTTP probe placed the three Deep Strike models at (2,56), (4,56) and (6,56). Both views agreed, all nine other models were unchanged and A had another movement unit choice. Keep the canonical client fixture intact. Prove placement in the Unreal client separately.
 
 ## P4-HOST1 — Windows Core startup reliability
@@ -117,7 +121,7 @@ Core rolled a one-inch bonus. Cancelling the picked waypoint kept that bonus and
 
 An independent HTTP probe after the P4-MV2 stopping point found a Core 49.3.0 blocker. In two fresh reference games, A chose Remain Stationary for the placed infantry and both reserves. B then received `submit_stratagem_target_proposal` with `payload.declinable` true. The [documented decline](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2222) returned HTTP 400 `canonical_schema_invalid` at `$.submission`. The [shared HTTP payload schema](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/contracts/schemas/proposal-payload.schema.json#L5-L48) omits this decline. The same alternative is absent from the schema inspected at upstream `80cb5c5`. Only the pinned runtime was exercised. The Core checkout is unchanged.
 
-- [ ] **P4-RX1 — Next phase.** Handle the optional reaction for the acting viewer. Preserve the explicit HTTP error and an unchanged board on the affected contract. Leave the successful decline, parent resumption and round-two reserve arrival checks open until proven through public commands. Never advance a pending request locally.
+- [x] **[P4-RX1 — Reaction diagnostic](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement).** Handle the optional reaction for the acting viewer. Preserve the explicit HTTP error and an unchanged board on the affected contract. Leave the successful decline, parent resumption and round-two reserve arrival checks open until proven through public commands. Never advance a pending request locally.
 - [x] **[P4-HOST1 — Windows startup](#p4-host1--windows-core-startup-reliability).** Before the next session milestone, handle a temporarily unavailable process module on the retained launcher. Reproduce the missing observation without a process restart. Check bounded failure, unchanged ownership and packaged startup. This issue occurred before session creation in both PR #19 and PR #20.
 
 ## P4-MV1 — One ordinary Normal Move
@@ -947,7 +951,7 @@ Verification:
 
 ### P4 — Play setup, placement and movement through Core
 
-[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. The broader setup, placement and movement criteria remain open.
+[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. [P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verified the blocked end-of-Movement reaction. The broader setup, placement and movement criteria remain open.
 
 Implementation:
 
@@ -962,6 +966,8 @@ Verification:
 - [ ] Separately verify invalid same-context retry/draft retention versus changed-context draft teardown. Do not replace deployment/movement with a private Core mutation or fabricated start state.
 
 ### P5 — Complete remaining supported interactions and progression
+
+[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open.
 
 Implementation:
 

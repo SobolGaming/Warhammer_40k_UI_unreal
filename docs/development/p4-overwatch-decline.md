@@ -77,6 +77,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4rx-client-executable.txt' -Raw 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p4rx-native.json) and [P4RX-V1 and V2](../plans/evidence/2026-12-18-p4rx-visible.json) passed. Reproduction is optional. The reaction remains unresolved.
+
 ## P4RX-V1 — Response ownership
 
 1. Paste the printed ID in **Session ID**, choose **Open existing session** and check the Movement phase. Player A should see ten placed and four unplaced models, with no decline action.
