@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 252, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 253, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P6-EXIT1 — Drain pending Slate draws on game window close
+
+[PR #34](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/34) merged at 2026-12-18 21:58:42 UTC as `20a36a4d39f2b642d29e357d8dd049fe7b7499f7`. Branch `codex/p6-viewport-shutdown` starts there. The [first P5-SH3 run](evidence/2026-12-18-p5roll-visible.json) crashed during Alt+F4 in UE 5.8. Its render thread released a scene viewport whose destruction requires the game thread. The same build later exited cleanly. Address this intermittent risk before continuing shooting. Use the existing Core 49.3.0 fixture.
+
+### Implementation
+
+- [ ] On close of the attached live game viewport, drain queued Slate draws on the game thread while the engine still owns that viewport. Record a single non-sensitive completion message. Keep normal frame rendering and engine window handling intact.
+- [ ] Detach from the original viewport on shutdown. Avoid retaining the scene or viewport. Handle unavailable Slate or renderer safely. Leave the engine, Core, game decisions and launcher unchanged.
+- [ ] Reuse the P5-SH3 attack-count scenario. Confirm two independent clean closures on the same package, each after private handoff back to the unselected dice. This addresses the observed close path only.
+
+### Verification
+
+- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and live Command Re-roll regression. Verify host cleanup.
+- [ ] **P6EXIT-V1 — Close after handoff.** Open the prepared game as A, refresh and hand off to B and back. Spend one CP, check two choices, B’s hidden view and A’s restored options. Press Alt+F4. Check exactly one drain message, no crash, zero game and launcher exits, both player histories, no re-rolled die and normal host cleanup.
+- [ ] **P6EXIT-V2 — Repeat on a fresh host.** Repeat V1 with a fresh session and host on the same package. Require all the same checks independently. Preserve both results.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p6-viewport-shutdown.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
 
 ## P5-SH3 — Read the attack roll and spend a Command Re-roll
 
