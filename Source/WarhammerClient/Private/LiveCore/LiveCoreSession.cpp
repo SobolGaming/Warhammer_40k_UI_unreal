@@ -546,7 +546,7 @@ bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TShared
         !Exact(Digest, OfferDigest(Object(Handler, TEXT("proposal_request"))))) { return false; }
 
     FString Game, Active, Window;
-    int64 Round;
+    int64 Round = 0;
     if (!IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
         !IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) ||
         !String(Projection, TEXT("game_id"), Game) || Game.TrimStartAndEnd().IsEmpty() ||

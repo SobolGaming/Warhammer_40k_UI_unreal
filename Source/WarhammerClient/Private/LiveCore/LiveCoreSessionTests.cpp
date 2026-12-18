@@ -14,7 +14,7 @@
 namespace
 {
 namespace E01 = Warhammer::Migration::E01;
-constexpr EAutomationTestFlags Flags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
+constexpr EAutomationTestFlags LiveSessionTestFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
 FString FixturePath(const TCHAR* Relative)
 {
     return FPaths::Combine(FPaths::ProjectDir(), TEXT("tests/migration/fixtures/5f509724da25a2f6ded0c2739a8e7c84bdf59c91"), Relative);
@@ -161,7 +161,7 @@ bool LoadOverwatchControl(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Ro
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEndpointTest, "Warhammer.LiveCore.Unit.Endpoint", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEndpointTest, "Warhammer.LiveCore.Unit.Endpoint", LiveSessionTestFlags)
 bool FLiveCoreEndpointTest::RunTest(const FString& Parameters)
 {
     FString Endpoint, Error;
@@ -173,7 +173,7 @@ bool FLiveCoreEndpointTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEnvelopeTest, "Warhammer.LiveCore.Unit.Envelope", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEnvelopeTest, "Warhammer.LiveCore.Unit.Envelope", LiveSessionTestFlags)
 bool FLiveCoreEnvelopeTest::RunTest(const FString& Parameters)
 {
     E01::FCommandEnvelope Envelope; E01::FReadError Error;
@@ -196,7 +196,7 @@ bool FLiveCoreEnvelopeTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCreatedIdentityTest, "Warhammer.LiveCore.Unit.CreatedIdentity", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCreatedIdentityTest, "Warhammer.LiveCore.Unit.CreatedIdentity", LiveSessionTestFlags)
 bool FLiveCoreCreatedIdentityTest::RunTest(const FString& Parameters)
 {
     FString Text, Error; if (!LoadRuntimeMetadataControl(*this, Text)) { return false; }
@@ -214,7 +214,7 @@ bool FLiveCoreCreatedIdentityTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreExistingIdentityTest, "Warhammer.LiveCore.Unit.ExistingSessionIdentity", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreExistingIdentityTest, "Warhammer.LiveCore.Unit.ExistingSessionIdentity", LiveSessionTestFlags)
 bool FLiveCoreExistingIdentityTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
@@ -274,7 +274,7 @@ bool FLiveCoreExistingIdentityTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreProjectionTest, "Warhammer.LiveCore.Unit.ProjectionPrivacyAndGeometry", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreProjectionTest, "Warhammer.LiveCore.Unit.ProjectionPrivacyAndGeometry", LiveSessionTestFlags)
 bool FLiveCoreProjectionTest::RunTest(const FString& Parameters)
 {
     FString Text, Error; if (!Load(*this, TEXT("wire/view_initial/playerA.json"), Text)) { return false; }
@@ -303,7 +303,7 @@ bool FLiveCoreProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreModelInventoryTest, "Warhammer.LiveCore.Unit.ModelInventory", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreModelInventoryTest, "Warhammer.LiveCore.Unit.ModelInventory", LiveSessionTestFlags)
 bool FLiveCoreModelInventoryTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
@@ -364,7 +364,7 @@ bool FLiveCoreModelInventoryTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDecisionPresentationTest, "Warhammer.LiveCore.Unit.DecisionPresentationTransitions", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDecisionPresentationTest, "Warhammer.LiveCore.Unit.DecisionPresentationTransitions", LiveSessionTestFlags)
 bool FLiveCoreDecisionPresentationTest::RunTest(const FString& Parameters)
 {
     FString Text, HiddenText, Error;
@@ -433,7 +433,7 @@ bool FLiveCoreDecisionPresentationTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOfferTest, "Warhammer.LiveCore.Unit.Overwatch.Offer", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOfferTest, "Warhammer.LiveCore.Unit.Overwatch.Offer", LiveSessionTestFlags)
 bool FLiveCoreOverwatchOfferTest::RunTest(const FString& Parameters)
 {
     TSharedPtr<FJsonObject> Root;
@@ -525,7 +525,7 @@ bool FLiveCoreOverwatchOfferTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchDeclineTest, "Warhammer.LiveCore.Unit.Overwatch.Decline", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchDeclineTest, "Warhammer.LiveCore.Unit.Overwatch.Decline", LiveSessionTestFlags)
 bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
 {
     TSharedPtr<FJsonObject> Root;
@@ -577,7 +577,7 @@ bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDecisionInvalidationTest, "Warhammer.LiveCore.Unit.DecisionPresentationInvalidation", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDecisionInvalidationTest, "Warhammer.LiveCore.Unit.DecisionPresentationInvalidation", LiveSessionTestFlags)
 bool FLiveCoreDecisionInvalidationTest::RunTest(const FString& Parameters)
 {
     FString Text, Other, Error;
@@ -616,7 +616,7 @@ bool FLiveCoreDecisionInvalidationTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOutcomeTest, "Warhammer.LiveCore.Unit.OutcomeAndUncertainErrors", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOutcomeTest, "Warhammer.LiveCore.Unit.OutcomeAndUncertainErrors", LiveSessionTestFlags)
 bool FLiveCoreOutcomeTest::RunTest(const FString& Parameters)
 {
     FString Text, Error; if (!LoadReceiptControl(*this, TEXT("wire/finite_accepted/playerA.json"), Text)) { return false; }
@@ -651,7 +651,7 @@ bool FLiveCoreOutcomeTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreProjectionVersionTest, "Warhammer.LiveCore.Unit.ProjectionVersionAndReadRecovery", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreProjectionVersionTest, "Warhammer.LiveCore.Unit.ProjectionVersionAndReadRecovery", LiveSessionTestFlags)
 bool FLiveCoreProjectionVersionTest::RunTest(const FString& Parameters)
 {
     FString Before, After, Receipt, Rejection, Error;
@@ -711,7 +711,7 @@ bool FLiveCoreProjectionVersionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Recovery restores the unplaced count"), Warhammer::LiveCore::ModelSummary(RejectedState, Hit).Contains(TEXT("4 unplaced")));
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnedDiagnosticsTest, "Warhammer.LiveCore.Unit.ReturnedRejectionDiagnostics", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnedDiagnosticsTest, "Warhammer.LiveCore.Unit.ReturnedRejectionDiagnostics", LiveSessionTestFlags)
 bool FLiveCoreReturnedDiagnosticsTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
@@ -754,7 +754,7 @@ bool FLiveCoreReturnedDiagnosticsTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreVisibleCounterTest, "Warhammer.LiveCore.Unit.Core49.VisibleEventCounters", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreVisibleCounterTest, "Warhammer.LiveCore.Unit.Core49.VisibleEventCounters", LiveSessionTestFlags)
 bool FLiveCoreVisibleCounterTest::RunTest(const FString& Parameters)
 {
     FString Text, Historical, Error;
@@ -797,7 +797,7 @@ bool FLiveCoreVisibleCounterTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSelectedPublicExampleTest, "Warhammer.LiveCore.Unit.Core49.SelectedPublicExample", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSelectedPublicExampleTest, "Warhammer.LiveCore.Unit.Core49.SelectedPublicExample", LiveSessionTestFlags)
 bool FLiveCoreSelectedPublicExampleTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
@@ -842,7 +842,7 @@ bool FLiveCoreSelectedPublicExampleTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreViewerAliasTest, "Warhammer.LiveCore.Unit.Core49.ViewerAliases", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreViewerAliasTest, "Warhammer.LiveCore.Unit.Core49.ViewerAliases", LiveSessionTestFlags)
 bool FLiveCoreViewerAliasTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
@@ -870,7 +870,7 @@ bool FLiveCoreViewerAliasTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreErrorDiagnosticsTest, "Warhammer.LiveCore.Unit.Core49.ErrorDiagnostics", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreErrorDiagnosticsTest, "Warhammer.LiveCore.Unit.Core49.ErrorDiagnostics", LiveSessionTestFlags)
 bool FLiveCoreErrorDiagnosticsTest::RunTest(const FString& Parameters)
 {
     const FString Proposal(TEXT("{\"schema_version\":\"error-envelope-v2-diagnostics\",\"error\":{\"code\":\"proposal_invalid\",\"message\":\"Core rejected supplied proposal\",\"diagnostics\":{\"kind\":\"proposal_validation\",\"violations\":[{\"violation_code\":\"movement_distance_exceeded\",\"field\":\"witness\"},{\"violation_code\":\"another_supplied_code\",\"field\":null}]}}}"));
@@ -892,7 +892,7 @@ bool FLiveCoreErrorDiagnosticsTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePublicRosterTest, "Warhammer.LiveCore.Unit.PublicRosterDisclosure", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePublicRosterTest, "Warhammer.LiveCore.Unit.PublicRosterDisclosure", LiveSessionTestFlags)
 bool FLiveCorePublicRosterTest::RunTest(const FString& Parameters)
 {
     FString HistoricalProjection, SelectedExample, Error;
@@ -1002,7 +1002,7 @@ bool FLiveCorePublicRosterTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreExplicitPlayerScopeTest,
-    "Warhammer.LiveCore.Unit.Handoff.ExpectedPlayerScope", Flags)
+    "Warhammer.LiveCore.Unit.Handoff.ExpectedPlayerScope", LiveSessionTestFlags)
 bool FLiveCoreExplicitPlayerScopeTest::RunTest(const FString& Parameters)
 {
     FString MetadataText, ProjectionText, ReceiptText, Error;
