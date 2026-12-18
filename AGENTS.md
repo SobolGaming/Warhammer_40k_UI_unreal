@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P4-SS1** on `codex/p4-scout-reserve-setup` from PR #30 merge `60eeff7`. Follow [Scout reserve setup](docs/development/p4-scout-reserve-setup.md) with Core 49.3.0. Stop at B’s prebattle choices after the five arrivals.
+
 Completed **[P5-SH1 / PR #30](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/30)** on `codex/p5-shooting-selection` from PR #29 merge `8bb0729`. Follow [Shooting selection](docs/development/p5-shooting-selection.md) with Core 49.3.0. Acceptance ends at the next player’s Movement after Normal shooting without attacks. [249 checks](docs/plans/evidence/2026-12-18-p5sh-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p5sh-visible.json) passed. No owner retest is required.
 
 Completed **[P4-DS3 / PR #29](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/29)** on `codex/p4-combat-disembark` from PR #28 merge `f3c8272`. Follow [Combat Disembark](docs/development/p4-combat-disembark.md) with Core 49.3.0. Acceptance covers offered mode selection, explicit reconciliation and Tactical recovery. [249 checks](docs/plans/evidence/2026-12-18-p4cd-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p4cd-visible.json) passed. No owner retest is required.

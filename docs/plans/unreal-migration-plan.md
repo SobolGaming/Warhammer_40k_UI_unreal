@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 240, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 241, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-SS1 — Scout reserve setup before battle
+
+[PR #30](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/30) merged at 2026-12-18 20:23:40 UTC as `60eeff76cc378dd03434298e5049e333d11afce0`. Branch `codex/p4-scout-reserve-setup` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [prebattle placement contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3321-L3343) defines this placement independently of Scout movement and ordinary second-round arrivals. A disposable public probe successfully set up five Scouts from Strategic Reserves.
+
+### Implementation
+
+- [ ] Recognize A’s own standard `submit_scout_reserve_setup` during prebattle. Require the exact ordinary Scout rule, action, context, member order and reserve state for a single unattached squad of up to five models. Reject unsupported groups, incorrect membership, mismatched offers and placed starts.
+- [ ] Use a labeled ground placement draft for every member with advisory previews, edit, cancellation and explicit confirmation. Preserve request, viewer and model identities. Submit a prebattle placement with no path or invented starting position. Keep redeployment, Scout movement and battle arrivals separate.
+- [ ] Verify the five assigned positions and B’s next prebattle choices through both players’ views. Preserve all thirteen other model rows. Leave additional sources, groups, rejected variants and later decisions for separate work.
+
+### Verification
+
+- [ ] Obtain independent code and requirements reviews and run launcher, verifier, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live placement test. Check both player views and host cleanup.
+- [ ] **P4SS-V1 — Select and edit.** Start as A with ten placed and eight unplaced. Choose Scout reserve setup. Verify a five-row placement editor with no path controls, an incomplete review stays local and cancellation clears edits. No placement has been accepted.
+- [ ] **P4SS-V2 — Place the squad.** In row order enter (6,50), (6,51.8), (6,53.6), (7.8,50), (7.8,51.8), all facing zero. Review five pink markers, edit and review again. Confirm once. Check HTTP 200, two accepted actions including selection, fifteen placed and three unplaced. Hand off to B and verify Scout Move and Complete without submitting. Close and check both players and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-scout-reserve-setup.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these basic controls.
 
 ## P5-SH1 — Select a shooter and a shooting type
 
