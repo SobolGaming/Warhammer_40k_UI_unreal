@@ -1,0 +1,127 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "219d45726b8ade4ccd2b122fa8edd5daed36c11c",
+  "criteria": "64c1e6306e39f0d57d76a68eabb35594764a0788",
+  "runtimeSource": "7d782aaeb80cade56549c37d079b0dfa8599ae95",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 979328689,
+    "executableSha256": "311ab0f4b3f50d0b2c7ea43e9fbc4ea1c351003c765908a5ed6d753ff483b8a1",
+    "inventory": {
+      "privatePath": ".local/development/p3focus-outside-copy.json",
+      "sha256": "f2c3633538f9241e0decb4c435d040be0849870e9741a0160dd5e918d8a1e111"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3focus-package-result.json",
+      "sha256": "220b1258c7f3a7b4e8bbd11b21e682ec8864396a240da84824d25f795b7e1cd0"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T181601Z-71e28187/uat-stdout.log",
+      "sha256": "4396bc341ee70e142d0604732ede054bfb960987d515cb76579e0310a8c003e9"
+    },
+    "startedUtc": "2026-12-18T18:16:01.5376371Z",
+    "finishedUtc": "2026-12-18T18:17:05.2070313Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3focus-offline.json",
+    "sha256": "d5bbd9fe1f25a5ef9ed25025076a379bc698e0e5a3db55ef558c26fb97ebfedb"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T181729Z-c43ef490a99146818513726ec5fca3b6/result.json",
+        "sha256": "821dbd32a4cbd26e81fb78bcd41d77a46e56bd67b20c74548841397752327e85"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T181736Z-99032dc0aa8d4a63b54a42e9fc3843d2/result.json",
+        "sha256": "039dcc823263678108d5c9cd2125a9397e686c8e3cf47f24c2dec28dcafdbf68"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 74,
+      "report": {
+        "privatePath": ".local/development/p3focus-unit-20261218T181708Z/result.json",
+        "sha256": "7b18f17eb2928e423508d874c55425bb6a15f8f9d04220e27cc0005918e33667"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T181825Z-52d173d782c447c1bdef04c4813acbd7/result.json",
+        "sha256": "fab881e77710136cf961d60c9b2af0b3694838519cb73757b9c4bbfcf7cb606d"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3focus-attach-result.json",
+        "sha256": "2f2d4d6dff435f7e10a41c4ec15b733a639622af3798690e8c12b825da9203da"
+      }
+    },
+    "MovementFocus": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3focus-ingress-20261218T181926Z/result.json",
+        "sha256": "ddd14e54ecc76840acf90f85ffdbc25a61cd3d1d130ccb2f7b8728cc662cf450"
+      },
+      "views": {
+        "privatePath": ".local/development/p3focus-ingress-verification.json",
+        "sha256": "6bcc659033405500a66f343d228ba795a6e0a514321ffbca148eabeeb12e2738"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p3focus-real-outer-stop.json",
+    "sha256": "5c30d52976b0afa3713ff5ea092aaa831ccc2cd50a2e5d2ab2e760d4c5382f0b"
+  },
+  "testsFinishedUtc": "2026-12-18T18:19:48.9282924Z",
+  "helperRevision": "7d782aaeb80cade56549c37d079b0dfa8599ae95",
+  "offlineVerifier": {
+    "passed": 5,
+    "report": {
+      "privatePath": ".local/development/p3focus-verifier.json",
+      "sha256": "750ada2bdb2ab908d52016b89aab9a8d65cc9348dd224d2c337494535033755c"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p test_prepare_p3_focus.py"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 240,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3focus-code.md",
+      "sha256": "e852c948ef8d82966b8a089b26a72036dda3073b86447fc7104f9eadc8100d47"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3focus-req.md",
+      "sha256": "f1fb17314d85fc4e96e48c20c7bfb57252123a4985d98f542a77f8a764566c04"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-movement-focus.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "Core issued a five-model battlefield unit and two reserve units with three and one members. Local inspection and list lookup mapped the five placed models and ignored opponents and reserve positions. Refresh preserved the initial revision. Handoff cleared the controls and the board, B had no options, and A returned to the same choice. One explicit submission opened Normal Move, Advance and Remain Stationary. Both players had the same fourteen model rows as before.",
+  "limits": "The native check exercises the projection and local focus functions. The graphical checks cover the widgets and token colors separately. Full roster links, attached units, overlap cycling and Linux remain open."
+}

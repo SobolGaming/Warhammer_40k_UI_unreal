@@ -2,6 +2,14 @@
 
 Use the head of `codex/p3-movement-focus` with the exact Core 49.3.0 development server. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Prepare the existing first Movement game through public Core commands. The fixture stops before A chooses a unit. Keep each generated session private and disposable.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `7d782aa` has 50 files (979,328,689 bytes). The nested executable SHA-256 is `311ab0f4b3f50d0b2c7ea43e9fbc4ea1c351003c765908a5ed6d753ff483b8a1`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3focus\7d782aa\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.

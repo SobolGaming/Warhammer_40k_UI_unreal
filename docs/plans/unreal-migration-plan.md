@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 228, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 229, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -8,21 +8,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P3-SEL1 — Find the offered Movement unit on the board
 
-[PR #26](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/26) merged at 2026-12-18 18:11:23 UTC as `219d45726b8ade4ccd2b122fa8edd5daed36c11c`. Branch `codex/p3-movement-focus` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [public unit options](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/movement_validation.py#L493-L514) disclose the unit, components, members and location. Players should be able to locate a squad without deciphering model identifiers.
+[PR #26](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/26) merged at 2026-12-18 18:11:23 UTC as `219d45726b8ade4ccd2b122fa8edd5daed36c11c`. [PR #27](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/27) starts there on `codex/p3-movement-focus`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [public unit options](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/movement_validation.py#L493-L514) disclose the unit, components, members and location. Players should be able to locate a squad without deciphering model identifiers.
 
 ### Implementation
 
-- [ ] For the active participant’s finite Movement unit choice, display Core’s unit label, location and count for verified ordinary battlefield, embarked and reserve units. Match exact option identities and projected public membership. Do not infer a join from display strings, prefixes or roster selections. Preserve existing finite actions when optional detail cannot be verified.
-- [ ] Inspect a member to highlight its unit and indicate the matching row. Provide a local control to highlight the same placed models from the list. Preserve individual inspection and explicit submission. Never invent a position for an unplaced unit. Clear local focus on empty board input, refresh, dispatch and handoff. Keep all other decisions and viewers free of these controls.
-- [ ] Retain the current preview styling. Full roster synchronization, component groups, overlap cycling and original HUD styling remain separate.
+- [x] For the active participant’s finite Movement unit choice, display Core’s unit label, location and count for verified ordinary battlefield, embarked and reserve units. Match exact option identities and projected public membership. Do not infer a join from display strings, prefixes or roster selections. Preserve existing finite actions when optional detail cannot be verified.
+- [x] Inspect a member to highlight its unit and indicate the matching row. Provide a local control to highlight the same placed models from the list. Preserve individual inspection and explicit submission. Never invent a position for an unplaced unit. Clear local focus on empty board input, refresh, dispatch and handoff. Keep all other decisions and viewers free of these controls.
+- [x] Retain the current preview styling. Full roster synchronization, component groups, overlap cycling and original HUD styling remain separate.
 
 ### Verification
 
-- [ ] Obtain distinct code and requirements reviews. Run launcher, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a native check on Core. Cover malformed and ambiguous joins, viewer teardown and stale input. Check local focus emits no command and explicit submission opens A’s movement actions.
+- [x] Obtain distinct code and requirements reviews. Run launcher, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a native check on Core. Cover malformed and ambiguous joins, viewer teardown and stale input. Check local focus emits no command and explicit submission opens A’s movement actions.
 - [ ] **P3FOCUS-V1 — Find the same unit both ways.** Open a fresh prepared game. Check the placed squad and the two reserve units. Use the list to highlight only A’s five placed models. Clear on empty ground, then inspect one squad member. Check the corresponding row and the whole squad. Inspect an opponent and verify the squad highlight clears. Refresh and check the same revision and zero accepted actions.
 - [ ] **P3FOCUS-V2 — Hand off and submit.** Focus the squad again, hand off, verify the curtain and check that B sees neither A’s focus nor A’s controls. Return to A, confirm a clean view, then submit the placed squad once. Check the next actions, the changed revision and an unchanged board for both players. Close the game and stop the server.
 
 Both graphical criteria block this PR. Codex follows the [complete Windows procedure](../development/p3-movement-focus.md) using Computer Use with one standalone Windows x64 Development Game on this candidate for at most ten minutes. Record tester, UTC time, revisions, observations, private evidence and cleanup. No owner style decision. Linux remains untested.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `7d782aaeb80cade56549c37d079b0dfa8599ae95` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [240 checks and both source reviews](evidence/2026-12-18-p3focus-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. Core issued a five-model battlefield unit and two reserve units with three and one members. Local inspection and list lookup mapped the five placed models and ignored opponents and reserve positions. Refresh preserved the initial revision. Handoff cleared the controls and the board, B had no options, and A returned to the same choice. One explicit submission opened Normal Move, Advance and Remain Stationary. Both players had the same fourteen model rows as before. The native check exercises the projection and local focus functions. The graphical checks cover the widgets and token colors separately. Full roster links, attached units, overlap cycling and Linux remain open.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `7d782aa` has 50 files (979,328,689 bytes). The nested executable SHA-256 is `311ab0f4b3f50d0b2c7ea43e9fbc4ea1c351003c765908a5ed6d753ff483b8a1`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-movement-focus.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3focus\7d782aa\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-DS2 — Rapid Disembark after a Normal Move
 
