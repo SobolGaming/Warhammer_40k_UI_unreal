@@ -838,6 +838,34 @@ bool SameWindowAction(const TSharedPtr<FJsonObject>& Option, const TSharedPtr<FJ
     return false;
 }
 
+// Catalog identity determines what the finite option selects. Price comes
+// from the matched legal action, including zero after a Core discount.
+bool AttackCountCatalog(const TSharedPtr<FJsonObject>& Payload)
+{
+    const auto Catalog = Object(Payload, TEXT("catalog_record"));
+    const auto Definition = Object(Catalog, TEXT("definition"));
+    const auto Timing = Object(Definition, TEXT("timing"));
+    const TArray<TSharedPtr<FJsonValue>>* Types = nullptr;
+    bool bDisabled = true;
+    if (!Null(Payload, TEXT("effect_selection")) ||
+        !IsString(Catalog, TEXT("availability_kind"), TEXT("core")) ||
+        !Boolean(Catalog, TEXT("disabled"), bDisabled) || bDisabled ||
+        !IsString(Definition, TEXT("name"), TEXT("Command Re-roll")) ||
+        !IsString(Definition, TEXT("stratagem_id"), TEXT("command-reroll")) ||
+        !IsString(Definition, TEXT("handler_id"), TEXT("core:command-reroll")) ||
+        !IsString(Object(Definition, TEXT("target_spec")), TEXT("target_kind"), TEXT("friendly_unit")) ||
+        !IsString(Timing, TEXT("trigger_kind"), TEXT("after_dice_roll")) ||
+        !Null(Timing, TEXT("phase")) || !Null(Timing, TEXT("timing_window_id")) ||
+        !Array(Definition, TEXT("eligible_roll_types"), Types)) { return false; }
+    int32 Matches = 0;
+    for (const auto& Type : *Types)
+    {
+        if (Type->Type != EJson::String) { return false; }
+        if (Exact(Type->AsString(), TEXT("number_of_attacks_roll"))) { ++Matches; }
+    }
+    return Matches == 1;
+}
+
 bool AttackCountChoices(const TArray<TSharedPtr<FJsonValue>>& Options, const TSharedPtr<FJsonObject>& Context,
     const TSharedPtr<FJsonObject>& Window, const FString& WindowId, const FString& Fingerprint, const FString& Actor,
     FLiveCoreAttackCount& Out)
@@ -869,7 +897,14 @@ bool AttackCountChoices(const TArray<TSharedPtr<FJsonValue>>& Options, const TSh
         if (!SameWindowAction(Option, Window, WindowId, Fingerprint, Action)) { return false; }
         if (IsString(Option, TEXT("option_id"), Decline))
         {
+            bool bDecline = false;
+            const auto Pass = Object(Action, TEXT("payload"));
             if (!IsString(Option, TEXT("label"), TEXT("Decline Stratagem Window")) ||
+                !IsString(Action, TEXT("label"), TEXT("Decline Command Re-roll")) ||
+                !Null(Action, TEXT("controller_id")) || !IsString(Action, TEXT("source_id"), TEXT("core:pass")) ||
+                !Null(Action, TEXT("target_spec")) || !ExactStrings(Action, TEXT("target_ids"), {}) ||
+                !IsString(Action, TEXT("batching_mode"), TEXT("none")) ||
+                !Boolean(Pass, TEXT("pass"), bDecline) || !bDecline || Pass->Values.Num() != 1 ||
                 !IsString(Payload, TEXT("submission_kind"), Decline) || !IsString(Action, TEXT("action_kind"), TEXT("pass")) ||
                 !ExactStrings(Action, TEXT("cost"), {})) { return false; }
             bPass = true;
@@ -893,6 +928,7 @@ bool AttackCountChoices(const TArray<TSharedPtr<FJsonValue>>& Options, const TSh
             !IsString(Binding, TEXT("target_kind"), TEXT("friendly_unit")) ||
             !IsString(Binding, TEXT("target_player_id"), *Actor) ||
             !IsString(Binding, TEXT("target_unit_instance_id"), *Out.UnitId) ||
+            !AttackCountCatalog(Payload) || !IsString(Action, TEXT("batching_mode"), TEXT("one_of")) ||
             !IsString(Action, TEXT("action_kind"), TEXT("reroll")) ||
             !IsString(Action, TEXT("source_id"), TEXT("core:command-reroll")) ||
             !IsString(Action, TEXT("controller_id"), *Actor) ||
@@ -902,7 +938,7 @@ bool AttackCountChoices(const TArray<TSharedPtr<FJsonValue>>& Options, const TSh
             !Exact(OfferDigest(Object(Details, TEXT("roll_state"))), OfferDigest(Roll)) ||
             !Array(Action, TEXT("cost"), Cost) || Cost->Num() != 1 || (*Cost)[0]->Type != EJson::Object ||
             !IsString((*Cost)[0]->AsObject(), TEXT("resource"), TEXT("cp")) ||
-            !Revision((*Cost)[0]->AsObject(), TEXT("amount"), Points) || Points < 1 || Points > MAX_int32) { return false; }
+            !Revision((*Cost)[0]->AsObject(), TEXT("amount"), Points) || Points < 0 || Points > MAX_int32) { return false; }
         Out.Cost = static_cast<int32>(Points);
     }
     return bPass && !Out.RerollOption.IsEmpty();
@@ -933,6 +969,7 @@ TOptional<FLiveCoreAttackCount> AttackCountOffer(const TSharedPtr<FJsonObject>& 
         !IsString(Window, TEXT("window_id"), *WindowId) || !IsString(Timing, TEXT("window_id"), *WindowId) ||
         !IsString(Window, TEXT("acting_player_id"), *Actor) ||
         !IsString(Window, TEXT("default_action_id"), TEXT("decline_stratagem_window")) ||
+        !IsString(Window, TEXT("closes_on"), TEXT("all_players_pass_current_revision")) ||
         !ExactStrings(Window, TEXT("eligible_player_ids"), {*Actor}) ||
         !IsString(Context, TEXT("player_id"), *Actor) || !IsString(Context, TEXT("timing_window_id"), *WindowId) ||
         !IsString(Context, TEXT("trigger_kind"), TEXT("after_dice_roll"))) { return {}; }

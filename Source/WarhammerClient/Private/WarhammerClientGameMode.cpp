@@ -491,7 +491,7 @@ public:
                             {
                                 const auto& Roll = Value.AttackCount.GetValue();
                                 return FText::FromString(FString::Printf(
-                                    TEXT("%s\n\nDice   /   %d  +  %d\nPending total   /   %d\n\nUse Command Re-roll to spend %d CP and choose a die next. Decline to keep this roll."),
+                                    TEXT("%s\n\nDice   /   %d  +  %d\nPending total   /   %d\n\nCommand Re-roll   /   Offered cost %d CP. Core may ask about modifiers before you pick a die. Decline to keep this roll."),
                                     *Roll.UnitId, Roll.First, Roll.Second, Roll.Total, Roll.Cost));
                             }
                             if (Value.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive))

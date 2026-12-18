@@ -75,7 +75,7 @@ def spend(view):
     after["public_command_point_ledgers"][0].update(command_points=0, transactions=[deepcopy(transaction)])
     pending = after["pending_decision"]
     if viewer == B:
-        pending.update(request_id="hidden-B", actor_id=None, decision_type="hidden_decision", interaction=None,
+        pending.update(request_id="hidden-request", actor_id=None, decision_type="hidden_decision", interaction=None,
                        payload={"hidden": True, "secret": True}, options=[])
     else:
         trigger = context["trigger_payload"]
@@ -201,7 +201,7 @@ class AttackCountChecks(unittest.TestCase):
         saved = self.prepare()
         hidden = self.end[B]["pending_decision"]
         for key, value in (("actor_id", A), ("decision_type", "select_dice_reroll"), ("interaction", {}),
-                           ("payload", {**hidden["payload"], "current_values": [3, 6]}),
+                           ("request_id", "private-id"), ("payload", {**hidden["payload"], "current_values": [3, 6]}),
                            ("options", self.end[A]["pending_decision"]["options"])):
             with self.subTest(key=key), patch.dict(hidden, {key: value}), self.assertRaises(SystemExit):
                 self.validate(saved, B)

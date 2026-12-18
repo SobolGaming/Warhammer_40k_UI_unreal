@@ -134,6 +134,7 @@ def check_events(viewer, events, original, request, ledgers, game):
             "wrong CP balance or history")
     if viewer == B:
         require(request["decision_type"] == "hidden_decision" and request["actor_id"] is None
+                and request["request_id"] == "hidden-request"
                 and request["options"] == [] and request["interaction"] is None
                 and digest(request["payload"]) == digest({"hidden": True, "secret": True}), "B saw private choices")
         return

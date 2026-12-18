@@ -31,7 +31,12 @@ FString CountProjection()
                 "decision_type":"use_stratagem","actor_id":"player-a","is_parameterized":false,
                 "options":[
                     {"option_id":"$use","label":"Command Re-roll","payload":{
-                        "submission_kind":"use_stratagem","context":$context,
+                        "submission_kind":"use_stratagem","context":$context,"effect_selection":null,
+                        "catalog_record":{"availability_kind":"core","disabled":false,"definition":{
+                            "stratagem_id":"command-reroll","handler_id":"core:command-reroll","name":"Command Re-roll",
+                            "timing":{"trigger_kind":"after_dice_roll","phase":null,"timing_window_id":null},
+                            "target_spec":{"target_kind":"friendly_unit"},"command_point_cost":1,
+                            "eligible_roll_types":["hit_roll","number_of_attacks_roll"]}},
                         "target_binding":{"target_kind":"friendly_unit","target_player_id":"player-a","target_unit_instance_id":"Unit-A"},
                         "opportunity_submission":{$submission,"action":$reroll}}},
                     {"option_id":"$decline","label":"Decline Stratagem Window","payload":{
@@ -107,6 +112,10 @@ bool FLiveCoreAttackCountDetailsTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Price follows the matching legal action"), ReadCount(Wire.Replace(TEXT("\"amount\":1"), TEXT("\"amount\":2")), State)
         && HasChoices(State) && State.AttackCount.IsSet() && State.AttackCount->Cost == 2);
 
+    TestTrue(TEXT("A Core discount can reduce the offered CP cost to zero"),
+        ReadCount(Wire.Replace(TEXT(R"("amount":1)"), TEXT(R"("amount":0)")), State)
+        && HasChoices(State) && State.AttackCount.IsSet() && State.AttackCount->Cost == 0);
+
     // Change all matching copies by default. Changing just one checks the joins.
     auto Withheld = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To, bool bOneCopy = false)
     {
@@ -145,6 +154,14 @@ bool FLiveCoreAttackCountDetailsTest::RunTest(const FString& Parameters)
     Withheld(TEXT("Mismatched action copies"), TEXT(R"("amount":1)"), TEXT(R"("amount":2)"), true);
     Withheld(TEXT("Bad CP amount"), TEXT(R"("amount":1)"), TEXT(R"("amount":"1")"));
     Withheld(TEXT("Different resource"), TEXT(R"("resource":"cp")"), TEXT(R"("resource":"other")"));
+    Withheld(TEXT("Missing catalog"), TEXT("catalog_record"), TEXT("missing"));
+    Withheld(TEXT("Wrong catalog entry"), TEXT(R"("stratagem_id":"command-reroll")"), TEXT(R"("stratagem_id":"other")"), true);
+    Withheld(TEXT("Wrong catalog handler"), TEXT(R"("handler_id":"core:command-reroll")"), TEXT(R"("handler_id":"other")"));
+    Withheld(TEXT("Disabled catalog entry"), TEXT(R"("disabled":false)"), TEXT(R"("disabled":true)"));
+    Withheld(TEXT("Ineligible roll"), TEXT(R"("hit_roll","number_of_attacks_roll")"), TEXT(R"("hit_roll")"));
+    Withheld(TEXT("Pass assigned to opponent"), TEXT(R"("controller_id":null)"), TEXT(R"("controller_id":"player-b")"));
+    Withheld(TEXT("Pass carries a different instruction"), TEXT(R"("pass":true)"), TEXT(R"("pass":false)"));
+    Withheld(TEXT("Negative CP"), TEXT(R"("amount":1)"), TEXT(R"("amount":-1)"));
     Withheld(TEXT("Wrong decline kind"), TEXT(R"("action_kind":"pass")"), TEXT(R"("action_kind":"reroll")"));
     Withheld(TEXT("Action target drift"), TEXT(R"("target_spec":{"affected_unit_instance_id":"Unit-A")"),
         TEXT(R"("target_spec":{"affected_unit_instance_id":"Unit-B")"));
