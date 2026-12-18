@@ -1,4 +1,5 @@
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/LiveCoreInspection.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -377,13 +378,24 @@ bool FLiveCoreHandoffRetryTest::RunTest(const FString& Parameters)
     FScopedOpenCredentials Credentials;
     FString MetadataA, SessionId;
     if (!LoadActivePlayerMetadata(*this, MetadataA, SessionId)) { return false; }
-    const FString MetadataB = MetadataA.Replace(TEXT("player-a"), TEXT("player-b"));
+    FString MetadataB = MetadataA.Replace(TEXT("player-a"), TEXT("player-b"));
     FString ProjectionA;
     const FString ProjectionPath = FPaths::Combine(FPaths::ProjectDir(),
         TEXT("tests/migration/fixtures/5f509724da25a2f6ded0c2739a8e7c84bdf59c91/wire/view_initial/playerA.json"));
     if (!FFileHelper::LoadFileToString(ProjectionA, *ProjectionPath)) { AddError(TEXT("Projection parser control is unavailable.")); return false; }
     Warhammer::Migration::E01::FReadError Error; TSharedPtr<FJsonObject> Projection;
     if (!Warhammer::Migration::E01::ParseObject(ProjectionA, Projection, Error)) { AddError(TEXT("Projection parser control is invalid.")); return false; }
+    TSharedPtr<FJsonObject> SessionMetadata;
+    if (!Warhammer::Migration::E01::ParseObject(MetadataB, SessionMetadata, Error)) { return false; }
+    // Give the game a unique synthetic ID so the negative controls change only game_id.
+    SessionMetadata->SetStringField(TEXT("game_id"), TEXT("handoff-only-game"));
+    MetadataB.Reset();
+    { const auto Writer = TJsonWriterFactory<>::Create(&MetadataB); FJsonSerializer::Serialize(SessionMetadata.ToSharedRef(), Writer); }
+    LiveCoreProtocol::FMetadata Verified;
+    FString ParseError;
+    if (!LiveCoreProtocol::ReadExistingSession(MetadataB, SessionId, Verified, ParseError, TEXT("player-b")))
+    { AddError(TEXT("Metadata control is invalid.")); return false; }
+    Projection->GetObjectField(TEXT("projection"))->SetStringField(TEXT("game_id"), Verified.GameId);
     Projection->SetStringField(TEXT("session_id"), SessionId);
     Projection->SetStringField(TEXT("schema_version"), TEXT("session-projection-v10-viewer-identities"));
     Projection->GetObjectField(TEXT("projection"))->SetStringField(TEXT("projection_schema"), TEXT("game-view-v14-viewer-identities"));
@@ -421,6 +433,14 @@ bool FLiveCoreHandoffRetryTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Ready metadata/projection path is exactly two requests"), Attempts.Num(), 2);
     FLiveCoreSessionCreationTestAccess::ProjectionReply(Client.Get(), 200, ProjectionA);
     TestTrue(TEXT("Wrong-player projection leaves the entire display cleared"), DisplayClearedForHandoff(Client->GetState()));
+    Attempts.Reset(); Client->ContinuePlayerHandoff();
+    FLiveCoreSessionCreationTestAccess::ExistingReply(Client.Get(), 200, MetadataB, SessionId);
+    FLiveCoreSessionCreationTestAccess::ProjectionReply(Client.Get(), 200, ProjectionB.Replace(*Verified.GameId, TEXT("changed-game")));
+    TestTrue(TEXT("Mismatched projection cannot release the curtain"), DisplayClearedForHandoff(Client->GetState()));
+    Attempts.Reset(); Client->ContinuePlayerHandoff();
+    FLiveCoreSessionCreationTestAccess::ExistingReply(Client.Get(), 200, MetadataB.Replace(*Verified.GameId, TEXT("changed-game")), SessionId);
+    TestTrue(TEXT("Another game cannot release the curtain"), DisplayClearedForHandoff(Client->GetState()));
+    TestEqual(TEXT("No projection fetch for mismatched game metadata"), Attempts.Num(), 1);
     Attempts.Reset(); Client->ContinuePlayerHandoff();
     FLiveCoreSessionCreationTestAccess::ExistingReply(Client.Get(), 200, MetadataB, SessionId);
     const FString RegressedB = ProjectionB.Replace(TEXT("\"session_revision\": 1"), TEXT("\"session_revision\": 0"));
@@ -464,6 +484,77 @@ TArray<FLiveCoreDeploymentPose> DeploymentPoses(const FLiveCoreDeploymentRequest
     }
     return Poses;
 }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchReconcileTest,
+    "Warhammer.LiveCore.Unit.Overwatch.RetainedDecline", CreationFlags)
+bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    for (const bool bSchemaError : {true, false})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = FLiveCoreSession::Create();
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        Access::SeedPrivateDisplay(Client.Get());
+        auto& State = Access::MutableState(Client.Get());
+        State.Options.Reset();
+        State.RequestType = TEXT("submit_stratagem_target_proposal");
+        State.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
+        const auto Offer = MakeShared<FLiveCoreOverwatchOffer>(FLiveCoreOverwatchOffer{
+            State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion});
+        State.Overwatch = Offer;
+        const auto Stale = *Offer;
+        TestFalse(TEXT("Copied old control cannot submit"), Client->DeclineOverwatch(Stale));
+        State.bBusy = true;
+        TestFalse(TEXT("Busy blocks the current control"), Client->DeclineOverwatch(*Offer));
+        State.bBusy = false;
+        if (!TestTrue(TEXT("Responder confirms once"), Client->DeclineOverwatch(*Offer))) { return false; }
+        const FString Original = Access::PendingBody(Client.Get());
+        const auto Visible = [&]() { return Warhammer::LiveCore::ShowDeclineSnapshot(State, Offer->SessionId, Offer->ViewerId, Offer->ProjectionVersion); };
+        // The synthetic request interception returns before the real HTTP busy notification.
+        State.bBusy = true;
+        TestTrue(TEXT("Dispatch preserves only the current board without picking"), Visible() && !Warhammer::LiveCore::CanInspect(State));
+        TestFalse(TEXT("Do not show another session"), Warhammer::LiveCore::ShowDeclineSnapshot(State, TEXT("other"), Offer->ViewerId, 7));
+        TestFalse(TEXT("Do not show another viewer"), Warhammer::LiveCore::ShowDeclineSnapshot(State, Offer->SessionId, TEXT("player-b"), 7));
+        TestFalse(TEXT("Do not show a previous projection"), Warhammer::LiveCore::ShowDeclineSnapshot(State, Offer->SessionId, Offer->ViewerId, 6));
+        State.bHandoffPending = true;
+        TestFalse(TEXT("Curtain overrides diagnostic"), Visible());
+        State.bHandoffPending = false;
+        State.bBusy = false;
+        TestTrue(TEXT("No other control survives the post"), !State.Overwatch && State.Options.IsEmpty());
+        TestFalse(TEXT("No double dispatch"), Client->DeclineOverwatch(*Offer));
+        if (bSchemaError)
+        {
+            Access::CommandReply(Client.Get(), 400, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{"code":"canonical_schema_invalid","message":"session command envelope failed canonical schema validation at $.submission."}})"));
+            TestTrue(TEXT("Unbound error is explicit"), State.Error.Contains(TEXT("HTTP 400")) &&
+                State.Error.Contains(TEXT("canonical_schema_invalid")) && State.Error.Contains(TEXT("$.submission")));
+        }
+        else
+        {
+            Access::CommandReply(Client.Get(), 503, FString());
+        }
+        TestTrue(TEXT("Only the known schema error retains a read-only board"), Visible() == bSchemaError &&
+            !Warhammer::LiveCore::CanInspect(State));
+        TestTrue(TEXT("Uncertain rather than a receipt"), State.bUnknown && State.bCanReconcile == !bSchemaError &&
+            !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted);
+        TestTrue(TEXT("Same revision and action count"), State.SessionRevision == 2 && State.AcceptedActionCount == 9);
+        TestFalse(TEXT("Handoff remains blocked"), Client->BeginPlayerHandoff());
+        TestFalse(TEXT("No new decline"), Client->DeclineOverwatch(*Offer));
+        Client->Refresh();
+        if (!TestEqual(TEXT("No automatic replay or read"), Attempts.Num(), 1)) { return false; }
+        Client->ReconcileUnknown();
+        if (!TestEqual(TEXT("Only a transport failure can be reconciled here"), Attempts.Num(), bSchemaError ? 1 : 2)) { return false; }
+        TestTrue(TEXT("Retained exact original request"), !Original.IsEmpty() &&
+            Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+        for (const auto& Attempt : Attempts)
+        {
+            TestTrue(TEXT("Player mutation only"), Attempt.bMutation && !Attempt.bAdministrator &&
+                Attempt.Verb == TEXT("POST") && Attempt.Path == TEXT("/sessions/session-synthetic-handoff/commands"));
+        }
+        Client->Shutdown();
+    }
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentReconcileTest,

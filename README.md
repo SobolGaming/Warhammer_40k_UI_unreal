@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**Fire Overwatch currently blocks the ordinary game at the end of Movement.** Core 49.3.0 offers a decline but rejects it with HTTP 400. The responder can [reproduce the error](docs/development/p4-overwatch-decline.md) in a disposable session. The client preserves the pending command. Target selection and continued play through this reaction remain unavailable.
+
 **P4-MV2 adds [Advance](docs/development/p4-advance.md).** Choose an eligible placed unit and **Advance**. The header shows the bonus rolled by Core. Pick or type each destination, review the paths and choose **Confirm Advance**. An invalid path can require a fresh draft with the same roll. This preview handles an ordinary Advance with no reroll, special grant, override or modifier.
 
 **P4-MV1 adds [Normal Move](docs/development/p4-normal-move.md).** In the Movement phase select an eligible placed unit and choose **Normal Move**. Pick or type each destination, add optional waypoints and review the paths. **Confirm Normal Move** submits all models together. Core can record an invalid path and issue a new request. Check the error and start a new draft on that request. Special movement grants, attachments and split units remain outside this editor.

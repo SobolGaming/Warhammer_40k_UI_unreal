@@ -14,7 +14,7 @@
 namespace
 {
 namespace E01 = Warhammer::Migration::E01;
-constexpr EAutomationTestFlags Flags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
+constexpr EAutomationTestFlags LiveSessionTestFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
 FString FixturePath(const TCHAR* Relative)
 {
     return FPaths::Combine(FPaths::ProjectDir(), TEXT("tests/migration/fixtures/5f509724da25a2f6ded0c2739a8e7c84bdf59c91"), Relative);
@@ -92,9 +92,78 @@ bool LoadReceiptControl(FAutomationTestBase& Test, const TCHAR* Relative, FStrin
     Test.AddInfo(TEXT("Synthetic parser control derived from historical44.3.33 wire fields; this is not a 49.3 runtime observation."));
     return true;
 }
+
+// Synthetic end-of-Movement reaction on the committed player B projection.
+bool LoadOverwatchControl(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    FString Text;
+    if (!Load(Test, TEXT("wire/view_initial/playerB.json"), Text)) { return false; }
+    E01::FReadError Error;
+    TSharedPtr<FJsonObject> Pending;
+    const FString Decision = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-b",
+        "request_id":"viewer-B:Rx.41","decision_type":"submit_stratagem_target_proposal","is_parameterized":true,
+        "options":[{"option_id":"submit_parameterized_payload","label":"Submit Parameterized Payload",
+            "payload":{"submission_kind":"parameterized"}}],
+        "interaction":{
+            "schema_version":"interaction-descriptor-v2-variants","interaction_kind":"entity_selection",
+            "proposal_kind":"stratagem_target_binding","submission_kind":"parameterized",
+            "selected_entity_ids":[],"required_inputs":["selected_entities"],
+            "display_hints":{"confirm_label":"Confirm Selection","decline_label":null},
+            "constraints":{
+                "candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["target"],
+                "minimum_selections":1,"maximum_selections":1,"maximum_distance_in":null,
+                "minimum_enemy_distance_in":null,"exact_model_count":null,"must_preserve_coherency":null,
+                "may_enter_engagement_range":null,"placement_kinds":[],
+                "submission_schema_ref":"parameterized-submission.schema.json",
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/stratagem_target_binding"
+            },
+            "submission_variants":[{"variant_id":"stratagem_target_binding","interaction_kind":"entity_selection",
+                "required_inputs":["selected_entities"],"display_label":"Confirm Selection",
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/stratagem_target_binding"}]
+        },
+        "payload":{
+            "declinable":true,"handler_payload":{"declinable":true},"interrupts_parent":true,
+            "parent":{"phase":"movement","step":"end_movement_phase_reactions","resume_token":"resume-1"},
+            "reaction_window":{"eligible_player_ids":["player-b"],"blocks_parent":true,"timing_window":{
+                "window_id":"window-1","game_id":"game-1","battle_round":1,"phase":"movement","active_player_id":"player-a",
+                "descriptor":{"descriptor_id":"core-fire-overwatch-end-opponent-movement","trigger_kind":"end_phase",
+                    "phase":"movement","source_rule_id":"core:fire-overwatch","source_step":"end_movement_phase_reactions",
+                    "metadata":{"timing_window_id":"window-1","trigger_window":"end_opponent_movement_phase"}}
+            }},
+            "proposal_request":{
+                "request_id":"viewer-B:Rx.41","decision_type":"submit_stratagem_target_proposal","actor_id":"player-b",
+                "proposal_kind":"stratagem_target_binding","target_binding":null,"effect_selection":null,
+                "catalog_record":{"disabled":false,"definition":{"stratagem_id":"fire-overwatch","handler_id":"core:fire-overwatch",
+                    "target_spec":{"enumerable":false,"target_kind":"friendly_unit","target_policy_id":"out_of_phase_shooting_unit"},
+                    "timing":{"trigger_kind":"end_phase","phase":"movement","timing_window_id":null}}},
+                "context":{"game_id":"game-1","battle_round":1,"phase":"movement","active_player_id":"player-a",
+                    "player_id":"player-b","trigger_kind":"end_phase","timing_window_id":"window-1",
+                    "trigger_payload":{"timing_window_id":"window-1","trigger_window":"end_opponent_movement_phase"}}
+            }
+        }
+    })");
+    if (!E01::ParseObject(Text, Root, Error) || !E01::ParseObject(Decision, Pending, Error))
+    { Test.AddError(TEXT("Invalid synthetic Overwatch control.")); return false; }
+    Root->SetNumberField(TEXT("session_revision"), 83);
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    View->SetStringField(TEXT("stage"), TEXT("battle"));
+    View->SetField(TEXT("current_setup_step"), MakeShared<FJsonValueNull>());
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("movement"));
+    View->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    View->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    View->SetNumberField(TEXT("battle_round"), 1);
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    // Share until serialization so a context mutation reaches every copy.
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Proposal = Payload->GetObjectField(TEXT("proposal_request"));
+    View->SetObjectField(TEXT("pending_proposal"), Proposal);
+    Payload->GetObjectField(TEXT("handler_payload"))->SetObjectField(TEXT("proposal_request"), Proposal);
+    return true;
+}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEndpointTest, "Warhammer.LiveCore.Unit.Endpoint", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEndpointTest, "Warhammer.LiveCore.Unit.Endpoint", LiveSessionTestFlags)
 bool FLiveCoreEndpointTest::RunTest(const FString& Parameters)
 {
     FString Endpoint, Error;
@@ -106,7 +175,7 @@ bool FLiveCoreEndpointTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEnvelopeTest, "Warhammer.LiveCore.Unit.Envelope", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEnvelopeTest, "Warhammer.LiveCore.Unit.Envelope", LiveSessionTestFlags)
 bool FLiveCoreEnvelopeTest::RunTest(const FString& Parameters)
 {
     E01::FCommandEnvelope Envelope; E01::FReadError Error;
@@ -129,7 +198,7 @@ bool FLiveCoreEnvelopeTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCreatedIdentityTest, "Warhammer.LiveCore.Unit.CreatedIdentity", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCreatedIdentityTest, "Warhammer.LiveCore.Unit.CreatedIdentity", LiveSessionTestFlags)
 bool FLiveCoreCreatedIdentityTest::RunTest(const FString& Parameters)
 {
     FString Text, Error; if (!LoadRuntimeMetadataControl(*this, Text)) { return false; }
@@ -147,7 +216,7 @@ bool FLiveCoreCreatedIdentityTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreExistingIdentityTest, "Warhammer.LiveCore.Unit.ExistingSessionIdentity", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreExistingIdentityTest, "Warhammer.LiveCore.Unit.ExistingSessionIdentity", LiveSessionTestFlags)
 bool FLiveCoreExistingIdentityTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
@@ -207,7 +276,7 @@ bool FLiveCoreExistingIdentityTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreProjectionTest, "Warhammer.LiveCore.Unit.ProjectionPrivacyAndGeometry", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreProjectionTest, "Warhammer.LiveCore.Unit.ProjectionPrivacyAndGeometry", LiveSessionTestFlags)
 bool FLiveCoreProjectionTest::RunTest(const FString& Parameters)
 {
     FString Text, Error; if (!Load(*this, TEXT("wire/view_initial/playerA.json"), Text)) { return false; }
@@ -236,7 +305,7 @@ bool FLiveCoreProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreModelInventoryTest, "Warhammer.LiveCore.Unit.ModelInventory", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreModelInventoryTest, "Warhammer.LiveCore.Unit.ModelInventory", LiveSessionTestFlags)
 bool FLiveCoreModelInventoryTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
@@ -297,7 +366,7 @@ bool FLiveCoreModelInventoryTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDecisionPresentationTest, "Warhammer.LiveCore.Unit.DecisionPresentationTransitions", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDecisionPresentationTest, "Warhammer.LiveCore.Unit.DecisionPresentationTransitions", LiveSessionTestFlags)
 bool FLiveCoreDecisionPresentationTest::RunTest(const FString& Parameters)
 {
     FString Text, HiddenText, Error;
@@ -366,7 +435,175 @@ bool FLiveCoreDecisionPresentationTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDecisionInvalidationTest, "Warhammer.LiveCore.Unit.DecisionPresentationInvalidation", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOfferTest, "Warhammer.LiveCore.Unit.Overwatch.Offer", LiveSessionTestFlags)
+bool FLiveCoreOverwatchOfferTest::RunTest(const FString& Parameters)
+{
+    TSharedPtr<FJsonObject> Root;
+    if (!LoadOverwatchControl(*this, Root)) { return false; }
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Handler = Payload->GetObjectField(TEXT("handler_payload"));
+    const auto Proposal = Payload->GetObjectField(TEXT("proposal_request"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    const auto Catalog = Proposal->GetObjectField(TEXT("catalog_record"));
+    const auto Reaction = Payload->GetObjectField(TEXT("reaction_window"));
+    const auto Timing = Reaction->GetObjectField(TEXT("timing_window"));
+    const auto Descriptor = Timing->GetObjectField(TEXT("descriptor"));
+    const auto Interaction = Pending->GetObjectField(TEXT("interaction"));
+    const auto Constraints = Interaction->GetObjectField(TEXT("constraints"));
+    const auto Variant = Interaction->GetArrayField(TEXT("submission_variants"))[0]->AsObject();
+    const auto Option = Pending->GetArrayField(TEXT("options"))[0]->AsObject();
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-b"), TEXT("game-1")); };
+    using Presentation = ELiveCoreDecisionPresentation;
+    if (!TestTrue(TEXT("Only B can answer A's end-of-Movement reaction"), Read() &&
+        State.DecisionPresentation == Presentation::Overwatch && State.Overwatch.IsValid() &&
+        State.Options.IsEmpty() && !State.Deployment.IsSet())) { return false; }
+    const auto Original = State.Overwatch;
+    TestFalse(TEXT("A cannot read B's offer"), LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a")));
+    const FString OtherGame = Serialize(Root.ToSharedRef()).Replace(TEXT("game-1"), TEXT("game-2"));
+    TestFalse(TEXT("Internally consistent different game cannot replace verified board"),
+        LiveCoreProtocol::ReadProjection(OtherGame, Session, State, Error, TEXT("player-b"), TEXT("game-1")));
+    FLiveCoreState Unverified;
+    TestTrue(TEXT("An unbound snapshot cannot authorize a decline"),
+        LiveCoreProtocol::ReadProjection(OtherGame, Session, Unverified, Error, TEXT("player-b")) && !Unverified.Overwatch);
+    Root->SetNumberField(TEXT("session_revision"), 82);
+    TestFalse(TEXT("Reject older viewer revision"), Read());
+    TestTrue(TEXT("Rejected reads are atomic"), State.Overwatch == Original && State.SessionRevision == 83);
+    Root->SetNumberField(TEXT("session_revision"), 83);
+
+    // Change one field per control. Unsupported requests must still parse as a safe board.
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Source, const TCHAR* Key,
+        const TSharedPtr<FJsonValue>& Value, Presentation Expected = Presentation::ParameterizedUnsupported)
+    {
+        const auto Saved = Source->TryGetField(Key);
+        if (Value.IsValid()) { Source->SetField(Key, Value); } else { Source->RemoveField(Key); }
+        TestTrue(Label, Read() && State.DecisionPresentation == Expected && !State.Overwatch.IsValid() &&
+            State.Options.IsEmpty() && !State.Deployment.IsSet());
+        if (Saved.IsValid()) { Source->SetField(Key, Saved); } else { Source->RemoveField(Key); }
+    };
+    auto StringValue = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    const auto FalseValue = MakeShared<FJsonValueBoolean>(false);
+    Block(TEXT("Missing decline flag"), Payload, TEXT("declinable"), nullptr);
+    Block(TEXT("Explicitly mandatory"), Payload, TEXT("declinable"), FalseValue);
+    Block(TEXT("Missing handler flag"), Handler, TEXT("declinable"), nullptr);
+    Block(TEXT("Handler forbids decline"), Handler, TEXT("declinable"), FalseValue);
+    Block(TEXT("No parent interruption"), Payload, TEXT("interrupts_parent"), FalseValue);
+    Block(TEXT("Nonblocking reaction"), Reaction, TEXT("blocks_parent"), FalseValue);
+    Block(TEXT("Wrong responder"), Pending, TEXT("actor_id"), StringValue(TEXT("player-a")), Presentation::OtherActor);
+    Block(TEXT("Hidden decision"), Pending, TEXT("decision_type"), StringValue(TEXT("hidden_decision")), Presentation::Hidden);
+    TestTrue(TEXT("Hidden reaction clears request identity"), State.RequestId.IsEmpty());
+    Block(TEXT("Wrong proposal actor"), Proposal, TEXT("actor_id"), StringValue(TEXT("player-a")));
+    Block(TEXT("Case-sensitive request alias"), Proposal, TEXT("request_id"), StringValue(TEXT("viewer-b:Rx.41")));
+    const auto Conflict = MakeShared<FJsonObject>(*Proposal);
+    Conflict->SetStringField(TEXT("request_id"), TEXT("another-request"));
+    Block(TEXT("Conflicting projected proposal"), View, TEXT("pending_proposal"), MakeShared<FJsonValueObject>(Conflict));
+    Block(TEXT("Conflicting handler proposal"), Handler, TEXT("proposal_request"), MakeShared<FJsonValueObject>(Conflict));
+    Block(TEXT("Missing catalog status"), Catalog, TEXT("disabled"), nullptr);
+    Block(TEXT("Disabled catalog record"), Catalog, TEXT("disabled"), MakeShared<FJsonValueBoolean>(true));
+    const auto Definition = Catalog->GetObjectField(TEXT("definition"));
+    const auto CatalogTiming = Definition->GetObjectField(TEXT("timing"));
+    const auto TargetSpec = Definition->GetObjectField(TEXT("target_spec"));
+    Block(TEXT("Missing target spec"), Definition, TEXT("target_spec"), nullptr);
+    Block(TEXT("Missing target flag"), TargetSpec, TEXT("enumerable"), nullptr);
+    Block(TEXT("Malformed target flag"), TargetSpec, TEXT("enumerable"), StringValue(TEXT("false")));
+    Block(TEXT("Enumerable targets"), TargetSpec, TEXT("enumerable"), MakeShared<FJsonValueBoolean>(true));
+    Block(TEXT("Wrong target policy"), TargetSpec, TEXT("target_policy_id"), StringValue(TEXT("other")));
+    Block(TEXT("Wrong option label"), Option, TEXT("label"), StringValue(TEXT("Submit parameterized payload")));
+    Block(TEXT("Missing catalog timing"), Definition, TEXT("timing"), nullptr);
+    Block(TEXT("Wrong catalog phase"), CatalogTiming, TEXT("phase"), StringValue(TEXT("charge")));
+    Block(TEXT("Wrong catalog trigger"), CatalogTiming, TEXT("trigger_kind"), StringValue(TEXT("start_phase")));
+    Block(TEXT("Wrong catalog window"), CatalogTiming, TEXT("timing_window_id"), StringValue(TEXT("another-window")));
+    const auto Metadata = Descriptor->GetObjectField(TEXT("metadata"));
+    Metadata->SetStringField(TEXT("moved_unit_instance_id"), TEXT("unit-1"));
+    Block(TEXT("Mirrored extra trigger field"), Context->GetObjectField(TEXT("trigger_payload")),
+        TEXT("moved_unit_instance_id"), StringValue(TEXT("unit-1")));
+    Metadata->RemoveField(TEXT("moved_unit_instance_id"));
+    Block(TEXT("Other stratagem"), Definition, TEXT("stratagem_id"), StringValue(TEXT("rapid-ingress")));
+    Block(TEXT("Wrong phase"), View, TEXT("current_battle_phase"), StringValue(TEXT("charge")));
+    Block(TEXT("Own movement phase"), View, TEXT("active_player_id"), StringValue(TEXT("player-b")));
+    Block(TEXT("Wrong context player"), Context, TEXT("player_id"), StringValue(TEXT("player-a")));
+    Block(TEXT("Wrong active player"), Context, TEXT("active_player_id"), StringValue(TEXT("player-b")));
+    Block(TEXT("Wrong game"), Context, TEXT("game_id"), StringValue(TEXT("other-game")));
+    Block(TEXT("Stale round"), Timing, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Missing timing"), Reaction, TEXT("timing_window"), nullptr);
+    Block(TEXT("Wrong timing window"), Timing, TEXT("window_id"), StringValue(TEXT("another-window")));
+    Block(TEXT("Wrong timing descriptor"), Descriptor, TEXT("descriptor_id"), StringValue(TEXT("other")));
+    Block(TEXT("Conflicting trigger"), Descriptor->GetObjectField(TEXT("metadata")), TEXT("trigger_window"), StringValue(TEXT("other")));
+    Block(TEXT("Missing option"), Pending, TEXT("options"), nullptr);
+    Block(TEXT("Wrong option ID"), Option, TEXT("option_id"), StringValue(TEXT("decline_stratagem_window")));
+    Block(TEXT("Wrong candidate option"), Constraints, TEXT("candidate_option_ids"), MakeShared<FJsonValueArray>(
+        TArray<TSharedPtr<FJsonValue>>{StringValue(TEXT("other"))}));
+    Block(TEXT("Other variant"), Variant, TEXT("variant_id"), StringValue(TEXT("other")));
+    Block(TEXT("Missing variant inputs"), Variant, TEXT("required_inputs"), nullptr);
+    Block(TEXT("Missing interaction inputs"), Interaction, TEXT("required_inputs"), nullptr);
+    Block(TEXT("Unknown entity kinds"), Constraints, TEXT("entity_kinds"), nullptr);
+    Block(TEXT("Extra option field"), Option, TEXT("available"), MakeShared<FJsonValueBoolean>(true));
+    auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Duplicate = Options[0];
+    Options.Add(Duplicate);
+    Block(TEXT("Ambiguous options"), Pending, TEXT("options"), MakeShared<FJsonValueArray>(Options));
+    Option->SetStringField(TEXT("option_id"), TEXT("decline_stratagem_window"));
+    Block(TEXT("Injected finite decline cannot surface a button"), Pending, TEXT("is_parameterized"), FalseValue);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchDeclineTest, "Warhammer.LiveCore.Unit.Overwatch.Decline", LiveSessionTestFlags)
+bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
+{
+    TSharedPtr<FJsonObject> Root;
+    if (!LoadOverwatchControl(*this, Root)) { return false; }
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    const FString Text = Serialize(Root.ToSharedRef());
+    const FString CommandId = TEXT("decline-Test.7");
+    FString Error;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error, TEXT("player-b"), TEXT("game-1")) && State.Overwatch.IsValid(); };
+    if (!TestTrue(TEXT("Initial offer"), Read())) { return false; }
+    const auto Previous = State.Overwatch;
+    if (!TestTrue(TEXT("Identical projection refresh"), Read())) { return false; }
+    TestTrue(TEXT("Old control is stale at the same revision"), LiveCoreProtocol::MakeOverwatchDecline(State, *Previous, CommandId).IsEmpty());
+    const auto Current = State.Overwatch;
+    const FString Body = LiveCoreProtocol::MakeOverwatchDecline(State, *Current, CommandId);
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError ReadError;
+    if (!TestTrue(TEXT("Diagnostic uses the v3 parameterized envelope"),
+        E01::ReadCommandEnvelope(Body, Envelope, ReadError, E01::EWireProfile::Contract49) &&
+        Envelope.SubmissionKind == TEXT("parameterized_payload"))) { return false; }
+    TestEqualSensitive(TEXT("Session preserved"), Envelope.SessionId, State.SessionId);
+    TestEqualSensitive(TEXT("Command preserved"), Envelope.CommandId, CommandId);
+    TestEqualSensitive(TEXT("Result bound to command"), Envelope.ResultId.GetValue(), CommandId + TEXT("-result"));
+    TestEqualSensitive(TEXT("Issued request alias preserved"), Envelope.RequestId.GetValue(), FString(TEXT("viewer-B:Rx.41")));
+    TestEqual(TEXT("B's exact visible event count"), Envelope.ExpectedSessionRevision, int64(83));
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    TestTrue(TEXT("Documented decline only, without target or proposal"), Payload->Values.Num() == 1 &&
+        Payload->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive));
+
+    auto Block = [&](const TCHAR* Label, auto Change)
+    {
+        auto Changed = State;
+        Change(Changed);
+        TestTrue(Label, LiveCoreProtocol::MakeOverwatchDecline(Changed, *Current, CommandId).IsEmpty());
+    };
+    Block(TEXT("Wrong viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-a"); });
+    Block(TEXT("Different session"), [](auto& S) { S.SessionId = TEXT("other"); });
+    Block(TEXT("Replaced request"), [](auto& S) { S.RequestId = TEXT("other"); });
+    Block(TEXT("Newer receipt"), [](auto& S) { ++S.SessionRevision; });
+    Block(TEXT("Different delivery"), [](auto& S) { ++S.ProjectionVersion; });
+    Block(TEXT("In flight"), [](auto& S) { S.bBusy = true; });
+    Block(TEXT("Unresolved"), [](auto& S) { S.bUnknown = true; });
+    Block(TEXT("Privacy curtain"), [](auto& S) { S.bHandoffPending = true; });
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Invalidation clears the action"), !State.Overwatch.IsValid() &&
+        LiveCoreProtocol::MakeOverwatchDecline(State, *Current, CommandId).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDecisionInvalidationTest, "Warhammer.LiveCore.Unit.DecisionPresentationInvalidation", LiveSessionTestFlags)
 bool FLiveCoreDecisionInvalidationTest::RunTest(const FString& Parameters)
 {
     FString Text, Other, Error;
@@ -405,7 +642,7 @@ bool FLiveCoreDecisionInvalidationTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOutcomeTest, "Warhammer.LiveCore.Unit.OutcomeAndUncertainErrors", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOutcomeTest, "Warhammer.LiveCore.Unit.OutcomeAndUncertainErrors", LiveSessionTestFlags)
 bool FLiveCoreOutcomeTest::RunTest(const FString& Parameters)
 {
     FString Text, Error; if (!LoadReceiptControl(*this, TEXT("wire/finite_accepted/playerA.json"), Text)) { return false; }
@@ -440,7 +677,7 @@ bool FLiveCoreOutcomeTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreProjectionVersionTest, "Warhammer.LiveCore.Unit.ProjectionVersionAndReadRecovery", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreProjectionVersionTest, "Warhammer.LiveCore.Unit.ProjectionVersionAndReadRecovery", LiveSessionTestFlags)
 bool FLiveCoreProjectionVersionTest::RunTest(const FString& Parameters)
 {
     FString Before, After, Receipt, Rejection, Error;
@@ -500,7 +737,7 @@ bool FLiveCoreProjectionVersionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Recovery restores the unplaced count"), Warhammer::LiveCore::ModelSummary(RejectedState, Hit).Contains(TEXT("4 unplaced")));
     return true;
 }
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnedDiagnosticsTest, "Warhammer.LiveCore.Unit.ReturnedRejectionDiagnostics", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnedDiagnosticsTest, "Warhammer.LiveCore.Unit.ReturnedRejectionDiagnostics", LiveSessionTestFlags)
 bool FLiveCoreReturnedDiagnosticsTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
@@ -543,7 +780,7 @@ bool FLiveCoreReturnedDiagnosticsTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreVisibleCounterTest, "Warhammer.LiveCore.Unit.Core49.VisibleEventCounters", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreVisibleCounterTest, "Warhammer.LiveCore.Unit.Core49.VisibleEventCounters", LiveSessionTestFlags)
 bool FLiveCoreVisibleCounterTest::RunTest(const FString& Parameters)
 {
     FString Text, Historical, Error;
@@ -586,7 +823,7 @@ bool FLiveCoreVisibleCounterTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSelectedPublicExampleTest, "Warhammer.LiveCore.Unit.Core49.SelectedPublicExample", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSelectedPublicExampleTest, "Warhammer.LiveCore.Unit.Core49.SelectedPublicExample", LiveSessionTestFlags)
 bool FLiveCoreSelectedPublicExampleTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
@@ -631,7 +868,7 @@ bool FLiveCoreSelectedPublicExampleTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreViewerAliasTest, "Warhammer.LiveCore.Unit.Core49.ViewerAliases", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreViewerAliasTest, "Warhammer.LiveCore.Unit.Core49.ViewerAliases", LiveSessionTestFlags)
 bool FLiveCoreViewerAliasTest::RunTest(const FString& Parameters)
 {
     FString Text, Error;
@@ -659,7 +896,7 @@ bool FLiveCoreViewerAliasTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreErrorDiagnosticsTest, "Warhammer.LiveCore.Unit.Core49.ErrorDiagnostics", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreErrorDiagnosticsTest, "Warhammer.LiveCore.Unit.Core49.ErrorDiagnostics", LiveSessionTestFlags)
 bool FLiveCoreErrorDiagnosticsTest::RunTest(const FString& Parameters)
 {
     const FString Proposal(TEXT("{\"schema_version\":\"error-envelope-v2-diagnostics\",\"error\":{\"code\":\"proposal_invalid\",\"message\":\"Core rejected supplied proposal\",\"diagnostics\":{\"kind\":\"proposal_validation\",\"violations\":[{\"violation_code\":\"movement_distance_exceeded\",\"field\":\"witness\"},{\"violation_code\":\"another_supplied_code\",\"field\":null}]}}}"));
@@ -681,7 +918,7 @@ bool FLiveCoreErrorDiagnosticsTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePublicRosterTest, "Warhammer.LiveCore.Unit.PublicRosterDisclosure", Flags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePublicRosterTest, "Warhammer.LiveCore.Unit.PublicRosterDisclosure", LiveSessionTestFlags)
 bool FLiveCorePublicRosterTest::RunTest(const FString& Parameters)
 {
     FString HistoricalProjection, SelectedExample, Error;
@@ -791,7 +1028,7 @@ bool FLiveCorePublicRosterTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreExplicitPlayerScopeTest,
-    "Warhammer.LiveCore.Unit.Handoff.ExpectedPlayerScope", Flags)
+    "Warhammer.LiveCore.Unit.Handoff.ExpectedPlayerScope", LiveSessionTestFlags)
 bool FLiveCoreExplicitPlayerScopeTest::RunTest(const FString& Parameters)
 {
     FString MetadataText, ProjectionText, ReceiptText, Error;

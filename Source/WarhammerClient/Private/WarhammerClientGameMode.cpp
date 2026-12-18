@@ -81,6 +81,7 @@ struct FLiveCoreScene
     FString SceneError;
     FString CameraError;
     FString RenderedSession;
+    FString RenderedViewer;
     uint64 RenderedProjectionVersion = 0;
     bool bAttached = false;
     FDelegateHandle ActivationHandle;
@@ -426,6 +427,8 @@ public:
                             return FText::FromString(TEXT("This visible decision belongs to a different actor. This preview cannot submit it."));
                         case ELiveCoreDecisionPresentation::UnsupportedActor:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
+                        case ELiveCoreDecisionPresentation::Overwatch:
+                            return FText::FromString(TEXT("Fire Overwatch   /   Optional response\nMovement is paused. Target selection is unavailable. Core 49.3.0 rejects declines over HTTP. Test only on a disposable game. The command will remain unresolved."));
                         case ELiveCoreDecisionPresentation::Deployment:
                             if (Value.Deployment.IsSet() && Value.Deployment->IsAdvance())
                             { return FText::FromString(TEXT("Advance\nCore rolled the bonus shown below. Pick or type each destination in inches and facing in degrees. Add up to 8 waypoints per model on the ground (Z 0). Core checks the paths.")); }
@@ -481,6 +484,20 @@ public:
         { SessionIdBox->SetText(FText::GetEmpty()); }
         if (!Options.IsValid()) { return; }
         RebuildDeployment();
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::Overwatch && State().Overwatch.IsValid())
+        {
+            const TWeakPtr<const FLiveCoreOverwatchOffer> Offer = State().Overwatch;
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SNew(SButton)
+                .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bUnknown && !State().bHandoffPending; })
+                .OnClicked_Lambda([this, Offer]()
+                {
+                    const auto Pinned = Offer.Pin();
+                    if (Pinned && Scene && Scene->Session.IsValid()) { Scene->Session->DeclineOverwatch(*Pinned); }
+                    return FReply::Handled();
+                })
+                [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Send decline now (diagnostic)")))]];
+        }
         for (const auto& Option : State().Options)
         {
             const FString Id = Option.Id;
@@ -1183,13 +1200,15 @@ void FLiveCoreScene::Changed()
         // No old viewer actor, navigation state or capture can survive a handoff.
         if (CameraSurface.IsValid()) { CameraSurface->Cancel(); }
         ClearBoard();
-        RenderedSession.Reset(); RenderedProjectionVersion = 0;
+        RenderedSession.Reset(); RenderedViewer.Reset(); RenderedProjectionVersion = 0;
         CameraNavigation = Warhammer::LiveCore::FTabletopCamera(); CameraError.Reset();
         return;
     }
     if (!Warhammer::LiveCore::CanInspect(State))
     {
-        for (const auto& Token : ModelTokens) { if (Token.IsValid()) { Token->SetVisibility(false); } }
+        const bool bKeepVisible = Warhammer::LiveCore::ShowDeclineSnapshot(
+            State, RenderedSession, RenderedViewer, RenderedProjectionVersion);
+        for (const auto& Token : ModelTokens) { if (Token.IsValid()) { Token->SetVisibility(bKeepVisible); } }
         return;
     }
     if (RenderedSession != State.SessionId || RenderedProjectionVersion != State.ProjectionVersion)
@@ -1237,6 +1256,7 @@ void FLiveCoreScene::RebuildBoard()
     CameraNavigation.SetBounds(DisplayBounds);
     UpdateCamera();
     RenderedSession = State.SessionId;
+    RenderedViewer = State.ViewerPlayerId;
     RenderedProjectionVersion = State.ProjectionVersion;
 }
 

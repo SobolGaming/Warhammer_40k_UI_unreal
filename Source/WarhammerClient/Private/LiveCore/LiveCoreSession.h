@@ -179,6 +179,15 @@ struct FLiveCoreDeploymentRequest
     bool Matches(const FLiveCoreDeploymentRequest& Other) const;
 };
 
+struct FLiveCoreOverwatchOffer
+{
+    FString SessionId;
+    FString ViewerId;
+    FString RequestId;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+};
+
 // Presentation of the authenticated projection only; never a second legality path.
 enum class ELiveCoreDecisionPresentation : uint8
 {
@@ -189,6 +198,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     OtherActor,
     UnsupportedActor,
     FiniteOptions,
+    Overwatch,
     Deployment
 };
 
@@ -198,6 +208,8 @@ struct FLiveCoreState
     bool bHasSession = false;
     bool bUnknown = false;
     bool bCanReconcile = false;
+    // Display only the last rendered board during the decline probe and its known schema error.
+    bool bDisplayDeclineSnapshot = false;
     // The former viewer's entire snapshot is absent until the next player is ready.
     bool bHandoffPending = false;
     FString HandoffTargetPlayerId;
@@ -226,6 +238,8 @@ struct FLiveCoreState
     int32 LastHttpStatus = 0;
     int32 AcceptedActionCount = 0;
     FBox2D BoardBoundsInches = FBox2D(ForceInit);
+    // Replace on every snapshot. Old Slate callbacks cannot submit a refreshed offer.
+    TSharedPtr<const FLiveCoreOverwatchOffer> Overwatch;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;
     TArray<FLiveCoreTerrain> Terrain;
@@ -280,7 +294,7 @@ bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& Ou
 bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, FMetadata& OutMetadata, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"));
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
-    const FString& ExpectedViewerPlayerId = TEXT("player-a"));
+    const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString());
 // Clear local decision controls while a fresh projection or command outcome is unavailable.
 // The separately retained command envelope and authoritative revision are unchanged.
 void InvalidateDecisionPresentation(FLiveCoreState& State);
@@ -296,6 +310,7 @@ bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bP
 FString MakeStartCommand(const FString& SessionId, const FString& CommandId);
 FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId,
     int64 Revision, const FString& RequestId, const FString& OptionId);
+FString MakeOverwatchDecline(const FLiveCoreState& State, const FLiveCoreOverwatchOffer& Offer, const FString& CommandId);
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
     const TArray<FLiveCoreDeploymentPose>& Poses);
 }
@@ -319,6 +334,7 @@ public:
     void ContinuePlayerHandoff();
     void SelectOfferedOption(const FString& OptionId);
     void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
+    bool DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer);
     // Only explicit confirmation of the complete reviewed offer may submit a placement.
     bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses);
     void Refresh();
@@ -342,6 +358,7 @@ private:
         // Retain the exact reviewed scope separately from the immutable HTTP body.
         TOptional<FLiveCoreDeploymentRequest> Deployment;
         FString InvalidDeploymentResponse;
+        bool bOverwatchDecline = false;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;
     FLiveCoreState State;
@@ -352,6 +369,7 @@ private:
     FString AdministratorToken;
     FString PlayerToken;
     FString CreatingGameId;
+    FString VerifiedGameId; // Private session binding across viewer changes.
     FString ExpectedViewerPlayerId = TEXT("player-a");
     FString HandoffSessionId;
     FString HandoffEndpoint;
@@ -368,7 +386,7 @@ private:
 #endif
     void Changed();
     void Fail(const FString& Message);
-    void MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment = false);
+    void MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment = false, bool bDeclineSchemaError = false);
     void Request(const FString& Verb, const FString& Path, ECredential Credential,
         const FString& Body, bool bMutation, FReadReply&& OnReply);
     void CreateCanonicalSession();
