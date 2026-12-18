@@ -2,6 +2,14 @@
 
 Use `codex/p6-viewport-shutdown` with Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns these checks. Reproduce the closing conditions from P5-SH3 in two separate disposable games with the same Windows package. Build once. Use a fresh host and receipt each time. Each game spends one in-game command point.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `777a7f0` has 50 files (981,202,609 bytes). The nested executable SHA-256 is `6bfe63986012cbec2af853fc40b9c819dbbcdd55862c521824bbf830bab89433`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch per fresh host. Repeat with the same binary for V2.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6exit\777a7f0\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
