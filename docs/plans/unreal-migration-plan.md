@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 267, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 270, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CH1 — Choose a charging unit
+
+[PR #39](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/39) merged at 2026-12-18 23:03:50 UTC as `676d7e1035d3bb509d0b75fac1e96a85277a070f`. [PR #40](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/40) starts there on `codex/p5-charge-selection`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See [Charge decisions](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3039-L3051), the [Charge roll flow](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/charge_roll_flow.py#L76-L136) and [vehicle inspection](../development/p3-rectangular-hulls.md).
+
+### Implementation
+
+- [x] Present an ordinary Charge unit selection with a separate completion option. Bind simple ground units to the same viewer’s live board membership. Preserve Core IDs, labels and order. Keep flight, modifier variants and interrupted requests on the generic finite path.
+- [x] Support local preview from the option and board without submitting. Clear focus on refresh and private handoff. Only the actor has submission controls.
+- [x] Prepare a two-vehicle game through public commands, move A normally and skip Shooting. Submit one issued unit. Stop at the Charge Command Re-roll offer. The roll summary, grants, target choice, Charge Move and Fight remain separate. This fixture does not resolve the Overwatch gap.
+
+### Verification
+
+- [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Charge unit selection. Verify both viewer histories, unchanged poses and host cleanup.
+- [x] **P5CHARGE-V1 — Preview the charger.** Open as A. Check the unit and completion choices. Use Show on board, inspect the hull, refresh, then select the same unit on the board. Hand off privately to B and back. Check that B has no controls and A has both choices and zero accepted commands.
+- [x] **P5CHARGE-V2 — Select the charging unit.** Submit A’s vehicle once. Check HTTP 200, one acceptance and the stratagem choices. Leave the offer pending. Close and verify one selection, the initial Charge roll, no movement during selection, both histories and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-selection.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `339751263e7320fc75de13a98201f7d0928c741c` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [372 checks and both source reviews](evidence/2026-12-18-p5charge-native.json) passed. The first review found that flight variants disabled unrelated ground previews and a mismatched action could pass verification. The revised client checks completion IDs with exact case, keeps ordinary ground units selectable beside flight variants and tests the legal action against the specific roll. The initial build warned about Round and the existing E02 Pixel and Origin variables. Initializing Round removed the new warning. The final incremental build still reports C4701 for Origin in E02WorldProofGameMode.cpp. No E02 change. A’s charger and the completion option survived refresh and a private handoff. Only the charger mapped to a board model and only A had options. One unit choice was accepted. Both histories linked the selection to the initial Charge roll and the pending Command Re-roll offer. Models and CP ledgers stayed unchanged during selection. One ordinary ground unit after a Normal Move. Mixed choices were tested synthetically. The existing parser still rejects option IDs differing only in case. No Charge re-roll decision, charge target selection, Charge Move, Fight, Overwatch fix or Linux proof.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `3397512` has 50 files (982,507,697 bytes). The nested executable SHA-256 is `598aab9fe745a7e75efa20e0aaa91f6ad774deaaba19f5dce751680428d185a1`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-charge-selection.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5charge\3397512\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5CHARGE-V1 and P5CHARGE-V2 passed](evidence/2026-12-18-p5charge-visible.json) using Computer Use from 23:16:49 to 23:17:45 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `3397512` at checkpoint `aa546ec` with a separate Core 49.3.0 host. A saw Complete Charge Phase and one vehicle. Show on board highlighted its hull, unit and inspector. Refresh cleared focus. A board click selected the same unit. Both privacy covers worked, B could only wait and A returned to both choices with zero accepted commands. One Submit now on the vehicle returned HTTP 200 and one acceptance. Core replaced unit selection with Decline Stratagem Window and Command Re-roll. The offer was left pending. One viewport drain marker was logged. The game and launcher exited normally. The verifier checked both histories, unchanged poses and CP ledgers. The host survived the client and stopped normally. The linked evidence indexes the private reports and 13 screenshots. No owner retest is required.
 
 ## P5-SH7 — Show the result of a re-rolled attack die
 
@@ -1602,7 +1636,7 @@ Verification:
 
 ### P5 — Complete remaining supported interactions and progression
 
-[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement.
+[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. These are separate two-vehicle scenarios. Target declarations, movement and Fight need their own evidence.
 
 Implementation:
 

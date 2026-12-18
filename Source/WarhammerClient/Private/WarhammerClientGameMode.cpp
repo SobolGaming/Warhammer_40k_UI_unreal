@@ -430,6 +430,8 @@ public:
                         V.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden)
                     { return FText::FromString(TEXT("Waiting for a decision")); }
                     if (V.RequestType == TEXT("select_movement_unit")) { return FText::FromString(TEXT("Choose a unit")); }
+                    if (V.RequestType.Equals(TEXT("select_charging_unit"), ESearchCase::CaseSensitive))
+                    { return FText::FromString(TEXT("Choose a charging unit")); }
                     if (V.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive))
                     { return FText::FromString(TEXT("Choose a shooter")); }
                     if (V.RequestType.Equals(TEXT("select_shooting_type"), ESearchCase::CaseSensitive))
@@ -526,6 +528,14 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("%s\n\nDice   /   %d  +  %d\nPending total   /   %d\n\nCommand Re-roll   /   Offered cost %d CP. Core may ask about modifiers before you pick a die. Decline to keep this roll."),
                                     *Roll.UnitId, Roll.First, Roll.Second, Roll.Total, Roll.Cost));
+                            }
+                            if (Value.RequestType.Equals(TEXT("select_charging_unit"), ESearchCase::CaseSensitive))
+                            {
+                                const bool bPreview = Value.Options.ContainsByPredicate([](const FLiveCoreOption& Option)
+                                { return Option.OfferedUnit.IsSet(); });
+                                return FText::FromString(bPreview
+                                    ? TEXT("Show on board previews the unit. Submit now selects it to charge or ends the phase. Core determines the roll and any targets.")
+                                    : TEXT("Submit now sends the chosen Charge option to Core."));
                             }
                             if (Value.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive))
                             {
