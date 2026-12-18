@@ -345,4 +345,38 @@ bool FLiveCoreNormalAimTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAdvanceAimTest, "Warhammer.LiveCore.Unit.Advance.RollChange", AimFlags)
+bool FLiveCoreAdvanceAimTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    auto State = AimState();
+    auto& Offer = *State.Deployment;
+    Offer.Action = ELiveCoreGroundAction::Advance;
+    Offer.SourceRuleId.Reset();
+    Offer.RulesetHash.Reset();
+    Offer.AdvanceBonusInches = 4;
+    Offer.AdvanceRollDigest = TEXT("FirstRoll");
+    State.RequestType = Offer.DecisionType();
+    for (auto& Member : Offer.Members) { Member.PlacedPoseDigest = TEXT("original"); }
+    FDeploymentAim Aim;
+    auto Rows = AimRows();
+    Rows[1].X = TEXT("2");
+    Rows[1].Waypoints = {{TEXT("3"), TEXT("49.5"), TEXT("75")}};
+    const auto Before = Rows;
+    FDeploymentDraft Draft;
+    if (!TestTrue(TEXT("Can aim an Advance waypoint and review paths"),
+        Aim.Arm(State, 1, 0) && Draft.Review(Offer, Rows))) { return false; }
+    Draft.Stage = FDeploymentDraft::EStage::Submitted;
+    auto Same = Draft;
+    Same.OnSessionChanged(State);
+    TestTrue(TEXT("Same offer retains all Advance inputs"), SameInputs(Same.Rows, Before) &&
+        Same.Stage == FDeploymentDraft::EStage::Editing);
+    Offer.AdvanceRollDigest = TEXT("DifferentRollWithSameBonus");
+    TestTrue(TEXT("Changed roll cancels pick even if bonus is the same"),
+        !Aim.Apply(State, FVector2D(4, 50), Rows) && SameInputs(Rows, Before));
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Changed roll discards draft"), Draft.Rows.IsEmpty() && !Draft.Offer.IsSet());
+    return true;
+}
+
 #endif

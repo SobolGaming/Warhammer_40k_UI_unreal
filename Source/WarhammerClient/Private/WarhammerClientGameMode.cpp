@@ -414,7 +414,7 @@ public:
                             return FText::FromString(TEXT("Core has hidden the pending decision from this viewer. No hidden details are displayed."));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported movement offer. This editor needs an ordinary Normal Move for one unsplit unit of up to five placed circular models on the ground, without attachments or special grants.")); }
+                            { return FText::FromString(TEXT("Unsupported movement offer. This editor needs an ordinary Normal Move or unmodified Advance. Use one unsplit unit of up to five placed circular models on the ground without attachments or special grants.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -427,6 +427,8 @@ public:
                         case ELiveCoreDecisionPresentation::UnsupportedActor:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
                         case ELiveCoreDecisionPresentation::Deployment:
+                            if (Value.Deployment.IsSet() && Value.Deployment->IsAdvance())
+                            { return FText::FromString(TEXT("Advance\nCore rolled the bonus shown below. Pick or type each destination in inches and facing in degrees. Add up to 8 waypoints per model on the ground (Z 0). Core checks the paths.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsNormalMove())
                             { return FText::FromString(TEXT("Normal Move\nPick or type each destination in inches and set facing in degrees. Add up to 8 waypoints per model before its destination. All points use Z 0. Core checks the paths.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsScoutMove())
@@ -698,10 +700,14 @@ private:
             State().bHandoffPending || Draft.Stage == FDeploymentDraft::EStage::Submitted) { return; }
         const auto& Offer = State().Deployment.GetValue();
         const bool bReviewing = Draft.Stage == FDeploymentDraft::EStage::Review;
-        const TCHAR* Title = Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
+        const TCHAR* Title = Offer.IsAdvance() ? TEXT("Advance")
+            : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
             : Offer.IsRedeployment() ? TEXT("Redeployment") : TEXT("Deployment");
+        const FString Heading = Offer.IsAdvance()
+            ? FString::Printf(TEXT("Advance   /   Roll bonus +%d in"), Offer.AdvanceBonusInches)
+            : FString(Title);
         const FString ReviewTitle = Offer.IsPathMove()
-            ? FString::Printf(TEXT("%s   /   Pink destinations, amber paths. Core checks movement."), Title)
+            ? FString::Printf(TEXT("%s   /   Pink destinations, amber paths. Core checks movement."), *Heading)
             : Offer.IsRedeployment() ? TEXT("Pink shows proposed replacements. Core checks placement.")
             : TEXT("Pink preview only. Core checks placement.");
         TSharedPtr<SVerticalBox> Content;
@@ -714,7 +720,7 @@ private:
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SNew(STextBlock).AutoWrapText(true).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 11))
                     .Text(FText::FromString(bReviewing ? ReviewTitle
-                        : FString::Printf(TEXT("%s  /  %d %s"), Title, Offer.Members.Num(), Offer.Members.Num() == 1 ? TEXT("model") : TEXT("models"))))]
+                        : FString::Printf(TEXT("%s  /  %d %s"), *Heading, Offer.Members.Num(), Offer.Members.Num() == 1 ? TEXT("model") : TEXT("models"))))]
             ]];
         for (int32 Index = 0; Index < Offer.Members.Num(); ++Index)
         {

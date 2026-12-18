@@ -9,11 +9,11 @@ namespace
 {
 // prepare_p4_normal.py leaves the first Movement decision untouched. Follow the
 // public client from unit selection through the next unit choice, then stop.
-class FNormalMoveSessionCheck final : public IAutomationLatentCommand
+class FBattleMoveSessionCheck final : public IAutomationLatentCommand
 {
 public:
-    FNormalMoveSessionCheck(FAutomationTestBase* InTest, FString InId)
-        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()) {}
+    FBattleMoveSessionCheck(FAutomationTestBase* InTest, FString InId, bool bInAdvance)
+        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()), bAdvance(bInAdvance) {}
 
     virtual bool Update() override
     {
@@ -24,7 +24,7 @@ public:
             return false;
         }
         if (FPlatformTime::Seconds() - Started > 150.0)
-        { return Finish(TEXT("Normal Move timed out. Discard this disposable game.")); }
+        { return Finish(TEXT("Movement test timed out. Discard this disposable game.")); }
 
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
@@ -44,15 +44,15 @@ public:
 
         case EStep::SelectAction:
             if (!Accepted(State, 1) || State.RequestType != TEXT("select_movement_action") ||
-                !HasChoice(State, TEXT("normal_move")) || !BoardMatches(State, false))
-            { return Finish(TEXT("Expected A's Normal Move option and unchanged starts.")); }
+                !HasChoice(State, ActionId()) || !BoardMatches(State, false))
+            { return Finish(TEXT("Expected A's movement option and unchanged starts.")); }
             Step = EStep::Offer;
-            Session->SelectOfferedOption(TEXT("normal_move"));
+            Session->SelectOfferedOption(ActionId());
             return false;
 
         case EStep::Offer:
-            if (!Accepted(State, 2) || !HasNormalOffer(State) || !BoardMatches(State, false))
-            { return Finish(TEXT("Expected A's five-model Normal Move request.")); }
+            if (!Accepted(State, 2) || !HasExpectedOffer(State) || !BoardMatches(State, false))
+            { return Finish(TEXT("Expected A's five-model movement request.")); }
             Offer = State.Deployment.GetValue();
             for (const auto& Member : Offer.Members)
             {
@@ -61,14 +61,14 @@ public:
                 if (!Original || Original->OwnerPlayerId != Offer.PlayerId ||
                     Original->PositionInches != FVector(Member.StartInches, 0) ||
                     Original->FacingDegrees != Member.StartFacingDegrees || Original->RadiusInches != Member.RadiusInches)
-                { return Finish(TEXT("Normal Move member did not match the original placed model.")); }
+                { return Finish(TEXT("Movement member did not match the original placed model.")); }
                 if (Member.StartInches == FVector2D(2, 50)) { DetourIndex = Poses.Num(); }
                 Poses.Add(FLiveCoreDeploymentPose{Member.ModelId, Member.StartInches + FVector2D(4, 0), Member.StartFacingDegrees});
             }
             if (DetourIndex == INDEX_NONE) { return Finish(TEXT("Missing model at the fixture start.")); }
-            Poses[DetourIndex].Waypoints = {{FVector2D(12, 50), 0}};
+            Poses[DetourIndex].Waypoints = {{FVector2D(bAdvance ? 16 : 12, 50), 0}};
             Step = EStep::Rejected;
-            if (!Session->SubmitDeployment(Offer, Poses)) { return Finish(TEXT("Invalid Normal Move did not dispatch.")); }
+            if (!Session->SubmitDeployment(Offer, Poses)) { return Finish(TEXT("Invalid movement did not dispatch.")); }
             return false;
 
         case EStep::Rejected:
@@ -78,22 +78,25 @@ public:
                 State.AcceptedActionCount != 2 || State.LastOutcomeCode != TEXT("proposal_invalid") ||
                 !State.RecordedCommandError.Contains(TEXT("HTTP 422")) || State.Error != State.RecordedCommandError)
             { return Finish(TEXT("Expected a recorded HTTP 422 rejection without an accepted move.")); }
-            if (!HasNormalOffer(State) || State.RequestId == Offer.RequestId || State.Deployment->Matches(Offer) ||
+            if (!HasExpectedOffer(State) || State.RequestId == Offer.RequestId || State.Deployment->Matches(Offer) ||
                 State.Deployment->Members != Offer.Members || !BoardMatches(State, false))
-            { return Finish(TEXT("Expected a fresh Normal Move request with no partial movement.")); }
-            if (Session->SubmitDeployment(Offer, Poses) || State.bBusy || !HasNormalOffer(State))
+            { return Finish(TEXT("Expected a fresh movement request with no partial movement.")); }
+            if (bAdvance && (Offer.AdvanceBonusInches != State.Deployment->AdvanceBonusInches ||
+                !Offer.AdvanceRollDigest.Equals(State.Deployment->AdvanceRollDigest, ESearchCase::CaseSensitive)))
+            { return Finish(TEXT("Advance roll changed after rejection.")); }
+            if (Session->SubmitDeployment(Offer, Poses) || State.bBusy || !HasExpectedOffer(State))
             { return Finish(TEXT("Expected the expired request to be blocked locally and the new offer retained.")); }
             Offer = State.Deployment.GetValue();
             Poses[DetourIndex].Waypoints = {{FVector2D(3, 50.1), 0}, {FVector2D(5, 50.1), 0}};
             Step = EStep::Moved;
-            if (!Session->SubmitDeployment(Offer, Poses)) { return Finish(TEXT("Corrected Normal Move did not dispatch.")); }
+            if (!Session->SubmitDeployment(Offer, Poses)) { return Finish(TEXT("Corrected movement did not dispatch.")); }
             return false;
 
         case EStep::Moved:
         {
             if (!Accepted(State, 3) || !UnitOptions(State, false) || !BoardMatches(State, true))
             { return Finish(TEXT("Expected all five endpoints with only the two reserve choices left for A.")); }
-            if (!Session->BeginPlayerHandoff()) { return Finish(TEXT("Normal Move handoff failed.")); }
+            if (!Session->BeginPlayerHandoff()) { return Finish(TEXT("Movement handoff failed.")); }
             const auto& Curtain = Session->GetState();
             if (!Curtain.bHandoffPending || Curtain.HandoffTargetPlayerId != TEXT("player-b") ||
                 !Curtain.ViewerPlayerId.IsEmpty() || Curtain.Deployment.IsSet() || !Curtain.Models.IsEmpty() ||
@@ -110,7 +113,7 @@ public:
             { return Finish(TEXT("Expected B to see the moved models without A's controls.")); }
             return Finish(nullptr);
         }
-        return Finish(TEXT("Unexpected Normal Move test stage."));
+        return Finish(TEXT("Unexpected movement test stage."));
     }
 
 private:
@@ -129,11 +132,15 @@ private:
             HasChoice(State, TEXT("army-alpha:deep-strike-unit")) && HasChoice(State, TEXT("army-alpha:strategic-reserve-unit"));
     }
 
-    static bool HasNormalOffer(const FLiveCoreState& State)
+    const TCHAR* ActionId() const { return bAdvance ? TEXT("advance") : TEXT("normal_move"); }
+
+    bool HasExpectedOffer(const FLiveCoreState& State) const
     {
         return State.RequestType == TEXT("submit_movement_proposal") && State.Options.IsEmpty() &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Deployment.IsSet() &&
-            State.Deployment->IsNormalMove() && State.Deployment->Members.Num() == 5 &&
+            (bAdvance ? State.Deployment->IsAdvance() && State.Deployment->AdvanceBonusInches > 0 &&
+                !State.Deployment->AdvanceRollDigest.IsEmpty() : State.Deployment->IsNormalMove()) &&
+            State.Deployment->Members.Num() == 5 &&
             State.Deployment->PlayerId == TEXT("player-a") && State.Deployment->PlayerId == State.ViewerPlayerId &&
             State.Deployment->UnitId == ScoutUnit && State.Deployment->RequestId == State.RequestId;
     }
@@ -178,6 +185,7 @@ private:
     FAutomationTestBase* Test;
     FString Id;
     double Started;
+    bool bAdvance;
     TSharedPtr<FLiveCoreSession> Session;
     EStep Step = EStep::SelectUnit;
     TArray<FLiveCoreModel> Originals;
@@ -197,7 +205,21 @@ bool FLiveCoreNormalMoveRealTest::RunTest(const FString& Parameters)
     if (!Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix))
     { AddError(TEXT("Prepare a fresh disposable Normal Move game on loopback port 19159.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(FNormalMoveSessionCheck(this, Id));
+    ADD_LATENT_AUTOMATION_COMMAND(FBattleMoveSessionCheck(this, Id, false));
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAdvanceRealTest,
+    "Warhammer.LiveCore.Deployment.AdvanceSession", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAdvanceRealTest::RunTest(const FString& Parameters)
+{
+    const FString Id = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P4A_DISPOSABLE_SESSION"));
+    // Use the same pre-movement fixture, with a separate fresh session for this test.
+    const FString Prefix = TEXT("session-p4n-");
+    FGuid Suffix;
+    if (!Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
+        !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix))
+    { AddError(TEXT("Prepare a fresh disposable Advance game on loopback port 19159.")); return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(FBattleMoveSessionCheck(this, Id, true));
     return true;
 }
 #endif

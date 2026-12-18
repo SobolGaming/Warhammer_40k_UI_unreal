@@ -117,7 +117,7 @@ struct FLiveCoreDeploymentPose
     TArray<FLiveCoreWaypoint> Waypoints = {}; // Ordered intermediate poses only.
 };
 
-enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove };
+enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance };
 
 // A single-component ground offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
@@ -139,28 +139,39 @@ struct FLiveCoreDeploymentRequest
 
     ELiveCoreGroundAction Action = ELiveCoreGroundAction::Deployment;
     double ScoutDistanceInches = 0.0;
+    // Only for a settled ordinary Advance. This is the issued bonus, not a movement budget.
+    int32 AdvanceBonusInches = 0;
+    FString AdvanceRollDigest;
 
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
     bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove; }
-    bool IsPathMove() const { return IsScoutMove() || IsNormalMove(); }
+    bool IsAdvance() const { return Action == ELiveCoreGroundAction::Advance; }
+    bool IsBattleMove() const { return IsNormalMove() || IsAdvance(); }
+    bool IsPathMove() const { return IsScoutMove() || IsBattleMove(); }
+    const TCHAR* MovementMode() const
+    {
+        if (IsAdvance()) { return TEXT("advance"); }
+        return IsNormalMove() ? TEXT("normal") : TEXT("");
+    }
     bool IsRedeployment() const { return Action == ELiveCoreGroundAction::Redeployment; }
     bool IsPrebattle() const { return IsRedeployment() || IsScoutMove(); }
     const TCHAR* SetupStep() const
     {
-        if (IsNormalMove()) { return TEXT(""); }
+        if (IsBattleMove()) { return TEXT(""); }
         if (IsScoutMove()) { return TEXT("resolve_prebattle_actions"); }
         return IsRedeployment() ? TEXT("redeploy_units") : TEXT("deploy_armies");
     }
     const TCHAR* ProposalKind() const
     {
         if (IsNormalMove()) { return TEXT("normal_move"); }
+        if (IsAdvance()) { return TEXT("advance"); }
         if (IsScoutMove()) { return TEXT("scout_move"); }
         return IsRedeployment() ? TEXT("redeploy_placement") : TEXT("deployment_placement");
     }
 
     const TCHAR* DecisionType() const
     {
-        if (IsNormalMove()) { return TEXT("submit_movement_proposal"); }
+        if (IsBattleMove()) { return TEXT("submit_movement_proposal"); }
         if (IsScoutMove()) { return TEXT("submit_scout_move"); }
         return IsRedeployment() ? TEXT("submit_redeploy_placement") : TEXT("submit_deployment_placement");
     }

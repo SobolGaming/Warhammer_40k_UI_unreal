@@ -330,7 +330,7 @@ bool ExactStrings(const TSharedPtr<FJsonObject>& O, const TCHAR* Key, std::initi
     return true;
 }
 
-bool NormalMoveInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Option,
+bool BattleMoveInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Option,
     const FLiveCoreDeploymentRequest& Offer)
 {
     const auto OptionPayload = Object(Option, TEXT("payload"));
@@ -370,11 +370,73 @@ bool NormalMoveInteraction(const TSharedPtr<FJsonObject>& Pending, const TShared
         Boolean(Constraints, TEXT("must_preserve_coherency"), bCoherency) && bCoherency;
 }
 
+// Compare the exact integer tokens in the ordinary, unmodified Core trace.
+// No die, bonus or movement allowance is calculated by the client.
+bool RollInteger(const TSharedPtr<FJsonObject>& ObjectValue, const TCHAR* Key, int64 Expected)
+{
+    int64 Actual;
+    return Revision(ObjectValue, Key, Actual) && Actual == Expected;
+}
+
+bool SingleDie(const TSharedPtr<FJsonObject>& ObjectValue, const TCHAR* Key, int64 Expected)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Components = nullptr;
+    int64 Actual;
+    E01::FReadError Error;
+    return Array(ObjectValue, Key, Components) && Components->Num() == 1 &&
+        E01::ReadExactRevision((*Components)[0], Actual, Error) && Actual == Expected;
+}
+
+bool ReadSettledAdvance(const TSharedPtr<FJsonObject>& Roll, int64 Round, FLiveCoreDeploymentRequest& Offer)
+{
+    const auto Request = Object(Roll, TEXT("request"));
+    const auto Spec = Object(Request, TEXT("spec"));
+    const auto Expression = Object(Spec, TEXT("expression"));
+    const auto State = Object(Roll, TEXT("roll_state"));
+    const auto Original = Object(State, TEXT("original_result"));
+    const auto Modified = Object(Roll, TEXT("modified_roll"));
+    const auto Unmodified = Object(Modified, TEXT("unmodified"));
+    int64 Bonus;
+    FString RequestId, Reason, RollId;
+    if (!Revision(Roll, TEXT("value"), Bonus) || Bonus < 1 || Bonus > 6 || Roll->Values.Num() != 4 ||
+        !String(Request, TEXT("request_id"), RequestId) || Request->Values.Num() != 8 ||
+        !IsString(Request, TEXT("game_id"), *Offer.GameId) || !RollInteger(Request, TEXT("battle_round"), Round) ||
+        !IsString(Request, TEXT("player_id"), *Offer.PlayerId) || !IsString(Request, TEXT("unit_instance_id"), *Offer.UnitId) ||
+        !Null(Request, TEXT("reroll_permission")) || !ExactStrings(Request, TEXT("roll_modifiers"), {}) ||
+        !String(Spec, TEXT("reason"), Reason) || Spec->Values.Num() != 5 ||
+        !IsString(Spec, TEXT("actor_id"), *Offer.UnitId) || !IsString(Spec, TEXT("roll_type"), TEXT("advance_roll")) ||
+        !ExactStrings(Spec, TEXT("reroll_forbidden_rule_ids"), {}) ||
+        !RollInteger(Expression, TEXT("quantity"), 1) || Expression->Values.Num() != 3 ||
+        !RollInteger(Expression, TEXT("sides"), 6) || !RollInteger(Expression, TEXT("modifier"), 0))
+    { return false; }
+
+    if (!ExactStrings(State, TEXT("rerolls"), {}) || State->Values.Num() != 5 || !Null(State, TEXT("result_override")) ||
+        !SingleDie(State, TEXT("current_values"), Bonus) || !RollInteger(State, TEXT("current_total"), Bonus) ||
+        !String(Original, TEXT("roll_id"), RollId) || Original->Values.Num() != 5 ||
+        !IsString(Original, TEXT("source"), TEXT("rng")) ||
+        !Exact(OfferDigest(Spec), OfferDigest(Object(Original, TEXT("spec")))) ||
+        !SingleDie(Original, TEXT("values"), Bonus) || !RollInteger(Original, TEXT("total"), Bonus))
+    { return false; }
+
+    if (!IsString(Unmodified, TEXT("roll_id"), *RollId) || Unmodified->Values.Num() != 5 ||
+        !IsString(Unmodified, TEXT("roll_type"), TEXT("advance_roll")) || !Null(Unmodified, TEXT("result_override")) ||
+        !SingleDie(Unmodified, TEXT("component_values"), Bonus) || !RollInteger(Unmodified, TEXT("value"), Bonus) ||
+        !ExactStrings(Modified, TEXT("modifiers"), {}) || Modified->Values.Num() != 7 ||
+        !ExactStrings(Modified, TEXT("applied_modifier_ids"), {}) || !RollInteger(Modified, TEXT("intrinsic_offset"), 0) ||
+        !RollInteger(Modified, TEXT("unbounded_value"), Bonus) || !RollInteger(Modified, TEXT("modified_value"), Bonus) ||
+        !RollInteger(Modified, TEXT("final_value"), Bonus))
+    { return false; }
+
+    Offer.AdvanceBonusInches = static_cast<int32>(Bonus);
+    Offer.AdvanceRollDigest = OfferDigest(Roll);
+    return true;
+}
+
 // Battle movement has no setup mission envelope, explicit member list or Scout budget.
 // The spatial token is opaque. OfferDigest binds the entire request including source
 // aliases for recovery. The client never generates or submits a spatial token.
-bool NormalMoveProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Proposal,
-    const FLiveCoreDeploymentRequest& Offer)
+bool BattleMoveProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Proposal,
+    FLiveCoreDeploymentRequest& Offer)
 {
     const auto Context = Object(Proposal, TEXT("context"));
     int64 BattleRound, RequestedRound;
@@ -388,12 +450,17 @@ bool NormalMoveProposal(const TSharedPtr<FJsonObject>& Projection, const TShared
         !ExactStrings(Proposal, TEXT("placement_kinds"), {}) ||
         !String(Proposal, TEXT("spatial_context_hash"), Spatial) || Spatial.Len() != 64 ||
         !IsString(Context, TEXT("source_selected_option_id"), Offer.ProposalKind()) ||
-        !IsString(Context, TEXT("movement_mode"), TEXT("normal"))) { return false; }
+        !IsString(Context, TEXT("movement_mode"), Offer.MovementMode())) { return false; }
     for (TCHAR C : Spatial)
     {
         if (!(C >= TEXT('0') && C <= TEXT('9')) && !(C >= TEXT('a') && C <= TEXT('f'))) { return false; }
     }
     int32 Fields = 2;
+    if (Offer.IsAdvance())
+    {
+        if (!ReadSettledAdvance(Object(Context, TEXT("advance_roll")), BattleRound, Offer)) { return false; }
+        ++Fields;
+    }
     for (const TCHAR* Key : {TEXT("selected_movement_action_grant_hook_ids"), TEXT("selected_movement_action_grants")})
     {
         if (!Field(Context, Key).IsValid()) { continue; }
@@ -448,16 +515,21 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     const FString& SessionId, const FLiveCoreState& State)
 {
     FLiveCoreDeploymentRequest Offer;
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Proposal = Object(Payload, TEXT("proposal_request"));
     if (Exact(State.RequestType, TEXT("submit_scout_move"))) { Offer.Action = ELiveCoreGroundAction::ScoutMove; }
     else if (Exact(State.RequestType, TEXT("submit_redeploy_placement"))) { Offer.Action = ELiveCoreGroundAction::Redeployment; }
-    else if (Exact(State.RequestType, TEXT("submit_movement_proposal"))) { Offer.Action = ELiveCoreGroundAction::NormalMove; }
+    else if (Exact(State.RequestType, TEXT("submit_movement_proposal")))
+    {
+        if (IsString(Proposal, TEXT("proposal_kind"), TEXT("normal_move"))) { Offer.Action = ELiveCoreGroundAction::NormalMove; }
+        else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("advance"))) { Offer.Action = ELiveCoreGroundAction::Advance; }
+        else { return {}; }
+    }
     Offer.SessionId = SessionId;
     Offer.Revision = State.ProjectionRevision;
     Offer.PlayerId = State.ViewerPlayerId;
     Offer.RequestId = State.RequestId;
     const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
-    const auto Payload = Object(Pending, TEXT("payload"));
-    const auto Proposal = Object(Payload, TEXT("proposal_request"));
     FString SourceRequest, SourceResult;
     if (!Array(Pending, TEXT("options"), Options) || Options->Num() != 1 || (*Options)[0]->Type != EJson::Object ||
         !IsString((*Options)[0]->AsObject(), TEXT("option_id"), TEXT("submit_parameterized_payload")) ||
@@ -470,10 +542,10 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     { return {}; }
 
     TArray<FString> ModelIds;
-    if (Offer.IsNormalMove())
+    if (Offer.IsBattleMove())
     {
-        if (Exact(SourceRequest, Offer.RequestId) || !NormalMoveProposal(Projection, Proposal, Offer) ||
-            !NormalMoveInteraction(Pending, (*Options)[0]->AsObject(), Offer)) { return {}; }
+        if (Exact(SourceRequest, Offer.RequestId) || !BattleMoveProposal(Projection, Proposal, Offer) ||
+            !BattleMoveInteraction(Pending, (*Options)[0]->AsObject(), Offer)) { return {}; }
     }
     else if (!SetupProposal(Projection, Proposal, Offer, ModelIds)) { return {}; }
 
@@ -482,7 +554,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     for (const auto& Pair : Models->Values)
     {
         const auto Model = Pair.Value->AsObject();
-        if (Offer.IsNormalMove())
+        if (Offer.IsBattleMove())
         {
             if (IsString(Model, TEXT("state"), TEXT("destroyed")) || IsString(Model, TEXT("state"), TEXT("removed"))) { continue; }
             // A missing actor key could silently omit a member. Do not infer
@@ -515,7 +587,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             Field(Model, TEXT("split_origin")).IsValid() || !CenteredCircle(Model, Radius))
         { return {}; }
         FLiveCoreDeploymentMember Member{Id, Radius};
-        if (Offer.IsPrebattle() || Offer.IsNormalMove())
+        if (Offer.IsPrebattle() || Offer.IsBattleMove())
         {
             // ReadProjection has already validated this model's pose and facing.
             const auto Pose = Object(Model, TEXT("pose"));
@@ -547,7 +619,12 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
 
 bool FLiveCoreDeploymentRequest::HasPlacementContext() const
 {
-    if (IsNormalMove())
+    if (IsAdvance())
+    {
+        if (AdvanceBonusInches < 1 || AdvanceBonusInches > 6 || AdvanceRollDigest.IsEmpty()) { return false; }
+    }
+    else if (AdvanceBonusInches != 0 || !AdvanceRollDigest.IsEmpty()) { return false; }
+    if (IsBattleMove())
     {
         if (!RulesetHash.IsEmpty() || !SourceRuleId.IsEmpty() || ScoutDistanceInches != 0.0) { return false; }
     }
@@ -563,7 +640,7 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
     for (const auto& Member : Members)
     {
         const bool bOriginallyPlaced = !Member.PlacedPoseDigest.IsEmpty();
-        if (bOriginallyPlaced != (IsPrebattle() || IsNormalMove())) { return false; }
+        if (bOriginallyPlaced != (IsPrebattle() || IsBattleMove())) { return false; }
         if (IsPathMove() && !IsEncodableGroundPose(Member.StartInches, Member.StartFacingDegrees)) { return false; }
     }
     return true;
@@ -572,6 +649,7 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
 bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other) const
 {
     return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
+        AdvanceBonusInches == Other.AdvanceBonusInches && Exact(AdvanceRollDigest, Other.AdvanceRollDigest) &&
         Revision == Other.Revision && Exact(SessionId, Other.SessionId) && Exact(PlayerId, Other.PlayerId) &&
         Exact(ArmyId, Other.ArmyId) && Exact(UnitId, Other.UnitId) && Members == Other.Members &&
         Exact(RequestId, Other.RequestId) && Exact(GameId, Other.GameId) && Exact(RulesetHash, Other.RulesetHash) &&
@@ -1040,10 +1118,10 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
     Payload->SetStringField(TEXT("proposal_request_id"), Offer.RequestId);
     Payload->SetStringField(TEXT("proposal_kind"), Offer.ProposalKind());
     Payload->SetStringField(TEXT("unit_instance_id"), Offer.UnitId);
-    if (Offer.IsNormalMove())
+    if (Offer.IsBattleMove())
     {
         Payload->SetStringField(TEXT("movement_phase_action"), Offer.ProposalKind());
-        Payload->SetStringField(TEXT("movement_mode"), TEXT("normal"));
+        Payload->SetStringField(TEXT("movement_mode"), Offer.MovementMode());
     }
     else
     {
