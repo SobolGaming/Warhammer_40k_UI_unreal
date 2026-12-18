@@ -784,7 +784,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
                 FVector PositionInches;
                 if (!Offer.TransportDigest.IsEmpty() || !Exact(Physical, Offer.TransportUnitId) ||
                     !Exact(Rules, Offer.TransportUnitId) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
-                    Pair.Key.TrimStartAndEnd().IsEmpty() || Field(Model, TEXT("split_origin")).IsValid() ||
+                    FStringView(*Pair.Key, Pair.Key.Len()).TrimStartAndEnd().IsEmpty() || Field(Model, TEXT("split_origin")).IsValid() ||
                     !IsString(Model, TEXT("state"), TEXT("placed")) ||
                     !Null(Location, TEXT("reserve_kind")) || !Null(Location, TEXT("transport_unit_instance_id")) ||
                     Location->Values.Num() != 2 ||
