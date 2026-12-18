@@ -1,0 +1,159 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "676d7e1035d3bb509d0b75fac1e96a85277a070f",
+  "criteria": "2b153b2cb10bbd614db1ee9920c4e483bbe6008b",
+  "runtimeSource": "339751263e7320fc75de13a98201f7d0928c741c",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 982507697,
+    "executableSha256": "598aab9fe745a7e75efa20e0aaa91f6ad774deaaba19f5dce751680428d185a1",
+    "inventory": {
+      "privatePath": ".local/development/p5charge-outside-copy.json",
+      "sha256": "112868caaf29acef82a460b9346a271c74b97a4c3385b2d5c3e34b632ac8cc5a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5charge-package-result.json",
+      "sha256": "b6cf2f79f846ee81a6e8990d3f4d892eb56a970d7ee37a39e8c383f51dc0bf3c"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T231048Z-810ab371/uat-stdout.log",
+      "sha256": "47258028054c4c833a6dc5c27998b17f7ef4b19e28b45a0c83aad748ec8fd804"
+    },
+    "startedUtc": "2026-12-18T23:10:48.4981948Z",
+    "finishedUtc": "2026-12-18T23:11:40.8512281Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5charge-offline.json",
+    "sha256": "28a141b5d2ca554a5892683f63aef4fecc79e1858779314defdd108c0102a3da"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T231210Z-9ef4750764fc41c7ac3be71179d863fe/result.json",
+        "sha256": "cba5634c3fc842ba4dc307c761e43f8ba383f7d9c5ab9e68ee86cdca8b623c0b"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T231217Z-6c21c6505a154095989da4719aef612a/result.json",
+        "sha256": "b59b89f12d5215b4370adbe2fdf4fc2eafa1799dd8229a8e7d30dbbf8228e831"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 96,
+      "report": {
+        "privatePath": ".local/development/p5charge-unit-20261218T231144Z/result.json",
+        "sha256": "4bf3c4a6a4df978e4a1616851bd6c3a471a80fd2aa66dafbde777aa0a2ad7c2d"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T231305Z-11255bbd84bf405d8c08564ef3331805/result.json",
+        "sha256": "63e30cc224bf0557b1b2b878674f5e19edf976b43e83f86408a625014be5adb4"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5charge-attach-result.json",
+        "sha256": "b28a3f07a15378b0710cf3f8879f70d3add74a3e9947a0009e0d53011f833f84"
+      }
+    },
+    "ChargeSelectionSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5charge-ingress-20261218T231438Z/result.json",
+        "sha256": "98b8b68a3d7a8bb0c138ab69b3e72ca49507f4ac3db182b1c4063dcb535dcecc"
+      },
+      "views": {
+        "privatePath": ".local/development/p5charge-ingress-verification.json",
+        "sha256": "f7b7f312c5655dc7f54dce81cae88b523d37c0960e0a1231983b29aeadf34f74"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5charge-real-outer-stop.json",
+    "sha256": "fdee6b9dae9a767f14106049d787415336a053d666459ad336611909039f9eca"
+  },
+  "testsFinishedUtc": "2026-12-18T23:15:01.3743742Z",
+  "helperRevision": "339751263e7320fc75de13a98201f7d0928c741c",
+  "offlineVerifier": {
+    "passed": 115,
+    "report": {
+      "privatePath": ".local/development/p5charge-verifier.json",
+      "sha256": "d06f130e987bfe8654325fa8c15d7331fa1d759c1986bbe56fa63868245cc058"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The initial build warned about Round and the existing E02 Pixel and Origin variables. Initializing Round removed the new warning. The final incremental build still reports C4701 for Origin in E02WorldProofGameMode.cpp. No E02 change.",
+  "automatedPassed": 372,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5charge-code.md",
+      "sha256": "8bc5c9647814058455e973c7e1aeee5f8bf355ccedf1d69aa69e599214c1ea58"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5charge-req.md",
+      "sha256": "0318ac3d4ae06512a63b796b02ba2713b020582b3b50134ccfb0476208a66d0c"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-charge-selection.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A’s charger and the completion option survived refresh and a private handoff. Only the charger mapped to a board model and only A had options. One unit choice was accepted. Both histories linked the selection to the initial Charge roll and the pending Command Re-roll offer. Models and CP ledgers stayed unchanged during selection.",
+  "limits": "One ordinary ground unit after a Normal Move. Mixed choices were tested synthetically. The existing parser still rejects option IDs differing only in case. No Charge re-roll decision, charge target selection, Charge Move, Fight, Overwatch fix or Linux proof.",
+  "superseded": {
+    "source": "a093dca0a1b04fec19790af7af0eb0317a15afeb",
+    "code": "CHANGES_REQUESTED",
+    "requirements": "PASS",
+    "reports": {
+      "code.md": {
+        "privatePath": ".local/development/p5charge-initial-a093dca/p5charge-code.md",
+        "sha256": "316cc2f91395f4faed05d85bf2c9bc9b7ff1774dc4d2637b60affaee94fcd914"
+      },
+      "req.md": {
+        "privatePath": ".local/development/p5charge-initial-a093dca/p5charge-req.md",
+        "sha256": "30d3eeac63e665d014b5a36f2323e57ca30f271e8bf5c3640e5e295c9bf79cb6"
+      },
+      "unit-summary.json": {
+        "privatePath": ".local/development/p5charge-initial-a093dca/p5charge-unit-summary.json",
+        "sha256": "bdb4d887737f4060a9ffdab9cea7688598b18d92280a3ebe84af60e3f588c3c4"
+      },
+      "ingress-summary.json": {
+        "privatePath": ".local/development/p5charge-initial-a093dca/p5charge-ingress-summary.json",
+        "sha256": "53e2ec7122087fa4269e0c19321e8c3944d549b000908a52e2b7d7d5c16dbe69"
+      },
+      "ingress-verification.json": {
+        "privatePath": ".local/development/p5charge-initial-a093dca/p5charge-ingress-verification.json",
+        "sha256": "4325787c7106137a87de5161104de2e01ef3d629a070e4704cbd9c9b27e37802"
+      },
+      "package-result.json": {
+        "privatePath": ".local/development/p5charge-initial-a093dca/p5charge-package-result.json",
+        "sha256": "f46f2786d78d55c7bb328f345bd7e4bdd85faa67fa6d7735d181593036939a42"
+      }
+    },
+    "reason": "The first candidate passed the single-unit live test. In a mixed request a flying unit disabled ground focus. Completion identity checks ignored case and the verifier could miss a stale action target. Fixed all three, added regression tests and repeated reviews and checks before any visible run."
+  }
+}
