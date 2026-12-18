@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 234, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 235, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-DS3 — Explicit Combat Disembark
+
+[PR #28](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/28) merged at 2026-12-18 19:52:03 UTC as `f3c82725dd912451d32ec97b71fce60619b3e710`. Branch `codex/p4-combat-disembark` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [public contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2368) allows a mode from the explicit list. [Core checks Tactical feasibility](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/movement_placement_proposals.py#L199-L252) before admitting Combat.
+
+### Implementation
+
+- [ ] Let A choose Combat only on the supported single-passenger Tactical and Combat pair. Default to the issued mode. Preserve Rapid, the exact transport, empty overrides, passenger identity and complete pose. Never choose by distance.
+- [ ] Bind the choice to the draft and review. Label confirmation with the reviewed mode. Prevent stale controls, clear the draft on cancellation, changed context or viewer, and keep unresolved requests locked.
+- [ ] Show the actual HTTP 422 error without claiming a receipt. Only an explicit reconciliation of the retained command and a validated matching offer can restore editing in this case. Keep an accepted Combat landing, hazards, additional cargo shapes and other modes open.
+
+### Verification
+
+- [ ] Obtain independent code and requirements reviews. Run launcher, verifier, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live rejection and recovery test. Verify both player projections.
+- [ ] **P4CD-V1 — Choose and review.** Open the disposable placement as A. Toggle modes, cancel, and check Tactical returns. Enter (10.5, 57) facing zero, select Combat, review, edit and review again. Verify the mode, retained coordinates, pink advisory marker, six unchanged tokens and no acceptance.
+- [ ] **P4CD-V2 — Reconcile and recover.** Confirm Combat once. Verify HTTP 422 and `combat_disembark_tactical_available` with unresolved controls. Reconcile once. Only after the same offer returns, explicitly select Tactical, review and confirm once. Check HTTP 200, one acceptance, seven placed, Normal Move and Advance, both player views and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-combat-disembark.md). One visible window at a time, up to ten minutes each. Both screen checks block merge. The basic controls reuse the approved HUD and require no owner decision.
 
 ## P6-HUD1 — First live battlefield HUD
 
