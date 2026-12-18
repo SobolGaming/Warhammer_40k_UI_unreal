@@ -1,0 +1,180 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "ef1b8f629f6a387d4501c126b31aa06aa2abc576",
+  "criteria": "da8e4f703669e4d017d4cd956c30a4ed1a6a4bd5",
+  "runtimeSource": "c481398a456a3448d8d9974797286a5d4e0c2b04",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 980896433,
+    "executableSha256": "91c4e53677be22f75e3f162e8a36c6b695f973802aa4c84bf2b5945046d35567",
+    "inventory": {
+      "privatePath": ".local/development/p5decl-outside-copy.json",
+      "sha256": "cf212b57ac21c33c2e6b5778864f11635c75eb050eaf2329d35b333edf11938e"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5decl-package-result.json",
+      "sha256": "0dea50e64f4aae97c3865eeb98ed453939c1e755a328886db34a099f66bb6082"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T212449Z-c1c27d0a/uat-stdout.log",
+      "sha256": "0adb578d21fe871a50070f55e9b09e0f6a95461e29e14370f63a6d51513597e2"
+    },
+    "startedUtc": "2026-12-18T21:24:49.9175296Z",
+    "finishedUtc": "2026-12-18T21:25:39.3060249Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5decl-offline.json",
+    "sha256": "9bf928d30029dd45d2f829d8c975e0aa2854f10b2e678a8082e055f81e8e364d"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T212603Z-b827073a9cbb4062961303ccd32de6ea/result.json",
+        "sha256": "6b64c0e2afe742ac1fcaf4f418e48768592554c0d7a2ea4ba6016f3e5dfc32cb"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T212610Z-eab846494d7b46a5a9eef58c39e53057/result.json",
+        "sha256": "16bc5d6d69827a808e49c583f02fccf3375eaab19169ad9690da284f7f6a1ce1"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 85,
+      "report": {
+        "privatePath": ".local/development/p5decl-unit-20261218T212543Z/result.json",
+        "sha256": "fe40f82d00dc7da5cb132c9fbcc8f274b3dac0b61ef693bc50a6d53fed6a987a"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T212656Z-e8e56e0f2b0a455d9e3c472da1543a4e/result.json",
+        "sha256": "b2444e7e84b1b7d27708409bf0583ce6b2f3351ce3a1f7634f433cd33d6c4088"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5decl-attach-result.json",
+        "sha256": "3aa41ce505293a11aecd3f3f6077230ca431bf5e9edc533d76671edf740ff1d4"
+      }
+    },
+    "DeclarationSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5decl-ingress-20261218T212834Z/result.json",
+        "sha256": "2ffe659a238d8aaf7f505b4f3a88a8400ded59a5ed9d17edb31742e9ad941bbf"
+      },
+      "views": {
+        "privatePath": ".local/development/p5decl-ingress-verification.json",
+        "sha256": "e1698c290b214e8e0fe7f7e03c43d672266518f31403a047f54d6a4e4d868648"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5decl-real-outer-stop.json",
+    "sha256": "3157318d3e16d5ac988aee2940e2ca3114dc04240b5e902c67aed103879fdb2d"
+  },
+  "testsFinishedUtc": "2026-12-18T21:28:58.1347320Z",
+  "helperRevision": "c481398a456a3448d8d9974797286a5d4e0c2b04",
+  "offlineVerifier": {
+    "passed": 62,
+    "report": {
+      "privatePath": ".local/development/p5decl-verifier.json",
+      "sha256": "10480d988397d755d47127c89cf1151a71277dbe20134e29cdd2ab0418fe23f1"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The first build also reported existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The final incremental package log contained no C4701 warnings. E02 is unchanged.",
+  "automatedPassed": 308,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5decl-code.md",
+      "sha256": "623160374c797e52c99bee6310a78a4c781619d48c16ba9256ae4c285cd8c433"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5decl-req.md",
+      "sha256": "0dcdf650b85d157f47db2f9983330abdaa0161700b31167033cef6c36053821e"
+    }
+  },
+  "earlierChecks": {
+    "source": "047067a745048a28f9d95386a048385fc87a67f1",
+    "codeResult": "CHANGES_REQUESTED",
+    "requirementsResult": "PASS",
+    "finding": "The first version allowed an absent or conflicting visibility witness. Added identity checks for the observer, model, visibility record, ruleset and key, plus negative controls. Explicitly initialized the weapon lookup variables to clear two C4701 diagnostics. No screen test on this version.",
+    "code": {
+      "privatePath": ".local/development/p5decl-initial-047067a/p5decl-code.md",
+      "sha256": "400dffa7f76048a4369c51ee0e54b6f5760c2295024a3ad685687bf1a0f013ab"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5decl-initial-047067a/p5decl-req.md",
+      "sha256": "21b95851a529ebbd8af01c2a74f8c5eb66b56d694f3b9ae1c501aebc46ab2ab7"
+    },
+    "build": {
+      "privatePath": ".local/development/p5decl-initial-047067a/p5decl-package-result.json",
+      "sha256": "c13553eafdffafbece4fdfa0052ae540e5157b7b0346f5b2bee6987907538c62"
+    },
+    "live": {
+      "privatePath": ".local/development/p5decl-initial-047067a/p5decl-ingress-summary.json",
+      "sha256": "06870f9f3ec4cff4f26bb84f2cff1f5c99fe9c71258e0cc50f04c715b13b0064"
+    },
+    "stop": {
+      "privatePath": ".local/development/p5decl-initial-047067a/p5decl-real-outer-stop.json",
+      "sha256": "2c4e5274654004ac462d84b5b602a484015d6ebd1e8008ca7422a9ca494f3f9f"
+    }
+  },
+  "verifierDevelopment": "Before freezing the source, the first probe expected a shorter event sequence and rejected the successful shot. A new game showed two automatically selected choices and the attack-count roll. The revised verifier requires the exact sequence and both automatic selection records. A separate public probe passed.",
+  "witnessReview": {
+    "source": "0873a6b1991939f25b93ca8fdcf7276c6d671aa2",
+    "codeResult": "CHANGES_REQUESTED",
+    "requirementsResult": "PASS",
+    "finding": "The witness flags also need to match the model evidence. The event count and sequence numbers must span the full player revision interval. Checked those conditions and matching target profiles, tested partial visibility and added invalid event cases. No screen test on this version.",
+    "code": {
+      "privatePath": ".local/development/p5decl-initial-0873a6b/p5decl-code.md",
+      "sha256": "6b06245298a834a0526c54e79ba6a80d0c861c039b1aad8d5d46159996f284d1"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5decl-initial-0873a6b/p5decl-req.md",
+      "sha256": "b4f796a4b299fd10c97e21aa21280ed5bf52e1482ee817c792cd2f0812b8ca97"
+    },
+    "build": {
+      "privatePath": ".local/development/p5decl-initial-0873a6b/p5decl-package-result.json",
+      "sha256": "e38fa11bec3557a486c8374b1776c5dc00d87bd2f38914fffe6f7415ddb87a21"
+    },
+    "live": {
+      "privatePath": ".local/development/p5decl-initial-0873a6b/p5decl-ingress-summary.json",
+      "sha256": "26756be97ae5a6a39bea0c5d88e31fab0b7f331aa1e55e85a56a415620e7918e"
+    },
+    "stop": {
+      "privatePath": ".local/development/p5decl-initial-0873a6b/p5decl-real-outer-stop.json",
+      "sha256": "7536ba16bf91490fe480cf915eb2420d22ebc402a97b6b2dc2f02fb643245d57"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-normal-declaration.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A’s refreshed offer replaced the old one. B had no submission controls. On return A confirmed once and Core accepted one Skullhurler declaration with a matching attack pool. Core automatically selected the target and weapon group, rolled the attack count and offered a two-option stratagem decision. Both player projections and the event delta were checked.",
+  "limits": "One disposable non-strict vehicle roster per player, one legal Normal row. No general allocation matrix, attack resolution beyond the next decision, production roster creation or Linux verification."
+}

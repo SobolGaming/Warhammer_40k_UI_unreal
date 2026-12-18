@@ -2,6 +2,14 @@
 
 Use the head of `codex/p5-normal-declaration` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. The helper creates a disposable non-strict game with one equipped vehicle per side from Core’s vehicle-zerkers catalog. This tests one in-phase Normal declaration with a single legal weapon and target. Production session creation is unchanged.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `c481398` has 50 files (980,896,433 bytes). The nested executable SHA-256 is `91c4e53677be22f75e3f162e8a36c6b695f973802aa4c84bf2b5945046d35567`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5decl\c481398\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
@@ -89,7 +97,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Check both player views.' }
 
 ## Automated live checks
 
-Run the offline controls for the disposable game verifier from the checkout root.
+Run the offline controls from the checkout root. The first command covers all 62 preparation and verification tests. The two focused commands repeat the declaration tests and their shared setup.
+
+```powershell
+python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
+if ($LASTEXITCODE -ne 0) { throw 'Verifier controls failed.' }
+```
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
