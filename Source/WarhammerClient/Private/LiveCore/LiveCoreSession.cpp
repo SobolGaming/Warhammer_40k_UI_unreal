@@ -1759,6 +1759,221 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
         Exact(SourceRuleId, Other.SourceRuleId) && Exact(ProposalDigest, Other.ProposalDigest);
 }
 
+namespace LiveCoreAttackOutcome
+{
+using FObject = TSharedPtr<FJsonObject>;
+using FValues = TArray<TSharedPtr<FJsonValue>>;
+
+FString DecisionDigest(const FObject& Decision)
+{
+    // The view adds interaction metadata. decision_recorded contains these five fields.
+    auto Wire = MakeShared<FJsonObject>();
+    for (const TCHAR* Name : {TEXT("actor_id"), TEXT("decision_type"), TEXT("request_id"), TEXT("options"), TEXT("payload")})
+    {
+        auto Value = Field(Decision, Name);
+        if (!Value) { return {}; }
+        Wire->SetField(Name, Value);
+    }
+    return OfferDigest(Wire);
+}
+
+static bool Cursor(const FString& Token)
+{
+    if (Token.Len() != 64) { return false; }
+    for (const TCHAR C : Token)
+    {
+        if (!(C >= TEXT('a') && C <= TEXT('z')) && !(C >= TEXT('A') && C <= TEXT('Z')) &&
+            !(C >= TEXT('0') && C <= TEXT('9')) && C != TEXT('_') && C != TEXT('-')) { return false; }
+    }
+    return true;
+}
+
+// Call only after ReadOutcome has validated the command ID, operation, expected
+// session, player, build, commit flags and checkpoint against the retained POST.
+TOptional<FRange> ReadRange(const FObject& Receipt, int64 ExpectedRevision)
+{
+    const auto Checkpoint = Object(Receipt, TEXT("checkpoint"));
+    const auto Metadata = Object(Receipt, TEXT("session"));
+    const auto Range = Object(Receipt, TEXT("event_range"));
+    FRange Out;
+    Out.FromRevision = ExpectedRevision;
+    bool bAccepted = false, bCommitted = false;
+    if (!Boolean(Receipt, TEXT("accepted"), bAccepted) || !bAccepted ||
+        !Boolean(Receipt, TEXT("committed"), bCommitted) || !bCommitted ||
+        !IsString(Receipt, TEXT("operation"), TEXT("submit_finite_decision")) ||
+        !String(Metadata, TEXT("session_id"), Out.Session) || !String(Metadata, TEXT("game_id"), Out.Game) ||
+        !IsString(Checkpoint, TEXT("visibility_role"), TEXT("player")) ||
+        !String(Checkpoint, TEXT("viewer_player_id"), Out.Viewer) || !KnownPlayer(Out.Viewer) ||
+        !Revision(Checkpoint, TEXT("session_revision"), Out.ToRevision) || ExpectedRevision < 0 ||
+        Out.ToRevision - ExpectedRevision < 6 || Out.ToRevision - ExpectedRevision > 500 ||
+        !String(Checkpoint, TEXT("projection_state_hash"), Out.ProjectionHash) || Out.ProjectionHash.Len() != 64 ||
+        !String(Range, TEXT("from_cursor"), Out.FromCursor) || !Cursor(Out.FromCursor) ||
+        !String(Range, TEXT("to_cursor"), Out.ToCursor) || !Cursor(Out.ToCursor) ||
+        Exact(Out.FromCursor, Out.ToCursor) || !IsString(Checkpoint, TEXT("event_cursor"), *Out.ToCursor)) { return {}; }
+    for (const TCHAR C : Out.ProjectionHash)
+    {
+        if (!(C >= TEXT('a') && C <= TEXT('f')) && !(C >= TEXT('0') && C <= TEXT('9'))) { return {}; }
+    }
+    return Out;
+}
+
+// Call only on the next successful ReadProjection. Any intervening change skips the read.
+FString NextDecisionDigest(const FObject& ProjectionEnvelope, const FRange& Range)
+{
+    const auto View = Object(ProjectionEnvelope, TEXT("projection"));
+    const auto Next = Object(View, TEXT("pending_decision"));
+    FString NextId, NextType;
+    if (!IsString(ProjectionEnvelope, TEXT("session_id"), *Range.Session) ||
+        !IsString(View, TEXT("game_id"), *Range.Game) || !IsString(View, TEXT("viewer_player_id"), *Range.Viewer) ||
+        !MatchesInteger(ProjectionEnvelope, TEXT("session_revision"), Range.ToRevision) ||
+        !IsString(ProjectionEnvelope, TEXT("event_cursor"), *Range.ToCursor) ||
+        !IsString(ProjectionEnvelope, TEXT("projection_state_hash"), *Range.ProjectionHash) ||
+        !String(Next, TEXT("request_id"), NextId) || !String(Next, TEXT("decision_type"), NextType) ||
+        Exact(NextType, TEXT("select_dice_reroll"))) { return {}; }
+    return DecisionDigest(Next);
+}
+
+static FObject OnlyObject(const FObject& Parent, const TCHAR* Name)
+{
+    const FValues* Items = nullptr;
+    return Array(Parent, Name, Items) && Items->Num() == 1 && (*Items)[0]->Type == EJson::Object
+        ? (*Items)[0]->AsObject() : nullptr;
+}
+
+static bool Numbers(const FObject& Parent, const TCHAR* Name, std::initializer_list<int64> Expected)
+{
+    const FValues* Items = nullptr;
+    if (!Array(Parent, Name, Items) || Items->Num() != static_cast<int32>(Expected.size())) { return false; }
+    int32 Index = 0;
+    for (int64 NumberValue : Expected)
+    {
+        int64 Actual = 0;
+        E01::FReadError Error;
+        if (!E01::ReadExactRevision((*Items)[Index++], Actual, Error) || Actual != NumberValue) { return false; }
+    }
+    return true;
+}
+
+static TOptional<FResult> ReadResolution(const FRange& Range, const FChoice& Choice,
+    const FObject& Record, const FObject& Replacement, const FObject& Roll,
+    const FObject& Command, const FObject& Gathered)
+{
+    const auto Request = Object(Record, TEXT("request"));
+    const auto Result = Object(Record, TEXT("result"));
+    const auto Link = Object(Object(Request, TEXT("payload")), TEXT("command_reroll_context"));
+    const auto Use = Object(Link, TEXT("stratagem_use"));
+    const auto Initial = Object(Object(Link, TEXT("roll_state")), TEXT("original_result"));
+    const auto Entry = OnlyObject(Roll, TEXT("rerolls"));
+    FString RequestId, ResultId;
+    if (Choice.RequestDigest.IsEmpty() || !Exact(OfferDigest(Request), Choice.RequestDigest) ||
+        !IsString(Request, TEXT("actor_id"), *Range.Viewer) || !IsString(Result, TEXT("actor_id"), *Range.Viewer) ||
+        !IsString(Request, TEXT("decision_type"), TEXT("select_dice_reroll")) ||
+        !IsString(Result, TEXT("decision_type"), TEXT("select_dice_reroll")) ||
+        !String(Request, TEXT("request_id"), RequestId) || !IsString(Result, TEXT("request_id"), *RequestId) ||
+        !IsString(Entry, TEXT("request_id"), *RequestId) || !String(Result, TEXT("result_id"), ResultId) ||
+        !IsString(Entry, TEXT("decision_id"), *ResultId) || !IsString(Result, TEXT("selected_option_id"), *Choice.OptionId) ||
+        (Choice.Index != 0 && Choice.Index != 1) ||
+        !Numbers(Object(Result, TEXT("payload")), TEXT("selected_indices"), {Choice.Index}) ||
+        !Numbers(Entry, TEXT("selected_indices"), {Choice.Index})) { return {}; }
+
+    // The original request was already checked by AttackDieOffer. Require its
+    // exact use, original roll, decision result and updated roll in the echoes.
+    int64 Round = 0;
+    if (!Use || !Initial || !Revision(Use, TEXT("battle_round"), Round) ||
+        !MatchesInteger(Command, TEXT("battle_round"), Round) || !IsString(Command, TEXT("game_id"), *Range.Game) ||
+        !IsString(Command, TEXT("player_id"), *Range.Viewer) || !IsString(Command, TEXT("phase"), TEXT("shooting")) ||
+        !Exact(OfferDigest(Object(Command, TEXT("reroll_request"))), Choice.RequestDigest) ||
+        !Exact(OfferDigest(Object(Command, TEXT("reroll_result"))), OfferDigest(Result)) ||
+        !Exact(OfferDigest(Object(Command, TEXT("stratagem_use"))), OfferDigest(Use)) ||
+        !Exact(OfferDigest(Object(Command, TEXT("updated_roll_state"))), OfferDigest(Roll)) ||
+        !Exact(OfferDigest(Object(Roll, TEXT("original_result"))), OfferDigest(Initial)) ||
+        !Exact(OfferDigest(Object(Entry, TEXT("replacement_result"))), OfferDigest(Replacement)) ||
+        !Null(Roll, TEXT("result_override"))) { return {}; }
+
+    const auto Trigger = Object(Object(Link, TEXT("stratagem_context")), TEXT("trigger_payload"));
+    FLiveCoreAttackCount Original;
+    const auto Spec = Object(Replacement, TEXT("spec"));
+    const auto Expression = Object(Spec, TEXT("expression"));
+    FString OriginalId, ReplacementId;
+    int64 Face = 0, Total = 0;
+    if (!ReadAttackDice(Trigger, Range.Viewer, Original) || !String(Initial, TEXT("roll_id"), OriginalId) ||
+        !String(Replacement, TEXT("roll_id"), ReplacementId) || ReplacementId.TrimStartAndEnd().IsEmpty() ||
+        Exact(OriginalId, ReplacementId) || !IsString(Spec, TEXT("actor_id"), *Range.Viewer) ||
+        !IsString(Spec, TEXT("roll_type"), TEXT("number_of_attacks_roll.reroll")) ||
+        !MatchesInteger(Expression, TEXT("quantity"), 1) || !MatchesInteger(Expression, TEXT("sides"), 6) ||
+        !MatchesInteger(Expression, TEXT("modifier"), 0) || !ExactStrings(Spec, TEXT("reroll_forbidden_rule_ids"), {}) ||
+        !Revision(Replacement, TEXT("total"), Face) || Face < 1 || Face > 6 ||
+        !Numbers(Replacement, TEXT("values"), {Face}) || !Revision(Roll, TEXT("current_total"), Total)) { return {}; }
+    const int64 First = Choice.Index == 0 ? Face : Original.First;
+    const int64 Second = Choice.Index == 1 ? Face : Original.Second;
+    if (!Numbers(Roll, TEXT("current_values"), {First, Second}) || Total != First + Second) { return {}; }
+
+    // Core includes modifiers in attacks. Never calculate a bonus or use the
+    // replacement roll ID to find the original pool.
+    const auto Count = OnlyObject(Gathered, TEXT("counts"));
+    FString Sequence, Group;
+    int64 Attacks = 0;
+    if (!String(Gathered, TEXT("sequence_id"), Sequence) || Sequence.TrimStartAndEnd().IsEmpty() ||
+        !String(Gathered, TEXT("group_id"), Group) || Group.TrimStartAndEnd().IsEmpty() ||
+        !MatchesInteger(Count, TEXT("pool_index"), 0) || !IsString(Count, TEXT("roll_id"), *OriginalId) ||
+        !Revision(Count, TEXT("attacks"), Attacks) || Attacks > MAX_int32) { return {}; }
+    return FResult{Choice.Index + 1, Choice.Index == 0 ? Original.First : Original.Second,
+        static_cast<int32>(Face), static_cast<int32>(Total), static_cast<int32>(Attacks)};
+}
+
+TOptional<FResult> ReadDelta(const FString& Text, const FRange& Range, const FChoice& Choice,
+    const FString& NextDigest)
+{
+    FObject Root;
+    FString Error;
+    bool bMore = false, bResync = false;
+    const FValues* Events = nullptr;
+    if (NextDigest.IsEmpty() || !Parse(Text, Root, Error) ||
+        !IsString(Root, TEXT("schema_version"), TEXT("event-delta-v6-viewer-identities")) ||
+        !IsString(Root, TEXT("visibility_role"), TEXT("player")) ||
+        !IsString(Root, TEXT("session_id"), *Range.Session) || !IsString(Root, TEXT("game_id"), *Range.Game) ||
+        !IsString(Root, TEXT("supplied_cursor"), *Range.FromCursor) || !IsString(Root, TEXT("next_cursor"), *Range.ToCursor) ||
+        !MatchesInteger(Root, TEXT("from_revision"), Range.FromRevision) ||
+        !MatchesInteger(Root, TEXT("to_revision"), Range.ToRevision) ||
+        !IsString(Root, TEXT("projection_state_hash"), *Range.ProjectionHash) ||
+        !Boolean(Root, TEXT("has_more"), bMore) || bMore || !Boolean(Root, TEXT("resync_required"), bResync) || bResync ||
+        !Null(Root, TEXT("command_id")) || !Null(Root, TEXT("resync_reason")) ||
+        !Array(Root, TEXT("events"), Events) || Events->Num() < 6 || Events->Num() > 500 ||
+        Events->Num() != Range.ToRevision - Range.FromRevision) { return {}; }
+
+    const TCHAR* Prefix[] = {TEXT("decision_recorded"), TEXT("dice_rolled"), TEXT("dice_reroll_resolved"),
+        TEXT("command_reroll_resolved"), TEXT("ranged_attack_counts_gathered")};
+    FObject Payloads[5];
+    TSet<FString> Seen;
+    for (int32 Index = 0; Index < Events->Num(); ++Index)
+    {
+        const auto& Value = (*Events)[Index];
+        if (Value->Type != EJson::Object) { return {}; }
+        const auto Event = Value->AsObject();
+        const auto Payload = Object(Event, TEXT("payload"));
+        FString Id, Type;
+        if (!Payload || !MatchesInteger(Event, TEXT("sequence_number"), Range.FromRevision + Index + 1) ||
+            !String(Event, TEXT("event_id"), Id) || Seen.Contains(Id) || !String(Event, TEXT("event_type"), Type)) { return {}; }
+        Seen.Add(Id);
+        if (Index < 5)
+        {
+            if (!Exact(Type, Prefix[Index])) { return {}; }
+            Payloads[Index] = Payload;
+        }
+        else if (Index == Events->Num() - 1)
+        {
+            if (!Exact(Type, TEXT("decision_requested")) || !Exact(OfferDigest(Payload), NextDigest)) { return {}; }
+        }
+        // Later attacks can also roll dice. Do not treat those as replacements.
+        else if (Exact(Type, TEXT("decision_requested")) || Exact(Type, TEXT("decision_recorded")) ||
+            Exact(Type, TEXT("dice_reroll_resolved")) || Exact(Type, TEXT("command_reroll_resolved")) ||
+            Exact(Type, TEXT("ranged_attack_counts_gathered")) || Exact(Type, TEXT("command_points_spent")) ||
+            Exact(Type, TEXT("stratagem_used"))) { return {}; }
+    }
+    return ReadResolution(Range, Choice, Payloads[0], Payloads[1], Payloads[2], Payloads[3], Payloads[4]);
+}
+}
+
 namespace LiveCoreProtocol
 {
 bool ValidateEndpoint(const FString& Input, FString& OutEndpoint, FString& OutError)
@@ -1832,7 +2047,7 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
 }
 
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
-    const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId)
+    const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId, LiveCoreAttackOutcome::FRead* History)
 {
     if (!KnownPlayer(ExpectedViewerPlayerId)) { OutError = TEXT("Unsupported expected player identity."); return false; }
     TSharedPtr<FJsonObject> O;
@@ -1860,7 +2075,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.AttackDice.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -2034,6 +2249,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     Candidate.AttackDice = AttackDieOffer(P, Pending, *Options, ExpectedGameId, Actor);
                     if (Candidate.AttackDice.IsSet())
                     {
+                        Candidate.AttackDice->RequestDigest = LiveCoreAttackOutcome::DecisionDigest(Pending);
                         const auto& Dice = Candidate.AttackDice.GetValue();
                         for (FLiveCoreOption& Item : Candidate.Options)
                         {
@@ -2047,13 +2263,14 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     }
     // A fresh valid snapshot recovers a GET/parser error, while a known recorded
     // command rejection remains visible until a subsequent command resolves it.
+    if (History) { History->NextDigest = LiveCoreAttackOutcome::NextDecisionDigest(O, History->Range); }
     Candidate.Error = Candidate.RecordedCommandError;
     OutState = MoveTemp(Candidate); OutError.Reset(); return true;
 }
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.AttackDice.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 
@@ -2120,6 +2337,10 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
                 (Parsed.bCommitted ? Parsed.SessionRevision.GetValue() < ExpectedRevision : Parsed.SessionRevision.GetValue() != ExpectedRevision)))
         { OutError = TEXT("Command receipt identity, viewer, Core build or revision does not match the retained command."); return false; }
         Candidate.bAccepted = Parsed.bAccepted; Candidate.bCommitted = Parsed.bCommitted; Candidate.Revision = Parsed.SessionRevision.GetValue();
+        if (!bAdministrator && HttpStatus == 200 && Candidate.bAccepted && Candidate.bCommitted)
+        {
+            Candidate.EventRange = LiveCoreAttackOutcome::ReadRange(Parsed.Json, ExpectedRevision);
+        }
         // Only inspect supplied diagnostics after all receipt identity/scope gates.
         // This is returned lifecycle status; an uncommitted result can retain older status.
         const auto Lifecycle = Object(Metadata, TEXT("lifecycle_status"));
@@ -2593,7 +2814,7 @@ void FLiveCoreSession::NewSession()
         });
 }
 void FLiveCoreSession::Request(const FString& Verb, const FString& Path, ECredential Credential,
-    const FString& Body, bool bMutation, FReadReply&& OnReply)
+    const FString& Body, bool bMutation, FReadReply&& OnReply, bool bOptionalHistory)
 {
     check(IsInGameThread()); if (bStopped || ActiveRequest.IsValid()) { return; }
     // Metadata and projection are separate reads. A dispatch failure on the
@@ -2603,16 +2824,26 @@ void FLiveCoreSession::Request(const FString& Verb, const FString& Path, ECreden
     if (RequestAttemptForTests) { RequestAttemptForTests(Verb, Path, bMutation, Credential == ECredential::Administrator); return; }
 #endif
     const FString& Token = Credential == ECredential::Administrator ? AdministratorToken : PlayerToken;
-    if (!CredentialValid(Token)) { Fail(TEXT("The required development credential is unavailable.")); return; }
+    // An optional history read has a validated projection to publish even
+    // when transport fails. Treat only this read as recoverable here.
+    check(!bOptionalHistory || (!bMutation && Credential == ECredential::Player && Exact(Verb, TEXT("GET"))));
+    if (!CredentialValid(Token))
+    {
+        if (bOptionalHistory) { OnReply(0, FString()); }
+        else { Fail(TEXT("The required development credential is unavailable.")); }
+        return;
+    }
     auto Http = FHttpModule::Get().CreateRequest();
     Http->SetURL((State.bHandoffPending ? HandoffEndpoint : State.Endpoint) + Path); Http->SetVerb(Verb); Http->SetHeader(TEXT("Accept"), TEXT("application/json"));
     Http->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Token);
     if (!Body.IsEmpty()) { Http->SetHeader(TEXT("Content-Type"), TEXT("application/json")); Http->SetContentAsString(Body); }
-    Http->SetTimeout(bMutation ? 120.0f : 30.0f);
+    Http->SetTimeout(bOptionalHistory ? 5.0f : (bMutation ? 120.0f : 30.0f));
     Http->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnGameThread);
     const uint64 ExpectedGeneration = ++Generation;
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
-    Http->OnProcessRequestComplete().BindLambda([Weak, ExpectedGeneration, bMutation, OnReply = MoveTemp(OnReply)]
+    FReadReply OnDispatchFailure;
+    if (bOptionalHistory) { OnDispatchFailure = OnReply; }
+    Http->OnProcessRequestComplete().BindLambda([Weak, ExpectedGeneration, bMutation, bOptionalHistory, OnReply = MoveTemp(OnReply)]
         (FHttpRequestPtr CompletedRequest, FHttpResponsePtr Response, bool bSucceeded) mutable
         {
             const auto Self = Weak.Pin();
@@ -2622,6 +2853,7 @@ void FLiveCoreSession::Request(const FString& Verb, const FString& Path, ECreden
             FString Text;
             if (!bSucceeded || !Response.IsValid() || !DecodeUtf8(Response->GetContent(), Text))
             {
+                if (bOptionalHistory) { OnReply(Self->State.LastHttpStatus, FString()); return; }
                 const FString Message = FString::Printf(TEXT("HTTP %d: no complete bounded UTF-8 response was received. Completion is not a rejection."), Self->State.LastHttpStatus);
                 if (bMutation) { Self->MarkUnknown(Message, !Self->PendingCommand.IsSet()); } else { Self->Fail(Message); }
                 return;
@@ -2636,6 +2868,7 @@ void FLiveCoreSession::Request(const FString& Verb, const FString& Path, ECreden
     if (!Http->ProcessRequest() && ActiveRequest == Http)
     {
         Http->OnProcessRequestComplete().Unbind(); ActiveRequest.Reset();
+        if (bOptionalHistory) { OnDispatchFailure(0, FString()); return; }
         if (bMutation) { MarkUnknown(TEXT("Core submission could not complete. Its outcome is UNKNOWN."), !PendingCommand.IsSet()); }
         else { Fail(TEXT("Could not send the Core HTTP request. Check the loopback service.")); }
     }
@@ -2694,6 +2927,18 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
     FPendingCommand Command; Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = State.SessionRevision; Command.Operation = TEXT("submit_finite_decision");
     Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, State.SessionRevision, State.RequestId, OptionId);
+    if (State.AttackDice.IsSet() && !State.AttackDice->RequestDigest.IsEmpty())
+    {
+        const auto& Dice = State.AttackDice.GetValue();
+        for (int32 Index = 0; Index < 2; ++Index)
+        {
+            if (Exact(Dice.OptionIds[Index], OptionId))
+            {
+                Command.AttackChoice = LiveCoreAttackOutcome::FChoice{Dice.RequestDigest, OptionId, Index};
+                break;
+            }
+        }
+    }
     BeginPlayerCommand(MoveTemp(Command));
 }
 bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer)
@@ -2805,23 +3050,31 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     }
     if (!LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, Status, !bAdministrator, State))
     { MarkUnknown(TEXT("Known command receipt could not be applied without regressing session state."), false); return; }
+    TOptional<LiveCoreAttackOutcome::FRead> History;
+    if (Retained.AttackChoice.IsSet() && Outcome.EventRange.IsSet() &&
+        Exact(Outcome.EventRange->Viewer, Retained.ViewerPlayerId) && Exact(Outcome.EventRange->Game, VerifiedGameId))
+    {
+        History.Emplace();
+        History->Choice = Retained.AttackChoice.GetValue();
+        History->Range = MoveTemp(Outcome.EventRange.GetValue());
+    }
     PendingCommand.Reset(); State.bUnknown = false; State.bCanReconcile = false;
     // Administrator start and the first player projection use separate revision namespaces.
     if (bAdministrator) { State.SessionRevision = -1; }
-    FetchProjection();
+    FetchProjection(MoveTemp(History));
 }
-void FLiveCoreSession::FetchProjection()
+void FLiveCoreSession::FetchProjection(TOptional<LiveCoreAttackOutcome::FRead> History)
 {
     // No old offered action or roster disclosure survives a pending/failed refresh.
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("GET"), TEXT("/sessions/") + (State.bHandoffPending ? HandoffSessionId : State.SessionId) + TEXT("/projection"), ECredential::Player, FString(), false,
-        [Weak](int32 Status, const FString& Text)
+        [Weak, History = MoveTemp(History)](int32 Status, const FString& Text) mutable
         {
-            if (const auto Self = Weak.Pin()) { Self->HandleProjectionReply(Status, Text); }
+            if (const auto Self = Weak.Pin()) { Self->HandleProjectionReply(Status, Text, MoveTemp(History)); }
         });
 }
-void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text)
+void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, TOptional<LiveCoreAttackOutcome::FRead> History)
 {
     check(IsInGameThread()); State.LastHttpStatus = Status;
     if (Status != 200)
@@ -2840,7 +3093,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text)
         Candidate.Endpoint = HandoffEndpoint; Candidate.SessionId = HandoffSessionId;
         Candidate.SessionRevision = HandoffMinimumRevision; Candidate.bHasSession = true;
     }
-    if (!LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId))
+    if (!LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
+        History.IsSet() ? &History.GetValue() : nullptr))
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); Fail(Error); return; }
     if (State.bUnknown)
     {
@@ -2865,6 +3119,11 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text)
         Changed();
         return;
     }
+    if (!bHandoff && History.IsSet() && !History->NextDigest.IsEmpty())
+    {
+        FetchAttackOutcome(MoveTemp(Candidate), MoveTemp(History.GetValue()));
+        return;
+    }
     Candidate.bHandoffPending = false; Candidate.HandoffTargetPlayerId.Reset();
     State = MoveTemp(Candidate);
     if (bHandoff) { HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1; }
@@ -2874,6 +3133,33 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text)
             : TEXT("Connected. Authoritative state refreshed.");
     Changed();
 }
+void FLiveCoreSession::FetchAttackOutcome(FLiveCoreState&& Candidate, LiveCoreAttackOutcome::FRead&& History)
+{
+    const TWeakPtr<FLiveCoreSession> Weak = AsShared();
+    const FString Path = TEXT("/sessions/") + State.SessionId + TEXT("/events?cursor=") +
+        History.Range.FromCursor + TEXT("&limit=500");
+    // Hold the next controls until this single bounded lookup completes.
+    // The command is already resolved. Only the optional annotation can fail.
+    auto Ready = MakeShared<FLiveCoreState>(MoveTemp(Candidate));
+    State.Status = TEXT("Core accepted the action. Reading the attack result…");
+    Request(TEXT("GET"), Path, ECredential::Player, FString(), false,
+        [Weak, Ready, History = MoveTemp(History)](int32 Status, const FString& Text)
+        {
+            const auto Self = Weak.Pin();
+            if (!Self || Self->bStopped) { return; }
+            if (Status == 200)
+            {
+                Ready->AttackOutcome = LiveCoreAttackOutcome::ReadDelta(Text, History.Range, History.Choice, History.NextDigest);
+            }
+            Ready->LastHttpStatus = Status;
+            Ready->Status = Ready->AttackOutcome.IsSet()
+                ? TEXT("Core accepted the re-roll. Attack count updated.")
+                : TEXT("Core accepted the action. Attack history unavailable.");
+            Self->State = MoveTemp(*Ready);
+            Self->Changed();
+        }, true);
+}
+
 void FLiveCoreSession::Refresh()
 {
     check(IsInGameThread()); if (!bStopped && State.bHasSession && !State.bBusy && !State.bUnknown && !PendingCommand.IsSet()) { FetchProjection(); }
@@ -2887,6 +3173,7 @@ void FLiveCoreSession::Shutdown()
 {
     bStopped = true; ++Generation;
     if (ActiveRequest.IsValid()) { ActiveRequest->OnProcessRequestComplete().Unbind(); ActiveRequest->CancelRequest(); ActiveRequest.Reset(); }
+    State.AttackOutcome.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;
     VerifiedGameId.Reset(); HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;
     // This client attaches to a service. It never stops a host or closes its sessions on teardown.

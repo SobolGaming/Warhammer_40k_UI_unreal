@@ -407,6 +407,17 @@ public:
         using namespace LiveHud;
         return SNew(SVerticalBox)
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
+            [SNew(STextBlock).Font(Font(11, true)).AutoWrapText(true).ColorAndOpacity(Brass)
+                .Visibility_Lambda([this]() { return Visible(State().AttackOutcome.IsSet()); })
+                .Text_Lambda([this]()
+                {
+                    const auto& Last = State().AttackOutcome;
+                    if (!Last.IsSet()) { return FText::GetEmpty(); }
+                    return FText::FromString(FString::Printf(
+                        TEXT("Re-roll    /    Die %d    %d to %d\nRoll total   %d      Attacks   %d"),
+                        Last->Die, Last->Before, Last->After, Last->RollTotal, Last->Attacks));
+                })]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
             [Label(TEXT("CURRENT ACTION"), 10, Brass, true)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(STextBlock).Font(Font(17, true)).AutoWrapText(true).ColorAndOpacity(Ice)
