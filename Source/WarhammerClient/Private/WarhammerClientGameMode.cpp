@@ -638,7 +638,7 @@ private:
                     [SNew(SButton).IsFocusable(false)
                         .Visibility(bReviewing ? EVisibility::Hidden : EVisibility::Visible)
                         .Text(FText::FromString(State().Deployment->IsScoutMove() ? TEXT("Pick end") : TEXT("Pick X/Y")))
-                        .OnClicked(this, &SLiveCorePanel::PickCoordinates, Index, INDEX_NONE, EditorVersion)]
+                        .OnClicked(this, &SLiveCorePanel::PickCoordinates, Index, static_cast<int32>(INDEX_NONE), EditorVersion)]
                 ]
             ]];
         const auto& Offer = State().Deployment.GetValue();
@@ -678,7 +678,7 @@ private:
                 + SHorizontalBox::Slot().AutoWidth()
                 [SNew(SButton).Visibility(Controls).Text(FText::FromString(TEXT("+ Add waypoint")))
                     .IsEnabled(Row.Waypoints.Num() < FLiveCoreDeploymentPose::MaxWaypoints)
-                    .OnClicked(this, &SLiveCorePanel::ChangeWaypoints, Index, INDEX_NONE, EditorVersion)]];
+                    .OnClicked(this, &SLiveCorePanel::ChangeWaypoints, Index, static_cast<int32>(INDEX_NONE), EditorVersion)]];
         }
         AddPoint(*Body, {Row.X, Row.Y, Row.Facing}, Fields ? &Fields->End : nullptr, false);
     }
