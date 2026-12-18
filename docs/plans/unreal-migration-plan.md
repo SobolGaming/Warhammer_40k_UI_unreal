@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 193, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 194, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -8,15 +8,15 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-RD1 — Redeploy one placed unit
 
-[PR #15](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/15) merged at 2026-12-18 04:37:38 UTC as `f4d7e9bb39ffd93e462e784d6bdec1b0e10f1ab0`. Branch `codex/p4-redeployment` starts at that merge. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3311-L3343) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
+[PR #15](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/15) merged at 2026-12-18 04:37:38 UTC as `f4d7e9bb39ffd93e462e784d6bdec1b0e10f1ab0`. Branch `codex/p4-redeployment` for [PR #16](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/16) starts at that merge. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3311-L3343) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
 
 **Stop after one Core-issued redeployment and the next player's prebattle choices.** Support the standard redeploy rule for one unsplit, unattached unit of one to five already placed centered circular models on the ground. Defer Scout movement, reserve arrivals, other placement families, formation tools and Linux acceptance.
 
 ### Implementation
 
-- [ ] Bind the redeploy editor to the current player, revision, request, exact prebattle action, source rule, context and ordered membership. Require current placed poses. Reject incomplete, stale, mixed-family, attached, split or unsupported offers without falling through to immediate submission.
-- [ ] Distinguish redeployment in the editor and confirmation. Reuse typed input and board picking. Keep original models inspectable and the pink draft separate during review. Clear private drafts and picks on handoff.
-- [ ] Send all reviewed replacements once via the public prebattle placement command. Preserve ordinary deployment. Restore a rejected draft only after explicit reconciliation and verification of the unchanged offer including original poses. Core alone checks legality and updates positions.
+- [x] Bind the redeploy editor to the current player, revision, request, exact prebattle action, source rule, context and ordered membership. Require current placed poses. Reject incomplete, stale, mixed-family, attached, split or unsupported offers without falling through to immediate submission.
+- [x] Distinguish redeployment in the editor and confirmation. Reuse typed input and board picking. Keep original models inspectable and the pink draft separate during review. Clear private drafts and picks on handoff.
+- [x] Send all reviewed replacements once via the public prebattle placement command. Preserve ordinary deployment. Restore a rejected draft only after explicit reconciliation and verification of the unchanged offer including original poses. Core alone checks legality and updates positions.
 
 ### Verification
 

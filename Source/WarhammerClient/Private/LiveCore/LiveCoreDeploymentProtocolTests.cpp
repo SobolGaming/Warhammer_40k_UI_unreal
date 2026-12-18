@@ -75,6 +75,101 @@ FString Projection(int32 Count)
         "shape":{"polygons":[{"vertices":[{"x":1.0000000000000002,"y":2}]}],"cutouts":[]}})"));
     return Json;
 }
+
+FString RedeployProjection(int32 Count)
+{
+    FString Body = Projection(Count);
+    Body.ReplaceInline(TEXT("submit_deployment_placement"), TEXT("submit_redeploy_placement"));
+    Body.ReplaceInline(TEXT("deploy_armies"), TEXT("redeploy_units"));
+    Body.ReplaceInline(TEXT(R"("proposal_kind":"deployment_placement","placement_kind":"deployment")"),
+        TEXT(R"("proposal_kind":"redeploy_placement","placement_kind":"redeploy")"));
+    Body.ReplaceInline(TEXT(R"("source_rule_id":"core_rules_redeploy_units")"),
+        TEXT(R"("source_rule_id":"core_rules:redeploy","action_kind":"redeploy")"));
+    Body.ReplaceInline(TEXT(R"("mission_pack_id":"pack","source_id":"source","deployment_map_id":"map","terrain_layout_id":"layout",
+        "mission_setup":)"), TEXT(R"("source_rule_id":"core_rules:redeploy","action_kind":"redeploy","scout_distance_inches":null,"mission_setup":)"));
+    Body.ReplaceInline(TEXT(R"("state":"undeployed","pose":null)"),
+        TEXT(R"("state":"placed","pose":{"position":{"x_inches":2,"y_inches":3,"z_inches":0},"facing_degrees":90})"));
+    return Body;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRedeployOfferTest, "Warhammer.LiveCore.Unit.Redeploy.Offer", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreRedeployOfferTest::RunTest(const FString& Parameters)
+{
+    const FString Original = LiveCoreDeploymentTest::RedeployProjection(5);
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&](const FString& Body)
+    { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error); };
+    if (!TestTrue(TEXT("Placed five model unit"), Read(Original) && State.Deployment.IsSet())) { return false; }
+    const auto Offer = *State.Deployment;
+    TestTrue(TEXT("Original tokens and exact request order"), State.Models.Num() == 5 && State.UnplacedModelCount == 0 &&
+        State.Options.IsEmpty() && Offer.bRedeployment && Offer.HasPlacementContext() && Offer.Members.Num() == 5 &&
+        Offer.Members[0].ModelId == TEXT("model-5") && Offer.Members[0].RadiusInches == 5.125);
+
+    auto Block = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Original, ESearchCase::CaseSensitive) && Read(Changed) &&
+            !State.Deployment.IsSet() && State.Options.IsEmpty() &&
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment);
+    };
+    Block(TEXT("redeploy_units"), TEXT("deploy_armies"));
+    Block(TEXT("submit_redeploy_placement"), TEXT("submit_deployment_placement"));
+    Block(TEXT(R"("proposal_kind":"redeploy_placement")"), TEXT(R"("proposal_kind":"scout_reserve_setup")"));
+    Block(TEXT(R"("action_kind":"redeploy")"), TEXT(R"("action_kind":"scout_move")"));
+    Block(TEXT(R"("placement_kind":"redeploy")"), TEXT(R"("placement_kind":"deployment")"));
+    Block(TEXT("core_rules:redeploy"), TEXT("other"));
+    Block(TEXT(R"("scout_distance_inches":null)"), TEXT(R"("scout_distance_inches":6)"));
+    Block(TEXT(R"("is_attached_rules_unit":false)"), TEXT(R"("is_attached_rules_unit":true)"));
+    Block(TEXT(R"("z_inches":0)"), TEXT(R"("z_inches":1)"));
+    Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"reserves")"));
+    Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"placed","split_origin":{})"));
+    Block(TEXT(R"("owner_player_id":"player-a")"), TEXT(R"("owner_player_id":"player-b")"));
+    Block(TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"));
+    Block(TEXT(R"("is_parameterized":true)"), TEXT(R"("is_parameterized":false)"));
+    Block(TEXT(R"("model_instance_ids":["model-5",)"), TEXT(R"("model_instance_ids":[)"));
+    TestTrue(TEXT("No partial editor for a sixth member"),
+        Read(LiveCoreDeploymentTest::RedeployProjection(6)) && !State.Deployment.IsSet());
+    TestTrue(TEXT("Changing the original pose changes the offer even at the same revision"),
+        Read(Original.Replace(TEXT(R"("facing_degrees":90)"), TEXT(R"("facing_degrees":91)"))) &&
+        State.Deployment.IsSet() && !State.Deployment->Matches(Offer));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRedeployEnvelopeTest, "Warhammer.LiveCore.Unit.Redeploy.Envelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreRedeployEnvelopeTest::RunTest(const FString& Parameters)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    FLiveCoreState State;
+    FString Error;
+    if (!TestTrue(TEXT("Synthetic placed unit"), LiveCoreProtocol::ReadProjection(
+        LiveCoreDeploymentTest::RedeployProjection(1), TEXT("session-test"), State, Error) && State.Deployment.IsSet())) { return false; }
+    auto Offer = *State.Deployment;
+    TArray<FLiveCoreDeploymentPose> Poses = {{TEXT("model-1"), FVector2D(7, 51), 123.5}};
+    auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Poses); };
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("Public parameterized proposal"), Boundary::ReadCommandEnvelope(
+        Encode(), Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto Context = Payload->GetObjectField(TEXT("context"));
+    TestTrue(TEXT("Prebattle fields and typed context only"), Payload->Values.Num() == 12 &&
+        Payload->GetStringField(TEXT("proposal_kind")) == TEXT("redeploy_placement") &&
+        Payload->GetStringField(TEXT("action_kind")) == TEXT("redeploy") &&
+        Payload->GetStringField(TEXT("placement_kind")) == TEXT("redeploy") &&
+        Payload->GetStringField(TEXT("setup_step")) == TEXT("redeploy_units") &&
+        Payload->GetStringField(TEXT("source_rule_id")) == TEXT("core_rules:redeploy") &&
+        Payload->GetArrayField(TEXT("model_placements")).Num() == 1 &&
+        Context->Values.Num() == 3 && Context->GetStringField(TEXT("action_kind")) == TEXT("redeploy") &&
+        Context->GetStringField(TEXT("source_rule_id")) == TEXT("core_rules:redeploy") &&
+        !Context->GetBoolField(TEXT("is_attached_rules_unit")));
+    Offer.SourceRuleId = TEXT("core_rules_deploy_armies");
+    TestTrue(TEXT("Ordinary rule rejected"), Encode().IsEmpty());
+    Offer = *State.Deployment;
+    Offer.Members[0].PlacedPoseDigest.Reset();
+    TestTrue(TEXT("Missing original rejected"), Encode().IsEmpty());
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentOfferTest, "Warhammer.LiveCore.Unit.DeploymentOffer", LiveCoreDeploymentTest::ProtocolFlags)

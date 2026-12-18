@@ -11,7 +11,7 @@ bool CurrentDeployment(const FLiveCoreState& State)
 {
     if (!CanInspect(State) || State.bCanReconcile ||
         State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment || !State.Deployment.IsSet() ||
-        !State.RequestType.Equals(TEXT("submit_deployment_placement"), ESearchCase::CaseSensitive)) { return false; }
+        !State.RequestType.Equals(State.Deployment->DecisionType(), ESearchCase::CaseSensitive)) { return false; }
 
     const auto& Offer = State.Deployment.GetValue();
     return State.SessionId.Equals(Offer.SessionId, ESearchCase::CaseSensitive) &&
@@ -28,7 +28,7 @@ bool CompleteOffer(const FLiveCoreDeploymentRequest& Offer)
           Offer.PlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive)) ||
         Offer.RequestId.IsEmpty() || Offer.GameId.IsEmpty() || Offer.ArmyId.IsEmpty() || Offer.UnitId.IsEmpty() ||
         Offer.RulesetHash.IsEmpty() || Offer.ProposalDigest.IsEmpty() ||
-        !Offer.SourceRuleId.Equals(TEXT("core_rules_deploy_armies"), ESearchCase::CaseSensitive) ||
+        !Offer.HasPlacementContext() ||
         Offer.Members.IsEmpty() || Offer.Members.Num() > FLiveCoreDeploymentRequest::MaxMembers) { return false; }
 
     TSet<FString> Seen;
