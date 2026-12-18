@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "a97eaa615c6e608042f12714b8c4e855bf0a03ec",
+  "criteria": "a499cbefd150f96149c0ae338fc3810d52dac5ea",
+  "runtimeSource": "f672042c70c6bbedb0e428d046faa3e5a6497b57",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 981409457,
+    "executableSha256": "ef6486622b538e0d79833ed56cc8fa3d68ad8ff3e7570cbd088b051d4d15ebc2",
+    "inventory": {
+      "privatePath": ".local/development/p5die-outside-copy.json",
+      "sha256": "ee9e49254b80b8ca74349616a389b56bb15a670db74c8c28c510ac89bd0a3e62"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5die-package-result.json",
+      "sha256": "5dfa8b86ba0044b25d35bb6f16455e61ebf5a6bae7460f0e43b531ab691f2340"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "27ec855eeb8af1857963d94211fa5721bebe3804",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5die-visible-20261218T222023Z-e5186aa54bdc423d86e7c67d95be8645/result.json",
+    "sha256": "bf7e22f2607f9d883ba650643f6bfcb5e3dbec88a112e07e0add39455c23a0d5"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T22:20:23.6553713Z",
+    "finishedUtc": "2026-12-18T22:21:36.7731815Z",
+    "gameLifetimeSeconds": 70.3051553,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 11,
+    "index": {
+      "privatePath": ".local/development/p5die-visible-captures/index.json",
+      "sha256": "24d0c0f91f06daf1e6099f19b89d180842ec789bcfdf9341511bb972f21305e2"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5die-screen-verify.json",
+    "sha256": "17c51e0635bc8063183a3dbc702f325320c3921c6c5b56a8c0bdb77270fc464e"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5die-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T22:21:38.6944503Z"
+  },
+  "P5DIE-V1": "At revision 115 A saw 6 + 5 and the corresponding Die 1 and Die 2 controls. Refresh preserved both faces. The private handoff to B revealed only a hidden request. Returning restored both buttons.",
+  "P5DIE-V2": "A clicked Die 2 once. HTTP 200, one acceptance at revision 169. The controls cleared and A saw a waiting message for the other player. No additional command was sent. The verifier checked die 1 remained unchanged, one replacement, the gathered count and no extra CP spend.",
+  "limits": "One supported two-die roll with one physical choice. The next decision can vary. No claim of a visible event history.",
+  "log": {
+    "privatePath": ".local/development/p5die-visible-20261218T222023Z-e5186aa54bdc423d86e7c67d95be8645/native.log",
+    "sha256": "3491200d055460c66f0bd2cd4c033766d45e62cc7b8d2af0dcf09d6a3b6fca74"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "f672042c70c6bbedb0e428d046faa3e5a6497b57"
+}

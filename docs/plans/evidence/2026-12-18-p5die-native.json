@@ -1,0 +1,127 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "a97eaa615c6e608042f12714b8c4e855bf0a03ec",
+  "criteria": "a499cbefd150f96149c0ae338fc3810d52dac5ea",
+  "runtimeSource": "f672042c70c6bbedb0e428d046faa3e5a6497b57",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 981409457,
+    "executableSha256": "ef6486622b538e0d79833ed56cc8fa3d68ad8ff3e7570cbd088b051d4d15ebc2",
+    "inventory": {
+      "privatePath": ".local/development/p5die-outside-copy.json",
+      "sha256": "ee9e49254b80b8ca74349616a389b56bb15a670db74c8c28c510ac89bd0a3e62"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5die-package-result.json",
+      "sha256": "5dfa8b86ba0044b25d35bb6f16455e61ebf5a6bae7460f0e43b531ab691f2340"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T221338Z-8a20207b/uat-stdout.log",
+      "sha256": "69fdce4271d49f50e7d32c7c706c4ccae5dbba9869c12067d9550cf51cdec2bd"
+    },
+    "startedUtc": "2026-12-18T22:13:38.7869585Z",
+    "finishedUtc": "2026-12-18T22:14:52.4710322Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5die-offline.json",
+    "sha256": "1fc101a388e26280678d58196bd54cbcdd3d409e096fc0e3712db970a2a75723"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T221518Z-fdb4150dd2ea403e883eaf49aad190c2/result.json",
+        "sha256": "fcb3789bb1781f155a466886c443b7122f309865833e87c4c0aff4a17bb6eb84"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T221525Z-c911a7c104b24e32a41908c54e8cdf72/result.json",
+        "sha256": "d119c8835d6dce67a0d2033da5ecba0143e626a77c9730bbc40e3c1b60e61916"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 89,
+      "report": {
+        "privatePath": ".local/development/p5die-unit-20261218T221456Z/result.json",
+        "sha256": "13ee47c8e48833b4f3069abb33142813c4a6dcf4f8117af80c89755a52eed0fd"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T221611Z-5b0fbdc51015415eb2d41b753031ab50/result.json",
+        "sha256": "5e2560d9e7878e8b088c59ea878e60997965df6e89280971ccc89f76370ec460"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5die-attach-result.json",
+        "sha256": "095885e928ea590c86df683e44205de5d2819695026e8aec0341e0b3d7305cbd"
+      }
+    },
+    "AttackDieSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5die-ingress-20261218T221804Z/result.json",
+        "sha256": "0c5e6808c08c8ba588d8c6dd412fb3854aaf2336e057f314f0ba3ead96746046"
+      },
+      "views": {
+        "privatePath": ".local/development/p5die-ingress-verification.json",
+        "sha256": "2153a21e1a8090fdd74da1792cf21ec624db9a22ed5e407015fced2395c24d0e"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5die-real-outer-stop.json",
+    "sha256": "9cb867c16dfb12247fdfd24b8db114e581b8af8cdaae20ef18b55838b248b29c"
+  },
+  "testsFinishedUtc": "2026-12-18T22:18:32.6525449Z",
+  "helperRevision": "f672042c70c6bbedb0e428d046faa3e5a6497b57",
+  "offlineVerifier": {
+    "passed": 81,
+    "report": {
+      "privatePath": ".local/development/p5die-verifier.json",
+      "sha256": "17a2847af61484390da7ae8a0d21137e42e2bf9b4934e47a6214771f918cd0b9"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 331,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5die-code.md",
+      "sha256": "18628c78f0da9d24385c2d807d420da8e14e990bc7594813b5f79e3f9fe4d056"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5die-req.md",
+      "sha256": "112a106b4199087409b18ce952b92ca6fdaab277b806c3ae570e0a6d5762698f"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-attack-die.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A’s two options retained their exact positions across refresh and a private round trip. B saw a hidden request. The client submitted the second die once. The verifier compared both histories and the next decision, checked the replacement against the unaltered first die and the single gathered attack count including the fixture’s Rapid Fire 3, and reconciled CP transactions without another spend.",
+  "limits": "Only a private two-die attack-count choice following Command Re-roll in the vehicle duel. Other shapes retain their ordinary finite options. No later controls, combat log or Linux verification."
+}

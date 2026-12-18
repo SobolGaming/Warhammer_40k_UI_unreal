@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 255, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 258, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH4 — Choose one attack die
+
+[PR #35](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/35) merged at 2026-12-18 22:12:15 UTC as `a97eaa615c6e608042f12714b8c4e855bf0a03ec`. [PR #36](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/36) starts there on `codex/p5-attack-die`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [attack count contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2596-L2606) and [two-die resolution test](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/rules/section10/test_random_attack_count_reroll.py#L252-L329).
+
+### Implementation
+
+- [x] Identify the acting player’s private finite two-die attack count decision using Core’s current roll, Command Re-roll use and permission. Bind each option through its issued selection index. Display both faces with one-based positions, including equal faces and reversed option order. Keep the original option IDs.
+- [x] Keep ordinary finite behavior for unsupported shapes and withhold private details for B. Clear the die details on refresh, dispatch, handoff and changed decisions. Submit only the selected option.
+- [x] Confirm one replacement of the second die without another CP spend. Check both viewer histories and the gathered attacks including the fixture’s Rapid Fire 3 bonus. Core applies the [pending bonus](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/ranged_attack_count_gathering.py#L273-L277) after the roll. Only the verifier expects that number. Stop at the next Core decision. Leave other roll classes, an event history panel and subsequent decisions separate.
+
+### Verification
+
+- [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live selection test. Check both views and owned host cleanup.
+- [x] **P5DIE-V1 — Inspect the two dice.** Open as A. Check both positions, faces and zero accepted commands. Refresh, verify the same roll and hand off privately to B. Check that the request is hidden and the dice and options are absent. Return privately to A.
+- [x] **P5DIE-V2 — Replace the second die.** Choose Die 2 once. Wait for HTTP 200 and one acceptance. Verify the picker clears. Do not submit another action. Close and check the replacement, unchanged first die, gathered attacks, both viewer histories, no second spend and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-die.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `f672042c70c6bbedb0e428d046faa3e5a6497b57` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [331 checks and both source reviews](evidence/2026-12-18-p5die-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A’s two options retained their exact positions across refresh and a private round trip. B saw a hidden request. The client submitted the second die once. The verifier compared both histories and the next decision, checked the replacement against the unaltered first die and the single gathered attack count including the fixture’s Rapid Fire 3, and reconciled CP transactions without another spend. Only a private two-die attack-count choice following Command Re-roll in the vehicle duel. Other shapes retain their ordinary finite options. No later controls, combat log or Linux verification.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `f672042` has 50 files (981,409,457 bytes). The nested executable SHA-256 is `ef6486622b538e0d79833ed56cc8fa3d68ad8ff3e7570cbd088b051d4d15ebc2`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-attack-die.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5die\f672042\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5DIE-V1 and P5DIE-V2 passed](evidence/2026-12-18-p5die-visible.json) using Computer Use from 22:20:23 to 22:21:36 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `f672042` at checkpoint `27ec855` with a separate Core 49.3.0 host. At revision 115 A saw 6 + 5 and the corresponding Die 1 and Die 2 controls. Refresh preserved both faces. The private handoff to B revealed only a hidden request. Returning restored both buttons. A clicked Die 2 once. HTTP 200, one acceptance at revision 169. The controls cleared and A saw a waiting message for the other player. No additional command was sent. The verifier checked die 1 remained unchanged, one replacement, the gathered count and no extra CP spend. The game and launcher exited normally. The verifier checked both viewer histories, gathered count and CP transactions. The host survived the client and stopped normally. The linked evidence indexes the private reports and 11 screenshots. No owner retest is required.
 
 ## P6-EXIT1 — Drain pending Slate draws on game window close
 

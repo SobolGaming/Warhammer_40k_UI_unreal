@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Completed **[P5-SH4 / PR #36](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/36)** on `codex/p5-attack-die` from PR #35 merge `a97eaa6`. Follow [Attack die selection](docs/development/p5-attack-die.md) with Core 49.3.0. Acceptance ends at the next Core decision after replacing die 2. [331 checks](docs/plans/evidence/2026-12-18-p5die-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p5die-visible.json) passed. No owner retest is required.
+
 Completed **[P6-EXIT1 / PR #35](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/35)** on `codex/p6-viewport-shutdown` from PR #34 merge `20a36a4`. Follow [Viewport shutdown](docs/development/p6-viewport-shutdown.md) with Core 49.3.0. Acceptance ends at two verified packaged exits. [318 checks](docs/plans/evidence/2026-12-18-p6exit-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p6exit-visible.json) passed. No owner retest is required.
 
 Completed **[P5-SH3 / PR #34](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/34)** on `codex/p5-attack-count-reroll` from PR #33 merge `7bac83b`. Follow [Attack count re-roll](docs/development/p5-attack-count-reroll.md) with Core 49.3.0. Acceptance ends at A’s private die selection. [318 checks](docs/plans/evidence/2026-12-18-p5roll-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p5roll-visible.json) passed. No owner retest is required.

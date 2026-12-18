@@ -984,6 +984,133 @@ TOptional<FLiveCoreAttackCount> AttackCountOffer(const TSharedPtr<FJsonObject>& 
     return Result;
 }
 
+// The roll uses zero-based indices in the protocol and one-based positions
+// on the screen. Do not match options by face value, label or array order.
+bool AttackDieOptions(const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const TSharedPtr<FJsonObject>& Payload, const TSharedPtr<FJsonObject>& Permission, FLiveCoreAttackDice& Dice)
+{
+    const auto UI = Object(Pending, TEXT("interaction"));
+    const auto Constraints = Object(UI, TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>> *Ids = nullptr, *Variants = nullptr;
+    if (Options.Num() != 2 ||
+        !IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) ||
+        !IsString(UI, TEXT("interaction_kind"), TEXT("dice_selection")) ||
+        !IsString(UI, TEXT("submission_kind"), TEXT("finite")) ||
+        !Null(UI, TEXT("proposal_kind")) || !ExactStrings(UI, TEXT("required_inputs"), {TEXT("selected_dice")}) ||
+        !ExactStrings(UI, TEXT("selected_entity_ids"), {}) ||
+        !Null(Constraints, TEXT("minimum_selections")) || !Null(Constraints, TEXT("maximum_selections")) ||
+        !Null(Constraints, TEXT("proposal_schema_ref")) ||
+        !ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("die")}) ||
+        !IsString(Constraints, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json")) ||
+        !Array(Constraints, TEXT("candidate_option_ids"), Ids) || Ids->Num() != 2 ||
+        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
+        (*Variants)[0]->Type != EJson::Object) { return false; }
+    const auto Variant = (*Variants)[0]->AsObject();
+    if (!IsString(Variant, TEXT("variant_id"), TEXT("finite_option")) ||
+        !IsString(Variant, TEXT("interaction_kind"), TEXT("dice_selection")) ||
+        !Null(Variant, TEXT("proposal_schema_ref")) ||
+        !ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_dice")})) { return false; }
+
+    const auto ReadIndex = [](const TSharedPtr<FJsonValue>& Selection, int32& Index)
+    {
+        E01::FReadError Error;
+        int64 Raw = 0;
+        if (!Selection || Selection->Type != EJson::Array || Selection->AsArray().Num() != 1 ||
+            !E01::ReadExactRevision(Selection->AsArray()[0], Raw, Error) || Raw < 0 || Raw > 1) { return false; }
+        Index = static_cast<int32>(Raw);
+        return true;
+    };
+    for (const auto& List : {Field(Payload, TEXT("allowed_selections")), Field(Permission, TEXT("allowed_component_selections"))})
+    {
+        int32 Left = INDEX_NONE, Right = INDEX_NONE;
+        if (!List || List->Type != EJson::Array || List->AsArray().Num() != 2 ||
+            !ReadIndex(List->AsArray()[0], Left) || !ReadIndex(List->AsArray()[1], Right) || Left == Right) { return false; }
+    }
+    for (int32 Index = 0; Index < 2; ++Index)
+    {
+        const auto Option = Options[Index]->AsObject();
+        const auto Detail = Object(Option, TEXT("payload"));
+        FString Id;
+        int32 Position = INDEX_NONE;
+        if (!ReadIndex(Field(Detail, TEXT("selected_indices")), Position) || Detail->Values.Num() != 1 ||
+            !String(Option, TEXT("option_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
+            !Dice.OptionIds[Position].IsEmpty() ||
+            !Ids->ContainsByPredicate([&Id](const TSharedPtr<FJsonValue>& Candidate)
+            { return Candidate->Type == EJson::String && Exact(Candidate->AsString(), Id); })) { return false; }
+        Dice.OptionIds[Position] = Id;
+    }
+    return true;
+}
+
+// This private die choice follows a resolved Command Re-roll use. Only the
+// actor's finite request can supply its roll, permission and selectable dice.
+TOptional<FLiveCoreAttackDice> AttackDieOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const FString& GameId, const FString& Actor)
+{
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Permission = Object(Payload, TEXT("permission"));
+    const auto Link = Object(Payload, TEXT("command_reroll_context"));
+    const auto Use = Object(Link, TEXT("stratagem_use"));
+    const auto Binding = Object(Use, TEXT("target_binding"));
+    const auto Context = Object(Link, TEXT("stratagem_context"));
+    const auto Trigger = Object(Context, TEXT("trigger_payload"));
+    const auto Roll = Object(Trigger, TEXT("dice_roll_state"));
+    FLiveCoreAttackCount Count;
+    FString Request, Parent, Source, Window, RollId, UseId, ResultId;
+    int64 Round = 0;
+    bool bResolved = false;
+    if (GameId.IsEmpty() || !String(Pending, TEXT("request_id"), Request) || Request.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
+        !Null(Projection, TEXT("pending_proposal")) ||
+        !IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")) ||
+        !IsString(Projection, TEXT("active_player_id"), *Actor) || !Revision(Projection, TEXT("battle_round"), Round) || Round < 1 ||
+        !IsString(Context, TEXT("game_id"), *GameId) || !IsString(Context, TEXT("trigger_kind"), TEXT("after_dice_roll")) ||
+        !String(Context, TEXT("timing_window_id"), Window) || Window.TrimStartAndEnd().IsEmpty() ||
+        !ReadAttackDice(Trigger, Actor, Count) ||
+        !Exact(OfferDigest(Object(Link, TEXT("roll_state"))), OfferDigest(Roll))) { return {}; }
+    for (const auto& Part : {Use, Context})
+    {
+        if (!IsString(Part, TEXT("active_player_id"), *Actor) || !IsString(Part, TEXT("phase"), TEXT("shooting")) ||
+            !IsString(Part, TEXT("player_id"), *Actor) || !MatchesInteger(Part, TEXT("battle_round"), Round) ||
+            !IsString(Part, TEXT("timing_window_id"), *Window)) { return {}; }
+    }
+    if (!IsString(Use, TEXT("stratagem_id"), TEXT("command-reroll")) ||
+        !IsString(Use, TEXT("handler_id"), TEXT("core:command-reroll")) ||
+        !Boolean(Use, TEXT("effects_resolved"), bResolved) || !bResolved || !Null(Use, TEXT("unresolved_reason")) ||
+        !String(Use, TEXT("use_id"), UseId) || UseId.TrimStartAndEnd().IsEmpty() ||
+        !String(Use, TEXT("result_id"), ResultId) || ResultId.TrimStartAndEnd().IsEmpty() ||
+        !String(Use, TEXT("request_id"), Parent) || Parent.TrimStartAndEnd().IsEmpty() || Exact(Parent, Request) ||
+        !String(Use, TEXT("source_id"), Source) || Source.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Binding, TEXT("target_kind"), TEXT("friendly_unit")) ||
+        !IsString(Binding, TEXT("target_player_id"), *Actor) ||
+        !IsString(Binding, TEXT("target_unit_instance_id"), *Count.UnitId) ||
+        !ExactStrings(Use, TEXT("targeted_unit_instance_ids"), {*Count.UnitId}) ||
+        !ExactStrings(Use, TEXT("affected_unit_instance_ids"), {*Count.UnitId}) ||
+        !IsString(Permission, TEXT("owning_player_id"), *Actor) ||
+        !IsString(Permission, TEXT("source_id"), *Source) ||
+        !IsString(Permission, TEXT("timing_window"), *Window) ||
+        !IsString(Permission, TEXT("component_selection_policy"), TEXT("component_selection")) ||
+        !IsString(Permission, TEXT("eligible_roll_type"), TEXT("number_of_attacks_roll")) ||
+        !IsString(Payload, TEXT("roll_type"), TEXT("number_of_attacks_roll")) ||
+        !String(Trigger, TEXT("roll_id"), RollId) || !IsString(Payload, TEXT("roll_id"), *RollId)) { return {}; }
+
+    const TArray<TSharedPtr<FJsonValue>>* Faces = nullptr;
+    FLiveCoreAttackDice Dice;
+    Dice.Faces[0] = Count.First;
+    Dice.Faces[1] = Count.Second;
+    Dice.UnitId = Count.UnitId;
+    if (!Array(Payload, TEXT("current_values"), Faces) || Faces->Num() != 2 ||
+        !AttackDieOptions(Pending, Options, Payload, Permission, Dice)) { return {}; }
+    for (int32 Index = 0; Index < 2; ++Index)
+    {
+        int64 Face = 0;
+        E01::FReadError Error;
+        if (!E01::ReadExactRevision((*Faces)[Index], Face, Error) || Face != Dice.Faces[Index]) { return {}; }
+    }
+    return Dice;
+}
+
 bool ShotInteraction(const TSharedPtr<FJsonObject>& Pending, const FString& UnitId)
 {
     const auto Interaction = Object(Pending, TEXT("interaction"));
@@ -1622,7 +1749,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.AttackDice.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -1789,6 +1916,19 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 { BindUnitOptions(P, Pending, *Options, Models, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("use_stratagem")))
                 { Candidate.AttackCount = AttackCountOffer(P, Pending, *Options, ExpectedGameId, Actor); }
+                else if (Exact(Candidate.RequestType, TEXT("select_dice_reroll")))
+                {
+                    Candidate.AttackDice = AttackDieOffer(P, Pending, *Options, ExpectedGameId, Actor);
+                    if (Candidate.AttackDice.IsSet())
+                    {
+                        const auto& Dice = Candidate.AttackDice.GetValue();
+                        for (FLiveCoreOption& Item : Candidate.Options)
+                        {
+                            const int32 Position = Exact(Item.Id, Dice.OptionIds[0]) ? 0 : 1;
+                            Item.Label = FString::Printf(TEXT("Die %d   /   showing %d"), Position + 1, Dice.Faces[Position]);
+                        }
+                    }
+                }
             }
         }
     }
@@ -1800,7 +1940,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.AttackDice.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 
