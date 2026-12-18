@@ -1,0 +1,172 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "4c026997ab5da19a2fdad75e1c1fb30e52e15800",
+  "criteria": "d3f9243fbcbd500f57730ebeabe3f2f7f7eaeb17",
+  "packageSource": "340286c29d0fac1a7b1e9bbdee76eb18748ead19",
+  "launcherSource": "455204e7f3df1a93873d06a3ddb4380698e876ed",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978214065,
+    "executableSha256": "cb96d366ea0b908bf42e6b670b25f11b16cbedca02a458f3417560d7f4ba0a13",
+    "inventory": {
+      "privatePath": ".local/development/p4advance-outside-copy.json",
+      "sha256": "806147e3530f9cbc431bf6ac55e248d5df9e5eb4a48f50371b9e95207157a4c6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4advance-package-result.json",
+      "sha256": "98786e4d5be1901e9775c3d5fe715049ea2daa5a4a5b2f7a63608c4e8577901a"
+    }
+  },
+  "offline": {
+    "report": {
+      "privatePath": ".local/development/p4host-offline.json",
+      "sha256": "7473819687c6727a26b1ad2257fcb22c42b346f01160625ff6640d0a90eab566"
+    },
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "unitAndCamera": {
+    "report": {
+      "privatePath": ".local/development/p4host-unit-20261218T154202Z/result.json",
+      "sha256": "4ef973697f9cc11d99088cc2acfba13121269514eb64fef76aea82e03fe54f44"
+    },
+    "passed": 63
+  },
+  "resourcesCheck": {
+    "report": {
+      "privatePath": ".local/testpackage/20261218T154235Z-b72baad6a7bd4a40aaf007734c1a072d/result.json",
+      "sha256": "89a06350a94b5d43b826140801df16b283fdaa563e85bc522befb8af8d5fb3c8"
+    },
+    "passed": 4
+  },
+  "cycles": {
+    "report": {
+      "privatePath": ".local/development/p4host-live-20261218T154235Z/result.json",
+      "sha256": "dad490d151cfc8ef1b2a27a194e094fdc2e6c25bf902cdb4d5681f1c8a2a93a5"
+    },
+    "observations": [
+      {
+        "owner": {
+          "receipt": {
+            "privatePath": ".local/development/core-host/20261218T154242Z-15392b69b5a94f578529635a5d4ec836/receipt.json",
+            "sha256": "efacf17010b3d57cb548e5a0d1c5ba391185721ea756b3707eae0cb60351bceb"
+          },
+          "createdUtc": "2026-12-18T15:42:42.3565594Z",
+          "readyUtc": "2026-12-18T15:42:53.6995782Z",
+          "stoppedUtc": "2026-12-18T15:43:14.2232806Z",
+          "status": "STOPPED",
+          "forcedTermination": false
+        },
+        "attach": {
+          "report": {
+            "privatePath": ".local/testpackage/20261218T154253Z-cbfa99c05ea54c1580ba6a8c3074b971/result.json",
+            "sha256": "0da474259347b83b0bc4c3021299af267f9d4c33aa0969fa780fd0add3c79b63"
+          },
+          "passed": 3,
+          "hostStop": {
+            "status": "ATTACHED_NOT_STOPPED",
+            "owned": false
+          }
+        },
+        "healthAfterAttach": "ATTACHED_HEALTHY",
+        "managed": {
+          "report": {
+            "privatePath": ".local/testpackage/20261218T154314Z-bee221e880e04baf956c8f250b45a355/result.json",
+            "sha256": "20151a989f8a76d0171d66b3477f6a1ef1013a6155011a0fe9e76f0a145c076b"
+          },
+          "passed": 3,
+          "hostStop": {
+            "status": "STOPPED",
+            "forcedTermination": false,
+            "owned": true
+          },
+          "host": {
+            "receipt": {
+              "privatePath": ".local/development/core-host/20261218T154314Z-d547c58291c44c86af0f1217c6db4279/receipt.json",
+              "sha256": "ed7f51fbcacf2169f58ea64a0453973b88242e0f1d5b7f4438cf933a89f4faa1"
+            },
+            "createdUtc": "2026-12-18T15:43:14.8807309Z",
+            "readyUtc": "2026-12-18T15:43:25.8877681Z",
+            "stoppedUtc": "2026-12-18T15:43:45.2887609Z",
+            "status": "STOPPED",
+            "forcedTermination": false
+          }
+        }
+      },
+      {
+        "owner": {
+          "receipt": {
+            "privatePath": ".local/development/core-host/20261218T154345Z-0e8ba328a1c44363a3f309abf3de2399/receipt.json",
+            "sha256": "6ece127e0448eccf31272584cda2e144a14b7f725b86dbd4f6fe8339816e2075"
+          },
+          "createdUtc": "2026-12-18T15:43:45.9081677Z",
+          "readyUtc": "2026-12-18T15:43:56.9411003Z",
+          "stoppedUtc": "2026-12-18T15:44:17.2732008Z",
+          "status": "STOPPED",
+          "forcedTermination": false
+        },
+        "attach": {
+          "report": {
+            "privatePath": ".local/testpackage/20261218T154356Z-36747a04896c4ab192659abf468bb7cd/result.json",
+            "sha256": "92019ec3c34f205e88093fb87bbe4223bdb38807ac29b9ff287a959035683d30"
+          },
+          "passed": 3,
+          "hostStop": {
+            "status": "ATTACHED_NOT_STOPPED",
+            "owned": false
+          }
+        },
+        "healthAfterAttach": "ATTACHED_HEALTHY",
+        "managed": {
+          "report": {
+            "privatePath": ".local/testpackage/20261218T154417Z-9378867c65754ae6a47d56054e8f0681/result.json",
+            "sha256": "b3a4fb11d0dc7b34d29b2b968f3eff4d5d70b55928ba04d83ada5ab3737f2b43"
+          },
+          "passed": 3,
+          "hostStop": {
+            "status": "STOPPED",
+            "forcedTermination": false,
+            "owned": true
+          },
+          "host": {
+            "receipt": {
+              "privatePath": ".local/development/core-host/20261218T154417Z-0bfa8ba10fee46ffbfd2ba634c8aab66/receipt.json",
+              "sha256": "fe0bafcf66ed81a193e654a31fe1ebb3d20d5c85d8c44c2e76765ec61e1fa945"
+            },
+            "createdUtc": "2026-12-18T15:44:17.9171409Z",
+            "readyUtc": "2026-12-18T15:44:28.9405312Z",
+            "stoppedUtc": "2026-12-18T15:44:48.1014133Z",
+            "status": "STOPPED",
+            "forcedTermination": false
+          }
+        }
+      }
+    ]
+  },
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Independent fresh CODE and requirements reviewers without chat inheritance. Read-only, no approvals, memory, network or project execution by instruction. Local text inspection, no OS isolation claimed.",
+    "code": {
+      "privatePath": ".local/development/p4host-code.md",
+      "sha256": "c1505fe25f0feaf5b6c3f6050ce8366f0a0594af5cfad235e46b3e29ea81a3b5"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4host-req.md",
+      "sha256": "627f470b7489ddbbbb2818ec62acff0711f11be50b75571679d8c921c37cf072"
+    }
+  },
+  "passed": 229,
+  "uniqueCases": 223,
+  "commands": "See docs/development/p4-host-identity.md. The unchanged Game and Editor are from PR #20. No rebuild. Private supervisor checked each of the original 50 files before and after the two cycles.",
+  "limits": "First inventory check stopped before launch because the prior run added three generated settings files and one log. Corrected the private verifier to allow only Saved settings and logs in addition to all hashed files. Delayed module observations and errors were synthetic. The live runs do not prove a delay occurred or that every intermittent startup failure is fixed. Linux untested."
+}

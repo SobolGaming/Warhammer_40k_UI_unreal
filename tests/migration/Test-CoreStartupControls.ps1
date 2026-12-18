@@ -41,7 +41,7 @@ try {
     $source = Join-Path $repo 'scripts/Start-CoreDevelopmentServer.ps1'
     $ast = [Management.Automation.Language.Parser]::ParseFile($source, [ref]$tokens, [ref]$errors)
     Assert-True ($errors.Count -eq 0) 'Core startup source did not parse'
-    foreach ($name in @('Resolve-CoreEndpoint', 'Stop-StartedCoreProcesses', 'Complete-FailedCoreStartup')) {
+    foreach ($name in @('Resolve-CoreEndpoint', 'Read-OwnedExecutable', 'Stop-StartedCoreProcesses', 'Complete-FailedCoreStartup')) {
         $functions = @($ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq $name }, $false))
         Assert-True ($functions.Count -eq 1) 'Expected a single production control function'
         . ([scriptblock]::Create($functions[0].Extent.Text))
@@ -91,11 +91,65 @@ try {
         $caseCount += 2
     }
 
+    # Synthetic process observations and virtual time. No OS process lookup,
+    # actual wait or process replacement occurs in this suite.
+    function Test-ExecutableObservation([string[]]$Steps, [int]$Waits, [string]$ExpectedError = '',
+        [int]$Budget = 1000, [switch]$ExitOnWait, [switch]$Exited, [switch]$ExitOnRead) {
+        $watch = [pscustomobject]@{ ElapsedMilliseconds = 0 }
+        $probe = [pscustomobject]@{
+            Steps = $Steps; Reads = 0; Waits = 0; Refreshes = 0; Watch = $watch
+            HasExited = $Exited.IsPresent; ExitOnWait = $ExitOnWait.IsPresent; ExitOnRead = $ExitOnRead.IsPresent
+        }
+        $probe | Add-Member ScriptMethod get_MainModule {
+            $step = $this.Steps[[Math]::Min($this.Reads++, $this.Steps.Length - 1)]
+            if ($this.ExitOnRead) { $this.HasExited = $true }
+            switch ($step) {
+                'missing' { return $null }
+                'partial' { throw [ComponentModel.Win32Exception]::new(299, 'partial copy') }
+                'denied' { throw [ComponentModel.Win32Exception]::new(5, 'access denied') }
+                'late' { $this.Watch.ElapsedMilliseconds += 1000; $step = 'python.exe' }
+            }
+            return [pscustomobject]@{ FileName = $step }
+        }
+        $probe | Add-Member ScriptMethod WaitForExit {
+            param([int]$Milliseconds)
+            if ($Milliseconds -lt 1 -or $Milliseconds -gt 25) { throw 'Unexpected identity wait duration' }
+            $this.Waits++
+            $this.Watch.ElapsedMilliseconds += $Milliseconds
+            $this.HasExited = $this.ExitOnWait
+            return $this.HasExited
+        }
+        $probe | Add-Member ScriptMethod Refresh { $this.Refreshes++ }
+        $failure = $null
+        $value = $null
+        try { $value = Read-OwnedExecutable $probe @('python.exe', 'base.exe') $watch $Budget }
+        catch { $failure = $_ }
+        if ($ExpectedError) {
+            Assert-True ($null -eq $value -and $failure -and $failure.Exception.Message.Contains($ExpectedError)) "Unexpected failure for $Steps ($failure)"
+        } else {
+            Assert-True (!$failure -and $value -ceq $Steps[-1]) "Identity lost for $Steps ($failure)"
+        }
+        Assert-True ($probe.Waits -eq $Waits -and $probe.Refreshes -eq ($Waits - [int]$ExitOnWait.IsPresent)) 'Unexpected identity retry count'
+        if ($Budget -lt 1000) { Assert-True ($watch.ElapsedMilliseconds -eq $Budget -and $probe.Reads -eq $Waits) 'Readiness deadline changed' }
+        $script:caseCount++
+    }
+    Test-ExecutableObservation @('python.exe') 0
+    Test-ExecutableObservation @('missing', ' ', 'partial', 'BASE.exe') 3
+    Test-ExecutableObservation @('missing') 19 'unavailable'
+    Test-ExecutableObservation @('partial') 19 'partial copy'
+    Test-ExecutableObservation @('missing', 'python.exe') 1 'exited' -ExitOnWait
+    Test-ExecutableObservation @('python.exe') 0 'exited' -Exited
+    Test-ExecutableObservation @('python.exe') 0 'exited' -ExitOnRead
+    Test-ExecutableObservation @('denied', 'python.exe') 0 'access denied'
+    Test-ExecutableObservation @('other.exe', 'python.exe') 0 'differs'
+    Test-ExecutableObservation @('missing') 2 'unavailable' -Budget 33
+    Test-ExecutableObservation @('late') 0 'unavailable'
+
     function Invoke-InertStartupFault([bool]$IdentityFails, [bool]$Graceful, [bool]$WithServer, [bool]$HasLauncher = $true, [bool]$CleanupFails = $false) {
         $global:WarhammerCoreStartupProbe = [pscustomobject]@{ IdentityFails = $IdentityFails; ReceiptCalls = 0; Events = [Collections.Generic.List[string]]::new() }
         # These replace only the identity/persistence seams. The actual receipt
         # assignment, main catch and cleanup functions above execute unchanged.
-        function Get-OwnedIdentity($Process) {
+        function Get-OwnedIdentity($Process, $Allowed, $Clock, $Seconds) {
             if ($global:WarhammerCoreStartupProbe.IdentityFails) { throw [IO.IOException]::new('Synthetic Get-OwnedIdentity failure') }
             return [ordered]@{ pid = $Process.Id; startTimeUtcTicks = 1; executable = 'inert-python.exe' }
         }
@@ -111,6 +165,7 @@ try {
         $shutdown = Join-Path $scratch ('shutdown-' + [guid]::NewGuid().ToString('N'))
         $Endpoint = [uri]'http://127.0.0.1:8765/'; $expectedCommit = 'synthetic'; $expectedBuild = 'synthetic'
         $CoreVersion = 'synthetic'; $runtimeProfile = [pscustomobject]@{ resourceCount = 0 }
+        $python = 'inert-python.exe'; $clock = [Diagnostics.Stopwatch]::StartNew(); $ReadinessSeconds = 60
         $runRoot = $scratch; $nonce = 'synthetic'; $basePython = 'inert-python.exe'; $stdout = 'inert'; $stderr = 'inert'
         $caught = $null
         try {

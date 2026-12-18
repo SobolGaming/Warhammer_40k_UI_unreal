@@ -1,10 +1,41 @@
 # Unreal client migration and development plan
 
-**Revision 209, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 212, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-HOST1 — Windows Core startup reliability
+
+[PR #20](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/20) merged at 2026-12-18 15:39:06 UTC as `4c026997ab5da19a2fdad75e1c1fb30e52e15800`. Branch `codex/p4-host-identity` starts there for [PR #21](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/21). In PRs #19 and #20, the first managed server after an Attach run twice failed while reading the launcher executable before the initial receipt existed. A fresh launch succeeded. This change covers that observation only. Keep Core 49.3.0, launcher paths, receipt format, existing gameplay and process ownership boundaries.
+
+### Implementation
+
+- [x] Briefly wait for a missing executable observation on the retained live process. Share the existing readiness deadline, limit retries and preserve the original process identity. Never launch a replacement or accept an unverified executable.
+- [x] Reject ended processes, mismatched executables and persistent absence. Preserve cleanup and the original error. Leave Attach and Linux behavior unchanged.
+
+### Verification
+
+- [x] Obtain independent source and requirements reviews. Exercise immediate, delayed and missing observations, early exit, unexpected failure and wrong identity with deterministic controls. Rerun launcher and package regressions.
+- [x] Start and stop a real pinned development server repeatedly, including immediately after an Attach package check. Check exact process and interpreter ownership, health, server survival on Attach, and shutdown after each launch. Reuse the verified PR #20 Windows package only after confirming unchanged client sources and package hashes.
+- [x] **P4H-V1 — Managed standalone launch.** Use the prepared game, connect and create a fresh session. Confirm the authenticated A view, board, setup choices and HTTP 200, then close normally. Check for a clean launcher exit and owned host shutdown.
+
+The required screen check passed. Codex used Computer Use with one visible Windows x64 Development Game window for up to ten minutes. No owner design review is needed. See the [Windows startup guide](../development/p4-host-identity.md). Record UTC, source, tester, package, Core, actions, private evidence references and cleanup. Native Linux remains deferred.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -Port 19159 -CoreVersion 49.3.0 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4advance\340286c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Windows verification
+
+[Independent SOURCE reviews and 223 distinct automated checks](evidence/2026-12-18-p4host-native.json) passed at `455204e7f3df1a93873d06a3ddb4380698e876ed`. The six package workflows ran twice, giving 229 passes. The [launcher](../../scripts/Start-CoreDevelopmentServer.ps1) now checks the same process up to 20 times with waits of at most 25 ms within readiness. The offline tests included delayed module availability, missing path, Win32 partial copy, denied access, wrong executable, exit and deadline.
+
+No Game or Editor inputs changed from `340286c`. Initial inventory verification stopped before launch because Unreal had generated three settings files and one log. The corrected verifier permitted only generated settings and logs in addition to the original 50 matching files. Four real managed hosts passed the identity, health and shutdown checks across two Attach-to-Managed cycles. Both separate hosts survived Attach and all four stopped without force. The transient observation was reproduced with inert processes. No claim that Windows delayed an observation in these real runs.
+
+### Packaged screen result
+
+[P4H-V1 passed](evidence/2026-12-18-p4host-visible.json) using Computer Use on Windows x64 from 15:45 to 15:46 UTC on 2026-12-18. At checkpoint `50d85d9` the launcher from `455204e` opened the verified `340286c` game with Managed Core 49.3.0. One click created the session. Player A saw HTTP 200, the board, 14 unplaced models and four secondary mission choices. No option was submitted. Alt+F4 closed the game. Both processes returned zero, and the owned server stopped without force. The linked evidence identifies both private captures and the receipt. No owner retest is required.
 
 ## P4-MV2 — One ordinary Advance
 
@@ -50,7 +81,7 @@ Core rolled a one-inch bonus. Cancelling the picked waypoint kept that bonus and
 An independent HTTP probe after the P4-MV2 stopping point found a Core 49.3.0 blocker. In two fresh reference games, A chose Remain Stationary for the placed infantry and both reserves. B then received `submit_stratagem_target_proposal` with `payload.declinable` true. The [documented decline](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2222) returned HTTP 400 `canonical_schema_invalid` at `$.submission`. The [shared HTTP payload schema](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/contracts/schemas/proposal-payload.schema.json#L5-L48) omits this decline. The same alternative is absent from the schema inspected at upstream `80cb5c5`. Only the pinned runtime was exercised. The Core checkout is unchanged.
 
 - [ ] **P4-RX1 — Next phase.** Handle the optional reaction for the acting viewer. Preserve the explicit HTTP error and an unchanged board on the affected contract. Leave the successful decline, parent resumption and round-two reserve arrival checks open until proven through public commands. Never advance a pending request locally.
-- [ ] **P4-HOST1 — Windows startup.** Before the next session milestone, handle a temporarily unavailable process module on the retained launcher. Reproduce the missing observation without a process restart. Check bounded failure, unchanged ownership and packaged startup. This issue occurred before session creation in both PR #19 and PR #20.
+- [x] **[P4-HOST1 — Windows startup](#p4-host1--windows-core-startup-reliability).** Before the next session milestone, handle a temporarily unavailable process module on the retained launcher. Reproduce the missing observation without a process restart. Check bounded failure, unchanged ownership and packaged startup. This issue occurred before session creation in both PR #19 and PR #20.
 
 ## P4-MV1 — One ordinary Normal Move
 
