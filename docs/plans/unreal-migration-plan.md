@@ -1,10 +1,28 @@
 # Unreal client migration and development plan
 
-**Revision 215, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 216, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-IN1 — Deep Strike during the second Movement phase
+
+[PR #22](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/22) merged at 2026-12-18 16:19:48 UTC as `bedbb331b1afcd6ba1d6926472ae9e6b4ac0e8b6`. This branch `codex/p4-deep-strike` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` throughout. The [public contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L6929) distinguishes a recorded failed arrival from an unsuccessful transport.
+
+### Implementation
+
+- [ ] Support the ordinary round-two Movement Ingress proposal for one unplaced Deep Strike unit. Verify the decision, authenticated viewer, active player, game, proposal copies, offered method, interaction, reserve context and exact physical model membership. Reject ambiguous, stale, unsupported or mismatched requests.
+- [ ] Use the existing editable ground draft in Core order, including optional board input, explicit facing, review markers, edit, cancel and confirm. Send only the offered generic placement form. Core determines success. Clear the editor on a changed request, refresh and handoff. Preserve uncertainty handling.
+- [ ] Prepare an isolated game through public HTTP with B selecting only a Deep Strike unit in reserve. Leave the client creation fixture intact. Independently verify three ordered arrivals and the nine other unchanged models for both players. Keep private IDs, seeds and credentials out of evidence.
+
+### Verification
+
+- [ ] Obtain independent implementation and requirements source reviews. Run launcher controls, Editor and Game builds, Unit and Camera suites, copied Resources, Managed and Attach workflows and a live native round-trip. Cover negative offers, invalid input, stale dispatch and the recorded rejection route.
+- [ ] **P4IN-V1 — Review before arrival.** As A open the prepared game. Verify five placed and seven unplaced models. Check three empty Deep Strike rows in request order. Pick an advisory point, then cancel. Check no placed model moved and no point was retained. Hand off through the curtain to B, check the absent editor and return to A.
+- [ ] **P4IN-V2 — Confirm arrival.** Enter (2,56), (4,56), (6,56) in order at facing 0. Review three advisory positions, edit and review again. Confirm once, check HTTP 200, eight placed and four unplaced, and A’s next unit choices. Inspect an arrival. Hand off, check the other player’s view, close normally and verify both snapshots and server shutdown.
+
+Both graphical criteria block this PR. Codex performs the [complete Windows procedure](../development/p4-deep-strike.md) using Computer Use with one standalone Windows x64 Development Game on this candidate for at most ten minutes. Record the tester, UTC time, revisions, observations, private evidence location and cleanup. No owner style decision. Linux remains untested. Strategic Reserves, attached units, stratagem placement, other rounds and resolving Fire Overwatch are separate work.
 
 ## P4-RX1 — Optional Fire Overwatch at the end of Movement
 
