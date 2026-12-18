@@ -1118,10 +1118,10 @@ private:
         [SNew(SHorizontalBox)
             + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)
             [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(bReviewing ? TEXT("Edit draft") : TEXT("Review draft")))
-                .OnClicked(this, &SLiveCorePanel::ToggleReview)]
+                .OnClicked(this, &SLiveCorePanel::ToggleReview, EditorVersion)]
             + SHorizontalBox::Slot().FillWidth(1)
             [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Cancel draft")))
-                .OnClicked(this, &SLiveCorePanel::CancelDraft)]];
+                .OnClicked(this, &SLiveCorePanel::CancelDraft, EditorVersion)]];
         if (!bReviewing)
         {
             if (!Draft.Error.IsEmpty())
@@ -1143,9 +1143,16 @@ private:
         }
     }
 
-    FReply ToggleReview()
+    bool IsCurrentDraft(uint64 Version) const
     {
-        if (!Scene || !State().Deployment.IsSet()) { return FReply::Handled(); }
+        return Scene && Version == EditorVersion && EditorProjection == State().ProjectionVersion &&
+            State().Deployment.IsSet() && !State().bBusy && !State().bUnknown &&
+            !State().bHandoffPending && Draft.Stage != FDeploymentDraft::EStage::Submitted;
+    }
+
+    FReply ToggleReview(uint64 Version)
+    {
+        if (!IsCurrentDraft(Version)) { return FReply::Handled(); }
         if (Draft.Stage == FDeploymentDraft::EStage::Review)
         {
             Scene->ClearPreview();
@@ -1163,21 +1170,18 @@ private:
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
 
-    FReply CancelDraft()
+    FReply CancelDraft(uint64 Version)
     {
-        if (Scene && State().Deployment.IsSet())
-        {
-            Scene->ClearPreview();
-            Draft = FDeploymentDraft();
-            RebuildDeployment();
-        }
+        if (!IsCurrentDraft(Version)) { return FReply::Handled(); }
+        Scene->ClearPreview();
+        Draft = FDeploymentDraft();
+        RebuildDeployment();
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
 
     FReply ConfirmDeployment(uint64 Version)
     {
-        if (!Scene || Version != EditorVersion || EditorProjection != State().ProjectionVersion ||
-            !Scene->Session || !Scene->HasFullPreview(Draft.Poses.Num()) ||
+        if (!IsCurrentDraft(Version) || !Scene->Session || !Scene->HasFullPreview(Draft.Poses.Num()) ||
             Draft.Stage != FDeploymentDraft::EStage::Review || !Draft.Offer.IsSet()) { return FReply::Handled(); }
         // Dispatch can synchronously invalidate the widgets and session offer.
         const auto Offer = *Draft.Offer;
