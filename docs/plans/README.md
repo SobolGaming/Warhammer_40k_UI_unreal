@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P6-HUD1** covers [the live battlefield HUD](../development/p6-live-hud.md).
+
 **P3-SEL1** in [PR #27](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/27) covers [Movement unit focus](../development/p3-movement-focus.md). [240 automated checks](evidence/2026-12-18-p3focus-native.json) and [both screen checks](evidence/2026-12-18-p3focus-visible.json) passed.
 
 **P4-DS2** in [PR #26](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/26) covers [ordinary Rapid Disembark](../development/p4-rapid-disembark.md). [245 automated checks](evidence/2026-12-18-p4rp-native.json) and [both screen checks](evidence/2026-12-18-p4rp-visible.json) passed.

@@ -1,10 +1,29 @@
 # Unreal client migration and development plan
 
-**Revision 230, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 231, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P6-HUD1 — First live battlefield HUD
+
+[PR #27](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/27) merged at 2026-12-18 18:23:00 UTC as `20dff81ad34b4744d7db0e870656c2bd6adb8bc6`. Branch `codex/p6-live-hud` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The compact preview puts the session form above every action and scales text down to fit. Use the [Arcade HUD reference](https://github.com/SobolGaming/Warhammer_40k_UI_arcade/blob/5088c1c49dcaff29eb59fb64b3063d30214dde73/docs/preferences/default.yaml#L65-L80) for the placement of player information around the battlefield. This increment introduces the first live visual direction using existing viewer data.
+
+### Implementation
+
+- [ ] Keep a usable disconnected session form beside the board. In a game, prioritize the viewer, phase, mission, current action and selected model. Keep session details, handoff, refresh, errors, recovery and public rosters reachable. Hide all prior game details during handoff.
+- [ ] Reserve a central camera surface. Keep panel input separate from board gestures. Use readable text at compact and large window sizes, distinct local focus and command controls, and scrolling for long content. Keep existing previews and editors reachable. Preserve the exact Core-issued options, explicit submission, unknown-command handling and existing selection clearing.
+- [ ] Limit this increment to one built-in live layout and existing board behavior. Profile conversion, editable layouts, an alternate preset, exports, expanded projections, new gameplay and Linux verification remain separate.
+
+### Verification
+
+- [ ] Obtain separate code and requirements source reviews. Run launcher, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and native Movement tests. Include responsive layout checks.
+- [ ] **P6HUD-V1 — Read and navigate.** Open a prepared Movement game using the packaged client. Check the disconnected form, phase, viewer, board framing, roster, model readout and unit choices at compact and larger sizes. Exercise panel scrolling, board zoom and framing, inspect one squad and verify the highlight. Check unchanged revision and zero accepted actions.
+- [ ] **P6HUD-V2 — Change viewers and act.** Pass control to B. Verify the curtain and absence of A’s private data and submission controls. Return to A and submit only the placed unit. Verify HTTP 200, one acceptance, A’s three issued actions and unchanged models for both viewers. Close normally and verify host cleanup.
+- [ ] **P6HUD-H1 — Owner visual direction, blocks merge.** Inspect the verified compact and large captures linked below. Judge text size, contrast, panel density, clarity of the highlighted unit and space for the board. Approve this direction or describe the specific adjustments needed. No commands or functional retesting required. Record the decision against the tested build before merge.
+
+The [complete Windows procedure](../development/p6-live-hud.md) covers build, preparation, test steps and cleanup. Codex runs the functional checks with one visible Windows x64 Development Game at a time for at most ten minutes per run. The owner reviews visual style only. Keep raw captures and credentials private.
 
 ## P3-SEL1 — Find the offered Movement unit on the board
 
