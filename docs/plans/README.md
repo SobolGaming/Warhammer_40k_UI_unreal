@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P4-IN1** covers [ordinary Deep Strike in Movement](../development/p4-deep-strike.md).
+**P4-IN1** in [PR #23](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/23) covers [ordinary Deep Strike in Movement](../development/p4-deep-strike.md). [232 automated checks](evidence/2026-12-18-p4in-native.json) passed.
 
 **P4-RX1** in [PR #22](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/22) covers [the Fire Overwatch decline diagnostic](../development/p4-overwatch-decline.md). [227 automated checks](evidence/2026-12-18-p4rx-native.json) and [both screen checks](evidence/2026-12-18-p4rx-visible.json) passed for the diagnostic.
 
