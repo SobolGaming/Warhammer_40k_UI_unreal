@@ -189,18 +189,17 @@ FString AdvanceProjection(int32 Count, int32 Bonus = 4)
     return Body;
 }
 
-// Synthetic ordinary Movement Ingress. The ordered inventory is nested in
+// Synthetic Movement placements. The ordered inventory is nested in
 // context, so the top-level interaction carries no exact model count.
-FString ReserveProjection(int32 Count, const TCHAR* Kind)
+FString MovementPlacementProjection(int32 Count, const TCHAR* Kind, int32 Round, const TCHAR* ModelState, const TCHAR* Context)
 {
     FString Body = Projection(Count);
     const int32 At = Body.Find(TEXT("\"pending_decision\""), ESearchCase::CaseSensitive);
     if (At == INDEX_NONE) { return {}; }
     Body.LeftInline(At);
     Body.ReplaceInline(TEXT(R"("stage":"setup","current_setup_step":"deploy_armies")"),
-        TEXT(R"("stage":"battle","current_setup_step":null,"current_battle_phase":"movement","active_player_id":"player-a","battle_round":2)"));
-    Body.ReplaceInline(TEXT(R"("state":"undeployed")"), TEXT(R"("state":"reserves",
-        "state_context":{"reserve_kind":"$kind","transport_unit_instance_id":null})"));
+        TEXT(R"("stage":"battle","current_setup_step":null,"current_battle_phase":"movement","active_player_id":"player-a","battle_round":$round)"));
+    Body.ReplaceInline(TEXT(R"("state":"undeployed")"), ModelState);
     Body += TEXT(R"("pending_decision":{
         "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
         "request_id":"arrival-1","decision_type":"submit_placement_proposal","is_parameterized":true,
@@ -227,11 +226,24 @@ FString ReserveProjection(int32 Count, const TCHAR* Kind)
     },"pending_proposal":$proposal}})");
     Body.ReplaceInline(TEXT("$proposal"), TEXT(R"({
         "request_id":"arrival-1","decision_type":"submit_placement_proposal","actor_id":"player-a","game_id":"game-1",
-        "battle_round":2,"phase":"movement","unit_instance_id":"unit-1","proposal_kind":"$kind_placement",
+        "battle_round":$round,"phase":"movement","unit_instance_id":"unit-1","proposal_kind":"$kind_placement",
         "source_decision_request_id":"source-1","source_decision_result_id":"result-1",
         "spatial_context_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         "movement_phase_action":null,"placement_kinds":["$kind"],
-        "context":{"step":"move_units","component_unit_instance_ids":["unit-1"],"model_instance_ids":[$ids],
+        "context":$context
+    })"));
+    Body.ReplaceInline(TEXT("$round"), *FString::FromInt(Round));
+    Body.ReplaceInline(TEXT("$context"), Context);
+    Body.ReplaceInline(TEXT("$ids"), *ProposalModelIds(Count));
+    Body.ReplaceInline(TEXT("$kind"), Kind);
+    return Body;
+}
+
+FString ReserveProjection(int32 Count, const TCHAR* Kind)
+{
+    return MovementPlacementProjection(Count, Kind, 2, TEXT(R"("state":"reserves",
+        "state_context":{"reserve_kind":"$kind","transport_unit_instance_id":null})"),
+        TEXT(R"({"step":"move_units","component_unit_instance_ids":["unit-1"],"model_instance_ids":[$ids],
             "reserve_state":{
                 "player_id":"player-a","unit_instance_id":"unit-1","reserve_origin":"declare_battle_formations",
                 "reserve_kind":"$kind","source_rule_ids":["$kind"],"points_contribution":0,
@@ -245,10 +257,24 @@ FString ReserveProjection(int32 Count, const TCHAR* Kind)
                 "arrived_phase":null,"destroyed_battle_round":null,"destroyed_at_end_of_battle":false,
                 "large_model_exception_used":false,"post_arrival_restrictions":[],"restriction_battle_round":null
             }
-        }
-    })"));
-    Body.ReplaceInline(TEXT("$ids"), *ProposalModelIds(Count));
-    Body.ReplaceInline(TEXT("$kind"), Kind);
+        })"));
+}
+
+FString TacticalDisembarkProjection(int32 Count)
+{
+    FString Body = MovementPlacementProjection(Count, TEXT("disembark"), 1, TEXT(R"("state":"embarked",
+        "state_context":{"reserve_kind":null,"transport_unit_instance_id":"carrier"})"),
+        TEXT(R"({"component_unit_instance_ids":["unit-1"],"model_instance_ids":[$ids],
+            "transport_unit_instance_id":"carrier","disembark_mode":"tactical_disembark",
+            "allowed_disembark_modes":["tactical_disembark","combat_disembark"],
+            "transport_movement_status":"not_moved","restriction_overrides":[]})"));
+    Body.ReplaceInline(TEXT(R"("models_by_id":{)"), TEXT(R"("models_by_id":{
+        "vehicle":{"entity_kind":"model","model_instance_id":"vehicle","owner_player_id":"player-a",
+            "unit_instance_id":"carrier","rules_unit_instance_id":"carrier","state":"placed",
+            "state_context":{"reserve_kind":null,"transport_unit_instance_id":null},
+            "pose":{"position":{"x_inches":7,"y_inches":57,"z_inches":0},"facing_degrees":0},
+            "geometry":{"support_shape":{"kind":"circle","center":{"x_inches":0,"y_inches":0},"radius_inches":1.75}}},
+        )"));
     return Body;
 }
 
@@ -618,7 +644,7 @@ bool FLiveCoreDeepStrikeOfferTest::RunTest(const FString& Parameters)
 
 namespace LiveCoreDeploymentTest
 {
-bool CheckReserveEnvelope(FAutomationTestBase& Test, const FLiveCoreDeploymentRequest& Offer,
+bool CheckPlacementEnvelope(FAutomationTestBase& Test, const FLiveCoreDeploymentRequest& Offer,
     const TArray<FLiveCoreDeploymentPose>& Reviewed, const TCHAR* PlayerId, const TCHAR* Kind, const TCHAR* ProposalKind)
 {
     namespace Boundary = Warhammer::Migration::E01;
@@ -635,12 +661,22 @@ bool CheckReserveEnvelope(FAutomationTestBase& Test, const FLiveCoreDeploymentRe
         Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive));
     const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
     const TSharedPtr<FJsonObject>* Attempt = nullptr;
-    if (!Test.TestTrue(TEXT("Only the five generic reserve placement fields"),
-        Payload->Values.Num() == 5 && Payload->TryGetObjectField(TEXT("attempted_placement"), Attempt) &&
+    const bool bDisembark = FString(Kind).Equals(TEXT("disembark"), ESearchCase::CaseSensitive);
+    if (!Test.TestTrue(TEXT("Exactly the expected generic placement fields"),
+        Payload->Values.Num() == (bDisembark ? 9 : 5) && Payload->TryGetObjectField(TEXT("attempted_placement"), Attempt) &&
         Payload->GetStringField(TEXT("proposal_request_id")).Equals(TEXT("arrival-1"), ESearchCase::CaseSensitive) &&
         Payload->GetStringField(TEXT("proposal_kind")).Equals(ProposalKind, ESearchCase::CaseSensitive) &&
         Payload->GetStringField(TEXT("placement_kind")).Equals(Kind, ESearchCase::CaseSensitive) &&
         Payload->GetStringField(TEXT("unit_instance_id")).Equals(TEXT("unit-1"), ESearchCase::CaseSensitive))) { return false; }
+    if (bDisembark)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Overrides = nullptr;
+        Test.TestTrue(TEXT("Issued carrier, tactical mode, movement status and explicitly empty overrides"),
+            Payload->GetStringField(TEXT("transport_unit_instance_id")).Equals(TEXT("carrier"), ESearchCase::CaseSensitive) &&
+            Payload->GetStringField(TEXT("disembark_mode")).Equals(TEXT("tactical_disembark"), ESearchCase::CaseSensitive) &&
+            Payload->GetStringField(TEXT("transport_movement_status")).Equals(TEXT("not_moved"), ESearchCase::CaseSensitive) &&
+            Payload->TryGetArrayField(TEXT("restriction_overrides"), Overrides) && Overrides->IsEmpty());
+    }
     auto MatchesUnit = [PlayerId](const TSharedPtr<FJsonObject>& Row)
     {
         return Row.IsValid() && Row->GetStringField(TEXT("army_id")).Equals(TEXT("army-1"), ESearchCase::CaseSensitive) &&
@@ -684,7 +720,7 @@ bool FLiveCoreDeepStrikeEnvelopeTest::RunTest(const FString& Parameters)
         {TEXT("model-2"), FVector2D(4, 56.25), 45.5},
         {TEXT("model-1"), FVector2D(6, 56), 359.125}
     };
-    if (!LiveCoreDeploymentTest::CheckReserveEnvelope(*this, Offer, Reviewed, TEXT("player-b"),
+    if (!LiveCoreDeploymentTest::CheckPlacementEnvelope(*this, Offer, Reviewed, TEXT("player-b"),
         TEXT("deep_strike"), TEXT("deep_strike_placement"))) { return false; }
     auto Poses = Reviewed;
     auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Poses); };
@@ -730,7 +766,7 @@ bool FLiveCoreStrategicReservesTest::RunTest(const FString& Parameters)
         Offer.Members[0].RadiusInches == 1.125 && Offer.Members[0].PlacedPoseDigest.IsEmpty());
 
     TArray<FLiveCoreDeploymentPose> Reviewed = {{TEXT("model-1"), FVector2D(7, 57), 0}};
-    if (!LiveCoreDeploymentTest::CheckReserveEnvelope(*this, Offer, Reviewed, TEXT("player-a"),
+    if (!LiveCoreDeploymentTest::CheckPlacementEnvelope(*this, Offer, Reviewed, TEXT("player-a"),
         TEXT("strategic_reserves"), TEXT("strategic_reserves_placement"))) { return false; }
     Reviewed[0].PositionInches.Y = 55;
     TestFalse(TEXT("Edge legality belongs to Core"), LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Reviewed).IsEmpty());
@@ -793,6 +829,129 @@ bool FLiveCoreStrategicReservesTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The same single model offered for Deep Strike invalidates Strategic Reserves"),
         Read(LiveCoreDeploymentTest::DeepStrikeProjection(1)) && State.Deployment.IsSet() &&
         State.Deployment->IsDeepStrike() && !Offer.Matches(*State.Deployment));
+    Stale(TEXT(R"("session_revision":29)"), TEXT(R"("session_revision":30)"));
+    TestFalse(TEXT("An older projection cannot restore the offer"), Read(Original));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreTacticalDisembarkTest, "Warhammer.LiveCore.Unit.TacticalDisembark.OfferAndEnvelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreTacticalDisembarkTest::RunTest(const FString& Parameters)
+{
+    const FString Original = LiveCoreDeploymentTest::TacticalDisembarkProjection(1);
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&](const FString& Body)
+    { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")); };
+    TestFalse(TEXT("Wrong authenticated viewer"), LiveCoreProtocol::ReadProjection(
+        Original, TEXT("session-test"), State, Error, TEXT("player-b"), TEXT("game-1")));
+    TestFalse(TEXT("Wrong authenticated game"), LiveCoreProtocol::ReadProjection(
+        Original, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-2")));
+    TestTrue(TEXT("Proposal alone cannot establish the game"), LiveCoreProtocol::ReadProjection(
+        Original, TEXT("session-test"), State, Error) && !State.Deployment.IsSet() && State.Options.IsEmpty());
+    if (!TestTrue(TEXT("Round-one Tactical Disembark"), Read(Original) &&
+        State.Deployment.IsSet() && State.Deployment->Members.Num() == 1)) { return false; }
+    const auto Offer = *State.Deployment;
+    TestTrue(TEXT("Only the embarked passenger is editable and only the carrier is placed"),
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty() &&
+        State.UnplacedModelCount == 1 && State.Models.Num() == 1 && State.Models[0].Id == TEXT("vehicle") &&
+        Offer.Action == ELiveCoreGroundAction::TacticalDisembark && Offer.IsTacticalDisembark() &&
+        Offer.HasPlacementContext() && !Offer.IsReserveArrival() && !Offer.IsPrebattle() && !Offer.IsPathMove() &&
+        Offer.TransportUnitId.Equals(TEXT("carrier"), ESearchCase::CaseSensitive) && !Offer.TransportDigest.IsEmpty() &&
+        Offer.Members[0].ModelId.Equals(TEXT("model-1"), ESearchCase::CaseSensitive) &&
+        Offer.Members[0].RadiusInches == 1.125 && Offer.Members[0].PlacedPoseDigest.IsEmpty());
+
+    TArray<FLiveCoreDeploymentPose> Reviewed = {{TEXT("model-1"), FVector2D(10.5, 57), 0}};
+    if (!LiveCoreDeploymentTest::CheckPlacementEnvelope(*this, Offer, Reviewed, TEXT("player-a"),
+        TEXT("disembark"), TEXT("disembark_placement"))) { return false; }
+    auto Candidate = Offer;
+    auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Candidate, TEXT("cmd"), Reviewed); };
+    Candidate.TransportUnitId.Reset();
+    TestTrue(TEXT("Missing carrier identity"), Encode().IsEmpty() && !Offer.Matches(Candidate));
+    Candidate.TransportUnitId = Offer.UnitId;
+    TestTrue(TEXT("Passenger cannot be its own carrier"), Encode().IsEmpty());
+    Candidate = Offer; Candidate.TransportDigest.Reset();
+    TestTrue(TEXT("Missing carrier snapshot"), Encode().IsEmpty() && !Offer.Matches(Candidate));
+    Candidate = Offer; Candidate.Action = ELiveCoreGroundAction::DeepStrike;
+    TestTrue(TEXT("No carrier fields on an arrival"), Encode().IsEmpty());
+    Candidate = Offer;
+    Reviewed[0].PositionInches.X = 15;
+    TestFalse(TEXT("Distance legality belongs to Core"), Encode().IsEmpty());
+    Reviewed[0].Waypoints.Add(FLiveCoreWaypoint{FVector2D(9, 57), 0});
+    TestTrue(TEXT("No path for a passenger"), Encode().IsEmpty());
+    Reviewed[0].Waypoints.Reset();
+    Reviewed.Add(FLiveCoreDeploymentPose{TEXT("model-2"), FVector2D(11, 57), 0});
+    Candidate.Members.Add(FLiveCoreDeploymentMember{TEXT("model-2"), 2.125});
+    TestTrue(TEXT("Encoder rejects a second passenger model"), Encode().IsEmpty());
+
+    auto Withheld = [&](const FString& Body)
+    {
+        return Read(Body) && !State.Deployment.IsSet() && State.Options.IsEmpty() &&
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment;
+    };
+    auto Block = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Original, ESearchCase::CaseSensitive) && Withheld(Changed));
+    };
+    Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Block(TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"));
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":2)"));
+    Block(TEXT(R"("current_battle_phase":"movement")"), TEXT(R"("current_battle_phase":"charge")"));
+    Block(TEXT(R"("variant_id":"disembark_placement")"), TEXT(R"("variant_id":"deep_strike_placement")"));
+    Block(TEXT(R"("submission_variants":[)"), TEXT(R"("submission_variants":[{},)"));
+    Block(TEXT(R"("placement_kinds":["disembark"])"), TEXT(R"("placement_kinds":["disembark","deep_strike"])"));
+    Block(TEXT(R"("movement_phase_action":null)"), TEXT(R"("movement_phase_action":"normal_move")"));
+    Block(TEXT(R"("disembark_mode":"tactical_disembark")"), TEXT(R"("disembark_mode":"combat_disembark")"));
+    Block(TEXT(R"("tactical_disembark","combat_disembark")"), TEXT(R"("combat_disembark","tactical_disembark")"));
+    Block(TEXT(R"("transport_movement_status":"not_moved")"), TEXT(R"("transport_movement_status":"normal_move")"));
+    Block(TEXT(R"("restriction_overrides":[])"), TEXT(R"("restriction_overrides":[{}])"));
+    Block(TEXT(R"("restriction_overrides":[])"), TEXT(R"("restriction_overrides":[],"step":"move_units")"));
+
+    const FString Group = LiveCoreDeploymentTest::TacticalDisembarkProjection(2);
+    TestTrue(TEXT("No multi-model passenger"), Withheld(Group));
+    TestTrue(TEXT("No unlisted passenger model"), Withheld(Group.Replace(TEXT(R"("model-2","model-1")"), TEXT(R"("model-1")"))));
+    Block(TEXT(R"("component_unit_instance_ids":["unit-1"])"), TEXT(R"("component_unit_instance_ids":["unit-1","leader"])"));
+    Block(TEXT(R"("model_instance_ids":["model-1"])"), TEXT(R"("model_instance_ids":["vehicle"])"));
+    Block(TEXT(R"("model_instance_id":"model-1","owner_player_id":"player-a")"),
+        TEXT(R"("model_instance_id":"model-1","owner_player_id":"player-b")"));
+    Block(TEXT(R"("rules_unit_instance_id":"unit-1")"), TEXT(R"("rules_unit_instance_id":"leader")"));
+    Block(TEXT(R"("state":"embarked")"), TEXT(R"("state":"reserves")"));
+    Block(TEXT(R"("pose":null)"), TEXT(R"("pose":{"position":{"x_inches":7,"y_inches":57,"z_inches":0},"facing_degrees":0})"));
+    Block(TEXT(R"("radius_inches":1.125)"), TEXT(R"("radius_inches":0)"));
+    Block(TEXT(R"("reserve_kind":null,"transport_unit_instance_id":"carrier")"),
+        TEXT(R"("reserve_kind":"deep_strike","transport_unit_instance_id":"carrier")"));
+    Block(TEXT(R"("transport_unit_instance_id":"carrier"})"), TEXT(R"("transport_unit_instance_id":"CARRIER"})"));
+    Block(TEXT(R"("transport_unit_instance_id":"carrier")"), TEXT(R"("transport_unit_instance_id":"absent")"));
+    Block(TEXT(R"("model_instance_id":"vehicle","owner_player_id":"player-a")"),
+        TEXT(R"("model_instance_id":"vehicle","owner_player_id":"player-b")"));
+    Block(TEXT(R"("rules_unit_instance_id":"carrier")"), TEXT(R"("rules_unit_instance_id":"other")"));
+    Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"destroyed")"));
+    Block(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"other")"));
+    Block(TEXT(R"("z_inches":0)"), TEXT(R"("z_inches":1)"));
+    Block(TEXT(R"("models_by_id":{)"), TEXT(R"("models_by_id":{
+        "extra":{"entity_kind":"model","model_instance_id":"extra","owner_player_id":"player-a",
+            "unit_instance_id":"carrier","rules_unit_instance_id":"carrier","state":"placed",
+            "state_context":{"reserve_kind":null,"transport_unit_instance_id":null},
+            "pose":{"position":{"x_inches":8,"y_inches":57,"z_inches":0},"facing_degrees":0},
+            "geometry":{"support_shape":{"kind":"circle","center":{"x_inches":0,"y_inches":0},"radius_inches":1}}},)"));
+
+    FString Divergent = Original;
+    const int32 LastResult = Original.Find(TEXT("result-1"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+    if (LastResult == INDEX_NONE) { return false; }
+    Divergent[LastResult] = TEXT('R');
+    TestTrue(TEXT("A stale second proposal withholds the editor"), Withheld(Divergent));
+    TestTrue(TEXT("Unchanged offer matches"), Read(Original) && State.Deployment.IsSet() && Offer.Matches(*State.Deployment));
+    auto Stale = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        TestTrue(Before, Read(Original.Replace(Before, After, ESearchCase::CaseSensitive)) &&
+            State.Deployment.IsSet() && !Offer.Matches(*State.Deployment));
+    };
+    Stale(TEXT("arrival-1"), TEXT("arrival-2"));
+    Stale(TEXT("01234567"), TEXT("11234567"));
+    Stale(TEXT("carrier"), TEXT("new-carrier"));
+    Stale(TEXT("vehicle"), TEXT("new-vehicle"));
+    Stale(TEXT(R"("x_inches":7)"), TEXT(R"("x_inches":7.125)"));
+    Stale(TEXT(R"("facing_degrees":0)"), TEXT(R"("facing_degrees":180)"));
     Stale(TEXT(R"("session_revision":29)"), TEXT(R"("session_revision":30)"));
     TestFalse(TEXT("An older projection cannot restore the offer"), Read(Original));
     return true;

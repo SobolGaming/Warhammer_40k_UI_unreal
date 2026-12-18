@@ -808,6 +808,15 @@ bool FLiveCoreReturnedDiagnosticsTest::RunTest(const FString& Parameters)
         Outcome.ReturnedViolations.Num() == 1 && LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, 422, true, State) &&
         State.Error.Contains(TEXT("strategic_reserves_edge_distance")) && State.Error.Contains(TEXT("Synthetic edge failure.")) &&
         !State.Error.Contains(TEXT("do-not-display")));
+    Payload->RemoveField(TEXT("placement_kind"));
+    Payload->SetStringField(TEXT("phase_body_status"), TEXT("disembark_placement_invalid"));
+    Row->SetStringField(TEXT("violation_code"), TEXT("disembark_distance"));
+    Row->SetStringField(TEXT("message"), TEXT("Synthetic passenger distance failure."));
+    Row->SetStringField(TEXT("source_rule_id"), TEXT("do-not-display-rule"));
+    TestTrue(TEXT("Tactical Disembark shows the supplied reason without IDs"), ReadArrival() &&
+        Outcome.ReturnedViolations.Num() == 1 && LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, 422, true, State) &&
+        State.Error.Contains(TEXT("disembark_distance")) && State.Error.Contains(TEXT("Synthetic passenger distance failure.")) &&
+        !State.Error.Contains(TEXT("do-not-display")));
     Payload->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
     TestTrue(TEXT("Do not use another player's direct details"), ReadArrival() && Outcome.ReturnedViolations.IsEmpty());
     Payload->SetStringField(TEXT("active_player_id"), TEXT("player-a"));

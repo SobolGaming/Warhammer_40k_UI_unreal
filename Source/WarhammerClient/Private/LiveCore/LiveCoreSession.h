@@ -117,7 +117,7 @@ struct FLiveCoreDeploymentPose
     TArray<FLiveCoreWaypoint> Waypoints = {}; // Ordered intermediate poses only.
 };
 
-enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves };
+enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark };
 
 // A single-component ground offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
@@ -142,6 +142,9 @@ struct FLiveCoreDeploymentRequest
     // Only for a settled ordinary Advance. This is the issued bonus, not a movement budget.
     int32 AdvanceBonusInches = 0;
     FString AdvanceRollDigest;
+    // Bind the same-viewer carrier, including its authoritative pose, to the reviewed draft.
+    FString TransportUnitId;
+    FString TransportDigest;
 
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
     bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove; }
@@ -154,6 +157,9 @@ struct FLiveCoreDeploymentRequest
         if (IsStrategicReserves()) { return TEXT("strategic_reserves"); }
         return IsDeepStrike() ? TEXT("deep_strike") : TEXT("");
     }
+    bool IsTacticalDisembark() const { return Action == ELiveCoreGroundAction::TacticalDisembark; }
+    bool IsMovementPlacement() const { return IsReserveArrival() || IsTacticalDisembark(); }
+    const TCHAR* MovementPlacementKind() const { return IsTacticalDisembark() ? TEXT("disembark") : ReserveKind(); }
     bool IsBattleMove() const { return IsNormalMove() || IsAdvance(); }
     bool IsPathMove() const { return IsScoutMove() || IsBattleMove(); }
     const TCHAR* MovementMode() const
@@ -165,12 +171,13 @@ struct FLiveCoreDeploymentRequest
     bool IsPrebattle() const { return IsRedeployment() || IsScoutMove(); }
     const TCHAR* SetupStep() const
     {
-        if (IsBattleMove() || IsReserveArrival()) { return TEXT(""); }
+        if (IsBattleMove() || IsMovementPlacement()) { return TEXT(""); }
         if (IsScoutMove()) { return TEXT("resolve_prebattle_actions"); }
         return IsRedeployment() ? TEXT("redeploy_units") : TEXT("deploy_armies");
     }
     const TCHAR* ProposalKind() const
     {
+        if (IsTacticalDisembark()) { return TEXT("disembark_placement"); }
         if (IsDeepStrike()) { return TEXT("deep_strike_placement"); }
         if (IsStrategicReserves()) { return TEXT("strategic_reserves_placement"); }
         if (IsNormalMove()) { return TEXT("normal_move"); }
@@ -181,7 +188,7 @@ struct FLiveCoreDeploymentRequest
 
     const TCHAR* DecisionType() const
     {
-        if (IsReserveArrival()) { return TEXT("submit_placement_proposal"); }
+        if (IsMovementPlacement()) { return TEXT("submit_placement_proposal"); }
         if (IsBattleMove()) { return TEXT("submit_movement_proposal"); }
         if (IsScoutMove()) { return TEXT("submit_scout_move"); }
         return IsRedeployment() ? TEXT("submit_redeploy_placement") : TEXT("submit_deployment_placement");
