@@ -260,14 +260,18 @@ FString ReserveProjection(int32 Count, const TCHAR* Kind)
         })"));
 }
 
-FString TacticalDisembarkProjection(int32 Count)
+FString DisembarkProjection(int32 Count, ELiveCoreGroundAction Action)
 {
+    const bool bRapid = Action == ELiveCoreGroundAction::RapidDisembark;
     FString Body = MovementPlacementProjection(Count, TEXT("disembark"), 1, TEXT(R"("state":"embarked",
         "state_context":{"reserve_kind":null,"transport_unit_instance_id":"carrier"})"),
         TEXT(R"({"component_unit_instance_ids":["unit-1"],"model_instance_ids":[$ids],
-            "transport_unit_instance_id":"carrier","disembark_mode":"tactical_disembark",
-            "allowed_disembark_modes":["tactical_disembark","combat_disembark"],
-            "transport_movement_status":"not_moved","restriction_overrides":[]})"));
+            "transport_unit_instance_id":"carrier","disembark_mode":"$mode",
+            "allowed_disembark_modes":[$allowed],
+            "transport_movement_status":"$status","restriction_overrides":[]})"));
+    Body.ReplaceInline(TEXT("$mode"), bRapid ? TEXT("rapid_disembark") : TEXT("tactical_disembark"));
+    Body.ReplaceInline(TEXT("$allowed"), bRapid ? TEXT(R"("rapid_disembark")") : TEXT(R"("tactical_disembark","combat_disembark")"));
+    Body.ReplaceInline(TEXT("$status"), bRapid ? TEXT("normal_move") : TEXT("not_moved"));
     Body.ReplaceInline(TEXT(R"("models_by_id":{)"), TEXT(R"("models_by_id":{
         "vehicle":{"entity_kind":"model","model_instance_id":"vehicle","owner_player_id":"player-a",
             "unit_instance_id":"carrier","rules_unit_instance_id":"carrier","state":"placed",
@@ -671,10 +675,13 @@ bool CheckPlacementEnvelope(FAutomationTestBase& Test, const FLiveCoreDeployment
     if (bDisembark)
     {
         const TArray<TSharedPtr<FJsonValue>>* Overrides = nullptr;
-        Test.TestTrue(TEXT("Issued carrier, tactical mode, movement status and explicitly empty overrides"),
+        const bool bRapid = Offer.Action == ELiveCoreGroundAction::RapidDisembark;
+        const TCHAR* ExpectedMode = bRapid ? TEXT("rapid_disembark") : TEXT("tactical_disembark");
+        const TCHAR* ExpectedStatus = bRapid ? TEXT("normal_move") : TEXT("not_moved");
+        Test.TestTrue(TEXT("Issued carrier, disembark mode, movement status and explicitly empty overrides"),
             Payload->GetStringField(TEXT("transport_unit_instance_id")).Equals(TEXT("carrier"), ESearchCase::CaseSensitive) &&
-            Payload->GetStringField(TEXT("disembark_mode")).Equals(TEXT("tactical_disembark"), ESearchCase::CaseSensitive) &&
-            Payload->GetStringField(TEXT("transport_movement_status")).Equals(TEXT("not_moved"), ESearchCase::CaseSensitive) &&
+            Payload->GetStringField(TEXT("disembark_mode")).Equals(ExpectedMode, ESearchCase::CaseSensitive) &&
+            Payload->GetStringField(TEXT("transport_movement_status")).Equals(ExpectedStatus, ESearchCase::CaseSensitive) &&
             Payload->TryGetArrayField(TEXT("restriction_overrides"), Overrides) && Overrides->IsEmpty());
     }
     auto MatchesUnit = [PlayerId](const TSharedPtr<FJsonObject>& Row)
@@ -834,54 +841,62 @@ bool FLiveCoreStrategicReservesTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreTacticalDisembarkTest, "Warhammer.LiveCore.Unit.TacticalDisembark.OfferAndEnvelope", LiveCoreDeploymentTest::ProtocolFlags)
-bool FLiveCoreTacticalDisembarkTest::RunTest(const FString& Parameters)
+namespace LiveCoreDeploymentTest
 {
-    const FString Original = LiveCoreDeploymentTest::TacticalDisembarkProjection(1);
+bool CheckDisembark(FAutomationTestBase& Test, ELiveCoreGroundAction ExpectedAction)
+{
+    const bool bRapid = ExpectedAction == ELiveCoreGroundAction::RapidDisembark;
+    const auto OtherAction = bRapid ? ELiveCoreGroundAction::TacticalDisembark : ELiveCoreGroundAction::RapidDisembark;
+    const FString Original = DisembarkProjection(1, ExpectedAction);
+    const FString Other = DisembarkProjection(1, OtherAction);
     FLiveCoreState State;
     FString Error;
     auto Read = [&](const FString& Body)
     { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")); };
-    TestFalse(TEXT("Wrong authenticated viewer"), LiveCoreProtocol::ReadProjection(
+    Test.TestFalse(TEXT("Wrong authenticated viewer"), LiveCoreProtocol::ReadProjection(
         Original, TEXT("session-test"), State, Error, TEXT("player-b"), TEXT("game-1")));
-    TestFalse(TEXT("Wrong authenticated game"), LiveCoreProtocol::ReadProjection(
+    Test.TestFalse(TEXT("Wrong authenticated game"), LiveCoreProtocol::ReadProjection(
         Original, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-2")));
-    TestTrue(TEXT("Proposal alone cannot establish the game"), LiveCoreProtocol::ReadProjection(
+    Test.TestTrue(TEXT("Proposal alone cannot establish the game"), LiveCoreProtocol::ReadProjection(
         Original, TEXT("session-test"), State, Error) && !State.Deployment.IsSet() && State.Options.IsEmpty());
-    if (!TestTrue(TEXT("Round-one Tactical Disembark"), Read(Original) &&
+    if (!Test.TestTrue(TEXT("Round-one disembark"), Read(Original) &&
         State.Deployment.IsSet() && State.Deployment->Members.Num() == 1)) { return false; }
     const auto Offer = *State.Deployment;
-    TestTrue(TEXT("Only the embarked passenger is editable and only the carrier is placed"),
+    Test.TestTrue(TEXT("Only the embarked passenger is editable and only the carrier is placed"),
         State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty() &&
         State.UnplacedModelCount == 1 && State.Models.Num() == 1 && State.Models[0].Id == TEXT("vehicle") &&
-        Offer.Action == ELiveCoreGroundAction::TacticalDisembark && Offer.IsTacticalDisembark() &&
+        Offer.Action == ExpectedAction && Offer.IsDisembark() &&
+        Offer.IsRapidDisembark() == bRapid && Offer.IsTacticalDisembark() != bRapid &&
         Offer.HasPlacementContext() && !Offer.IsReserveArrival() && !Offer.IsPrebattle() && !Offer.IsPathMove() &&
         Offer.TransportUnitId.Equals(TEXT("carrier"), ESearchCase::CaseSensitive) && !Offer.TransportDigest.IsEmpty() &&
         Offer.Members[0].ModelId.Equals(TEXT("model-1"), ESearchCase::CaseSensitive) &&
         Offer.Members[0].RadiusInches == 1.125 && Offer.Members[0].PlacedPoseDigest.IsEmpty());
 
     TArray<FLiveCoreDeploymentPose> Reviewed = {{TEXT("model-1"), FVector2D(10.5, 57), 0}};
-    if (!LiveCoreDeploymentTest::CheckPlacementEnvelope(*this, Offer, Reviewed, TEXT("player-a"),
+    if (!CheckPlacementEnvelope(Test, Offer, Reviewed, TEXT("player-a"),
         TEXT("disembark"), TEXT("disembark_placement"))) { return false; }
     auto Candidate = Offer;
     auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Candidate, TEXT("cmd"), Reviewed); };
+    Candidate.Action = OtherAction;
+    Test.TestFalse(TEXT("An action change alone invalidates the draft"), Offer.Matches(Candidate));
+    Candidate = Offer;
     Candidate.TransportUnitId.Reset();
-    TestTrue(TEXT("Missing carrier identity"), Encode().IsEmpty() && !Offer.Matches(Candidate));
+    Test.TestTrue(TEXT("Missing carrier identity"), Encode().IsEmpty() && !Offer.Matches(Candidate));
     Candidate.TransportUnitId = Offer.UnitId;
-    TestTrue(TEXT("Passenger cannot be its own carrier"), Encode().IsEmpty());
+    Test.TestTrue(TEXT("Passenger cannot be its own carrier"), Encode().IsEmpty());
     Candidate = Offer; Candidate.TransportDigest.Reset();
-    TestTrue(TEXT("Missing carrier snapshot"), Encode().IsEmpty() && !Offer.Matches(Candidate));
+    Test.TestTrue(TEXT("Missing carrier snapshot"), Encode().IsEmpty() && !Offer.Matches(Candidate));
     Candidate = Offer; Candidate.Action = ELiveCoreGroundAction::DeepStrike;
-    TestTrue(TEXT("No carrier fields on an arrival"), Encode().IsEmpty());
+    Test.TestTrue(TEXT("No carrier fields on an arrival"), Encode().IsEmpty());
     Candidate = Offer;
     Reviewed[0].PositionInches.X = 15;
-    TestFalse(TEXT("Distance legality belongs to Core"), Encode().IsEmpty());
+    Test.TestFalse(TEXT("Distance legality belongs to Core"), Encode().IsEmpty());
     Reviewed[0].Waypoints.Add(FLiveCoreWaypoint{FVector2D(9, 57), 0});
-    TestTrue(TEXT("No path for a passenger"), Encode().IsEmpty());
+    Test.TestTrue(TEXT("No path for a passenger"), Encode().IsEmpty());
     Reviewed[0].Waypoints.Reset();
     Reviewed.Add(FLiveCoreDeploymentPose{TEXT("model-2"), FVector2D(11, 57), 0});
     Candidate.Members.Add(FLiveCoreDeploymentMember{TEXT("model-2"), 2.125});
-    TestTrue(TEXT("Encoder rejects a second passenger model"), Encode().IsEmpty());
+    Test.TestTrue(TEXT("Encoder rejects a second passenger model"), Encode().IsEmpty());
 
     auto Withheld = [&](const FString& Body)
     {
@@ -891,7 +906,8 @@ bool FLiveCoreTacticalDisembarkTest::RunTest(const FString& Parameters)
     auto Block = [&](const TCHAR* Before, const TCHAR* After)
     {
         const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
-        TestTrue(Before, !Changed.Equals(Original, ESearchCase::CaseSensitive) && Withheld(Changed));
+        Test.TestTrue(FString::Printf(TEXT("Withhold after replacing %s with %s"), Before, After),
+            !Changed.Equals(Original, ESearchCase::CaseSensitive) && Withheld(Changed));
     };
     Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
     Block(TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"));
@@ -901,15 +917,32 @@ bool FLiveCoreTacticalDisembarkTest::RunTest(const FString& Parameters)
     Block(TEXT(R"("submission_variants":[)"), TEXT(R"("submission_variants":[{},)"));
     Block(TEXT(R"("placement_kinds":["disembark"])"), TEXT(R"("placement_kinds":["disembark","deep_strike"])"));
     Block(TEXT(R"("movement_phase_action":null)"), TEXT(R"("movement_phase_action":"normal_move")"));
-    Block(TEXT(R"("disembark_mode":"tactical_disembark")"), TEXT(R"("disembark_mode":"combat_disembark")"));
-    Block(TEXT(R"("tactical_disembark","combat_disembark")"), TEXT(R"("combat_disembark","tactical_disembark")"));
-    Block(TEXT(R"("transport_movement_status":"not_moved")"), TEXT(R"("transport_movement_status":"normal_move")"));
+    if (bRapid)
+    {
+        Block(TEXT(R"("disembark_mode":"rapid_disembark")"), TEXT(R"("disembark_mode":"tactical_disembark")"));
+        Block(TEXT(R"("disembark_mode":"rapid_disembark")"), TEXT(R"("disembark_mode":null)"));
+        Block(TEXT(R"(["rapid_disembark"])"), TEXT(R"(["rapid_disembark","assault_disembark"])"));
+        Block(TEXT(R"(["rapid_disembark"])"), TEXT(R"(["rapid_disembark","rapid_disembark"])"));
+        Block(TEXT(R"(["rapid_disembark"])"), TEXT(R"(["tactical_disembark","combat_disembark"])"));
+        Block(TEXT(R"(["rapid_disembark"])"), TEXT(R"("rapid_disembark")"));
+        Block(TEXT(R"(["rapid_disembark"])"), TEXT("[]"));
+        Block(TEXT(R"("transport_movement_status":"normal_move")"), TEXT(R"("transport_movement_status":"not_moved")"));
+        Block(TEXT(R"("transport_movement_status":"normal_move")"), TEXT(R"("transport_movement_status":"advance")"));
+        Block(TEXT("rapid_disembark"), TEXT("assault_disembark"));
+    }
+    else
+    {
+        Block(TEXT(R"("disembark_mode":"tactical_disembark")"), TEXT(R"("disembark_mode":"combat_disembark")"));
+        Block(TEXT(R"("tactical_disembark","combat_disembark")"), TEXT(R"("combat_disembark","tactical_disembark")"));
+        Block(TEXT(R"("transport_movement_status":"not_moved")"), TEXT(R"("transport_movement_status":"normal_move")"));
+    }
+    Block(TEXT(R"("restriction_overrides":[])"), TEXT(R"("restriction_overrides":null)"));
     Block(TEXT(R"("restriction_overrides":[])"), TEXT(R"("restriction_overrides":[{}])"));
     Block(TEXT(R"("restriction_overrides":[])"), TEXT(R"("restriction_overrides":[],"step":"move_units")"));
 
-    const FString Group = LiveCoreDeploymentTest::TacticalDisembarkProjection(2);
-    TestTrue(TEXT("No multi-model passenger"), Withheld(Group));
-    TestTrue(TEXT("No unlisted passenger model"), Withheld(Group.Replace(TEXT(R"("model-2","model-1")"), TEXT(R"("model-1")"))));
+    const FString Group = DisembarkProjection(2, ExpectedAction);
+    Test.TestTrue(TEXT("No multi-model passenger"), Withheld(Group));
+    Test.TestTrue(TEXT("No unlisted passenger model"), Withheld(Group.Replace(TEXT(R"("model-2","model-1")"), TEXT(R"("model-1")"))));
     Block(TEXT(R"("component_unit_instance_ids":["unit-1"])"), TEXT(R"("component_unit_instance_ids":["unit-1","leader"])"));
     Block(TEXT(R"("model_instance_ids":["model-1"])"), TEXT(R"("model_instance_ids":["vehicle"])"));
     Block(TEXT(R"("model_instance_id":"model-1","owner_player_id":"player-a")"),
@@ -935,15 +968,23 @@ bool FLiveCoreTacticalDisembarkTest::RunTest(const FString& Parameters)
             "pose":{"position":{"x_inches":8,"y_inches":57,"z_inches":0},"facing_degrees":0},
             "geometry":{"support_shape":{"kind":"circle","center":{"x_inches":0,"y_inches":0},"radius_inches":1}}},)"));
 
+    // Each copy is individually valid, but the two copies must agree on the mode.
+    const int32 Split = Original.Find(TEXT("\"pending_proposal\""), ESearchCase::CaseSensitive);
+    const int32 OtherSplit = Other.Find(TEXT("\"pending_proposal\""), ESearchCase::CaseSensitive);
+    if (Split == INDEX_NONE || OtherSplit == INDEX_NONE) { return false; }
+    Test.TestTrue(TEXT("Mixed disembark proposals withhold the editor"), Withheld(Original.Left(Split) + Other.Mid(OtherSplit)));
+    Test.TestTrue(TEXT("A different mode at the same revision invalidates the draft"), Read(Other) &&
+        State.Deployment.IsSet() && State.Deployment->Action == OtherAction && !Offer.Matches(*State.Deployment));
+
     FString Divergent = Original;
     const int32 LastResult = Original.Find(TEXT("result-1"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
     if (LastResult == INDEX_NONE) { return false; }
     Divergent[LastResult] = TEXT('R');
-    TestTrue(TEXT("A stale second proposal withholds the editor"), Withheld(Divergent));
-    TestTrue(TEXT("Unchanged offer matches"), Read(Original) && State.Deployment.IsSet() && Offer.Matches(*State.Deployment));
+    Test.TestTrue(TEXT("A stale second proposal withholds the editor"), Withheld(Divergent));
+    Test.TestTrue(TEXT("Unchanged offer matches"), Read(Original) && State.Deployment.IsSet() && Offer.Matches(*State.Deployment));
     auto Stale = [&](const TCHAR* Before, const TCHAR* After)
     {
-        TestTrue(Before, Read(Original.Replace(Before, After, ESearchCase::CaseSensitive)) &&
+        Test.TestTrue(Before, Read(Original.Replace(Before, After, ESearchCase::CaseSensitive)) &&
             State.Deployment.IsSet() && !Offer.Matches(*State.Deployment));
     };
     Stale(TEXT("arrival-1"), TEXT("arrival-2"));
@@ -953,8 +994,21 @@ bool FLiveCoreTacticalDisembarkTest::RunTest(const FString& Parameters)
     Stale(TEXT(R"("x_inches":7)"), TEXT(R"("x_inches":7.125)"));
     Stale(TEXT(R"("facing_degrees":0)"), TEXT(R"("facing_degrees":180)"));
     Stale(TEXT(R"("session_revision":29)"), TEXT(R"("session_revision":30)"));
-    TestFalse(TEXT("An older projection cannot restore the offer"), Read(Original));
+    Test.TestFalse(TEXT("An older projection cannot restore the offer"), Read(Original));
     return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreTacticalDisembarkTest, "Warhammer.LiveCore.Unit.TacticalDisembark.OfferAndEnvelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreTacticalDisembarkTest::RunTest(const FString& Parameters)
+{
+    return LiveCoreDeploymentTest::CheckDisembark(*this, ELiveCoreGroundAction::TacticalDisembark);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRapidDisembarkTest, "Warhammer.LiveCore.Unit.RapidDisembark.OfferAndEnvelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreRapidDisembarkTest::RunTest(const FString& Parameters)
+{
+    return LiveCoreDeploymentTest::CheckDisembark(*this, ELiveCoreGroundAction::RapidDisembark);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRedeployOfferTest, "Warhammer.LiveCore.Unit.Redeploy.Offer", LiveCoreDeploymentTest::ProtocolFlags)

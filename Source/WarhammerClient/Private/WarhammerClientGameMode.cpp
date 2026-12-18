@@ -415,7 +415,7 @@ public:
                             return FText::FromString(TEXT("Core has hidden the pending decision from this viewer. No hidden details are displayed."));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark from an unmoved transport. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
+                            { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
                             { return FText::FromString(TEXT("Unsupported movement offer. This editor needs an ordinary Normal Move or unmodified Advance. Use one unsplit unit of up to five placed circular models on the ground without attachments or special grants.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
@@ -432,6 +432,11 @@ public:
                         case ELiveCoreDecisionPresentation::Overwatch:
                             return FText::FromString(TEXT("Fire Overwatch   /   Optional response\nMovement is paused. Target selection is unavailable. Core 49.3.0 rejects declines over HTTP. Test only on a disposable game. The command will remain unresolved."));
                         case ELiveCoreDecisionPresentation::Deployment:
+                            if (Value.Deployment.IsSet() && Value.Deployment->IsRapidDisembark())
+                            {
+                                return FText::FromString(FString::Printf(TEXT("Rapid Disembark from %s after a Normal Move\nPick or type X/Y in inches, then enter facing in degrees. Core checks the position. Success ends this passenger's activation."),
+                                    *Value.Deployment->TransportUnitId));
+                            }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsTacticalDisembark())
                             {
                                 return FText::FromString(FString::Printf(TEXT("Tactical Disembark from %s\nPick or type X/Y in inches on the ground, then enter facing in degrees. Core checks distance. Combat Disembark is unavailable here."),
@@ -728,7 +733,8 @@ private:
             State().bHandoffPending || Draft.Stage == FDeploymentDraft::EStage::Submitted) { return; }
         const auto& Offer = State().Deployment.GetValue();
         const bool bReviewing = Draft.Stage == FDeploymentDraft::EStage::Review;
-        const TCHAR* Title = Offer.IsTacticalDisembark() ? TEXT("Tactical Disembark")
+        const TCHAR* Title = Offer.IsRapidDisembark() ? TEXT("Rapid Disembark")
+            : Offer.IsTacticalDisembark() ? TEXT("Tactical Disembark")
             : Offer.IsStrategicReserves() ? TEXT("Strategic Reserves")
             : Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
             : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")

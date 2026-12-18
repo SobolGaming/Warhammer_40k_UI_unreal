@@ -1,0 +1,79 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "c7c3daeef831592c82b480951f5c39b627bad05c",
+  "criteria": "14d00b9c19666ef911abd0113be90c722275e6c4",
+  "runtimeSource": "0100a85b0254bd8324e0268b81f684f3281dbb61",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978898609,
+    "executableSha256": "613753f3f8edd5e9bc482d8ca5beb1a492b8dde18001b007b05914ea2efee632",
+    "inventory": {
+      "privatePath": ".local/development/p4rp-outside-copy.json",
+      "sha256": "3baab12db438ab2af64f7db2048f0a19e9a00edcc1b1f37133e2ac59cdc2a03d"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4rp-package-result.json",
+      "sha256": "939b7628b2dacf7c869f59cdc87f5f75d1e81e6c60fb4d8b3906bd78ca0c74e4"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "ad6a81c832cd4fe85ef76c2f42f0905230944351",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4rp-visible-20261218T180859Z-f455a272f4fe46dea7daa30d810ac9fc/result.json",
+    "sha256": "17b0b633dc39a6822c41914c56325ce50ed6dc8457ef985caa0bc250a4dfc662"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T18:08:59.6506655Z",
+    "finishedUtc": "2026-12-18T18:10:39.4511521Z",
+    "gameLifetimeSeconds": 97.2460505,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 23,
+    "index": {
+      "privatePath": ".local/development/p4rp-visible-captures/index.json",
+      "sha256": "6209513584dcfb07fcb4cc6d6ae9fccdb8d6e5fc96428a1933215de841ab7c12"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4rp-screen-verify.json",
+    "sha256": "f189b3b7eee8dd5719556fb270521d0b2f24ba8b2e855352e310315ff3200385"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4rp-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T18:10:40.6077350Z"
+  },
+  "P4RP-V1": "A saw six placed and four unplaced models, a single blank Rapid row, no path controls and the carrier at (5,57) facing zero. Picking filled X and Y and left facing blank. Cancelling cleared the draft without placing a token.",
+  "P4RP-V2": "A reviewed the pink passenger at (8.5,57) facing zero, edited without losing values, saw the marker vanish and reviewed again. One confirmation returned HTTP 200, seven placed, three unplaced and only the Deep Strike unit offered. A inspected the passenger. The handoff curtain hid the board and controls. B inspected the same position with no access to A’s choices.",
+  "limits": "Windows standalone Development game on the non-strict test fixture. Other modes and Linux remain separate.",
+  "helperRevision": "0100a85b0254bd8324e0268b81f684f3281dbb61"
+}
