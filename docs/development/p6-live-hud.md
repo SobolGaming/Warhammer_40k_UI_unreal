@@ -2,6 +2,14 @@
 
 Use the head of `codex/p6-live-hud` with the exact Core 49.3.0 development server. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Prepare the existing first Movement game through public Core commands. The fixture stops before A chooses a unit. Keep each generated session private and disposable.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `d477728` has 50 files (979,968,177 bytes). The nested executable SHA-256 is `4809587efe7a830771ef607806e22604ce117c8222ee4d33e8fcc51becdb1c96`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use this command for V1 and V2 in one window. For V3, use the separate failure test block with the saved executable path.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6hud\d477728\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.

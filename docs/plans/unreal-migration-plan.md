@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 231, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 232, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -8,23 +8,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P6-HUD1 — First live battlefield HUD
 
-[PR #27](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/27) merged at 2026-12-18 18:23:00 UTC as `20dff81ad34b4744d7db0e870656c2bd6adb8bc6`. Branch `codex/p6-live-hud` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The compact preview puts the session form above every action and scales text down to fit. Use the [Arcade HUD reference](https://github.com/SobolGaming/Warhammer_40k_UI_arcade/blob/5088c1c49dcaff29eb59fb64b3063d30214dde73/docs/preferences/default.yaml#L65-L80) for the placement of player information around the battlefield. This increment introduces the first live visual direction using existing viewer data.
+[PR #27](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/27) merged at 2026-12-18 18:23:00 UTC as `20dff81ad34b4744d7db0e870656c2bd6adb8bc6`. [PR #28](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/28) starts there on `codex/p6-live-hud`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The compact preview puts the session form above every action and scales text down to fit. Use the [Arcade HUD reference](https://github.com/SobolGaming/Warhammer_40k_UI_arcade/blob/5088c1c49dcaff29eb59fb64b3063d30214dde73/docs/preferences/default.yaml#L65-L80) for the placement of player information around the battlefield. This increment introduces the first live visual direction using existing viewer data.
 
 ### Implementation
 
-- [ ] Keep a usable disconnected session form beside the board. In a game, prioritize the viewer, phase, mission, current action and selected model. Keep session details, handoff, refresh, errors, recovery and public rosters reachable. Hide all prior game details during handoff.
-- [ ] Reserve a central camera surface. Keep panel input separate from board gestures. Use readable text at compact and large window sizes, distinct local focus and command controls, and scrolling for long content. Keep existing previews and editors reachable. Preserve the exact Core-issued options, explicit submission, unknown-command handling and existing selection clearing.
-- [ ] Limit this increment to one built-in live layout and existing board behavior. Profile conversion, editable layouts, an alternate preset, exports, expanded projections, new gameplay and Linux verification remain separate.
+- [x] Keep a usable disconnected session form beside the board. In a game, prioritize the viewer, phase, mission, current action and selected model. Keep session details, handoff, refresh, errors, recovery and public rosters reachable. Hide all prior game details during handoff.
+- [x] Reserve a central camera surface. Keep panel input separate from board gestures. Use readable text at compact and large window sizes, distinct local focus and command controls, and scrolling for long content. Keep existing previews and editors reachable. Preserve the exact Core-issued options, explicit submission, unknown-command handling and existing selection clearing.
+- [x] Limit this increment to one built-in live layout and existing board behavior. Profile conversion, editable layouts, an alternate preset, exports, expanded projections, new gameplay and Linux verification remain separate.
 
 ### Verification
 
-- [ ] Obtain separate code and requirements source reviews. Run launcher, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and native Movement tests. Include responsive layout checks.
+- [x] Obtain separate code and requirements source reviews. Run launcher, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and native Movement tests. Include responsive layout checks.
 - [ ] **P6HUD-V1 — Read and navigate.** Open a prepared Movement game using the packaged client. Check the disconnected form, phase, viewer, board framing, roster, model readout and unit choices at compact and larger sizes. Exercise panel scrolling, board zoom and framing, inspect one squad and verify the highlight. Check unchanged revision and zero accepted actions.
 - [ ] **P6HUD-V2 — Change viewers and act.** Pass control to B. Verify the curtain and absence of A’s private data and submission controls. Return to A and submit only the placed unit. Verify HTTP 200, one acceptance, A’s three issued actions and unchanged models for both viewers. Close normally and verify host cleanup.
 - [ ] **P6HUD-V3 — Failed handoff.** Launch again with only B’s disposable credential invalid in the child. Check HTTP 401 on the curtain, retry once, and verify that both failures keep the previous game hidden. Close and compare both players’ models and choices again before stopping the host.
 - [ ] **P6HUD-H1 — Owner visual direction, blocks merge.** Inspect the verified compact and large captures linked below. Judge text size, contrast, panel density, clarity of the highlighted unit and space for the board. Approve this direction or describe the specific adjustments needed. No commands or functional retesting required. Record the decision against the tested build before merge.
 
 Both initial source reviews of `c4f78b7` requested changes. The curtain concealed the failure after a rejected handoff and the layout test omitted the inspector and help band. The repair at `6e29b27` passed both source reviews. Follow-up checks cover clearing a stale status before a local retry or projection dispatch and keeping long highlighted names inside the scrollable inspector. The [complete Windows procedure](../development/p6-live-hud.md) covers build, preparation, test steps and cleanup. Codex runs the functional checks with one visible Windows x64 Development Game at a time for at most ten minutes per run. The owner reviews visual style only. Keep raw captures and credentials private.
+
+### Windows checks on 2026-12-18
+
+Codex verified the standalone package and Editor for runtime `d47772891c008f192f080f4e5d02c9a56fc8a66b` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [241 checks and both source reviews](evidence/2026-12-18-p6hud-native.json) passed. The build emitted existing C4701 warnings for Pixel in E02WorldInputTests.cpp line 273 and Origin in E02WorldProofGameMode.cpp line 544. This PR leaves the E02 code unchanged. Responsive layout, compact camera bounds, and privacy-safe handoff failure and retry messages are covered by the native tests. On a dedicated session, local focus, refresh, player handoff and explicit unit selection passed. Both player views were checked for exact issued choices and unchanged positions. One built-in layout and disposable local games. The LIVE footer indicates an attached session. It can still appear alongside an explicit failure after an ordinary refresh. Profile import, additional layouts and exports, Linux and owner style judgment remain separate.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `d477728` has 50 files (979,968,177 bytes). The nested executable SHA-256 is `4809587efe7a830771ef607806e22604ce117c8222ee4d33e8fcc51becdb1c96`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p6-live-hud.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use this command for V1 and V2 in one window. For V3, use the separate failure test block with the saved executable path.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6hud\d477728\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-SEL1 — Find the offered Movement unit on the board
 
