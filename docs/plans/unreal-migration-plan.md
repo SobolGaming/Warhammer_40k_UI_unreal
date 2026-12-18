@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 272, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 273, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a real Charge re-roll against Core. Check both viewer histories, CP transactions and host cleanup.
-- [ ] **P5CHROLL-V1 — Inspect the Charge roll.** Open A’s prepared game. Read both faces, their sum, one CP and the replacement explanation. Refresh, then hand off privately to B and back. Expect B to wait and A to retain the original offer with zero accepted commands.
-- [ ] **P5CHROLL-V2 — Replace both dice.** Choose Command Re-roll once. Check HTTP 200, one acceptance and a fresh request without the old summary. Do not send a second command. Close the game. Verify both histories, the original faces, replacement of both dice, one CP spend and normal shutdown.
+- [x] **P5CHROLL-V1 — Inspect the Charge roll.** Open A’s prepared game. Read both faces, their sum, one CP and the replacement explanation. Refresh, then hand off privately to B and back. Expect B to wait and A to retain the original offer with zero accepted commands.
+- [x] **P5CHROLL-V2 — Replace both dice.** Choose Command Re-roll once. Check HTTP 200, one acceptance and a fresh request without the old summary. Do not send a second command. Close the game. Verify both histories, the original faces, replacement of both dice, one CP spend and normal shutdown.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-roll.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-roll.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-18
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `a4185f6` has 50 files (982,615,729 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5chroll\a4185f6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5CHROLL-V1 and P5CHROLL-V2 passed](evidence/2026-12-18-p5chroll-visible.json) using Computer Use from 23:27:51 to 23:28:51 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `a4185f6` at checkpoint `ab788be` with a separate Core 49.3.0 host. A’s vehicle showed 6 + 3 for a pending 9, one CP and a clear explanation that Command Re-roll replaces both dice. Both histories confirmed the faces. Refresh and private handoff preserved A’s choices and zero acceptances. B saw only a waiting message. A clicked Command Re-roll once. HTTP 200 and one acceptance. The offer cleared without a die-selection prompt and A waited for B’s Movement decision. Both histories, CP records and the pair of replacement dice verified. One viewport drain marker was logged. The game and launcher exited normally. The verifier compared both histories, the original faces, the replacement and CP transactions. The host survived the client and stopped normally. The linked evidence indexes the private reports and 11 screenshots. No owner retest is required.
 
 ## P5-CH1 — Choose a charging unit
 

@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5chroll-client-executable.txt' -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p5chroll-native.json) and [P5CHROLL-V1 and V2](../plans/evidence/2026-12-18-p5chroll-visible.json) passed. Reproduction is optional.
+
 ## P5CHROLL-V1 — Inspect the Charge roll
 
 1. Open as A. Read the vehicle, two dice, total, one CP and the explanation that both dice will be replaced together. Verify the total and both options. Refresh. Check that the offer is unchanged.

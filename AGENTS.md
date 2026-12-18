@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P5-CH2** on `codex/p5-charge-roll` from PR #40 merge `fc26fdb`. Follow [Charge re-roll offer](docs/development/p5-charge-roll.md) with Core 49.3.0. Stop at the next request after replacing both dice.
+Completed **[P5-CH2 / PR #41](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/41)** on `codex/p5-charge-roll` from PR #40 merge `fc26fdb`. Follow [Charge re-roll offer](docs/development/p5-charge-roll.md) with Core 49.3.0. Acceptance ends at the next request after replacing both dice. [381 checks](docs/plans/evidence/2026-12-18-p5chroll-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p5chroll-visible.json) passed. No owner retest is required.
 
 Completed **[P5-CH1 / PR #40](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/40)** on `codex/p5-charge-selection` from PR #39 merge `676d7e1`. Follow [Charge unit selection](docs/development/p5-charge-selection.md) with Core 49.3.0. Acceptance ends at the initial Charge Command Re-roll offer. [372 checks](docs/plans/evidence/2026-12-18-p5charge-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p5charge-visible.json) passed. No owner retest is required.
 
