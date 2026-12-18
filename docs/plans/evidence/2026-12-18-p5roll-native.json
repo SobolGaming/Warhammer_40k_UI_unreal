@@ -1,0 +1,153 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "7bac83ba14be12de78e7997af609739b41d97139",
+  "criteria": "3e24434a65b0fcdcc104277300af7cf8c0a22c08",
+  "runtimeSource": "f615c59672e2b58e4a2b21bed4fb8237b8d121c5",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 981184689,
+    "executableSha256": "52accb78fab1b152e5c11346734e9fda9e2f817bcde1bb751f26e6c530375199",
+    "inventory": {
+      "privatePath": ".local/development/p5roll-outside-copy.json",
+      "sha256": "21b001ebc1934a03dd3f46c7403fbc2346744b338cfa72c204dc986805ae41bb"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5roll-package-result.json",
+      "sha256": "1dc0bd1c0ba3f17db6fe9d0c0dfaeb3e1a84f5a3757babb49aff72e138c4adfa"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T214453Z-cd9c3a33/uat-stdout.log",
+      "sha256": "2e11cbe614a3f413e624a38158a9f62dcd618db3b7d9a4cc8df6b306347c2bee"
+    },
+    "startedUtc": "2026-12-18T21:44:53.6741373Z",
+    "finishedUtc": "2026-12-18T21:45:51.8997668Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5roll-offline.json",
+    "sha256": "cbc1f4b46caf363db28b62df0f3f1e5c0b4c18399482ec31b1b5c9db20555c92"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T214616Z-0ea3e70db96e47298db12a6bdb4cefc3/result.json",
+        "sha256": "d41f6a4ae0941f1e30470bde0cb562ec37c9901b1320f89ad15a660ae15114f3"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T214623Z-3600ad27737649ad995301adc0ac9ed5/result.json",
+        "sha256": "a4faef0e0c3def1343555c7eca81ca98eb684572702c86d59018b06ac9881384"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 87,
+      "report": {
+        "privatePath": ".local/development/p5roll-unit-20261218T214555Z/result.json",
+        "sha256": "3dc28d3459898b98a73ba546fa796ff07fdcd00079f676c49f47227773e1f5a0"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T214710Z-206cfbb7e8554ef28576cde5d62753d9/result.json",
+        "sha256": "55c26faa88f282e02de04db9e3b01e913f13eecded72093d750eb1c5a16e8564"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5roll-attach-result.json",
+        "sha256": "aee6ad020df545ab1f83d489d3f15d4cbf3ffd5f2e8b502699d53a544da0738a"
+      }
+    },
+    "AttackCountSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5roll-ingress-20261218T214855Z/result.json",
+        "sha256": "2f06156d05ac38d774cc97cad0fd79e55830b8d42ee511526262cae6a8a4e5e7"
+      },
+      "views": {
+        "privatePath": ".local/development/p5roll-ingress-verification.json",
+        "sha256": "3608bee79f6a3a979f382ae1cf8ad3b4f63ebd51e6647a5984e68d0bff3c2c76"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5roll-real-outer-stop.json",
+    "sha256": "b7b68f257f4bd625cf7aef2302abb95240a06ac36dfe5fda6ac9ba3d774533cc"
+  },
+  "testsFinishedUtc": "2026-12-18T21:49:23.1099056Z",
+  "helperRevision": "f615c59672e2b58e4a2b21bed4fb8237b8d121c5",
+  "offlineVerifier": {
+    "passed": 70,
+    "report": {
+      "privatePath": ".local/development/p5roll-verifier.json",
+      "sha256": "b8d995d138b8bb816e767f6f81bfa8fbd2492e8086fefd49e0bba00828abf360"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The first build reported existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The incremental build of this revision did not repeat them. No change to E02 in this PR.",
+  "automatedPassed": 318,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5roll-code.md",
+      "sha256": "a47dd02017288b9411b4e1f8721e009d85e244c3e2c79b9b7c932e76e6445577"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5roll-req.md",
+      "sha256": "43f226f80e3d68a0e1ef159cf4d87c7e7cbcae253dfd165aaeb0d29f79d6826f"
+    }
+  },
+  "previous": {
+    "source": "76f062fa2fa73e4149fd7e3d1d8f92151d54af39",
+    "code": "CHANGES_REQUESTED",
+    "requirements": "CHANGES_REQUESTED",
+    "finding": "Two matching action copies could both refer to a pass assigned to a different player. The annotation did not check the catalog definition and omitted discounted zero-cost uses. Added checks for the controller, pass, catalog and roll type, accepted zero CP in synthetic tests, clarified modifier timing, and checked the hidden request alias. No screen test on this revision.",
+    "codeReview": {
+      "privatePath": ".local/development/p5roll-initial-76f062f/p5roll-code.md",
+      "sha256": "e49fdb2076915c5d084c58169f91f7b10a401e5fe4fec3ad3ab14a2d6e2d8cff"
+    },
+    "requirementsReview": {
+      "privatePath": ".local/development/p5roll-initial-76f062f/p5roll-req.md",
+      "sha256": "cb6ccb43a46ad52b84032bdd461df9bca7ebfbd74872a7364c2436b697d5dc9f"
+    },
+    "build": {
+      "privatePath": ".local/development/p5roll-initial-76f062f/p5roll-package-result.json",
+      "sha256": "93d84061650aae76bea57b2fb954881a9cf9c6ed60bf8983344e0ae9b4fc6057"
+    },
+    "native": {
+      "privatePath": ".local/development/p5roll-initial-76f062f/p5roll-ingress-summary.json",
+      "sha256": "7eee7e5bd7d84480cd22fd11e988f04167014d02700172fb661e3eca3cdcd301"
+    },
+    "stop": {
+      "privatePath": ".local/development/p5roll-initial-76f062f/p5roll-real-outer-stop.json",
+      "sha256": "2198b38cdb3c280269cd4fa548902946d6c19acacba38e67179b5eeeee9632ce"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-attack-count-reroll.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A saw the two dice, pending total and offered price. Refresh and handoff preserved A’s roll. B saw no control or roll panel. The client sent one issued finite option. The verifier matched the decision, spend and stratagem in both event histories. A’s balance fell by one CP. Only A received the pending die request. No die was selected.",
+  "limits": "One initial 2D6 attack-count opportunity in the vehicle duel. Other rolls keep ordinary options. No re-roll execution, later outcomes or Linux verification."
+}

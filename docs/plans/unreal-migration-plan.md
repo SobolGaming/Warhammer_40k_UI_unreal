@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 250, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 251, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-SH3 — Read the attack roll and spend a Command Re-roll
 
-[PR #33](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/33) merged at 2026-12-18 21:32:51 UTC as `7bac83ba14be12de78e7997af609739b41d97139`. Branch `codex/p5-attack-count-reroll` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [stratagem contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2228) and [two-die example](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/rules/section10/test_random_attack_count_reroll.py#L177-L254). Core issues a finite opportunity after rolling for the Skullhurler’s attack count. A public host probe verified that the next request belongs privately to A.
+[PR #33](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/33) merged at 2026-12-18 21:32:51 UTC as `7bac83ba14be12de78e7997af609739b41d97139`. [PR #34](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/34) starts there on `codex/p5-attack-count-reroll`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [stratagem contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2228) and [two-die example](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/rules/section10/test_random_attack_count_reroll.py#L177-L254). Core issues a finite opportunity after rolling for the Skullhurler’s attack count. A public host probe verified that the next request belongs privately to A.
 
 ### Implementation
 
-- [ ] At the current player’s first in-phase two-die attack-count opportunity, display the affected unit, Core’s two die values and pending total, and the cost of Command Re-roll. Join the trigger to the matching option and legal action. Withhold the extra details on ambiguous or inconsistent input, for a different actor or on a hidden request.
-- [ ] Keep the existing immediate, issued finite choices. Preserve refresh and private handoff. Discard all roll context on invalidation, dispatch or viewer changes. Distinguish the pending total from the eventual attack count. Leave calculation and spending to Core.
-- [ ] Accept Command Re-roll once on a disposable game. Check one CP spent, the two pending die choices for A, a hidden decision for B and no completed re-roll. Stop before selecting a die. Other roll classes, decline outcomes and further attack resolution remain separate.
+- [x] At the current player’s first in-phase two-die attack-count opportunity, display the affected unit, Core’s two die values and pending total, and the cost of Command Re-roll. Join the trigger to the matching option and legal action. Withhold the extra details on ambiguous or inconsistent input, for a different actor or on a hidden request.
+- [x] Keep the existing immediate, issued finite choices. Preserve refresh and private handoff. Discard all roll context on invalidation, dispatch or viewer changes. Distinguish the pending total from the eventual attack count. Leave calculation and spending to Core.
+- [x] Accept Command Re-roll once on a disposable game. Check one CP spent, the two pending die choices for A, a hidden decision for B and no completed re-roll. Stop before selecting a die. Other roll classes, decline outcomes and further attack resolution remain separate.
 
 ### Verification
 
-- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Command Re-roll test. Verify both views, events and owned host cleanup.
+- [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Command Re-roll test. Verify both views, events and owned host cleanup.
 - [ ] **P5ROLL-V1 — Read the attack roll.** Open as A. Check both dice, pending attack total, vehicle, 1 CP cost, both options and zero accepted commands. Refresh and check that the same roll returns. Hand off to B, check no roll panel or submission control and return privately to A.
 - [ ] **P5ROLL-V2 — Spend one command point.** Choose Command Re-roll once. Expect HTTP 200, one acceptance and two die choices. Hand off to B and check for a hidden request with no choices. Return to A and verify the choices remain. Choose neither. Close and verify the spend, pending reroll, both players and host cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-count-reroll.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `f615c59672e2b58e4a2b21bed4fb8237b8d121c5` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [318 checks and both source reviews](evidence/2026-12-18-p5roll-native.json) passed. Initial review called for checking the pass controller and catalog identity and handling zero-cost offers. The revised client verifies both choices and shows Core’s offered price, which can be modified later. Zero cost was tested synthetically. The first build reported existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The incremental build of this revision did not repeat them. No change to E02 in this PR. A saw the two dice, pending total and offered price. Refresh and handoff preserved A’s roll. B saw no control or roll panel. The client sent one issued finite option. The verifier matched the decision, spend and stratagem in both event histories. A’s balance fell by one CP. Only A received the pending die request. No die was selected. One initial 2D6 attack-count opportunity in the vehicle duel. Other rolls keep ordinary options. No re-roll execution, later outcomes or Linux verification.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `f615c59` has 50 files (981,184,689 bytes). The nested executable SHA-256 is `52accb78fab1b152e5c11346734e9fda9e2f817bcde1bb751f26e6c530375199`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-attack-count-reroll.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5roll\f615c59\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SH2 — Declare one Normal shot
 
