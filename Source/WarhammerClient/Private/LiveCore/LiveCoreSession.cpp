@@ -1674,6 +1674,8 @@ void FLiveCoreSession::ContinuePlayerHandoff()
 {
     check(IsInGameThread());
     if (bStopped || !State.bHandoffPending || State.bBusy || State.bUnknown || PendingCommand.IsSet() || ActiveRequest.IsValid()) { return; }
+    // A local validation failure on Retry has no HTTP response of its own.
+    State.LastHttpStatus = 0;
     OpenPlayerSession(HandoffEndpoint, HandoffSessionId, State.HandoffTargetPlayerId);
 }
 void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString& SessionId, const FString& ViewerPlayerId)
@@ -1763,6 +1765,9 @@ void FLiveCoreSession::Request(const FString& Verb, const FString& Path, ECreden
     const FString& Body, bool bMutation, FReadReply&& OnReply)
 {
     check(IsInGameThread()); if (bStopped || ActiveRequest.IsValid()) { return; }
+    // Metadata and projection are separate reads. A dispatch failure on the
+    // second must not report the HTTP status from the first.
+    if (State.bHandoffPending) { State.LastHttpStatus = 0; }
 #if WITH_DEV_AUTOMATION_TESTS
     if (RequestAttemptForTests) { RequestAttemptForTests(Verb, Path, bMutation, Credential == ECredential::Administrator); return; }
 #endif

@@ -188,6 +188,12 @@ The existing launchers supply player-a and player-b through distinct environment
 
 The renderer loads `/Engine/BasicShapes/Cube`, `Cylinder` and `BasicShapeMaterial`; the material must expose its `Color` parameter. These are explicit package resources, not imported miniature art. The current board is an advisory rendering of a narrow DTO subset, not complete terrain/line-of-sight or gameplay visualization.
 
+### Live battlefield HUD
+
+The [built-in live layout](docs/development/p6-live-hud.md) splits the action controls from the inspector so inspection cannot move the submit controls. [LiveCoreHudLayout](Source/WarhammerClient/Private/LiveCore/LiveCoreHudLayout.h) derives a scale relative to the outer viewport and switches to a separate right inspector and public roster at 1,320 logical units. Smaller windows keep the roster tab and move the inspector below the camera. Header and footer expose the current player, phase, mission, revision, HTTP result and accepted action count. The session tab retains full detail. Session and decision data still come from the viewer’s snapshot. During handoff the content collapses behind an opaque Ready screen and local page selection resets.
+
+The viewport owns the camera. The arranged central widget supplies screen bounds through the root transform. Pan scale includes the nested DPI scaler. The action and roster scroll boxes consume wheel input separately. Profile loading, editable layouts, another preset and preview export are separate work.
+
 ### Movement unit focus
 
 For [Movement unit selection](docs/development/p3-movement-focus.md), Core’s finite options disclose an instance ID, component list, model list and location. Treat the label as display text. The optional typed details on a choice require an exact match to the active player’s public projection. A missing or unsupported join leaves a plain finite choice. There is no roster-selection lookup or synthetic position for absent models.

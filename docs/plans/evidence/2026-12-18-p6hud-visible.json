@@ -1,0 +1,212 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "20dff81ad34b4744d7db0e870656c2bd6adb8bc6",
+  "criteria": "1e9062e76e295164403495e58ec5a3eb091554dc",
+  "runtimeSource": "d47772891c008f192f080f4e5d02c9a56fc8a66b",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 979968177,
+    "executableSha256": "4809587efe7a830771ef607806e22604ce117c8222ee4d33e8fcc51becdb1c96",
+    "inventory": {
+      "privatePath": ".local/development/p6hud-outside-copy.json",
+      "sha256": "a4d07b20a83e2c374a880e3bcc9e2b4d9a8eae8c70140550087a3d699d7fd0a0"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6hud-package-result.json",
+      "sha256": "0733df2daa05b6855714e4b833874892941f2ec6508a227bff6ac8fe6b055dd0"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "7dc97c12372d81adb20ff74918b3426a053c358a",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p6hud-visible-20261218T184418Z-da2b144253bd4b56823fd9f1af9b4c9f/result.json",
+    "sha256": "f19b0337f9552c06828703d6412a95fc705f4cbfa47a0e3d767af3d68f4e8be3"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T18:44:18.9135414Z",
+    "finishedUtc": "2026-12-18T18:45:46.6752592Z",
+    "gameLifetimeSeconds": 85.1123331,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 58,
+    "index": {
+      "privatePath": ".local/development/p6hud-visible-captures/index.json",
+      "sha256": "b6b18dbaf3f5ae8ed227b765a5c000edd5211a78977fe8367add735e70e0e155"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "ownerReview": {
+      "compact": {
+        "width": 1201,
+        "height": 721,
+        "privatePath": ".local/development/p6hud-visible-captures/37-compact-approval.jpg",
+        "sha256": "a7fe3e8f7b69464ffcc632b1d55e9afd3edac3383243c9c65f29ddf43779c2be"
+      },
+      "wide": {
+        "width": 3840,
+        "height": 2088,
+        "privatePath": ".local/development/p6hud-visible-captures/36-wide-approval.jpg",
+        "sha256": "ad1bdda001d95c2142285e84ec461d3b2fc713e3479057729eb86213240acdc9"
+      }
+    },
+    "additional": {
+      "intermediate": {
+        "width": 1600,
+        "height": 946,
+        "privatePath": ".local/development/p6hud-visible-captures/56-middle-review.jpg",
+        "sha256": "6ba2e605c2c83907858269adcedd804c25af21b8f6d3c58a552f9c1c1823f6d7"
+      },
+      "denied": {
+        "width": 1201,
+        "height": 721,
+        "privatePath": ".local/development/p6hud-visible-captures/48-denied-handoff.jpg",
+        "sha256": "51358749c74af31abd2ae65be2298eaf8c2fb7b260445b75e65eafaf0a126179"
+      },
+      "retry": {
+        "width": 1201,
+        "height": 721,
+        "privatePath": ".local/development/p6hud-visible-captures/49-denied-retry.jpg",
+        "sha256": "e28e137640fd5aceca73858431ac931be27547a9f6a187d8cc9f9591a2c7cecf"
+      }
+    }
+  },
+  "verification": {
+    "privatePath": ".local/development/p6hud-screen-verify.json",
+    "sha256": "35e6730abf113e322c188ca71ef26430535add836e8b11bbb3f4486e31f77407"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p6hud-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T18:45:47.8114991Z"
+  },
+  "retryLaunch": {
+    "privatePath": ".local/development/p6hud-retry-visible-20261218T184547Z-89b61a6fab6b4efcbf2e896a640e8001/result.json",
+    "sha256": "842c0e94e32e2f582acdcadb67d1042b85838f92db8ce99f7e477eada659d5ff"
+  },
+  "retryObservation": {
+    "startedUtc": "2026-12-18T18:45:47.8849459Z",
+    "finishedUtc": "2026-12-18T18:46:27.3780754Z",
+    "gameLifetimeSeconds": 37.0470174,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true,
+    "attachedOwnedServerSurvived": true
+  },
+  "retryVerification": {
+    "privatePath": ".local/development/p6hud-retry-verify.json",
+    "sha256": "361842c54a49f5aed97a3fa6c468fb2e437c4a4f5aacca6b2cedd83b3182800a"
+  },
+  "retryResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T18:46:28.4713830Z"
+  },
+  "helperRevision": "d47772891c008f192f080f4e5d02c9a56fc8a66b",
+  "firstAttempt": {
+    "firstLaunch": {
+      "privatePath": ".local/development/p6hud-visible-20261218T184110Z-838d09de9f1c4a2db5048d6ea536ad40/result.json",
+      "sha256": "5636f5a0e2611401b2e1f7b0983378f54e691ad5c840ac68cb3d9d2a8a98faf8"
+    },
+    "firstResult": "V1 and V2 passed with compact and maximized windows, 24 captures. An outward resize attempt exceeded the Computer Use window bounds. Maximized using the title bar instead.",
+    "verification": {
+      "privatePath": ".local/development/p6hud-first-screen/p6hud-screen-verify.json",
+      "sha256": "89022484cd7a836c1cc9d5d40e2bed900cfd77cce606df3f150ef4aa81bd0fa5"
+    },
+    "failedLaunch": {
+      "privatePath": ".local/development/p6hud-retry-visible-20261218T184253Z-788429b40fb340a79a6bb572d7b278c9/result.json",
+      "sha256": "2ba03d4d89aa0f5753cd0b4f80a0b013bb5c44a646e8e96453fd2987b71ab1fe"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p6hud-first-screen/p6hud-screen-stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "diagnosis": "V3 did not run in this attempt. The local supervisor read MainModule.FileName before the launcher module was available. It closed its owned launcher before a game opened. Preserved the old run and added a five-second bounded wait for the same identity checks. Repeated all three checks against a new host with the same build.",
+    "supervision": [
+      {
+        "privatePath": ".local/development/Invoke-P6HudVisible.ps1",
+        "sha256": "600dd83744b57beacd65f63b0e95c8da771c09f52d16623850875d328aa6cf99"
+      },
+      {
+        "privatePath": ".local/development/Invoke-P6HudRetryVisible.ps1",
+        "sha256": "23f9476f2a6080a1024ffd36c528d4cd5fc21e6ab89e8297f81cba278381a3e8"
+      },
+      {
+        "privatePath": ".local/development/Test-P6HudScreen.ps1",
+        "sha256": "e5fa2e94cfad59489728f232c7b4c657d02a0da5effa5a87baa2de864d4df9ad"
+      }
+    ]
+  },
+  "wide": {
+    "launch": {
+      "privatePath": ".local/development/p6hud-wide-visible-20261218T184750Z-e2e6a188df9647ab89ca86c119aa0376/result.json",
+      "sha256": "efe78a21fc2995f2bdbdd943e1bda98e1028ec2d6ac8ce882d4775a5acc64373"
+    },
+    "inventory": {
+      "privatePath": ".local/development/p6hud-wide-copy.json",
+      "sha256": "109459a3c00d7a19163c71eb8144638ef60ebc361befd427e26c74c35eb54da2"
+    },
+    "result": {
+      "status": "PASS",
+      "confirmedViews": 2,
+      "health": "ATTACHED_HEALTHY",
+      "verifiedUtc": "2026-12-18T18:48:37.2784572Z"
+    },
+    "verification": {
+      "privatePath": ".local/development/p6hud-wide-screen-verify.json",
+      "sha256": "431a670acb0bfcb45e696130e28820ac3a949da589a8b7aa4341e176cda77dfd"
+    },
+    "stop": {
+      "privatePath": ".local/development/p6hud-wide-screen-stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "observation": {
+      "startedUtc": "2026-12-18T18:47:50.0949825Z",
+      "finishedUtc": "2026-12-18T18:48:36.1642039Z",
+      "gameLifetimeSeconds": 43.2427982,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true,
+      "attachedOwnedServerSurvived": true
+    }
+  },
+  "P6HUD-V1": "A opened the prepared Movement game from the session form. Compact and maximized views showed the full board, player, phase, fixed missions and three choices. At this desktop scale the inspector sat below the board at 1201 × 721 and 1600 × 946, then moved to the right with the public roster at 3840 × 2088. Dimensions include the title bar. Scrolling the roster and inspector left the camera still. The wheel zoomed over the board and F restored framing. Show on board and model picking each highlighted the same five infantry. A stayed at revision 80 with zero accepted actions.",
+  "P6HUD-V2": "The opaque handoff screen hid the prior view in each direction. B saw revision 73 with no highlight or submission controls. A returned to a clean view. One explicit infantry selection gave HTTP 200, revision 83, one acceptance and the Advance, Normal Move and Remain Stationary choices. All fourteen model records stayed unchanged for both players.",
+  "P6HUD-V3": "The next launch reopened A at revision 83. With an invalid B credential scoped to that launcher, Ready and one Retry both showed HTTP 401 and an access-denied message. The screen disclosed no previous board, session, roster or actions. Both views still matched after exit.",
+  "limits": "One built-in live HUD and disposable local Movement games on Windows. The approval of the look and feel, editable layouts, profile import, preview export and Linux testing are separate."
+}

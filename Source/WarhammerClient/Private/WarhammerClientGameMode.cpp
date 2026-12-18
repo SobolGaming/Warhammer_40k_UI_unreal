@@ -6,6 +6,10 @@
 #include "LiveCore/LiveCoreDeploymentDraft.h"
 #include "LiveCore/LiveCoreDeploymentGround.h"
 #include "LiveCore/LiveCoreInspection.h"
+#include "LiveCore/LiveCoreHudLayout.h"
+#include "LiveCore/SLiveHudMark.h"
+#include "Brushes/SlateColorBrush.h"
+#include "Widgets/Layout/SDPIScaler.h"
 #include "LiveCore/LiveCoreRosterPresentation.h"
 #include "Migration/E02InputPolicy.h"
 #include "Camera/CameraActor.h"
@@ -46,7 +50,7 @@ namespace
 {
 using Warhammer::LiveCore::CmPerInch;
 using Warhammer::LiveCore::DisplayPoint;
-constexpr double CameraHelpHeight = 32.0;
+constexpr double CameraHelpHeight = Warhammer::LiveCore::HudHelpHeight;
 const FLinearColor ModelBlue(0.20f, 0.65f, 0.90f);
 const FLinearColor SelectedModelGreen(0.16f, 1.0f, 0.28f);
 }
@@ -254,6 +258,58 @@ struct FLiveCoreScene
     }
 };
 
+namespace LiveHud
+{
+using namespace Warhammer::LiveCore;
+const FLinearColor Ink(0.008f, 0.014f, 0.021f);
+const FLinearColor Panel(0.015f, 0.026f, 0.036f);
+const FLinearColor Layer(0.028f, 0.047f, 0.061f);
+const FLinearColor Edge(0.061f, 0.101f, 0.116f);
+const FLinearColor Brass(0.94f, 0.637f, 0.278f);
+const FLinearColor Ice(0.88f, 0.929f, 0.939f);
+const FLinearColor Muted(0.462f, 0.587f, 0.645f);
+const FLinearColor Mint(0.217f, 0.874f, 0.733f);
+const FLinearColor Warning(1.f, 0.461f, 0.255f);
+
+const FSlateBrush* White()
+{
+    return FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
+}
+
+FSlateFontInfo Font(int32 Size, bool bBold = false)
+{
+    return FCoreStyle::GetDefaultFontStyle(bBold ? TEXT("Bold") : TEXT("Regular"), Size);
+}
+
+TSharedRef<STextBlock> Label(const FString& Text, int32 Size, FLinearColor Color, bool bBold = false)
+{
+    return SNew(STextBlock).Text(FText::FromString(Text)).ColorAndOpacity(Color).Font(Font(Size, bBold));
+}
+
+const FButtonStyle* Button(bool bPrimary = false)
+{
+    static const auto Make = [](FLinearColor Rest, FLinearColor Hover, FLinearColor Down, FLinearColor Text)
+    {
+        FButtonStyle Style;
+        Style.SetNormal(FSlateColorBrush(Rest)).SetHovered(FSlateColorBrush(Hover))
+            .SetPressed(FSlateColorBrush(Down)).SetNormalForeground(Text)
+            .SetHoveredForeground(Text).SetPressedForeground(Text)
+            .SetNormalPadding(FMargin(0)).SetPressedPadding(FMargin(0, 1, 0, -1));
+        return Style;
+    };
+    static const FButtonStyle Secondary = Make(Edge, FLinearColor(.10f,.19f,.22f), Layer, Ice);
+    static const FButtonStyle Primary = Make(Brass, FLinearColor(1.f,.78f,.46f), FLinearColor(.77f,.48f,.16f), Ink);
+    return bPrimary ? &Primary : &Secondary;
+}
+
+FString Player(const FString& Id)
+{
+    if (Id.Equals(TEXT("player-a"), ESearchCase::CaseSensitive)) { return TEXT("Player A"); }
+    if (Id.Equals(TEXT("player-b"), ESearchCase::CaseSensitive)) { return TEXT("Player B"); }
+    return Id;
+}
+}
+
 class SLiveCorePanel : public SCompoundWidget
 {
 public:
@@ -268,159 +324,106 @@ public:
             : SCompoundWidget::OnMouseButtonDown(Geometry, Event);
     }
 
-    void Construct(const FArguments&, FLiveCoreScene* InScene)
+    using FHudSize = Warhammer::LiveCore::FLiveHudLayout;
+    FHudSize HudSize;
+    enum class EPage : uint8 { Orders, Roster, Session };
+    EPage Page = EPage::Orders;
+    TSharedPtr<SScrollBox> OrdersScroll;
+    TSharedPtr<SScrollBox> RosterScroll;
+    TSharedPtr<SScrollBox> IntelScroll;
+
+    virtual void Tick(const FGeometry& G, const double Time, const float Delta) override
     {
-        Scene = InScene;
-        ChildSlot
-        [
-            SNew(SBorder)
-            .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
-            .BorderBackgroundColor(FLinearColor(0.025f, 0.035f, 0.055f, 0.97f))
-            .Padding(16)
-            [
-                SNew(SScrollBox)
-                + SScrollBox::Slot()
-                [
-                SNew(SVerticalBox)
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
-                [SNew(STextBlock).Text(FText::FromString(TEXT("Warhammer — live Core")))
-                    .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 20))]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
-                [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(
-                    TEXT("Create or open a known active session as player-a. Hand off hides this view until the other local player selects Ready. Keep Core running with Attach when reopening across launches.")))]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SAssignNew(EndpointBox, SEditableTextBox).Text(FText::FromString(Scene->Endpoint))
-                    .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(SButton).Text(FText::FromString(TEXT("Connect / create session")))
-                    .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })
-                    .OnClicked_Lambda([this]()
-                    {
-                        if (!Scene || !Scene->Session.IsValid()) { return FReply::Handled(); }
-                        Scene->Endpoint = EndpointBox->GetText().ToString();
-                        Scene->Session->CreateAndStart(Scene->Endpoint);
-                        return FReply::Handled();
-                    })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
-                [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Session ID (opens as player-a)")))]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SAssignNew(SessionIdBox, SEditableTextBox)
-                    .HintText(FText::FromString(TEXT("Paste a known active session ID")))
-                    .IsReadOnly_Lambda([this]() { return State().bBusy || State().bHasSession || State().bUnknown || State().bHandoffPending; })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(SButton).Text(FText::FromString(TEXT("Open existing session")))
-                    .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })
-                    .OnClicked_Lambda([this]()
-                    {
-                        if (!Scene || !Scene->Session.IsValid() || !SessionIdBox.IsValid()) { return FReply::Handled(); }
-                        Scene->Endpoint = EndpointBox->GetText().ToString();
-                        Scene->Session->OpenExistingSession(Scene->Endpoint, SessionIdBox->GetText().ToString());
-                        return FReply::Handled();
-                    })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(SButton).Text(FText::FromString(TEXT("Hand off to the other local player")))
-                    .IsEnabled_Lambda([this]() { return Scene && Scene->Session.IsValid() && Scene->Session->CanBeginPlayerHandoff(); })
-                    .OnClicked_Lambda([this]()
-                    {
-                        if (Scene && Scene->Session.IsValid()) { Scene->Session->BeginPlayerHandoff(); }
-                        return FReply::Handled();
-                    })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(SButton)
-                    .Visibility_Lambda([this]() { return State().bHandoffPending ? EVisibility::Visible : EVisibility::Collapsed; })
-                    .Text_Lambda([this]() { return FText::FromString(TEXT("Ready: show ") + State().HandoffTargetPlayerId); })
-                    .IsEnabled_Lambda([this]() { return State().bHandoffPending && !State().bBusy && !State().bUnknown; })
-                    .OnClicked_Lambda([this]()
-                    {
-                        if (Scene && Scene->Session.IsValid()) { Scene->Session->ContinuePlayerHandoff(); }
-                        return FReply::Handled();
-                    })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
-                    { return FText::FromString(State().Status); })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor(1.0f, 0.52f, 0.28f))
-                    .Text_Lambda([this]()
-                    {
-                        if (!Scene) { return FText::GetEmpty(); }
-                        return FText::FromString(State().Error +
-                            (Scene->SceneError.IsEmpty() ? FString() : TEXT("\n") + Scene->SceneError) +
-                            (Scene->CameraError.IsEmpty() ? FString() : TEXT("\n") + Scene->CameraError));
-                    })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
-                    {
-                        const auto& Value = State();
-                        if (!Value.bHasSession) { return FText::FromString(TEXT("Awaiting authoritative session state.")); }
-                        const FString RevisionText = Value.SessionRevision == Value.ProjectionRevision ?
-                            FString::Printf(TEXT("Revision: %lld"), static_cast<long long>(Value.SessionRevision)) :
-                            FString::Printf(TEXT("Session revision: %lld; displayed projection: %lld (refresh pending)"),
-                                static_cast<long long>(Value.SessionRevision), static_cast<long long>(Value.ProjectionRevision));
-                        return FText::FromString(FString::Printf(TEXT("Session: %s\n%s\nPhase: %s\nViewer: %s\nAccepted actions in this view: %d\nLast HTTP: %d"),
-                            *Value.SessionId, *RevisionText, *Value.Phase, *Value.ViewerPlayerId,
-                            Value.AcceptedActionCount, Value.LastHttpStatus));
-                    })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
-                    { return FText::FromString(State().MissionSummary); })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
-                    {
-                        const auto& Value = State();
-                        return FText::FromString(Value.bLastCommandHasOutcome
-                            ? FString::Printf(TEXT("Core outcome: %s\naccepted=%s, committed=%s"), *Value.LastOutcomeCode,
-                                Value.bLastCommandAccepted ? TEXT("true") : TEXT("false"),
-                                Value.bLastCommandCommitted ? TEXT("true") : TEXT("false"))
-                            : FString());
-                    })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)
-                [SNew(SBorder)
-                    .Visibility_Lambda([this]() { return State().bHasSession && !State().bHandoffPending
-                        ? EVisibility::Visible : EVisibility::Collapsed; })
-                    .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
-                    .BorderBackgroundColor(FLinearColor(0.035f, 0.075f, 0.10f))
-                    .Padding(10)
-                    [SNew(STextBlock).AutoWrapText(true)
-                        .ColorAndOpacity(FLinearColor(0.72f, 0.94f, 1.0f))
-                        .Text_Lambda([this]()
-                        {
-                            if (!Scene) { return FText::GetEmpty(); }
-                            FString Summary = Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel);
-                            if (State().Options.IsValidIndex(Scene->FocusedOption))
-                            {
-                                Summary += TEXT("\nHighlighted unit   ");
-                                Summary += State().Options[Scene->FocusedOption].Label;
-                            }
-                            return FText::FromString(Summary);
-                        })]]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(SButton).Text(FText::FromString(TEXT("Frame board")))
+        SCompoundWidget::Tick(G, Time, Delta);
+        HudSize = Warhammer::LiveCore::ComputeLiveHudLayout(G.GetLocalSize(), G.GetAccumulatedLayoutTransform().GetScale());
+    }
+
+    static EVisibility Visible(bool bShow)
+    {
+        return bShow ? EVisibility::Visible : EVisibility::Collapsed;
+    }
+
+    TSharedRef<SWidget> Header()
+    {
+        using namespace LiveHud;
+        return SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Panel).Padding(16, 8)
+        [SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SLiveHudMark)]
+            + SHorizontalBox::Slot().AutoWidth().Padding(12, 0, 26, 0).VAlign(VAlign_Center)
+            [SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight()[Label(TEXT("WARHAMMER"), 14, Ice, true)]
+                + SVerticalBox::Slot().AutoHeight()[Label(TEXT("TACTICAL TABLE"), 9, Brass, true)]]
+            + SHorizontalBox::Slot().AutoWidth().Padding(0, 3, 18, 3)
+            [SNew(SBox).WidthOverride(1)[SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Edge)]]
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+            [SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight()
+                [SNew(STextBlock).Font(Font(10, true)).ColorAndOpacity(Mint)
+                    .Text_Lambda([this]() { return FText::FromString(State().bHasSession
+                        ? LiveHud::Player(State().ViewerPlayerId).ToUpper() : FString(TEXT("LOCAL PLAY"))); })]
+                + SVerticalBox::Slot().AutoHeight()
+                [SNew(STextBlock).Font(Font(13, true)).ColorAndOpacity(Ice)
+                    .Text_Lambda([this]() { return FText::FromString(State().Phase.IsEmpty()
+                        ? FString(TEXT("Session setup")) : State().Phase.Replace(TEXT("_"), TEXT(" ")).ToUpper()); })]]
+            + SHorizontalBox::Slot().FillWidth(1).Padding(16, 0).VAlign(VAlign_Center)
+            [SNew(STextBlock).ColorAndOpacity(Muted).Font(Font(11))
+                .OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+                .Text_Lambda([this]() { return FText::FromString(State().MissionSummary.Replace(TEXT("_"), TEXT(" "))); })]
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+            [SNew(SHorizontalBox).Visibility_Lambda([this]() { return Visible(State().bHasSession); })
+                + SHorizontalBox::Slot().AutoWidth()
+                [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(12, 9))
                     .IsEnabled_Lambda([this]() { return Scene && Scene->CameraNavigation.IsReady(); })
-                    .OnClicked_Lambda([this]()
-                    {
-                        if (Scene) { Scene->FrameBoard(); }
-                        return FReply::Handled();
-                    })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(SButton).Text(FText::FromString(TEXT("Refresh viewer state")))
+                    .OnClicked_Lambda([this]() { if (Scene) { Scene->FrameBoard(); } return FReply::Handled(); })
+                    [Label(TEXT("Frame board"), 10, Ice, true)]]
+                + SHorizontalBox::Slot().AutoWidth().Padding(6, 0)
+                [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(12, 9))
                     .IsEnabled_Lambda([this]() { return State().bHasSession && !State().bBusy && !State().bUnknown; })
-                    .OnClicked_Lambda([this]()
-                    {
-                        if (Scene && Scene->Session.IsValid()) { Scene->Session->Refresh(); }
-                        return FReply::Handled();
-                    })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(SButton).Text(FText::FromString(TEXT("Reconcile unknown command")))
-                    .IsEnabled_Lambda([this]() { return State().bCanReconcile && !State().bBusy; })
-                    .OnClicked_Lambda([this]()
-                    {
-                        if (Scene && Scene->Session.IsValid()) { Scene->Session->ReconcileUnknown(); }
-                        return FReply::Handled();
-                    })]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 8)
-                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
-                    {
-                        const auto& Value = State();
+                    .OnClicked_Lambda([this]() { if (Scene && Scene->Session) { Scene->Session->Refresh(); } return FReply::Handled(); })
+                    [Label(TEXT("Refresh"), 10, Ice, true)]]
+                + SHorizontalBox::Slot().AutoWidth()
+                [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(12, 9))
+                    .IsEnabled_Lambda([this]() { return Scene && Scene->Session && Scene->Session->CanBeginPlayerHandoff(); })
+                    .OnClicked_Lambda([this]() { if (Scene && Scene->Session) { Scene->Session->BeginPlayerHandoff(); } return FReply::Handled(); })
+                    [Label(TEXT("Hand off"), 10, Brass, true)]]]];
+    }
+
+    TSharedRef<SWidget> Tab(EPage Target, const TCHAR* Name)
+    {
+        using namespace LiveHud;
+        return SNew(SButton).ButtonStyle(Button()).ContentPadding(0)
+            .OnClicked_Lambda([this, Target]() { Page = Target; if (Scene) { Scene->CancelAim(); } return FReply::Handled(); })
+            [SNew(SBorder).BorderImage(White()).Padding(8, 11).HAlign(HAlign_Center)
+                .BorderBackgroundColor_Lambda([this, Target]() { return Page == Target ? LiveHud::Layer : LiveHud::Ink; })
+                [SNew(STextBlock).Text(FText::FromString(Name)).Font(Font(10, true))
+                    .ColorAndOpacity_Lambda([this, Target]() { return FSlateColor(Page == Target ? LiveHud::Brass : LiveHud::Muted); })]];
+    }
+
+    TSharedRef<SWidget> Orders()
+    {
+        using namespace LiveHud;
+        return SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
+            [Label(TEXT("CURRENT ACTION"), 10, Brass, true)]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
+            [SNew(STextBlock).Font(Font(17, true)).AutoWrapText(true).ColorAndOpacity(Ice)
+                .Text_Lambda([this]()
+                {
+                    const auto& V = State();
+                    if (V.bBusy) { return FText::FromString(TEXT("Updating…")); }
+                    if (V.bUnknown) { return FText::FromString(TEXT("Command unresolved")); }
+                    if (V.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor ||
+                        V.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden)
+                    { return FText::FromString(TEXT("Waiting for a decision")); }
+                    if (V.RequestType == TEXT("select_movement_unit")) { return FText::FromString(TEXT("Choose a unit")); }
+                    if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
+                    if (V.Deployment.IsSet()) { return FText::FromString(V.Deployment->IsPathMove() ? TEXT("Plan a path") : TEXT("Place models")); }
+                    return FText::FromString(V.Options.IsEmpty() ? TEXT("Decision status") : TEXT("Choose an option"));
+                })]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 14)
+            [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Muted).AutoWrapText(true).Text_Lambda([this]()
+                {
+                    const auto& Value = State();
                         switch (Value.DecisionPresentation)
                         {
                         case ELiveCoreDecisionPresentation::NoPending:
@@ -472,40 +475,306 @@ public:
                         case ELiveCoreDecisionPresentation::FiniteOptions:
                             if (Value.Options.ContainsByPredicate([](const FLiveCoreOption& Item) { return Item.MovementUnit.IsSet(); }))
                             {
-                                return FText::FromString(TEXT("Choose a unit to move. Show on board highlights the unit locally. Submit now sends your choice to Core."));
+                                return FText::FromString(TEXT("Show on board previews the squad. Submit now commits your choice."));
                             }
                             return FText::FromString((Value.Options.IsEmpty()
                                 ? FString(TEXT("Core currently offers no finite options for this decision."))
-                                : FString(TEXT("Choose a Core-offered option below. Submit now sends the choice immediately."))) + TEXT("\n") + Value.RequestType);
+                                : FString(TEXT("Submit now sends your choice immediately."))) + TEXT("\n") + Value.RequestType);
                         default:
                             return FText::FromString(TEXT("Decision information is unavailable until an authoritative projection arrives."));
                         }
+                })]
+            + SVerticalBox::Slot().AutoHeight()[SAssignNew(Options, SVerticalBox)];
+    }
+
+    TSharedRef<SWidget> SessionForm()
+    {
+        using namespace LiveHud;
+        return SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 6)[Label(TEXT("CORE CONNECTION"), 10, Brass, true)]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
+            [SNew(STextBlock).Font(Font(17, true)).ColorAndOpacity(Ice)
+                .Text_Lambda([this]() { return FText::FromString(State().bHasSession ? TEXT("Session details") : TEXT("Start a game")); })]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 14)
+            [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Muted).AutoWrapText(true)
+                .Text(FText::FromString(TEXT("Start as Player A or open a game on this server. Use Attach to keep the session available between launches.")))]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[Label(TEXT("Server address"), 11, Ice, true)]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [SAssignNew(EndpointBox, SEditableTextBox).Padding(FMargin(9,9)).Text(FText::FromString(Scene->Endpoint))
+                    .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(12,10)).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Create a game")))
+                    .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })
+                    .OnClicked_Lambda([this]()
+                    {
+                        if (!Scene || !Scene->Session.IsValid()) { return FReply::Handled(); }
+                        Scene->Endpoint = EndpointBox->GetText().ToString();
+                        Scene->Session->CreateAndStart(Scene->Endpoint);
+                        return FReply::Handled();
                     })]
-                + SVerticalBox::Slot().AutoHeight()
-                [SAssignNew(Options, SVerticalBox)]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)
-                [SNew(SBorder)
-                    .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
-                    .BorderBackgroundColor(FLinearColor(0.045f, 0.065f, 0.09f))
-                    .Padding(10)
-                    [SNew(SVerticalBox)
-                        + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
-                        [SNew(STextBlock).Text(FText::FromString(TEXT("Public roster (read-only)")))
-                            .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 12))]
-                        + SVerticalBox::Slot().AutoHeight()
-                        [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
+                [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Session ID")))]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [SAssignNew(SessionIdBox, SEditableTextBox).Padding(FMargin(9,9))
+                    .HintText(FText::FromString(TEXT("Paste a known active session ID")))
+                    .IsReadOnly_Lambda([this]() { return State().bBusy || State().bHasSession || State().bUnknown || State().bHandoffPending; })]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(12,10)).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Open existing session")))
+                    .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })
+                    .OnClicked_Lambda([this]()
+                    {
+                        if (!Scene || !Scene->Session.IsValid() || !SessionIdBox.IsValid()) { return FReply::Handled(); }
+                        Scene->Endpoint = EndpointBox->GetText().ToString();
+                        Scene->Session->OpenExistingSession(Scene->Endpoint, SessionIdBox->GetText().ToString());
+                        return FReply::Handled();
+                    })]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 6)
+            [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Muted)
+                .Text_Lambda([this]() { return FText::FromString(State().Status); })]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
+                    {
+                        const auto& Value = State();
+                        if (!Value.bHasSession) { return FText::FromString(TEXT("Awaiting authoritative session state.")); }
+                        const FString RevisionText = Value.SessionRevision == Value.ProjectionRevision ?
+                            FString::Printf(TEXT("Revision: %lld"), static_cast<long long>(Value.SessionRevision)) :
+                            FString::Printf(TEXT("Session revision: %lld; displayed projection: %lld (refresh pending)"),
+                                static_cast<long long>(Value.SessionRevision), static_cast<long long>(Value.ProjectionRevision));
+                        return FText::FromString(FString::Printf(TEXT("Session: %s\n%s\nPhase: %s\nViewer: %s\nAccepted actions in this view: %d\nLast HTTP: %d"),
+                            *Value.SessionId, *RevisionText, *Value.Phase, *Value.ViewerPlayerId,
+                            Value.AcceptedActionCount, Value.LastHttpStatus));
+                    })]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
+                    { return FText::FromString(State().MissionSummary); })]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
+                    {
+                        const auto& Value = State();
+                        return FText::FromString(Value.bLastCommandHasOutcome
+                            ? FString::Printf(TEXT("Core outcome: %s\naccepted=%s, committed=%s"), *Value.LastOutcomeCode,
+                                Value.bLastCommandAccepted ? TEXT("true") : TEXT("false"),
+                                Value.bLastCommandCommitted ? TEXT("true") : TEXT("false"))
+                            : FString());
+                    })]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)
+            [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Muted)
+                .Text(FText::FromString(TEXT("Terrain and tokens are advisory. Pink marks a draft. Click the board to focus. Use F to frame after zooming.")))];
+    }
+
+    TSharedRef<SWidget> RosterText()
+    {
+        using namespace LiveHud;
+        return SNew(STextBlock).Font(Font(11)).AutoWrapText(true).ColorAndOpacity(Muted)
+            .Text_Lambda([this]() { return FText::FromString(LiveCorePresentation::BuildPublicRosterSummary(State())); });
+    }
+
+    TSharedRef<SWidget> Inspector()
+    {
+        using namespace LiveHud;
+        return SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Layer).Padding(15, 10)
+        [SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
+            [SNew(STextBlock).Font(Font(10, true)).ColorAndOpacity(Mint)
+                .Text_Lambda([this]()
+                {
+                    if (Scene && State().Options.IsValidIndex(Scene->FocusedOption))
+                    { return FText::FromString(TEXT("HIGHLIGHTED UNIT")); }
+                    return FText::FromString(TEXT("MODEL INSPECTOR"));
+                })]
+            + SVerticalBox::Slot().FillHeight(1)
+            [SNew(SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
+                + SScrollBox::Slot()
+                [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ice).AutoWrapText(true)
+                    .Visibility_Lambda([this]() { return Visible(Scene && State().Options.IsValidIndex(Scene->FocusedOption)); })
+                    .Text_Lambda([this]() { return Scene && State().Options.IsValidIndex(Scene->FocusedOption)
+                        ? FText::FromString(State().Options[Scene->FocusedOption].Label) : FText::GetEmpty(); })]
+                + SScrollBox::Slot()
+                [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Ice).AutoWrapText(true)
+                    .Text_Lambda([this]() { return Scene ? FText::FromString(
+                        Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel)) : FText::GetEmpty(); })]]];
+    }
+
+    TSharedRef<SWidget> Intel()
+    {
+        using namespace LiveHud;
+        return SNew(SBox).WidthOverride_Lambda([this]() { return FOptionalSize(HudSize.IntelWidth); })
+            .Visibility_Lambda([this]() { return Visible(HudSize.bWide && State().bHasSession); })
+            [SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Panel).Padding(0)
+                [SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(210)[Inspector()]]
+                    + SVerticalBox::Slot().AutoHeight().Padding(16, 20, 12, 8)[Label(TEXT("PUBLIC ROSTER"), 10, Brass, true)]
+                    + SVerticalBox::Slot().FillHeight(1).Padding(16, 6, 8, 12)
+                    [SAssignNew(IntelScroll, SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
+                        + SScrollBox::Slot().Padding(0, 0, 7, 0)[RosterText()]]]];
+    }
+
+    TSharedRef<SWidget> Side()
+    {
+        using namespace LiveHud;
+        return SNew(SBox).WidthOverride_Lambda([this]() { return FOptionalSize(HudSize.ActionWidth); })
+        [SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Panel).Padding(0)
+        [SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight()
+            [SNew(SHorizontalBox).Visibility_Lambda([this]() { return Visible(State().bHasSession); })
+                + SHorizontalBox::Slot().FillWidth(1)[Tab(EPage::Orders, TEXT("Action"))]
+                + SHorizontalBox::Slot().FillWidth(1)[Tab(EPage::Roster, TEXT("Roster"))]
+                + SHorizontalBox::Slot().FillWidth(1)[Tab(EPage::Session, TEXT("Session"))]]
+            + SVerticalBox::Slot().AutoHeight()
+            [SNew(SBox).MaxDesiredHeight(112)
+                .Visibility_Lambda([this]() { return Visible(!State().Error.IsEmpty() || State().bCanReconcile ||
+                    (Scene && (!Scene->SceneError.IsEmpty() || !Scene->CameraError.IsEmpty()))); })
+                [SNew(SScrollBox)
+                    + SScrollBox::Slot().Padding(14, 10)
+                    [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Warning)
+                        .Text_Lambda([this]()
                         {
-                            // Invalidation can clear disclosure without a new version.
-                            return FText::FromString(LiveCorePresentation::BuildPublicRosterSummary(State()));
-                        })]]]
-                + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)
-                [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(
-                    TEXT("Terrain outlines and tokens are advisory. Pink marks a draft only. Click the board to focus; RMB drag orbits, MMB drag pans, wheel zooms, F frames. Window resizing reframes.")))
-                    .ColorAndOpacity(FLinearColor(0.65f, 0.72f, 0.8f))]
-                ]
-            ]
-        ];
+                            if (!Scene) { return FText::GetEmpty(); }
+                            return FText::FromString(State().Error +
+                                (Scene->SceneError.IsEmpty() ? FString() : TEXT("\n") + Scene->SceneError) +
+                                (Scene->CameraError.IsEmpty() ? FString() : TEXT("\n") + Scene->CameraError));
+                        })]
+                    + SScrollBox::Slot().Padding(14, 0, 14, 6)
+                    [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 6))
+                        .Visibility_Lambda([this]() { return Visible(State().bCanReconcile); })
+                        .IsEnabled_Lambda([this]() { return State().bCanReconcile && !State().bBusy; })
+                        .OnClicked_Lambda([this]()
+                        {
+                            if (Scene && Scene->Session) { Scene->Session->ReconcileUnknown(); }
+                            return FReply::Handled();
+                        })
+                        [Label(TEXT("Reconcile unknown command"), 10, Warning, true)]]]]
+            + SVerticalBox::Slot().FillHeight(1).Padding(16, 14, 7, 10)
+            [SNew(SOverlay)
+                + SOverlay::Slot()
+                [SAssignNew(OrdersScroll, SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
+                    .Visibility_Lambda([this]() { return Visible(State().bHasSession && Page == EPage::Orders); })
+                    + SScrollBox::Slot().Padding(0, 0, 9, 0)[Orders()]]
+                + SOverlay::Slot()
+                [SAssignNew(RosterScroll, SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
+                    .Visibility_Lambda([this]() { return Visible(State().bHasSession && Page == EPage::Roster); })
+                    + SScrollBox::Slot().Padding(0, 0, 9, 12)[Label(TEXT("Public roster"), 16, Ice, true)]
+                    + SScrollBox::Slot().Padding(0, 0, 9, 0)[RosterText()]]
+                + SOverlay::Slot()
+                [SNew(SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
+                    .Visibility_Lambda([this]() { return Visible(!State().bHasSession || Page == EPage::Session); })
+                    + SScrollBox::Slot().Padding(0, 0, 9, 0)[SessionForm()]]]]];
+    }
+
+    TSharedRef<SWidget> Footer()
+    {
+        using namespace LiveHud;
+        return SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Panel).Padding(16, 0)
+        [SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+            [SNew(STextBlock).ColorAndOpacity(Mint).Font(Font(10, true))
+                .Text_Lambda([this]() { return FText::FromString(State().bBusy ? TEXT("SYNCING") :
+                    State().bUnknown ? TEXT("UNRESOLVED") : State().bHasSession ? TEXT("LIVE") : TEXT("OFFLINE")); })]
+            + SHorizontalBox::Slot().FillWidth(1).Padding(16, 0).VAlign(VAlign_Center)
+            [SNew(STextBlock).ColorAndOpacity(Muted).Font(Font(10)).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+                .Text_Lambda([this]() { return FText::FromString(State().Status); })]
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+            [SNew(STextBlock).ColorAndOpacity(Ice).Font(Font(10, true))
+                .Text_Lambda([this]()
+                {
+                    const auto& V = State();
+                    return V.bHasSession ? FText::FromString(FString::Printf(TEXT("REV  %lld      /      ACCEPTED  %d      /      HTTP  %d"),
+                        static_cast<long long>(V.SessionRevision), V.AcceptedActionCount, V.LastHttpStatus)) : FText::GetEmpty();
+                })]];
+    }
+
+    void Construct(const FArguments&, FLiveCoreScene* InScene, TSharedRef<SWidget> Board)
+    {
+        using namespace LiveHud;
+        Scene = InScene;
+        ChildSlot
+        [SNew(SDPIScaler).DPIScale_Lambda([this]() { return HudSize.Scale; })
+        [SNew(SOverlay)
+            + SOverlay::Slot()
+            [SNew(SVerticalBox).Visibility_Lambda([this]() { return Visible(!State().bHandoffPending); })
+                + SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(HudHeaderHeight)[Header()]]
+                + SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(HudDividerHeight)[SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Brass)]]
+                + SVerticalBox::Slot().FillHeight(1)
+                [SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().AutoWidth()[Side()]
+                    + SHorizontalBox::Slot().FillWidth(1)
+                    [SNew(SVerticalBox)
+                        + SVerticalBox::Slot().FillHeight(1)[Board]
+                        + SVerticalBox::Slot().AutoHeight()
+                        [SNew(SBox).HeightOverride(HudInspectorHeight)
+                            .Visibility_Lambda([this]() { return Visible(!HudSize.bWide && State().bHasSession); })[Inspector()]]]
+                    + SHorizontalBox::Slot().AutoWidth()[Intel()]]
+                + SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(HudFooterHeight)[Footer()]]]
+            + SOverlay::Slot()
+            [SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Ink).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                .Visibility_Lambda([this]() { return Visible(State().bHandoffPending); })
+                [SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SNew(SLiveHudMark)]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 20)
+                    [Label(TEXT("Private view hidden"), 22, Ice, true)]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 20)
+                    [SNew(STextBlock).WrapTextAt(460).Justification(ETextJustify::Center).Font(Font(13))
+                        .ColorAndOpacity_Lambda([this]() { return FSlateColor(State().Error.IsEmpty() || State().bBusy
+                            ? LiveHud::Muted : LiveHud::Warning); })
+                        .Text_Lambda([this]() { return FText::FromString(Warhammer::LiveCore::HandoffNotice(
+                            State().bBusy, !State().Error.IsEmpty(), State().LastHttpStatus)); })]
+                    + SVerticalBox::Slot().AutoHeight()
+                    [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(16, 12)).HAlign(HAlign_Center)
+                        .IsEnabled_Lambda([this]() { return State().bHandoffPending && !State().bBusy && !State().bUnknown; })
+                        .OnClicked_Lambda([this]()
+                        {
+                            if (Scene && Scene->Session) { Scene->Session->ContinuePlayerHandoff(); }
+                            return FReply::Handled();
+                        })
+                        [SNew(STextBlock).ColorAndOpacity(Ink).Font(Font(12, true))
+                            .Text_Lambda([this]()
+                            {
+                                const FString Verb = State().Error.IsEmpty() || State().bBusy ? TEXT("Ready") : TEXT("Retry");
+                                return FText::FromString(Verb + TEXT("   /   ") + LiveHud::Player(State().HandoffTargetPlayerId));
+                            })]]]]]];
         RefreshOptions();
+    }
+
+    void AddMovementChoice(const FLiveCoreOption& Option, int32 Index)
+    {
+        using namespace LiveHud;
+        const auto& Unit = Option.MovementUnit.GetValue();
+        const bool bPlaced = Unit.Location == ELiveCoreUnitLocation::Battlefield;
+        const TCHAR* Where = bPlaced ? TEXT("Battlefield")
+            : Unit.Location == ELiveCoreUnitLocation::Embarked ? TEXT("Embarked") : TEXT("In reserve");
+        const FString Detail = FString::Printf(TEXT("%s   /   %d %s"), Where, Unit.ModelIds.Num(),
+            Unit.ModelIds.Num() == 1 ? TEXT("model") : TEXT("models"));
+        TSharedPtr<SHorizontalBox> Buttons;
+        Options->AddSlot().AutoHeight().Padding(0, 0, 0, 10)
+        [SNew(SBorder).BorderImage(White()).Padding(3, 0, 0, 0)
+            .BorderBackgroundColor_Lambda([this, Index]()
+            { return Scene && Scene->FocusedOption == Index ? LiveHud::Mint : LiveHud::Edge; })
+            [SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Layer).Padding(12, 10)
+                [SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight()
+                    [SNew(STextBlock).AutoWrapText(true).Font(Font(12, true)).ColorAndOpacity(Ice)
+                        .Text(FText::FromString(Option.Label))]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 10)
+                    [SNew(STextBlock).AutoWrapText(true).Font(Font(10)).ColorAndOpacity(Mint)
+                        .Text_Lambda([this, Detail, Index]()
+                        {
+                            return FText::FromString(Scene && Scene->FocusedOption == Index
+                                ? FString(TEXT("Highlighted   /   ")) + Detail : Detail);
+                        })]
+                    + SVerticalBox::Slot().AutoHeight()[SAssignNew(Buttons, SHorizontalBox)]]]];
+        if (bPlaced)
+        {
+            Buttons->AddSlot().FillWidth(1).Padding(0, 0, 6, 0)
+            [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
+                .IsEnabled(Option.bAvailable && Warhammer::LiveCore::CanInspect(State()))
+                .OnClicked(this, &SLiveCorePanel::ShowUnit, Index, EditorVersion)
+                [Label(TEXT("Show on board"), 10, Ice, true)]];
+        }
+        Buttons->AddSlot().FillWidth(1)
+        [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
+            .IsEnabled(Option.bAvailable && !State().bBusy && !State().bUnknown)
+            .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion)
+            [Label(TEXT("Submit now"), 10, Ink, true)]];
     }
 
     void RefreshOptions()
@@ -538,32 +807,14 @@ public:
             const bool bAvailable = Option.bAvailable;
             if (Option.MovementUnit.IsSet())
             {
-                const auto& Unit = Option.MovementUnit.GetValue();
-                const bool bPlaced = Unit.Location == ELiveCoreUnitLocation::Battlefield;
-                const TCHAR* Where = bPlaced ? TEXT("Battlefield")
-                    : Unit.Location == ELiveCoreUnitLocation::Embarked ? TEXT("Embarked") : TEXT("In reserve");
-                const FString Detail = FString::Printf(TEXT("%s   /   %d %s"), Where, Unit.ModelIds.Num(),
-                    Unit.ModelIds.Num() == 1 ? TEXT("model") : TEXT("models"));
-                Options->AddSlot().AutoHeight().Padding(0, 4, 0, 3)
-                [SNew(STextBlock).AutoWrapText(true).Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 11))
-                    .Text_Lambda([this, Detail, Index]()
-                    {
-                        return FText::FromString(Scene && Scene->FocusedOption == Index
-                            ? FString(TEXT("Highlighted   /   ")) + Detail : Detail);
-                    })];
-                if (bPlaced)
-                {
-                    Options->AddSlot().AutoHeight().Padding(0, 0, 0, 3)
-                    [SNew(SButton).Text(FText::FromString(TEXT("Show on board")))
-                        .IsEnabled(bAvailable && Warhammer::LiveCore::CanInspect(State()))
-                        .OnClicked(this, &SLiveCorePanel::ShowUnit, Index, EditorVersion)];
-                }
+                AddMovementChoice(Option, Index);
+                continue;
             }
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
-            [SNew(SButton)
+            [SNew(SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
                 .IsEnabled_Lambda([this, bAvailable]() { return bAvailable && !State().bBusy && !State().bUnknown; })
                 .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion)
-                [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Submit now: ") + Option.Label))]];
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice).Text(FText::FromString(TEXT("Submit now: ") + Option.Label))]];
         }
     }
 
@@ -615,6 +866,13 @@ public:
     void SessionChanged()
     {
         if (Scene) { Scene->ClearPreview(); }
+        if (State().bHandoffPending || !State().bHasSession)
+        {
+            Page = EPage::Orders;
+            RosterScroll->ScrollToStart();
+            IntelScroll->ScrollToStart();
+        }
+        if (State().bBusy || State().bHandoffPending) { OrdersScroll->ScrollToStart(); }
         Draft.OnSessionChanged(State());
         RefreshOptions();
     }
@@ -952,12 +1210,12 @@ public:
             ? FString::Printf(TEXT("%sRow %d%s   |   Click the board for X/Y   |   Esc to cancel"),
                 Scene->bMissedGround ? TEXT("Outside the board.   ") : TEXT(""), Row + 1, *Target)
             : HasKeyboardFocus()
-            ? TEXT("Board has keyboard focus  |  RMB: orbit  MMB: pan  Wheel: zoom  F: frame")
-            : TEXT("Click board for keyboard focus  |  RMB: orbit  MMB: pan  Wheel: zoom  F: frame");
+            ? TEXT("Board focused     /     RMB orbit     MMB pan     Wheel zoom     F frame")
+            : TEXT("Click to focus     /     RMB orbit     MMB pan     Wheel zoom     F frame");
         FSlateDrawElement::MakeText(Elements, Layer, G.ToPaintGeometry(FVector2D(G.GetLocalSize().X, CameraHelpHeight),
             FSlateLayoutTransform(FVector2D(8, 8))), Help,
             FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 11), ESlateDrawEffect::None,
-            Row == INDEX_NONE ? FLinearColor::White : FLinearColor(1.0f, 0.65f, 0.88f));
+            Row == INDEX_NONE ? LiveHud::Muted : FLinearColor(1.0f, 0.65f, 0.88f));
         return Layer + 1;
     }
     void Cancel(bool bDeactivate = true)
@@ -1187,7 +1445,6 @@ void FLiveCoreScene::Attach()
     Controller->SetIgnoreMoveInput(true);
     Controller->SetIgnoreLookInput(true);
     if (Camera.IsValid()) { Controller->SetViewTarget(Camera.Get()); }
-    Panel = SNew(SLiveCorePanel, this);
     const TWeakPtr<FLiveCoreSession> WeakSession = Session;
     CameraSurface = SNew(SLiveCoreCameraSurface, this)
         .Visibility_Lambda([WeakSession]()
@@ -1195,24 +1452,8 @@ void FLiveCoreScene::Attach()
             const auto Current = WeakSession.Pin();
             return Current.IsValid() && !Current->GetState().bHandoffPending ? EVisibility::Visible : EVisibility::Hidden;
         });
-    Overlay = SNew(SHorizontalBox)
-        + SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(410)[Panel.ToSharedRef()]]
-        + SHorizontalBox::Slot().FillWidth(1)
-        [SNew(SOverlay)
-            + SOverlay::Slot()[CameraSurface.ToSharedRef()]
-            + SOverlay::Slot()
-            [SNew(SBorder)
-                .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
-                .BorderBackgroundColor(FLinearColor(0.025f, 0.035f, 0.055f, 1.0f))
-                .HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(24)
-                .Visibility_Lambda([WeakSession]()
-                {
-                    const auto Current = WeakSession.Pin();
-                    return Current.IsValid() && Current->GetState().bHandoffPending ? EVisibility::Visible : EVisibility::Collapsed;
-                })
-                [SNew(STextBlock).AutoWrapText(true)
-                    .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 20))
-                    .Text(FText::FromString(TEXT("Private view hidden\nPass control to the next player, then select Ready.")))]]];
+    Panel = SNew(SLiveCorePanel, this, StaticCastSharedRef<SWidget>(CameraSurface.ToSharedRef()));
+    Overlay = Panel;
     Viewport()->AddViewportWidgetContent(Overlay.ToSharedRef(), 10);
     FInputModeUIOnly Input;
     Input.SetWidgetToFocus(Panel);
@@ -1383,7 +1624,8 @@ void FLiveCoreScene::UpdateCameraLayout(const FGeometry& G)
     if (!Data.IsPerspectiveProjection() || Data.GetConstrainedViewRect().Min != FIntPoint::ZeroValue || Data.GetConstrainedViewRect().Size() != Pixels)
     { CameraError = TEXT("Camera: a full single-player perspective viewport is required."); return; }
     Warhammer::LiveCore::FCameraLayout Layout;
-    Layout.ViewportPixels = FVector2D(Pixels); Layout.PixelsPerLogicalUnit = Scale.Y;
+    Layout.ViewportPixels = FVector2D(Pixels); Layout.PixelsPerLogicalUnit = Scale.Y *
+        G.GetAccumulatedLayoutTransform().GetScale() / Root.GetAccumulatedLayoutTransform().GetScale();
     Layout.SurfacePixels = FBox2D(Min * Scale, Max * Scale);
     Layout.NearClipCm = Data.GetNearPlaneFromProjectionMatrix();
     const auto& Previous = CameraNavigation.GetLayout();

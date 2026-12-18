@@ -1,0 +1,236 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "20dff81ad34b4744d7db0e870656c2bd6adb8bc6",
+  "criteria": "1e9062e76e295164403495e58ec5a3eb091554dc",
+  "runtimeSource": "d47772891c008f192f080f4e5d02c9a56fc8a66b",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 979968177,
+    "executableSha256": "4809587efe7a830771ef607806e22604ce117c8222ee4d33e8fcc51becdb1c96",
+    "inventory": {
+      "privatePath": ".local/development/p6hud-outside-copy.json",
+      "sha256": "a4d07b20a83e2c374a880e3bcc9e2b4d9a8eae8c70140550087a3d699d7fd0a0"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6hud-package-result.json",
+      "sha256": "0733df2daa05b6855714e4b833874892941f2ec6508a227bff6ac8fe6b055dd0"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T183615Z-e2cd8803/uat-stdout.log",
+      "sha256": "d56b5578e1f03e0b470b3775b55456de642e9c79bdbfba1d9669d2841e24cbe0"
+    },
+    "startedUtc": "2026-12-18T18:36:15.3832144Z",
+    "finishedUtc": "2026-12-18T18:37:16.7965830Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p6hud-offline.json",
+    "sha256": "a625ccc24bfd30a1ff2cc24a713a4b8c88ca127fd4f0c1b644b04b8cd7377aab"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T183740Z-a081fa57fa9041649a50fbaed5d7b079/result.json",
+        "sha256": "3e61928f24b41515e4e3bc47ed70a8ed3c424cb249c62bc51579bc8e584d47c3"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T183747Z-f16df5455cc14b6d8b9f292c1bdfcf84/result.json",
+        "sha256": "71c4be5f8379797b7903c6a35ac8027bfd870c74db9c6871ab176a0f32b1f969"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 75,
+      "report": {
+        "privatePath": ".local/development/p6hud-unit-20261218T183720Z/result.json",
+        "sha256": "3ea562e56dd17b280b204d3915a8e61c3b655c3e980a595fc2184d7a2437a72d"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T183835Z-d7430459873a466583b16484ab23d595/result.json",
+        "sha256": "37f3d661115041895085902b8822f0b64febeab1a73af9ead64c9ad544c7f4f6"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p6hud-attach-result.json",
+        "sha256": "35e056bd9fa79c4084681ed5c2e58509566ba7b328c082f2292f2b28a52c7244"
+      }
+    },
+    "MovementFocus": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p6hud-ingress-20261218T183936Z/result.json",
+        "sha256": "7b33a301e75832748f3af0260aac5aa6755e0c9ed7d1b00a36c823c66820d540"
+      },
+      "views": {
+        "privatePath": ".local/development/p6hud-ingress-verification.json",
+        "sha256": "4c0bdd90fc29fc70bfd275f16731fd207aab9002d70ff098b34495da4d8d90e0"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p6hud-real-outer-stop.json",
+    "sha256": "281d681cf1abe45af512ce00181040199585ca44555e27c3f6927f95cabe5ba9"
+  },
+  "testsFinishedUtc": "2026-12-18T18:39:58.9491064Z",
+  "helperRevision": "d47772891c008f192f080f4e5d02c9a56fc8a66b",
+  "offlineVerifier": {
+    "passed": 5,
+    "report": {
+      "privatePath": ".local/development/p6hud-verifier.json",
+      "sha256": "a089878a7c97a4b01d13d6ec094656d28adfef5fd0cddd92b37a946360217836"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p test_prepare_p3_focus.py"
+  },
+  "buildNotes": "The build emitted existing C4701 warnings for Pixel in E02WorldInputTests.cpp line 273 and Origin in E02WorldProofGameMode.cpp line 544. This PR leaves the E02 code unchanged.",
+  "automatedPassed": 241,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p6hud-code.md",
+      "sha256": "5b0764cfae7f19ab82fc50e04a97f10a36f01696ca2c6e5b2058806b9865d11e"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p6hud-req.md",
+      "sha256": "6c0618c4de36aa45fdb553e75c64ab0844c1650e398a7d1b0a0ae3e9a1320594"
+    }
+  },
+  "initial": {
+    "source": "c4f78b7b6789fc4aafe93bb70094dac14cd6ce15",
+    "reviews": "CHANGES_REQUESTED",
+    "code": {
+      "privatePath": ".local/development/p6hud-initial-code.md",
+      "sha256": "40f3b8190c81f005d63de7d09e061e401242856930eb4bb0fa87ce3fbd836397"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p6hud-initial-req.md",
+      "sha256": "843b301823374513ad5ccb990d92c5b7406e9e7a1a15944e25ab1bcf86e76769"
+    },
+    "reports": {
+      "p6hud-managed-result": {
+        "privatePath": ".local/development/p6hud-initial-c4f78b7/p6hud-managed-result.json",
+        "sha256": "c540f489b687355278ddf4bce7020b4ddc59d0d6a72187942714b2bbaea026b4"
+      },
+      "p6hud-offline": {
+        "privatePath": ".local/development/p6hud-initial-c4f78b7/p6hud-offline.json",
+        "sha256": "eaacfc7f31ac8590a33b580f33d526ac0e04086119a3a84363929d6124091c94"
+      },
+      "p6hud-outside-copy": {
+        "privatePath": ".local/development/p6hud-initial-c4f78b7/p6hud-outside-copy.json",
+        "sha256": "4ac75de58a84a633a4ebf74a5090f5270c6f32d161322909bfc066cb112e2d04"
+      },
+      "p6hud-package-result": {
+        "privatePath": ".local/development/p6hud-initial-c4f78b7/p6hud-package-result.json",
+        "sha256": "c98bcdcfcf9dcd7aed91b6080b9fd55ea5735a30c2a61c43fc73931c65b8f46f"
+      },
+      "p6hud-resource-result": {
+        "privatePath": ".local/development/p6hud-initial-c4f78b7/p6hud-resource-result.json",
+        "sha256": "192aeb40fb5af0400d35c20ded49ca0cfb784d727279b08984089b3f48d8aaec"
+      },
+      "p6hud-unit-summary": {
+        "privatePath": ".local/development/p6hud-initial-c4f78b7/p6hud-unit-summary.json",
+        "sha256": "57b667a5783d0d8dad42a6cb74e2a58d0ec9545f37f9fbfa3601b92e287796f5"
+      },
+      "p6hud-verifier": {
+        "privatePath": ".local/development/p6hud-initial-c4f78b7/p6hud-verifier.json",
+        "sha256": "dacabbb437dd73bd476dd9bd6434f6ae985a51887ac62bbb1f656c64cfa6f5b7"
+      }
+    },
+    "result": "Initial build, 75 Unit and Camera, Resources, Managed and offline controls passed. Both reviewers flagged a hidden handoff error and overstated board height. Restored safe HTTP feedback and corrected the test bounds and guide. Fresh reviews on the repaired build."
+  },
+  "second": {
+    "source": "6e29b271e828ec8b1f4faee0e8de2723b20b6d3b",
+    "reports": {
+      "p6hud-attach-result": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-attach-result.json",
+        "sha256": "9c39e3071f8910659f17cb24edb0790c01860f01347da74836b80a14856e0c58"
+      },
+      "p6hud-code": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-code.md",
+        "sha256": "10b653dc243d44c9e118690de6b1427981b6e20a29c34e5c45a216dbd1b76f49"
+      },
+      "p6hud-ingress-summary": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-ingress-summary.json",
+        "sha256": "5e5c934baa7c6295456caecdb8d6c4e09ccefb7cb3c77dd8a009334ae6b6239c"
+      },
+      "p6hud-ingress-verification": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-ingress-verification.json",
+        "sha256": "8044cffd5998197d53506f79382484adaa6ecb26cb4ad1ac0aa756d443e3dc57"
+      },
+      "p6hud-managed-result": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-managed-result.json",
+        "sha256": "31476234c51e76464e39e54073f231e64b84ddab300bad50be6c6787548fa43f"
+      },
+      "p6hud-offline": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-offline.json",
+        "sha256": "1613f1ad8c973d197b6531a4da0e5ae8da110a7bd29d0b9919538b0a32f99e23"
+      },
+      "p6hud-outside-copy": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-outside-copy.json",
+        "sha256": "4b41899c4c261a5ce4e25e2a41526d768959f4864af06bc80347e9e5874450cc"
+      },
+      "p6hud-package-result": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-package-result.json",
+        "sha256": "39350ea45ae957bb6c354113619b98e92985de056a76af824a32b43546f144e8"
+      },
+      "p6hud-real-outer-stop": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-real-outer-stop.json",
+        "sha256": "833c59838ba7ba5541bcc25ef95d74e6322e9543a26aa2771847b1aef8337620"
+      },
+      "p6hud-real-recovery-check": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-real-recovery-check.json",
+        "sha256": "a312ba384789618f82d136c883550c17dc4fcbde84ba74f0f29486b65514163a"
+      },
+      "p6hud-req": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-req.md",
+        "sha256": "3d25f078b59c77584149f8c50274fd95147d46793ff5c3aecca08a3782c6e56b"
+      },
+      "p6hud-resource-result": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-resource-result.json",
+        "sha256": "baa190783eb16c7f576cdd49b6ac6bfd3724b325d3b8587f4eb4574c810b8615"
+      },
+      "p6hud-unit-summary": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-unit-summary.json",
+        "sha256": "55aa77c89477c1bc75c213a96e5174d945a1244c3f20c4f91567e25fa513cc7a"
+      },
+      "p6hud-verifier": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/p6hud-verifier.json",
+        "sha256": "adfe52dbd4cc841549d5e02afbfd95fd379b74aae86eff6fb2867a55faf289a8"
+      },
+      "summary": {
+        "privatePath": ".local/development/p6hud-repair-6e29b27/summary.json",
+        "sha256": "49ecaf508a4bc60cf9b92886bc5f5d3cf29fa9cb83aa4bb28f0eed1324455260"
+      }
+    },
+    "result": "Earlier build and 241 automated checks passed. Reviewers passed source and noted stale HTTP status if a retry is rejected locally and a risk of clipping long highlighted names. Reset status before each handoff read, extended the native handoff test and moved the title into scrollable text before new reviews and checks."
+  },
+  "commands": [
+    "See docs/development/p6-live-hud.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "Responsive layout, compact camera bounds, and privacy-safe handoff failure and retry messages are covered by the native tests. On a dedicated session, local focus, refresh, player handoff and explicit unit selection passed. Both player views were checked for exact issued choices and unchanged positions.",
+  "limits": "One built-in layout and disposable local games. The LIVE footer indicates an attached session. It can still appear alongside an explicit failure after an ordinary refresh. Profile import, additional layouts and exports, Linux and owner style judgment remain separate."
+}
