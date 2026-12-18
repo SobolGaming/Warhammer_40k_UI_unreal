@@ -4,7 +4,7 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Live battlefield HUD](docs/development/p6-live-hud.md)** opens on the connection form. During play, use **Action** for the current choice, **Roster** for disclosed public information and **Session** for the ID, server details and command outcome. The inspector sits below the board in compact windows and beside it in wide windows. The top bar offers **Frame board**, **Refresh** and **Hand off**. Only the next player should select Ready.
 
-**[Vehicle inspection](docs/development/p3-rectangular-hulls.md)** shows vehicles with centered rectangular supports at their projected size and orientation. Click a hull to inspect its dimensions, facing and owner. Scroll down in the inspector to see the full details. This does not add vehicle placement or movement controls.
+**[Vehicle inspection](docs/development/p3-rectangular-hulls.md)** shows vehicles with centered rectangular supports at their projected size and orientation. Click a vehicle to inspect its support dimensions, facing and owner. Core determines the rules measurement footprint separately. Scroll down in the inspector to see the full details. This does not add vehicle placement or movement controls.
 
 **[Scout reserve setup](docs/development/p4-scout-reserve-setup.md)** lets you place a squad from Strategic Reserves during prebattle. Choose the reserve setup action and enter or pick each model’s position in your deployment zone. Review the pink markers and confirm once. Core checks the positions. The separate Scout move uses paths for models already on the battlefield.
 

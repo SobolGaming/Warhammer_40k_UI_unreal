@@ -16,13 +16,13 @@ inline FVector DisplayPoint(const FVector& Inches, const FVector2D& Centre)
         -(Inches.Y - Centre.Y) * CmPerInch, Inches.Z * CmPerInch);
 }
 
-// Local +X is the hull length. DisplayPoint reflects Y, reversing the yaw.
-inline FRotator HullRotation(double FacingDegrees, double RotationDegrees)
+// Local +X is the support length. DisplayPoint reflects Y, reversing the yaw.
+inline FRotator SupportRotation(double FacingDegrees, double RotationDegrees)
 {
     return FRotator(0.0, -(FacingDegrees + RotationDegrees), 0.0);
 }
 
-inline FVector HullSizeCm(double LengthInches, double WidthInches)
+inline FVector SupportSizeCm(double LengthInches, double WidthInches)
 {
     return FVector(LengthInches * CmPerInch, WidthInches * CmPerInch, TokenHeightCm);
 }

@@ -324,7 +324,7 @@ bool FLiveCoreModelInventoryTest::RunTest(const FString& Parameters)
     const FString Key(TEXT("army-beta:scout-redeploy-unit:core-intercessor-like:001"));
     const auto Model = Entities->GetObjectField(Key);
     const auto Pose = Model->GetObjectField(TEXT("pose"));
-    const auto Shape = Model->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
+    auto Shape = Model->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
     const auto Center = Shape->GetObjectField(TEXT("center"));
     Pose->GetObjectField(TEXT("position"))->SetNumberField(TEXT("z_inches"), 2.5);
     if (!TestTrue(TEXT("A supplied elevated position is preserved"), Read())) { return false; }
@@ -383,7 +383,7 @@ bool FLiveCoreRectangularSupportTest::RunTest(const FString& Parameters)
     Pose->SetNumberField(TEXT("facing_degrees"), 345.25);
     Pose->GetObjectField(TEXT("position"))->SetNumberField(TEXT("z_inches"), 2.75);
     // Change just one support in the mixed inventory. The measurement geometry stays untouched.
-    const auto Shape = Model->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
+    auto Shape = Model->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
     Shape->SetStringField(TEXT("kind"), TEXT("rectangle"));
     Shape->SetField(TEXT("radius_inches"), MakeShared<FJsonValueNull>());
     Shape->SetNumberField(TEXT("length_inches"), 7.5);
@@ -437,6 +437,16 @@ bool FLiveCoreRectangularSupportTest::RunTest(const FString& Parameters)
     Center->SetNumberField(TEXT("y_inches"), 0.125);
     TestTrue(TEXT("Offset rectangle rejected atomically"), !Read() && State.ProjectionVersion == Version);
     Center->SetNumberField(TEXT("y_inches"), 0);
+
+    // Corrupt a different (circular) row while leaving the rectangle intact.
+    Shape = Entities->GetObjectField(State.Models[0].Id)->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
+    Reject(TEXT("Circle cannot carry length"), TEXT("length_inches"), MakeShared<FJsonValueNumber>(7.5));
+    Reject(TEXT("Circle cannot carry width"), TEXT("width_inches"), MakeShared<FJsonValueNumber>(5));
+    Reject(TEXT("Circle requires rotation"), TEXT("rotation_degrees"), nullptr);
+    Reject(TEXT("Circle requires a normalized angle"), TEXT("rotation_degrees"), MakeShared<FJsonValueNumber>(360));
+    Reject(TEXT("Circle cannot carry unknown fields"), TEXT("extra"), MakeShared<FJsonValueNull>());
+    Reject(TEXT("Circle cannot carry vertices"), TEXT("vertices"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(Center)}));
     Model->SetStringField(TEXT("state"), TEXT("destroyed"));
     TestTrue(TEXT("A retained hull pose stays out of the visible inventory"),
         Read() && !FindHull() && State.Models.Num() == 9 && State.UnplacedModelCount == 5);
@@ -550,7 +560,7 @@ bool LoadUnitSelectionControl(FAutomationTestBase& Test, const FString& Decision
         if (FString(Location) == TEXT("placed"))
         {
             TSharedPtr<FJsonObject> Geometry, Pose;
-            if (!E01::ParseObject(TEXT(R"({"support_shape":{"kind":"circle","radius_inches":1,"center":{"x_inches":0,"y_inches":0}}})"), Geometry, ParseError) ||
+            if (!E01::ParseObject(TEXT(R"({"support_shape":{"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"radius_inches":1,"center":{"x_inches":0,"y_inches":0}}})"), Geometry, ParseError) ||
                 !E01::ParseObject(TEXT(R"({"position":{"x_inches":2,"y_inches":4,"z_inches":0},"facing_degrees":0})"), Pose, ParseError))
             { Test.AddError(TEXT("Invalid synthetic unit selection geometry")); }
             Model->SetObjectField(TEXT("geometry"), Geometry);

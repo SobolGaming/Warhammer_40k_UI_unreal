@@ -33,7 +33,7 @@ FString Projection(int32 Count)
     {
         Models.Add(FString::Printf(TEXT(R"("model-%d":{"entity_kind":"model","model_instance_id":"model-%d","owner_player_id":"player-a",
             "unit_instance_id":"unit-1","rules_unit_instance_id":"unit-1","state":"undeployed","pose":null,
-            "geometry":{"support_shape":{"kind":"circle","center":{"x_inches":0,"y_inches":0},"radius_inches":%d.125}}})"),
+            "geometry":{"support_shape":{"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":%d.125}}})"),
             Number, Number, Number));
     }
     FString Json = TEXT(R"({
@@ -314,7 +314,7 @@ FString DisembarkProjection(int32 Count, ELiveCoreGroundAction Action)
             "unit_instance_id":"carrier","rules_unit_instance_id":"carrier","state":"placed",
             "state_context":{"reserve_kind":null,"transport_unit_instance_id":null},
             "pose":{"position":{"x_inches":7,"y_inches":57,"z_inches":0},"facing_degrees":0},
-            "geometry":{"support_shape":{"kind":"circle","center":{"x_inches":0,"y_inches":0},"radius_inches":1.75}}},
+            "geometry":{"support_shape":{"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":1.75}}},
         )"));
     return Body;
 }
@@ -369,7 +369,7 @@ bool FLiveCoreNormalOfferTest::RunTest(const FString& Parameters)
     Block(TEXT(R"("selected_movement_action_grants":[])"), TEXT(R"("selected_movement_action_grants":[{}])"));
     Block(TEXT(R"("selected_movement_action_grant_hook_ids":[])"), TEXT(R"("selected_movement_action_grant_hook_ids":["grant"])"));
     Block(TEXT("normal_move"), TEXT("advance"));
-    Block(TEXT(R"({"kind":"circle","center":{"x_inches":0,"y_inches":0},"radius_inches":1.125})"),
+    Block(TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":1.125})"),
         LiveCoreDeploymentTest::RectangleSupport);
     Block(TEXT(R"("owner_player_id":"player-a")"), TEXT(R"("owner_player_id":"player-b")"));
     Block(TEXT(R"("z_inches":0)"), TEXT(R"("z_inches":1)"));
@@ -1003,7 +1003,7 @@ bool CheckDisembark(FAutomationTestBase& Test, ELiveCoreGroundAction ExpectedAct
     Block(TEXT(R"("model_instance_id":"vehicle","owner_player_id":"player-a")"),
         TEXT(R"("model_instance_id":"vehicle","owner_player_id":"player-b")"));
     Block(TEXT(R"("rules_unit_instance_id":"carrier")"), TEXT(R"("rules_unit_instance_id":"other")"));
-    Block(TEXT(R"({"kind":"circle","center":{"x_inches":0,"y_inches":0},"radius_inches":1.75})"),
+    Block(TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":1.75})"),
         LiveCoreDeploymentTest::RectangleSupport);
     Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"destroyed")"));
     Block(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"other")"));
@@ -1013,7 +1013,7 @@ bool CheckDisembark(FAutomationTestBase& Test, ELiveCoreGroundAction ExpectedAct
             "unit_instance_id":"carrier","rules_unit_instance_id":"carrier","state":"placed",
             "state_context":{"reserve_kind":null,"transport_unit_instance_id":null},
             "pose":{"position":{"x_inches":8,"y_inches":57,"z_inches":0},"facing_degrees":0},
-            "geometry":{"support_shape":{"kind":"circle","center":{"x_inches":0,"y_inches":0},"radius_inches":1}}},)"));
+            "geometry":{"support_shape":{"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":1}}},)"));
 
     // Each copy is individually valid, but the two copies must agree on the mode.
     const int32 Split = Original.Find(TEXT("\"pending_proposal\""), ESearchCase::CaseSensitive);

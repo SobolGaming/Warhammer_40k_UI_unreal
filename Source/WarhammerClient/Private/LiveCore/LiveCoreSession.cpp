@@ -254,13 +254,27 @@ bool PublicRosters(const TSharedPtr<FJsonObject>& Projection, FLiveCoreState& Ca
     return true;
 }
 
+// Core 49.3 uses the same complete seven-field shape envelope for circular
+// and rectangular supports. Neither can carry vertices or a center offset.
+bool CenteredSupport(const TSharedPtr<FJsonObject>& Shape, double& RotationDegrees)
+{
+    const auto Center = Object(Shape, TEXT("center"));
+    const TArray<TSharedPtr<FJsonValue>>* Vertices = nullptr;
+    double X, Y;
+    return Shape.IsValid() && Shape->Values.Num() == 7 &&
+        Number(Center, TEXT("x_inches"), X) && Number(Center, TEXT("y_inches"), Y) &&
+        Center->Values.Num() == 2 && X == 0.0 && Y == 0.0 &&
+        Array(Shape, TEXT("vertices"), Vertices) && Vertices->IsEmpty() &&
+        Number(Shape, TEXT("rotation_degrees"), RotationDegrees) &&
+        RotationDegrees >= 0.0 && RotationDegrees < 360.0;
+}
+
 bool CenteredCircle(const TSharedPtr<FJsonObject>& Model, double& Radius)
 {
     const auto Shape = Object(Object(Model, TEXT("geometry")), TEXT("support_shape"));
-    const auto Center = Object(Shape, TEXT("center"));
-    double X, Y;
-    return IsString(Shape, TEXT("kind"), TEXT("circle")) &&
-        Number(Center, TEXT("x_inches"), X) && Number(Center, TEXT("y_inches"), Y) && X == 0.0 && Y == 0.0 &&
+    double Rotation;
+    return IsString(Shape, TEXT("kind"), TEXT("circle")) && CenteredSupport(Shape, Rotation) &&
+        Null(Shape, TEXT("length_inches")) && Null(Shape, TEXT("width_inches")) &&
         Number(Shape, TEXT("radius_inches"), Radius) && Radius > 0;
 }
 
@@ -269,20 +283,13 @@ bool DisplaySupport(const TSharedPtr<FJsonObject>& Model, FLiveCoreModel& Item)
     if (CenteredCircle(Model, Item.RadiusInches)) { return true; }
 
     const auto Shape = Object(Object(Model, TEXT("geometry")), TEXT("support_shape"));
-    const auto Center = Object(Shape, TEXT("center"));
-    const TArray<TSharedPtr<FJsonValue>>* Vertices = nullptr;
-    FLiveCoreRectangle Hull;
-    double X, Y;
-    if (!IsString(Shape, TEXT("kind"), TEXT("rectangle")) || Shape->Values.Num() != 7 ||
-        !Number(Center, TEXT("x_inches"), X) || !Number(Center, TEXT("y_inches"), Y) ||
-        Center->Values.Num() != 2 || X != 0.0 || Y != 0.0 ||
-        !Null(Shape, TEXT("radius_inches")) || !Array(Shape, TEXT("vertices"), Vertices) || !Vertices->IsEmpty() ||
-        !Number(Shape, TEXT("length_inches"), Hull.LengthInches) || Hull.LengthInches <= 0.0 ||
-        !Number(Shape, TEXT("width_inches"), Hull.WidthInches) || Hull.WidthInches <= 0.0 ||
-        !Number(Shape, TEXT("rotation_degrees"), Hull.RotationDegrees) ||
-        Hull.RotationDegrees < 0.0 || Hull.RotationDegrees >= 360.0)
+    FLiveCoreRectangle Rectangle;
+    if (!IsString(Shape, TEXT("kind"), TEXT("rectangle")) || !CenteredSupport(Shape, Rectangle.RotationDegrees) ||
+        !Null(Shape, TEXT("radius_inches")) ||
+        !Number(Shape, TEXT("length_inches"), Rectangle.LengthInches) || Rectangle.LengthInches <= 0.0 ||
+        !Number(Shape, TEXT("width_inches"), Rectangle.WidthInches) || Rectangle.WidthInches <= 0.0)
     { return false; }
-    Item.Rectangle = Hull;
+    Item.Rectangle = Rectangle;
     return true;
 }
 

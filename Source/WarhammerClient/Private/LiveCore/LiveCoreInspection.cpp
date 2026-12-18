@@ -47,11 +47,11 @@ bool TokenHit(const FVector& Offset, const FVector& Ray, const FLiveCoreModel& M
 
     if (Model.Rectangle.IsSet())
     {
-        const FLiveCoreRectangle& Hull = Model.Rectangle.GetValue();
-        const FVector Half = HullSizeCm(Hull.LengthInches, Hull.WidthInches) * 0.5;
+        const FLiveCoreRectangle& Support = Model.Rectangle.GetValue();
+        const FVector Half = SupportSizeCm(Support.LengthInches, Support.WidthInches) * 0.5;
         if (Half.ContainsNaN() || Half.X <= 0.0 || Half.Y <= 0.0 ||
-            !FMath::IsFinite(Hull.RotationDegrees) || !FMath::IsFinite(Model.FacingDegrees)) { return false; }
-        const FRotator Rotation = HullRotation(Model.FacingDegrees, Hull.RotationDegrees);
+            !FMath::IsFinite(Support.RotationDegrees) || !FMath::IsFinite(Model.FacingDegrees)) { return false; }
+        const FRotator Rotation = SupportRotation(Model.FacingDegrees, Support.RotationDegrees);
         const FVector Start = Rotation.UnrotateVector(Offset);
         const FVector LocalRay = Rotation.UnrotateVector(Ray);
         return ClipAxis(Start.X, LocalRay.X, -Half.X, Half.X, Entry, Exit) &&
@@ -160,9 +160,9 @@ FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)
             *Model.Id, *Model.OwnerPlayerId, Model.PositionInches.X, Model.PositionInches.Y, Model.PositionInches.Z, Model.FacingDegrees);
         if (Model.Rectangle.IsSet())
         {
-            const auto& Hull = Model.Rectangle.GetValue();
-            Text += FString::Printf(TEXT("\nHull (in)   %.3f x %.3f   Local Rotation   %.3f°"),
-                Hull.LengthInches, Hull.WidthInches, Hull.RotationDegrees);
+            const auto& Support = Model.Rectangle.GetValue();
+            Text += FString::Printf(TEXT("\nRectangular support (in)   %.3f x %.3f   Local Rotation   %.3f°"),
+                Support.LengthInches, Support.WidthInches, Support.RotationDegrees);
         }
         Text += TEXT("\nClick empty space to clear.");
     }

@@ -70,10 +70,10 @@ $taskExe = (Get-Content -LiteralPath './.local/p3rect-client-executable.txt' -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
-## P3RECT-V1 — Inspect both hulls
+## P3RECT-V1 — Inspect both vehicles
 
-1. Open the prepared game as A. Check for two rectangular tokens, two placed and zero unplaced at the shooter choice. Click each token and read the model inspector. Scroll the inspector if needed.
-2. Verify the owners, 7.5 × 5 inch hulls and respective X, Y and facing. A is at 6.6, 57.4 facing 0°. B is at 40, 57.4 facing 180°. Only A’s token should focus a shooter choice. Click empty board to clear. Do not submit any option.
+1. Open the prepared game as A. The inspector reports rectangular support dimensions independently of the rules measurement geometry. Check for two rectangular tokens, two placed and zero unplaced at the shooter choice. Click each token and read the model inspector. Scroll the inspector if needed.
+2. Verify the owners, 7.5 × 5 inch supports and respective X, Y and facing. A is at 6.6, 57.4 facing 0°. B is at 40, 57.4 facing 180°. Only A’s token should focus a shooter choice. Click empty board to clear. Do not submit any option.
 
 ## P3RECT-V2 — Check focus and privacy
 

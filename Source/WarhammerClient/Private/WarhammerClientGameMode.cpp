@@ -1619,9 +1619,9 @@ void FLiveCoreScene::RebuildBoard()
         const FVector Location = DisplayPoint(Model.PositionInches, Centre) + FVector(0, 0, Height * 0.5);
         if (Model.Rectangle.IsSet())
         {
-            const auto& Hull = Model.Rectangle.GetValue();
-            ModelTokens.Add(Box(Location, Warhammer::LiveCore::HullSizeCm(Hull.LengthInches, Hull.WidthInches),
-                ModelBlue, Warhammer::LiveCore::HullRotation(Model.FacingDegrees, Hull.RotationDegrees)));
+            const auto& Support = Model.Rectangle.GetValue();
+            ModelTokens.Add(Box(Location, Warhammer::LiveCore::SupportSizeCm(Support.LengthInches, Support.WidthInches),
+                ModelBlue, Warhammer::LiveCore::SupportRotation(Model.FacingDegrees, Support.RotationDegrees)));
         }
         else
         {

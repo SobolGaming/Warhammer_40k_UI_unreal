@@ -160,7 +160,7 @@ bool FLiveCoreRectangularRayTest::RunTest(const FString& Parameters)
     State.Models[0].Rectangle = FLiveCoreRectangle{7.5, 5.0, 0};
 
     // Independent oracle for the shifted, Y-reflected board. Half extents are 9.525 by 6.35 cm.
-    TestTrue(TEXT("Full displayed size in centimetres"), HullSizeCm(7.5, 5).Equals(FVector(19.05, 12.7, 1.4), 1.e-6));
+    TestTrue(TEXT("Full displayed size in centimetres"), SupportSizeCm(7.5, 5).Equals(FVector(19.05, 12.7, 1.4), 1.e-6));
     const FVector Base(10.795, 8.89, 6.985);
     const FVector Above = Base + FVector(0, 0, 100);
     const FVector Down(0, 0, -1);
@@ -173,7 +173,7 @@ bool FLiveCoreRectangularRayTest::RunTest(const FString& Parameters)
     State.Models[0].FacingDegrees = 345.25;
     State.Models[0].Rectangle->RotationDegrees = 59.75;
     TestTrue(TEXT("The displayed length axis respects both rotations and handedness"),
-        HullRotation(345.25, 59.75).Vector().Equals(FVector(0.70710678, -0.70710678, 0), 1.e-6));
+        SupportRotation(345.25, 59.75).Vector().Equals(FVector(0.70710678, -0.70710678, 0), 1.e-6));
     TestEqual(TEXT("Rotated long axis"), PickModel(State, Above + FVector(6, -6, 0), Down), 0);
     TestEqual(TEXT("Outside the short axis despite being in the bounding box"),
         PickModel(State, Above + FVector(6, 6, 0), Down), INDEX_NONE);
@@ -189,8 +189,8 @@ bool FLiveCoreRectangularRayTest::RunTest(const FString& Parameters)
     const FString Summary = ModelSummary(State, 0);
     TestTrue(TEXT("Inspector shows the issued model, pose, owner, dimensions and local rotation"),
         Summary.Contains(State.Models[0].Id, ESearchCase::CaseSensitive) && Summary.Contains(TEXT("player-b")) &&
-        Summary.Contains(TEXT("345.250")) && Summary.Contains(TEXT("Hull (in)")) && Summary.Contains(TEXT("7.500 x 5.000")) &&
-        Summary.Contains(TEXT("Rotation")) && Summary.Contains(TEXT("59.750")));
+        Summary.Contains(TEXT("345.250")) && Summary.Contains(TEXT("Rectangular support (in)")) && Summary.Contains(TEXT("7.500 x 5.000")) &&
+        !Summary.Contains(TEXT("Hull")) && Summary.Contains(TEXT("Rotation")) && Summary.Contains(TEXT("59.750")));
     State.Models.Add(Circle);
     State.Models[1].PositionInches.Z -= 1;
     TestEqual(TEXT("Nearer hull wins over circle"), PickModel(State, Above, Down), 0);
@@ -202,7 +202,7 @@ bool FLiveCoreRectangularRayTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Tie remains stable in reverse order"), PickModel(State, Above, Down), 0);
     State.bHandoffPending = true;
     TestTrue(TEXT("Handoff suppresses picking and hull details"),
-        PickModel(State, Above, Down) == INDEX_NONE && !ModelSummary(State, 1).Contains(TEXT("Hull (in)")));
+        PickModel(State, Above, Down) == INDEX_NONE && !ModelSummary(State, 1).Contains(TEXT("Rectangular support (in)")));
     TestEqual(TEXT("Inspection stays local"), State.AcceptedActionCount, 0);
     return true;
 }

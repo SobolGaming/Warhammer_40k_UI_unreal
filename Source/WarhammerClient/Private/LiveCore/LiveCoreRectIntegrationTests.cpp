@@ -40,8 +40,8 @@ public:
             State.Models.Num() != 2 || State.UnplacedModelCount != 0)
         { return Finish(TEXT("Expected a verified two-vehicle Shooting view without a submission.")); }
 
-        if (!CheckHull(State, true, bViewerA) || !CheckHull(State, false, false))
-        { return Finish(TEXT("Unexpected hull geometry, hit test, inspector or focus binding.")); }
+        if (!CheckSupport(State, true, bViewerA) || !CheckSupport(State, false, false))
+        { return Finish(TEXT("Unexpected support geometry, hit test, inspector or focus binding.")); }
         if (!bViewerA)
         {
             if (!State.Options.IsEmpty() || State.DecisionPresentation != ELiveCoreDecisionPresentation::OtherActor)
@@ -73,7 +73,7 @@ public:
     }
 
 private:
-    static bool CheckHull(const FLiveCoreState& State, bool bOwnerA, bool bCanFocus)
+    static bool CheckSupport(const FLiveCoreState& State, bool bOwnerA, bool bCanFocus)
     {
         using namespace Warhammer::LiveCore;
         const FString Owner = bOwnerA ? TEXT("player-a") : TEXT("player-b");

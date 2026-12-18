@@ -21,7 +21,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live inspection test. Verify unchanged player views and owned host cleanup.
-- [ ] **P3RECT-V1 — Inspect both hulls.** Open as A. Inspect two rectangular tokens, each 7.5 × 5 inches. Verify A at (6.6, 57.4) facing 0° and B at (40, 57.4) facing 180°. Only A can focus a shooter choice. Clear with an empty click. Do not submit.
+- [ ] **P3RECT-V1 — Inspect both vehicles.** Open as A. Inspect two rectangular supports, each 7.5 × 5 inches. The inspector must distinguish these dimensions from the rules measurement footprint. Verify A at (6.6, 57.4) facing 0° and B at (40, 57.4) facing 180°. Only A can focus a shooter choice. Clear with an empty click. Do not submit.
 - [ ] **P3RECT-V2 — Check focus and privacy.** Focus A from the list, check the board and inspector, refresh and verify focus clears with zero accepted. Hand off privately to B. Inspect A and verify no control to submit A’s choice. Close, check both players’ views and stop the host.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-rectangular-hulls.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
