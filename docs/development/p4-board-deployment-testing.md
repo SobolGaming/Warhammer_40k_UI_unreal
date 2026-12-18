@@ -2,6 +2,16 @@
 
 The [canonical plan](../plans/unreal-migration-plan.md) owns scope and status. Use the Windows x64 Development Game with Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use one managed server at a time. The screen test starts from a fresh game in the client. No Python session helper is needed for the screen test.
 
+## Prepared workstation copy
+
+No rebuild is needed on this workstation. Source `bc9191815bd2770d8253cc0a70c0bc3195017ea7` produced 50 files (977,303,217 bytes). The complete Windows folder was copied and compared by relative path and SHA-256. The nested executable SHA-256 is `95eb44e2e278841a01399d3fb8fd4df1915e945d25fd4b88961aed9aafa530ad`. With the existing isolated 49.3.0 runtime, open PowerShell 7 and run this command directly.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.3.0 -Port 19158 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4board\bc91918\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+Follow [P4B-V1](#p4b-v1--input-and-privacy) and [P4B-V2](#p4b-v2--placement-and-inspection) below. The prepared package is a local development artifact. A different checkout needs the complete build below.
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
@@ -60,7 +70,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p4board-client-executable.txt' -R
 ## P4B-V1 — Input and privacy
 
 1. Choose Connect / create session. As A select the fixed pair Assassination and Bring It Down. At each switch use Hand off, verify the curtain, then Ready. Switch to B, choose the same pair, return to A and complete reserve declarations. Switch to B and choose the scout unit. Scroll to the five deployment rows. Expect zero placed and fourteen unplaced.
-2. Type 11.25 in the first X and 125 in the second facing. Choose Pick X/Y for row two. Check the board prompt names row two. Click the black space beside the board and try a left drag across the board. Neither may supply a point. Press Escape, then click the board. The row must remain empty apart from its facing.
+2. Type 11.25 in the first X and 125 in the second facing. Choose Pick X/Y for row two. Check the board prompt names row two. Click the black space beside the board and try a left drag across the board. Neither may supply a point. Check the prompt stays on row two after each attempt. Press Escape, verify the prompt disappears, then click the board. The row must remain empty apart from its facing.
 3. Arm row two again. Click an open spot on the board. Only row two’s X/Y should change. Check the prompt is gone. Click elsewhere without arming and ensure those values stay put. Cancel the draft. Arm a different row and hand off. Check the privacy curtain and that A has no B editor. Return to B and check all fields are fresh and no pick is active.
 
 ## P4B-V2 — Placement and inspection

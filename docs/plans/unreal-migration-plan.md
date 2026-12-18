@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 190, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 191, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,14 +14,14 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Bind an explicit Pick X/Y control to the issued model and current viewer, request, revision and projection. Show which row is active. A valid point replaces only that X/Y pair at 0.001-inch precision and ends picking. Preserve facing, all other input and the existing Tab order.
-- [ ] Deproject through the current camera and viewport geometry. Invert the display transform on the ground plane with board centre, Y direction and units intact. Reject invalid rays and outside hits without clamping. Retain normal unarmed inspection, camera and UI input. Never turn a drag into a point.
-- [ ] Keep picks local. Clear targeting on Escape, cancel, review, focus loss, session change and teardown. Never expose a prior viewer’s draft. Require the existing complete review and explicit confirmation before Core receives any deployment.
+- [x] Bind an explicit Pick X/Y control to the issued model and current viewer, request, revision and projection. Show which row is active. A valid point replaces only that X/Y pair at 0.001-inch precision and ends picking. Preserve facing, all other input and the existing Tab order.
+- [x] Deproject through the current camera and viewport geometry. Invert the display transform on the ground plane with board centre, Y direction and units intact. Reject invalid rays and outside hits without clamping. Retain normal unarmed inspection, camera and UI input. Never turn a drag into a point.
+- [x] Keep picks local. Clear targeting on Escape, cancel, review, focus loss, session change and teardown. Never expose a prior viewer’s draft. Require the existing complete review and explicit confirmation before Core receives any deployment.
 
 ### Verification
 
-- [ ] Independent CODE and requirements audits of frozen source. Cover transform and bounds, camera changes, stale targets, row isolation, one-shot consumption and preservation of typed values in native tests.
-- [ ] Build Windows x64 Editor and standalone Game, cook and compare the complete copy. Run offline controls, native Unit and Camera, packaged resources and Managed and Attach, then both real deployment regressions including HTTP 422 recovery.
+- [x] Independent CODE and requirements audits of frozen source. Cover transform and bounds, camera changes, stale targets, row isolation, one-shot consumption and preservation of typed values in native tests.
+- [x] Build Windows x64 Editor and standalone Game, cook and compare the complete copy. Run offline controls, native Unit and Camera, packaged resources and Managed and Attach, then both real deployment regressions including HTTP 422 recovery.
 - [ ] **P4B-V1 — Input and privacy.** Start a fresh game, select fixed Assassination and Bring It Down as A and B, complete reserves as A, then choose B’s scout unit. On the empty board check a specific row, off-board click, drag, Escape, arm again, click, one-shot behaviour, typed facing, neighbour preservation and cancellation. Hand off with a pick active. Check A has no B editor and B returns to an empty, inactive draft.
 - [ ] **P4B-V2 — Review through handoff.** Use a board pick near (3,3) for the first scout. Fill the other rows at (3,4.8), (3,6.6), (4.8,3), (4.8,4.8), all facing 180°. Check the first picked value survives review and edit. Check zero placed before confirmation. Confirm once, inspect the accepted first scout against the reviewed coordinates, refresh and hand off to A. Check five placed, nine unplaced, next choices and normal inspection. Close normally and verify managed Core shutdown.
 
@@ -33,6 +33,16 @@ $taskExe = (Get-Content -LiteralPath './.local/p4board-client-executable.txt' -R
 ```
 
 Record tester, UTC, frozen revision and binary, Core identity, observations, cleanup and private evidence paths. Keep sessions and captures private. No owner styling decision is required.
+
+### Windows build and live Core
+
+The prepared copy on this workstation can be launched from any PowerShell 7 session without rebuilding or setting variables.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.3.0 -Port 19158 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4board\bc91918\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+[Source and native verification](evidence/2026-12-18-p4board-native.json) passed for `bc9191815bd2770d8253cc0a70c0bc3195017ea7`. Two independent source reviewers checked the frozen implementation and requirements. Windows Editor and Game built and the cook and full package comparison passed. All 139 offline controls, 50 native Unit and Camera tests, four packaged resource checks and three packaged Core workflows in each of Managed and Attach passed. The single-model regression and the fresh-game group test both passed against real Core. The six new tests cover board conversion, camera motion, row selection, stale state and input preservation. Live tests use the existing numeric submission path and cover rejection, reconciliation and both player views. Two compiler warnings in unchanged E02 proof files remain documented in the build record.
 
 ## P4-DEP2 — Deploy one small unit
 

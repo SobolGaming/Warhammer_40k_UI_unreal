@@ -1,0 +1,134 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "af0601a842bf37bdcef89ba6dfbdb5fd0dc57b21",
+  "criteria": "c4f6f59bd6f9909849f110da757241bf3a4476d1",
+  "runtimeSource": "bc9191815bd2770d8253cc0a70c0bc3195017ea7",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977303217,
+    "executableSha256": "95eb44e2e278841a01399d3fb8fd4df1915e945d25fd4b88961aed9aafa530ad",
+    "inventory": {
+      "privatePath": ".local/development/p4board-outside-copy.json",
+      "sha256": "756b272c2df1ec0b7771cf1b95ca60c873e4ac64f80555c000a58e0d67b78cb6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4board-package-result.json",
+      "sha256": "fce950c65891caa6b68b775a49810300267d9c0334074acd0f5dcf1b56994023"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T022534Z-5d4959e7/uat-stdout.log",
+      "sha256": "e73f9976224edc704657dcd0da487be311e20e7f9c330fb6e2bd5ec9de954d10"
+    },
+    "startedUtc": "2026-12-18T02:25:34.8152419Z",
+    "finishedUtc": "2026-12-18T02:27:28.0992742Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 28,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4board-offline.json",
+    "sha256": "bbb482fcc3c7fd6ed724f0c34248ad449db5b4f5e5dac1d7f7a8978e783c7535"
+  },
+  "native": {
+    "UnitAndCamera": {
+      "passed": 50,
+      "report": {
+        "privatePath": ".local/development/p4board-unit-20261218T022731Z/result.json",
+        "sha256": "32c168085543e61828a9676e074f7cf568995399155c3563c87e90eab58cfeab"
+      }
+    },
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T022752Z-6bc1c8cce9404969af9b949b2d5956ac/result.json",
+        "sha256": "b7fb852d9221ac0bb90cc17438a2664f7788d1c6449f147f26ac0488d485cc76"
+      },
+      "hostStop": null
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T022759Z-49f6941a5194483789dcb66f375445a9/result.json",
+        "sha256": "0f78b70140f67050b24a5f1b57a449ed39e50c214a659064717c5385078f39c8"
+      },
+      "hostStop": {
+        "forcedTermination": false,
+        "owned": true,
+        "status": "STOPPED"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T022901Z-2d38807045184012ac7658e19033513c/result.json",
+        "sha256": "aa06e133d035c9b7133054997f2761321de1dd55b486ad6597272316959c83a4"
+      },
+      "hostStop": {
+        "status": "ATTACHED_NOT_STOPPED",
+        "owned": false
+      },
+      "health": "ATTACHED_HEALTHY",
+      "ownerStop": "STOPPED",
+      "receipt": {
+        "privatePath": ".local/development/p4board-attach-result.json",
+        "sha256": "1f77015a060d6633bcf39dc94a5739dd466bda2eb4e2fecd4ba2fe0c1425214f"
+      }
+    },
+    "RealSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4board-real-20261218T022947Z/result.json",
+        "sha256": "a4c5c1c87c7791c09cdad25508076c6e96bc5306ddb67512f00a089aa54ed102"
+      },
+      "finalViews": {
+        "privatePath": ".local/development/p4board-real-recovery-check.json",
+        "sha256": "5cccba333f730185a0916cccb29fa0b95a6e8fbc04a8b920aaf7c07f49943880"
+      },
+      "ownerStop": {
+        "privatePath": ".local/development/p4board-real-outer-stop.json",
+        "sha256": "dfb2fc89910e850f04b09fb9d8672500d01180779f25fa3ec183b166bf789fa5"
+      },
+      "observations": "First HTTP 422 locked the command. Explicit replay and a matching offer restored editing. Corrected placement was committed. Both views confirmed six placed and eight undeployed, including player A at (7,57,0), facing zero, and five unchanged scouts."
+    },
+    "GroupSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4board-fresh-20261218T023014Z/result.json",
+        "sha256": "7d6413d1a835de6d848e12e8abe4e1fecc18f8b8c3c7795ec61b31cbc12bd347"
+      },
+      "observations": "Fresh game and player handoffs through public commands. Invalid group returned 422. Explicit replay and re-read verified the original offer without partial placement. One corrected submission placed all five with their issued identities, coordinates, radii and facings on both player projections."
+    }
+  },
+  "testsFinishedUtc": "2026-12-18T02:30:44.4912150Z",
+  "commands": [
+    "See docs/development/p4-board-deployment-testing.md for build, unit, resource, Managed, Attach, fresh game and single-model instructions.",
+    "Run each tests/migration/Test-*.ps1 named in offlinePassed with PowerShell 7, then python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Two separate fresh Codex subagents per source revision. No inherited conversation. Read only, no approvals, network, memory, code execution, author notes or peer reports by instruction. Local source inspection via shell. No separate OS read-only sandbox claimed. No runtime or graphical acceptance inferred.",
+    "current": {
+      "code1": {
+        "privatePath": ".local/development/p4board-code1.md",
+        "sha256": "a0ba16f1d800b61e5d72c801cdaeaa5015c790835032c179133f8e4d4e682e88"
+      },
+      "req1": {
+        "privatePath": ".local/development/p4board-req1.md",
+        "sha256": "f5bc02384a27fb39e7863ff9de2902f761dd28c71a7956ab0f8665dba137792d"
+      }
+    }
+  },
+  "limits": "New native tests exercise the local picker, not a scripted desktop. Real deployment regressions use numeric input on the Core 49.3.0 development recipe on loopback Windows. Group proof covers five and regression covers one. No general placement acceptance, real network, packaged distribution or Linux result. Graphical criteria tracked separately.",
+  "buildNotes": "UE unity build reported MSVC C4701 on Pixel in E02WorldInputTests.cpp:273 and Origin in E02WorldProofGameMode.cpp:544, both outside this change. No warning attributed to changed sources."
+}
