@@ -181,6 +181,7 @@ The existing launchers supply player-a and player-b through distinct environment
 
 
 - `BeginPlay` initializes the session object, required meshes/material, transient camera and light. Tick attaches the Slate overlay when the viewport/controller is available.
+- The attached game viewport broadcasts `OnCloseRequested` before UE 5.8 drops its scene viewport reference. The client drains queued Slate draws here so the render thread can release any temporary references while the game thread still owns the viewport. The captureless callback runs only on close. Scene shutdown removes it through a weak reference to the subscribed viewport client.
 - `SLiveCorePanel` contains endpoint, create, known-session ID/Open, typed decision explanations, immediate-submit options, the deployment editor, outcome/errors, refresh, reconcile and Frame board controls. The board occupies a separate hit-testable camera surface beside the panel.
 - `Changed` rebuilds presentation actors only for a newly applied session/projection delivery. The board is a flat display mesh; real terrain polygon boundaries are thin raised outlines; objectives and placed models use discs. These meshes have no gameplay collision and do not define legality.
 - Core coordinates are inches. `DisplayPoint` recenters the board, converts to centimetres and reverses the table Y axis for Unreal display. Models without authoritative poses stay absent; no deployment position is fabricated.

@@ -32,6 +32,7 @@
 #include "Misc/Parse.h"
 #include "Styling/CoreStyle.h"
 #include "Rendering/DrawElementTypes.h"
+#include "Rendering/SlateRenderer.h"
 #include "SceneView.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/Input/SButton.h"
@@ -91,6 +92,8 @@ struct FLiveCoreScene
     uint64 RenderedProjectionVersion = 0;
     bool bAttached = false;
     FDelegateHandle ActivationHandle;
+    TWeakObjectPtr<UGameViewportClient> CloseSource;
+    FDelegateHandle CloseHandle;
     Warhammer::LiveCore::FTabletopCamera CameraNavigation;
 #if WITH_DEV_AUTOMATION_TESTS && WITH_E02_AUTOMATION_DRIVER
     TOptional<Warhammer::LiveCore::FTabletopCamera> NavigationBeforeInputProof;
@@ -1578,6 +1581,18 @@ void FLiveCoreScene::Attach()
     Panel = SNew(SLiveCorePanel, this, StaticCastSharedRef<SWidget>(CameraSurface.ToSharedRef()));
     Overlay = Panel;
     Viewport()->AddViewportWidgetContent(Overlay.ToSharedRef(), 10);
+    // UE 5.8 Slate draws can pin the scene viewport on the render thread.
+    // Finish those draws while UGameEngine still owns it on the game thread.
+    CloseSource = Viewport();
+    CloseHandle = CloseSource->OnCloseRequested().AddLambda([](FViewport*)
+    {
+        if (!IsInGameThread() || !FSlateApplication::IsInitialized()) { return; }
+        if (FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer())
+        {
+            Renderer->FlushCommands();
+            UE_LOG(LogTemp, Display, TEXT("Slate draw queue drained before game viewport release"));
+        }
+    });
     FInputModeUIOnly Input;
     Input.SetWidgetToFocus(Panel);
     Controller->SetInputMode(Input);
@@ -1723,6 +1738,12 @@ void FLiveCoreScene::RebuildBoard()
 
 void FLiveCoreScene::Shutdown()
 {
+    if (UGameViewportClient* Source = CloseSource.Get())
+    {
+        Source->OnCloseRequested().Remove(CloseHandle);
+    }
+    CloseSource.Reset();
+    CloseHandle.Reset();
     Session->OnChanged.Unbind();
     Session->Shutdown();
     if (FSlateApplication::IsInitialized()) { FSlateApplication::Get().OnApplicationActivationStateChanged().Remove(ActivationHandle); }
