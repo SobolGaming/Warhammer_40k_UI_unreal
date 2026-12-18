@@ -8,15 +8,15 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-SC1 — One straight Scout move
 
-[PR #16](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/16) merged as `24b4e0a47d33a08cdec8c6f82eb3e1f425026d9a` at 2026-12-18 14:01:40 UTC. Branch `codex/p4-scout-move` starts at that merge. Use [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3345-L3364) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
+[PR #16](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/16) merged as `24b4e0a47d33a08cdec8c6f82eb3e1f425026d9a` at 2026-12-18 14:01:40 UTC. Branch `codex/p4-scout-move` for [PR #17](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/17) starts at that merge. Use [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3345-L3364) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
 
 **Stop after the first ordinary Scout move and the next player's prebattle choices.** Support one unsplit, unattached ground unit of one to five placed, centered circular models. Leave transports, reserves, intermediate waypoints, other movement kinds and Linux acceptance open.
 
 ### Implementation
 
-- [ ] Bind the standard `submit_scout_move` offer to the current viewer, revision, action, rule, issued distance, proposal context, ordered members and original poses. Block stale, mixed and unsupported offers.
-- [ ] Show the issued distance, each starting pose and a typed or board-picked destination. Review straight ground paths with pink endpoints and inspectable original models. Support edit, cancel and privacy-cleared handoff.
-- [ ] Confirm once using a public `ScoutMoveProposal` and a two-pose `PathWitness` entry per member, including unchanged models. Preserve full starts and facings. Core alone validates movement. Reconcile the original rejected command and verify the unchanged offer before restoring edits.
+- [x] Bind the standard `submit_scout_move` offer to the current viewer, revision, action, rule, issued distance, proposal context, ordered members and original poses. Block stale, mixed and unsupported offers.
+- [x] Show the issued distance, each starting pose and a typed or board-picked destination. Review straight ground paths with pink endpoints and inspectable original models. Support edit, cancel and privacy-cleared handoff.
+- [x] Confirm once using a public `ScoutMoveProposal` and a two-pose `PathWitness` entry per member, including unchanged models. Preserve full starts and facings. Core alone validates movement. Reconcile the original rejected command and verify the unchanged offer before restoring edits.
 
 ### Verification
 
