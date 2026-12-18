@@ -256,6 +256,14 @@ struct FLiveCoreAttackCount
     int32 Cost = 0;
 };
 
+// IDs and faces are indexed by position in the roll, independent of option order.
+struct FLiveCoreAttackDice
+{
+    FString UnitId;
+    FString OptionIds[2];
+    int32 Faces[2] = {};
+};
+
 struct FLiveCoreShot
 {
     FString WeaponId;
@@ -348,6 +356,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreOverwatchOffer> Overwatch;
     TSharedPtr<const FLiveCoreShootingOffer> Shooting;
     TOptional<FLiveCoreAttackCount> AttackCount;
+    TOptional<FLiveCoreAttackDice> AttackDice;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;
     TArray<FLiveCoreTerrain> Terrain;
