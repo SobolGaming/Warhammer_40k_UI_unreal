@@ -1,10 +1,12 @@
 # Unreal client migration and development plan
 
-**Revision 233, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 234, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+**Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
 
 ## P6-HUD1 — First live battlefield HUD
 
@@ -22,7 +24,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 - [x] **P6HUD-V1 — Read and navigate.** Open a prepared Movement game using the packaged client. Check the disconnected form, phase, viewer, board framing, roster, model readout and unit choices at compact and larger sizes. Exercise panel scrolling, board zoom and framing, inspect one squad and verify the highlight. Check unchanged revision and zero accepted actions.
 - [x] **P6HUD-V2 — Change viewers and act.** Pass control to B. Verify the curtain and absence of A’s private data and submission controls. Return to A and submit only the placed unit. Verify HTTP 200, one acceptance, A’s three issued actions and unchanged models for both viewers. Close normally and verify host cleanup.
 - [x] **P6HUD-V3 — Failed handoff.** Launch again with only B’s disposable credential invalid in the child. Check HTTP 401 on the curtain, retry once, and verify that both failures keep the previous game hidden. Close and compare both players’ models and choices again before stopping the host.
-- [ ] **P6HUD-H1 — Owner visual direction, blocks merge.** Inspect the verified compact and large captures linked below. Judge text size, contrast, panel density, clarity of the highlighted unit and space for the board. Approve this direction or describe the specific adjustments needed. No commands or functional retesting required. Record the decision against the tested build before merge.
+- [x] **P6HUD-H1 — Owner visual direction approved.** Inspect the verified compact and large captures linked below. Judge text size, contrast, panel density, clarity of the highlighted unit and space for the board. Approve this direction or describe the specific adjustments needed. No commands or functional retesting required. Record the decision against the tested build before merge.
 
 Both initial source reviews of `c4f78b7` requested changes. The curtain concealed the failure after a rejected handoff and the layout test omitted the inspector and help band. The repair at `6e29b27` passed both source reviews. Follow-up checks cover clearing a stale status before a local retry or projection dispatch and keeping long highlighted names inside the scrollable inspector. The [complete Windows procedure](../development/p6-live-hud.md) covers build, preparation, test steps and cleanup. Codex runs the functional checks with one visible Windows x64 Development Game at a time for at most ten minutes per run. The owner reviews visual style only. Keep raw captures and credentials private.
 
@@ -57,7 +59,9 @@ Open these two local files at native size on the test workstation. They show the
 - Compact (1201 × 721) — `C:\SWDev\warhammer\Warhammer_40k_UI_unreal\.local\development\p6hud-visible-captures\37-compact-approval.jpg`
 - Wide (3840 × 2088) — `C:\SWDev\warhammer\Warhammer_40k_UI_unreal\.local\development\p6hud-visible-captures\36-wide-approval.jpg`
 
-Judge how easily you can read the labels, distinguish the highlighted squad and tell the preview from the submit button. Check whether the contrast, spacing and board area feel right. Reply with approval for **P6HUD-H1** or name the changes you want. This is the only outstanding verification for PR #28. The raw captures stay on the workstation.
+Judge how easily you can read the labels, distinguish the highlighted squad and tell the preview from the submit button. Check whether the contrast, spacing and board area feel right. Reply with approval for **P6HUD-H1** or name the changes you want. The raw captures stay on the workstation.
+
+**Approved by the owner on 2026-12-18 UTC** for runtime `d477728` at PR head `1dc052b`. The owner accepts this direction as a working baseline for basic Core controls and intends to revisit visual design after coverage. No further verification is outstanding for this increment.
 
 ## P3-SEL1 — Find the offered Movement unit on the board
 
@@ -95,7 +99,7 @@ The tested Windows x64 Development Game at `7d782aa` has 50 files (979,328,689 b
 
 ### Next increment
 
-- [ ] **P6-HUD1** passed functional verification for the first live HUD. [Visual approval](#owner-review-for-p6hud-h1) remains open.
+- [x] **P6-HUD1** passed functional verification and [owner review](#owner-review-for-p6hud-h1) for the first live HUD.
 
 ## P4-DS2 — Rapid Disembark after a Normal Move
 
@@ -1229,7 +1233,7 @@ Verification:
 
 ### P6 — Preserve profiles, adaptive HUD, preview and diagnostics
 
-[P6-HUD1](#p6-hud1--first-live-battlefield-hud) verifies a first built-in layout in the packaged game. Owner visual approval is pending. Profile compatibility and preview work remain open.
+[P6-HUD1](#p6-hud1--first-live-battlefield-hud) verifies a first built-in layout in the packaged game. The owner approved this direction for initial Core coverage. Profile compatibility and preview work remain open.
 
 Start shared presentation/view-model and composition interfaces alongside P2/P3; do not wait until all gameplay is complete to design profile compatibility.
 

@@ -111,7 +111,7 @@ Open the same ID as A. Hand off and select Ready. Check HTTP 401 and the retry b
 
 ## P6HUD-H1 — Visual direction
 
-The coordinator supplies compact and large captures of this build. Inspect both at native size. Check whether the text and contrast are comfortable, the panels leave enough board space, and the selected unit and command buttons are easy to identify. Reply with approval or specific changes. This owner decision blocks merge. Running the game again is optional. The [owner review section](../plans/unreal-migration-plan.md#owner-review-for-p6hud-h1) lists the two local captures and decision criteria.
+The coordinator supplies compact and large captures of this build. Inspect both at native size. Check whether the text and contrast are comfortable, the panels leave enough board space, and the selected unit and command buttons are easy to identify. Reply with approval or specific changes. The owner approved this direction for runtime `d477728` on 2026-12-18 UTC. Running the game again is optional. The [owner review section](../plans/unreal-migration-plan.md#owner-review-for-p6hud-h1) lists the two local captures and decision criteria.
 
 ## Automated live checks
 
