@@ -86,7 +86,7 @@ struct FLiveCoreDeploymentMember
     FString ModelId;
     double RadiusInches = 0.0;
 
-    // Empty for unplaced models. A prebattle retry also binds the original pose,
+    // Empty for unplaced models. A retry also binds the original pose,
     // which is supplied in the model map rather than in the proposal.
     FString PlacedPoseDigest = {};
 
@@ -110,14 +110,14 @@ struct FLiveCoreWaypoint
 
 struct FLiveCoreDeploymentPose
 {
-    static constexpr int32 MaxWaypoints = 8; // Editor capacity per Scout model.
+    static constexpr int32 MaxWaypoints = 8; // Editor capacity per moving model.
     FString ModelId;
     FVector2D PositionInches = FVector2D::ZeroVector;
     double FacingDegrees = 0.0;
     TArray<FLiveCoreWaypoint> Waypoints = {}; // Ordered intermediate poses only.
 };
 
-enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove };
+enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove };
 
 // A single-component ground offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
@@ -130,7 +130,7 @@ struct FLiveCoreDeploymentRequest
     FString PlayerId;
     FString ArmyId;
     FString UnitId;
-    TArray<FLiveCoreDeploymentMember> Members; // Exact proposal order.
+    TArray<FLiveCoreDeploymentMember> Members; // Setup proposal order or battle model map order.
     FString RequestId;
     FString GameId;
     FString RulesetHash;
@@ -141,21 +141,26 @@ struct FLiveCoreDeploymentRequest
     double ScoutDistanceInches = 0.0;
 
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
+    bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove; }
+    bool IsPathMove() const { return IsScoutMove() || IsNormalMove(); }
     bool IsRedeployment() const { return Action == ELiveCoreGroundAction::Redeployment; }
     bool IsPrebattle() const { return IsRedeployment() || IsScoutMove(); }
     const TCHAR* SetupStep() const
     {
+        if (IsNormalMove()) { return TEXT(""); }
         if (IsScoutMove()) { return TEXT("resolve_prebattle_actions"); }
         return IsRedeployment() ? TEXT("redeploy_units") : TEXT("deploy_armies");
     }
     const TCHAR* ProposalKind() const
     {
+        if (IsNormalMove()) { return TEXT("normal_move"); }
         if (IsScoutMove()) { return TEXT("scout_move"); }
         return IsRedeployment() ? TEXT("redeploy_placement") : TEXT("deployment_placement");
     }
 
     const TCHAR* DecisionType() const
     {
+        if (IsNormalMove()) { return TEXT("submit_movement_proposal"); }
         if (IsScoutMove()) { return TEXT("submit_scout_move"); }
         return IsRedeployment() ? TEXT("submit_redeploy_placement") : TEXT("submit_deployment_placement");
     }

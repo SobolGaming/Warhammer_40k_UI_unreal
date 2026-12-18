@@ -27,8 +27,7 @@ bool CompleteOffer(const FLiveCoreDeploymentRequest& Offer)
         !(Offer.PlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) ||
           Offer.PlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive)) ||
         Offer.RequestId.IsEmpty() || Offer.GameId.IsEmpty() || Offer.ArmyId.IsEmpty() || Offer.UnitId.IsEmpty() ||
-        Offer.RulesetHash.IsEmpty() || Offer.ProposalDigest.IsEmpty() ||
-        !Offer.HasPlacementContext() ||
+        Offer.ProposalDigest.IsEmpty() || !Offer.HasPlacementContext() ||
         Offer.Members.IsEmpty() || Offer.Members.Num() > FLiveCoreDeploymentRequest::MaxMembers) { return false; }
 
     TSet<FString> Seen;
@@ -56,7 +55,7 @@ bool FDeploymentAim::Arm(const FLiveCoreState& State, int32 Index, int32 Via)
     Reset();
     if (!CurrentDeployment(State) || !State.Deployment->Members.IsValidIndex(Index) ||
         !CompleteOffer(*State.Deployment) || (Via != INDEX_NONE &&
-        (!State.Deployment->IsScoutMove() || Via < 0 || Via >= FLiveCoreDeploymentPose::MaxWaypoints))) { return false; }
+        (!State.Deployment->IsPathMove() || Via < 0 || Via >= FLiveCoreDeploymentPose::MaxWaypoints))) { return false; }
 
     const auto& Bounds = State.BoardBoundsInches;
     if (Bounds.Min.ContainsNaN() || Bounds.Max.ContainsNaN() ||

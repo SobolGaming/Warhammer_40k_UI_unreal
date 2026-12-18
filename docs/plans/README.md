@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P4-MV1** in [PR #19](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/19) covers [one ordinary Normal Move](../development/p4-normal-move.md). [Source reviews and automated checks](evidence/2026-12-18-p4normal-native.json) and [both packaged screen checks](evidence/2026-12-18-p4normal-visible.json) passed.
+
 **P4-SC2** in [PR #18](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/18) adds [Scout waypoints](../development/p4-scout-waypoints.md). [Automated checks](evidence/2026-12-18-p4via-native.json) and [both packaged screen checks](evidence/2026-12-18-p4via-visible.json) passed.
 
 **P4-SC1** in [PR #17](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/17) covers one standard Scout move. The [Scout guide](../development/p4-scout-testing.md) includes build, input and regression commands. [341 automated checks](evidence/2026-12-18-p4scout-native.json) and [both graphical checks](evidence/2026-12-18-p4scout-visible.json) passed on Windows x64.

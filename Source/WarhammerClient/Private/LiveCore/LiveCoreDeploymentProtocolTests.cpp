@@ -113,6 +113,178 @@ FString ScoutProjection(int32 Count)
     }
     return Body;
 }
+
+// A battle request supplies a rules-unit actor but no component/model IDs.
+// Reuse only the synthetic board and roster, then supply the public v6 variant.
+FString NormalProjection(int32 Count)
+{
+    FString Body = ScoutProjection(Count);
+    const int32 At = Body.Find(TEXT("\"pending_decision\""), ESearchCase::CaseSensitive);
+    if (At == INDEX_NONE) { return {}; }
+    Body.LeftInline(At);
+    Body.ReplaceInline(TEXT(R"("stage":"setup","current_setup_step":"resolve_prebattle_actions")"),
+        TEXT(R"("stage":"battle","current_setup_step":null,"current_battle_phase":"movement","active_player_id":"player-a","battle_round":1)"));
+    Body += TEXT(R"("pending_decision":{
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
+        "request_id":"move-1","decision_type":"submit_movement_proposal","is_parameterized":true,
+        "options":[{"option_id":"submit_parameterized_payload","label":"Submit","payload":{"submission_kind":"parameterized"}}],
+        "interaction":{
+            "schema_version":"interaction-descriptor-v2-variants","interaction_kind":"path_editor",
+            "proposal_kind":"normal_move","required_inputs":["model_paths","final_poses"],
+            "selected_entity_ids":["unit-1"],"submission_kind":"parameterized",
+            "display_hints":{"confirm_label":"Submit Paths","decline_label":null},
+            "constraints":{
+                "candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
+                "exact_model_count":null,"maximum_distance_in":null,"maximum_selections":null,
+                "minimum_enemy_distance_in":null,"minimum_selections":null,"may_enter_engagement_range":false,
+                "must_preserve_coherency":true,"placement_kinds":[],
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/movement",
+                "submission_schema_ref":"parameterized-submission.schema.json"
+            },
+            "submission_variants":[{"display_label":"Submit Paths","interaction_kind":"path_editor",
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/movement",
+                "required_inputs":["model_paths","final_poses"],"variant_id":"normal_move"}]
+        },
+        "payload":{"proposal_request":$proposal}
+    },"pending_proposal":$proposal}})");
+    Body.ReplaceInline(TEXT("$proposal"), TEXT(R"({
+        "request_id":"move-1","decision_type":"submit_movement_proposal","actor_id":"player-a","game_id":"game-1",
+        "battle_round":1,"phase":"movement","unit_instance_id":"unit-1","proposal_kind":"normal_move",
+        "source_decision_request_id":"source-1","source_decision_result_id":"result-1",
+        "spatial_context_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "movement_phase_action":"normal_move","placement_kinds":[],
+        "context":{"source_selected_option_id":"normal_move","movement_mode":"normal",
+            "selected_movement_action_grant_hook_ids":[],"selected_movement_action_grants":[]}
+    })"));
+    return Body;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalOfferTest, "Warhammer.LiveCore.Unit.NormalMove.Offer", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreNormalOfferTest::RunTest(const FString& Parameters)
+{
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&](const FString& Body)
+    { return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error); };
+    const FString Original = LiveCoreDeploymentTest::NormalProjection(5);
+    if (!TestTrue(TEXT("Standard Normal Move"), Read(Original) && State.Deployment.IsSet())) { return false; }
+    const auto Offer = *State.Deployment;
+    TestTrue(TEXT("Ground members use model map order and original poses"), State.Options.IsEmpty() &&
+        Offer.IsNormalMove() && Offer.IsPathMove() && !Offer.IsPrebattle() && Offer.HasPlacementContext() &&
+        Offer.ScoutDistanceInches == 0 && Offer.Members.Num() == 5 && Offer.Members[0].ModelId == TEXT("model-1") &&
+        Offer.Members[0].StartInches == FVector2D(9.123456789012345, 7.25) && Offer.Members[0].StartFacingDegrees == 21.5 &&
+        Offer.Members.Last().ModelId == TEXT("model-5") && Offer.Members.Last().RadiusInches == 5.125);
+
+    auto Block = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Original, ESearchCase::CaseSensitive) && Read(Changed) && !State.Deployment.IsSet() &&
+            State.Options.IsEmpty() && State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment);
+    };
+    Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Block(TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"));
+    Block(TEXT(R"("stage":"battle")"), TEXT(R"("stage":"setup")"));
+    Block(TEXT(R"("current_setup_step":null)"), TEXT(R"("current_setup_step":"deploy_armies")"));
+    Block(TEXT(R"("current_battle_phase":"movement")"), TEXT(R"("current_battle_phase":"charge")"));
+    Block(TEXT(R"("battle_round":1,"phase")"), TEXT(R"("battle_round":2,"phase")"));
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":0)"));
+    Block(TEXT(R"("phase":"movement")"), TEXT(R"("phase":"fight")"));
+    Block(TEXT(R"("is_parameterized":true)"), TEXT(R"("is_parameterized":false)"));
+    Block(TEXT(R"("option_id":"submit_parameterized_payload")"), TEXT(R"("option_id":"other")"));
+    Block(TEXT(R"("selected_entity_ids":["unit-1"])"), TEXT(R"("selected_entity_ids":["unit-2"])"));
+    Block(TEXT(R"("variant_id":"normal_move")"), TEXT(R"("variant_id":"advance")"));
+    Block(TEXT(R"("maximum_distance_in":null)"), TEXT(R"("maximum_distance_in":6)"));
+    Block(TEXT(R"("movement_phase_action":"normal_move")"), TEXT(R"("movement_phase_action":"advance")"));
+    Block(TEXT(R"("movement_mode":"normal")"), TEXT(R"("movement_mode":"fly")"));
+    Block(TEXT(R"("source_selected_option_id":"normal_move")"), TEXT(R"("source_selected_option_id":"fall_back")"));
+    Block(TEXT(R"("source-1")"), TEXT(R"("move-1")"));
+    Block(TEXT(R"("result-1")"), TEXT("null"));
+    Block(TEXT(R"("spatial_context_hash":"0)"), TEXT(R"("spatial_context_hash":"A)"));
+    Block(TEXT(R"("selected_movement_action_grants":[])"), TEXT(R"("selected_movement_action_grants":[{}])"));
+    Block(TEXT(R"("selected_movement_action_grant_hook_ids":[])"), TEXT(R"("selected_movement_action_grant_hook_ids":["grant"])"));
+    Block(TEXT("normal_move"), TEXT("advance"));
+    Block(TEXT(R"("owner_player_id":"player-a")"), TEXT(R"("owner_player_id":"player-b")"));
+    Block(TEXT(R"("z_inches":0)"), TEXT(R"("z_inches":1)"));
+    Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"placed","split_origin":{})"));
+    Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"reserves")"));
+    Block(TEXT(R"("unit_instance_id":"unit-1","rules_unit_instance_id")"), TEXT(R"("unit_instance_id":"attached","rules_unit_instance_id")"));
+    Block(TEXT(R"("rules_unit_instance_id":"unit-1")"), TEXT(R"("rules_unit_instance_id":null)"));
+    TestTrue(TEXT("No empty or partial inventory"), Read(LiveCoreDeploymentTest::NormalProjection(0)) && !State.Deployment.IsSet() &&
+        Read(LiveCoreDeploymentTest::NormalProjection(6)) && !State.Deployment.IsSet());
+
+    const FString Row = TEXT(R"("state":"placed")");
+    const int32 At = Original.Find(Row, ESearchCase::CaseSensitive);
+    if (At == INDEX_NONE) { return false; }
+    TestTrue(TEXT("A retained casualty pose is not an active member"), Read(Original.Left(At) +
+        TEXT(R"("state":"destroyed")") + Original.Mid(At + Row.Len())) && State.Deployment.IsSet() &&
+        State.Deployment->Members.Num() == 4 && State.Deployment->Members[0].ModelId == TEXT("model-2"));
+    TestTrue(TEXT("A changed source invalidates the old draft"), Read(Original.Replace(TEXT("result-1"), TEXT("result-2"))) &&
+        State.Deployment.IsSet() && !Offer.Matches(*State.Deployment));
+    TestTrue(TEXT("A changed spatial token invalidates the old draft"), Read(Original.Replace(TEXT("01234567"), TEXT("11234567"))) &&
+        State.Deployment.IsSet() && !Offer.Matches(*State.Deployment));
+    const int32 Mismatch = Original.Find(TEXT("result-1"), ESearchCase::CaseSensitive);
+    if (Mismatch == INDEX_NONE) { return false; }
+    TestTrue(TEXT("Duplicate proposal mismatch"), Read(Original.Left(Mismatch) + TEXT("result-2") + Original.Mid(Mismatch + 8)) &&
+        !State.Deployment.IsSet());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalEnvelopeTest, "Warhammer.LiveCore.Unit.NormalMove.Envelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreNormalEnvelopeTest::RunTest(const FString& Parameters)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    FLiveCoreState State;
+    FString Error;
+    if (!TestTrue(TEXT("Two-model Normal Move"), LiveCoreProtocol::ReadProjection(
+        LiveCoreDeploymentTest::NormalProjection(2), TEXT("session-test"), State, Error) && State.Deployment.IsSet() &&
+        State.Deployment->Members.Num() == 2)) { return false; }
+    auto Offer = *State.Deployment;
+    TArray<FLiveCoreDeploymentPose> Ends = {
+        {TEXT("model-1"), FVector2D(10.5, 8), 123.5, {{FVector2D(9.5, 7.125), 91.5}}},
+        {TEXT("model-2"), FVector2D(2, 3), 90}
+    };
+    auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Ends); };
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("Public parameterized proposal"), Boundary::ReadCommandEnvelope(
+        Encode(), Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto Witness = Payload->GetObjectField(TEXT("witness"));
+    const auto& Paths = Witness->GetArrayField(TEXT("model_paths"));
+    if (!TestTrue(TEXT("Only the six movement fields, without setup or spatial annotations"), Payload->Values.Num() == 6 &&
+        Payload->GetStringField(TEXT("proposal_request_id")) == TEXT("move-1") &&
+        Payload->GetStringField(TEXT("proposal_kind")) == TEXT("normal_move") &&
+        Payload->GetStringField(TEXT("movement_phase_action")) == TEXT("normal_move") &&
+        Payload->GetStringField(TEXT("movement_mode")) == TEXT("normal") &&
+        Payload->GetStringField(TEXT("unit_instance_id")) == TEXT("unit-1") &&
+        Witness->Values.Num() == 1 && Paths.Num() == 2)) { return false; }
+    auto Check = [&](int32 Index, int32 At, FVector2D XY, double Degrees)
+    {
+        const auto Path = Paths[Index]->AsObject();
+        const auto& Poses = Path->GetArrayField(TEXT("poses"));
+        if (!TestTrue(TEXT("Model and pose count"), Path->Values.Num() == 2 &&
+            Path->GetStringField(TEXT("model_id")) == Ends[Index].ModelId && Poses.Num() == Ends[Index].Waypoints.Num() + 2))
+        { return; }
+        const auto Pose = Poses[At]->AsObject();
+        const auto Point = Pose->GetObjectField(TEXT("position"));
+        TestTrue(TEXT("Exact ground pose and facing"), Point->GetNumberField(TEXT("x")) == XY.X &&
+            Point->GetNumberField(TEXT("y")) == XY.Y && Point->GetNumberField(TEXT("z")) == 0 &&
+            Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == Degrees);
+    };
+    Check(0, 0, FVector2D(9.123456789012345, 7.25), 21.5);
+    Check(0, 1, FVector2D(9.5, 7.125), 91.5);
+    Check(0, 2, FVector2D(10.5, 8), 123.5);
+    Check(1, 0, FVector2D(2, 3), 90);
+    Check(1, 1, FVector2D(2, 3), 90);
+    Offer.RulesetHash = TEXT("setup");
+    TestTrue(TEXT("Mixed setup context rejected"), Encode().IsEmpty());
+    Offer = *State.Deployment;
+    Ends.Swap(0, 1);
+    TestTrue(TEXT("Row order protected"), Encode().IsEmpty());
+    Ends.Pop();
+    TestTrue(TEXT("Incomplete inventory rejected"), Encode().IsEmpty());
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRedeployOfferTest, "Warhammer.LiveCore.Unit.Redeploy.Offer", LiveCoreDeploymentTest::ProtocolFlags)

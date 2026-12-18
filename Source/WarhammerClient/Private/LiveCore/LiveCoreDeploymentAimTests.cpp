@@ -58,7 +58,16 @@ bool SameInputs(const TArray<FDeploymentRow>& A, const TArray<FDeploymentRow>& B
         const auto& L = A[Index];
         const auto& R = B[Index];
         if (!L.ModelId.Equals(R.ModelId, ESearchCase::CaseSensitive) || !L.X.Equals(R.X, ESearchCase::CaseSensitive) ||
-            !L.Y.Equals(R.Y, ESearchCase::CaseSensitive) || !L.Facing.Equals(R.Facing, ESearchCase::CaseSensitive)) { return false; }
+            !L.Y.Equals(R.Y, ESearchCase::CaseSensitive) || !L.Facing.Equals(R.Facing, ESearchCase::CaseSensitive) ||
+            L.Waypoints.Num() != R.Waypoints.Num()) { return false; }
+        for (int32 Via = 0; Via < L.Waypoints.Num(); ++Via)
+        {
+            const auto& Left = L.Waypoints[Via];
+            const auto& Right = R.Waypoints[Via];
+            if (!Left.X.Equals(Right.X, ESearchCase::CaseSensitive) ||
+                !Left.Y.Equals(Right.Y, ESearchCase::CaseSensitive) ||
+                !Left.Facing.Equals(Right.Facing, ESearchCase::CaseSensitive)) { return false; }
+        }
     }
     return true;
 }
@@ -269,7 +278,10 @@ bool FLiveCoreScoutAimTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Partial coordinate"), Draft.Review(Offer, Invalid));
     Invalid[1].Waypoints.Init(Rows[1].Waypoints[0], FLiveCoreDeploymentPose::MaxWaypoints + 1);
     TestFalse(TEXT("Too many points"), Draft.Review(Offer, Invalid));
-    TestFalse(TEXT("No waypoints on deployment"), Draft.Review(*AimState().Deployment, Rows));
+    auto PlacementRows = Rows;
+    PlacementRows[0].Facing = TEXT("0");
+    TestTrue(TEXT("Deployment rejects the waypoint itself"), !Draft.Review(*AimState().Deployment, PlacementRows) &&
+        Draft.Error == TEXT("Unsupported waypoint list on row 2.") && Draft.Poses.IsEmpty());
     if (!TestTrue(TEXT("Review paths"), Draft.Review(Offer, Rows))) { return false; }
     Draft.Stage = FDeploymentDraft::EStage::Submitted;
     TestTrue(TEXT("Waypoint order and facing"), Draft.Poses[1].Waypoints.Num() == 2 &&
@@ -279,8 +291,7 @@ bool FLiveCoreScoutAimTest::RunTest(const FString& Parameters)
     auto Recovered = Draft;
     Recovered.OnSessionChanged(State);
     TestTrue(TEXT("Matching starts restore all inputs"), Recovered.Stage == FDeploymentDraft::EStage::Editing &&
-        SameInputs(Rows, Recovered.Rows) && Recovered.Poses.IsEmpty() &&
-        Recovered.Rows[1].Waypoints.Num() == 2 && Recovered.Rows[1].Waypoints[1].Y == TEXT("50.100"));
+        SameInputs(Rows, Recovered.Rows) && Recovered.Poses.IsEmpty());
     auto Handoff = State;
     Handoff.bHandoffPending = true;
     Recovered.OnSessionChanged(Handoff);
@@ -290,6 +301,47 @@ bool FLiveCoreScoutAimTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Changed start cancels pick"), Aim.Apply(State, FVector2D(3, 7), Rows));
     Draft.OnSessionChanged(State);
     TestTrue(TEXT("Different path drops submitted draft"), Draft.Rows.IsEmpty() && !Draft.Offer.IsSet());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalAimTest, "Warhammer.LiveCore.Unit.NormalMove.AimAndReplacement", AimFlags)
+bool FLiveCoreNormalAimTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    auto State = AimState();
+    auto& Offer = *State.Deployment;
+    Offer.Action = ELiveCoreGroundAction::NormalMove;
+    Offer.SourceRuleId.Reset();
+    Offer.RulesetHash.Reset();
+    State.RequestType = Offer.DecisionType();
+    for (auto& Member : Offer.Members) { Member.PlacedPoseDigest = TEXT("original"); }
+    FDeploymentAim Aim;
+    auto Rows = AimRows();
+    Rows[1].Waypoints = {{TEXT(""), TEXT(""), TEXT("135")}};
+    if (!TestTrue(TEXT("Pick waypoint then destination without changing facing"),
+        Aim.Arm(State, 1, 0) && Aim.Apply(State, FVector2D(4, 50), Rows) &&
+        Aim.Arm(State, 1) && Aim.Apply(State, FVector2D(6, 51), Rows) &&
+        Rows[1].Waypoints[0].X == TEXT("4.000") && Rows[1].Waypoints[0].Y == TEXT("50.000") &&
+        Rows[1].Waypoints[0].Facing == TEXT("135") && Rows[1].X == TEXT("6.000") &&
+        Rows[1].Y == TEXT("51.000") && Rows[1].Facing == TEXT("180"))) { return false; }
+    FDeploymentDraft Draft;
+    if (!TestTrue(TEXT("Review Normal Move"), Draft.Review(Offer, Rows))) { return false; }
+    Draft.Stage = FDeploymentDraft::EStage::Submitted;
+    State.bUnknown = true;
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Unknown command locks inputs"), Draft.Stage == FDeploymentDraft::EStage::Submitted &&
+        SameInputs(Rows, Draft.Rows));
+    State.bUnknown = false;
+    State.bLastCommandHasOutcome = State.bLastCommandCommitted = true;
+    State.bLastCommandAccepted = false;
+    ++State.ProjectionVersion;
+    Offer.Revision = State.ProjectionRevision = ++State.SessionRevision;
+    Offer.RequestId = State.RequestId = TEXT("Replacement");
+    Offer.ProposalDigest = TEXT("ReplacementProposal");
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Committed rejection with new request clears all edits"),
+        Draft.Stage == FDeploymentDraft::EStage::Editing && Draft.Rows.IsEmpty() &&
+        Draft.Poses.IsEmpty() && !Draft.Offer.IsSet());
     return true;
 }
 

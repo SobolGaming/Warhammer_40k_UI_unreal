@@ -1,0 +1,97 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "2f05cf4cd9e7d25e49e6702040a4d732c8fa3ae0",
+  "criteria": "24dd302275c6a4a9afeafd1912b2e1f781a1eab2",
+  "runtimeSource": "6b94b599ac97c5c90549a7ea8980c92a0f4a5967",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978067633,
+    "executableSha256": "3fd4d024247ec99d7fcfdacddf9c574af580febf401f875fd2f487541863bb0a",
+    "inventory": {
+      "privatePath": ".local/development/p4normal-outside-copy.json",
+      "sha256": "a3134aa885d31662e84058787d9ee0f9bd0f381222a3e5495f9dfbc0931875f5"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4normal-package-result.json",
+      "sha256": "8a66c02b27470c202a90def82308a82832000ec7a1017d579cf40898b2beaf57"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "4fc5abf229df3b63db107c4de8bfe4f390a06629",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4normal-visible-20261218T151422Z-71d3749077fc4ab09f308ec13a183f3a/result.json",
+    "sha256": "9c0c992bb071821cc71f8cb5eb02dea082635545308d5899fae19fa8b1aff768"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T15:14:22.3464334Z",
+    "finishedUtc": "2026-12-18T15:17:44.3090664Z",
+    "gameLifetimeSeconds": 199.2958893,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 52,
+    "index": {
+      "privatePath": ".local/development/p4normal-visible-captures/index.json",
+      "sha256": "9ae8bc4ffb36fadf50561e0ea626926ca904a5572414c5672d2ca829182e044d"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4normal-screen-verify.json",
+    "sha256": "80067a608cc46ae8d2c7b8d32cf510068bbcfa75556d951c94c35c917e65ea53"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4normal-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "pickedXY": [
+      5.85,
+      50.143
+    ],
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T15:17:46.010466+00:00"
+  },
+  "P4M-V1": {
+    "status": "PASS",
+    "captures": "01–15",
+    "observed": [
+      "A inspected first model at (2,50,0), facing zero. Selected CORE Intercessor-like Infantry then Normal Move. Five placed starts and no Scout distance.",
+      "Picked one waypoint on row one without changing the end. Cancel reset all rows, removed the waypoint and left original models in place."
+    ]
+  },
+  "P4M-V2": {
+    "status": "PASS",
+    "captures": "16–52",
+    "observed": [
+      "Typed waypoint (5,50.1), picked (5.85,50.143), typed (6,51.8), (6,53.6), (7.8,50), (7.8,51.8). Facings zero. Review showed ordered poses, amber waypoint and paths, five pink endpoints and ten originals.",
+      "Edit cleared preview and retained inputs. Second review matched. Confirmed once and saw HTTP 200 committed. A retained only the two reserve choices.",
+      "Inspected A first model at the picked pose. Empty start cleared selection. Refreshed and handed off through the privacy curtain. B inspected the same pose without A’s controls. Closed normally, checked both views with unchanged B and reserves and stopped the owned host."
+    ]
+  },
+  "limits": "One ordinary five-model Normal Move on Windows. No general movement, transport, remote or Linux result."
+}

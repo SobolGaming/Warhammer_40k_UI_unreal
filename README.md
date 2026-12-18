@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**P4-MV1 adds [Normal Move](docs/development/p4-normal-move.md).** In the Movement phase select an eligible placed unit and choose **Normal Move**. Pick or type each destination, add optional waypoints and review the paths. **Confirm Normal Move** submits all models together. Core can record an invalid path and issue a new request. Check the error and start a new draft on that request. Special movement grants, attachments and split units remain outside this editor.
+
 **P4-SC2 adds [Scout waypoints](docs/development/p4-scout-waypoints.md).** Add up to eight waypoints per model. Use **Pick X/Y** for a waypoint and **Pick end** for its destination, or type coordinates and facing. Review shows the route in amber. Leave waypoints empty to move directly.
 
 **P4-SC1 adds a straight Scout move.** Choose the Scout Move offered by Core. Check the starting poses and distance, pick or type each destination and set its facing. Review the pink endpoints, then select **Confirm Scout move**. Core checks every path together. This first editor supports one unattached, unsplit unit of up to five placed circular models on the ground. See the [Scout walkthrough and packaged launch](docs/development/p4-scout-testing.md).
