@@ -1,0 +1,79 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "f3c82725dd912451d32ec97b71fce60619b3e710",
+  "criteria": "2432851151ba88367b67bf8e761b5f061fc0c77a",
+  "runtimeSource": "06bff00165b7aa2a3288b9e1f26db2f559b481b4",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 980023985,
+    "executableSha256": "4696ffe9d3dc528b52e0075d6b3bce7314cd14b4d20943394bafde2af49e4878",
+    "inventory": {
+      "privatePath": ".local/development/p4cd-outside-copy.json",
+      "sha256": "40bf7b6a1b4228b9da0083a9624c8fd97eb9a9173412ca75ee0a979db37879a2"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4cd-package-result.json",
+      "sha256": "ceb4732c7805171c5692db2a8dc39b88973daf9fbaa0fc73edd570824a49353a"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "24d1e1dbe42590ade7fccc78e5cb8eb6191b4fb0",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4cd-visible-20261218T200641Z-7645ec9f575d4547a5649dfe05ff501b/result.json",
+    "sha256": "74b8a463c5d40298b37e0ddf48e7a6bf5ffde2f55704492ffa4d6b3a4b6ed83c"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T20:06:41.5791210Z",
+    "finishedUtc": "2026-12-18T20:08:20.4829623Z",
+    "gameLifetimeSeconds": 96.3001769,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 25,
+    "index": {
+      "privatePath": ".local/development/p4cd-visible-captures/index.json",
+      "sha256": "62bfed342b758285b18ddeeeacb5da49a4a4cf805dc0bc038ad4f07619a30490"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4cd-screen-verify.json",
+    "sha256": "8572de2d006ed5bb1da9499a72510471ad259c0f0f86824611228ca6de03be60"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4cd-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T20:08:21.5890601Z"
+  },
+  "P4CD-V1": "The game showed six placed models and one unplaced. Tactical was the default and returned after cancelling Combat. Switching with a pose preserved (10.5, 57) facing zero. Review displayed Confirm Combat Disembark and one pink preview beside the carrier. Edit removed it and review restored it with revision 76 and zero acceptances.",
+  "P4CD-V2": "Confirm Combat returned HTTP 422 proposal_invalid with combat_disembark_tactical_available. Refresh, handoff and new actions were unavailable. Scrolling the error panel exposed Reconcile unknown command. One reconciliation restored Combat with the same pose at revision 76 and explicitly reported no receipt. After switching to Tactical and scrolling the action panel, review and Confirm Tactical Disembark produced HTTP 200, revision 79, one acceptance, seven placed models and Advance and Normal Move choices.",
+  "limits": "Windows x64 disposable game. Does not establish a successful Combat landing, hazards, further movement or Linux behavior.",
+  "helperRevision": "06bff00165b7aa2a3288b9e1f26db2f559b481b4"
+}

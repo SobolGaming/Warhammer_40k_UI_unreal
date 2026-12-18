@@ -128,6 +128,8 @@ struct FLiveCoreDeploymentPose
 };
 
 enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark };
+// A reviewed selection never changes the action or mode that Core originally issued.
+enum class ELiveCorePlacementChoice : uint8 { Offered, Combat };
 
 // A single-component ground offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
@@ -155,6 +157,7 @@ struct FLiveCoreDeploymentRequest
     // Bind the same-viewer carrier, including its authoritative pose, to the reviewed draft.
     FString TransportUnitId;
     FString TransportDigest;
+    bool bCombatDisembarkOffered = false;
 
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
     bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove; }
@@ -168,6 +171,7 @@ struct FLiveCoreDeploymentRequest
         return IsDeepStrike() ? TEXT("deep_strike") : TEXT("");
     }
     bool IsTacticalDisembark() const { return Action == ELiveCoreGroundAction::TacticalDisembark; }
+    bool AllowsCombatDisembark() const { return IsTacticalDisembark() && bCombatDisembarkOffered; }
     bool IsRapidDisembark() const { return Action == ELiveCoreGroundAction::RapidDisembark; }
     bool IsDisembark() const { return IsTacticalDisembark() || IsRapidDisembark(); }
     const TCHAR* DisembarkMode() const
@@ -352,7 +356,7 @@ FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId,
     int64 Revision, const FString& RequestId, const FString& OptionId);
 FString MakeOverwatchDecline(const FLiveCoreState& State, const FLiveCoreOverwatchOffer& Offer, const FString& CommandId);
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
-    const TArray<FLiveCoreDeploymentPose>& Poses);
+    const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered);
 }
 
 // All methods, delegates and state access belong to the game thread. The HTTP completion
@@ -376,7 +380,8 @@ public:
     void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
     bool DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer);
     // Only explicit confirmation of the complete reviewed offer may submit a placement.
-    bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses);
+    bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses,
+        ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered);
     void Refresh();
     // Explicit user action only: resends the retained command bytes, ID and original role.
     // Session creation has no retry identity and cannot use this reconciliation path.

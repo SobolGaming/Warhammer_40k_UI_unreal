@@ -597,13 +597,17 @@ bool ReserveArrivalContext(const TSharedPtr<FJsonObject>& Context, const FLiveCo
     return true;
 }
 
+constexpr const TCHAR* CombatDisembarkMode = TEXT("combat_disembark");
+
 bool DisembarkContext(const TSharedPtr<FJsonObject>& Context, FLiveCoreDeploymentRequest& Offer,
     TArray<FString>& ModelIds)
 {
     // Preserve the issued mode. Only the ordinary Tactical offer includes
     // Combat as an alternative. Rapid after a Normal Move must stand alone.
-    return Context.IsValid() && Context->Values.Num() == 7 &&
-        ExactStrings(Context, TEXT("component_unit_instance_ids"), {*Offer.UnitId}) &&
+    if (!Context.IsValid() || Context->Values.Num() != 7) { return false; }
+    Offer.bCombatDisembarkOffered = Offer.IsTacticalDisembark() &&
+        ExactStrings(Context, TEXT("allowed_disembark_modes"), {Offer.DisembarkMode(), CombatDisembarkMode});
+    return ExactStrings(Context, TEXT("component_unit_instance_ids"), {*Offer.UnitId}) &&
         StringIds(Context, TEXT("model_instance_ids"), ModelIds) && ModelIds.Num() == 1 &&
         !ModelIds[0].TrimStartAndEnd().IsEmpty() &&
         String(Context, TEXT("transport_unit_instance_id"), Offer.TransportUnitId) &&
@@ -611,7 +615,7 @@ bool DisembarkContext(const TSharedPtr<FJsonObject>& Context, FLiveCoreDeploymen
         IsString(Context, TEXT("disembark_mode"), Offer.DisembarkMode()) &&
         (Offer.IsRapidDisembark()
             ? ExactStrings(Context, TEXT("allowed_disembark_modes"), {Offer.DisembarkMode()})
-            : ExactStrings(Context, TEXT("allowed_disembark_modes"), {Offer.DisembarkMode(), TEXT("combat_disembark")})) &&
+            : Offer.AllowsCombatDisembark()) &&
         IsString(Context, TEXT("transport_movement_status"), Offer.TransportMovementStatus()) &&
         ExactStrings(Context, TEXT("restriction_overrides"), {});
 }
@@ -968,6 +972,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
 
 bool FLiveCoreDeploymentRequest::HasPlacementContext() const
 {
+    if (bCombatDisembarkOffered != IsTacticalDisembark()) { return false; }
     if (IsDisembark())
     {
         if (Members.Num() != 1 || TransportUnitId.TrimStartAndEnd().IsEmpty() ||
@@ -1006,6 +1011,7 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
 bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other) const
 {
     return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
+        bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
         AdvanceBonusInches == Other.AdvanceBonusInches && Exact(AdvanceRollDigest, Other.AdvanceRollDigest) &&
         Revision == Other.Revision && Exact(SessionId, Other.SessionId) && Exact(PlayerId, Other.PlayerId) &&
         Exact(ArmyId, Other.ArmyId) && Exact(UnitId, Other.UnitId) && Members == Other.Members &&
@@ -1471,8 +1477,10 @@ static TSharedRef<FJsonObject> GroundPose(const FVector2D& PositionInches, doubl
 }
 
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
-    const TArray<FLiveCoreDeploymentPose>& Poses)
+    const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice)
 {
+    const bool bCombat = Choice == ELiveCorePlacementChoice::Combat && Offer.AllowsCombatDisembark();
+    if (Choice != ELiveCorePlacementChoice::Offered && !bCombat) { return FString(); }
     if (!SafeId(Offer.SessionId) || CommandId.IsEmpty() || Offer.Revision < 0 || Offer.Revision >= E01::MaximumExactRevision ||
         !KnownPlayer(Offer.PlayerId) || Offer.ArmyId.IsEmpty() || Offer.UnitId.IsEmpty() ||
         Offer.RequestId.IsEmpty() || Offer.GameId.IsEmpty() || Offer.ProposalDigest.IsEmpty() ||
@@ -1565,7 +1573,7 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
         if (Offer.IsDisembark())
         {
             Payload->SetStringField(TEXT("transport_unit_instance_id"), Offer.TransportUnitId);
-            Payload->SetStringField(TEXT("disembark_mode"), Offer.DisembarkMode());
+            Payload->SetStringField(TEXT("disembark_mode"), bCombat ? CombatDisembarkMode : Offer.DisembarkMode());
             Payload->SetStringField(TEXT("transport_movement_status"), Offer.TransportMovementStatus());
             Payload->SetArrayField(TEXT("restriction_overrides"), TArray<TSharedPtr<FJsonValue>>{});
         }
@@ -1881,7 +1889,7 @@ bool FLiveCoreSession::DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer)
     return true;
 }
 bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
-    const TArray<FLiveCoreDeploymentPose>& Poses)
+    const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice)
 {
     check(IsInGameThread());
     if (bStopped || State.bBusy || State.bUnknown || State.bHandoffPending || !State.bHasSession ||
@@ -1896,7 +1904,7 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
     FPendingCommand Command;
     Command.Id = TEXT("unreal-deploy-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = Offer.Revision; Command.Operation = TEXT("submit_parameterized_decision");
-    Command.Body = LiveCoreProtocol::MakeDeploymentCommand(Offer, Command.Id, Poses);
+    Command.Body = LiveCoreProtocol::MakeDeploymentCommand(Offer, Command.Id, Poses, Choice);
     if (Command.Body.IsEmpty()) { Fail(TEXT("The reviewed action could not be encoded.")); return false; }
     Command.Deployment = Offer;
     BeginPlayerCommand(MoveTemp(Command));

@@ -649,12 +649,13 @@ bool FLiveCoreDeepStrikeOfferTest::RunTest(const FString& Parameters)
 namespace LiveCoreDeploymentTest
 {
 bool CheckPlacementEnvelope(FAutomationTestBase& Test, const FLiveCoreDeploymentRequest& Offer,
-    const TArray<FLiveCoreDeploymentPose>& Reviewed, const TCHAR* PlayerId, const TCHAR* Kind, const TCHAR* ProposalKind)
+    const TArray<FLiveCoreDeploymentPose>& Reviewed, const TCHAR* PlayerId, const TCHAR* Kind, const TCHAR* ProposalKind,
+    ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered)
 {
     namespace Boundary = Warhammer::Migration::E01;
     Boundary::FCommandEnvelope Envelope;
     Boundary::FReadError ReadError;
-    const FString Command = LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Reviewed);
+    const FString Command = LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Reviewed, Choice);
     if (!Test.TestTrue(TEXT("One v3 parameterized command"), Boundary::ReadCommandEnvelope(
         Command, Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
     Test.TestTrue(TEXT("Current session, request, result and revision"),
@@ -676,7 +677,8 @@ bool CheckPlacementEnvelope(FAutomationTestBase& Test, const FLiveCoreDeployment
     {
         const TArray<TSharedPtr<FJsonValue>>* Overrides = nullptr;
         const bool bRapid = Offer.Action == ELiveCoreGroundAction::RapidDisembark;
-        const TCHAR* ExpectedMode = bRapid ? TEXT("rapid_disembark") : TEXT("tactical_disembark");
+        const TCHAR* ExpectedMode = Choice == ELiveCorePlacementChoice::Combat ? TEXT("combat_disembark") :
+            (bRapid ? TEXT("rapid_disembark") : TEXT("tactical_disembark"));
         const TCHAR* ExpectedStatus = bRapid ? TEXT("normal_move") : TEXT("not_moved");
         Test.TestTrue(TEXT("Issued carrier, disembark mode, movement status and explicitly empty overrides"),
             Payload->GetStringField(TEXT("transport_unit_instance_id")).Equals(TEXT("carrier"), ESearchCase::CaseSensitive) &&
@@ -934,6 +936,10 @@ bool CheckDisembark(FAutomationTestBase& Test, ELiveCoreGroundAction ExpectedAct
     {
         Block(TEXT(R"("disembark_mode":"tactical_disembark")"), TEXT(R"("disembark_mode":"combat_disembark")"));
         Block(TEXT(R"("tactical_disembark","combat_disembark")"), TEXT(R"("combat_disembark","tactical_disembark")"));
+        Block(TEXT(R"("tactical_disembark","combat_disembark")"), TEXT(R"("tactical_disembark")"));
+        Block(TEXT(R"("combat_disembark")"), TEXT(R"("Combat_disembark")"));
+        Block(TEXT(R"("combat_disembark")"), TEXT(R"("combat_disembark","combat_disembark")"));
+        Block(TEXT(R"("combat_disembark")"), TEXT("null"));
         Block(TEXT(R"("transport_movement_status":"not_moved")"), TEXT(R"("transport_movement_status":"normal_move")"));
     }
     Block(TEXT(R"("restriction_overrides":[])"), TEXT(R"("restriction_overrides":null)"));
@@ -1009,6 +1015,51 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRapidDisembarkTest, "Warhammer.LiveCor
 bool FLiveCoreRapidDisembarkTest::RunTest(const FString& Parameters)
 {
     return LiveCoreDeploymentTest::CheckDisembark(*this, ELiveCoreGroundAction::RapidDisembark);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCombatDisembarkTest, "Warhammer.LiveCore.Unit.CombatDisembark.ExplicitChoice", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreCombatDisembarkTest::RunTest(const FString& Parameters)
+{
+    FLiveCoreState State;
+    FString Error;
+    auto ReadOffer = [&](const FString& Body)
+    {
+        return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")) &&
+            State.Deployment.IsSet();
+    };
+    const auto Combat = ELiveCorePlacementChoice::Combat;
+    const TArray<FLiveCoreDeploymentPose> Reviewed = {{TEXT("model-1"), FVector2D(10.5, 57), 90}};
+    if (!TestTrue(TEXT("Only the exact Tactical pair enables Combat"), ReadOffer(
+        LiveCoreDeploymentTest::DisembarkProjection(1, ELiveCoreGroundAction::TacticalDisembark)) &&
+        State.Deployment->AllowsCombatDisembark())) { return false; }
+    const auto Tactical = *State.Deployment;
+    if (!LiveCoreDeploymentTest::CheckPlacementEnvelope(*this, Tactical, Reviewed, TEXT("player-a"),
+        TEXT("disembark"), TEXT("disembark_placement"), Combat)) { return false; }
+    if (!LiveCoreDeploymentTest::CheckPlacementEnvelope(*this, Tactical, Reviewed, TEXT("player-a"),
+        TEXT("disembark"), TEXT("disembark_placement"))) { return false; }
+    TestTrue(TEXT("Unknown choice cannot fall back to Tactical"), LiveCoreProtocol::MakeDeploymentCommand(
+        Tactical, TEXT("cmd"), Reviewed, static_cast<ELiveCorePlacementChoice>(255)).IsEmpty());
+    auto Changed = Tactical;
+    Changed.bCombatDisembarkOffered = false;
+    TestTrue(TEXT("A missing alternative invalidates the reviewed offer"), !Tactical.Matches(Changed) &&
+        !Changed.AllowsCombatDisembark() && !Changed.HasPlacementContext() &&
+        LiveCoreProtocol::MakeDeploymentCommand(Changed, TEXT("cmd"), Reviewed, Combat).IsEmpty());
+
+    auto RejectCombat = [&](const FString& Body)
+    {
+        if (!ReadOffer(Body)) { return false; }
+        const auto& Offer = *State.Deployment;
+        auto Forged = Offer;
+        Forged.bCombatDisembarkOffered = true;
+        return !Offer.AllowsCombatDisembark() && !Forged.AllowsCombatDisembark() && !Offer.Matches(Forged) &&
+            !LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Reviewed).IsEmpty() &&
+            LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Reviewed, Combat).IsEmpty() &&
+            LiveCoreProtocol::MakeDeploymentCommand(Forged, TEXT("cmd"), Reviewed, Combat).IsEmpty();
+    };
+    TestTrue(TEXT("Rapid cannot switch to Combat"), RejectCombat(
+        LiveCoreDeploymentTest::DisembarkProjection(1, ELiveCoreGroundAction::RapidDisembark)));
+    TestTrue(TEXT("Deep Strike cannot switch to Combat"), RejectCombat(LiveCoreDeploymentTest::DeepStrikeProjection(1)));
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRedeployOfferTest, "Warhammer.LiveCore.Unit.Redeploy.Offer", LiveCoreDeploymentTest::ProtocolFlags)

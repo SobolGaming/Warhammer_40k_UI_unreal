@@ -199,4 +199,52 @@ bool FLiveCoreDeploymentDraftTest::RunTest(const FString& Parameters)
     Cleared(TEXT("Handoff clears values"));
     return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCombatDraftTest,
+    "Warhammer.LiveCore.Unit.CombatDisembark.Review", DraftFlags)
+bool FLiveCoreCombatDraftTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    using EChoice = ELiveCorePlacementChoice;
+    auto Offer = DraftOffer();
+    Offer.Members.SetNum(1);
+    Offer.Action = ELiveCoreGroundAction::TacticalDisembark;
+    auto Rows = DraftInputs();
+    Rows.SetNum(1);
+    FDeploymentDraft Draft;
+    TestFalse(TEXT("No inferred alternate"), Draft.ToggleDisembark(Offer));
+    Offer.bCombatDisembarkOffered = true;
+    TestTrue(TEXT("Default to the offer"), Draft.PlacementChoice() == EChoice::Offered);
+    TestTrue(TEXT("Select Combat"), Draft.ToggleDisembark(Offer));
+    auto Unavailable = Offer;
+    Unavailable.bCombatDisembarkOffered = false;
+    TestFalse(TEXT("Cannot review a missing choice"), Draft.Review(Unavailable, Rows));
+    TestTrue(TEXT("Review the explicit choice"), Draft.Review(Offer, Rows));
+    TestFalse(TEXT("Review locks the mode"), Draft.ToggleDisembark(Offer));
+    Draft.Edit();
+    TestTrue(TEXT("Edit preserves mode and rows"), Draft.PlacementChoice() == EChoice::Combat &&
+        Draft.Rows.Num() == 1 && Draft.Rows[0].X == Rows[0].X && Draft.Poses.IsEmpty());
+    if (!TestTrue(TEXT("Review again"), Draft.Review(Offer, Rows))) { return false; }
+    Draft.Stage = FDeploymentDraft::EStage::Submitted;
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Offer.SessionId;
+    State.ViewerPlayerId = Offer.PlayerId;
+    State.SessionRevision = State.ProjectionRevision = Offer.Revision;
+    State.bUnknown = true;
+    Draft.OnSessionChanged(State);
+    TestFalse(TEXT("Unknown keeps mode locked"), Draft.ToggleDisembark(Offer));
+    State.bUnknown = false;
+    State.Deployment = Offer;
+    auto Changed = Draft;
+    Changed.OnSessionChanged(State);
+    TestTrue(TEXT("Same offer restores mode for editing"), Changed.PlacementChoice() == EChoice::Combat &&
+        Changed.Stage == FDeploymentDraft::EStage::Editing && Changed.Rows.Num() == 1);
+    TestTrue(TEXT("Switch back explicitly"), Changed.ToggleDisembark(Offer) && Changed.PlacementChoice() == EChoice::Offered);
+    State.Deployment = Unavailable;
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Changed permissions clear mode and coordinates"),
+        Draft.PlacementChoice() == EChoice::Offered && Draft.Rows.IsEmpty());
+    return true;
+}
 #endif

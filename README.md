@@ -6,6 +6,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Find a Movement unit](docs/development/p3-movement-focus.md)** before committing a choice. Look for the location and model count beside a verified unit. Click **Show on board** or inspect one of your placed models. The whole squad turns green and its row says **Highlighted**. Click empty ground to clear. Only **Submit now** selects the unit in Core. Units in reserve or embarked have no board button.
 
+**[Combat Disembark](docs/development/p4-combat-disembark.md)** starts from the Tactical editor. Choose **Switch to Combat**, review the mode and pose, then confirm. Core can reject Combat when Tactical is available. For an HTTP error without a receipt, reconcile before editing again. To try Tactical, change the mode yourself and review again.
+
 **[Rapid Disembark](docs/development/p4-rapid-disembark.md)** supports a single passenger after the transport completes a Normal Move in round one. Select the passenger and Disembark. Check the transport and mode, choose the passenger’s position and facing, review and select **Confirm Rapid Disembark**. After success, follow Core’s next unit choice. The guide includes a game with another unit in reserve.
 
 **[Tactical Disembark](docs/development/p4-tactical-disembark.md)** works for a single passenger aboard an unmoved transport in round one. Select the passenger and **Tactical Disembark**, pick or enter a point, enter facing and review. **Confirm Tactical Disembark** asks Core to place the passenger. A recorded rejection returns to unit selection. The linked guide prepares a disposable game with starting cargo.

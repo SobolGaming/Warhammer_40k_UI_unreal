@@ -42,9 +42,22 @@ bool RowsMatch(const FLiveCoreDeploymentRequest& Current, const TArray<FDeployme
 }
 }
 
+bool FDeploymentDraft::ToggleDisembark(const FLiveCoreDeploymentRequest& Current)
+{
+    if (Stage != EStage::Editing || !Current.AllowsCombatDisembark()) { return false; }
+    Choice = Choice == ELiveCorePlacementChoice::Offered
+        ? ELiveCorePlacementChoice::Combat : ELiveCorePlacementChoice::Offered;
+    return true;
+}
+
 bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows)
 {
     if (Stage != EStage::Editing) { return false; }
+    if (Choice == ELiveCorePlacementChoice::Combat && !Current.AllowsCombatDisembark())
+    {
+        Error = TEXT("The current request does not offer Combat Disembark.");
+        return false;
+    }
     if (!RowsMatch(Current, InRows))
     {
         Rows.Reset();

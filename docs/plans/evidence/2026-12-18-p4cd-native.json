@@ -1,0 +1,145 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "f3c82725dd912451d32ec97b71fce60619b3e710",
+  "criteria": "2432851151ba88367b67bf8e761b5f061fc0c77a",
+  "runtimeSource": "06bff00165b7aa2a3288b9e1f26db2f559b481b4",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 980023985,
+    "executableSha256": "4696ffe9d3dc528b52e0075d6b3bce7314cd14b4d20943394bafde2af49e4878",
+    "inventory": {
+      "privatePath": ".local/development/p4cd-outside-copy.json",
+      "sha256": "40bf7b6a1b4228b9da0083a9624c8fd97eb9a9173412ca75ee0a979db37879a2"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4cd-package-result.json",
+      "sha256": "ceb4732c7805171c5692db2a8dc39b88973daf9fbaa0fc73edd570824a49353a"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T200212Z-2fe26b59/uat-stdout.log",
+      "sha256": "856c25581250985a35cce0a2cdc068289b00660f76ca6a5e8a7cfb2db2042e1b"
+    },
+    "startedUtc": "2026-12-18T20:02:12.8221048Z",
+    "finishedUtc": "2026-12-18T20:02:54.3748288Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4cd-offline.json",
+    "sha256": "35816295fa56dfcbf78b979c1d53b27abfe4ecc5f7999a0ac43ae333c0d0a2de"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T200318Z-acc5e6b245fa494e932cd55a44384ad6/result.json",
+        "sha256": "7ea641a05f457c65c202784f19d6f7c4bbecb1bc9ff9e58db25b7a59dfbd6126"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T200325Z-061e935b3ee748a88f9fb59282020bc7/result.json",
+        "sha256": "676fa0cb6e4af2394a16dfffd5764adc98eea72226a6d33dfb62f1ed5dc795ab"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 77,
+      "report": {
+        "privatePath": ".local/development/p4cd-unit-20261218T200258Z/result.json",
+        "sha256": "fbcc96f141d9675d268bffdede8976aff6f8d9a2ac9ebe1533d86d6b5bd36565"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T200413Z-e65b2113ed764962908782560d6dbd24/result.json",
+        "sha256": "f45c03f303ca7da396d39368316d17fe89a6fc7a160d2f5da2b9eef5bd4cdddf"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4cd-attach-result.json",
+        "sha256": "39556d87281a71caf48e409e032f96471510de638f7d4e6cd44e0659e85aff0a"
+      }
+    },
+    "CombatDisembark": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4cd-ingress-20261218T200511Z/result.json",
+        "sha256": "11f06062a4ac927663d56bf519b7755bbd3f9df8c6c0fa3dd20f9e4e118bee56"
+      },
+      "views": {
+        "privatePath": ".local/development/p4cd-ingress-verification.json",
+        "sha256": "a226269b7fc5ce7759cc2b8ad53687b85bf55cab993bd99a73c677872bcc662d"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4cd-real-outer-stop.json",
+    "sha256": "e14c1af0eef04f460a22d7833441a22566f4503487b5454c6c75e926f8fb90ab"
+  },
+  "testsFinishedUtc": "2026-12-18T20:05:34.1837084Z",
+  "helperRevision": "06bff00165b7aa2a3288b9e1f26db2f559b481b4",
+  "offlineVerifier": {
+    "passed": 11,
+    "report": {
+      "privatePath": ".local/development/p4cd-verifier.json",
+      "sha256": "544c40dc535eb3e0020cf3a9f714233f1024270bd8b8d341a6af1aeeb2ce5ca8"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p test_prepare_p4_disembark.py"
+  },
+  "buildNotes": "The corrected build reported the existing warning C4701 in E02WorldInputTests.cpp. The earlier build also reported it in E02WorldProofGameMode.cpp. This PR leaves E02 unchanged.",
+  "automatedPassed": 249,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4cd-code.md",
+      "sha256": "4789b30a0f284ba128227bcd3b120701e6ee6d940e4779fda8d8de8f275695b2"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4cd-req.md",
+      "sha256": "6ab62c67565123487abae858118eec181b63cc5552faf3a42e39dee439003d59"
+    }
+  },
+  "priorReview": {
+    "source": "984d7e0fba86f9d21768abc17e4fcf7fa7f70aa4",
+    "result": "CHANGES_REQUESTED",
+    "finding": "Review, Edit and Cancel could affect a newer draft. Bound those callbacks to the editor version and projection and checked session state. Rebuilt and repeated both reviews and automated checks.",
+    "code": {
+      "privatePath": ".local/development/p4cd-initial-984d7e0/p4cd-code.md",
+      "sha256": "70d6cc59df49291ded154f9ca87237275cf9fd9a82b31bfd4a3acdad31af4089"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4cd-initial-984d7e0/p4cd-req.md",
+      "sha256": "b9ba3acbca3212d04370cf93963d66d6f07de1c8d060432ee3bc23f357d66fe8"
+    },
+    "build": {
+      "privatePath": ".local/development/p4cd-initial-984d7e0/p4cd-package-result.json",
+      "sha256": "0e07588742c9f92bc0f3dad51f92aaf7a91dbb5f99130e4d02e4240ee0013d6b"
+    }
+  },
+  "diagnostic": "An exploratory public command returned HTTP 422 instead of an acceptance. The first probe expected an acceptance and stopped. A separate game confirmed the explicit error with unchanged request and revision. These probes are outside the counts.",
+  "commands": [
+    "See docs/development/p4-combat-disembark.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "In a fresh game Core rejected Combat at (10.5, 57) with HTTP 422 and combat_disembark_tactical_available. No receipt was present. The native client blocked new placement and handoff. One explicit reconciliation returned to the same offer and unchanged revision. Tactical then succeeded at the same position with one acceptance. Core offered Normal Move and Advance. Both players saw the passenger in place and six unchanged models.",
+  "limits": "One passenger on the non-strict development host. Successful Combat landings, hazards, additional cargo and Linux remain unverified."
+}
