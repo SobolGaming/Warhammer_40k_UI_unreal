@@ -1,0 +1,201 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "24b4e0a47d33a08cdec8c6f82eb3e1f425026d9a",
+  "criteria": "10b4095a28cb83fff7bd95ddc46e0f0dd00de592",
+  "runtimeSource": "6a13823ee1d366dc8c4db2de10232c8ca2f2effe",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977724593,
+    "executableSha256": "5aaaa38983ef9de80deab6b717fad0cc87ff2f42ab7b7a9a02ac8d68266a7c22",
+    "inventory": {
+      "privatePath": ".local/development/p4scout-outside-copy.json",
+      "sha256": "7bfa2786faaf2f277f211bbe584d80eacb2c30acb0e1f68c05a997c700c1a3ba"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4scout-package-result.json",
+      "sha256": "118bf89136ea5d750be8165ad7a16a74c07677d34211f36474e20c4f04fccbb2"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T141013Z-a31de870/uat-stdout.log",
+      "sha256": "51edb887dd4cca12754c1fbd598801451efe076042e0bc70339500f85ed441bd"
+    },
+    "startedUtc": "2026-12-18T14:10:13.4599391Z",
+    "finishedUtc": "2026-12-18T14:11:15.9756323Z",
+    "notes": "MSVC C4701 warnings at two unchanged E02 sites. E02WorldInputTests.cpp:273 Pixel and E02WorldProofGameMode.cpp:544 Origin."
+  },
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Two fresh Codex subagents per candidate, separate code and requirements roles without inherited chat, instructed read-only, no approvals, no memory or network, no project execution. Local shell text inspection. No OS-enforced read-only isolation claimed.",
+    "current": {
+      "code": {
+        "privatePath": ".local/development/p4scout-code2.md",
+        "sha256": "616b578c64c60cba91c9b1ef01db1625bb6db6a2b4b92eaab96143ba4229ba0f"
+      },
+      "req": {
+        "privatePath": ".local/development/p4scout-req2.md",
+        "sha256": "f90bff03e2fedcf48f19d210aecd160a587e1711caa11bd075392f1d4f98b27b"
+      }
+    },
+    "limit": "Start labels use 15 significant digits. Scout witnesses use the original projected value, so manually retyping a label can differ at higher precision."
+  },
+  "earlierCandidate": {
+    "runtimeSource": "e767c5808e77e0d2005e773e613ccb6cdf632a17",
+    "buildResult": {
+      "privatePath": ".local/packages/20261218T140844Z-e34b6dc1/package-result.json",
+      "sha256": "b9a37bdebd07b5607d05c22a1cd487275afce8c9377ea3b2b623d8bccaabce23"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T140844Z-e34b6dc1/uat-stdout.log",
+      "sha256": "a48b43d46f87e92658428160a1945c2e21ba6b5cd92f659260dc2218f05d21de"
+    },
+    "offline": {
+      "privatePath": ".local/development/p4scout-offline-e767c58.json",
+      "sha256": "2b00618b1023c35a79319fd3a53970caf8a728dec81c398339805cd74f667ae8"
+    },
+    "reviews": {
+      "code": {
+        "privatePath": ".local/development/p4scout-code1.md",
+        "sha256": "d788aa827720351b824f0b8b3171302b994e2061d0864c65c43ad05f8695bda1"
+      },
+      "req": {
+        "privatePath": ".local/development/p4scout-req1.md",
+        "sha256": "69cde6367d89ddec36604aaf0fdef3262af681693881e033bbffca87a9e02e1d"
+      }
+    },
+    "result": "CHANGES_REQUESTED and Windows build failed",
+    "findings": "Missing secrets import for disposable receipts, ambiguous Field in unity compilation and a start vector initialization warning. Repaired before client tests."
+  },
+  "firstBoundaryAttempt": {
+    "report": {
+      "privatePath": ".local/development/p4scout-boundary-20261218T141152Z/report/index.json",
+      "sha256": "878a4a3204014cc24f8d77dbc0e1fda97fc00fff011c6d2ba0e507e968320903"
+    },
+    "passed": 1,
+    "failed": 1,
+    "reason": "StrictNegatives required -E01FixtureRoot. Retried the complete E01Boundary group with the historical 5f50972 source fixtures."
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 28,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4scout-offline.json",
+    "sha256": "d68ee3aed624443520253fcf1f5b83ca27b626150a5da50d7bbed9649da1626b"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T141140Z-55d9a250b6184e2f9bf8ce9975cdcef5/result.json",
+        "sha256": "367a2cbe75817a94fca14c0d1ac662bbb8ea071daa8ebe8aa275792fa875e36a"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T141147Z-3877b869ed56483782ba99eeb60fdcf3/result.json",
+        "sha256": "a1850bd44b3171b44e8f5f21ce3a8a22c3b3a4dec34cec8a7840b2ae62d3d73a"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T141245Z-54dab6833d654286a8e13aa69a64bc9e/result.json",
+        "sha256": "8e6051f90ef8cac4ce6d057b1db0b96e6a15caebf61c4335f52e5cd432300cd0"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4scout-attach-result.json",
+        "sha256": "074a6bb9b1ef1018fecc42fabd22322dcac216eec4a101d92c4a55184b4aa1ed"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 56,
+      "report": {
+        "privatePath": ".local/development/p4scout-unit-20261218T141119Z/result.json",
+        "sha256": "7c04fd7c72ada05eea59b7849ede847ac27e26a9182c6d7e10cdada0a2e86a95"
+      }
+    },
+    "Boundary": {
+      "passed": 132,
+      "report": {
+        "privatePath": ".local/development/p4scout-boundary-20261218T141608Z/result.json",
+        "sha256": "ba0d2c92a08b6d0cf2939a1b9c0b80fe0a318677a0f199ad52820f201964e7d7"
+      }
+    },
+    "Single": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4scout-real-20261218T141329Z/result.json",
+        "sha256": "cca2fbd212457fe15cb1fea6f16ce123c549db81ea5d997d68f279ac5930bbe6"
+      }
+    },
+    "Group": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4scout-fresh-20261218T141355Z/result.json",
+        "sha256": "693960f390c60972b9e7b80b23283dfc29cfacc2b6f552abf20ec0675305a6bf"
+      }
+    },
+    "Redeployment": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4scout-move-20261218T141445Z/result.json",
+        "sha256": "02236d1da18955acccd127650789802036adeb9754f96eebaf47ac3a9e0ccddd"
+      },
+      "views": {
+        "privatePath": ".local/development/p4scout-move-verification.json",
+        "sha256": "a94d39e47ce1c8372af27ddf5986d839d3a5610000be14d39198d403e50ab133"
+      }
+    },
+    "Scout": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4scout-scout-20261218T141532Z/result.json",
+        "sha256": "1f40f946f4749966843cbc693cd1c6a6559a80021659e5e73facbc1663669271"
+      },
+      "views": {
+        "privatePath": ".local/development/p4scout-scout-verification.json",
+        "sha256": "1cee2634899cad614348a73b66decf53f5440562a1d102c19550516441bc181a"
+      }
+    }
+  },
+  "secondBoundaryAttempt": {
+    "report": {
+      "privatePath": ".local/development/p4scout-boundary-20261218T141515Z/report/index.json",
+      "sha256": "a3ec07d5bd397f23d6d4bd838fb36165d4041277c8cca3c8f47f50a8ce69d64b"
+    },
+    "supervisor": {
+      "privatePath": ".local/development/p4scout-boundary-20261218T141515Z/result.json",
+      "sha256": "c1d0db7e557eb9096749ccfc98bcae31f4aee7ae9775fa362551a6a1ac05c606"
+    },
+    "passed": 132,
+    "reason": "Unreal passed the 132 cases expanded from six test groups. The supervisor failed its separate 10-second job cleanup wait and terminated the remaining owned processes. Repeated in isolation with full membership checks and a bounded 45-second job wait."
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4scout-real-outer-stop.json",
+    "sha256": "2b2a3d7d7fb60f2b2811d1933f6462706cc25f14a4eb0ee1db0b5a40bb28e3e4"
+  },
+  "testsFinishedUtc": "2026-12-18T14:16:29.3487222Z",
+  "automatedPassed": 341,
+  "commands": [
+    "See docs/development/p4-scout-testing.md for the Windows build, package tests, Editor and live recipes.",
+    "Run each named tests/migration/Test-*.ps1 in offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "Live invalid Scout group returned 422 and locked further actions. Explicit reconciliation of the original command verified the same offer and five unchanged starts. The corrected command advanced all five scouts by four inches along +X. Both projections verified B’s unchanged scouts, four reserves without poses and B’s prebattle choices.",
+  "limits": "Windows x64 Development. One standard Scout unit. No waypoint, transport, Linux or remote result. Graphical checks recorded separately."
+}

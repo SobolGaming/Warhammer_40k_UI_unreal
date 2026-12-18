@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 198, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 199, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -20,8 +20,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Verification
 
-- [ ] Independent code and requirements reviews. Build Windows x64 Editor and standalone Game, cook, compare the entire copied package, run offline, Unit, Camera, packaged resources, Managed and Attach tests.
-- [ ] Run live single and group placement, redeployment and Scout tests. Verify HTTP 422 lock, explicit recovery, unchanged starts, one corrected group, both player views, unchanged opposing models and four unplaced reserves.
+- [x] Independent code and requirements reviews. Build Windows x64 Editor and standalone Game, cook, compare the entire copied package, run offline, Unit, Camera, packaged resources, Managed and Attach tests.
+- [x] Run live single and group placement, redeployment and Scout tests. Verify HTTP 422 lock, explicit recovery, unchanged starts, one corrected group, both player views, unchanged opposing models and four unplaced reserves.
 - [ ] **P4S-V1 — Scout editing and privacy.** Open the prepared game as A. Inspect A's scout at (2,50). Choose Scout Move, check the six-inch offer and five starts. Pick a destination, cancel, then pick again and arm another row. Hand off to B. Check the curtain, no A editor for B and clean fields with no armed row on return.
 - [ ] **P4S-V2 — Review and movement.** Pick near (6,50), type the other four destinations from the guide, all facing zero. Review five pink endpoints, inspect the original, edit and review again. Confirm once. Inspect the moved scout and empty start, refresh and hand off to B. Verify B's choices and both views. Close normally and check server ownership.
 
@@ -42,6 +42,20 @@ Record tester, UTC, frozen source, binary and Core identities, observations, pri
 ### Initial verification
 
 The first candidate `e767c58` passed the offline controls. The Windows build failed when Unreal compiled two existing JSON field helpers together. A source audit also found a missing Python import for the disposable receipt name. The repair distinguishes the test helper, initializes the parsed start vector explicitly and restores the import. Keep the failed build and review separate from the next candidate.
+
+### Windows build and regression results
+
+[Independent code and requirements reviews and 341 automated cases](evidence/2026-12-18-p4scout-native.json) passed on `6a13823ee1d366dc8c4db2de10232c8ca2f2effe`. Both Windows targets built. The copied Development Game matched the archive across all 50 files. The total comprises 139 offline checks, 56 Unit and Camera cases, 132 historical E01 boundary cases, four resource checks, three workflows per Core mode and four live sessions.
+
+The first boundary invocation omitted its fixture root. After supplying it, Unreal passed the 132 expanded cases but the supervisor timed out waiting for owned descendants. The isolated repeat checked all 132 and exited normally. The build still reports C4701 warnings at two unchanged E02 sites. Start labels use 15 significant digits, so retyping them can lose precision. The submitted starting poses retain their full values.
+
+Single, group and redeployment regressions passed. An over-budget fifth Scout path returned HTTP 422. Explicit reconciliation verified the original offer and unchanged starts. The corrected four-inch move updated all five scouts. Both player views agreed, with B’s models and all four reserves unchanged and B offered the next choices.
+
+After the dedicated server and fresh game are ready, the following command can replace the final two lines of terminal 2’s setup block on this workstation. Run just one copy. Enter the printed ID and choose **Open existing session**.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4scout\6a13823\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-RD1 — Redeploy one placed unit
 

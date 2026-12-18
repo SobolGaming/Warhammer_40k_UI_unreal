@@ -2,6 +2,16 @@
 
 The [canonical plan](../plans/unreal-migration-plan.md) owns scope and status. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep previous packages intact.
 
+## Prepared workstation copy
+
+The standalone Windows x64 Development Game at `6a13823` needs no rebuild here. All 50 files matched (977,724,593 bytes). The nested executable SHA-256 is `5aaaa38983ef9de80deab6b717fad0cc87ff2f42ab7b7a9a02ac8d68266a7c22`. Go to **Dedicated game** below to start the server and prepare a game.
+
+After the dedicated server and fresh game are ready, the following command can replace the final two lines of terminal 2’s setup block on this workstation. Run just one copy. Enter the printed ID and choose **Open existing session**.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4scout\6a13823\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
@@ -111,3 +121,18 @@ if ($LASTEXITCODE -ne 0) { throw 'Check both player views.' }
 ```
 
 Stop terminal 1 with Ctrl+C after testing. For graphical verification start again at **Dedicated game** with a fresh server and receipt.
+
+## Additional JSON regression
+
+The Unreal unity build brought two JSON helpers into the same compilation unit. To check the renamed test helper in isolation, run the six E01 groups with their own historical fixtures. These expand to 132 cases. Run after other Editor tests exit.
+
+```powershell
+Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path './tests/migration/fixtures/5f509724da25a2f6ded0c2739a8e7c84bdf59c91').Path
+$report = Join-Path (Get-Location).Path ('.local/scout-boundary-' + [guid]::NewGuid().ToString('N'))
+& 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' (Join-Path (Get-Location).Path 'WarhammerClient.uproject') -NullRHI -nop4 -nowrite -RenderOffScreen -unattended -nosplash -nosound -NoCrashDialog -NoLiveCoding "-ReportExportPath=$report" "-E01FixtureRoot=$root" '-ExecCmds=Automation RunTests Warhammer.Migration.E01Boundary' '-TestExit=Automation Test Queue Empty'
+if ($LASTEXITCODE -ne 0) { throw 'E01 process failed.' }
+$result = Get-Content -LiteralPath (Join-Path $report 'index.json') -Raw | ConvertFrom-Json
+if ($result.succeeded -ne 132 -or $result.tests.Count -ne 132 -or @($result.tests.fullTestPath | Sort-Object -Unique).Count -ne 132 -or @($result.tests | Where-Object { $_.state -ne 'Success' -or $_.fullTestPath -notlike 'Warhammer.Migration.E01Boundary.*' }).Count) { throw 'Expected 132 E01 cases.' }
+```
