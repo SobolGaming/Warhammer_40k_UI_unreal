@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 201, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 202, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -8,22 +8,36 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-SC2 — Scout waypoints
 
-[PR #17](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/17) merged at 2026-12-18 14:39:48 UTC as `1f1abaa10aa567bfe961b8581fa5848bf5480d46`. Branch `codex/p4-scout-waypoints` starts there. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3345-L3364) and the P4-SC1 membership limits. This increment ends at the other player’s next prebattle choices. Ordinary Movement phase actions follow separately.
+[PR #17](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/17) merged at 2026-12-18 14:39:48 UTC as `1f1abaa10aa567bfe961b8581fa5848bf5480d46`. Branch `codex/p4-scout-waypoints` starts there for [PR #18](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/18). Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3345-L3364) and the P4-SC1 membership limits. This increment ends at the other player’s next prebattle choices. Ordinary Movement phase actions follow separately.
 
 ### Implementation
 
-- [ ] Support zero to eight ordered intermediate ground poses per Scout model. This is an editor limit. Keep straight paths, destination fields, full original poses and submitted facings. Placement and redeployment must reject intermediate poses.
-- [ ] Add, remove, type or board-pick a waypoint without losing other edits. Show ordered poses and advisory paths at review. Clear all preview geometry on edit, cancellation, refresh or handoff. Retain edits only for the verified same offer after recovery.
-- [ ] Send the exact ordered paths on explicit confirmation. Keep distance, collisions and legality in Core.
+- [x] Support zero to eight ordered intermediate ground poses per Scout model. This is an editor limit. Keep straight paths, destination fields, full original poses and submitted facings. Placement and redeployment must reject intermediate poses.
+- [x] Add, remove, type or board-pick a waypoint without losing other edits. Show ordered poses and advisory paths at review. Clear all preview geometry on edit, cancellation, refresh or handoff. Retain edits only for the verified same offer after recovery.
+- [x] Send the exact ordered paths on explicit confirmation. Keep distance, collisions and legality in Core.
 
 ### Verification
 
-- [ ] Obtain separate code and requirements reviews. Build Windows Editor and standalone Game, cook, compare the copied package and run automated checks including picking, invalid input, order, recovery and retained placement flows.
-- [ ] On a disposable Core game reject a detour with unchanged endpoints, reconcile the original command, then commit a corrected multi-segment path. Verify both player views, opponent and reserves.
+- [x] Obtain separate code and requirements reviews. Build Windows Editor and standalone Game, cook, compare the copied package and run automated checks including picking, invalid input, order, recovery and retained placement flows.
+- [x] On a disposable Core game reject a detour with unchanged endpoints, reconcile the original command, then commit a corrected multi-segment path. Verify both player views, opponent and reserves.
 - [ ] **P4W-V1 — Editing and privacy.** Choose Scout for A. Add a waypoint, pick it on the board, remove it and verify the destination is separate. Arm another waypoint and hand off. Check the curtain, no editor for B and a clean editor for A.
 - [ ] **P4W-V2 — Path preview and submission.** Enter one intermediate pose, pick or type the five destinations, check the ordered review and path markers. Edit, verify marker removal and retained fields, review again and confirm once. Verify the original clears, B sees the same result and both choices, then close and verify both projections and host ownership.
 
 Both screen checks block this PR. Codex uses Computer Use, one Windows x64 Development Game window for up to ten minutes. No visual design decision is required. Use the [build, launch, input and recovery guide](../development/p4-scout-waypoints.md) with the branch’s own full package. Keep IDs, logs and screenshots private. Record tester, UTC, source and package identity, Core, actions, observations, evidence paths and cleanup.
+
+### Windows checks
+
+The [source reviews and 210 automated checks](evidence/2026-12-18-p4via-native.json) passed for `65d7fce0d6e9c1d8565f20b14119c0c3a3551abe`. Both Windows targets built. All 50 copied files matched. The total comprises 139 offline cases, 57 Unit and Camera tests, four package resources, three workflows each for Managed and Attach, and four live sessions. The first Scout path via (12,50) returned HTTP 422. Reconciliation preserved the exact offer. With destinations unchanged, the path via (3,50.1) and (5,50.1) succeeded. Both players saw the new poses.
+
+The initial build at `e07490b` failed because two Slate callbacks inferred an enum for an integer argument. Explicit integer arguments fixed the build. The two previous E02 C4701 warnings remain. The next movement change should compare every recovered waypoint field and isolate the non-Scout draft rejection assertion. Both placement encoders already have separate negative tests.
+
+## Verified Windows copy
+
+No rebuild is needed here. The tested Windows x64 Development Game at `65d7fce` has 50 files (977,895,601 bytes). The nested executable SHA-256 is `0e01677d5dd18dc628235762253b1dc765f4d4c67982feb6f843a8f52b38c42d`. Start the server and prepare the game using the [two-terminal setup](../development/p4-scout-waypoints.md#dedicated-game). The absolute command can replace the **last two lines** of terminal 2’s preparation block on this workstation. Use only one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4via\65d7fce\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-SC1 — One straight Scout move
 
