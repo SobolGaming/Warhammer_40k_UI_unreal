@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 261, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 262, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH6 — Choose which weapon resolves first
+
+[PR #37](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/37) merged at 2026-12-18 22:35:59 UTC as `363cd972536c528e49bec860cefbd9d329af9630`. Branch `codex/p5-weapon-order` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See the [group selection contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2586-L2606) and [two-group example](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/rules/section10/test_random_attack_count_reroll.py#L24-L50).
+
+### Implementation
+
+- [ ] Show the shooter, target and two readable weapon choices on A’s finite weapon group request after the two-weapon declaration. Derive presentation names from distinct standard profile identifiers. Do not show zero as a final attack count.
+- [ ] Require one model per side, a consistent Normal shooting context and one distinct pending weapon contribution per group. Preserve original IDs and option order. Leave unfamiliar shapes on the existing finite route. Clear annotations on invalidation, refresh and handoff. B must have no resolution controls.
+- [ ] Verify selecting the Skullhurler once records the exact issued group and opens its 2D6 attack-count opportunity in both viewer histories with no CP spent. Stop there. Additional groups, split fire, melee, profiles and attack results remain separate.
+
+### Verification
+
+- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live weapon group selection. Verify both viewer histories and host cleanup.
+- [ ] **P5GROUP-V1 — Read the weapon order choices.** Open the prepared game as A. Check the shooter, target and two named weapons with no final count. Refresh. Hand off to B and back. Check that B sees only a waiting message and A sees the same options with zero accepted commands.
+- [ ] **P5GROUP-V2 — Resolve the Skullhurler first.** Choose Resolve Skullhurler once. Check HTTP 200, one acceptance and replacement of both buttons with a two-die attack-count choice. Leave that choice pending. Close and verify the selection and attack-count roll for both viewers and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-weapon-order.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
 
 ## P5-SH5 — Review and declare two Normal weapons
 
