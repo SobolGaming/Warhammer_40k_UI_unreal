@@ -1,0 +1,97 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "345b90a9c4762c2820fdec31cb6dcf6f964f4743",
+  "criteria": "5330708e89ae7c36b0a0523f691f611307ba0b89",
+  "runtimeSource": "340286c29d0fac1a7b1e9bbdee76eb18748ead19",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 978214065,
+    "executableSha256": "cb96d366ea0b908bf42e6b670b25f11b16cbedca02a458f3417560d7f4ba0a13",
+    "inventory": {
+      "privatePath": ".local/development/p4advance-outside-copy.json",
+      "sha256": "806147e3530f9cbc431bf6ac55e248d5df9e5eb4a48f50371b9e95207157a4c6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4advance-package-result.json",
+      "sha256": "98786e4d5be1901e9775c3d5fe715049ea2daa5a4a5b2f7a63608c4e8577901a"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "87e2d613021ddddc307e36d4e47945dbb16309f3",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4advance-visible-20261218T153447Z-52e32f7dc40748ea803629bfa2c12ee8/result.json",
+    "sha256": "c9d8ce03d4f837809d7c3bd129968c04d4651175f90f07b7a3cb4ddb314d0039"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T15:34:47.7424227Z",
+    "finishedUtc": "2026-12-18T15:37:54.7295524Z",
+    "gameLifetimeSeconds": 184.246472,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 49,
+    "index": {
+      "privatePath": ".local/development/p4advance-visible-captures/index.json",
+      "sha256": "8132aa575d0e5494e2fdf39b36ed76b899eb7bd4e49e3008e02bc9024f8aecba"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4advance-screen-verify.json",
+    "sha256": "c00928e7bc3398d6fe20056be2b0d95aa3eb5cf4db38c526045643037c841236"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4advance-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "pickedXY": [
+      5.85,
+      50.143
+    ],
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T15:37:56.393829+00:00"
+  },
+  "P4A-V1": {
+    "status": "PASS",
+    "captures": "01–13",
+    "observed": [
+      "A inspected first model at (2,50,0), facing zero. Selected CORE Intercessor-like Infantry then Advance. Five placed starts and a +1 inch bonus. Editing, cancellation and review kept the same bonus.",
+      "Picked one waypoint on row one without changing the end. Cancel reset all rows, removed the waypoint and left original models in place."
+    ]
+  },
+  "P4A-V2": {
+    "status": "PASS",
+    "captures": "14–49",
+    "observed": [
+      "Typed waypoint (5,50.1), picked (5.85,50.143), typed (6,51.8), (6,53.6), (7.8,50), (7.8,51.8). Facings zero. Review showed ordered poses, amber waypoint and paths, five pink endpoints and ten originals.",
+      "Edit cleared preview and retained inputs. Second review matched. Confirmed once and saw HTTP 200 committed. A retained only the two reserve choices.",
+      "Inspected A first model at the picked pose. Empty start cleared selection. Refreshed and handed off through the privacy curtain. B inspected the same pose without A’s controls. Closed normally, checked both views with unchanged B and reserves and stopped the owned host."
+    ]
+  },
+  "limits": "One ordinary five-model Advance on Windows. No general movement, transport, remote or Linux result."
+}

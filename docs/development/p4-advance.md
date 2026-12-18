@@ -1,6 +1,6 @@
 # P4-MV2 verification
 
-Use PowerShell 7, Windows x64 and the pinned Core 49.3.0. This candidate is the head of `codex/p4-advance`. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Perform these checks after building the implementation. Keep previous packages intact.
+Use PowerShell 7, Windows x64 and the pinned Core 49.3.0. This candidate is the head of `codex/p4-advance`. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. [Both graphical checks passed](../plans/evidence/2026-12-18-p4advance-visible.json). Reproduction is optional. Keep previous packages intact.
 
 ## Verified Windows copy
 
