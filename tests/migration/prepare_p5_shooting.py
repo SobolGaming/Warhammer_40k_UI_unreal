@@ -178,7 +178,6 @@ def snapshot(session, before=None):
                     and delta["to_revision"] == revision and delta["projection_state_hash"] == view["projection_state_hash"]
                     and delta["has_more"] is False and delta["resync_required"] is False, "incomplete player events")
             check_events(delta["events"], game, original["request"], request)
-    require(result[A]["revision"] == result[B]["revision"], "player snapshots at different revisions")
     return result
 
 

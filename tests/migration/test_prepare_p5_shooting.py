@@ -132,6 +132,29 @@ class ShootingVerification(unittest.TestCase):
             game.submit_test(SESSION, self.before)
         command.assert_not_called()
 
+    def test_player_histories_have_independent_revisions_and_cursors(self):
+        def metadata(actor, revision, cursor):
+            return {
+                "schema_version": "session-metadata-v47-contract", "session_id": SESSION, "game_id": GAME,
+                "server_contract_version": "49.3.0", "engine_build_id": game.core.BUILD,
+                "visibility": {"role": "player", "player_id": actor}, "session_state": "active",
+                "session_revision": revision, "event_cursor": cursor, "projection_state_hash": "a" * 64,
+            }
+
+        for b_revision in (71, 72):
+            reads = [metadata(A, 29, "a-cursor"), metadata(B, 71, "b-cursor")]
+            views = [(29, dict(self.view, projection_state_hash="a" * 64)),
+                     (b_revision, dict(self.view, viewer_player_id=B, projection_state_hash="a" * 64))]
+            with patch.object(game.core, "request", side_effect=reads), \
+                    patch.object(game.core, "projection", side_effect=views):
+                if b_revision != 71:
+                    with self.assertRaises(SystemExit):
+                        game.snapshot(SESSION)
+                    continue
+                saved = game.snapshot(SESSION)
+                self.assertEqual((saved[A]["revision"], saved[A]["cursor"]), (29, "a-cursor"))
+                self.assertEqual((saved[B]["revision"], saved[B]["cursor"]), (71, "b-cursor"))
+
     def test_non_shooting_session_never_read(self):
         with patch.object(game.core, "request") as request, self.assertRaises(SystemExit):
             game.snapshot("session-p4in-" + "0" * 32)
