@@ -26,6 +26,11 @@ struct FOpenRequestAttempt
 
 struct FLiveCoreSessionCreationTestAccess
 {
+    static void MissingHistoryCredential(FLiveCoreSession& Client, FLiveCoreState&& Candidate)
+    {
+        Client.PlayerToken.Reset();
+        Client.FetchAttackOutcome(MoveTemp(Candidate), LiveCoreAttackOutcome::FRead{});
+    }
     static void BlockRequests(FLiveCoreSession& Client, int32& Count)
     {
         Client.RequestAttemptForTests = [&Count](const FString&, const FString&, bool, bool) { ++Count; };
@@ -705,6 +710,33 @@ bool FLiveCoreDeploymentUncertaintyTest::RunTest(const FString& Parameters)
         TestFalse(TEXT("A new deployment stays blocked"), Client->SubmitDeployment(Offer, Poses));
         Client->Shutdown();
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOptionalHistoryFailure,
+    "Warhammer.LiveCore.Unit.Shooting.AttackOutcomeUnavailable", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreOptionalHistoryFailure::RunTest(const FString& Parameters)
+{
+    auto Client = FLiveCoreSession::Create();
+    int32 Deliveries = 0;
+    Client->OnChanged.BindLambda([&Deliveries]() { ++Deliveries; });
+    FLiveCoreState Next;
+    Next.bHasSession = true;
+    Next.bLastCommandHasOutcome = Next.bLastCommandAccepted = Next.bLastCommandCommitted = true;
+    Next.AcceptedActionCount = 1;
+    Next.RequestId = TEXT("synthetic-next");
+    Next.Options.AddDefaulted();
+    Next.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
+    FLiveCoreSessionCreationTestAccess::MissingHistoryCredential(Client.Get(), MoveTemp(Next));
+    const auto& Published = Client->GetState();
+    TestTrue(TEXT("Exactly one delivery even with no optional read"), Deliveries == 1 &&
+        !Published.bBusy && !Published.bUnknown && !Published.bCanReconcile && Published.Error.IsEmpty());
+    TestTrue(TEXT("Acceptance stands without a result"), Published.bLastCommandHasOutcome &&
+        Published.bLastCommandAccepted && Published.bLastCommandCommitted && Published.AcceptedActionCount == 1 &&
+        !Published.AttackOutcome.IsSet() && Published.LastHttpStatus == 0);
+    TestTrue(TEXT("Next controls preserved"), Published.RequestId == TEXT("synthetic-next") &&
+        Published.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && Published.Options.Num() == 1);
+    Client->Shutdown();
     return true;
 }
 

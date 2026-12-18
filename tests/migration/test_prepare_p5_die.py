@@ -84,7 +84,7 @@ class AttackDieChecks(unittest.TestCase):
             reads.append((revision, view))
             responses.extend([prior.base.metadata(view, revision), delta])
         self.read.side_effect, self.get.side_effect = reads, responses
-        game.verify(self.saved)
+        return game.verify(self.saved)
 
     def test_preparation_spends_once_and_stops_before_private_selection(self):
         self.prepare_offer.assert_called_once_with()
@@ -103,7 +103,7 @@ class AttackDieChecks(unittest.TestCase):
             for viewer in (A, B):
                 _, self.end[viewer], self.rows[viewer] = resolution(viewer, face)
             self.get.reset_mock()
-            self.verify()
+            self.assertEqual(self.verify(), [6, face, 3 + face, 6 + face])
             self.assertEqual(self.get.call_args_list, [
                 call(v, path) for v in (A, B)
                 for path in (f"/sessions/{SESSION}", f"/sessions/{SESSION}/events?cursor=cursor-{v}&limit=500")])

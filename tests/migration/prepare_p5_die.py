@@ -155,6 +155,11 @@ def verify(saved):
                 and delta["has_more"] is False and delta["resync_required"] is False, "incomplete viewer stream")
         results.append(check_events(viewer, delta["events"], baseline, request, ledger_map(view), game))
     require(results[0] == results[1], "different public outcomes")
+    # Only after both player streams agree, return four small numbers for
+    # private comparison with the screen. Never print raw event histories.
+    faces = delta["events"][1]["payload"]["current_values"]
+    attacks = delta["events"][3]["payload"]["counts"][0]["attacks"]
+    return [baseline[A]["values"][1], faces[1], sum(faces), attacks]
 
 
 def main():
@@ -162,7 +167,10 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--prepare", type=Path)
     mode.add_argument("--verify", type=Path)
+    parser.add_argument("--save-result", action="store_true",
+                        help="Write the verified die 2 before, after, roll total and attacks beside the private receipt.")
     args = parser.parse_args()
+    require(not args.save_result or args.verify, "saving a result requires verification")
     for actor in ((A, B) if args.verify else (core.ADMIN, A, B)):
         token = os.environ.get(core.TOKENS[actor], "")
         require(0 < len(token) <= 256 and all(32 < ord(ch) < 127 for ch in token), "invalid credentials")
@@ -171,7 +179,10 @@ def main():
             and path.resolve() == core.LOCAL / path.name, "expected private attack die receipt")
     if args.verify:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        verify(json.loads(path.read_bytes()))
+        outcome = verify(json.loads(path.read_bytes()))
+        if args.save_result:
+            with path.with_suffix(".result.json").open("x", encoding="utf-8") as stream:
+                json.dump(outcome, stream)
         print("PASS — second die replaced, attack count and both histories verified")
         return
     require(not path.exists(), "receipt already exists")

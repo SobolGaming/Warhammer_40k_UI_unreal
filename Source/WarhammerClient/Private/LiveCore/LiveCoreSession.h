@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "LiveCore/LiveCoreAttackOutcome.h"
 
 class IHttpRequest;
 
@@ -259,6 +260,7 @@ struct FLiveCoreAttackCount
 // IDs and faces are indexed by position in the roll, independent of option order.
 struct FLiveCoreAttackDice
 {
+    FString RequestDigest;
     FString UnitId;
     FString OptionIds[2];
     int32 Faces[2] = {};
@@ -365,6 +367,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreShootingOffer> Shooting;
     TOptional<FLiveCoreAttackCount> AttackCount;
     TOptional<FLiveCoreAttackDice> AttackDice;
+    TOptional<LiveCoreAttackOutcome::FResult> AttackOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;
@@ -409,6 +412,7 @@ struct FOutcome
     FString ReturnedLifecycleMessage;
     FString ReturnedViolationCode;
     TArray<FReturnedViolation> ReturnedViolations;
+    TOptional<LiveCoreAttackOutcome::FRange> EventRange;
     int64 Revision = -1;
 };
 
@@ -420,7 +424,8 @@ bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& Ou
 bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, FMetadata& OutMetadata, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"));
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
-    const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString());
+    const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString(),
+    LiveCoreAttackOutcome::FRead* History = nullptr);
 // Clear local decision controls while a fresh projection or command outcome is unavailable.
 // The separately retained command envelope and authoritative revision are unchanged.
 void InvalidateDecisionPresentation(FLiveCoreState& State);
@@ -491,6 +496,7 @@ private:
         TOptional<FLiveCoreDeploymentRequest> Deployment;
         FString InvalidDeploymentResponse;
         bool bOverwatchDecline = false;
+        TOptional<LiveCoreAttackOutcome::FChoice> AttackChoice;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;
     FLiveCoreState State;
@@ -520,15 +526,16 @@ private:
     void Fail(const FString& Message);
     void MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment = false, bool bDeclineSchemaError = false);
     void Request(const FString& Verb, const FString& Path, ECredential Credential,
-        const FString& Body, bool bMutation, FReadReply&& OnReply);
+        const FString& Body, bool bMutation, FReadReply&& OnReply, bool bOptionalHistory = false);
     void CreateCanonicalSession();
     void HandleCreateReply(int32 Status, const FString& Response);
     void HandleExistingReply(int32 Status, const FString& Response, const FString& ExpectedSessionId);
     void BeginPlayerCommand(FPendingCommand&& Command);
     void SendPendingCommand();
     void HandleCommandReply(int32 Status, const FString& Text);
-    void FetchProjection();
-    void HandleProjectionReply(int32 Status, const FString& Text);
+    void FetchProjection(TOptional<LiveCoreAttackOutcome::FRead> History = {});
+    void HandleProjectionReply(int32 Status, const FString& Text, TOptional<LiveCoreAttackOutcome::FRead> History = {});
+    void FetchAttackOutcome(FLiveCoreState&& Candidate, LiveCoreAttackOutcome::FRead&& History);
     void OpenPlayerSession(const FString& Endpoint, const FString& SessionId, const FString& ViewerPlayerId);
     bool IsCurrentReply(uint64 ExpectedGeneration, const TSharedPtr<IHttpRequest, ESPMode::ThreadSafe>& Request) const;
 };

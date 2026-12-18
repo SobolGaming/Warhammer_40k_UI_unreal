@@ -34,21 +34,34 @@ public:
         if (!Warhammer::LiveCore::CanInspect(State) || !State.Error.IsEmpty() || State.LastHttpStatus != 200 ||
             !State.SessionId.Equals(Id, ESearchCase::CaseSensitive))
         { return Finish(TEXT("Expected a validated projection of the prepared game.")); }
-        const TCHAR* Viewer = Step == EStep::Hidden ? TEXT("player-b") : TEXT("player-a");
+        const bool bViewerB = Step == EStep::Hidden || Step == EStep::AfterHandoff;
+        const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
         if (!State.ViewerPlayerId.Equals(Viewer, ESearchCase::CaseSensitive))
         { return Finish(TEXT("Unexpected authenticated player.")); }
-        if (Step == EStep::Receipt)
+        if (Step != EStep::Receipt && State.AttackOutcome.IsSet())
+        { return Finish(TEXT("A prior die outcome survived a refresh or private handoff.")); }
+        if (Step == EStep::Receipt) { return CheckResult(State); }
+        if (Step == EStep::AfterRefresh)
         {
-            if (ReceiptStatus != 200 || !State.bLastCommandHasOutcome || !State.bLastCommandAccepted ||
+            if (State.ProjectionVersion <= DeliveryA || !SameNextRequest(State))
+            { return Finish(TEXT("Refresh changed the next decision or failed to deliver a fresh view.")); }
+            if (!State.bLastCommandHasOutcome || !State.bLastCommandAccepted ||
                 !State.bLastCommandCommitted || State.AcceptedActionCount != 1)
-            { return Finish(TEXT("Expected one HTTP 200 accepted and committed die choice.")); }
-            if (State.ProjectionRevision <= RevisionA || State.RequestId.Equals(RequestA, ESearchCase::CaseSensitive) ||
-                State.AttackDice.IsSet())
-            { return Finish(TEXT("The private die decision did not clear after acceptance.")); }
-            return Finish(nullptr);
+            { return Finish(TEXT("Refresh changed the accepted command count or receipt.")); }
+            return Handoff(TEXT("player-b"), EStep::AfterHandoff);
         }
         if (State.AcceptedActionCount != 0 || State.bLastCommandHasOutcome)
-        { return Finish(TEXT("A command was recorded before choosing a die.")); }
+        { return Finish(TEXT("Unexpected command in a new player view.")); }
+        if (Step == EStep::AfterHandoff)
+        {
+            if (State.AttackDice.IsSet()) { return Finish(TEXT("B received the previous die controls.")); }
+            return Handoff(TEXT("player-a"), EStep::AfterReturn);
+        }
+        if (Step == EStep::AfterReturn)
+        {
+            if (!SameNextRequest(State)) { return Finish(TEXT("A's next decision changed during handoff.")); }
+            return Finish(nullptr);
+        }
         if (!State.Phase.Equals(TEXT("battle / shooting"), ESearchCase::CaseSensitive) || State.AttackCount.IsSet())
         { return Finish(TEXT("Expected Shooting after the Command Re-roll spend.")); }
         if (Step == EStep::Hidden)
@@ -100,11 +113,12 @@ public:
             return Handoff(TEXT("player-b"), EStep::Hidden);
         }
 
-        // Capture the POST status before the following projection GET replaces it.
+        // Keep the POST status. Later projection and history reads have their own statuses.
         Session->OnChanged.BindLambda([this]()
         {
             const auto& Snapshot = Session->GetState();
-            if (Snapshot.bBusy && Snapshot.bLastCommandHasOutcome) { ReceiptStatus = Snapshot.LastHttpStatus; }
+            if (ReceiptStatus < 0 && Snapshot.bBusy && Snapshot.bLastCommandHasOutcome)
+            { ReceiptStatus = Snapshot.LastHttpStatus; }
         });
         // The second die can have the same face as the first. Copy its current
         // option ID before dispatch invalidates both the dice and the options.
@@ -116,12 +130,48 @@ public:
     }
 
 private:
-    enum class EStep { Open, Refreshed, Hidden, Returned, Receipt };
+    enum class EStep { Open, Refreshed, Hidden, Returned, Receipt, AfterRefresh, AfterHandoff, AfterReturn };
+
+    bool CheckResult(const FLiveCoreState& State)
+    {
+        if (ReceiptStatus != 200) { return Finish(TEXT("Missing HTTP 200 receipt for the die choice.")); }
+        if (!State.bLastCommandHasOutcome || !State.bLastCommandAccepted || !State.bLastCommandCommitted ||
+            State.AcceptedActionCount != 1)
+        { return Finish(TEXT("Expected exactly one accepted and committed die choice.")); }
+        if (State.ProjectionRevision <= RevisionA || State.RequestId.IsEmpty() ||
+            State.RequestId.Equals(RequestA, ESearchCase::CaseSensitive) || State.AttackDice.IsSet() ||
+            State.RequestType.Equals(TEXT("select_dice_reroll"), ESearchCase::CaseSensitive))
+        { return Finish(TEXT("The private die decision did not advance to a new request.")); }
+        if (!State.AttackOutcome.IsSet()) { return Finish(TEXT("Missing attack count after the re-roll.")); }
+        const auto& Result = State.AttackOutcome.GetValue();
+        if (Result.Die != 2 || Result.Before != Original.Faces[1])
+        { return Finish(TEXT("The result does not identify the second original die.")); }
+        // A re-roll can produce the same face.
+        if (Result.After < 1 || Result.After > 6 || Result.RollTotal != Original.Faces[0] + Result.After)
+        { return Finish(TEXT("The replacement or roll total is inconsistent with the untouched die.")); }
+        // Only this fixture puts the Skullhurler in Rapid Fire 3 range.
+        constexpr int32 FixtureBonus = 3;
+        if (Result.Attacks != Result.RollTotal + FixtureBonus)
+        { return Finish(TEXT("The gathered attack count does not include the fixture bonus exactly once.")); }
+        RequestA = State.RequestId;
+        RevisionA = State.ProjectionRevision;
+        DeliveryA = State.ProjectionVersion;
+        Step = EStep::AfterRefresh;
+        Session->Refresh();
+        if (!State.bBusy || !Cleared(State)) { return Finish(TEXT("Refresh retained the attack outcome.")); }
+        return false;
+    }
+
+    bool SameNextRequest(const FLiveCoreState& State) const
+    {
+        return State.ProjectionRevision == RevisionA && State.RequestId.Equals(RequestA, ESearchCase::CaseSensitive) &&
+            !State.AttackDice.IsSet();
+    }
 
     static bool Cleared(const FLiveCoreState& State)
     {
         return State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable &&
-            !State.AttackDice.IsSet() && !State.AttackCount.IsSet() &&
+            !State.AttackDice.IsSet() && !State.AttackCount.IsSet() && !State.AttackOutcome.IsSet() &&
             State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
     }
 
@@ -130,7 +180,8 @@ private:
         if (!Session->BeginPlayerHandoff()) { return Finish(TEXT("Could not start private handoff.")); }
         const auto& Curtain = Session->GetState();
         if (!Curtain.bHandoffPending || !Curtain.HandoffTargetPlayerId.Equals(Target, ESearchCase::CaseSensitive) ||
-            !Cleared(Curtain) || !Curtain.ViewerPlayerId.IsEmpty() || !Curtain.Models.IsEmpty() || !Curtain.SessionId.IsEmpty())
+            !Cleared(Curtain) || !Curtain.ViewerPlayerId.IsEmpty() || !Curtain.Models.IsEmpty() || !Curtain.SessionId.IsEmpty() ||
+            Curtain.bLastCommandHasOutcome || Curtain.AcceptedActionCount != 0)
         { return Finish(TEXT("Expected a cleared handoff screen for the next player.")); }
         Step = Next;
         Session->ContinuePlayerHandoff();
@@ -153,7 +204,7 @@ private:
     FString RequestA;
     int64 RevisionA = -1;
     uint64 DeliveryA = 0;
-    int32 ReceiptStatus = 0;
+    int32 ReceiptStatus = -1;
 };
 }
 
