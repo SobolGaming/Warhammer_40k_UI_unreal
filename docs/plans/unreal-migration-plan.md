@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 249, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 250, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH3 — Read the attack roll and spend a Command Re-roll
+
+[PR #33](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/33) merged at 2026-12-18 21:32:51 UTC as `7bac83ba14be12de78e7997af609739b41d97139`. Branch `codex/p5-attack-count-reroll` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [stratagem contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2228) and [two-die example](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/tests/rules/section10/test_random_attack_count_reroll.py#L177-L254). Core issues a finite opportunity after rolling for the Skullhurler’s attack count. A public host probe verified that the next request belongs privately to A.
+
+### Implementation
+
+- [ ] At the current player’s first in-phase two-die attack-count opportunity, display the affected unit, Core’s two die values and pending total, and the cost of Command Re-roll. Join the trigger to the matching option and legal action. Withhold the extra details on ambiguous or inconsistent input, for a different actor or on a hidden request.
+- [ ] Keep the existing immediate, issued finite choices. Preserve refresh and private handoff. Discard all roll context on invalidation, dispatch or viewer changes. Distinguish the pending total from the eventual attack count. Leave calculation and spending to Core.
+- [ ] Accept Command Re-roll once on a disposable game. Check one CP spent, the two pending die choices for A, a hidden decision for B and no completed re-roll. Stop before selecting a die. Other roll classes, decline outcomes and further attack resolution remain separate.
+
+### Verification
+
+- [ ] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Command Re-roll test. Verify both views, events and owned host cleanup.
+- [ ] **P5ROLL-V1 — Read the attack roll.** Open as A. Check both dice, pending attack total, vehicle, 1 CP cost, both options and zero accepted commands. Refresh and check that the same roll returns. Hand off to B, check no roll panel or submission control and return privately to A.
+- [ ] **P5ROLL-V2 — Spend one command point.** Choose Command Re-roll once. Expect HTTP 200, one acceptance and two die choices. Hand off to B and check for a hidden request with no choices. Return to A and verify the choices remain. Choose neither. Close and verify the spend, pending reroll, both players and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-count-reroll.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
 
 ## P5-SH2 — Declare one Normal shot
 
