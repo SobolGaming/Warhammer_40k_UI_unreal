@@ -324,7 +324,7 @@ bool FLiveCoreModelInventoryTest::RunTest(const FString& Parameters)
     const FString Key(TEXT("army-beta:scout-redeploy-unit:core-intercessor-like:001"));
     const auto Model = Entities->GetObjectField(Key);
     const auto Pose = Model->GetObjectField(TEXT("pose"));
-    const auto Shape = Model->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
+    auto Shape = Model->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
     const auto Center = Shape->GetObjectField(TEXT("center"));
     Pose->GetObjectField(TEXT("position"))->SetNumberField(TEXT("z_inches"), 2.5);
     if (!TestTrue(TEXT("A supplied elevated position is preserved"), Read())) { return false; }
@@ -363,6 +363,93 @@ bool FLiveCoreModelInventoryTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Invalidation clears the prior count without a new delivery"), State.UnplacedModelCount, 0);
     Entities->Values.Reset();
     TestTrue(TEXT("No inferred models from absent rows"), Read() && State.Models.IsEmpty() && State.UnplacedModelCount == 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRectangularSupportTest,
+    "Warhammer.LiveCore.Unit.Inspection.RectangularSupport", LiveSessionTestFlags)
+bool FLiveCoreRectangularSupportTest::RunTest(const FString& Parameters)
+{
+    FString Text, Error;
+    if (!Load(*this, TEXT("wire/movement_before/playerA.json"), Text)) { return false; }
+    E01::FReadError ReadError;
+    TSharedPtr<FJsonObject> Root;
+    if (!E01::ParseObject(Text, Root, ReadError)) { AddError(TEXT("Invalid movement control.")); return false; }
+    const auto Entities = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("battlefield_view"))
+        ->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const FString Key(TEXT("army-beta:scout-redeploy-unit:core-intercessor-like:001"));
+    const auto Model = Entities->GetObjectField(Key);
+    const auto Pose = Model->GetObjectField(TEXT("pose"));
+    Pose->SetNumberField(TEXT("facing_degrees"), 345.25);
+    Pose->GetObjectField(TEXT("position"))->SetNumberField(TEXT("z_inches"), 2.75);
+    // Change just one support in the mixed inventory. The measurement geometry stays untouched.
+    auto Shape = Model->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
+    Shape->SetStringField(TEXT("kind"), TEXT("rectangle"));
+    Shape->SetField(TEXT("radius_inches"), MakeShared<FJsonValueNull>());
+    Shape->SetNumberField(TEXT("length_inches"), 7.5);
+    Shape->SetNumberField(TEXT("width_inches"), 5.0);
+    Shape->SetNumberField(TEXT("rotation_degrees"), 59.75);
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    FLiveCoreState State;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error); };
+    auto FindHull = [&]()
+    {
+        return State.Models.FindByPredicate([&](const FLiveCoreModel& Item)
+            { return Item.Id.Equals(Key, ESearchCase::CaseSensitive); });
+    };
+    if (!TestTrue(TEXT("A rectangle and nine circles share the same projection"), Read() && State.Models.Num() == 10 &&
+        State.UnplacedModelCount == 4 && State.Models[0].RadiusInches > 0 && !State.Models[0].Rectangle.IsSet())) { return false; }
+    const auto* Token = FindHull();
+    if (!TestTrue(TEXT("Exact identity has a rectangle and no substitute radius"),
+        Token && Token->Rectangle.IsSet() && Token->RadiusInches == 0.0)) { return false; }
+    TestTrue(TEXT("Full support dimensions and separate rotations survive delivery"),
+        Token->OwnerPlayerId == TEXT("player-b") && Token->PositionInches.Z == 2.75 && Token->FacingDegrees == 345.25 &&
+        Token->Rectangle->LengthInches == 7.5 && Token->Rectangle->WidthInches == 5.0 && Token->Rectangle->RotationDegrees == 59.75);
+
+    const uint64 Version = State.ProjectionVersion;
+    auto Reject = [&](const TCHAR* Label, const TCHAR* Field, const TSharedPtr<FJsonValue>& Bad)
+    {
+        const auto Good = Shape->TryGetField(Field);
+        if (Bad.IsValid()) { Shape->SetField(Field, Bad); }
+        else { Shape->RemoveField(Field); }
+        const bool bPublished = Read();
+        const auto* Retained = FindHull();
+        TestTrue(Label, !bPublished && !Error.IsEmpty() && State.ProjectionVersion == Version &&
+            State.Models.Num() == 10 && State.UnplacedModelCount == 4 && Retained && Retained->Rectangle.IsSet());
+        if (Good.IsValid()) { Shape->SetField(Field, Good); }
+        else { Shape->RemoveField(Field); }
+    };
+    Reject(TEXT("Unsupported shape"), TEXT("kind"), MakeShared<FJsonValueString>(TEXT("ellipse")));
+    Reject(TEXT("Unexpected shape field"), TEXT("depth_inches"), MakeShared<FJsonValueNumber>(1));
+    Reject(TEXT("Missing length"), TEXT("length_inches"), nullptr);
+    Reject(TEXT("Zero length"), TEXT("length_inches"), MakeShared<FJsonValueNumber>(0));
+    Reject(TEXT("Negative width"), TEXT("width_inches"), MakeShared<FJsonValueNumber>(-1));
+    Reject(TEXT("Width must be numeric"), TEXT("width_inches"), MakeShared<FJsonValueString>(TEXT("5")));
+    Reject(TEXT("Missing local rotation"), TEXT("rotation_degrees"), nullptr);
+    Reject(TEXT("Negative local rotation"), TEXT("rotation_degrees"), MakeShared<FJsonValueNumber>(-1));
+    Reject(TEXT("Exclusive upper angle bound"), TEXT("rotation_degrees"), MakeShared<FJsonValueNumber>(360));
+    Reject(TEXT("Radius must be explicitly null"), TEXT("radius_inches"), nullptr);
+    Reject(TEXT("Ambiguous radius"), TEXT("radius_inches"), MakeShared<FJsonValueNumber>(1));
+    Reject(TEXT("Missing vertices"), TEXT("vertices"), nullptr);
+    const auto Center = Shape->GetObjectField(TEXT("center"));
+    Reject(TEXT("No polygon vertices"), TEXT("vertices"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(Center)}));
+    Center->SetNumberField(TEXT("y_inches"), 0.125);
+    TestTrue(TEXT("Offset rectangle rejected atomically"), !Read() && State.ProjectionVersion == Version);
+    Center->SetNumberField(TEXT("y_inches"), 0);
+
+    // Corrupt a different (circular) row while leaving the rectangle intact.
+    Shape = Entities->GetObjectField(State.Models[0].Id)->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
+    Reject(TEXT("Circle cannot carry length"), TEXT("length_inches"), MakeShared<FJsonValueNumber>(7.5));
+    Reject(TEXT("Circle cannot carry width"), TEXT("width_inches"), MakeShared<FJsonValueNumber>(5));
+    Reject(TEXT("Circle requires rotation"), TEXT("rotation_degrees"), nullptr);
+    Reject(TEXT("Circle requires a normalized angle"), TEXT("rotation_degrees"), MakeShared<FJsonValueNumber>(360));
+    Reject(TEXT("Circle cannot carry unknown fields"), TEXT("extra"), MakeShared<FJsonValueNull>());
+    Reject(TEXT("Circle cannot carry vertices"), TEXT("vertices"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(Center)}));
+    Model->SetStringField(TEXT("state"), TEXT("destroyed"));
+    TestTrue(TEXT("A retained hull pose stays out of the visible inventory"),
+        Read() && !FindHull() && State.Models.Num() == 9 && State.UnplacedModelCount == 5);
     return true;
 }
 
@@ -473,7 +560,7 @@ bool LoadUnitSelectionControl(FAutomationTestBase& Test, const FString& Decision
         if (FString(Location) == TEXT("placed"))
         {
             TSharedPtr<FJsonObject> Geometry, Pose;
-            if (!E01::ParseObject(TEXT(R"({"support_shape":{"kind":"circle","radius_inches":1,"center":{"x_inches":0,"y_inches":0}}})"), Geometry, ParseError) ||
+            if (!E01::ParseObject(TEXT(R"({"support_shape":{"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"radius_inches":1,"center":{"x_inches":0,"y_inches":0}}})"), Geometry, ParseError) ||
                 !E01::ParseObject(TEXT(R"({"position":{"x_inches":2,"y_inches":4,"z_inches":0},"facing_degrees":0})"), Pose, ParseError))
             { Test.AddError(TEXT("Invalid synthetic unit selection geometry")); }
             Model->SetObjectField(TEXT("geometry"), Geometry);
@@ -631,6 +718,30 @@ bool FLiveCoreShootingUnitProjectionTest::RunTest(const FString& Parameters)
     Block(TEXT("Split member"), Member, TEXT("split_origin"), Str(TEXT("split")));
     Block(TEXT("Partly unplaced"), Member, TEXT("state"), Str(TEXT("undeployed")));
     Block(TEXT("Transport mismatch"), Member->GetObjectField(TEXT("state_context")), TEXT("transport_unit_instance_id"), Str(TEXT("carrier")));
+    const auto OriginalOptions = Options;
+    const auto Complete = OriginalOptions[2];
+    const auto Alpha = OriginalOptions[0];
+    const auto Bravo = OriginalOptions[1];
+    const auto CompletionId = Str(TEXT("complete_shooting_phase"));
+    const auto AlphaId = Str(TEXT("Alpha"));
+    const auto BravoId = Str(TEXT("Bravo"));
+    Pending->SetArrayField(TEXT("options"), {Complete, Alpha, Bravo});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {CompletionId, AlphaId, BravoId});
+    TestTrue(TEXT("Completion first retains issued order and only the live shooter can focus"),
+        Read() && State.Options.Num() == 3 && State.Options[0].Id == TEXT("complete_shooting_phase") &&
+        !State.Options[0].OfferedUnit && State.Options[1].OfferedUnit && State.Options[1].Id == TEXT("Alpha") &&
+        !State.Options[2].OfferedUnit);
+    Pending->SetArrayField(TEXT("options"), {Alpha, Complete, Bravo});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {AlphaId, CompletionId, BravoId});
+    TestTrue(TEXT("Completion between units remains unfocused"),
+        Read() && State.Options.Num() == 3 && State.Options[0].OfferedUnit && !State.Options[1].OfferedUnit &&
+        State.Options[1].Id == TEXT("complete_shooting_phase") && !State.Options[2].OfferedUnit);
+    Pending->SetArrayField(TEXT("options"), {Alpha, Bravo});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {AlphaId, BravoId});
+    TestTrue(TEXT("Missing completion withholds focus while retaining finite commands"),
+        Read() && State.Options.Num() == 2 && !State.Options[0].OfferedUnit && !State.Options[1].OfferedUnit);
+    Pending->SetArrayField(TEXT("options"), OriginalOptions);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {AlphaId, BravoId, CompletionId});
     Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
     TestTrue(TEXT("Other actor has no selectable shooter"), Read() && State.Options.IsEmpty());
     return true;

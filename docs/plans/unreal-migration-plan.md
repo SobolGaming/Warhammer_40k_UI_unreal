@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 243, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 246, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-RECT1 — Inspect rectangular vehicle hulls
+
+[PR #31](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/31) merged at 2026-12-18 20:39:51 UTC as `972268bd9d9254f7c90376bf52d7e9854dfcd60e`. [PR #32](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/32) starts there on `codex/p3-rectangular-hulls`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [coordinate contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/contracts/coordinate-system.md#L27-L43). The public development host reached a Normal shooting declaration with two rectangular vehicles, two weapon candidates and one legal target. No attack was sent. P5-SH2 can use this route for a separate declaration milestone. The ordinary Fire Overwatch gap remains open.
+
+### Implementation
+
+- [x] Read centered, placed rectangle supports with positive full dimensions, rotation, null radius and no vertices. Reject malformed or unsupported placed shapes atomically. Preserve existing circular tokens and keep rectangular movers and carriers out of circular drafts.
+- [x] Share orientation and scale between display and picking. Respect both rotations and the reflected Y axis. Check raised and angled hits, misses, nearest selection and ties. Inspect dimensions, identity, pose and owner without claiming rules legality.
+- [x] Verify two deployed hulls and shooter focus against both players’ views of one disposable development game. Stop before selecting the shooter. Exclude vehicle movement, placement, attacks, production roster changes and mesh artwork.
+
+### Verification
+
+- [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live inspection test. Verify unchanged player views and owned host cleanup.
+- [x] **P3RECT-V1 — Inspect both vehicles.** Open as A. Inspect two rectangular supports, each 7.5 × 5 inches. The inspector must distinguish these dimensions from the rules measurement footprint. Verify A at (6.6, 57.4) facing 0° and B at (40, 57.4) facing 180°. Only A can focus a shooter choice. Clear with an empty click. Do not submit.
+- [x] **P3RECT-V2 — Check focus and privacy.** Focus A from the list, check the board and inspector, refresh and verify focus clears with zero accepted. Hand off privately to B. Inspect A and verify no control to submit A’s choice. Close, check both players’ views and stop the host.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-rectangular-hulls.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `6bebf7b723b98200a780f61f1fa7fc80fac0b289` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [255 checks and both source reviews](evidence/2026-12-18-p3rect-native.json) passed. The earlier code review required complete validation for circles and a separate label for support dimensions. The first live run stopped when the source changed. On the corrected candidate an initial Managed run failed during Core startup while another server was launching. An isolated rerun passed with the same binary. Live inspection then caught a shooter focus error when Core listed phase completion first. The final candidate binds completion by ID at any position. All checks were repeated. The linked record preserves these attempts. The previous build reported existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The final incremental package log did not repeat them. No change to E02 in this PR. Both vehicles were inspected from each viewer’s projection. Raised corner picks hit each 7.5 by 5 inch support and rays outside missed. Only A could focus the shooter. Refresh and private handoff retained the offer without a submission. Both full projections were unchanged. One disposable non-strict vehicle roster per player. The displayed support is provisional and independent of the rules measurement footprint. No rectangular placement, movement, combat, production roster creation or Linux verification.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `6bebf7b` has 50 files (980,400,817 bytes). The nested executable SHA-256 is `77c8463db1f7f80ad0f91ab93ae7c7f7e556b98ad1a32955ed01f798d63f047d`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-rectangular-hulls.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3rect\6bebf7b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P3RECT-V1 and P3RECT-V2 passed](evidence/2026-12-18-p3rect-visible.json) using Computer Use from 21:03:27 to 21:04:28 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `6bebf7b` at checkpoint `6c9948e` with a separate Core 49.3.0 host. Both blue rectangles appeared with two placed and zero unplaced. The inspector showed each owner, A at (6.6, 57.4) facing 0° and B at (40, 57.4) facing 180°, each with a 7.5 × 5 inch rectangular support. Only A’s vehicle highlighted the shooter card. Clicking empty space cleared the selection. The list showed completion first. Show on board highlighted A’s vehicle and the inspector. Refresh cleared both with zero acceptances. Handoff hid the board. B could inspect A’s vehicle without receiving any submission controls. The game and launcher exited normally. Both player projections, requests and revisions were unchanged. The host survived the client and stopped normally. The linked evidence indexes the private reports and 16 screenshots. No owner retest is required.
 
 ## P4-SS1 — Scout reserve setup before battle
 

@@ -245,10 +245,10 @@ struct FLiveCoreScene
         return Component;
     }
 
-    void Box(const FVector& Position, const FVector& SizeCm, const FLinearColor& Colour,
+    UStaticMeshComponent* Box(const FVector& Position, const FVector& SizeCm, const FLinearColor& Colour,
         const FRotator& Rotation = FRotator::ZeroRotator)
     {
-        Mesh(Cube.Get(), Position, SizeCm / 100.0, Rotation, Colour);
+        return Mesh(Cube.Get(), Position, SizeCm / 100.0, Rotation, Colour);
     }
 
     UStaticMeshComponent* Disc(const FVector& Position, double RadiusInches, double HeightCm, const FLinearColor& Colour)
@@ -1616,8 +1616,17 @@ void FLiveCoreScene::RebuildBoard()
     for (const auto& Model : State.Models)
     {
         constexpr double Height = Warhammer::LiveCore::TokenHeightCm;
-        ModelTokens.Add(Disc(DisplayPoint(Model.PositionInches, Centre) + FVector(0, 0, Height * 0.5),
-            Model.RadiusInches, Height, ModelBlue));
+        const FVector Location = DisplayPoint(Model.PositionInches, Centre) + FVector(0, 0, Height * 0.5);
+        if (Model.Rectangle.IsSet())
+        {
+            const auto& Support = Model.Rectangle.GetValue();
+            ModelTokens.Add(Box(Location, Warhammer::LiveCore::SupportSizeCm(Support.LengthInches, Support.WidthInches),
+                ModelBlue, Warhammer::LiveCore::SupportRotation(Model.FacingDegrees, Support.RotationDegrees)));
+        }
+        else
+        {
+            ModelTokens.Add(Disc(Location, Model.RadiusInches, Height, ModelBlue));
+        }
     }
     FBox DisplayBounds(FVector(-Size.X * CmPerInch * 0.5, -Size.Y * CmPerInch * 0.5, -2),
         FVector(Size.X * CmPerInch * 0.5, Size.Y * CmPerInch * 0.5, 2));

@@ -21,7 +21,7 @@ FLiveCoreState InspectionState()
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Hidden;
     State.BoardBoundsInches = FBox2D(FVector2D(5, 5), FVector2D(45, 65));
     State.UnplacedModelCount = 13;
-    State.Models.Add(FLiveCoreModel{TEXT("model:a/Issued"), TEXT("player-b"), FVector(29.25, 31.5, 2.75), 0.75, 123.875});
+    State.Models.Add(FLiveCoreModel{TEXT("model:a/Issued"), TEXT("player-b"), FVector(29.25, 31.5, 2.75), 0.75, 123.875, {}});
     return State;
 }
 }
@@ -144,6 +144,66 @@ bool FLiveCoreInspectionRayTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Tie is stable after reordering"), PickModel(State, Above, Down), 0);
     State.Models.Reset();
     TestEqual(TEXT("Unplaced rows offer no targets"), PickModel(State, Above, Down), INDEX_NONE);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRectangularRayTest,
+    "Warhammer.LiveCore.Unit.Inspection.RectangularRay", InspectionFlags)
+bool FLiveCoreRectangularRayTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    FLiveCoreModel Circle = State.Models[0];
+    Circle.Id = TEXT("model:Z/Issued");
+    State.Models[0].RadiusInches = 0;
+    State.Models[0].FacingDegrees = 0;
+    State.Models[0].Rectangle = FLiveCoreRectangle{7.5, 5.0, 0};
+
+    // Independent oracle for the shifted, Y-reflected board. Half extents are 9.525 by 6.35 cm.
+    TestTrue(TEXT("Full displayed size in centimetres"), SupportSizeCm(7.5, 5).Equals(FVector(19.05, 12.7, 1.4), 1.e-6));
+    const FVector Base(10.795, 8.89, 6.985);
+    const FVector Above = Base + FVector(0, 0, 100);
+    const FVector Down(0, 0, -1);
+    TestEqual(TEXT("Full dimensions reach the elevated corner"), PickModel(State, Above + FVector(9.52, 6.34, 0), Down), 0);
+    TestEqual(TEXT("Length lies along X"), PickModel(State, Above + FVector(9.53, 0, 0), Down), INDEX_NONE);
+    TestEqual(TEXT("Width lies along Y"), PickModel(State, Above + FVector(0, -6.36, 0), Down), INDEX_NONE);
+    TestEqual(TEXT("Forward ray only"), PickModel(State, Above, -Down), INDEX_NONE);
+
+    // 345.25 + 59.75 wraps to +45 degrees in Core and points toward negative display Y.
+    State.Models[0].FacingDegrees = 345.25;
+    State.Models[0].Rectangle->RotationDegrees = 59.75;
+    TestTrue(TEXT("The displayed length axis respects both rotations and handedness"),
+        SupportRotation(345.25, 59.75).Vector().Equals(FVector(0.70710678, -0.70710678, 0), 1.e-6));
+    TestEqual(TEXT("Rotated long axis"), PickModel(State, Above + FVector(6, -6, 0), Down), 0);
+    TestEqual(TEXT("Outside the short axis despite being in the bounding box"),
+        PickModel(State, Above + FVector(6, 6, 0), Down), INDEX_NONE);
+    TestEqual(TEXT("Rotated corner outside the inscribed disc"), PickModel(State, Above + FVector(11, -2.4, 0), Down), 0);
+    TestEqual(TEXT("Just past the rotated end"), PickModel(State, Above + FVector(11, -2.5, 0), Down), INDEX_NONE);
+    const FVector Side(12, -12, 1.39);
+    const FVector Toward(-1, 1, 0);
+    TestEqual(TEXT("Elevated side below cap"), PickModel(State, Base + Side, Toward), 0);
+    TestEqual(TEXT("Above finite cap"), PickModel(State, Base + Side + FVector(0, 0, 0.02), Toward), INDEX_NONE);
+    TestEqual(TEXT("Below raised hull"), PickModel(State, Base + Side - FVector(0, 0, 1.4), Toward), INDEX_NONE);
+    TestEqual(TEXT("Oblique through the cap"), PickModel(State, Base + FVector(18, -18, 12), FVector(-3, 3, -2)), 0);
+
+    const FString Summary = ModelSummary(State, 0);
+    TestTrue(TEXT("Inspector shows the issued model, pose, owner, dimensions and local rotation"),
+        Summary.Contains(State.Models[0].Id, ESearchCase::CaseSensitive) && Summary.Contains(TEXT("player-b")) &&
+        Summary.Contains(TEXT("345.250")) && Summary.Contains(TEXT("Rectangular support (in)")) && Summary.Contains(TEXT("7.500 x 5.000")) &&
+        !Summary.Contains(TEXT("Hull")) && Summary.Contains(TEXT("Rotation")) && Summary.Contains(TEXT("59.750")));
+    State.Models.Add(Circle);
+    State.Models[1].PositionInches.Z -= 1;
+    TestEqual(TEXT("Nearer hull wins over circle"), PickModel(State, Above, Down), 0);
+    State.Models[1].PositionInches.Z += 2;
+    TestEqual(TEXT("Nearer circle wins over hull"), PickModel(State, Above, Down), 1);
+    State.Models[1].PositionInches.Z = State.Models[0].PositionInches.Z;
+    TestEqual(TEXT("Equal cap heights use case-sensitive issued ID order"), PickModel(State, Above, Down), 1);
+    State.Models.Swap(0, 1);
+    TestEqual(TEXT("Tie remains stable in reverse order"), PickModel(State, Above, Down), 0);
+    State.bHandoffPending = true;
+    TestTrue(TEXT("Handoff suppresses picking and hull details"),
+        PickModel(State, Above, Down) == INDEX_NONE && !ModelSummary(State, 1).Contains(TEXT("Rectangular support (in)")));
+    TestEqual(TEXT("Inspection stays local"), State.AcceptedActionCount, 0);
     return true;
 }
 

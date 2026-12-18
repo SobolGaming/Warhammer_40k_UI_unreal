@@ -254,14 +254,43 @@ bool PublicRosters(const TSharedPtr<FJsonObject>& Projection, FLiveCoreState& Ca
     return true;
 }
 
+// Core 49.3 uses the same complete seven-field shape envelope for circular
+// and rectangular supports. Neither can carry vertices or a center offset.
+bool CenteredSupport(const TSharedPtr<FJsonObject>& Shape, double& RotationDegrees)
+{
+    const auto Center = Object(Shape, TEXT("center"));
+    const TArray<TSharedPtr<FJsonValue>>* Vertices = nullptr;
+    double X, Y;
+    return Shape.IsValid() && Shape->Values.Num() == 7 &&
+        Number(Center, TEXT("x_inches"), X) && Number(Center, TEXT("y_inches"), Y) &&
+        Center->Values.Num() == 2 && X == 0.0 && Y == 0.0 &&
+        Array(Shape, TEXT("vertices"), Vertices) && Vertices->IsEmpty() &&
+        Number(Shape, TEXT("rotation_degrees"), RotationDegrees) &&
+        RotationDegrees >= 0.0 && RotationDegrees < 360.0;
+}
+
 bool CenteredCircle(const TSharedPtr<FJsonObject>& Model, double& Radius)
 {
     const auto Shape = Object(Object(Model, TEXT("geometry")), TEXT("support_shape"));
-    const auto Center = Object(Shape, TEXT("center"));
-    double X, Y;
-    return IsString(Shape, TEXT("kind"), TEXT("circle")) &&
-        Number(Center, TEXT("x_inches"), X) && Number(Center, TEXT("y_inches"), Y) && X == 0.0 && Y == 0.0 &&
+    double Rotation;
+    return IsString(Shape, TEXT("kind"), TEXT("circle")) && CenteredSupport(Shape, Rotation) &&
+        Null(Shape, TEXT("length_inches")) && Null(Shape, TEXT("width_inches")) &&
         Number(Shape, TEXT("radius_inches"), Radius) && Radius > 0;
+}
+
+bool DisplaySupport(const TSharedPtr<FJsonObject>& Model, FLiveCoreModel& Item)
+{
+    if (CenteredCircle(Model, Item.RadiusInches)) { return true; }
+
+    const auto Shape = Object(Object(Model, TEXT("geometry")), TEXT("support_shape"));
+    FLiveCoreRectangle Rectangle;
+    if (!IsString(Shape, TEXT("kind"), TEXT("rectangle")) || !CenteredSupport(Shape, Rectangle.RotationDegrees) ||
+        !Null(Shape, TEXT("radius_inches")) ||
+        !Number(Shape, TEXT("length_inches"), Rectangle.LengthInches) || Rectangle.LengthInches <= 0.0 ||
+        !Number(Shape, TEXT("width_inches"), Rectangle.WidthInches) || Rectangle.WidthInches <= 0.0)
+    { return false; }
+    Item.Rectangle = Rectangle;
+    return true;
 }
 
 // E01 has already bounded the document and retained the original number tokens.
@@ -469,15 +498,18 @@ void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
 
     TSet<FString> ClaimedModels;
     TMap<int32, FLiveCoreOfferedUnit> Verified;
+    bool bSawCompletion = false;
     for (int32 Index = 0; Index < Options.Num(); ++Index)
     {
         const auto& Item = State.Options[Index];
         const auto Option = Options[Index]->AsObject();
         const auto Payload = Object(Option, TEXT("payload"));
         if (!Exact(Candidates[Index], Item.Id)) { return; }
-        if (bShooting && Index == Options.Num() - 1)
+        // Keep the issued order. Completion can precede a unit.
+        if (bShooting && Exact(Item.Id, TEXT("complete_shooting_phase")))
         {
-            if (!Exact(Item.Id, TEXT("complete_shooting_phase"))) { return; }
+            if (bSawCompletion) { return; }
+            bSawCompletion = true;
             continue;
         }
         if (!IsString(Payload, TEXT("unit_instance_id"), *Item.Id)) { return; }
@@ -521,6 +553,7 @@ void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
         });
         if (!bMismatch) { Verified.Add(Index, MoveTemp(Unit)); }
     }
+    if (bShooting && !bSawCompletion) { return; }
     for (auto& Pair : Verified) { State.Options[Pair.Key].OfferedUnit = MoveTemp(Pair.Value); }
 }
 
@@ -938,10 +971,12 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             { return {}; }
             if (Offer.IsDisembark() && (Exact(Physical, Offer.TransportUnitId) || Exact(Rules, Offer.TransportUnitId)))
             {
-                // ReadProjection already validated the key, facing and circular geometry of placed rows.
+                // Display support is broader than the verified disembark workflow.
+                double TransportRadius;
                 const auto Location = Object(Model, TEXT("state_context"));
                 FVector PositionInches;
-                if (!Offer.TransportDigest.IsEmpty() || !Exact(Physical, Offer.TransportUnitId) ||
+                if (!Offer.TransportDigest.IsEmpty() || !CenteredCircle(Model, TransportRadius) ||
+                    !Exact(Physical, Offer.TransportUnitId) ||
                     !Exact(Rules, Offer.TransportUnitId) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
                     FStringView(*Pair.Key, Pair.Key.Len()).TrimStartAndEnd().IsEmpty() || Field(Model, TEXT("split_origin")).IsValid() ||
                     !IsString(Model, TEXT("state"), TEXT("placed")) ||
@@ -1248,8 +1283,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             continue;
         }
         if (!Exact(ModelState, TEXT("placed"))) { OutError = TEXT("Unsupported Core model placement state."); return false; }
-        if (!Pose.IsValid() || !CenteredCircle(Model, Item.RadiusInches))
-        { OutError = TEXT("Placed model lacks supported actual pose/base geometry."); return false; }
+        if (!Pose.IsValid() || !DisplaySupport(Model, Item))
+        { OutError = TEXT("Placed model lacks supported actual pose/support geometry."); return false; }
         Candidate.Models.Add(MoveTemp(Item));
     }
     if (!PublicRosters(P, Candidate, OutError)) { return false; }

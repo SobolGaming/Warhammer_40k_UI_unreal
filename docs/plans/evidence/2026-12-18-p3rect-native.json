@@ -1,0 +1,191 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "972268bd9d9254f7c90376bf52d7e9854dfcd60e",
+  "criteria": "e415952fe6df67992287b4bef9eab88ae04db106",
+  "runtimeSource": "6bebf7b723b98200a780f61f1fa7fc80fac0b289",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 980400817,
+    "executableSha256": "77c8463db1f7f80ad0f91ab93ae7c7f7e556b98ad1a32955ed01f798d63f047d",
+    "inventory": {
+      "privatePath": ".local/development/p3rect-outside-copy.json",
+      "sha256": "ef1382e21b66996411b51a0a946ea8863429d92c50bdd6c872508eee69edc3fc"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3rect-package-result.json",
+      "sha256": "235dfa6e1129438611a18ea2a7ee12544be91d837858573b2d5c8ec889420dee"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T205814Z-ec0ef498/uat-stdout.log",
+      "sha256": "f25c2efee56cd2b725eee03efb0aa1d806a3d1885401edf01e50020bc2291c83"
+    },
+    "startedUtc": "2026-12-18T20:58:14.1018919Z",
+    "finishedUtc": "2026-12-18T20:59:03.1566446Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3rect-offline.json",
+    "sha256": "8dc7a7286e98c661afbfdbc6b19740668be9e34f6d6af7ea880ec2ea3ff59ab0"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T205927Z-b8c606dc9d364055b51b8fb06e07e272/result.json",
+        "sha256": "89690f01fb7d62722aee773237d2a9abf4b8f74caa170ab85a033b3d3c126ebe"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T205934Z-770d3721da774fd6b3d51ac9ca211a23/result.json",
+        "sha256": "e0497f5aff524d28638926cc9268bb983b17de04d64b6529c4745ac1225b6516"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 83,
+      "report": {
+        "privatePath": ".local/development/p3rect-unit-20261218T205907Z/result.json",
+        "sha256": "d655619233027ffe53d2c6a4fae66a6504878422b8f6954fe63d81df1d6b67f5"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T210021Z-13af42be42814a038fa35c8a4ff7a932/result.json",
+        "sha256": "918626a4df17a7b6c572525f110686f9e17e6d44ef920d62d46fcd33388608ce"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3rect-attach-result.json",
+        "sha256": "9d7d9863771d2fffa1652a0cff1770b49ca3fd7efe0ad64436ea078c9fd2ef79"
+      }
+    },
+    "RectSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3rect-ingress-20261218T210146Z/result.json",
+        "sha256": "66f34f1a2cc83fa1689aa638d4d9abddd9e4cfc4a7d62e75b885e1eda151ff1b"
+      },
+      "views": {
+        "privatePath": ".local/development/p3rect-ingress-verification.json",
+        "sha256": "2bf5eefb15abb3420651765f7d9ff3aabbcfcfee22b845cf7042050148949209"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p3rect-real-outer-stop.json",
+    "sha256": "fdaf430f262af7b6312cbddb22038a13f43651b4473773aa47e29fd4fa2e0a42"
+  },
+  "testsFinishedUtc": "2026-12-18T21:02:04.8806474Z",
+  "helperRevision": "6bebf7b723b98200a780f61f1fa7fc80fac0b289",
+  "offlineVerifier": {
+    "passed": 11,
+    "report": {
+      "privatePath": ".local/development/p3rect-verifier.json",
+      "sha256": "a74c5c30a449c43dfe4e37d6502946f03e1099a2774a2bccbf441b391ad5051a"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p test_prepare_p3_rect.py"
+  },
+  "buildNotes": "The previous build reported existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The final incremental package log did not repeat them. No change to E02 in this PR.",
+  "automatedPassed": 255,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3rect-code.md",
+      "sha256": "79a557ecaf6b51d8c57c68eb53dd7a5fbc5628fd974ffe12bdf1cfe02172d8d8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3rect-req.md",
+      "sha256": "e376a138db9f65125616f0be4c8b1c62f4b931d2c17307f488050b7a7e4e7bb0"
+    }
+  },
+  "priorCandidate": {
+    "source": "37868ed9e1358f08bf631729936e6823e4855e4a",
+    "codeResult": "CHANGES_REQUESTED",
+    "requirementsResult": "CHANGES_REQUESTED",
+    "finding": "Incomplete validation of circle dimensions and ambiguous support labeling. Validated full shape envelopes, added mixed-shape rejection controls and identified display dimensions as support geometry. The initial live check stopped at the clean-source guard during edits. No graphical test of that revision. Rebuilt and repeated both reviews and all tests.",
+    "code": {
+      "privatePath": ".local/development/p3rect-initial-37868ed/p3rect-code.md",
+      "sha256": "69df99cb0d3cfec4c7d14ea8c507754fc0bd65743e013b51941870dd63284964"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3rect-initial-37868ed/p3rect-req.md",
+      "sha256": "6dec3e224683e2af31bd3253a837a05b7ae02f405dbfebef4469725d72422d2f"
+    },
+    "build": {
+      "privatePath": ".local/development/p3rect-initial-37868ed/p3rect-package-result.json",
+      "sha256": "101ff1c0298c3255bdffea913ac9ba6b4e451bbb7585433cb0654dbfe206224c"
+    },
+    "stop": {
+      "privatePath": ".local/development/p3rect-initial-37868ed/p3rect-real-outer-stop.json",
+      "sha256": "4abdae54288b3167a0398eea7d64b5dc80f0304ed4b8d87148cc0ad15b42a056"
+    }
+  },
+  "priorManagedAttempt": {
+    "result": {
+      "privatePath": ".local/testpackage/20261218T205149Z-14da070120bd44afb11431ae97b07175/result.json",
+      "sha256": "3144a3d38887b830dcaf2ab610088adf6ffa764c011430ecff68f9914e8878fa"
+    },
+    "status": "FAILED",
+    "stage": "CORE_START",
+    "type": "System.Management.Automation.MethodInvocationException",
+    "processStarted": false,
+    "note": "An independent probe started a disposable server at the same time. Both launchers take an exclusive startup lock even on different ports. Possible contention. The actual exception cause is unconfirmed. Repeated Managed in isolation with the unchanged binary."
+  },
+  "priorInspection": {
+    "source": "54829f9a8b3837bcf5bc5baf244b6d1752baee15",
+    "codeResult": "PASS",
+    "requirementsResult": "PASS",
+    "status": "FAILED",
+    "finding": "Live inspection failed. A separate public game showed that completion preceded the unit option. The previous binder assumed completion last. Preserve the issued order and locate completion by its ID. Added order controls, finer test failures and full re-verification.",
+    "code": {
+      "privatePath": ".local/development/p3rect-initial-54829f9/p3rect-code.md",
+      "sha256": "ea6015f698b8da333132e77ff0c707f2ca1436959327733b4f02b17cfb84c3e4"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3rect-initial-54829f9/p3rect-req.md",
+      "sha256": "cd88d52b875b8f10facdba50ca84af182ec3f20959e9cc0d3cbdf3e395d87d26"
+    },
+    "build": {
+      "privatePath": ".local/development/p3rect-initial-54829f9/p3rect-package-result.json",
+      "sha256": "59aa9de55b6e5b6cd26d4ef2d474f8ebe8d8137e9ccc2d79237721133e2f5df5"
+    },
+    "managedRetry": {
+      "privatePath": ".local/development/p3rect-initial-54829f9/p3rect-managed-result.json",
+      "sha256": "86f04da8fd40b082bb8dc69bc485c7283d0a4bf5e5cee3841aeb923a1d62908f"
+    },
+    "liveRun": {
+      "privatePath": ".local/development/p3rect-ingress-20261218T205527Z/result.json",
+      "sha256": "2b610ac1428fd99c72027beb792823816c59f9b4cc2a961c1ca4a3e62372b066"
+    },
+    "stop": {
+      "privatePath": ".local/development/p3rect-initial-54829f9/p3rect-real-outer-stop.json",
+      "sha256": "8fa2b577f1b79f83f2cef133aae74266a6f23507137e342f5d66bdabafb8ec36"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-rectangular-hulls.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "Both vehicles were inspected from each viewer’s projection. Raised corner picks hit each 7.5 by 5 inch support and rays outside missed. Only A could focus the shooter. Refresh and private handoff retained the offer without a submission. Both full projections were unchanged.",
+  "limits": "One disposable non-strict vehicle roster per player. The displayed support is provisional and independent of the rules measurement footprint. No rectangular placement, movement, combat, production roster creation or Linux verification."
+}
