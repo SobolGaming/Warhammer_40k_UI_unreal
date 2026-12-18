@@ -421,6 +421,7 @@ public:
                     if (V.RequestType.Equals(TEXT("select_shooting_type"), ESearchCase::CaseSensitive))
                     { return FText::FromString(TEXT("Choose a shooting type")); }
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
+                    if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
                     if (V.Shooting)
                     { return FText::FromString(ReviewingShot.Pin() == V.Shooting ? TEXT("Review shot") : TEXT("Declare shooting")); }
                     if (V.Deployment.IsSet()) { return FText::FromString(V.Deployment->IsPathMove() ? TEXT("Plan a path") : TEXT("Place models")); }
@@ -486,6 +487,13 @@ public:
                             { return FText::FromString(TEXT("Redeploy on the ground (Z 0). Blue tokens show current positions. Type new X/Y in inches or use Pick X/Y, then set facing in degrees.")); }
                             return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
                         case ELiveCoreDecisionPresentation::FiniteOptions:
+                            if (Value.AttackCount.IsSet())
+                            {
+                                const auto& Roll = Value.AttackCount.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("%s\n\nDice   /   %d  +  %d\nPending total   /   %d\n\nCommand Re-roll   /   Offered cost %d CP. Core may ask about modifiers before you pick a die. Decline to keep this roll."),
+                                    *Roll.UnitId, Roll.First, Roll.Second, Roll.Total, Roll.Cost));
+                            }
                             if (Value.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive))
                             {
                                 return FText::FromString(TEXT("Use Show on board when available. Submit now selects the shooter or ends the phase."));
