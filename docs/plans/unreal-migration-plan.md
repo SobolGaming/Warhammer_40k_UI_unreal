@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 241, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 242, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-SS1 — Scout reserve setup before battle
 
-[PR #30](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/30) merged at 2026-12-18 20:23:40 UTC as `60eeff76cc378dd03434298e5049e333d11afce0`. Branch `codex/p4-scout-reserve-setup` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [prebattle placement contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3321-L3343) defines this placement independently of Scout movement and ordinary second-round arrivals. A disposable public probe successfully set up five Scouts from Strategic Reserves.
+[PR #30](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/30) merged at 2026-12-18 20:23:40 UTC as `60eeff76cc378dd03434298e5049e333d11afce0`. [PR #31](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/31) starts there on `codex/p4-scout-reserve-setup`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [prebattle placement contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3321-L3343) defines this placement independently of Scout movement and ordinary second-round arrivals. A disposable public probe successfully set up five Scouts from Strategic Reserves.
 
 ### Implementation
 
-- [ ] Recognize A’s own standard `submit_scout_reserve_setup` during prebattle. Require the exact ordinary Scout rule, action, context, member order and reserve state for a single unattached squad of up to five models. Reject unsupported groups, incorrect membership, mismatched offers and placed starts.
-- [ ] Use a labeled ground placement draft for every member with advisory previews, edit, cancellation and explicit confirmation. Preserve request, viewer and model identities. Submit a prebattle placement with no path or invented starting position. Keep redeployment, Scout movement and battle arrivals separate.
-- [ ] Verify the five assigned positions and B’s next prebattle choices through both players’ views. Preserve all thirteen other model rows. Leave additional sources, groups, rejected variants and later decisions for separate work.
+- [x] Recognize A’s own standard `submit_scout_reserve_setup` during prebattle. Require the exact ordinary Scout rule, action, context, member order and reserve state for a single unattached squad of up to five models. Reject unsupported groups, incorrect membership, mismatched offers and placed starts.
+- [x] Use a labeled ground placement draft for every member with advisory previews, edit, cancellation and explicit confirmation. Preserve request, viewer and model identities. Submit a prebattle placement with no path or invented starting position. Keep redeployment, Scout movement and battle arrivals separate.
+- [x] Verify the five assigned positions and B’s next prebattle choices through both players’ views. Preserve all thirteen other model rows. Leave additional sources, groups, rejected variants and later decisions for separate work.
 
 ### Verification
 
-- [ ] Obtain independent code and requirements reviews and run launcher, verifier, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live placement test. Check both player views and host cleanup.
+- [x] Obtain independent code and requirements reviews and run launcher, verifier, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live placement test. Check both player views and host cleanup.
 - [ ] **P4SS-V1 — Select and edit.** Start as A with ten placed and eight unplaced. Choose Scout reserve setup. Verify a five-row placement editor with no path controls, an incomplete review stays local and cancellation clears edits. No placement has been accepted.
 - [ ] **P4SS-V2 — Place the squad.** In row order enter (6,50), (6,51.8), (6,53.6), (7.8,50), (7.8,51.8), all facing zero. Review five pink markers, edit and review again. Confirm once. Check HTTP 200, two accepted actions including selection, fifteen placed and three unplaced. Hand off to B and verify Scout Move and Complete without submitting. Close and check both players and host cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-scout-reserve-setup.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these basic controls.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `824b2119b7d420f71b024101ec32a85d4dc05f25` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [252 checks and both source reviews](evidence/2026-12-18-p4ss-native.json) passed. The final build reported existing warning C4701 in E02WorldProofGameMode.cpp. The initial build also reported it in E02WorldInputTests.cpp. No E02 changes. A selected Scout reserve setup and submitted five ground poses in the issued order. Core accepted both commands. Both players saw the five arrivals alongside the original ten deployed models and the three remaining reserves. B received Scout Move and Complete. No further action was submitted. Single ordinary five-model Scout reserve unit on a disposable roster. Does not establish special sources, attached units, rejected placement variants, subsequent play or Linux.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `824b211` has 50 files (980,311,729 bytes). The nested executable SHA-256 is `43695a45dc3f2ecbc32f27066a689e586f510dc89b67fbf47178eb89bdd5daf9`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-scout-reserve-setup.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4ss\824b211\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SH1 — Select a shooter and a shooting type
 

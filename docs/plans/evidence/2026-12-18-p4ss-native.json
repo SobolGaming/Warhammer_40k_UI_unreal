@@ -1,0 +1,145 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "60eeff76cc378dd03434298e5049e333d11afce0",
+  "criteria": "a28d304a682ddadf1fcb8cb2bc5b7f2555e6b842",
+  "runtimeSource": "824b2119b7d420f71b024101ec32a85d4dc05f25",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 980311729,
+    "executableSha256": "43695a45dc3f2ecbc32f27066a689e586f510dc89b67fbf47178eb89bdd5daf9",
+    "inventory": {
+      "privatePath": ".local/development/p4ss-outside-copy.json",
+      "sha256": "e8427290f3e720510b6c6591bb72473f0a09cb552bff52ef0d54223732871dcd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4ss-package-result.json",
+      "sha256": "86cb51d034745bc14f413e32d7e8edfa9e40f86a37ffb8bde60709a2d43caf15"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T203137Z-cc086abd/uat-stdout.log",
+      "sha256": "a489f41786ccf3a53fbec71b19d247b2f9b716f5c0f660977583cbd55192289c"
+    },
+    "startedUtc": "2026-12-18T20:31:37.3014980Z",
+    "finishedUtc": "2026-12-18T20:32:27.9315301Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4ss-offline.json",
+    "sha256": "4e3abde2324ea307227d29ac64986ae0fd5e57b4b9f08db9e86d2d85e5970c8f"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T203252Z-4542c4a2b9914a8d8c21b09c75015cf0/result.json",
+        "sha256": "29599964df0bfc942c072305038af5edc79d67301b0b21cac0492b172cdce6fc"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T203259Z-1b0ad701d74a4c08a7e8c03c0f31af54/result.json",
+        "sha256": "61bd1e3af84ce117f0d4dd963bf9c9d875085bf163cd17abcfc2f1899c76459f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 81,
+      "report": {
+        "privatePath": ".local/development/p4ss-unit-20261218T203231Z/result.json",
+        "sha256": "a3eccbfc39bc8e7a853c8c2684ae767eeffe138d92d356a75c1467661eef6b18"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T203422Z-f91d05a71e704056a3055d31a8e8051f/result.json",
+        "sha256": "17e54f6e3c57a0b5d49270a38c4bea73be8e04af55595a59b0ca1f0b01788e4a"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4ss-attach-result.json",
+        "sha256": "ce4f7420aceb896ed0e0bc484d4c1a843f14bb01d95ba5f9abc82542225dc478"
+      }
+    },
+    "ScoutReserveSetup": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4ss-ingress-20261218T203517Z/result.json",
+        "sha256": "a1a3f7b8afe55beea39f9233409b8757f26aa896833bd656e544d8dfd1f5e1f6"
+      },
+      "views": {
+        "privatePath": ".local/development/p4ss-ingress-verification.json",
+        "sha256": "bd1d9cce9e0bb98a510cb46996a7d14842603932eff51c8d0be24a9cef21cbe4"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4ss-real-outer-stop.json",
+    "sha256": "0e3d16fce0e99b27e6358e3896f96c461376fb1de44f3bc48821ca1809b4ff73"
+  },
+  "testsFinishedUtc": "2026-12-18T20:35:45.2533764Z",
+  "helperRevision": "824b2119b7d420f71b024101ec32a85d4dc05f25",
+  "offlineVerifier": {
+    "passed": 10,
+    "report": {
+      "privatePath": ".local/development/p4ss-verifier.json",
+      "sha256": "8b0774e313cf47c9d57be0a02a8a5c8fba114f06f88833b0222bced05c897c56"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p test_prepare_p4_scout_reserve.py"
+  },
+  "buildNotes": "The final build reported existing warning C4701 in E02WorldProofGameMode.cpp. The initial build also reported it in E02WorldInputTests.cpp. No E02 changes.",
+  "automatedPassed": 252,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4ss-code.md",
+      "sha256": "084af976869078231d77e74f47714f74f778fe6eb402a8488e61a365f9fc2dfd"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4ss-req.md",
+      "sha256": "6fc3f6a0081a1a850539db39628369ed9700907407edfbdfac040c8b12649a35"
+    }
+  },
+  "priorReview": {
+    "source": "43a6cf2f134df387604f6588e460955e3342bd04",
+    "codeResult": "CHANGES_REQUESTED",
+    "requirementsResult": "PASS",
+    "finding": "Require the prebattle placement descriptor and parameterized option. Verified the public shape in a separate game. Updated the binding and synthetic tests before a new build and both fresh reviews. The original candidate stopped before Attach.",
+    "code": {
+      "privatePath": ".local/development/p4ss-initial-43a6cf2/p4ss-code.md",
+      "sha256": "c9d766d21f0d181a8a3e1b54f171bd0c5a5511d214422efb27b36bbd4e9d98ef"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4ss-initial-43a6cf2/p4ss-req.md",
+      "sha256": "1f05fcdf1167394f7c60a6bcbf36ebbe4d68574d684415975526e15c395a270a"
+    },
+    "build": {
+      "privatePath": ".local/development/p4ss-initial-43a6cf2/p4ss-package-result.json",
+      "sha256": "3b720c7da438fcdf512f3ea4e64aaa99d47b054c7faf95c244369cd37cf29cd3"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-scout-reserve-setup.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A selected Scout reserve setup and submitted five ground poses in the issued order. Core accepted both commands. Both players saw the five arrivals alongside the original ten deployed models and the three remaining reserves. B received Scout Move and Complete. No further action was submitted.",
+  "limits": "Single ordinary five-model Scout reserve unit on a disposable roster. Does not establish special sources, attached units, rejected placement variants, subsequent play or Linux."
+}
