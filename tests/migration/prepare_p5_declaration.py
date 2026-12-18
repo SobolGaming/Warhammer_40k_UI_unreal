@@ -291,6 +291,9 @@ def verify(saved):
                     and delta["game_id"] == view["game_id"] and delta["supplied_cursor"] == original["cursor"]
                     and type(delta["from_revision"]) is int and delta["from_revision"] == original["revision"]
                     and type(delta["to_revision"]) is int and delta["to_revision"] == row["revision"]
+                    and isinstance(delta["events"], list) and len(delta["events"]) == row["revision"] - original["revision"]
+                    and all(type(event.get("sequence_number")) is int and event["sequence_number"] == sequence
+                            for sequence, event in enumerate(delta["events"], original["revision"] + 1))
                     and delta["projection_state_hash"] == view["projection_state_hash"]
                     and delta["has_more"] is False and delta["resync_required"] is False, "incomplete player events")
             check_events(delta["events"], view["game_id"], original, row["request"])

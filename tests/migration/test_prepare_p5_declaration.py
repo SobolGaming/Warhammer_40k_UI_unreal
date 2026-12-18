@@ -167,7 +167,7 @@ def events():
             "game_id": GAME, "supplied_cursor": "cursor-" + A, "from_revision": REVISIONS[A],
             "to_revision": REVISIONS[A] + len(items), "has_more": False, "resync_required": False,
             "projection_state_hash": "3" * 64,
-            "events": [{**item, "event_id": f"event-{i}"} for i, item in enumerate(items)]}
+            "events": [{**item, "event_id": f"event-{i}", "sequence_number": REVISIONS[A] + 1 + i} for i, item in enumerate(items)]}
 
 
 class DeclarationChecks(unittest.TestCase):
@@ -292,6 +292,20 @@ class DeclarationChecks(unittest.TestCase):
         ):
             with self.subTest(key=key), patch.dict(item, {key: value}), self.assertRaises(SystemExit):
                 self.verify(saved)
+        self.command.assert_not_called()
+
+    def test_requires_every_viewer_event_from_the_saved_cursor_through_the_new_revision(self):
+        saved = self.prepare()
+        items = self.delta["events"]
+        for number in (items[0]["sequence_number"], items[2]["sequence_number"], None, True):
+            with self.subTest(number=number), patch.dict(items[1], sequence_number=number), self.assertRaises(SystemExit):
+                self.verify(saved)
+        with patch.dict(items[1]), self.assertRaises(SystemExit):
+            del items[1]["sequence_number"]
+            self.verify(saved)
+        missing = self.delta["to_revision"] + 1
+        with patch.dict(self.delta, to_revision=missing), patch.dict(self.revisions, {A: missing}), self.assertRaises(SystemExit):
+            self.verify(saved)
         self.command.assert_not_called()
 
     def test_requires_exactly_two_automatic_single_option_choices(self):

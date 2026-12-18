@@ -245,6 +245,10 @@ bool FLiveCoreDeclarationOfferTest::RunTest(const FString& Parameters)
     const auto Record = Witness->GetArrayField(TEXT("model_records"))[0]->AsObject();
     Block(TEXT("Wrong witness member"), Record, TEXT("target_model_id"), Str(TEXT("model-B")));
     Block(TEXT("Hidden member"), Record, TEXT("model_visible"), MakeShared<FJsonValueBoolean>(false));
+    const auto Evidence = Record->GetObjectField(TEXT("evidence"));
+    Block(TEXT("Absent evidence"), Record, TEXT("evidence"), nullptr);
+    Block(TEXT("Evidence contradicts member"), Evidence, TEXT("model_visible"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Evidence contradicts full visibility"), Evidence, TEXT("model_fully_visible"), MakeShared<FJsonValueBoolean>(false));
     Block(TEXT("Wrong observer"), Legal, TEXT("observer_model_id"), Str(TEXT("model-A")));
     Block(TEXT("Other unit"), Legal, TEXT("target_unit_instance_id"), Str(TEXT("Unit-C")));
     Block(TEXT("Visible model mismatch"), Legal, TEXT("target_visible_model_ids"), List(TEXT("Model-C")));
@@ -261,6 +265,7 @@ bool FLiveCoreDeclarationOfferTest::RunTest(const FString& Parameters)
     Block(TEXT("Selection copy drift"), Context, TEXT("weapon_instance_id"), Str(TEXT("Copy.12")));
     Block(TEXT("Selection request drift"), Context, TEXT("source_request_id"), Str(TEXT("viewer-A:Select.4")));
     Block(TEXT("Selection target drift"), TargetProfile, TEXT("target_unit_instance_id"), Str(TEXT("Unit-C")));
+    Block(TEXT("Conflicting weapon name"), TargetProfile->GetObjectField(TEXT("weapon_profile")), TEXT("name"), Str(TEXT("Other")));
     Block(TEXT("Selection profile drift"), TargetProfile->GetObjectField(TEXT("weapon_profile")), TEXT("profile_id"), Str(TEXT("Profile-S")));
     Block(TEXT("Missing candidate"), Proposal, TEXT("target_candidates"), MakeShared<FJsonValueArray>(
         TArray<TSharedPtr<FJsonValue>>{Candidates[0]}));
@@ -271,6 +276,11 @@ bool FLiveCoreDeclarationOfferTest::RunTest(const FString& Parameters)
     Block(TEXT("Two legal shots require a different editor"), Proposal, TEXT("target_candidates"), MakeShared<FJsonValueArray>(
         TArray<TSharedPtr<FJsonValue>>{Candidates[0], MakeShared<FJsonValueObject>(Second)}));
     TestTrue(TEXT("The original offer still parses"), Read() && State.Shooting);
+    Witness->SetBoolField(TEXT("unit_fully_visible"), false);
+    Witness->SetArrayField(TEXT("fully_visible_model_ids"), TArray<TSharedPtr<FJsonValue>>{});
+    Record->SetBoolField(TEXT("model_fully_visible"), false);
+    Evidence->SetBoolField(TEXT("model_fully_visible"), false);
+    TestTrue(TEXT("Core can offer a partially visible target"), Read() && State.Shooting);
     return true;
 }
 

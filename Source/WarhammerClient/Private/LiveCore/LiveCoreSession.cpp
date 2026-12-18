@@ -852,10 +852,13 @@ bool MatchesShotWitness(const TSharedPtr<FJsonObject>& Candidate, const FLiveCor
         !Array(Witness, TEXT("model_records"), Records) || Records->Num() != 1 ||
         (*Records)[0]->Type != EJson::Object) { return false; }
     const auto Record = (*Records)[0]->AsObject();
-    bool bModelVisible = false, bModelFull = false;
+    const auto Evidence = Object(Record, TEXT("evidence"));
+    bool bModelVisible = false, bModelFull = false, bEvidenceVisible = false, bEvidenceFull = false;
     return IsString(Record, TEXT("target_model_id"), *Offer.TargetModelId) &&
         Boolean(Record, TEXT("model_visible"), bModelVisible) && bModelVisible &&
-        Boolean(Record, TEXT("model_fully_visible"), bModelFull) && bModelFull == bFull;
+        Boolean(Record, TEXT("model_fully_visible"), bModelFull) && bModelFull == bFull &&
+        Boolean(Evidence, TEXT("model_visible"), bEvidenceVisible) && bEvidenceVisible == bModelVisible &&
+        Boolean(Evidence, TEXT("model_fully_visible"), bEvidenceFull) && bEvidenceFull == bModelFull;
 }
 
 // This first declaration surface accepts a single opponent and one legal
@@ -891,7 +894,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         FString WeaponId, Target;
         int32 Index = INDEX_NONE;
         bool bLegal = false;
-        if (!String(Candidate, TEXT("weapon_instance_id"), WeaponId) ||
+        if (Candidate->Values.Num() != 17 || !String(Candidate, TEXT("weapon_instance_id"), WeaponId) ||
             !Indices.RemoveAndCopyValue(WeaponId, Index) || !Boolean(Candidate, TEXT("is_legal"), bLegal) ||
             !IsString(Candidate, TEXT("attacker_unit_instance_id"), *Offer.UnitId) ||
             !String(Candidate, TEXT("target_unit_instance_id"), Target) || Target.TrimStartAndEnd().IsEmpty() ||
@@ -912,8 +915,10 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             !Array(Context, TEXT("target_profiles"), Profiles) || Profiles->Num() != 1 ||
             (*Profiles)[0]->Type != EJson::Object) { return false; }
         const auto Profile = (*Profiles)[0]->AsObject();
-        if (!IsString(Profile, TEXT("target_unit_instance_id"), *Target) ||
-            !IsString(Object(Profile, TEXT("weapon_profile")), TEXT("profile_id"), *Shot.ProfileId)) { return false; }
+        // This first editor does not display per-target variants of a profile.
+        const auto IssuedProfile = Object((*Weapons)[Index]->AsObject(), TEXT("weapon_profile"));
+        if (Profile->Values.Num() != 2 || !IsString(Profile, TEXT("target_unit_instance_id"), *Target) ||
+            !Exact(OfferDigest(Object(Profile, TEXT("weapon_profile"))), OfferDigest(IssuedProfile))) { return false; }
         if (!bLegal)
         {
             if (!ExactStrings(Candidate, TEXT("shooting_types"), {}) ||
