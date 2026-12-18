@@ -2,6 +2,8 @@
 
 The [canonical plan](../plans/unreal-migration-plan.md) owns scope and status. Use the Windows x64 Development Game with Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use one managed server at a time. The screen test starts from a fresh game in the client. No Python session helper is needed for the screen test.
 
+Codex completed [201 automated checks](../plans/evidence/2026-12-18-p4board-native.json) and [both graphical checks](../plans/evidence/2026-12-18-p4board-visible.json) on Windows x64. No owner retest is required. The instructions below let you reproduce the results.
+
 ## Prepared workstation copy
 
 No rebuild is needed on this workstation. Source `bc9191815bd2770d8253cc0a70c0bc3195017ea7` produced 50 files (977,303,217 bytes). The complete Windows folder was copied and compared by relative path and SHA-256. The nested executable SHA-256 is `95eb44e2e278841a01399d3fb8fd4df1915e945d25fd4b88961aed9aafa530ad`. With the existing isolated 49.3.0 runtime, open PowerShell 7 and run this command directly.
@@ -83,7 +85,9 @@ If Core returns an error, retain the status and stop claiming a pass. For a 422 
 
 ## Automated deployment checks
 
-Use the [P4-DEP1 dedicated server and automated test instructions](p4-deployment-testing.md#disposable-deployment-game) for the existing single-model regression only. Finish the Managed run first. In the dedicated server terminal keep port 19159 available to that Core until both tests finish. The separate group test creates a new game in Unreal. In another PowerShell 7 terminal run the following block, then stop the dedicated server with Ctrl+C.
+Finish the Managed run first. In terminal 1 run only the [dedicated server block](p4-deployment-testing.md#disposable-deployment-game) on port 19159. In a fresh PowerShell 7 terminal run the [single-model regression block](p4-deployment-testing.md#optional-automated-reproduction) using the current Editor build. Skip the older guide’s packaged Attach and visible commands, which target P4-DEP1.
+
+Leave the dedicated server running. In a fresh PowerShell 7 terminal run the following block for the P4-DEP3 packaged Attach checks and group test. The group test creates its own game. Stop the server in terminal 1 with Ctrl+C when the tests finish.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'

@@ -1,0 +1,92 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, standalone UE 5.8 Development Game",
+  "base": "af0601a842bf37bdcef89ba6dfbdb5fd0dc57b21",
+  "criteria": "c4f6f59bd6f9909849f110da757241bf3a4476d1",
+  "runtimeSource": "bc9191815bd2770d8253cc0a70c0bc3195017ea7",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977303217,
+    "executableSha256": "95eb44e2e278841a01399d3fb8fd4df1915e945d25fd4b88961aed9aafa530ad",
+    "inventory": {
+      "privatePath": ".local/development/p4board-outside-copy.json",
+      "sha256": "756b272c2df1ec0b7771cf1b95ca60c873e4ac64f80555c000a58e0d67b78cb6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4board-package-result.json",
+      "sha256": "fce950c65891caa6b68b775a49810300267d9c0334074acd0f5dcf1b56994023"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with the Windows desktop and private captures",
+  "launchCheckpoint": "81ad7bac462c7411653455972c69158c8cf31b40",
+  "mode": "Managed",
+  "launch": {
+    "privatePath": ".local/development/p4board-visible-20261218T023125Z-2d420e1efaf04c9087be2cf5dca8ad74/result.json",
+    "sha256": "602df9229153532250906fb92fb518b1056e89ebe8809e8915a195b0ea84ca4d"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T02:31:25.4329226Z",
+    "finishedUtc": "2026-12-18T02:39:23.9027458Z",
+    "gameLifetimeSeconds": 464.5412125,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true,
+    "managedStopObserved": {
+      "status": "STOPPED",
+      "owned": true,
+      "forcedTermination": false
+    },
+    "cleanupErrorCount": 0
+  },
+  "captures": {
+    "count": 80,
+    "index": {
+      "privatePath": ".local/development/p4board-visible-captures/index.json",
+      "sha256": "d8d0ab12ad63c4ec369aadb806b5a450feb1404e1c2a7737d4a28944c01c1cec"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ],
+    "maximized": [
+      3840,
+      2088
+    ]
+  },
+  "endpoint": "http://127.0.0.1:19158/",
+  "P4B-V1": {
+    "status": "PASS",
+    "captures": "01–35",
+    "observed": [
+      "Created a fresh session through the packaged UI. Both players selected Assassination and Bring It Down. A completed reserve declarations. B selected the scout unit. Five empty rows, zero placed and fourteen unplaced.",
+      "Entered 11.25 in row one X and 125 in row two facing. The row two prompt survived an off-board click and a left drag with no new values. Escape dismissed the prompt. The next unarmed board click left the draft unchanged.",
+      "Rearmed row two. One ground click filled only its X and Y. Both typed values survived. A subsequent click did not replace the point. Cancel cleared the draft.",
+      "Armed row one and handed off. The curtain hid the board and controls. A could not edit B’s offer. On return B had five fresh rows and no active prompt."
+    ]
+  },
+  "P4B-V2": {
+    "status": "PASS",
+    "captures": "36–80",
+    "observed": [
+      "Picked row one on the board near (3,3) and retained the point. Typed (3,4.8), (3,6.6), (4.8,3) and (4.8,4.8) in order using Tab, all five facing 180 degrees.",
+      "Review showed five pink markers and zero placed. Edit removed the markers without losing the fields. Second review showed scout 001 at (2.760,3.028,0) inches facing 180 degrees, including after resizing (capture 67).",
+      "Confirmed all five once. The pending view suppressed the draft. B saw HTTP 200, command_committed, one accepted action, five blue tokens and nine unplaced. Unarmed inspection and inspection after refresh showed the reviewed model and values (74).",
+      "The privacy curtain hid B’s selection. A received three deployment choices and the same counts. Inspecting B’s scout 001 showed exactly X 2.760, Y 3.028, Z 0.000 inches and facing 180.000 degrees (80). No further submission. Alt+F4 closed the game and the launcher stopped its own Core."
+    ]
+  },
+  "limits": "One local Windows packaged Managed session, ordinary five-model ground deployment. Compared one clicked model in both player views. Does not establish full placement, movement, remote play, Linux or visual styling approval. Private captures and session data stay outside Git."
+}
