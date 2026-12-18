@@ -248,14 +248,43 @@ bool FLiveCoreScoutAimTest::RunTest(const FString& Parameters)
     Rows[0].Facing = FString::Printf(TEXT("%.17g"), Offer.Members[0].StartFacingDegrees);
     TestTrue(TEXT("Pick a Scout endpoint"), Aim.Arm(State, 1) && Aim.Apply(State, FVector2D(6, 50), Rows) &&
         Rows[1].X == TEXT("6.000") && Rows[1].Y == TEXT("50.000") && Rows[1].Facing == TEXT("180"));
+    Rows[1].Waypoints = {{TEXT("3"), TEXT("49.5"), TEXT("135")}, {TEXT(""), TEXT(""), TEXT("9")}};
+    TestTrue(TEXT("Aim at second waypoint only"), Aim.Arm(State, 1, 1) && Aim.ActiveWaypoint() == 1 &&
+        Aim.Apply(State, FVector2D(4, 50.1), Rows) && Rows[1].Waypoints[1].X == TEXT("4.000") &&
+        Rows[1].Waypoints[1].Y == TEXT("50.100") && Rows[1].Waypoints[1].Facing == TEXT("9") &&
+        Rows[1].Waypoints[0].X == TEXT("3") && Rows[1].X == TEXT("6.000") && Rows[1].Facing == TEXT("180"));
+    TestTrue(TEXT("A removed waypoint cannot overwrite an endpoint"), Aim.Arm(State, 1, 2) &&
+        !Aim.Apply(State, FVector2D(8, 8), Rows) && Rows[1].X == TEXT("6.000"));
+    TestFalse(TEXT("No waypoint slot beyond editor capacity"), Aim.Arm(State, 1, FLiveCoreDeploymentPose::MaxWaypoints));
+    TestTrue(TEXT("Bind waypoint to delivery"), Aim.Arm(State, 1, 0));
+    ++State.ProjectionVersion;
+    TestFalse(TEXT("Stale point ignored"), Aim.Apply(State, FVector2D(8, 8), Rows));
     FDeploymentDraft Draft;
+    auto Invalid = Rows;
+    Invalid[1].Waypoints[1].Facing = TEXT("360");
+    TestTrue(TEXT("Invalid waypoint leaves no partial preview"), !Draft.Review(Offer, Invalid) &&
+        Draft.Poses.IsEmpty() && Draft.Error.Contains(TEXT("Row 2 waypoint 2")) &&
+        Draft.Rows[1].Waypoints[1].Facing == TEXT("360") && Draft.Rows.Last().Y == TEXT("7"));
+    Invalid[1].Waypoints[1] = {TEXT("-"), TEXT("2"), TEXT("0")};
+    TestFalse(TEXT("Partial coordinate"), Draft.Review(Offer, Invalid));
+    Invalid[1].Waypoints.Init(Rows[1].Waypoints[0], FLiveCoreDeploymentPose::MaxWaypoints + 1);
+    TestFalse(TEXT("Too many points"), Draft.Review(Offer, Invalid));
+    TestFalse(TEXT("No waypoints on deployment"), Draft.Review(*AimState().Deployment, Rows));
     if (!TestTrue(TEXT("Review paths"), Draft.Review(Offer, Rows))) { return false; }
     Draft.Stage = FDeploymentDraft::EStage::Submitted;
+    TestTrue(TEXT("Waypoint order and facing"), Draft.Poses[1].Waypoints.Num() == 2 &&
+        Draft.Poses[1].Waypoints[0].PositionInches == FVector2D(3, 49.5) &&
+        Draft.Poses[1].Waypoints[0].FacingDegrees == 135 && Draft.Poses[1].Waypoints[1].FacingDegrees == 9);
     TestTrue(TEXT("Original Scout facing retained"), Draft.Poses[0].FacingDegrees == Offer.Members[0].StartFacingDegrees);
     auto Recovered = Draft;
     Recovered.OnSessionChanged(State);
     TestTrue(TEXT("Matching starts restore all inputs"), Recovered.Stage == FDeploymentDraft::EStage::Editing &&
-        SameInputs(Rows, Recovered.Rows) && Recovered.Poses.IsEmpty());
+        SameInputs(Rows, Recovered.Rows) && Recovered.Poses.IsEmpty() &&
+        Recovered.Rows[1].Waypoints.Num() == 2 && Recovered.Rows[1].Waypoints[1].Y == TEXT("50.100"));
+    auto Handoff = State;
+    Handoff.bHandoffPending = true;
+    Recovered.OnSessionChanged(Handoff);
+    TestTrue(TEXT("Handoff clears waypoints"), Recovered.Rows.IsEmpty() && Recovered.Poses.IsEmpty());
     TestTrue(TEXT("New pick"), Aim.Arm(State, 0));
     Offer.Members.Last().StartInches.X += 0.001;
     TestFalse(TEXT("Changed start cancels pick"), Aim.Apply(State, FVector2D(3, 7), Rows));

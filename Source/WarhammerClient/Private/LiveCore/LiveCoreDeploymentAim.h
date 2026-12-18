@@ -8,7 +8,8 @@ namespace Warhammer::LiveCore
 // The panel owns editing/review and calls Reset on cancellation or invalidation.
 struct FDeploymentAim
 {
-    bool Arm(const FLiveCoreState& State, int32 Index);
+    bool Arm(const FLiveCoreState& State, int32 Index, int32 Via = INDEX_NONE);
+    int32 ActiveWaypoint() const { return WaypointIndex; }
     void Reset();
     int32 ActiveRow(const FLiveCoreState& State) const;
 
@@ -17,6 +18,7 @@ struct FDeploymentAim
 
 private:
     int32 RowIndex = INDEX_NONE;
+    int32 WaypointIndex = INDEX_NONE;
     uint64 ProjectionVersion = 0;
     FBox2D BoardBoundsInches = FBox2D(ForceInit);
     FLiveCoreDeploymentRequest Offer;

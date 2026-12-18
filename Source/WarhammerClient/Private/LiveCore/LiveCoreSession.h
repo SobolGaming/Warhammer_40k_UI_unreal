@@ -102,11 +102,19 @@ struct FLiveCoreDeploymentMember
     }
 };
 
+struct FLiveCoreWaypoint
+{
+    FVector2D PositionInches = FVector2D::ZeroVector;
+    double FacingDegrees = 0.0;
+};
+
 struct FLiveCoreDeploymentPose
 {
+    static constexpr int32 MaxWaypoints = 8; // Editor capacity per Scout model.
     FString ModelId;
     FVector2D PositionInches = FVector2D::ZeroVector;
     double FacingDegrees = 0.0;
+    TArray<FLiveCoreWaypoint> Waypoints = {}; // Ordered intermediate poses only.
 };
 
 enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove };

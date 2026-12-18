@@ -51,11 +51,12 @@ FString ClickCoordinate(double Inches)
 }
 }
 
-bool FDeploymentAim::Arm(const FLiveCoreState& State, int32 Index)
+bool FDeploymentAim::Arm(const FLiveCoreState& State, int32 Index, int32 Via)
 {
     Reset();
     if (!CurrentDeployment(State) || !State.Deployment->Members.IsValidIndex(Index) ||
-        !CompleteOffer(*State.Deployment)) { return false; }
+        !CompleteOffer(*State.Deployment) || (Via != INDEX_NONE &&
+        (!State.Deployment->IsScoutMove() || Via < 0 || Via >= FLiveCoreDeploymentPose::MaxWaypoints))) { return false; }
 
     const auto& Bounds = State.BoardBoundsInches;
     if (Bounds.Min.ContainsNaN() || Bounds.Max.ContainsNaN() ||
@@ -63,6 +64,7 @@ bool FDeploymentAim::Arm(const FLiveCoreState& State, int32 Index)
         Bounds.Min.X < -1.e6 || Bounds.Min.Y < -1.e6 || Bounds.Max.X > 1.e6 || Bounds.Max.Y > 1.e6) { return false; }
 
     RowIndex = Index;
+    WaypointIndex = Via;
     ProjectionVersion = State.ProjectionVersion;
     BoardBoundsInches = Bounds;
     Offer = *State.Deployment;
@@ -83,6 +85,7 @@ int32 FDeploymentAim::ActiveRow(const FLiveCoreState& State) const
 bool FDeploymentAim::Apply(const FLiveCoreState& State, const FVector2D& PointInches, TArray<FDeploymentRow>& Rows)
 {
     const int32 Target = ActiveRow(State);
+    const int32 Via = WaypointIndex;
     Reset();
     if (Target == INDEX_NONE || PointInches.ContainsNaN() ||
         !State.BoardBoundsInches.IsInsideOrOn(PointInches)) { return false; }
@@ -94,8 +97,14 @@ bool FDeploymentAim::Apply(const FLiveCoreState& State, const FVector2D& PointIn
         if (!Rows[Index].ModelId.Equals(Members[Index].ModelId, ESearchCase::CaseSensitive)) { return false; }
     }
 
-    Rows[Target].X = ClickCoordinate(PointInches.X);
-    Rows[Target].Y = ClickCoordinate(PointInches.Y);
+    auto Pick = [&PointInches](auto& Point)
+    {
+        Point.X = ClickCoordinate(PointInches.X);
+        Point.Y = ClickCoordinate(PointInches.Y);
+    };
+    if (Via == INDEX_NONE) { Pick(Rows[Target]); }
+    else if (Rows[Target].Waypoints.IsValidIndex(Via)) { Pick(Rows[Target].Waypoints[Via]); }
+    else { return false; }
     return true;
 }
 }

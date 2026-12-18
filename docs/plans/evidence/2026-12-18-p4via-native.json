@@ -1,0 +1,155 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "1f1abaa10aa567bfe961b8581fa5848bf5480d46",
+  "criteria": "107465322f68626c19501e12b4e8eb1b2a025491",
+  "runtimeSource": "65d7fce0d6e9c1d8565f20b14119c0c3a3551abe",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 977895601,
+    "executableSha256": "0e01677d5dd18dc628235762253b1dc765f4d4c67982feb6f843a8f52b38c42d",
+    "inventory": {
+      "privatePath": ".local/development/p4via-outside-copy.json",
+      "sha256": "dc1a621f47b9bdd9178d43d7623822de5c8ab6dc99b5e6b00623b4155effbc8a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4via-package-result.json",
+      "sha256": "9ab64f3f1f1ac3fcd3aedbe81e052a7ce89103a982e6d606459d6fba9bb7b433"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261218T144559Z-1c8580ab/uat-stdout.log",
+      "sha256": "223c69104d97d9b1568259a9b01fe08ab4da35ee31643fc4f697fec6e0d266c5"
+    },
+    "startedUtc": "2026-12-18T14:45:59.5357088Z",
+    "finishedUtc": "2026-12-18T14:46:35.8709642Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 28,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4via-offline.json",
+    "sha256": "7e7d0516d6aa578f12ad95ddf2a4621be352ed94fc1a7b2a08014266382cd9b5"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T144659Z-baca0d226f4f4849846fba313ea16ebd/result.json",
+        "sha256": "3f0ca8f06e72b1b8facd03fdd1eba8df5c6a1eddc1bb33916e074aefd9a9c435"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T144706Z-04e09ba807934922825c0316f41c888a/result.json",
+        "sha256": "72d084c6ddbe6b6bb35b432984e3dc5d0204f9041f4e4b23fcd296854e70cbec"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 57,
+      "report": {
+        "privatePath": ".local/development/p4via-unit-20261218T144639Z/result.json",
+        "sha256": "745ac0b8ed4d8a4de43c37b13198839fd82e640d32e8c547643bfffbc15b3c22"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261218T144754Z-f87c2122bd9543c7b25842c513240702/result.json",
+        "sha256": "9196fb9526fc7105d365d80bdcbfbb6aaabf7796c3376ec31e7854e3fd511ac2"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4via-attach-result.json",
+        "sha256": "9511503406cb9c85c76dc9089bd66fe77cdeb89af12ab1b6651b73f2878142e0"
+      }
+    },
+    "Single": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4via-real-20261218T144837Z/result.json",
+        "sha256": "bb95b9b4ae56ada4b5f0c6ea14ca6fac7c7a98da0f801b674eaa4cb44b2874d0"
+      }
+    },
+    "Group": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4via-fresh-20261218T144904Z/result.json",
+        "sha256": "3492d1c700ad5aa7bcb02f093f9f82dd0b7b1b8138886182f976042d529125c8"
+      }
+    },
+    "Redeployment": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4via-move-20261218T144953Z/result.json",
+        "sha256": "5fe49b895437861cae8bed2bdd8c5243f7f8f5d31bf57df6cd9d3be3d2e5a0b5"
+      },
+      "views": {
+        "privatePath": ".local/development/p4via-move-verification.json",
+        "sha256": "352de2787d2df42bc0eb630cfe3ec0763b86ad1f698d4a9f264ecb0a12ef0307"
+      }
+    },
+    "Scout": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4via-scout-20261218T145040Z/result.json",
+        "sha256": "d55c1dff1e01f3bf9b1b479d381bdd47a04e7f5abfe35149fbd1f30fe45dffe3"
+      },
+      "views": {
+        "privatePath": ".local/development/p4via-scout-verification.json",
+        "sha256": "90d92851e316c0fa4713f649fad02338cd7d08d84bc92e62a4bc70c4060afd13"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4via-real-outer-stop.json",
+    "sha256": "d885f48b54e85c1bc6fdc1c2911677a725bc4a9c7b8fa7b220cef8d3701cbafb"
+  },
+  "testsFinishedUtc": "2026-12-18T14:51:07.7692349Z",
+  "automatedPassed": 210,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4via-code.md",
+      "sha256": "6869c69ba3bc79a83f751b8d3f38b015106cfcd04df15a14c999264e4416c986"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4via-req.md",
+      "sha256": "ce36fbcfec52f56103a7c913eaf53bf31ea2403364294caa10560f23337ffaa3"
+    },
+    "notes": "The protocol tests cover both placement paths. Strengthen two nonblocking aim assertions when extending movement. Isolate waypoint rejection from the scientific-notation input and compare every retained waypoint field on recovery."
+  },
+  "earlierCandidate": {
+    "runtimeSource": "e07490bf6ffcc2856c6dd594ff734b29c460d7da",
+    "offline": {
+      "privatePath": ".local/development/p4via-offline-e07490b.json",
+      "sha256": "971d5cc572ab91e177ca8ce5ebc607b01dc60c5d93b43b285a6837a0a89f0e4a"
+    },
+    "log": {
+      "privatePath": ".local/packages/20261218T144455Z-1b5773aa/uat-stdout.log",
+      "sha256": "1a5349ad34d9113d2d7781b48d2c991ca78cded906dd7f8a358426bf0ce62c9c"
+    },
+    "result": "Build failed at two Slate callback bindings. Fixed by passing INDEX_NONE as int32."
+  },
+  "commands": [
+    "See docs/development/p4-scout-waypoints.md and the linked P4-SC1 recipes for Windows build, copied package and live checks.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "Over-budget detour via (12,50) returned HTTP 422. The original command was reconciled before another submission. All five starts remained unchanged. The same destinations with waypoints (3,50.1) and (5,50.1) on the first path were accepted. Both players saw all five endpoints. B and four reserves stayed unchanged.",
+  "limits": "One standard Windows Scout workflow. No general movement or Linux acceptance. Two earlier E02 C4701 warnings remain. Graphical results recorded separately."
+}

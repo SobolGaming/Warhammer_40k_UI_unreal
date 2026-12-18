@@ -55,8 +55,8 @@ public:
             {
                 Poses.Add(FLiveCoreDeploymentPose{Offer.Members[Index].ModelId, Target(Index), 0});
             }
-            // The final path deliberately exceeds the offered Scout distance.
-            Poses.Last().PositionInches.X = 19;
+            // Keep all five endpoints fixed. Only the first Scout's detour exceeds six inches.
+            Poses[0].Waypoints = {{FVector2D(12, 50), 0}};
             Step = EStep::Locked;
             if (!Session->SubmitDeployment(Offer, Poses)) { return Finish(TEXT("Invalid Scout move did not dispatch.")); }
             return false;
@@ -74,7 +74,7 @@ public:
                 State.AcceptedActionCount != 1 || State.RequestType != TEXT("submit_scout_move") ||
                 !State.Deployment.IsSet() || !State.Deployment->Matches(Offer) || !BoardMatches(State, false))
             { return Finish(TEXT("Expected the same Scout offer with no partial movement after reconciliation.")); }
-            Poses.Last().PositionInches = Target(Poses.Num() - 1);
+            Poses[0].Waypoints = {{FVector2D(3, 50.1), 0}, {FVector2D(5, 50.1), 0}};
             Step = EStep::Moved;
             if (!Session->SubmitDeployment(Offer, Poses)) { return Finish(TEXT("Corrected Scout move did not dispatch.")); }
             return false;

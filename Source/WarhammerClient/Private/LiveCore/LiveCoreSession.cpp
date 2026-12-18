@@ -98,6 +98,13 @@ bool Position(const TSharedPtr<FJsonObject>& O, FVector& Out)
     if (!Number(O, TEXT("x_inches"), X) || !Number(O, TEXT("y_inches"), Y) || !Number(O, TEXT("z_inches"), Z)) { return false; }
     Out = FVector(X, Y, Z); return true;
 }
+// Match the display reader's numeric limits. Core alone validates movement and placement.
+bool IsEncodableGroundPose(const FVector2D& PositionInches, double FacingDegrees)
+{
+    return FMath::IsFinite(PositionInches.X) && FMath::IsFinite(PositionInches.Y) &&
+        FMath::Abs(PositionInches.X) <= 1.e6 && FMath::Abs(PositionInches.Y) <= 1.e6 &&
+        FMath::IsFinite(FacingDegrees) && FacingDegrees >= 0.0 && FacingDegrees < 360.0;
+}
 bool DecodeUtf8(const TArray<uint8>& Bytes, FString& Out)
 {
     if (Bytes.IsEmpty() || Bytes.Num() > MaximumResponseBytes) { return false; }
@@ -434,9 +441,7 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
     {
         const bool bOriginallyPlaced = !Member.PlacedPoseDigest.IsEmpty();
         if (bOriginallyPlaced != IsPrebattle()) { return false; }
-        if (IsScoutMove() && (Member.StartInches.ContainsNaN() || FMath::Abs(Member.StartInches.X) > 1.e6 ||
-            FMath::Abs(Member.StartInches.Y) > 1.e6 || !FMath::IsFinite(Member.StartFacingDegrees) ||
-            Member.StartFacingDegrees < 0.0 || Member.StartFacingDegrees >= 360.0)) { return false; }
+        if (IsScoutMove() && !IsEncodableGroundPose(Member.StartInches, Member.StartFacingDegrees)) { return false; }
     }
     return true;
 }
@@ -871,27 +876,30 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
     for (int32 Index = 0; Index < Poses.Num(); ++Index)
     {
         const auto& Row = Poses[Index];
-        const auto& PositionInches = Row.PositionInches;
-        // These bounds match the display reader. Only Core tests placement legality.
         if (Row.ModelId.IsEmpty() || !Exact(Row.ModelId, Offer.Members[Index].ModelId) || Seen.Contains(Row.ModelId) ||
-            !FMath::IsFinite(PositionInches.X) || !FMath::IsFinite(PositionInches.Y) ||
-            FMath::Abs(PositionInches.X) > 1000000.0 || FMath::Abs(PositionInches.Y) > 1000000.0 ||
-            !FMath::IsFinite(Row.FacingDegrees) || Row.FacingDegrees < 0.0 || Row.FacingDegrees >= 360.0)
+            !IsEncodableGroundPose(Row.PositionInches, Row.FacingDegrees) ||
+            Row.Waypoints.Num() > FLiveCoreDeploymentPose::MaxWaypoints ||
+            (!Offer.IsScoutMove() && !Row.Waypoints.IsEmpty()))
         { return FString(); }
         Seen.Add(Row.ModelId);
 
-        const auto Pose = GroundPose(PositionInches, Row.FacingDegrees);
+        const auto Pose = GroundPose(Row.PositionInches, Row.FacingDegrees);
         if (Offer.IsScoutMove())
         {
-            // Every issued model gets one segment, even when both poses match.
-            // Use the projection's actual start, never the formatted UI text.
+            // Preserve the projected start and reviewed poses, including stationary paths.
             const auto& Member = Offer.Members[Index];
-            TArray<TSharedPtr<FJsonValue>> Segment;
-            Segment.Add(MakeShared<FJsonValueObject>(GroundPose(Member.StartInches, Member.StartFacingDegrees)));
-            Segment.Add(MakeShared<FJsonValueObject>(Pose));
+            TArray<TSharedPtr<FJsonValue>> PathPoses;
+            PathPoses.Reserve(Row.Waypoints.Num() + 2);
+            PathPoses.Add(MakeShared<FJsonValueObject>(GroundPose(Member.StartInches, Member.StartFacingDegrees)));
+            for (const auto& Waypoint : Row.Waypoints)
+            {
+                if (!IsEncodableGroundPose(Waypoint.PositionInches, Waypoint.FacingDegrees)) { return FString(); }
+                PathPoses.Add(MakeShared<FJsonValueObject>(GroundPose(Waypoint.PositionInches, Waypoint.FacingDegrees)));
+            }
+            PathPoses.Add(MakeShared<FJsonValueObject>(Pose));
             auto Path = MakeShared<FJsonObject>();
             Path->SetStringField(TEXT("model_id"), Row.ModelId);
-            Path->SetArrayField(TEXT("poses"), MoveTemp(Segment));
+            Path->SetArrayField(TEXT("poses"), MoveTemp(PathPoses));
             Entries.Add(MakeShared<FJsonValueObject>(Path));
             continue;
         }
