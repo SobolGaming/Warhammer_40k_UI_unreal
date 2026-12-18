@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 207, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 208, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -8,22 +8,43 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-MV2 — One ordinary Advance
 
-[PR #19](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/19) merged at 2026-12-18 15:18:51 UTC as `345b90a9c4762c2820fdec31cb6dcf6f964f4743`. Branch `codex/p4-advance` starts there. Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L4648-L4695). This increment covers the first placed unit’s ordinary Advance through the next unit choice. Special movement grants, roll modifiers, overrides, rerolls, attachments and splits remain separate.
+[PR #19](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/19) merged at 2026-12-18 15:18:51 UTC as `345b90a9c4762c2820fdec31cb6dcf6f964f4743`. Branch `codex/p4-advance` starts there for [PR #20](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/20). Keep [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L4648-L4695). This increment covers the first placed unit’s ordinary Advance through the next unit choice. Special movement grants, roll modifiers, overrides, rerolls, attachments and splits remain separate.
 
 ### Implementation
 
-- [ ] Require an issued Advance for the active viewer with matching round, unit, phase, source and ordinary settled roll. Bind the complete context including the roll to the offer. Leave unsupported variants uneditable.
-- [ ] Display Core’s settled Advance bonus in inches during editing and review. Keep the same ground editor, starts, waypoints, review, cancellation and explicit confirmation. Core owns the roll, movement allowance and legality.
-- [ ] Submit only the movement identity, mode and ordered path witness. Keep pending inputs private and clear them on a changed offer or handoff. Preserve Normal Move, Scout and placement.
+- [x] Require an issued Advance for the active viewer with matching round, unit, phase, source and ordinary settled roll. Bind the complete context including the roll to the offer. Leave unsupported variants uneditable.
+- [x] Display Core’s settled Advance bonus in inches during editing and review. Keep the same ground editor, starts, waypoints, review, cancellation and explicit confirmation. Core owns the roll, movement allowance and legality.
+- [x] Submit only the movement identity, mode and ordered path witness. Keep pending inputs private and clear them on a changed offer or handoff. Preserve Normal Move, Scout and placement.
 
 ### Verification
 
-- [ ] Obtain independent source and requirements reviews. Build Windows Editor and Game, cook, compare the copied package and run automated regressions including changed roll and malformed context cases.
-- [ ] On a real game select Advance. Reject an overlong detour via (16,50) with committed HTTP 422. Verify a fresh request, unchanged starts and unchanged roll, then submit the shorter route with the same ends. Check both viewers and reserves without assuming a die value.
+- [x] Obtain independent source and requirements reviews. Build Windows Editor and Game, cook, compare the copied package and run automated regressions including changed roll and malformed context cases.
+- [x] On a real game select Advance. Reject an overlong detour via (16,50) with committed HTTP 422. Verify a fresh request, unchanged starts and unchanged roll, then submit the shorter route with the same ends. Check both viewers and reserves without assuming a die value.
 - [ ] **P4A-V1 — Select and edit.** Open the prepared session in the packaged game. Select A’s placed unit then Advance. Check the five starts and settled bonus. Pick a waypoint and cancel. Verify the unit stayed put, fields cleared and the bonus stayed the same.
 - [ ] **P4A-V2 — Review and advance.** Enter a waypoint and the five destinations. Check the bonus, ordered paths and originals in review. Edit and review again, then confirm once. Verify the moved unit, vacated start, refresh and handoff. Check that B sees the same board without A’s controls. Verify both projections and server ownership.
 
 Both screen checks block this PR. Codex uses Computer Use on Windows x64, one Development Game window for up to ten minutes. See the [Advance verification guide](../development/p4-advance.md). Record tester, UTC, source, package, Core, actions, results, private evidence references and cleanup. No new styling decision. Linux remains deferred.
+
+### Windows automation
+
+[Independent source reviews and 218 checks](evidence/2026-12-18-p4advance-native.json) passed for `340286c29d0fac1a7b1e9bbdee76eb18748ead19`. Coverage includes 139 offline cases, 63 Unit and Camera tests, four packaged resources, three Managed and three Attach workflows and six live games. Both Windows targets built and all 50 copied files matched. At `7a5ac5e`, requirements review found missing whitespace guards and the first Managed startup failed before launch. A retry passed. The revised candidate rejects blank IDs and reasons, adds paired-copy tests and has fresh reviews. The first live server also failed before session creation when Windows returned no launcher module. A fresh host succeeded. The [architecture](../../architecture.md#ordinary-advance) covers the roll and request binding.
+
+Core recorded HTTP 422 for a detour via (16,50). The replacement request carried the same bonus and full roll record. The previous request was blocked locally. The same five endpoints with the first path via (3,50.1) and (5,50.1) succeeded. Both viewers saw the same moves, B’s original unit and four unplaced reserves.
+
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `340286c` has 50 files (978,214,065 bytes). The nested executable SHA-256 is `cb96d366ea0b908bf42e6b670b25f11b16cbedca02a458f3417560d7f4ba0a13`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-advance.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4advance\340286c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Deferred dependencies that do not block this PR
+
+An independent HTTP probe after the P4-MV2 stopping point found a Core 49.3.0 blocker. In two fresh reference games, A chose Remain Stationary for the placed infantry and both reserves. B then received `submit_stratagem_target_proposal` with `payload.declinable` true. The [documented decline](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2222) returned HTTP 400 `canonical_schema_invalid` at `$.submission`. The [shared HTTP payload schema](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/contracts/schemas/proposal-payload.schema.json#L5-L48) omits this decline. The same alternative is absent from the schema inspected at upstream `80cb5c5`. Only the pinned runtime was exercised. The Core checkout is unchanged.
+
+- [ ] **P4-RX1 — Next phase.** Handle the optional reaction for the acting viewer. Preserve the explicit HTTP error and an unchanged board on the affected contract. Leave the successful decline, parent resumption and round-two reserve arrival checks open until proven through public commands. Never advance a pending request locally.
+- [ ] **P4-HOST1 — Windows startup.** Before the next session milestone, handle a temporarily unavailable process module on the retained launcher. Reproduce the missing observation without a process restart. Check bounded failure, unchanged ownership and packaged startup. This issue occurred before session creation in both PR #19 and PR #20.
 
 ## P4-MV1 — One ordinary Normal Move
 
