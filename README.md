@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Deep Strike](docs/development/p4-deep-strike.md)** supports one ordinary round-two arrival. Choose the unit and **Ingress**, enter a ground position and facing for each model, review and select **Confirm Deep Strike**. After a recorded rejection, reselect the unit and Ingress to get a new request. The linked test setup uses an opposing army entirely in reserve so it can reach round two.
+
 **Fire Overwatch currently blocks the ordinary game at the end of Movement.** Core 49.3.0 offers a decline but rejects it with HTTP 400. The responder can [reproduce the error](docs/development/p4-overwatch-decline.md) in a disposable session. The client preserves the pending command. Target selection and continued play through this reaction remain unavailable.
 
 **P4-MV2 adds [Advance](docs/development/p4-advance.md).** Choose an eligible placed unit and **Advance**. The header shows the bonus rolled by Core. Pick or type each destination, review the paths and choose **Confirm Advance**. An invalid path can require a fresh draft with the same roll. This preview handles an ordinary Advance with no reroll, special grant, override or modifier.

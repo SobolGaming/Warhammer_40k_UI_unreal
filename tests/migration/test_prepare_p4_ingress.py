@@ -1,0 +1,54 @@
+"""Offline controls for the disposable Deep Strike verifier. No Core process."""
+
+import runpy
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+game = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("prepare_p4_ingress.py"))))
+
+
+class ArrivalVerification(unittest.TestCase):
+    def setUp(self):
+        self.rows = {}
+        for owner, unit, kind, count in (
+            (game.A, game.setup.UNITS[game.A], None, 5),
+            (game.A, game.VEHICLE, "strategic_reserves", 1),
+            (game.B, game.B_DEEP, "deep_strike", 3),
+            (game.A, game.DEEP, "deep_strike", 3),
+        ):
+            for index in range(count):
+                key = f"{unit}-{index}"
+                self.rows[key] = {
+                    "entity_kind": "model", "model_instance_id": key, "owner_player_id": owner,
+                    "unit_instance_id": unit, "rules_unit_instance_id": unit,
+                    "state": "reserves" if kind else "placed", "state_context": {"reserve_kind": kind},
+                    "pose": None if kind else self.pose(index, 50),
+                }
+        self.view = {
+            "viewer_player_id": game.B,
+            "battlefield_view": {"authoritative": {"models_by_id": self.rows}},
+            "pending_decision": {
+                "actor_id": game.A, "request_id": "next", "decision_type": "select_movement_unit",
+                "is_parameterized": False,
+                "options": [{"option_id": game.VEHICLE}, {"option_id": game.setup.UNITS[game.A]}],
+            },
+        }
+        self.order = [f"{game.DEEP}-{index}" for index in (2, 0, 1)]
+
+    @staticmethod
+    def pose(x, y):
+        return {"position": {"x_inches": x, "y_inches": y, "z_inches": 0}, "facing_degrees": 0}
+
+    def test_second_view_preserves_assignment(self):
+        before = game.board_digest(self.view, False, self.order)
+        for key, xy in zip(self.order, game.POINTS, strict=True):
+            self.rows[key].update(state="placed", pose=self.pose(*xy))
+        self.assertEqual(before, game.board_digest(self.view, True, None))
+        first, second = (self.rows[key] for key in self.order[:2])
+        first["pose"], second["pose"] = second["pose"], first["pose"]
+        self.assertNotEqual(before, game.board_digest(self.view, True, None))
+
+    def test_second_view_cannot_substitute_a_member(self):
+        with self.assertRaisesRegex(SystemExit, "wrong arrival membership"):
+            game.board_digest(self.view, False, [*self.order[:2], "other"])

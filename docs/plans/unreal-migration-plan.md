@@ -1,10 +1,48 @@
 # Unreal client migration and development plan
 
-**Revision 215, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 218, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-IN1 — Deep Strike during the second Movement phase
+
+[PR #22](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/22) merged at 2026-12-18 16:19:48 UTC as `bedbb331b1afcd6ba1d6926472ae9e6b4ac0e8b6`. [PR #23](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/23) starts there on `codex/p4-deep-strike`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` throughout. The [public contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L6929) distinguishes a recorded failed arrival from an unsuccessful transport.
+
+### Implementation
+
+- [x] Support the ordinary round-two Movement Ingress proposal for one unplaced Deep Strike unit. Verify the decision, authenticated viewer, active player, game, proposal copies, offered method, interaction, reserve context and exact physical model membership. Reject ambiguous, stale, unsupported or mismatched requests.
+- [x] Use the existing editable ground draft in Core order, including optional board input, explicit facing, review markers, edit, cancel and confirm. Send only the offered generic placement form. Core determines success. Clear the editor on a changed request, refresh and handoff. Preserve uncertainty handling.
+- [x] Prepare an isolated game through public HTTP with B selecting only a Deep Strike unit in reserve. Leave the client creation fixture intact. Independently verify three ordered arrivals and the nine other unchanged models for both players. Keep private IDs, seeds and credentials out of evidence.
+
+### Verification
+
+- [x] Obtain independent implementation and requirements source reviews. Run launcher controls, Editor and Game builds, Unit and Camera suites, copied Resources, Managed and Attach workflows and a live native round-trip. Cover negative offers, invalid input, stale dispatch and the recorded rejection route.
+- [x] **P4IN-V1 — Review before arrival.** As A open the prepared game. Verify five placed and seven unplaced models. Check three empty Deep Strike rows in request order. Pick an advisory point, then cancel. Check no placed model moved and no point was retained. Hand off through the curtain to B, check the absent editor and return to A.
+- [x] **P4IN-V2 — Confirm arrival.** Enter (2,56), (4,56), (6,56) in order at facing 0. Review three advisory positions, edit and review again. Confirm once, check HTTP 200, eight placed and four unplaced, and A’s next unit choices. Inspect an arrival. Hand off, check the other player’s view, close normally and verify both snapshots and server shutdown.
+
+Both required graphical criteria passed. Codex performed the [complete Windows procedure](../development/p4-deep-strike.md) using Computer Use with one standalone Windows x64 Development Game on this candidate for at most ten minutes. Record the tester, UTC time, revisions, observations, private evidence location and cleanup. No owner style decision. Linux remains untested. Strategic Reserves, attached units, stratagem placement, other rounds and resolving Fire Overwatch are separate work.
+
+### Windows checks on 2026-12-18
+
+Codex verified runtime `61fb83734a6f49f00d0ee8a31ba7175f5893322e` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [232 checks and both source reviews](evidence/2026-12-18-p4in-native.json) passed. Both reviewers identified a gap in B’s original position check. Verifier `11b0a3d` now rejects swapped poses and substituted model identities. No client code changed in that repair. The build retained compiler warnings about potentially uninitialized variables in two existing E02 files. A opened an ordinary round-two Deep Strike for three reserve models. An overlapping placement returned committed HTTP 422 proposal_invalid with end_on_model_overlap. Core returned to unit selection with five original tokens. Both obsolete control attempts were refused. Explicit unit and Ingress reselection produced a fresh request. Core accepted the ordered poses at (2,56), (4,56), (6,56), facing zero. Both player reads confirmed those coordinates, nine unchanged non-arriving rows and the two remaining choices. The disposable variant uses a different unplaced B roster. The reaction in a canonical game remains blocked. Strategic reserves, attached groups, other rounds and Linux execution are untested in this increment.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `61fb837` has 50 files (978,793,649 bytes). The nested executable SHA-256 is `401fbdf935610fad47d1f099e5169a661ce681d2dbbaa20f3f1868eecf858d61`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-deep-strike.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4in\61fb837\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4IN-V1 and P4IN-V2 passed](evidence/2026-12-18-p4in-visible.json) using Computer Use from 16:33:43 to 16:38:04 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `61fb837` at checkpoint `8f75597` with a separate Core 49.3.0 host. A saw five placed and seven in reserve. A board pick filled the first row. Cancel cleared all rows. The privacy curtain hid the board. B had no editor. Returning to A restored three blank rows. Review showed three pink markers. Edit removed them and retained all values. After a second review and one confirmation, HTTP 200 left eight placed, four unplaced and two movement choices. On both sides of the handoff Codex inspected all three arrivals at X 2, 4 and 6, Y 56, Z 0 and facing 0 degrees. B could inspect but could not act. The game and launcher exited normally. Both player views confirmed every arrival at its assigned position and nine other unchanged rows. The host survived the client and stopped normally. The linked evidence indexes the private reports and 45 screenshots. No owner retest is required.
+
+### Next placement
+
+- [ ] **P4-IN2** will cover one ordinary Strategic Reserves arrival in a separate branch and PR. Preserve the Deep Strike method and keep large-model exceptions, transports and attached formations separate.
 
 ## P4-RX1 — Optional Fire Overwatch at the end of Movement
 
@@ -45,7 +83,7 @@ The tested Windows x64 Development Game at `99956a5` has 50 files (978,559,153 b
 ### Separate follow-up
 
 - [ ] **P4-RX2** needs Core to accept the decline before verifying no CP spent, no effect and a resumed parent. The diagnostic leaves this unchecked.
-- [ ] **P4-IN1** can proceed independently. In a separate HTTP probe on 2026-12-18, B took the existing Deep Strike selection as its only unit and placed it in reserve. With no placed defender, both players completed round one and Core offered A round-two Ingress. A second public HTTP probe placed the three Deep Strike models at (2,56), (4,56) and (6,56). Both views agreed, all nine other models were unchanged and A had another movement unit choice. Keep the canonical client fixture intact. Prove placement in the Unreal client separately.
+- [x] **[P4-IN1](#p4-in1--deep-strike-during-the-second-movement-phase)** completed independently. In a separate HTTP probe on 2026-12-18, B took the existing Deep Strike selection as its only unit and placed it in reserve. With no placed defender, both players completed round one and Core offered A round-two Ingress. A second public HTTP probe placed the three Deep Strike models at (2,56), (4,56) and (6,56). Both views agreed, all nine other models were unchanged and A had another movement unit choice. Keep the canonical client fixture intact. Prove placement in the Unreal client separately.
 
 ## P4-HOST1 — Windows Core startup reliability
 
@@ -951,7 +989,7 @@ Verification:
 
 ### P4 — Play setup, placement and movement through Core
 
-[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. [P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verified the blocked end-of-Movement reaction. The broader setup, placement and movement criteria remain open.
+[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. [P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verified the blocked end-of-Movement reaction. [P4-IN1](#p4-in1--deep-strike-during-the-second-movement-phase) verified one Deep Strike arrival including reselection after a recorded rejection. The broader setup, placement and movement criteria remain open.
 
 Implementation:
 

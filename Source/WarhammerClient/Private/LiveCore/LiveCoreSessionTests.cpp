@@ -777,6 +777,32 @@ bool FLiveCoreReturnedDiagnosticsTest::RunTest(const FString& Parameters)
     const FString PreservedError = State.Error;
     TestFalse(TEXT("Flagless error cannot be promoted to a known recorded rejection"), LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, 422, true, State));
     TestEqual(TEXT("Unknown receipt does not overwrite recorded diagnostics"), State.Error, PreservedError);
+
+    Payload->SetStringField(TEXT("phase_body_status"), TEXT("reinforcement_placement_invalid"));
+    Payload->SetStringField(TEXT("placement_kind"), TEXT("deep_strike"));
+    Payload->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    const auto Row = MakeShared<FJsonObject>();
+    Row->SetStringField(TEXT("violation_code"), TEXT("end_on_model_overlap"));
+    Row->SetStringField(TEXT("message"), TEXT("Synthetic overlap."));
+    Row->SetStringField(TEXT("blocker_id"), TEXT("do-not-display"));
+    Row->SetField(TEXT("battlefield_edge"), MakeShared<FJsonValueNull>());
+    Row->SetField(TEXT("model_instance_id"), MakeShared<FJsonValueNull>());
+    Payload->SetArrayField(TEXT("violations"), TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(Row)});
+    const auto ReadArrival = [&]()
+    {
+        return LiveCoreProtocol::ReadOutcome(Serialize(Original.Json.ToSharedRef()), 422, Original.CommandId, Session,
+            ExpectedRevision, false, TEXT("submit_parameterized_decision"), Outcome, Error);
+    };
+    if (!TestTrue(TEXT("Direct arrival failure has no field"), ReadArrival() && Outcome.ReturnedViolations.Num() == 1 &&
+        !Outcome.ReturnedViolations[0].Field.IsSet())) { return false; }
+    TestTrue(TEXT("Report the supplied code and message only"), LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, 422, true, State) &&
+        State.Error.Contains(TEXT("end_on_model_overlap")) && State.Error.Contains(TEXT("Synthetic overlap.")) &&
+        !State.Error.Contains(TEXT("do-not-display")));
+    Payload->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("Do not use another player's direct details"), ReadArrival() && Outcome.ReturnedViolations.IsEmpty());
+    Payload->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    Row->RemoveField(TEXT("message"));
+    TestFalse(TEXT("Reject malformed arrival detail"), ReadArrival());
     return true;
 }
 
