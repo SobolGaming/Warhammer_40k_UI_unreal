@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P4-DS1** in [PR #25](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/25) covers [ordinary Tactical Disembark](../development/p4-tactical-disembark.md). [238 automated checks](evidence/2026-12-18-p4ds-native.json) passed.
+**P4-DS1** in [PR #25](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/25) covers [ordinary Tactical Disembark](../development/p4-tactical-disembark.md). [238 automated checks](evidence/2026-12-18-p4ds-native.json) and [both screen checks](evidence/2026-12-18-p4ds-visible.json) passed.
 
 **P4-IN2** in [PR #24](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/24) covers [one Strategic Reserves arrival](../development/p4-strategic-reserves.md). [238 automated checks](evidence/2026-12-18-p4sr-native.json) and [both screen checks](evidence/2026-12-18-p4sr-visible.json) passed.
 

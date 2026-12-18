@@ -77,6 +77,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4ds-client-executable.txt' -Raw 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p4ds-native.json) and [P4DS-V1 and V2](../plans/evidence/2026-12-18-p4ds-visible.json) passed. Reproduction is optional.
+
 ## P4DS-V1 — Draft without moving
 
 1. Paste the printed ID into **Session ID** and click **Open existing session** as A. Check Movement, six placed models, one unplaced passenger, a single empty Tactical Disembark row and no path controls. Click the large carrier near the lower right of the framed board. Check X 7, Y 57, facing zero. Scroll inside the left panel as needed.

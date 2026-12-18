@@ -4,7 +4,7 @@
 
 Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [single canonical migration plan](docs/plans/unreal-migration-plan.md) before work. It alone owns scope, priorities, milestone checklists and parity acceptance. `unreal-development-plan.md` is a compatibility pointer, and other plans/research/evidence are supporting documents. The owner explicitly confirmed Arcade as the Python UI baseline; `_python` was a naming mistake.
 
-Active **P4-DS1** on `codex/p4-tactical-disembark` from PR #24 merge `accaa42`. Follow [the Tactical Disembark guide](docs/development/p4-tactical-disembark.md) with pinned Core 49.3.0. Stop at the passenger’s follow-up movement choices. Preserve P4-IN2.
+Completed **[P4-DS1 / PR #25](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/25)** on `codex/p4-tactical-disembark` from PR #24 merge `accaa42`. Follow [the Tactical Disembark guide](docs/development/p4-tactical-disembark.md) with pinned Core 49.3.0. Stop at the passenger’s follow-up movement choices. Preserve P4-IN2. [238 checks](docs/plans/evidence/2026-12-18-p4ds-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p4ds-visible.json) passed. No owner retest is required.
 
 Completed **[P4-IN2 / PR #24](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/24)** on `codex/p4-strategic-reserves` from PR #23 merge `0719374`. Follow [the Strategic Reserves guide](docs/development/p4-strategic-reserves.md) with pinned Core 49.3.0. Stop after one ordinary single-model round-two arrival and A’s next unit selection. Preserve P4-IN1. [238 checks](docs/plans/evidence/2026-12-18-p4sr-native.json) and [both graphical checks](docs/plans/evidence/2026-12-18-p4sr-visible.json) passed. No owner retest is required.
 

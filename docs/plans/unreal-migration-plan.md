@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 223, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 224, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -19,10 +19,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain separate code and requirements source reviews. Run launcher checks, Editor and Game builds, Unit and Camera suites, copied Resources, Managed and Attach workflows, and a live native test. Verify unsupported and stale inputs, a recorded distance rejection at (15,57), explicit reselection, a fresh successful placement at (10.5,57) and both player projections.
-- [ ] **P4DS-V1 — Draft without moving.** Open the prepared game as A. Verify six placed and one unplaced model, one blank Tactical Disembark row and no path controls. Inspect the transport at (7,57). Pick a point and cancel. Confirm no passenger token appeared and the fields cleared.
-- [ ] **P4DS-V2 — Place and hand off.** Enter X 10.5, Y 57, facing 0. Review the pink passenger marker, edit, check retained fields and review again. Confirm once. Check HTTP 200, seven placed, none unplaced and A’s two follow-up choices. Inspect the passenger and hand off. Check the privacy curtain and B’s board without A’s controls. Close normally, verify both snapshots and stop the server.
+- [x] **P4DS-V1 — Draft without moving.** Open the prepared game as A. Verify six placed and one unplaced model, one blank Tactical Disembark row and no path controls. Inspect the transport at (7,57). Pick a point and cancel. Confirm no passenger token appeared and the fields cleared.
+- [x] **P4DS-V2 — Place and hand off.** Enter X 10.5, Y 57, facing 0. Review the pink passenger marker, edit, check retained fields and review again. Confirm once. Check HTTP 200, seven placed, none unplaced and A’s two follow-up choices. Inspect the passenger and hand off. Check the privacy curtain and B’s board without A’s controls. Close normally, verify both snapshots and stop the server.
 
-Both graphical criteria block this PR. Codex follows the [complete Windows procedure](../development/p4-tactical-disembark.md) using Computer Use with one standalone Windows x64 Development Game on this candidate for at most ten minutes. Record tester, UTC time, revisions, observations, private evidence and cleanup. No owner style decision. Linux remains untested. Strict army construction, other modes, attached groups, post-disembark movement and Fire Overwatch resolution remain separate.
+Both required graphical criteria passed. Codex performed the [complete Windows procedure](../development/p4-tactical-disembark.md) using Computer Use with one standalone Windows x64 Development Game on this candidate for at most ten minutes. Record tester, UTC time, revisions, observations, private evidence and cleanup. No owner style decision. Linux remains untested. Strict army construction, other modes, attached groups, post-disembark movement and Fire Overwatch resolution remain separate.
 
 ### Windows checks on 2026-12-18
 
@@ -35,6 +35,14 @@ The tested Windows x64 Development Game at `429e50c` has 50 files (978,860,209 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4ds\429e50c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4DS-V1 and P4DS-V2 passed](evidence/2026-12-18-p4ds-visible.json) using Computer Use from 17:55:16 to 17:57:00 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `429e50c` at checkpoint `720163d` with a separate Core 49.3.0 host. Player A saw six placed and one unplaced, one blank Tactical Disembark row, no path controls and the transport at (7,57). Picking filled X and Y. Cancel cleared the fields without placing a model. A reviewed the pink marker at (10.5,57) facing 0. Editing removed it and retained the values. A reviewed again and confirmed once. HTTP 200 showed seven placed and none unplaced, with Advance and Normal Move offered. The handoff hid the board and private controls. B inspected the same passenger and could not act for A. The game and launcher exited normally. Both player views confirmed the passenger at its assigned position and six other unchanged rows. The host survived the client and stopped normally. The linked evidence indexes the private reports and 23 screenshots. No owner retest is required.
+
+### Next placement
+
+- [ ] **P4-DS2** will support one ordinary Rapid Disembark after a transport’s Normal Move. Stop at the next unit selection and keep other modes separate.
 
 ## P4-IN2 — Strategic Reserves during the second Movement phase
 
@@ -72,7 +80,7 @@ The tested Windows x64 Development Game at `937464e` has 50 files (978,866,865 b
 
 ### Next placement
 
-- [ ] **P4-DS1** will cover ordinary Tactical Disembark from an unmoved transport through the next offered action, subject to a public setup recipe. Keep other modes and post-arrival movement separate.
+- [x] **[P4-DS1](#p4-ds1--tactical-disembark-from-a-stationary-transport)** covered ordinary Tactical Disembark from an unmoved transport through the next offered action, subject to a public setup recipe. Keep other modes and post-arrival movement separate.
 
 ## P4-IN1 — Deep Strike during the second Movement phase
 
@@ -1057,7 +1065,7 @@ Verification:
 
 ### P4 — Play setup, placement and movement through Core
 
-[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. [P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verified the blocked end-of-Movement reaction. [P4-IN1](#p4-in1--deep-strike-during-the-second-movement-phase) verified one Deep Strike arrival including reselection after a recorded rejection. [P4-IN2](#p4-in2--strategic-reserves-during-the-second-movement-phase) verified an ordinary Strategic Reserves vehicle arrival and recovery after a recorded edge rejection. The broader setup, placement and movement criteria remain open.
+[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. [P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verified the blocked end-of-Movement reaction. [P4-IN1](#p4-in1--deep-strike-during-the-second-movement-phase) verified one Deep Strike arrival including reselection after a recorded rejection. [P4-IN2](#p4-in2--strategic-reserves-during-the-second-movement-phase) verified an ordinary Strategic Reserves vehicle arrival and recovery after a recorded edge rejection. [P4-DS1](#p4-ds1--tactical-disembark-from-a-stationary-transport) verified Tactical Disembark and recovery after a recorded distance rejection. The broader setup, placement and movement criteria remain open.
 
 Implementation:
 
