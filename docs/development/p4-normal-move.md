@@ -1,6 +1,6 @@
 # P4-MV1 verification
 
-Use PowerShell 7, Windows x64 and the pinned Core 49.3.0. This candidate is the head of `codex/p4-normal-move`. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Perform these checks after building the implementation. Keep previous packages intact.
+Use PowerShell 7, Windows x64 and the pinned Core 49.3.0. This candidate is the head of `codex/p4-normal-move`. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. [Both graphical checks passed](../plans/evidence/2026-12-18-p4normal-visible.json). Reproduction is optional. Keep previous packages intact.
 
 ## Verified Windows copy
 
@@ -84,7 +84,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p4normal-client-executable.txt' -
 ## P4M-V1 — Select and edit
 
 1. Paste the printed ID into **Session ID**. Choose **Open existing session**. Check for battle / movement and inspect A’s model at (2,50).
-2. Select the placed unit containing `scout-redeploy-unit`, then **Normal Move**. Avoid both reserve units. Expect five model starts and no Scout distance.
+2. Select **CORE Intercessor-like Infantry** (the placed unit with `scout-redeploy-unit` in its model IDs), then **Normal Move**. Avoid both reserve units. Expect five model starts and no Scout distance.
 3. Add one waypoint on row one. Pick the waypoint on the board and check that only its X/Y fields fill. Cancel the draft. Verify the model stays put and the draft resets. Reopen the editor if needed.
 
 ## P4M-V2 — Review and move

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 205, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 206, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -20,10 +20,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 - [x] Obtain independent code and requirements reviews. Build Windows Editor and Game, cook, verify the whole copy and run automated regressions. Include offer and payload guards, full recovered waypoint comparisons and the placement rejection test carried from PR #18.
 - [x] In a disposable game choose A’s placed unit then Normal Move. Test an illegal detour, committed HTTP 422 and fresh request. Submit a corrected path and verify both views, opponent and reserves.
-- [ ] **P4M-V1 — Select and edit.** Start the packaged game and open the prepared session. Choose A’s placed Scout unit, then Normal Move. Check the five starts and ground editor, pick a waypoint and cancel. Verify no move and a clean editor on return.
-- [ ] **P4M-V2 — Review and move.** Enter one waypoint, pick or type all five destinations and review the paths. Edit, check retained values and cleared markers, review and confirm once. Inspect the moved unit and empty start, refresh and hand off. Verify B sees the same result without A’s controls. Check both projections and host cleanup.
+- [x] **P4M-V1 — Select and edit.** Start the packaged game and open the prepared session. Choose A’s placed Scout unit, then Normal Move. Check the five starts and ground editor, pick a waypoint and cancel. Verify no move and a clean editor on return.
+- [x] **P4M-V2 — Review and move.** Enter one waypoint, pick or type all five destinations and review the paths. Edit, check retained values and cleared markers, review and confirm once. Inspect the moved unit and empty start, refresh and hand off. Verify B sees the same result without A’s controls. Check both projections and host cleanup.
 
-Both graphical checks block this PR. Codex uses Computer Use, one Windows x64 Development Game window for up to ten minutes. No visual design decision is required. See [build, launch and expected observations](../development/p4-normal-move.md). Keep sessions and screenshots private. Record UTC, tester, source and package identity, Core, results, private evidence paths and cleanup. Linux remains deferred.
+Both required graphical checks passed. No owner retest is required. Optional reproduction uses Computer Use, one Windows x64 Development Game window for up to ten minutes. No visual design decision is required. See [build, launch and expected observations](../development/p4-normal-move.md). Keep sessions and screenshots private. Record UTC, tester, source and package identity, Core, results, private evidence paths and cleanup. Linux remains deferred.
 
 ### Windows automation
 
@@ -38,6 +38,12 @@ The tested Windows x64 Development Game at `6b94b59` has 50 files (978,067,633 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4normal\6b94b59\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen results
+
+Codex used Computer Use on Windows x64 with Core 49.3.0 on 2026-12-18 from 15:14 to 15:17 UTC. [P4M-V1 and P4M-V2 passed](evidence/2026-12-18-p4normal-visible.json) at `4fc5abf` on the unchanged `6b94b59` package. The record references 52 private captures and the launch and server receipts.
+
+The placed unit’s button read **CORE Intercessor-like Infantry**. Normal Move showed five starts. Picking filled only the waypoint. Cancelling cleared the fields without changing the board. Review showed the waypoint at (5,50.1), all paths and five endpoints. Edit cleared markers and preserved inputs. After one confirmation both viewers inspected the first model at (5.85,50.143) facing zero. A retained two reserve choices. B could see the result without A’s controls. Both Core views matched the five destinations, original opponent and four reserves. The game closed normally and the attached host survived verification before owned shutdown.
 
 ## P4-SC2 — Scout waypoints
 
@@ -731,7 +737,7 @@ The owner explicitly confirmed on 2026-10-24 that the Python UI baseline is `War
 
 ## What exists today
 
-The current Windows development preview has Editor and standalone Development Game routes. It creates/starts one canonical development session or reopens a known active ID as player-a on a retained Core service, displays that viewer's projection, offers nonparameterized finite choices, submits one offered setup choice and refreshes the authoritative result. It supports local handoff, a read-only public roster scoped to the current viewer, token inspection and ordinary ground deployment of one to five models per supported unit with review and explicit confirmation. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) lets the player type X/Y or pick a ground point for each row. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) lets the player review and replace an eligible placed unit while keeping the original tokens available for inspection until confirmation. [P4-SC1](#p4-sc1--one-straight-scout-move) adds a straight Scout move for one eligible unit with editable destinations and a preview before confirmation. [P4-SC2](#p4-sc2--scout-waypoints) adds ordered waypoints and rendered path review. Its current world DTO and fixed panel are deliberately small. It has basic 3D board rendering, managed/attached Core startup and camera controls. P1b passed bounded non-visible and visible Windows package checks, including the actual manual launcher, viewer-safe status, camera/UI behavior, HTTP401 and normal ownership cleanup. See the [migration evidence index](README.md) for exact revisions and limits.
+The current Windows development preview has Editor and standalone Development Game routes. It creates/starts one canonical development session or reopens a known active ID as player-a on a retained Core service, displays that viewer's projection, offers nonparameterized finite choices, submits one offered setup choice and refreshes the authoritative result. It supports local handoff, a read-only public roster scoped to the current viewer, token inspection and ordinary ground deployment of one to five models per supported unit with review and explicit confirmation. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) lets the player type X/Y or pick a ground point for each row. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) lets the player review and replace an eligible placed unit while keeping the original tokens available for inspection until confirmation. [P4-SC1](#p4-sc1--one-straight-scout-move) adds a straight Scout move for one eligible unit with editable destinations and a preview before confirmation. [P4-SC2](#p4-sc2--scout-waypoints) adds ordered waypoints and rendered path review. [P4-MV1](#p4-mv1--one-ordinary-normal-move) supports a first ordinary Normal Move. Its current world DTO and fixed panel are deliberately small. It has basic 3D board rendering, managed/attached Core startup and camera controls. P1b passed bounded non-visible and visible Windows package checks, including the actual manual launcher, viewer-safe status, camera/UI behavior, HTTP401 and normal ownership cleanup. See the [migration evidence index](README.md) for exact revisions and limits.
 
 It does not yet provide general parameterized gameplay editors, complete roster/world/HUD synchronization, configurable live HUD/profile parity, other viewer modes or durable recovery. The Development folder is not clean-machine or release delivery. The older cooked Game parser/caller proof is narrower than the current package checks. Authored profile roundtrip source at `0719125` remains deferred, unreviewed and unexecuted; earlier parser/P0 passes do not establish live profile parity.
 
@@ -827,7 +833,7 @@ Verification:
 
 ### P4 — Play setup, placement and movement through Core
 
-[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. The broader setup, placement and movement criteria remain open.
+[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. The broader setup, placement and movement criteria remain open.
 
 Implementation:
 
