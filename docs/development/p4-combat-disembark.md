@@ -77,6 +77,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4cd-client-executable.txt' -Raw 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p4cd-native.json) and [P4CD-V1 and V2](../plans/evidence/2026-12-18-p4cd-visible.json) passed. Reproduction is optional.
+
 ## P4CD-V1 — Explicit Combat preview
 
 1. Open the prepared ID as A. Confirm the unmoved carrier, five enemy models, one unplaced passenger and Tactical as the default. Switch to Combat and cancel the draft. Verify Tactical returns.
@@ -85,7 +87,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p4cd-client-executable.txt' -Raw 
 ## P4CD-V2 — Explicit recovery
 
 1. Confirm Combat once. Expect HTTP 422 with `proposal_invalid` and `combat_disembark_tactical_available`. No command receipt is available. Check that no other action can be submitted.
-2. Click **Reconcile unknown command** once to replay the original command. Proceed only after the same placement is verified and the editor returns with its pose. Select Tactical, review and confirm Tactical once. Expect HTTP 200, one acceptance, seven placed and the passenger’s Normal Move and Advance choices. Do not submit another action.
+2. At compact sizes scroll inside the error message to reveal the button. Click **Reconcile unknown command** once to replay the original command. Proceed only after the same placement is verified and the editor returns with its pose. Select Tactical. Scroll within the action panel to review, then scroll again as needed and confirm Tactical once. Expect HTTP 200, one acceptance, seven placed and the passenger’s Normal Move and Advance choices. Do not submit another action.
 3. Close with Alt+F4. Verify host survival, both player views and six unchanged models in terminal 2. Stop terminal 1 with Ctrl+C. Keep all game IDs and captures private.
 
 ```powershell

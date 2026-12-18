@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 236, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 237, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent code and requirements reviews. Run launcher, verifier, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live rejection and recovery test. Verify both player projections.
-- [ ] **P4CD-V1 — Choose and review.** Open the disposable placement as A. Toggle modes, cancel, and check Tactical returns. Enter (10.5, 57) facing zero, select Combat, review, edit and review again. Verify the mode, retained coordinates, pink advisory marker, six unchanged tokens and no acceptance.
-- [ ] **P4CD-V2 — Reconcile and recover.** Confirm Combat once. Verify HTTP 422 and `combat_disembark_tactical_available` with unresolved controls. Reconcile once. Only after the same offer returns, explicitly select Tactical, review and confirm once. Check HTTP 200, one acceptance, seven placed, Normal Move and Advance, both player views and host cleanup.
+- [x] **P4CD-V1 — Choose and review.** Open the disposable placement as A. Toggle modes, cancel, and check Tactical returns. Enter (10.5, 57) facing zero, select Combat, review, edit and review again. Verify the mode, retained coordinates, pink advisory marker, six unchanged tokens and no acceptance.
+- [x] **P4CD-V2 — Reconcile and recover.** Confirm Combat once. Verify HTTP 422 and `combat_disembark_tactical_available` with unresolved controls. Reconcile once. Only after the same offer returns, explicitly select Tactical, review and confirm once. Check HTTP 200, one acceptance, seven placed, Normal Move and Advance, both player views and host cleanup.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-combat-disembark.md). One visible window at a time, up to ten minutes each. Both screen checks block merge. The basic controls reuse the approved HUD and require no owner decision.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-combat-disembark.md). One visible window at a time, up to ten minutes each. Both required screen checks passed. The basic controls reuse the approved HUD and require no owner decision.
 
 ### Windows checks on 2026-12-18
 
@@ -37,6 +37,14 @@ The tested Windows x64 Development Game at `06bff00` has 50 files (980,023,985 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4cd\06bff00\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4CD-V1 and P4CD-V2 passed](evidence/2026-12-18-p4cd-visible.json) using Computer Use from 20:06:41 to 20:08:20 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `06bff00` at checkpoint `24d1e1d` with a separate Core 49.3.0 host. The game showed six placed models and one unplaced. Tactical was the default and returned after cancelling Combat. Switching with a pose preserved (10.5, 57) facing zero. Review displayed Confirm Combat Disembark and one pink preview beside the carrier. Edit removed it and review restored it with revision 76 and zero acceptances. Confirm Combat returned HTTP 422 proposal_invalid with combat_disembark_tactical_available. Refresh, handoff and new actions were unavailable. Scrolling the error panel exposed Reconcile unknown command. One reconciliation restored Combat with the same pose at revision 76 and explicitly reported no receipt. After switching to Tactical and scrolling the action panel, review and Confirm Tactical Disembark produced HTTP 200, revision 79, one acceptance, seven placed models and Advance and Normal Move choices. The game and launcher exited normally. Both player views confirmed the passenger at its assigned position and six other unchanged rows. The host survived the client and stopped normally. The linked evidence indexes the private reports and 25 screenshots. No owner retest is required.
+
+### Next coverage
+
+Continue with reachable Core workflows. P4-RX2 still needs an accepted public reaction. Two disposable games used a different roster and reached B’s Fire Overwatch after A’s vehicle remained stationary. A bare target binding returned HTTP 422. Wrapping it under `proposal` in the other game returned HTTP 400. These are separate diagnostic observations. Neither establishes acceptance, nor are these runs part of P4-DS3’s totals.
 
 ## P6-HUD1 — First live battlefield HUD
 
@@ -1230,7 +1238,7 @@ Verification:
 
 ### P4 — Play setup, placement and movement through Core
 
-[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. [P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verified the blocked end-of-Movement reaction. [P4-IN1](#p4-in1--deep-strike-during-the-second-movement-phase) verified one Deep Strike arrival including reselection after a recorded rejection. [P4-IN2](#p4-in2--strategic-reserves-during-the-second-movement-phase) verified an ordinary Strategic Reserves vehicle arrival and recovery after a recorded edge rejection. [P4-DS1](#p4-ds1--tactical-disembark-from-a-stationary-transport) verified Tactical Disembark and recovery after a recorded distance rejection. [P4-DS2](#p4-ds2--rapid-disembark-after-a-normal-move) verified Rapid Disembark after a Normal Move through the next unit selection. The broader setup, placement and movement criteria remain open.
+[P4-DEP1](#p4-dep1--deploy-one-model) verified a single-model deployment. [P4-DEP2](#p4-dep2--deploy-one-small-unit) verified the first five-model unit from a fresh game through the next player’s deployment choices. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) verified optional board input through both player views. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) verified standard redeployment of a five-model unit through the next prebattle choice. [P4-SC1](#p4-sc1--one-straight-scout-move) verified a straight five-model Scout move through the other player’s prebattle choices. [P4-SC2](#p4-sc2--scout-waypoints) verified ordered intermediate poses and both player views. [P4-MV1](#p4-mv1--one-ordinary-normal-move) verified a Normal Move through the next unit choice and a recorded rejection with a replacement request. [P4-MV2](#p4-mv2--one-ordinary-advance) verified Advance with an unchanged bonus after a recorded rejection. [P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verified the blocked end-of-Movement reaction. [P4-IN1](#p4-in1--deep-strike-during-the-second-movement-phase) verified one Deep Strike arrival including reselection after a recorded rejection. [P4-IN2](#p4-in2--strategic-reserves-during-the-second-movement-phase) verified an ordinary Strategic Reserves vehicle arrival and recovery after a recorded edge rejection. [P4-DS1](#p4-ds1--tactical-disembark-from-a-stationary-transport) verified Tactical Disembark and recovery after a recorded distance rejection. [P4-DS2](#p4-ds2--rapid-disembark-after-a-normal-move) verified Rapid Disembark after a Normal Move through the next unit selection. [P4-DS3](#p4-ds3--explicit-combat-disembark) verified Combat selection, explicit HTTP 422 reconciliation and Tactical recovery. The broader setup, placement and movement criteria remain open.
 
 Implementation:
 
