@@ -1,10 +1,43 @@
 # Unreal client migration and development plan
 
-**Revision 197, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 198, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
+
+## P4-SC1 — One straight Scout move
+
+[PR #16](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/16) merged as `24b4e0a47d33a08cdec8c6f82eb3e1f425026d9a` at 2026-12-18 14:01:40 UTC. Branch `codex/p4-scout-move` starts at that merge. Use [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3345-L3364) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`.
+
+**Stop after the first ordinary Scout move and the next player's prebattle choices.** Support one unsplit, unattached ground unit of one to five placed, centered circular models. Leave transports, reserves, intermediate waypoints, other movement kinds and Linux acceptance open.
+
+### Implementation
+
+- [ ] Bind the standard `submit_scout_move` offer to the current viewer, revision, action, rule, issued distance, proposal context, ordered members and original poses. Block stale, mixed and unsupported offers.
+- [ ] Show the issued distance, each starting pose and a typed or board-picked destination. Review straight ground paths with pink endpoints and inspectable original models. Support edit, cancel and privacy-cleared handoff.
+- [ ] Confirm once using a public `ScoutMoveProposal` and a two-pose `PathWitness` entry per member, including unchanged models. Preserve full starts and facings. Core alone validates movement. Reconcile the original rejected command and verify the unchanged offer before restoring edits.
+
+### Verification
+
+- [ ] Independent code and requirements reviews. Build Windows x64 Editor and standalone Game, cook, compare the entire copied package, run offline, Unit, Camera, packaged resources, Managed and Attach tests.
+- [ ] Run live single and group placement, redeployment and Scout tests. Verify HTTP 422 lock, explicit recovery, unchanged starts, one corrected group, both player views, unchanged opposing models and four unplaced reserves.
+- [ ] **P4S-V1 — Scout editing and privacy.** Open the prepared game as A. Inspect A's scout at (2,50). Choose Scout Move, check the six-inch offer and five starts. Pick a destination, cancel, then pick again and arm another row. Hand off to B. Check the curtain, no A editor for B and clean fields with no armed row on return.
+- [ ] **P4S-V2 — Review and movement.** Pick near (6,50), type the other four destinations from the guide, all facing zero. Review five pink endpoints, inspect the original, edit and review again. Confirm once. Inspect the moved scout and empty start, refresh and hand off to B. Verify B's choices and both views. Close normally and check server ownership.
+
+Both screen checks block this increment. Codex will use Computer Use on the Windows x64 standalone Development Game for one bounded launch of up to ten minutes. Follow the [build, copy, dedicated server and input guide](../development/p4-scout-testing.md). With terminal 1 running Core on port 19159, use PowerShell 7 in the Unreal repository root in terminal 2.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+& ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
+$receiptPath = & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_scout.py
+if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
+(Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).session_id
+$taskExe = (Get-Content -LiteralPath './.local/p4scout-client-executable.txt' -Raw -ErrorAction Stop).Trim()
+& ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
+```
+
+Record tester, UTC, frozen source, binary and Core identities, observations, private evidence location and cleanup. Keep captures, IDs, logs and receipts private. No owner style decision is required.
 
 ## P4-RD1 — Redeploy one placed unit
 
