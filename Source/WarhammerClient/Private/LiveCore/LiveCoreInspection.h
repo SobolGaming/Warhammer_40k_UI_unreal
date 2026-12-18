@@ -16,10 +16,21 @@ inline FVector DisplayPoint(const FVector& Inches, const FVector2D& Centre)
         -(Inches.Y - Centre.Y) * CmPerInch, Inches.Z * CmPerInch);
 }
 
+// Local +X is the hull length. DisplayPoint reflects Y, reversing the yaw.
+inline FRotator HullRotation(double FacingDegrees, double RotationDegrees)
+{
+    return FRotator(0.0, -(FacingDegrees + RotationDegrees), 0.0);
+}
+
+inline FVector HullSizeCm(double LengthInches, double WidthInches)
+{
+    return FVector(LengthInches * CmPerInch, WidthInches * CmPerInch, TokenHeightCm);
+}
+
 bool CanInspect(const FLiveCoreState& State);
 bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSession,
     const FString& RenderedViewer, uint64 RenderedVersion);
-// Return a local index into this projection only. The display cylinder has no rules significance.
+// Return a local index into this projection only. The display token has no rules significance.
 int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction);
 // These indices are local to the current projection. A reserve or cargo choice
 // never borrows a placed model (including its transport) for focus.

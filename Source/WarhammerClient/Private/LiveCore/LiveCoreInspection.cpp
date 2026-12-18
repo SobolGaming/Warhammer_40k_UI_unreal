@@ -28,25 +28,38 @@ bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSes
 
 namespace
 {
-// Intersect the forward ray with the token's vertical slab and circular footprint.
-// This uses its actual elevation and covers both caps and the visible rim.
-bool TokenHit(const FVector& Offset, const FVector& Ray, double Radius, double& Entry)
+// Restrict the surviving forward interval along one axis, including the sides.
+bool ClipAxis(double Origin, double Direction, double Min, double Max, double& Entry, double& Exit)
+{
+    if (Direction == 0.0) { return Origin >= Min && Origin <= Max; }
+    const double A = (Min - Origin) / Direction;
+    const double B = (Max - Origin) / Direction;
+    Entry = FMath::Max(Entry, FMath::Min(A, B));
+    Exit = FMath::Min(Exit, FMath::Max(A, B));
+    return Entry <= Exit;
+}
+
+bool TokenHit(const FVector& Offset, const FVector& Ray, const FLiveCoreModel& Model, double& Entry)
 {
     double Exit = TNumericLimits<double>::Max();
     Entry = 0.0;
-    if (Ray.Z == 0.0)
+    if (!ClipAxis(Offset.Z, Ray.Z, 0.0, TokenHeightCm, Entry, Exit)) { return false; }
+
+    if (Model.Rectangle.IsSet())
     {
-        if (Offset.Z < 0.0 || Offset.Z > TokenHeightCm) { return false; }
-    }
-    else
-    {
-        const double A = -Offset.Z / Ray.Z;
-        const double B = (TokenHeightCm - Offset.Z) / Ray.Z;
-        Entry = FMath::Max(Entry, FMath::Min(A, B));
-        Exit = FMath::Max(A, B);
-        if (Entry > Exit) { return false; }
+        const FLiveCoreRectangle& Hull = Model.Rectangle.GetValue();
+        const FVector Half = HullSizeCm(Hull.LengthInches, Hull.WidthInches) * 0.5;
+        if (Half.ContainsNaN() || Half.X <= 0.0 || Half.Y <= 0.0 ||
+            !FMath::IsFinite(Hull.RotationDegrees) || !FMath::IsFinite(Model.FacingDegrees)) { return false; }
+        const FRotator Rotation = HullRotation(Model.FacingDegrees, Hull.RotationDegrees);
+        const FVector Start = Rotation.UnrotateVector(Offset);
+        const FVector LocalRay = Rotation.UnrotateVector(Ray);
+        return ClipAxis(Start.X, LocalRay.X, -Half.X, Half.X, Entry, Exit) &&
+            ClipAxis(Start.Y, LocalRay.Y, -Half.Y, Half.Y, Entry, Exit);
     }
 
+    const double Radius = Model.RadiusInches * CmPerInch;
+    if (!FMath::IsFinite(Radius) || Radius <= 0.0) { return false; }
     const double A = Ray.X * Ray.X + Ray.Y * Ray.Y;
     const double B = Offset.X * Ray.X + Offset.Y * Ray.Y;
     const double C = Offset.X * Offset.X + Offset.Y * Offset.Y - Radius * Radius;
@@ -72,10 +85,9 @@ int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVec
     for (int32 Index = 0; Index < State.Models.Num(); ++Index)
     {
         const auto& Model = State.Models[Index];
-        if (Model.PositionInches.ContainsNaN() || !FMath::IsFinite(Model.RadiusInches) || Model.RadiusInches <= 0.0)
-        { continue; }
+        if (Model.PositionInches.ContainsNaN()) { continue; }
         double Entry;
-        if (!TokenHit(OriginCm - DisplayPoint(Model.PositionInches, Centre), Ray, Model.RadiusInches * CmPerInch, Entry))
+        if (!TokenHit(OriginCm - DisplayPoint(Model.PositionInches, Centre), Ray, Model, Entry))
         { continue; }
         if (Selected == INDEX_NONE || Entry < Nearest || (Entry == Nearest &&
             Model.Id.Compare(State.Models[Selected].Id, ESearchCase::CaseSensitive) < 0))
@@ -144,8 +156,15 @@ FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)
     if (State.Models.IsValidIndex(SelectedIndex))
     {
         const auto& Model = State.Models[SelectedIndex];
-        Text += FString::Printf(TEXT("\nModel   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f\nFacing   %.3f°\nClick empty space to clear."),
+        Text += FString::Printf(TEXT("\nModel   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f\nFacing   %.3f°"),
             *Model.Id, *Model.OwnerPlayerId, Model.PositionInches.X, Model.PositionInches.Y, Model.PositionInches.Z, Model.FacingDegrees);
+        if (Model.Rectangle.IsSet())
+        {
+            const auto& Hull = Model.Rectangle.GetValue();
+            Text += FString::Printf(TEXT("\nHull (in)   %.3f x %.3f   Local Rotation   %.3f°"),
+                Hull.LengthInches, Hull.WidthInches, Hull.RotationDegrees);
+        }
+        Text += TEXT("\nClick empty space to clear.");
     }
     else if (!State.Models.IsEmpty())
     {

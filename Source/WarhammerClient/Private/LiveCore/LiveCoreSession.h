@@ -36,6 +36,14 @@ struct FLiveCoreObjective
     double RadiusInches = 0.0;
 };
 
+// Model-local dimensions of a centered support from the player projection.
+struct FLiveCoreRectangle
+{
+    double LengthInches = 0.0;
+    double WidthInches = 0.0;
+    double RotationDegrees = 0.0;
+};
+
 struct FLiveCoreModel
 {
     FString Id;
@@ -43,6 +51,7 @@ struct FLiveCoreModel
     FVector PositionInches = FVector::ZeroVector;
     double RadiusInches = 0.0;
     double FacingDegrees = 0.0;
+    TOptional<FLiveCoreRectangle> Rectangle;
 };
 
 // Original pre-session selection identities, not inferred current formation or
