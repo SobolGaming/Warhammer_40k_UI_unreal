@@ -78,15 +78,17 @@ $taskExe = (Get-Content -LiteralPath './.local/p5sh-client-executable.txt' -Raw 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p5sh-native.json) and [P5SH-V1 and V2](../plans/evidence/2026-12-18-p5sh-visible.json) passed. Reproduction is optional.
+
 ## P5SH-V1 — Identify the shooter
 
-1. Open the prepared ID as A. In Shooting, check five placed Scouts and seven unplaced models. Use **Show on board** on the Scout card. Check the model inspector, the five highlighted bases and the matching card. Phase completion must have no focus button.
+1. Open the prepared ID as A. In Shooting, check five placed Scouts and seven unplaced models. Use **Show on board** on the **CORE Intercessor-like Infantry** card for the Scout squad. Check the model inspector, the five highlighted bases and the matching card. Phase completion must have no focus button.
 2. Click a different Scout. Verify the individual readout and the same highlighted unit. Check zero accepted actions. Select **Refresh** and confirm that the highlight clears and no command was sent.
 
 ## P5SH-V2 — Choose Normal
 
 1. Use **Hand off** and confirm B. Verify that B cannot submit A’s choices. Hand back to A. Scroll within the action panel as needed.
-2. Submit the Scout unit once. Do not finish the phase. Check one acceptance, cleared unit focus and the Shooting type prompt. Submit **Normal** once. Check HTTP 200, two acceptances and Movement with B to act. Do not submit anything else.
+2. Submit the Scout unit once. Do not finish the phase. Check one acceptance, cleared unit focus and the Shooting type prompt. Submit **Normal Shooting** once. Check HTTP 200, two acceptances and Movement with B to act. Hand off to B to verify the offered Deep Strike unit in reserve. Do not submit anything else.
 3. Close the game with Alt+F4. In terminal 2 check that the host survived and verify both player views and their event records with the following block. Expect two recorded choices, completion without attacks and twelve unchanged models. Stop terminal 1 with Ctrl+C.
 
 ```powershell
