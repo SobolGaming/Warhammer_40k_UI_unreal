@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 269, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 270, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Charge unit selection. Verify both viewer histories, unchanged poses and host cleanup.
-- [ ] **P5CHARGE-V1 — Preview the charger.** Open as A. Check the unit and completion choices. Use Show on board, inspect the hull, refresh, then select the same unit on the board. Hand off privately to B and back. Check that B has no controls and A has both choices and zero accepted commands.
-- [ ] **P5CHARGE-V2 — Select the charging unit.** Submit A’s vehicle once. Check HTTP 200, one acceptance and the stratagem choices. Leave the offer pending. Close and verify one selection, the initial Charge roll, no movement during selection, both histories and host cleanup.
+- [x] **P5CHARGE-V1 — Preview the charger.** Open as A. Check the unit and completion choices. Use Show on board, inspect the hull, refresh, then select the same unit on the board. Hand off privately to B and back. Check that B has no controls and A has both choices and zero accepted commands.
+- [x] **P5CHARGE-V2 — Select the charging unit.** Submit A’s vehicle once. Check HTTP 200, one acceptance and the stratagem choices. Leave the offer pending. Close and verify one selection, the initial Charge roll, no movement during selection, both histories and host cleanup.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-selection.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-selection.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
 
 ### Windows checks on 2026-12-18
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `3397512` has 50 files (982,507,697 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5charge\3397512\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5CHARGE-V1 and P5CHARGE-V2 passed](evidence/2026-12-18-p5charge-visible.json) using Computer Use from 23:16:49 to 23:17:45 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `3397512` at checkpoint `aa546ec` with a separate Core 49.3.0 host. A saw Complete Charge Phase and one vehicle. Show on board highlighted its hull, unit and inspector. Refresh cleared focus. A board click selected the same unit. Both privacy covers worked, B could only wait and A returned to both choices with zero accepted commands. One Submit now on the vehicle returned HTTP 200 and one acceptance. Core replaced unit selection with Decline Stratagem Window and Command Re-roll. The offer was left pending. One viewport drain marker was logged. The game and launcher exited normally. The verifier checked both histories, unchanged poses and CP ledgers. The host survived the client and stopped normally. The linked evidence indexes the private reports and 13 screenshots. No owner retest is required.
 
 ## P5-SH7 — Show the result of a re-rolled attack die
 
@@ -1632,7 +1636,7 @@ Verification:
 
 ### P5 — Complete remaining supported interactions and progression
 
-[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement.
+[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. These are separate two-vehicle scenarios. Target declarations, movement and Fight need their own evidence.
 
 Implementation:
 

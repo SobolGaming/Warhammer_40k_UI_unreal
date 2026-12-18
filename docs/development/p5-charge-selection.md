@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5charge-client-executable.txt' -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p5charge-native.json) and [P5CHARGE-V1 and V2](../plans/evidence/2026-12-18-p5charge-visible.json) passed. Reproduction is optional.
+
 ## P5CHARGE-V1 — Preview the charger
 
 1. Open as A. Check Charge, the vehicle and completion. Preview the vehicle with **Show on board**. Its hull and inspector must agree. Refresh to clear focus. Select that hull directly and verify the same unit is highlighted without submitting.

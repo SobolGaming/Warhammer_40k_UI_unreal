@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "676d7e1035d3bb509d0b75fac1e96a85277a070f",
+  "criteria": "2b153b2cb10bbd614db1ee9920c4e483bbe6008b",
+  "runtimeSource": "339751263e7320fc75de13a98201f7d0928c741c",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 982507697,
+    "executableSha256": "598aab9fe745a7e75efa20e0aaa91f6ad774deaaba19f5dce751680428d185a1",
+    "inventory": {
+      "privatePath": ".local/development/p5charge-outside-copy.json",
+      "sha256": "112868caaf29acef82a460b9346a271c74b97a4c3385b2d5c3e34b632ac8cc5a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5charge-package-result.json",
+      "sha256": "b6cf2f79f846ee81a6e8990d3f4d892eb56a970d7ee37a39e8c383f51dc0bf3c"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "aa546ec923a936e8feb2eb0401adc8909dc6ee18",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5charge-visible-20261218T231649Z-d734c4e72e3240058cd7b3ff5a6de3df/result.json",
+    "sha256": "b7120e2123730068f7eb8cde23461c8fd8dbd5eb87a37a44b87867e4c5e3b05e"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T23:16:49.0692917Z",
+    "finishedUtc": "2026-12-18T23:17:45.9259593Z",
+    "gameLifetimeSeconds": 54.2927069,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 13,
+    "index": {
+      "privatePath": ".local/development/p5charge-visible-captures/index.json",
+      "sha256": "8bd28620bccd4ef7d6b3e040b66ae3bca1a1199f7945ab218f0da80007349e47"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5charge-screen-verify.json",
+    "sha256": "0303f624d6849c81224346d0b6ce5d3743864657913b6a3db4c7f3cc47dd38d6"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5charge-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T23:17:47.5962999Z"
+  },
+  "P5CHARGE-V1": "A saw Complete Charge Phase and one vehicle. Show on board highlighted its hull, unit and inspector. Refresh cleared focus. A board click selected the same unit. Both privacy covers worked, B could only wait and A returned to both choices with zero accepted commands.",
+  "P5CHARGE-V2": "One Submit now on the vehicle returned HTTP 200 and one acceptance. Core replaced unit selection with Decline Stratagem Window and Command Re-roll. The offer was left pending. One viewport drain marker was logged.",
+  "limits": "Two vehicles and one eligible ground unit. This check stops before the Charge roll decision. Mixed flight and ground options were checked synthetically.",
+  "log": {
+    "privatePath": ".local/development/p5charge-visible-20261218T231649Z-d734c4e72e3240058cd7b3ff5a6de3df/native.log",
+    "sha256": "f6f111a9c4037af2d7bbd85768e562cbbca63f1c5b4ac2adc5bb0aa0e07bc701"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "339751263e7320fc75de13a98201f7d0928c741c"
+}
