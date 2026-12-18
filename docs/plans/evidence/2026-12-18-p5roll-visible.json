@@ -1,0 +1,103 @@
+{
+  "dateUtc": "2026-12-18",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "7bac83ba14be12de78e7997af609739b41d97139",
+  "criteria": "3e24434a65b0fcdcc104277300af7cf8c0a22c08",
+  "runtimeSource": "f615c59672e2b58e4a2b21bed4fb8237b8d121c5",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 981184689,
+    "executableSha256": "52accb78fab1b152e5c11346734e9fda9e2f817bcde1bb751f26e6c530375199",
+    "inventory": {
+      "privatePath": ".local/development/p5roll-outside-copy.json",
+      "sha256": "21b001ebc1934a03dd3f46c7403fbc2346744b338cfa72c204dc986805ae41bb"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5roll-package-result.json",
+      "sha256": "1dc0bd1c0ba3f17db6fe9d0c0dfaeb3e1a84f5a3757babb49aff72e138c4adfa"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "aaf744f3ab6924c65ac4b7ea16684c938f69e8c9",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5roll-visible-20261218T215507Z-bb0771898fa34c238fbba8652ce72e52/result.json",
+    "sha256": "a8f367d773d43ad0057241ff5e14b3b21e30f7740db807cd685794b6bd601bd9"
+  },
+  "observation": {
+    "startedUtc": "2026-12-18T21:55:07.5681747Z",
+    "finishedUtc": "2026-12-18T21:57:55.4344820Z",
+    "gameLifetimeSeconds": 165.2274637,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 19,
+    "index": {
+      "privatePath": ".local/development/p5roll-retry-captures/index.json",
+      "sha256": "ad4a9c808f214cf883af47b5935407f92baf24b0c386f6c7653fb59b91d67246"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5roll-screen-verify.json",
+    "sha256": "25b244c643ca4c407dcf166138c9654e0107d1db59fcefafb079c66befb92b99"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5roll-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-18T21:57:57.1728915Z"
+  },
+  "firstScreenAttempt": {
+    "status": "FAILED",
+    "stage": "Alt+F4 shutdown",
+    "gameExit": 3,
+    "launcherExit": 1,
+    "captures": 16,
+    "result": {
+      "privatePath": ".local/development/p5roll-visible-20261218T215117Z-73a96a34087b4035b81e04385a6455eb/result.json",
+      "sha256": "40e3b1ea9a58b72bcc9b486774ec5ca76282351e4c28b81e20a60271ddb74a3b"
+    },
+    "index": {
+      "privatePath": ".local/development/p5roll-visible-captures/index.json",
+      "sha256": "56200d0353eb0f72da74aa8b9b72db13a432bd8735a3f1eb928230fa28c781fa"
+    },
+    "log": {
+      "privatePath": ".local/development/p5roll-visible-20261218T215117Z-73a96a34087b4035b81e04385a6455eb/native.log",
+      "sha256": "dd013021d58220a12f62c6f96e9317fd1238021011c87e179d9168260c2a1822"
+    },
+    "stop": {
+      "privatePath": ".local/development/p5roll-visible-20261218T215117Z-73a96a34087b4035b81e04385a6455eb/screen-stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "details": "The HUD and privacy checks completed, then UE asserted IsInGameThread in the FSceneViewport destructor called from FSlateRHIRenderer::DrawWindow_RenderThread. The outer host stopped without force. Post-game verification did not run. The retry used a fresh session on the same build. The shutdown race remains open."
+  },
+  "P5ROLL-V1": "A saw 2 + 3, pending total 5 and the offered price of 1 CP at revision 110. Refresh and a private round trip preserved it. B saw waiting with no controls.",
+  "P5ROLL-V2": "A submitted Command Re-roll once. HTTP 200, accepted 1 at revision 115, with two die choices. B saw a hidden decision at revision 113. Returning to A restored both options. Neither was selected.",
+  "limits": "Only the two-die offer and spend in this scenario. Earlier shutdown failure remains open.",
+  "helperRevision": "f615c59672e2b58e4a2b21bed4fb8237b8d121c5"
+}

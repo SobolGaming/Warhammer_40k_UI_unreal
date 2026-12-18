@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 251, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 252, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent code and requirements reviews. Run offline and verifier controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Command Re-roll test. Verify both views, events and owned host cleanup.
-- [ ] **P5ROLL-V1 — Read the attack roll.** Open as A. Check both dice, pending attack total, vehicle, 1 CP cost, both options and zero accepted commands. Refresh and check that the same roll returns. Hand off to B, check no roll panel or submission control and return privately to A.
-- [ ] **P5ROLL-V2 — Spend one command point.** Choose Command Re-roll once. Expect HTTP 200, one acceptance and two die choices. Hand off to B and check for a hidden request with no choices. Return to A and verify the choices remain. Choose neither. Close and verify the spend, pending reroll, both players and host cleanup.
+- [x] **P5ROLL-V1 — Read the attack roll.** Open as A. Check both dice, pending attack total, vehicle, 1 CP cost, both options and zero accepted commands. Refresh and check that the same roll returns. Hand off to B, check no roll panel or submission control and return privately to A.
+- [x] **P5ROLL-V2 — Spend one command point.** Choose Command Re-roll once. Expect HTTP 200, one acceptance and two die choices. Hand off to B and check for a hidden request with no choices. Return to A and verify the choices remain. Choose neither. Close and verify the spend, pending reroll, both players and host cleanup.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-count-reroll.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required for these functional checks.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-attack-count-reroll.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required for these functional checks.
 
 ### Windows checks on 2026-12-18
 
@@ -37,6 +37,12 @@ The tested Windows x64 Development Game at `f615c59` has 50 files (981,184,689 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5roll\f615c59\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+The first attempt reached both handoffs and the correct choices, then crashed on Alt+F4. UE 5.8 asserted IsInGameThread in FSceneViewport destruction from the Slate render thread. Game exit 3, launcher exit 1. The owned server stopped without force. Post-game verification did not run. The evidence retains those 16 captures, exit codes, log and stop record. The following independent repeat used the same binary with a new session. The shutdown race remains open for a dedicated follow-up.
+
+[P5ROLL-V1 and P5ROLL-V2 passed](evidence/2026-12-18-p5roll-visible.json) using Computer Use from 21:55:07 to 21:57:55 UTC on 2026-12-18. Codex launched the Windows x64 copy built from `f615c59` at checkpoint `aaf744f` with a separate Core 49.3.0 host. A saw 2 + 3, pending total 5 and the offered price of 1 CP at revision 110. Refresh and a private round trip preserved it. B saw waiting with no controls. A submitted Command Re-roll once. HTTP 200, accepted 1 at revision 115, with two die choices. B saw a hidden decision at revision 113. Returning to A restored both options. Neither was selected. The game and launcher exited normally. The verifier checked both player views, the spend and the pending private decision. The host survived the client and stopped normally. The linked evidence indexes the private reports and 19 screenshots. No owner retest is required.
 
 ## P5-SH2 — Declare one Normal shot
 

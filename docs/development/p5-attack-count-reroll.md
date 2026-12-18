@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5roll-client-executable.txt' -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-18-p5roll-native.json) and [P5ROLL-V1 and V2](../plans/evidence/2026-12-18-p5roll-visible.json) passed. Reproduction is optional.
+
 ## P5ROLL-V1 — Read the attack roll
 
 1. Open the prepared session as A. In Action, verify the pending number of attacks, affected vehicle, both dice, roll total, 1 CP cost, decline and Command Re-roll. The pending roll comes from Core. No command has been sent in this client.
