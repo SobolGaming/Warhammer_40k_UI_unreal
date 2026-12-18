@@ -498,15 +498,18 @@ void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
 
     TSet<FString> ClaimedModels;
     TMap<int32, FLiveCoreOfferedUnit> Verified;
+    bool bSawCompletion = false;
     for (int32 Index = 0; Index < Options.Num(); ++Index)
     {
         const auto& Item = State.Options[Index];
         const auto Option = Options[Index]->AsObject();
         const auto Payload = Object(Option, TEXT("payload"));
         if (!Exact(Candidates[Index], Item.Id)) { return; }
-        if (bShooting && Index == Options.Num() - 1)
+        // Keep the issued order. Completion can precede a unit.
+        if (bShooting && Exact(Item.Id, TEXT("complete_shooting_phase")))
         {
-            if (!Exact(Item.Id, TEXT("complete_shooting_phase"))) { return; }
+            if (bSawCompletion) { return; }
+            bSawCompletion = true;
             continue;
         }
         if (!IsString(Payload, TEXT("unit_instance_id"), *Item.Id)) { return; }
@@ -550,6 +553,7 @@ void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
         });
         if (!bMismatch) { Verified.Add(Index, MoveTemp(Unit)); }
     }
+    if (bShooting && !bSawCompletion) { return; }
     for (auto& Pair : Verified) { State.Options[Pair.Key].OfferedUnit = MoveTemp(Pair.Value); }
 }
 

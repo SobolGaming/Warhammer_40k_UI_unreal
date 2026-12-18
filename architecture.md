@@ -202,7 +202,7 @@ For [Movement unit selection](docs/development/p3-movement-focus.md), Core’s f
 
 ### Shooting unit focus
 
-[Selecting a shooter](docs/development/p5-shooting-selection.md) reuses the two-way local highlight. An ordinary Shooting option provides a unit ID alone. Require the exact own finite entity request in the Shooting phase and the exact unit payload. Use only same-viewer placed rows from this snapshot whose rules unit and physical unit match. Unsupported groups and phase completion stay plain finite choices. Selection and shooting type use separate immediate submissions. Clear focus on a new projection or handoff. Never derive targets or shot outcomes on the client.
+[Selecting a shooter](docs/development/p5-shooting-selection.md) reuses the two-way local highlight. An ordinary Shooting option provides a unit ID alone. Require the exact own finite entity request in the Shooting phase and the exact unit payload. Use only same-viewer placed rows from this snapshot whose rules unit and physical unit match. Unsupported groups and phase completion stay plain finite choices. Identify completion by its exact option ID anywhere in the issued order. The candidate list must agree with the option order. Selection and shooting type use separate immediate submissions. Clear focus on a new projection or handoff. Never derive targets or shot outcomes on the client.
 
 The disposable [Shooting verifier](tests/migration/prepare_p5_shooting.py) uses the P4-IN1 public roster variant. It checks unchanged model rows and a continuous sequence of events from each player's own cursor through Core’s completion without attacks. These verification reads do not add an event feed to the client.
 

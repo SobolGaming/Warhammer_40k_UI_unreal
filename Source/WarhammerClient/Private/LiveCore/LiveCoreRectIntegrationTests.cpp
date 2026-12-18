@@ -40,8 +40,8 @@ public:
             State.Models.Num() != 2 || State.UnplacedModelCount != 0)
         { return Finish(TEXT("Expected a verified two-vehicle Shooting view without a submission.")); }
 
-        if (!CheckSupport(State, true, bViewerA) || !CheckSupport(State, false, false))
-        { return Finish(TEXT("Unexpected support geometry, hit test, inspector or focus binding.")); }
+        if (const TCHAR* Failure = CheckSupport(State, true, bViewerA)) { return Finish(Failure); }
+        if (const TCHAR* Failure = CheckSupport(State, false, false)) { return Finish(Failure); }
         if (!bViewerA)
         {
             if (!State.Options.IsEmpty() || State.DecisionPresentation != ELiveCoreDecisionPresentation::OtherActor)
@@ -73,30 +73,36 @@ public:
     }
 
 private:
-    static bool CheckSupport(const FLiveCoreState& State, bool bOwnerA, bool bCanFocus)
+    static const TCHAR* CheckSupport(const FLiveCoreState& State, bool bOwnerA, bool bCanFocus)
     {
         using namespace Warhammer::LiveCore;
         const FString Owner = bOwnerA ? TEXT("player-a") : TEXT("player-b");
         const int32 Index = State.Models.IndexOfByPredicate([&](const FLiveCoreModel& Model)
         { return Model.OwnerPlayerId.Equals(Owner, ESearchCase::CaseSensitive); });
-        if (Index == INDEX_NONE) { return false; }
+        if (Index == INDEX_NONE) { return TEXT("Missing placed vehicle for one player."); }
         const auto& Model = State.Models[Index];
-        const FVector Position(bOwnerA ? 6.6 : 40.0, 57.4, 0.0);
-        const FVector Top = DisplayPoint(Position, State.BoardBoundsInches.GetCenter()) + FVector(0, 0, 50);
         if (!Model.Rectangle.IsSet() || Model.RadiusInches != 0.0 || Model.Rectangle->LengthInches != 7.5 ||
-            Model.Rectangle->WidthInches != 5.0 || Model.Rectangle->RotationDegrees != 0.0 ||
-            !Model.PositionInches.Equals(Position, 1.e-6) || Model.FacingDegrees != (bOwnerA ? 0.0 : 180.0) ||
-            PickModel(State, Top + FVector(9, 6, 0), FVector::DownVector) != Index ||
-            PickModel(State, Top + FVector(0, 7, 0), FVector::DownVector) != INDEX_NONE ||
-            !ModelSummary(State, Index).Contains(TEXT("7.500 x 5.000"))) { return false; }
+            Model.Rectangle->WidthInches != 5.0 || Model.Rectangle->RotationDegrees != 0.0)
+        { return TEXT("Incorrect support dimensions or local angle."); }
+        const FVector Position(bOwnerA ? 6.6 : 40.0, 57.4, 0.0);
+        if (!Model.PositionInches.Equals(Position, 1.e-6) || Model.FacingDegrees != (bOwnerA ? 0.0 : 180.0))
+        { return TEXT("Incorrect vehicle position or facing."); }
+        const FVector Top = DisplayPoint(Position, State.BoardBoundsInches.GetCenter()) + FVector(0, 0, 50);
+        if (PickModel(State, Top + FVector(9, 6, 0), FVector::DownVector) != Index)
+        { return TEXT("Missed an interior vehicle corner."); }
+        if (PickModel(State, Top + FVector(0, 7, 0), FVector::DownVector) != INDEX_NONE)
+        { return TEXT("Hit a vehicle beyond its short edge."); }
+        if (!ModelSummary(State, Index).Contains(TEXT("7.500 x 5.000")))
+        { return TEXT("Inspector omitted support dimensions."); }
 
         const int32 Focus = FocusForModel(State, Index);
-        if (!bCanFocus) { return Focus == INDEX_NONE; }
-        if (!State.Options.IsValidIndex(Focus) ||
-            !State.Options[Focus].Id.Equals(TEXT("vehicles-a:khorne-lord-of-skulls"), ESearchCase::CaseSensitive))
-        { return false; }
+        if (!bCanFocus) { return Focus == INDEX_NONE ? nullptr : TEXT("Unexpected focus for another actor or model."); }
+        if (!State.Options.IsValidIndex(Focus)) { return TEXT("No shooter focus for A's vehicle."); }
+        if (!State.Options[Focus].Id.Equals(TEXT("vehicles-a:khorne-lord-of-skulls"), ESearchCase::CaseSensitive))
+        { return TEXT("Focus selected a different unit."); }
         const auto Members = FocusMembers(State, Focus);
-        return Members.Num() == 1 && Members[0] == Index;
+        if (Members.Num() != 1 || Members[0] != Index) { return TEXT("Focus returned unexpected model indices."); }
+        return nullptr;
     }
 
     bool Finish(const TCHAR* Error)

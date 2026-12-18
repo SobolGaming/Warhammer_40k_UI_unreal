@@ -718,6 +718,30 @@ bool FLiveCoreShootingUnitProjectionTest::RunTest(const FString& Parameters)
     Block(TEXT("Split member"), Member, TEXT("split_origin"), Str(TEXT("split")));
     Block(TEXT("Partly unplaced"), Member, TEXT("state"), Str(TEXT("undeployed")));
     Block(TEXT("Transport mismatch"), Member->GetObjectField(TEXT("state_context")), TEXT("transport_unit_instance_id"), Str(TEXT("carrier")));
+    const auto OriginalOptions = Options;
+    const auto Complete = OriginalOptions[2];
+    const auto Alpha = OriginalOptions[0];
+    const auto Bravo = OriginalOptions[1];
+    const auto CompletionId = Str(TEXT("complete_shooting_phase"));
+    const auto AlphaId = Str(TEXT("Alpha"));
+    const auto BravoId = Str(TEXT("Bravo"));
+    Pending->SetArrayField(TEXT("options"), {Complete, Alpha, Bravo});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {CompletionId, AlphaId, BravoId});
+    TestTrue(TEXT("Completion first retains issued order and only the live shooter can focus"),
+        Read() && State.Options.Num() == 3 && State.Options[0].Id == TEXT("complete_shooting_phase") &&
+        !State.Options[0].OfferedUnit && State.Options[1].OfferedUnit && State.Options[1].Id == TEXT("Alpha") &&
+        !State.Options[2].OfferedUnit);
+    Pending->SetArrayField(TEXT("options"), {Alpha, Complete, Bravo});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {AlphaId, CompletionId, BravoId});
+    TestTrue(TEXT("Completion between units remains unfocused"),
+        Read() && State.Options.Num() == 3 && State.Options[0].OfferedUnit && !State.Options[1].OfferedUnit &&
+        State.Options[1].Id == TEXT("complete_shooting_phase") && !State.Options[2].OfferedUnit);
+    Pending->SetArrayField(TEXT("options"), {Alpha, Bravo});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {AlphaId, BravoId});
+    TestTrue(TEXT("Missing completion withholds focus while retaining finite commands"),
+        Read() && State.Options.Num() == 2 && !State.Options[0].OfferedUnit && !State.Options[1].OfferedUnit);
+    Pending->SetArrayField(TEXT("options"), OriginalOptions);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {AlphaId, BravoId, CompletionId});
     Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
     TestTrue(TEXT("Other actor has no selectable shooter"), Read() && State.Options.IsEmpty());
     return true;
