@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "59445df3dcbf9bd3b788a3b8152383884f1f0a2c",
+  "criteria": "af1f9c053b6c0d1bc8721a79ab502d908b59bd15",
+  "runtimeSource": "1e31ea99400cab7e286b4ef5fcb64cc2cf390c4a",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 985304241,
+    "executableSha256": "265a7cad883232a647fcfb56933f6e01e40afc9b2636bb34e500bb6464344046",
+    "inventory": {
+      "privatePath": ".local/development/p5hit-outside-copy.json",
+      "sha256": "fc54de53365a11e2da3d6248124528abc0e3b8a0576ae5f1e83a1ee940ce8cab"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5hit-package-result.json",
+      "sha256": "32727cf304e7fe112cf81ca0387a61965e932333507b3242f8dab1184600bb52"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "910f1fb52438f4e8a245596c047d6564b68914f1",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5hit-visible-20261219T065320Z-4b77913047c0497a99e8a51ba8db7e9a/result.json",
+    "sha256": "7a0ab47f06e58f1321d51f5e54fd4c2e64bd7a0930da124164668e6ce54c3dcd"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T06:53:20.6109853Z",
+    "finishedUtc": "2026-12-19T06:54:29.5616842Z",
+    "gameLifetimeSeconds": 66.3191604,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 10,
+    "index": {
+      "privatePath": ".local/development/p5hit-visible-captures/index.json",
+      "sha256": "3a2c346776e60836847af03a98357c32a438af3fac70efc275fec1579ff564d6"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5hit-screen-verify.json",
+    "sha256": "76a7dc6245df9993b92a9336b17d0511bd668821f3d8bb63e4fc5fa91fc3218e"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5hit-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T06:54:32.2675044Z"
+  },
+  "P5HIT-V1": "At 1201×721 A waited. The privacy screen led to B’s Melee hit roll with the correct fighter, hit die 4 and 1 CP cost matching preparation. Both choices were present. Refresh kept that offer at revision 256 with zero acceptances.",
+  "P5HIT-V2": "One decline cleared the die and both choices during the update. HTTP 200 and one acceptance appeared at revision 260 with the next hit die of 5, matching the verifier. B left both new choices untouched.",
+  "limits": "One first-round two-vehicle game. No paid replacement or wound resolution in this test. Windows x64 only.",
+  "log": {
+    "privatePath": ".local/development/p5hit-visible-20261219T065320Z-4b77913047c0497a99e8a51ba8db7e9a/native.log",
+    "sha256": "76fa70feb35e3cc4e6218225d62cd05489310cde0da99fc8467376f990d6602c"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "1e31ea99400cab7e286b4ef5fcb64cc2cf390c4a"
+}

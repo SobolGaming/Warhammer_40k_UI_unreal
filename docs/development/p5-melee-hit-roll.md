@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5hit-client-executable.txt' -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5hit-native.json) and [P5HIT-V1 and V2](../plans/evidence/2026-12-19-p5hit-visible.json) passed. Reproduction is optional.
+
 ## P5HIT-V1 — Inspect the offered hit die
 
 1. Open as A. Confirm A waits and hand off to B privately. Expect **Melee hit roll**. Match the displayed fighter, single die and offered CP cost to the prepared offer.
