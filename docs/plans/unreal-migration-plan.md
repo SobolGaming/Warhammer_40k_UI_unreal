@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 353, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 354, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P3-SEL3 — Inspect a placed model by pointing at it without changing selection
 
-[PR #67](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/67) merged at 2026-12-19 13:32:10 UTC as `95032361550522f096c2f186ae80e18b6386e6f9`. Branch `codex/p3-board-hover` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep overlap cycling, attached units, new shapes and persistent preferences separate.
+[PR #67](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/67) merged at 2026-12-19 13:32:10 UTC as `95032361550522f096c2f186ae80e18b6386e6f9`. [PR #68](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/68) starts there on `codex/p3-board-hover`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep overlap cycling, attached units, new shapes and persistent preferences separate.
 
 ### Implementation
 
-- [ ] Use the current viewer’s placed models and the existing camera-aware picker. Show the pointed model’s identity, owner and position in Core inches.
-- [ ] Keep pointing independent of selection, camera input, command submission and action focus. Use the existing compact and wide HUD.
-- [ ] Clear transient information when the pointer leaves the board, while dragging and on focus loss, invalidation, handoff or teardown.
+- [x] Use the current viewer’s placed models and the existing camera-aware picker. Show the pointed model’s identity, owner and position in Core inches.
+- [x] Keep pointing independent of selection, camera input, command submission and action focus. Use the existing compact and wide HUD.
+- [x] Clear transient information when the pointer leaves the board, while dragging and on focus loss, invalidation, handoff or teardown.
 
 ### Verification
 
-- [ ] Run both reviews, pointer and lifetime tests, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated Movement game through the first unit selection. Check both views and the unchanged models.
+- [x] Run both reviews, pointer and lifetime tests, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated Movement game through the first unit selection. Check both views and the unchanged models.
 - [ ] **P3HOVER-V1 — Inspect without selecting.** Test A and B in a compact window. Compare a temporary readout with a different selected model. Check empty ground and panel clearing, no acceptance and no revision change on refresh.
 - [ ] **P3HOVER-V2 — Switch viewers and submit once.** Hand off privately to B. Test pointing in a wide window and check that B has no action. Hand back and submit only the placed unit. Verify HTTP 200, one acceptance, the original model positions, the three actions and normal shutdown.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-board-hover.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `7fa82113520c7dbbd5e872c8e872a1fa126c807b` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [670 checks and both source reviews](evidence/2026-12-19-p3hover-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. Transient inspection and picking controls passed on the first Movement board. One explicit selection opened A’s movement actions. Both player views confirmed all fourteen model records were unchanged. The dedicated host exited normally in 1.12 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Hover omits IDs longer than 256 characters although projection accepts up to 4096. Attachments, split units and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `7fa8211` has 50 files (989,235,377 bytes). The nested executable SHA-256 is `fa764d25810429899350a42bcdb8a31fa33d900c137c67de0dd050c8ce78de73`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-board-hover.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3hover\7fa8211\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-GRID1 — Add a toggleable world grid without snapping
 

@@ -2,6 +2,14 @@
 
 Use the head of `codex/p3-board-hover` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Use the [first Movement game](../development/p3-movement-focus.md) on Core 49.3.0. Check transient model inspection and the separation between pointing and selecting. Only one explicit submission should advance the decision.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `7fa8211` has 50 files (989,235,377 bytes). The nested executable SHA-256 is `fa764d25810429899350a42bcdb8a31fa33d900c137c67de0dd050c8ce78de73`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3hover\7fa8211\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
