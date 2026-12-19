@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P5-FI13** on `codex/p5-counteroffensive` from PR #59 merge `e4baa1c`. Follow [Counteroffensive diagnostic](docs/development/p5-counteroffensive.md) with Core 49.3.0. Stop at the blocked decline.
+
 Completed **[P5-FI12 / PR #59](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/59)** on `codex/p5-melee-save` from PR #58 merge `9e85b80`. Follow [Paid invulnerable save](docs/development/p5-melee-save.md) with Core 49.3.0. Acceptance ends at the new decision after the paid save. [597 checks](docs/plans/evidence/2026-12-19-p5save-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5save-visible.json) passed. No owner retest is required.
 
 Completed **[P5-FI11 / PR #58](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/58)** on `codex/p5-return-fight` from PR #57 merge `ba9cff2`. Follow [Return attack and ongoing Consolidation](docs/development/p5-return-fight.md) with Core 49.3.0. Acceptance ends at the new round’s Command decision. [585 checks](docs/plans/evidence/2026-12-19-p5return-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5return-visible.json) passed. No owner retest is required.

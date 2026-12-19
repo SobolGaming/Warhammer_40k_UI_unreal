@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 328, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 329, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI13 — Show the Counteroffensive offer and its blocked decline
+
+[PR #59](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/59) merged at 2026-12-19 09:40:58 UTC as `e4baa1cf8fa342f9e6f6dabd042c7d6777281d95`. Branch `codex/p5-counteroffensive` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue from [the final save](../development/p5-melee-damage.md) when A survives and has enough CP for Counteroffensive. Check the [Core #868](https://github.com/SobolGaming/Warhammer_40k_AI/issues/868) limitation in a disposable game.
+
+### Implementation
+
+- [ ] Bind the issued Fight reaction to B’s completed activation, A’s single eligible vehicle and the 2 CP catalog record. Show only the authorized player the diagnostic control and warn before submission. Preserve Fire Overwatch.
+- [ ] Allow one explicit diagnostic decline with the documented public payload. Show the actual status, code and path. Prevent duplicate responses and false acceptance. Never guess a positive payload or advance Fight locally.
+- [ ] Stop at the unanswered reaction. A successful decline, targeting, spending CP and resuming Fight require separate Core support and verification.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Verify a single rejection in Unreal, unchanged player histories, CP, positions and health, the same pending offer and normal cleanup.
+- [ ] **P5COUNTER-V1 — Check the optional reaction.** Check the eligible A vehicle, cost, warning and active player B. Refresh and hand off to B. Confirm B waits. Hand back to A with no submissions.
+- [ ] **P5COUNTER-V2 — Observe the failed decline.** Decline once as A. Verify HTTP 400 `canonical_schema_invalid` at `$.submission`, zero acceptances and no retry. Close, verify both public histories and check cleanup. Record any other outcome separately.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-counteroffensive.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-FI12 — Show the defender’s paid invulnerable save result
 
