@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 338, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 339, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-MV4 — Review one Desperate Escape and inspect the outcome
 
-[PR #62](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/62) merged at 2026-12-19 11:19:03 UTC as `74abcb88ed8e04b5c190f6a802b28426c822f5b2`. Branch `codex/p4-desperate-escape` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use the [Ordered Retreat](../development/p4-ordered-retreat.md) setup. The same engaged vehicle now chooses the other issued Fall Back mode.
+[PR #62](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/62) merged at 2026-12-19 11:19:03 UTC as `74abcb88ed8e04b5c190f6a802b28426c822f5b2`. [PR #63](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/63) starts there on `codex/p4-desperate-escape`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use the [Ordered Retreat](../development/p4-ordered-retreat.md) setup. The same engaged vehicle now chooses the other issued Fall Back mode.
 
 ### Implementation
 
-- [ ] Enable Desperate Escape for the supported single vehicle. Keep the exact option, active player, mode, proposal, board and mover bound to each decision. Retain Ordered Retreat and Remain Stationary. Keep unfamiliar variants unavailable.
-- [ ] Explain the hazard and possible Battle-shock before confirmation. Support review, edit and refresh of one direct path. Keep the two Fall Back choices distinct through preview and submission. Do not simulate dice, apply damage or choose any subsequent action locally.
-- [ ] Submit exactly one reviewed path and show the resulting board, wounds and next request or wait. Stop at the first follow-up. Defer multi-model movement, corrected paths, follow-up editors and other rule variants.
+- [x] Enable Desperate Escape for the supported single vehicle. Keep the exact option, active player, mode, proposal, board and mover bound to each decision. Retain Ordered Retreat and Remain Stationary. Keep unfamiliar variants unavailable.
+- [x] Explain the hazard and possible Battle-shock before confirmation. Support review, edit and refresh of one direct path. Keep the two Fall Back choices distinct through preview and submission. Do not simulate dice, apply damage or choose any subsequent action locally.
+- [x] Submit exactly one reviewed path and show the resulting board, wounds and next request or wait. Stop at the first follow-up. Defer multi-model movement, corrected paths, follow-up editors and other rule variants.
 
 ### Verification
 
-- [ ] Run independent source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Check the public histories independently for both players, including mode, hazard roll, actual damage, movement, following decision and shutdown. Record which outcomes occurred.
+- [x] Run independent source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Check the public histories independently for both players, including mode, hazard roll, actual damage, movement, following decision and shutdown. Record which outcomes occurred.
 - [ ] **P4ESCAPE-V1 — Review Desperate Escape.** Open as A and inspect both vehicles. Select the issued Desperate Escape once. Review a one-inch destination, edit it to two inches, review again and refresh without committing. Check the warning, preview and cleared confirmation.
 - [ ] **P4ESCAPE-V2 — Confirm once.** Review the two-inch path again and confirm it once. Check HTTP 200 and two acceptances including the initial selection. Compare both vehicle poses and wounds before and after the privacy handoff to B. Leave the next choice unanswered and verify both histories and cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-desperate-escape.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `76076d1455bcbf882033c639ce220e85143399d2` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [650 checks and both source reviews](evidence/2026-12-19-p4escape-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A selected Desperate Escape and submitted one path. A moved from X 21.5 to 19.5. Both histories and refreshed poses agreed. The Hazard Roll was 6 and A lost no wounds. A kept 23 and B kept 16. A passed Battle-shock on 3 and 6. Core advanced to B’s Movement and credited both players in B’s Command phase. The dedicated host exited normally in 4.48 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Single vehicle path only. The failed roll damage packet and failed Battle-shock were separate synthetic checks in this automated run. Multi-model moves, follow-up actions and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `76076d1` has 50 files (987,878,577 bytes). The nested executable SHA-256 is `d361808e257de8f98a6d510f6e7bd02cde09952aca69904b7520a9eebf8e95da`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-desperate-escape.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4escape\76076d1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-MV3 — Review and submit one Ordered Retreat after the return Fight
 

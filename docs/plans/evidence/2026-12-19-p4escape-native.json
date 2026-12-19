@@ -1,0 +1,160 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "74abcb88ed8e04b5c190f6a802b28426c822f5b2",
+  "criteria": "7966fc4c5a9a9c7006d3185f497737e565c7e6ad",
+  "runtimeSource": "76076d1455bcbf882033c639ce220e85143399d2",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 987878577,
+    "executableSha256": "d361808e257de8f98a6d510f6e7bd02cde09952aca69904b7520a9eebf8e95da",
+    "inventory": {
+      "privatePath": ".local/development/p4escape-outside-copy.json",
+      "sha256": "c4416ccbce471f5f0a01a9fe038d8fb226bc8e80d9c2aef51db7c55088135840"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4escape-package-result.json",
+      "sha256": "033abce29e3ba8cad6fc17aa49cf6b8fcee243806958d9310fcbf6cdb6de0321"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T112920Z-f4da7b5a/uat-stdout.log",
+      "sha256": "25467efeb30d8bca7eda98f4e760ebaf4048211f4f69918a383bfb64964d3afd"
+    },
+    "startedUtc": "2026-12-19T11:29:20.4574583Z",
+    "finishedUtc": "2026-12-19T11:31:07.3084249Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4escape-offline.json",
+    "sha256": "0152717bbdb7447a0186c85079a098d22453b373300dfb5d008a5b4de289e17e"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T113146Z-d533a32f63eb4480820727b6cfb8dd1a/result.json",
+        "sha256": "7167eb9b05e2c13996d1e28b7d2db27c03edeaacf711a2ff3e5f49bcb22a6d19"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T113153Z-033b997190024afcb1d382a50bc2ebf9/result.json",
+        "sha256": "374d129ba3750bd40ab915a7a6c1720a95cfcc3ca65f741de07089039c8fe0f0"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 143,
+      "report": {
+        "privatePath": ".local/development/p4escape-unit-20261219T113111Z/result.json",
+        "sha256": "51443db5ca2e315f21071cc2ceaa754c2ebe07c2dbcfa2a828e8592546934510"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T113240Z-6fb57e0623794b70a502a8908fc4e7fb/result.json",
+        "sha256": "a021b0d331fb3efcdb2951bb6fde339b7ffc66bb09b87c1469907169caf7fa52"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4escape-attach-result.json",
+        "sha256": "5367542c8781d4554ebeffa2085d63c61b3521db7bcb4988e053556cb5250839"
+      }
+    },
+    "EscapeSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4escape-ingress-20261219T113740Z/result.json",
+        "sha256": "a41db450a4a20f5bf09910b08bee91360699cb424a2bfdd277bdbdeabd119083"
+      },
+      "views": {
+        "privatePath": ".local/development/p4escape-ingress-verification.json",
+        "sha256": "6cde405f047468bd06c847b7a635e1d014f952a0102202a2f02e441774848ab7"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T113301Z-5de574e58d814f57b9d9439c28a45ffd/receipt.json",
+      "sha256": "6c18af6443e6932ce8443b04f757930549f5013fc77618baa24476106b8170b4"
+    },
+    "normalExitSeconds": 4.478276,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4escape-real-outer-stop.json",
+    "sha256": "c1847a9620054e15c0bb810a36cd32fa1d771c0dcae5a8b21ab2608365f5fe72"
+  },
+  "testsFinishedUtc": "2026-12-19T11:38:20.1551965Z",
+  "helperRevision": "76076d1455bcbf882033c639ce220e85143399d2",
+  "offlineVerifier": {
+    "passed": 345,
+    "report": {
+      "privatePath": ".local/development/p4escape-verifier.json",
+      "sha256": "5514374481e4c4520a1d1f784249190bcac89ca41b099635f2ac03ca5a1ed97f"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 650,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4escape-code.md",
+      "sha256": "38f00e12ce70a1cd3ed215211d2e0120decf34d084de074043ea5565633bd1f6"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4escape-req.md",
+      "sha256": "f2f21dc9cdf3faa48a95c1de70ae9ee67275f9f0f2fa0fc27db8aac4a58f5400"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-desperate-escape.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "A selected Desperate Escape and submitted one path. A moved from X 21.5 to 19.5. Both histories and refreshed poses agreed. The Hazard Roll was 6 and A lost no wounds. A kept 23 and B kept 16. A passed Battle-shock on 3 and 6. Core advanced to B’s Movement and credited both players in B’s Command phase. The dedicated host exited normally in 4.48 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Single vehicle path only. The failed roll damage packet and failed Battle-shock were separate synthetic checks in this automated run. Multi-model moves, follow-up actions and Linux remain unverified.",
+  "discovery": [
+    {
+      "note": "Failed before game creation. The local probe referenced a helper that had not been written yet. Corrected to reuse the Ordered Retreat setup.",
+      "cleanup": {
+        "privatePath": ".local/development/p4escape-explore-20261219T110017Z/stop.json",
+        "sha256": "6e0f7b2392951738b49287a878a8332a2a2bdbff7fb0eab453a5eb0aff1051f3"
+      }
+    },
+    {
+      "note": "Exploratory game only. A rolled 4, lost no wounds and passed Battle-shock on 6 and 3. Core advanced to B Movement.",
+      "cleanup": {
+        "privatePath": ".local/development/p4escape-explore-20261219T111822Z/stop.json",
+        "sha256": "342597cd8fe9047d847a12bbc6c5fd192abb35a832f869af1ecb0def1d46c6d7"
+      }
+    },
+    {
+      "note": "A later diagnostic picked up an older local setup script and stopped at the return activation. Restored the Desperate Escape diagnostic. No candidate acceptance credit.",
+      "cleanup": {
+        "privatePath": ".local/development/p4escape-explore-20261219T112406Z/stop.json",
+        "sha256": "8ee0f90dd1b50e5d660d9cfc723cd84d7a93b876c34d46422d30bb57cbeb75ad"
+      }
+    }
+  ]
+}
