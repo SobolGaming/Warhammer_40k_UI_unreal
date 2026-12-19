@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 400, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 401, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-SH10 — Read the first D3 attack count at the re-roll window
 
-[PR #82](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/82) merged at 2026-12-19 18:11:47 UTC as `9360a32c0f96411463b9a55f526438a4a89bebb1`. Branch `codex/p5-d3-attack-count` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. P5-SH9 ended with two generic choices. Give the acting player the missing die and price before deciding. Stop before choosing either option. Leave expenditure, replacements and later pools for separate checks.
+[PR #82](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/82) merged at 2026-12-19 18:11:47 UTC as `9360a32c0f96411463b9a55f526438a4a89bebb1`. [PR #83](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/83) starts there on `codex/p5-d3-attack-count`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. P5-SH9 ended with two generic choices. Give the acting player the missing die and price before deciding. Stop before choosing either option. Leave expenditure, replacements and later pools for separate checks.
 
 ### Implementation
 
-- [ ] Recognize the initial single unmodified D3 attack count from a matching Shooting opportunity. Bind the actor, affected shooter, game, roll, scope and offered choices. Withhold extra detail for inconsistent data.
-- [ ] Show the affected unit, die face, pending total and quoted cost to the actor. Preserve 2D6 presentation and the original controls. Keep the number of attacks distinct from the pending roll.
-- [ ] Clear the roll while refreshing or handing off. Verify the initial pool corresponds to the first of the two declared cannons through public history.
+- [x] Recognize the initial single unmodified D3 attack count from a matching Shooting opportunity. Bind the actor, affected shooter, game, roll, scope and offered choices. Withhold extra detail for inconsistent data.
+- [x] Show the affected unit, die face, pending total and quoted cost to the actor. Preserve 2D6 presentation and the original controls. Keep the number of attacks distinct from the pending roll.
+- [x] Clear the roll while refreshing or handing off. Verify the initial pool corresponds to the first of the two declared cannons through public history.
 
 ### Verification
 
-- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live check. Check the two original histories, unchanged projections and unanswered decision.
+- [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live check. Check the two original histories, unchanged projections and unanswered decision.
 - [ ] **P5D3-V1 — Inspect the first attack count.** Open as A. Check the Forgefiend, D3 face, total, 1 CP offer and both choices through Refresh. Compare with Core.
 - [ ] **P5D3-V2 — Check the handoff.** Verify the two privacy curtains, B waiting without A’s panel and the original roll on return to A. Leave both options untouched. Check zero acceptances.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p5-d3-attack-count.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Source review of `ef9709b` found that D3 details could appear with a missing or conflicting session game ID or a zero window revision. The repaired reader requires the exact game and the original revision 1, with controls for both mismatches and both original choices intact. Codex verified runtime `7ced130bbd8b5be3be18428bce5e35ac7662a5dc` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [796 checks and both source reviews](evidence/2026-12-19-p5d3-native.json) passed. The incremental build succeeded without C4701 warnings. E02 remains unchanged. A saw the first single D3 and issued 1 CP price through refresh and a round trip to B. Both histories stayed unchanged. The dedicated host exited normally in 1.50 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Spending or declining, further pools, subsequent die and result variants and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `7ced130` has 50 files (991,531,185 bytes). The nested executable SHA-256 is `4e54ae1f1747de4d2f65beeca7e48f1a9c47c29da9e2a852d6906447d813ab2d`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-d3-attack-count.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5d3\7ced130\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-MV6 — Review and submit a Normal Move for one model on an ellipse
 
