@@ -1102,24 +1102,58 @@ bool ConsolidateObjectives(const TSharedPtr<FJsonObject>& Context, const TShared
     return true;
 }
 
-// Only B's ordinary first-round offer after A's vehicle has been destroyed.
-// Retained bases, living opponents, attachments and split units stay unsupported.
+// These return Fight offers require two ordinary surviving vehicles. Use only
+// the current placed rows. Either unit can already have taken damage.
+bool BothFightVehicles(const TSharedPtr<FJsonObject>& Models)
+{
+    if (!Models || Models->Values.Num() != 2) { return false; }
+    bool bHasA = false, bHasB = false;
+    for (const auto& Pair : Models->Values)
+    {
+        const auto Row = Pair.Value->AsObject();
+        FString Unit, Owner, Model;
+        FVector Point;
+        FLiveCoreModel Support;
+        if (!String(Row, TEXT("unit_instance_id"), Unit) || !SafeId(Unit) ||
+            !String(Row, TEXT("owner_player_id"), Owner) || !KnownPlayer(Owner) ||
+            !SinglePlacedModel(Models, Unit, Owner, Model) || !SafeId(Model) ||
+            !IsString(Row, TEXT("model_instance_id"), *Model) ||
+            !Null(Object(Row, TEXT("state_context")), TEXT("reserve_kind")) ||
+            !Position(Object(Object(Row, TEXT("pose")), TEXT("position")), Point) || Point.Z != 0.0 ||
+            !DisplaySupport(Row, Support) || !Support.Rectangle.IsSet()) { return false; }
+        if (Exact(Owner, TEXT("player-a"))) { bHasA = true; }
+        else { bHasB = true; }
+    }
+    return bHasA && bHasB;
+}
+
+// Ongoing requires both vehicles placed. The separate Objective offer still
+// requires B to act after A's destruction without a retained base.
 bool ConsolidateContext(const TSharedPtr<FJsonObject>& Proposal, FLiveCoreDeploymentRequest& Offer,
     const TSharedPtr<FJsonObject>& Board, const TSharedPtr<FJsonObject>& Models)
 {
     const auto Context = Object(Proposal, TEXT("context"));
     FString Survivor;
-    if (!Context || Context->Values.Num() != 7 || !Exact(Offer.PlayerId, TEXT("player-b")) ||
-        !IsString(Context, TEXT("active_player_id"), *Offer.PlayerId) ||
+    Offer.bOngoingConsolidation = ExactStrings(Context, TEXT("legal_consolidation_modes"), {TEXT("ongoing")});
+    if (!Context || Context->Values.Num() != 7 || !KnownPlayer(Offer.PlayerId) ||
+        !IsString(Context, TEXT("active_player_id"), TEXT("player-b")) ||
         !IsString(Proposal, TEXT("movement_phase_action"), Offer.ProposalKind()) ||
         !ExactStrings(Proposal, TEXT("placement_kinds"), {}) ||
         !IsString(Context, TEXT("fight_movement_step"), Offer.ProposalKind()) ||
         !IsString(Context, TEXT("movement_mode"), Offer.MovementMode()) ||
         !ExactStrings(Context, TEXT("eligible_unit_ids"), {*Offer.UnitId}) ||
         !Number(Context, TEXT("maximum_distance_inches"), Offer.ConsolidateLimitInches) ||
-        !ExactStrings(Context, TEXT("legal_consolidation_modes"), {TEXT("objective")}) ||
         !ConsolidateObjectives(Context, Board) || Models->Values.Num() != 2 ||
         !SinglePlacedModel(Models, Offer.UnitId, Offer.PlayerId, Survivor)) { return false; }
+
+    if (Offer.bOngoingConsolidation)
+    {
+        if (!BothFightVehicles(Models)) { return false; }
+        Offer.ConsolidateBoardDigest = OfferDigest(Board);
+        return !Offer.ConsolidateBoardDigest.IsEmpty();
+    }
+    if (!Exact(Offer.PlayerId, TEXT("player-b")) ||
+        !ExactStrings(Context, TEXT("legal_consolidation_modes"), {TEXT("objective")})) { return false; }
 
     for (const auto& Pair : Models->Values)
     {
@@ -1153,7 +1187,7 @@ bool BattleProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     if (Proposal->Values.Num() != 14 || !IsString(Projection, TEXT("stage"), TEXT("battle")) ||
         !Null(Projection, TEXT("current_setup_step")) || !IsString(Projection, TEXT("current_battle_phase"), Phase) ||
         !String(Projection, TEXT("active_player_id"), Active) || !KnownPlayer(Active) ||
-        (!Offer.IsPileIn() && !Exact(Active, Offer.PlayerId)) || !IsString(Proposal, TEXT("phase"), Phase) ||
+        (!Offer.IsFightMovement() && !Exact(Active, Offer.PlayerId)) || !IsString(Proposal, TEXT("phase"), Phase) ||
         !Revision(Projection, TEXT("battle_round"), BattleRound) || BattleRound <= 0 ||
         !Revision(Proposal, TEXT("battle_round"), RequestedRound) || BattleRound != RequestedRound ||
         !String(Proposal, TEXT("spatial_context_hash"), Spatial) || Spatial.Len() != 64) { return false; }
@@ -1163,7 +1197,8 @@ bool BattleProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     }
     if (Offer.IsConsolidate())
     {
-        return BattleRound == 1 && ConsolidateContext(Proposal, Offer, Object(Projection, TEXT("battlefield_view")), Models);
+        return BattleRound == 1 && Exact(Active, TEXT("player-b")) &&
+            ConsolidateContext(Proposal, Offer, Object(Projection, TEXT("battlefield_view")), Models);
     }
     if (Offer.IsPileIn())
     {
@@ -1974,12 +2009,16 @@ void BindFightActivation(const TSharedPtr<FJsonObject>& Projection, const TShare
     const TArray<TSharedPtr<FJsonValue>>& Options, const TSharedPtr<FJsonObject>& Models,
     const FString& GameId, FLiveCoreState& State)
 {
-    const TCHAR* Actor = TEXT("player-b");
+    const bool bRemaining = Exact(State.ViewerPlayerId, TEXT("player-a"));
+    const TCHAR* Actor = bRemaining ? TEXT("player-a") : TEXT("player-b");
+    const TCHAR* Opponent = bRemaining ? TEXT("player-b") : TEXT("player-a");
+    const TCHAR* Band = bRemaining ? TEXT("remaining_combats") : TEXT("fights_first");
     // ReadProjection already verified the authenticated game and viewer, the
     // finite request and all model and option identities against this snapshot.
     if (Options.Num() != 1 || State.Options.Num() != 1 || Models->Values.Num() != 2 ||
         GameId.TrimStartAndEnd().IsEmpty() || State.RequestId.TrimStartAndEnd().IsEmpty() ||
-        !Exact(State.ViewerPlayerId, Actor) || !IsString(Projection, TEXT("active_player_id"), Actor) ||
+        !Exact(State.ViewerPlayerId, Actor) || !IsString(Projection, TEXT("active_player_id"), TEXT("player-b")) ||
+        (bRemaining && !BothFightVehicles(Models)) ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
         !Null(Projection, TEXT("pending_proposal")) || !IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) ||
         !MatchesInteger(Projection, TEXT("battle_round"), 1) || Pending->Values.Num() != 8 ||
@@ -1992,8 +2031,8 @@ void BindFightActivation(const TSharedPtr<FJsonObject>& Projection, const TShare
     auto MatchesTurn = [&](const TSharedPtr<FJsonObject>& Context)
     {
         return IsString(Context, TEXT("game_id"), *GameId) && MatchesInteger(Context, TEXT("battle_round"), 1) &&
-            IsString(Context, TEXT("phase"), TEXT("fight")) && IsString(Context, TEXT("active_player_id"), Actor) &&
-            IsString(Context, TEXT("player_id"), Actor) && IsString(Context, TEXT("ordering_band"), TEXT("fights_first"));
+            IsString(Context, TEXT("phase"), TEXT("fight")) && IsString(Context, TEXT("active_player_id"), TEXT("player-b")) &&
+            IsString(Context, TEXT("player_id"), Actor) && IsString(Context, TEXT("ordering_band"), Band);
     };
     const TArray<TSharedPtr<FJsonValue>> *Steps = nullptr, *Eligible = nullptr;
     bool bPass = false;
@@ -2018,14 +2057,18 @@ void BindFightActivation(const TSharedPtr<FJsonObject>& Projection, const TShare
         !Step(4, TEXT("end"), TEXT("pending"))) { return; }
 
     const auto Context = (*Eligible)[0]->AsObject();
+    const bool bReasonsMatch = bRemaining
+        ? ExactStrings(Context, TEXT("eligibility_reasons"),
+            {TEXT("engaged_at_fight_step_start"), TEXT("currently_engaged")})
+        : ExactStrings(Context, TEXT("eligibility_reasons"),
+            {TEXT("charged_this_turn"), TEXT("engaged_at_fight_step_start"), TEXT("currently_engaged")});
     double Distance = 0;
     if (Context->Values.Num() != 7 || !IsString(Context, TEXT("player_id"), Actor) ||
         !IsString(Context, TEXT("unit_instance_id"), *UnitId) || !MatchesInteger(Context, TEXT("battle_round"), 1) ||
-        !IsString(Context, TEXT("ordering_band"), TEXT("fights_first")) ||
+        !IsString(Context, TEXT("ordering_band"), Band) ||
         !Number(Context, TEXT("closest_enemy_distance_inches"), Distance) || Distance < 0 ||
         !Boolean(Context, TEXT("more_than_pass_distance_from_all_enemies"), bPass) || bPass ||
-        !ExactStrings(Context, TEXT("eligibility_reasons"),
-            {TEXT("charged_this_turn"), TEXT("engaged_at_fight_step_start"), TEXT("currently_engaged")}) ||
+        !bReasonsMatch ||
         !Exact(OfferDigest(Context), OfferDigest(Object(Choice, TEXT("eligibility_context"))))) { return; }
 
     const auto UI = Object(Pending, TEXT("interaction"));
@@ -2058,9 +2101,11 @@ void BindFightActivation(const TSharedPtr<FJsonObject>& Projection, const TShare
         const auto Row = Pair.Value->AsObject();
         if (IsString(Row, TEXT("model_instance_id"), *Member)) { continue; }
         if (!String(Row, TEXT("unit_instance_id"), EnemyUnit) || EnemyUnit.TrimStartAndEnd().IsEmpty() ||
-            !SinglePlacedModel(Models, EnemyUnit, TEXT("player-a"), EnemyModel)) { return; }
+            !SinglePlacedModel(Models, EnemyUnit, Opponent, EnemyModel)) { return; }
     }
-    Item.OfferedUnit.Emplace().ModelIds.Add(Member);
+    auto& Focus = Item.OfferedUnit.Emplace();
+    Focus.ModelIds.Add(Member);
+    Focus.bRemainingCombat = bRemaining;
 }
 
 // Match one unconditional, phase-long melee AP modifier. The catalog alone
@@ -2683,11 +2728,13 @@ bool ReadMeleeWeapon(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<F
 {
     const TArray<TSharedPtr<FJsonValue>>* Weapons = nullptr;
     TArray<FString> Targets;
-    if (!Models || Models->Values.Num() != 2 ||
+    const bool bReturn = Exact(Offer.ViewerId, TEXT("player-a"));
+    const TCHAR* Opponent = bReturn ? TEXT("player-b") : TEXT("player-a");
+    if (!Models || Models->Values.Num() != 2 || (bReturn && !BothFightVehicles(Models)) ||
         !StringIds(Proposal, TEXT("target_unit_instance_ids"), Targets) || Targets.Num() != 1 ||
         !SafeId(Targets[0]) || Exact(Targets[0], Offer.UnitId) ||
         !SinglePlacedModel(Models, Offer.UnitId, Offer.ViewerId, Offer.AttackerModelId) || !SafeId(Offer.AttackerModelId) ||
-        !SinglePlacedModel(Models, Targets[0], TEXT("player-a"), Offer.TargetModelId) || !SafeId(Offer.TargetModelId) ||
+        !SinglePlacedModel(Models, Targets[0], Opponent, Offer.TargetModelId) || !SafeId(Offer.TargetModelId) ||
         !Array(Proposal, TEXT("available_weapons"), Weapons) || Weapons->Num() != 2 ||
         (*Weapons)[0]->Type != EJson::Object || (*Weapons)[1]->Type != EJson::Object) { return false; }
 
@@ -2709,6 +2756,18 @@ bool ReadMeleeWeapon(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<F
         if (!ReadMeleeProfile(Weapon->AsObject(), Offer, SelectionSource, Profile)) { return false; }
         Offer.Profiles.Add(MoveTemp(Profile));
     }
+    if (bReturn)
+    {
+        // Keep the two issued variants in Core's order and use only the
+        // target-specific fixed counts validated by ReadMeleeProfile.
+        const auto HasProfile = [&Offer](const TCHAR* Name)
+        {
+            return Offer.Profiles.ContainsByPredicate([Name](const FLiveCoreMeleeProfile& Profile)
+            { return Exact(Profile.WeaponName, Name); });
+        };
+        if (!HasProfile(TEXT("Great cleaver of Khorne - strike")) ||
+            !HasProfile(TEXT("Great cleaver of Khorne - sweep"))) { return false; }
+    }
     return !Exact(Offer.Profiles[0].ProfileId, Offer.Profiles[1].ProfileId) &&
         !Exact(Offer.Profiles[0].WeaponName, Offer.Profiles[1].WeaponName);
 }
@@ -2725,11 +2784,11 @@ TSharedPtr<const FLiveCoreMeleeOffer> MeleeOffer(const TSharedPtr<FJsonObject>& 
     Offer.RequestId = State.RequestId;
     Offer.Revision = State.ProjectionRevision;
     Offer.ProjectionVersion = State.ProjectionVersion;
-    if (GameId.IsEmpty() || !SafeId(Offer.RequestId) || !Exact(Offer.ViewerId, TEXT("player-b")) ||
+    if (GameId.IsEmpty() || !SafeId(Offer.RequestId) || !KnownPlayer(Offer.ViewerId) ||
         !IsString(Projection, TEXT("game_id"), *GameId) || !IsString(Projection, TEXT("viewer_player_id"), *Offer.ViewerId) ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
         !IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) ||
-        !IsString(Projection, TEXT("active_player_id"), *Offer.ViewerId) ||
+        !IsString(Projection, TEXT("active_player_id"), TEXT("player-b")) ||
         !Revision(Projection, TEXT("battle_round"), Offer.Round) || Offer.Round != 1 ||
         !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
         !ExactStrings(Payload, TEXT("nested_interaction_requests"), {}) || Payload->Values.Num() != 2 ||
@@ -2742,7 +2801,7 @@ TSharedPtr<const FLiveCoreMeleeOffer> MeleeOffer(const TSharedPtr<FJsonObject>& 
         !IsString(Proposal, TEXT("proposal_kind"), TEXT("melee_declaration")) ||
         !IsString(Proposal, TEXT("phase"), TEXT("fight")) || !MatchesInteger(Proposal, TEXT("battle_round"), Offer.Round) ||
         !IsString(Proposal, TEXT("game_id"), *GameId) || !IsString(Proposal, TEXT("actor_id"), *Offer.ViewerId) ||
-        !IsString(Proposal, TEXT("active_player_id"), *Offer.ViewerId) ||
+        !IsString(Proposal, TEXT("active_player_id"), TEXT("player-b")) ||
         !String(Proposal, TEXT("unit_instance_id"), Offer.UnitId) || !SafeId(Offer.UnitId) ||
         !String(Proposal, TEXT("source_decision_request_id"), Offer.SourceRequestId) || !SafeId(Offer.SourceRequestId) ||
         !String(Proposal, TEXT("source_decision_result_id"), Offer.SourceResultId) || !SafeId(Offer.SourceResultId) ||
@@ -3066,10 +3125,11 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
     else if (!PileInTargetId.IsEmpty() || !PileInBoardDigest.IsEmpty() || PileInLimitInches != 0.0) { return false; }
     if (IsConsolidate())
     {
-        if (!Exact(PlayerId, TEXT("player-b")) || !SafeId(UnitId) || !Members[0].Rectangle.IsSet() ||
+        if (!KnownPlayer(PlayerId) || (!bOngoingConsolidation && !Exact(PlayerId, TEXT("player-b"))) ||
+            !SafeId(UnitId) || !Members[0].Rectangle.IsSet() ||
             !SafeId(Members[0].ModelId) || ConsolidateBoardDigest.IsEmpty() || ConsolidateLimitInches != 3.0) { return false; }
     }
-    else if (!ConsolidateBoardDigest.IsEmpty() || ConsolidateLimitInches != 0.0) { return false; }
+    else if (bOngoingConsolidation || !ConsolidateBoardDigest.IsEmpty() || ConsolidateLimitInches != 0.0) { return false; }
     if (IsAdvance())
     {
         if (AdvanceBonusInches < 1 || AdvanceBonusInches > 6 || AdvanceRollDigest.IsEmpty()) { return false; }
@@ -3108,6 +3168,7 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
         Exact(ChargeBoardDigest, Other.ChargeBoardDigest) &&
         ChargeLimitInches == Other.ChargeLimitInches && Exact(ChargeTargetId, Other.ChargeTargetId) &&
+        bOngoingConsolidation == Other.bOngoingConsolidation &&
         Exact(ConsolidateBoardDigest, Other.ConsolidateBoardDigest) &&
         ConsolidateLimitInches == Other.ConsolidateLimitInches &&
         Exact(PileInBoardDigest, Other.PileInBoardDigest) &&
@@ -4659,7 +4720,7 @@ FString MakeMeleeCommand(const FLiveCoreState& State, const FLiveCoreMeleeOffer&
 {
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Melee || State.Melee.Get() != &Offer ||
         !State.bHasSession || State.bBusy || State.bUnknown || State.bHandoffPending || State.bCanReconcile ||
-        !SafeId(CommandId) || !SafeId(State.SessionId) || !Exact(State.ViewerPlayerId, TEXT("player-b")) ||
+        !SafeId(CommandId) || !SafeId(State.SessionId) || !KnownPlayer(State.ViewerPlayerId) ||
         !Exact(State.RequestType, TEXT("submit_melee_declaration")) || !Exact(State.SessionId, Offer.SessionId) ||
         !Exact(State.ViewerPlayerId, Offer.ViewerId) || !Exact(State.RequestId, Offer.RequestId) ||
         State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||

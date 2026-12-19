@@ -1386,14 +1386,14 @@ bool FLiveCorePileInDraftTest::RunTest(const FString& Parameters)
 
 namespace
 {
-// Synthetic objective consolidation. Keep the public Fight movement descriptor
+// Synthetic Fight consolidation. Keep the public Fight movement descriptor
 // and use the same two rectangular models as the Pile In projection control.
-bool BuildConsolidateControl(FAutomationTestBase& Test, FPileInControl& C)
+bool BuildConsolidateControl(FAutomationTestBase& Test, FPileInControl& C, bool bOngoing = false, bool bActorB = true)
 {
-    if (!C.Build(Test, true)) { return false; }
+    if (!C.Build(Test, bActorB)) { return false; }
     C.State.bHasSession = true;
     C.State.SessionId = C.Root->GetStringField(TEXT("session_id"));
-    C.Request = TEXT("view-B:Consolidate.01");
+    C.Request = bActorB ? TEXT("view-B:Consolidate.01") : TEXT("view-A:Consolidate.02");
     C.Pending->SetStringField(TEXT("request_id"), C.Request);
     C.Proposal->SetStringField(TEXT("request_id"), C.Request);
     const auto Interaction = C.Pending->GetObjectField(TEXT("interaction"));
@@ -1405,10 +1405,14 @@ bool BuildConsolidateControl(FAutomationTestBase& Test, FPileInControl& C)
     Context->RemoveField(TEXT("legal_target_unit_instance_ids"));
     Context->SetStringField(TEXT("fight_movement_step"), TEXT("consolidate"));
     Context->SetStringField(TEXT("movement_mode"), TEXT("consolidate"));
-    Context->SetArrayField(TEXT("legal_consolidation_modes"), {MakeShared<FJsonValueString>(TEXT("objective"))});
-    const auto Enemy = C.Models->GetObjectField(TEXT("m1"));
-    Enemy->SetStringField(TEXT("state"), TEXT("destroyed"));
-    Enemy->SetField(TEXT("pose"), MakeShared<FJsonValueNull>());
+    Context->SetArrayField(TEXT("legal_consolidation_modes"),
+        {MakeShared<FJsonValueString>(bOngoing ? TEXT("ongoing") : TEXT("objective"))});
+    if (!bOngoing)
+    {
+        const auto Enemy = C.Models->GetObjectField(TEXT("m1"));
+        Enemy->SetStringField(TEXT("state"), TEXT("destroyed"));
+        Enemy->SetField(TEXT("pose"), MakeShared<FJsonValueNull>());
+    }
 
     const auto Objectives = MakeShared<FJsonObject>();
     TArray<TSharedPtr<FJsonValue>> Markers;
@@ -1447,10 +1451,63 @@ bool BuildConsolidateControl(FAutomationTestBase& Test, FPileInControl& C)
     Context->SetArrayField(TEXT("objective_markers"), MoveTemp(Markers));
     C.View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
         ->SetObjectField(TEXT("objectives_by_id"), Objectives);
-    return Test.TestTrue(TEXT("B can review the current objective consolidation"), C.Read() &&
+    return Test.TestTrue(TEXT("The actor can review the current consolidation"), C.Read() &&
         C.State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && C.State.Options.IsEmpty() &&
         C.State.Deployment.IsSet() && C.State.Deployment->IsConsolidate() && C.State.Deployment->Members.Num() == 1);
 }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOngoingConsolidateTest,
+    "Warhammer.LiveCore.Unit.Fight.OngoingConsolidate", LiveSessionTestFlags)
+bool FLiveCoreOngoingConsolidateTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    for (const bool bActorB : {true, false})
+    {
+        FPileInControl C;
+        if (!BuildConsolidateControl(*this, C, true, bActorB)) { return false; }
+        const auto Offer = *C.State.Deployment;
+        FDeploymentDraft Draft;
+        FDeploymentAim Aim;
+        if (!TestTrue(TEXT("Only the issued survivor can Stay"), C.State.Models.Num() == 2 &&
+            C.State.UnplacedModelCount == 0 && Offer.bOngoingConsolidation && Offer.AllowsStay() &&
+            !Offer.IsPathMove() && !Aim.Arm(C.State, 0) && Offer.Revision == C.State.ProjectionRevision &&
+            Offer.PlayerId.Equals(C.Actor, ESearchCase::CaseSensitive) && Offer.UnitId.Equals(C.Unit, ESearchCase::CaseSensitive) &&
+            Offer.Members[0].ModelId.Equals(bActorB ? TEXT("m5") : TEXT("m1"), ESearchCase::CaseSensitive) &&
+            !Draft.Review(Offer, {}) && Draft.ReviewStay(Offer, {}) && Draft.Offer.IsSet() &&
+            Draft.PlacementChoice() == ELiveCorePlacementChoice::Stay && Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty()))
+        { return false; }
+        const auto Wire = LiveCoreProtocol::MakeDeploymentCommand(*Draft.Offer, TEXT("stay"), Draft.Poses, Draft.PlacementChoice());
+        E01::FCommandEnvelope Envelope;
+        E01::FReadError Error;
+        if (!TestTrue(TEXT("Viewer-local request and revision"), E01::ReadCommandEnvelope(Wire, Envelope, Error,
+            E01::EWireProfile::Contract49) && Envelope.ExpectedSessionRevision == Offer.Revision && Envelope.RequestId.IsSet() &&
+            Envelope.RequestId->Equals(C.Request, ESearchCase::CaseSensitive))) { return false; }
+        const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+        TestTrue(TEXT("Explicit Stay sends only five fields"), Body->Values.Num() == 5 &&
+            Body->GetStringField(TEXT("proposal_request_id")).Equals(C.Request, ESearchCase::CaseSensitive) &&
+            Body->GetStringField(TEXT("unit_instance_id")).Equals(C.Unit, ESearchCase::CaseSensitive) &&
+            Body->GetStringField(TEXT("proposal_kind")) == TEXT("consolidate") &&
+            Body->GetStringField(TEXT("movement_phase_action")) == TEXT("consolidate") &&
+            Body->GetStringField(TEXT("movement_mode")) == TEXT("consolidate"));
+        auto Changed = Offer;
+        Changed.bOngoingConsolidation = false;
+        TestFalse(TEXT("A review cannot cross consolidation modes"), Offer.Matches(Changed));
+        const auto Context = C.Proposal->GetObjectField(TEXT("context"));
+        Context->SetArrayField(TEXT("legal_consolidation_modes"), {MakeShared<FJsonValueString>(TEXT("ongoing")),
+            MakeShared<FJsonValueString>(TEXT("objective"))});
+        TestTrue(TEXT("No automatic choice between modes"), C.Read() && !C.State.Deployment.IsSet());
+        Draft.OnSessionChanged(C.State);
+        TestFalse(TEXT("No stale Stay"), Draft.Offer.IsSet());
+        Context->SetArrayField(TEXT("legal_consolidation_modes"), {MakeShared<FJsonValueString>(TEXT("objective"))});
+        TestTrue(TEXT("No objective route with both placed"), C.Read() && !C.State.Deployment.IsSet());
+        Context->SetArrayField(TEXT("legal_consolidation_modes"), {MakeShared<FJsonValueString>(TEXT("ongoing"))});
+        C.Actor = bActorB ? TEXT("player-a") : TEXT("player-b");
+        C.View->SetStringField(TEXT("viewer_player_id"), C.Actor);
+        TestTrue(TEXT("The other viewer waits"), C.Read() &&
+            C.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && !C.State.Deployment.IsSet());
+    }
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreConsolidateScopeTest,
@@ -1489,7 +1546,7 @@ bool FLiveCoreConsolidateScopeTest::RunTest(const FString& Parameters)
     Block(TEXT("Missing objective inventory"), Context, TEXT("objective_markers"), MakeShared<FJsonValueNull>());
     Block(TEXT("Marker disagrees with board"), Marker, TEXT("x_inches"), MakeShared<FJsonValueNumber>(5.0));
     Block(TEXT("Duplicate marker"), Marker, TEXT("objective_marker_id"), Str(TEXT("marker-1")));
-    Block(TEXT("Unsupported consolidation mode"), Context, TEXT("legal_consolidation_modes"),
+    Block(TEXT("Ongoing requires both vehicles"), Context, TEXT("legal_consolidation_modes"),
         MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("ongoing"))}));
     Block(TEXT("Unsupported distance"), Context, TEXT("maximum_distance_inches"), MakeShared<FJsonValueNumber>(6.0));
     Block(TEXT("Enemy outside destruction route"), Enemy, TEXT("state"), Str(TEXT("removed")));
@@ -1742,18 +1799,18 @@ bool FLiveCoreFightStratagemTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightActivationTest, "Warhammer.LiveCore.Unit.Fight.Activation", LiveSessionTestFlags)
-bool FLiveCoreFightActivationTest::RunTest(const FString& Parameters)
+namespace
 {
-    using namespace Warhammer::LiveCore;
+FString FightActivationDecision(bool bReturn)
+{
     FString Decision = TEXT(R"({
-        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-b","request_id":"Activation-R",
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"@actor","request_id":"Activation-R",
         "decision_type":"select_fight_activation","is_parameterized":false,
         "payload":{@turn,"eligible_pass_available":false,"eligible_contexts":[@context],
             "step_states":[{"step":"start","status":"complete"},{"step":"pile_in","status":"complete"},
                 {"step":"fight","status":"active"},{"step":"consolidate","status":"pending"},{"step":"end","status":"pending"}]},
         "options":[{"option_id":"Pick-X","label":"Activate","payload":{@turn,"submission_kind":"select_fight_activation",
-            "fight_type":"normal","unit_instance_id":"carrier","eligibility_context":@context}}],
+            "fight_type":"normal","unit_instance_id":"@unit","eligibility_context":@context}}],
         "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"entity_selection",
             "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_entities"],
             "display_hints":{"confirm_label":"Confirm Selection","decline_label":null},
@@ -1765,11 +1822,79 @@ bool FLiveCoreFightActivationTest::RunTest(const FString& Parameters)
                 "submission_schema_ref":"finite-submission.schema.json","proposal_schema_ref":null}}
     })");
     Decision.ReplaceInline(TEXT("@turn"), TEXT(R"("game_id":"game-1","phase":"fight","active_player_id":"player-b",
-        "battle_round":1,"player_id":"player-b","ordering_band":"fights_first")"));
-    Decision.ReplaceInline(TEXT("@context"), TEXT(R"({"unit_instance_id":"carrier","player_id":"player-b",
-        "battle_round":1,"ordering_band":"fights_first","closest_enemy_distance_inches":0.25,
+        "battle_round":1,"player_id":"@actor","ordering_band":"@band")"));
+    Decision.ReplaceInline(TEXT("@context"), TEXT(R"({"unit_instance_id":"@unit","player_id":"@actor",
+        "battle_round":1,"ordering_band":"@band","closest_enemy_distance_inches":0.25,
         "more_than_pass_distance_from_all_enemies":false,
-        "eligibility_reasons":["charged_this_turn","engaged_at_fight_step_start","currently_engaged"]})"));
+        "eligibility_reasons":[@charged"engaged_at_fight_step_start","currently_engaged"]})"));
+    Decision.ReplaceInline(TEXT("@actor"), bReturn ? TEXT("player-a") : TEXT("player-b"));
+    Decision.ReplaceInline(TEXT("@unit"), bReturn ? TEXT("Alpha") : TEXT("carrier"));
+    Decision.ReplaceInline(TEXT("@band"), bReturn ? TEXT("remaining_combats") : TEXT("fights_first"));
+    Decision.ReplaceInline(TEXT("@charged"), bReturn ? TEXT("") : TEXT(R"("charged_this_turn",)"));
+    return Decision;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnActivationTest,
+    "Warhammer.LiveCore.Unit.Fight.ReturnActivation", LiveSessionTestFlags)
+bool FLiveCoreReturnActivationTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FPileInControl C;
+    E01::FReadError Error;
+    if (!C.Build(*this, false) || !TestTrue(TEXT("Synthetic return decision"),
+        E01::ParseObject(FightActivationDecision(true), C.Pending, Error))) { return false; }
+    C.View->SetObjectField(TEXT("pending_decision"), C.Pending);
+    C.View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
+    C.State.bHasSession = true;
+    C.State.SessionId = C.Root->GetStringField(TEXT("session_id"));
+    auto Finite = [&]()
+    {
+        return C.Read() && C.State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            C.State.Options.Num() == 1 && C.State.Options[0].bAvailable &&
+            C.State.Options[0].Id.Equals(TEXT("Pick-X"), ESearchCase::CaseSensitive);
+    };
+    if (!TestTrue(TEXT("B remains active while A selects the remaining combat"), Finite() &&
+        C.State.Models.Num() == 2 && C.State.Options[0].OfferedUnit.IsSet() &&
+        C.State.Options[0].OfferedUnit->bRemainingCombat &&
+        C.State.Options[0].OfferedUnit->ModelIds == TArray<FString>{TEXT("m1")})) { return false; }
+    const auto Members = FocusMembers(C.State, 0);
+    TestTrue(TEXT("Only A's vehicle focuses the issued choice"), Members.Num() == 1 &&
+        C.State.Models.IsValidIndex(Members[0]) && C.State.Models[Members[0]].Id == TEXT("m1") &&
+        FocusForModel(C.State, Members[0]) == 0 && FocusForModel(C.State, 1 - Members[0]) == INDEX_NONE);
+    const auto Request = C.Pending->GetObjectField(TEXT("payload"));
+    const auto Option = C.Pending->GetArrayField(TEXT("options"))[0]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Context = Request->GetArrayField(TEXT("eligible_contexts"))[0]->AsObject();
+    const auto Copy = Option->GetObjectField(TEXT("eligibility_context"));
+    auto NoFocus = [&]() { return Finite() && !C.State.Options[0].OfferedUnit && FocusMembers(C.State, 0).IsEmpty(); };
+    C.View->SetStringField(TEXT("active_player_id"), C.Actor);
+    TestTrue(TEXT("A cannot be active"), NoFocus());
+    C.View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    Request->SetBoolField(TEXT("eligible_pass_available"), true);
+    TestTrue(TEXT("Pass is outside this band"), NoFocus());
+    Request->SetBoolField(TEXT("eligible_pass_available"), false);
+    const auto Reasons = Context->GetArrayField(TEXT("eligibility_reasons"));
+    auto Charged = Reasons;
+    Charged.Insert(MakeShared<FJsonValueString>(TEXT("charged_this_turn")), 0);
+    for (const auto& Row : {Context, Copy}) { Row->SetArrayField(TEXT("eligibility_reasons"), Charged); }
+    TestTrue(TEXT("Both copies agree on an unsupported charge"), NoFocus());
+    for (const auto& Row : {Context, Copy}) { Row->SetArrayField(TEXT("eligibility_reasons"), Reasons); }
+    for (const auto& Row : {Request, Option, Context, Copy}) { Row->SetStringField(TEXT("ordering_band"), TEXT("fights_first")); }
+    TestTrue(TEXT("Consistent but wrong band"), NoFocus());
+    for (const auto& Row : {Request, Option, Context, Copy}) { Row->SetStringField(TEXT("ordering_band"), TEXT("remaining_combats")); }
+    TestTrue(TEXT("Original focus returns"), Finite() && C.State.Options[0].OfferedUnit.IsSet());
+    C.Actor = TEXT("player-b");
+    C.View->SetStringField(TEXT("viewer_player_id"), C.Actor);
+    TestTrue(TEXT("B waits for A"), C.Read() && C.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+        C.State.Options.IsEmpty() && FocusMembers(C.State, 0).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightActivationTest, "Warhammer.LiveCore.Unit.Fight.Activation", LiveSessionTestFlags)
+bool FLiveCoreFightActivationTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    const FString Decision = FightActivationDecision(false);
     TSharedPtr<FJsonObject> Root, Pending;
     if (!LoadUnitSelectionControl(*this, Decision, TEXT("fight"), Root, Pending)) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
