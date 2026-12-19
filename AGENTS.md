@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P4-FI2** on `codex/p4-fight-consolidate` from PR #56 merge `9147cb0`. Follow [Consolidate in place](docs/development/p4-fight-consolidate.md) with Core 49.3.0. Stop at the first decision after Consolidate.
+Completed **[P4-FI2 / PR #57](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/57)** on `codex/p4-fight-consolidate` from PR #56 merge `9147cb0`. Follow [Consolidate in place](docs/development/p4-fight-consolidate.md) with Core 49.3.0. Acceptance ends at the first decision after Consolidate. [574 checks](docs/plans/evidence/2026-12-19-p4consolidate-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p4consolidate-visible.json) passed. No owner retest is required.
 
 Completed **[P5-FI10 / PR #56](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/56)** on `codex/p5-melee-damage` from PR #55 merge `ee4dec7`. Follow [Defender saves and damage](docs/development/p5-melee-damage.md) with Core 49.3.0. Acceptance ends at the first request following the saves. [556 checks](docs/plans/evidence/2026-12-19-p5damage-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5damage-visible.json) passed. No owner retest is required.
 
