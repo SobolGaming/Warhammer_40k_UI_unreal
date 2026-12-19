@@ -1,0 +1,143 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "975918c5b9c13ce1c9c7acca9419e2a619370143",
+  "criteria": "bd1ac5cbf2ca15bdd6d27b5e69f0cffa48ce0e6f",
+  "runtimeSource": "83429096054f6f7614b94eb08027f08dc76c29ec",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 983717041,
+    "executableSha256": "d334c579159a1864edb46b17a37c6aef71f5493db6ba2d08a3438b8f8a8a78b8",
+    "inventory": {
+      "privatePath": ".local/development/p5terror-outside-copy.json",
+      "sha256": "e1bb478a1572d36e3a79d3147c6eed0dc68a44ae30b1929fa36a80b4d4b557bf"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5terror-package-result.json",
+      "sha256": "30102f9770b157718f1669999f98f7d80adf3494b32569bd313335345191d62b"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T050408Z-fc8e904b/uat-stdout.log",
+      "sha256": "854ec7c47457b883f11073c19d05a54178e8c10f027119ed55ac4dcd571b3e0e"
+    },
+    "startedUtc": "2026-12-19T05:04:08.8307309Z",
+    "finishedUtc": "2026-12-19T05:05:01.2580122Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5terror-offline.json",
+    "sha256": "a037cc87a765c71d71a3a585125c0afe044fe1562512a0be98a3cbf70dbb29d6"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T050530Z-139fc2a5c5774f7d9b915ad1204a0d82/result.json",
+        "sha256": "9308d810ba6f8b53dc59327d1b2ad6355d10b1c0cf6fdc9d7b2de0aadea1754e"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T050537Z-26813197fcb445629588b8ee2918c8f2/result.json",
+        "sha256": "5cc9491ca5314cfcc6a01d51e20db3ff0d83d16e2bada686acd172799ad7c3cd"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 105,
+      "report": {
+        "privatePath": ".local/development/p5terror-unit-20261219T050505Z/result.json",
+        "sha256": "45fa8cdb02d7d0a8b0e07ccf48b3a577e0ef2083867aafd812927f1132f16bf4"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T050623Z-de6a10ecd9eb4b14bafd759a8c425ea0/result.json",
+        "sha256": "78a17fd93632dcbfad28ea957f2774d3297b8b56d5c91d678fd025046885ad05"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5terror-attach-result.json",
+        "sha256": "c742714ed3aaa1660e92585aa3b8cce7225035e7086af9b84ce9ed13495c6dba"
+      }
+    },
+    "TerrorSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5terror-ingress-20261219T050846Z/result.json",
+        "sha256": "31ebef47e3ff85cd3a059a34cfa7589b16bf5424d9bc29d3924601b052fe7c1c"
+      },
+      "views": {
+        "privatePath": ".local/development/p5terror-ingress-verification.json",
+        "sha256": "d05b933930232ab2c9d7776c0e69e5ea0fab069b39ade6bf830f95f6dd79b004"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5terror-real-outer-stop.json",
+    "sha256": "73ae0cadd480555d1e7887b828c31f0de010a431ec90da4bb59dade2e38ac15e"
+  },
+  "testsFinishedUtc": "2026-12-19T05:09:14.6149807Z",
+  "helperRevision": "83429096054f6f7614b94eb08027f08dc76c29ec",
+  "offlineVerifier": {
+    "passed": 163,
+    "report": {
+      "privatePath": ".local/development/p5terror-verifier.json",
+      "sha256": "fb80b1bdc9c9a1e3e4f5580b8f39967f6d61bce4829431f9111623f43751c968"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing C4701 warning for Origin in E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 429,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5terror-code.md",
+      "sha256": "4395a499b646ada156ee432e4bb0097b1fd096e45cbf3654bd97840cf5bb2e48"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5terror-req.md",
+      "sha256": "47609c142884de1040382e59fa0481e045f0a6a948081f43a5bef1bfb4f2c317"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-fight-start.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A waited during Fight. B refreshed and selected A’s vehicle once. HTTP 200 and a single accepted action preceded a wait for A. The handoff revealed A’s own offer targeting B. Both histories confirmed the forced Battle-shock test at -1, the roll and its resolution, unchanged vehicles and CP, and A’s pending decision.",
+  "limits": "One selection and a reciprocal offer in the two-vehicle game. Presenting the result, acting on A’s offer, movement and Linux need separate verification.",
+  "superseded": {
+    "source": "cdbebcfa5eddafdc5d0a513bbdb208bd3c1dba3f",
+    "code": {
+      "privatePath": ".local/development/p5terror-initial-cdbebcf/p5terror-code.md",
+      "sha256": "431fb2d65bb43ab5b11745cce3ff025ddb50fbea4df1aacda12cccd2d5225441"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5terror-initial-cdbebcf/p5terror-req.md",
+      "sha256": "abc2a8ec09b964c3b4be020737ff01d9537e905215374d942e5f411fb4fb8b52"
+    },
+    "priorUnitReport": {
+      "privatePath": ".local/development/p5terror-initial-cdbebcf/p5terror-unit-summary.json",
+      "sha256": "d50427c34429e4ba9e3f4f916a436c40d8d43e499f5d90d8d5b036083c4d0143"
+    },
+    "status": "Review found a conditional effect could be presented as unconditional. The parser also accepted decimal modifiers and mismatched metadata. The first build passed Unit, Resources and Managed. A source guard stopped Attach on the modified tree. No visible launch for this candidate."
+  }
+}

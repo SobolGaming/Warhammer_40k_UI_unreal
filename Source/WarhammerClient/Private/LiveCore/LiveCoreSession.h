@@ -268,6 +268,12 @@ struct FLiveCoreDeploymentRequest
 };
 
 // A projection-only annotation on an already issued finite decision.
+struct FLiveCoreFightStart
+{
+    FString Ability, UnitId, TargetId;
+    int32 Modifier = 0;
+};
+
 struct FLiveCoreImpact
 {
     FString UnitId;
@@ -409,6 +415,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreRollOffer> ChargeRoll;
     TOptional<FLiveCoreChargeTarget> ChargeTarget;
     TOptional<FLiveCoreImpact> Impact;
+    TOptional<FLiveCoreFightStart> FightStart;
     TOptional<FLiveCoreAttackDice> AttackDice;
     TOptional<LiveCoreAttackOutcome::FResult> AttackOutcome;
     TOptional<LiveCoreAttackOutcome::FChargeResult> ChargeOutcome;

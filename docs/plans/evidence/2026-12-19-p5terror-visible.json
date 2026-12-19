@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "975918c5b9c13ce1c9c7acca9419e2a619370143",
+  "criteria": "bd1ac5cbf2ca15bdd6d27b5e69f0cffa48ce0e6f",
+  "runtimeSource": "83429096054f6f7614b94eb08027f08dc76c29ec",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 983717041,
+    "executableSha256": "d334c579159a1864edb46b17a37c6aef71f5493db6ba2d08a3438b8f8a8a78b8",
+    "inventory": {
+      "privatePath": ".local/development/p5terror-outside-copy.json",
+      "sha256": "e1bb478a1572d36e3a79d3147c6eed0dc68a44ae30b1929fa36a80b4d4b557bf"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5terror-package-result.json",
+      "sha256": "30102f9770b157718f1669999f98f7d80adf3494b32569bd313335345191d62b"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "12e9582667623239727b7b1e23c806cb59b7b8e3",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5terror-visible-20261219T051147Z-c8fecef0c41448fd905224b8f2c055f6/result.json",
+    "sha256": "3a998e8b56e63c6bcc9ae279241f5334e79d412f37cab93122a03428d585de29"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T05:11:47.4802151Z",
+    "finishedUtc": "2026-12-19T05:12:40.3850392Z",
+    "gameLifetimeSeconds": 50.3147051,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 12,
+    "index": {
+      "privatePath": ".local/development/p5terror-visible-captures/index.json",
+      "sha256": "ab9835326a642108b63f3aaf2709d9a98680921d073300f813a2cfd766257037"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5terror-screen-verify.json",
+    "sha256": "4664d5a7b8a06c433747b0ae140381b77a6aa4d489082145e77c6c876bca4eaa"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5terror-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T05:12:42.7839861Z"
+  },
+  "P5TERROR-V1": "A saw a waiting message at revision 205. A private handoff revealed B’s Terror of Khorne offer, source, enemy, the -1 Battle-shock modifier and both immediate actions. Refresh left B at revision 204 with no acceptances.",
+  "P5TERROR-V2": "B selected A once. The summary and buttons disappeared during the update. B then waited with HTTP 200 and one acceptance at revision 213. After a private handoff, A saw the source and enemy reversed at revision 214 with both choices intact. Neither was submitted.",
+  "limits": "Windows x64 in a two-vehicle game. The result was checked in both histories. Result presentation, submitting A’s choice, Fight movement and Linux remain separate.",
+  "log": {
+    "privatePath": ".local/development/p5terror-visible-20261219T051147Z-c8fecef0c41448fd905224b8f2c055f6/native.log",
+    "sha256": "a6c0bd9edeeb435d826f56f35f3eedede4c920a53528f8f7db2f095f7eab7830"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "83429096054f6f7614b94eb08027f08dc76c29ec"
+}

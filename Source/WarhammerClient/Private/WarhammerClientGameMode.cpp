@@ -456,6 +456,7 @@ public:
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
                     if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
                     if (V.AttackDice.IsSet()) { return FText::FromString(TEXT("Re-roll one attack die")); }
+                    if (V.FightStart.IsSet()) { return FText::FromString(V.FightStart->Ability); }
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
@@ -548,6 +549,13 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("%s\n\nNumber of attacks   /   %d  +  %d\n\nCommand Re-roll is active. Pick one die to replace now. The other die stays as rolled."),
                                     *Dice.UnitId, Dice.Faces[0], Dice.Faces[1]));
+                            }
+                            if (Value.FightStart.IsSet())
+                            {
+                                const auto& Offer = Value.FightStart.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Fight start    /    Optional ability\nUnit    %s\nEnemy    %s\nSelect the enemy to force a Battle-shock test at %d.\nSubmit now sends your choice to Core."),
+                                    *Offer.UnitId, *Offer.TargetId, Offer.Modifier));
                             }
                             if (Value.Impact.IsSet())
                             {

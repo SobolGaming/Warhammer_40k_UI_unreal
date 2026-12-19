@@ -1487,6 +1487,209 @@ bool SingleShotModel(const TSharedPtr<FJsonObject>& Models, const FString& Unit,
     return !Id.IsEmpty();
 }
 
+bool PairOpportunity(const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options)
+{
+    if (Options.Num() != 2) { return false; }
+    // The finite reader already checked each option object and its unique ID.
+    const auto UI = Object(Pending, TEXT("interaction"));
+    const auto Constraints = Object(UI, TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    const auto A = Options[0]->AsObject();
+    const auto B = Options[1]->AsObject();
+    FString First, Second;
+    if (!String(A, TEXT("option_id"), First) || First.TrimStartAndEnd().IsEmpty() ||
+        !String(B, TEXT("option_id"), Second) || Second.TrimStartAndEnd().IsEmpty() || Exact(First, Second) ||
+        !IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) ||
+        !IsString(UI, TEXT("interaction_kind"), TEXT("opportunity_window")) ||
+        !IsString(UI, TEXT("submission_kind"), TEXT("finite")) || !Null(UI, TEXT("proposal_kind")) ||
+        !ExactStrings(UI, TEXT("selected_entity_ids"), {}) || !ExactStrings(UI, TEXT("required_inputs"), {TEXT("selected_option")}) ||
+        !ExactStrings(Constraints, TEXT("candidate_option_ids"), {*First, *Second}) ||
+        !MatchesInteger(Constraints, TEXT("minimum_selections"), 1) || !MatchesInteger(Constraints, TEXT("maximum_selections"), 1) ||
+        !IsString(Constraints, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json")) ||
+        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 || (*Variants)[0]->Type != EJson::Object) { return false; }
+    const auto Variant = (*Variants)[0]->AsObject();
+    if (!IsString(Variant, TEXT("variant_id"), TEXT("finite_option")) ||
+        !IsString(Variant, TEXT("interaction_kind"), TEXT("opportunity_window")) || !Null(Variant, TEXT("proposal_schema_ref")) ||
+        !ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")})) { return false; }
+    return true;
+}
+
+// Core's modifier type is an integer. Keep the number token distinct from -1.0 or -1e0.
+bool IsMinusOne(const TSharedPtr<FJsonObject>& Source, const TCHAR* Key)
+{
+    const auto Value = Field(Source, Key);
+    FString Token;
+    return Value && Value->Type == EJson::Number && Value->PreferStringRepresentation() &&
+        Value->TryGetString(Token) && Exact(Token, TEXT("-1"));
+}
+
+bool FightHexId(const FString& Value)
+{
+    if (Value.Len() != 64) { return false; }
+    for (TCHAR C : Value)
+    {
+        if (!(C >= TEXT('0') && C <= TEXT('9')) && !(C >= TEXT('a') && C <= TEXT('f'))) { return false; }
+    }
+    return true;
+}
+
+// Fight starts with an optional catalog ability. Actors can alternate while the turn stays with the charger.
+TOptional<FLiveCoreFightStart> FightStartOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor)
+{
+    const auto Payload = Object(Pending, TEXT("payload"));
+    FLiveCoreFightStart Result;
+    int64 Round = 0;
+    FString Active, Hash, Id;
+    if (!Models || Options.Num() != 2 || GameId.IsEmpty() || !KnownPlayer(Actor) ||
+        !IsString(Projection, TEXT("game_id"), *GameId) || !IsString(Projection, TEXT("viewer_player_id"), *Actor) ||
+        !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
+        !Null(Projection, TEXT("pending_proposal")) || !IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) ||
+        !String(Projection, TEXT("active_player_id"), Active) || !KnownPlayer(Active) ||
+        !Revision(Projection, TEXT("battle_round"), Round) || Round < 1 ||
+        !String(Pending, TEXT("request_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Pending, TEXT("actor_id"), *Actor) || !PairOpportunity(Pending, Options) ||
+        !String(Payload, TEXT("source_unit_instance_id"), Result.UnitId) || !SafeId(Result.UnitId) ||
+        !String(Payload, TEXT("ability_name"), Result.Ability) || !Exact(Result.Ability, TEXT("Terror of Khorne")) ||
+        !String(Payload, TEXT("rule_ir_hash"), Hash) || !FightHexId(Hash)) { return {}; }
+
+    const FString Rule = TEXT("gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:rampaging-terrors");
+    const TCHAR* Selection = TEXT("terror-01-target");
+    const TCHAR* EffectId = TEXT("terror-02-battle-shock");
+    const TCHAR* Submission = TEXT("catalog_selected_target_fight_start_effect");
+    const auto MatchesAbility = [&](const TSharedPtr<FJsonObject>& Source)
+    {
+        return IsString(Source, TEXT("catalog_record_id"), *(Rule + TEXT(":rule"))) &&
+            IsString(Source, TEXT("ability_id"), *(Rule + TEXT(":terror-of-khorne"))) &&
+            IsString(Source, TEXT("ability_name"), *Result.Ability) &&
+            IsString(Source, TEXT("selection_clause_id"), Selection) &&
+            IsString(Source, TEXT("source_unit_instance_id"), *Result.UnitId) && Null(Source, TEXT("source_model_instance_id"));
+    };
+    const auto Turn = [&](const TSharedPtr<FJsonObject>& Source)
+    {
+        return IsString(Source, TEXT("game_id"), *GameId) && IsString(Source, TEXT("phase"), TEXT("fight")) &&
+            MatchesInteger(Source, TEXT("battle_round"), Round) && IsString(Source, TEXT("player_id"), *Actor) &&
+            IsString(Source, TEXT("active_player_id"), *Active);
+    };
+    const auto Clause = Object(Payload, TEXT("selection_clause"));
+    const FString SelectionHash = OfferDigest(Clause);
+    const auto Common = [&](const TSharedPtr<FJsonObject>& Source)
+    {
+        bool bOptional = false;
+        return MatchesAbility(Source) && Turn(Source) && IsString(Source, TEXT("source_rule_id"), *Rule) &&
+            IsString(Source, TEXT("rule_ir_hash"), *Hash) && IsString(Source, TEXT("hook_id"), TEXT("catalog-ir:selected-target-effect")) &&
+            IsString(Source, TEXT("submission_kind"), Submission) && ExactStrings(Source, TEXT("effect_clause_ids"), {EffectId}) &&
+            Boolean(Source, TEXT("optional"), bOptional) && bOptional && !SelectionHash.IsEmpty() &&
+            Exact(OfferDigest(Object(Source, TEXT("selection_clause"))), SelectionHash);
+    };
+    const auto OnlyObject = [](const TSharedPtr<FJsonObject>& Source, const TCHAR* Key) -> TSharedPtr<FJsonObject>
+    {
+        const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+        return Array(Source, Key, List) && List->Num() == 1 && (*List)[0]->Type == EJson::Object ? (*List)[0]->AsObject() : nullptr;
+    };
+    const auto Mapping = OnlyObject(Payload, TEXT("available_catalog_selected_target_options"));
+    FString SelectId;
+    if (!Common(Payload) || Payload->Values.Num() != 20 || !IsString(Clause, TEXT("clause_id"), Selection) ||
+        !IsString(Object(Clause, TEXT("target")), TEXT("kind"), TEXT("enemy_unit")) ||
+        !String(Mapping, TEXT("option_id"), SelectId) || !String(Mapping, TEXT("target_unit_instance_id"), Result.TargetId) ||
+        Mapping->Values.Num() != 2 || !SafeId(Result.TargetId) || Exact(Result.TargetId, Result.UnitId) ||
+        !ExactStrings(Payload, TEXT("available_target_unit_instance_ids"), {*Result.TargetId})) { return {}; }
+    const FString Enemy = Exact(Actor, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a");
+    FString SourceModel, TargetModel;
+    if (!SingleShotModel(Models, Result.UnitId, Actor, SourceModel) ||
+        !SingleShotModel(Models, Result.TargetId, Enemy, TargetModel)) { return {}; }
+
+    auto Use = Options[0]->AsObject();
+    auto Pass = Options[1]->AsObject();
+    if (!IsString(Use, TEXT("option_id"), *SelectId)) { Swap(Use, Pass); }
+    const auto Choice = Object(Use, TEXT("payload"));
+    const auto Decline = Object(Pass, TEXT("payload"));
+    const auto Record = OnlyObject(Choice, TEXT("generic_rule_effect_records"));
+    bool bUse = false, bPass = false;
+    const auto Expiration = Object(Record, TEXT("expiration"));
+    if (!IsString(Use, TEXT("option_id"), *SelectId) || !IsString(Use, TEXT("label"), *(TEXT("Select ") + Result.TargetId)) ||
+        !IsString(Pass, TEXT("label"), TEXT("Do not use this ability")) || !Common(Choice) || !Common(Decline) ||
+        Choice->Values.Num() != 21 || Decline->Values.Num() != 21 ||
+        !Boolean(Decline, TEXT("use_ability"), bPass) || bPass || !Null(Decline, TEXT("selected_catalog_target_effect")) ||
+        !ExactStrings(Decline, TEXT("generic_rule_effect_records"), {}) ||
+        !Boolean(Choice, TEXT("use_ability"), bUse) || !bUse ||
+        !Exact(OfferDigest(Mapping), OfferDigest(Object(Choice, TEXT("selected_catalog_target_effect")))) ||
+        !MatchesAbility(Record) || Record->Values.Num() != 17 || Field(Record, TEXT("immediate_effect_condition")) ||
+        !IsString(Record, TEXT("owner_player_id"), *Actor) ||
+        !IsString(Expiration, TEXT("expiration_kind"), TEXT("end_phase")) || !MatchesInteger(Expiration, TEXT("battle_round"), Round) ||
+        !IsString(Expiration, TEXT("phase"), TEXT("fight")) || !IsString(Expiration, TEXT("player_id"), *Active) ||
+        !IsString(Record, TEXT("source_rule_id"), *Rule) || !IsString(Record, TEXT("started_phase"), TEXT("fight")) ||
+        !MatchesInteger(Record, TEXT("started_battle_round"), Round) || !IsString(Record, TEXT("effect_clause_id"), EffectId) ||
+        !MatchesInteger(Record, TEXT("effect_index"), 0) || !IsString(Record, TEXT("selected_target_unit_instance_id"), *Result.TargetId) ||
+        !ExactStrings(Record, TEXT("target_unit_instance_ids"), {*Result.TargetId}) ||
+        !IsString(Record, TEXT("immediate_effect_kind"), TEXT("force_battle_shock_test"))) { return {}; }
+
+    const auto Detail = Object(Record, TEXT("effect_payload"));
+    const auto Binding = Object(Detail, TEXT("catalog_selected_target"));
+    const auto Context = Object(Detail, TEXT("context"));
+    const auto Trigger = Object(Context, TEXT("trigger_payload"));
+    const auto Effect = Object(Detail, TEXT("effect"));
+    const auto EffectTarget = Object(Detail, TEXT("target"));
+    FString TimingId;
+    bool bPersist = false;
+    if (!IsString(Detail, TEXT("effect_kind"), TEXT("generic_rule_execution")) ||
+        !Null(Detail, TEXT("duration")) || !ExactStrings(Detail, TEXT("conditions"), {}) ||
+        !IsString(EffectTarget, TEXT("kind"), TEXT("selected_target")) || !ExactStrings(EffectTarget, TEXT("parameters"), {}) ||
+        !IsString(Binding, TEXT("hook_id"), TEXT("catalog-ir:selected-target-effect")) ||
+        Field(Binding, TEXT("attack_sequence_completed_event_id")) || Binding->Values.Num() != 10 ||
+        !String(Context, TEXT("timing_window_id"), TimingId) || !TimingId.RemoveFromStart(TEXT("view-window-"), ESearchCase::CaseSensitive) ||
+        !FightHexId(TimingId) || !Null(Context, TEXT("target_player_id")) ||
+        !Boolean(Context, TEXT("record_persisting_effects"), bPersist) || bPersist ||
+        !IsString(Detail, TEXT("rule_id"), *(Rule + TEXT(":rule"))) || !IsString(Detail, TEXT("source_id"), *Rule) ||
+        !IsString(Detail, TEXT("rule_ir_hash"), *Hash) || !IsString(Detail, TEXT("clause_id"), EffectId) ||
+        !MatchesInteger(Detail, TEXT("effect_index"), 0) || !ExactStrings(Detail, TEXT("target_unit_instance_ids"), {*Result.TargetId}) ||
+        !MatchesAbility(Binding) || !IsString(Binding, TEXT("selected_target_unit_instance_id"), *Result.TargetId) ||
+        !IsString(Binding, TEXT("submission_kind"), Submission) || !Null(Binding, TEXT("attack_sequence_id")) ||
+        !Turn(Context) || !IsString(Context, TEXT("source_unit_instance_id"), *Result.UnitId) || !Null(Context, TEXT("source_model_instance_id")) ||
+        !ExactStrings(Context, TEXT("target_unit_instance_ids"), {*Result.TargetId}) ||
+        !IsString(Trigger, TEXT("selected_target_unit_instance_id"), *Result.TargetId) ||
+        !ExactStrings(Trigger, TEXT("selected_target_unit_instance_ids"), {*Result.TargetId}) ||
+        !IsString(Trigger, TEXT("catalog_record_id"), *(Rule + TEXT(":rule"))) || !IsString(Trigger, TEXT("selection_clause_id"), Selection) ||
+        !IsString(Trigger, TEXT("submission_kind"), Submission) ||
+        !IsString(Effect, TEXT("kind"), TEXT("set_contextual_status"))) { return {}; }
+    const auto Parameter = [](const TSharedPtr<FJsonObject>& Source, const TCHAR* Name) -> TSharedPtr<FJsonObject>
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Parameters = nullptr;
+        if (!Array(Source, TEXT("parameters"), Parameters)) { return {}; }
+        TSharedPtr<FJsonObject> Match;
+        for (const auto& Value : *Parameters)
+        {
+            if (Value->Type != EJson::Object) { return {}; }
+            const auto Item = Value->AsObject();
+            if (!IsString(Item, TEXT("key"), Name)) { continue; }
+            if (Match) { return {}; }
+            Match = Item;
+        }
+        return Match;
+    };
+    const auto Timing = Object(Clause, TEXT("trigger"));
+    bool bRequired = false, bOptionalTiming = false;
+    const TArray<TSharedPtr<FJsonValue>>* Parameters = nullptr;
+    if (!IsString(Timing, TEXT("kind"), TEXT("timing_window")) ||
+        !Array(Timing, TEXT("parameters"), Parameters) || Parameters->Num() != 4 ||
+        !Null(Parameter(Timing, TEXT("owner")), TEXT("value")) ||
+        !Boolean(Parameter(Timing, TEXT("optional")), TEXT("value"), bOptionalTiming) || !bOptionalTiming ||
+        !IsString(Parameter(Object(Clause, TEXT("target")), TEXT("allegiance")), TEXT("value"), TEXT("enemy")) ||
+        !IsString(Parameter(Timing, TEXT("edge")), TEXT("value"), TEXT("start")) ||
+        !IsString(Parameter(Timing, TEXT("phase")), TEXT("value"), TEXT("fight")) ||
+        !Array(Effect, TEXT("parameters"), Parameters) || Parameters->Num() != 7 ||
+        !IsString(Parameter(Effect, TEXT("reason")), TEXT("value"), TEXT("forced_by_ability")) ||
+        !IsString(Parameter(Effect, TEXT("rules_context")), TEXT("value"), TEXT("battle_shock")) ||
+        !IsString(Parameter(Effect, TEXT("target_scope")), TEXT("value"), TEXT("selected_unit")) ||
+        !IsString(Parameter(Effect, TEXT("selected_target_unit_instance_id")), TEXT("value"), *Result.TargetId) ||
+        !IsString(Parameter(Effect, TEXT("status")), TEXT("value"), TEXT("force_battle_shock_test")) ||
+        !Boolean(Parameter(Effect, TEXT("required")), TEXT("value"), bRequired) || !bRequired ||
+        !IsMinusOne(Parameter(Effect, TEXT("roll_modifier")), TEXT("value"))) { return {}; }
+    Result.Modifier = -1;
+    return Result;
+}
+
 // Annotate only the acting viewer's finite offer. Core supplies the selected
 // model and enemy. The catalog reports only the base CP price.
 TOptional<FLiveCoreImpact> ImpactOffer(const TSharedPtr<FJsonObject>& Projection,
@@ -1520,30 +1723,11 @@ TOptional<FLiveCoreImpact> ImpactOffer(const TSharedPtr<FJsonObject>& Projection
         !HasId(Trigger, TEXT("trigger_event_id")) || !String(Trigger, TEXT("triggering_unit_instance_id"), Result.UnitId) ||
         Result.UnitId.TrimStartAndEnd().IsEmpty()) { return {}; }
 
-    // The finite reader already checked each option object and its unique ID.
-    const auto UI = Object(Pending, TEXT("interaction"));
-    const auto Constraints = Object(UI, TEXT("constraints"));
-    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    if (!PairOpportunity(Pending, Options)) { return {}; }
     auto Use = Options[0]->AsObject();
     auto Decline = Options[1]->AsObject();
-    FString First, Second;
-    if (!String(Use, TEXT("option_id"), First) || First.TrimStartAndEnd().IsEmpty() ||
-        !String(Decline, TEXT("option_id"), Second) || Second.TrimStartAndEnd().IsEmpty() || Exact(First, Second) ||
-        !IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) ||
-        !IsString(UI, TEXT("interaction_kind"), TEXT("opportunity_window")) ||
-        !IsString(UI, TEXT("submission_kind"), TEXT("finite")) || !Null(UI, TEXT("proposal_kind")) ||
-        !ExactStrings(UI, TEXT("selected_entity_ids"), {}) || !ExactStrings(UI, TEXT("required_inputs"), {TEXT("selected_option")}) ||
-        !ExactStrings(Constraints, TEXT("candidate_option_ids"), {*First, *Second}) ||
-        !MatchesInteger(Constraints, TEXT("minimum_selections"), 1) || !MatchesInteger(Constraints, TEXT("maximum_selections"), 1) ||
-        !IsString(Constraints, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json")) ||
-        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 || (*Variants)[0]->Type != EJson::Object) { return {}; }
-    const auto Variant = (*Variants)[0]->AsObject();
-    if (!IsString(Variant, TEXT("variant_id"), TEXT("finite_option")) ||
-        !IsString(Variant, TEXT("interaction_kind"), TEXT("opportunity_window")) || !Null(Variant, TEXT("proposal_schema_ref")) ||
-        !ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")})) { return {}; }
-
     const TCHAR* Pass = TEXT("decline_stratagem_window");
-    if (Exact(First, Pass)) { Swap(Use, Decline); }
+    if (IsString(Use, TEXT("option_id"), Pass)) { Swap(Use, Decline); }
     const auto DeclinePayload = Object(Decline, TEXT("payload"));
     const auto Choice = Object(Use, TEXT("payload"));
     const auto Binding = Object(Choice, TEXT("target_binding"));
@@ -2625,7 +2809,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -2814,6 +2998,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     else
                     { Candidate.AttackCount = RerollOffer(AttackRollKind, P, Pending, *Options, ExpectedGameId, Actor); }
                 }
+                else if (Exact(Candidate.RequestType, TEXT("select_faction_rule_fight_phase_start_option")))
+                { Candidate.FightStart = FightStartOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
                 else if (Exact(Candidate.RequestType, TEXT("select_attack_weapon_group")))
                 { BindWeaponGroups(P, Pending, Models, *Options, ExpectedGameId, Actor, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_dice_reroll")))
@@ -2856,7 +3042,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 

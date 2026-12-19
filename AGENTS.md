@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Completed **[P5-FI1 / PR #46](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/46)** on `codex/p5-fight-start` from PR #45 merge `975918c`. Follow [Fight start ability](docs/development/p5-fight-start.md) with Core 49.3.0. Acceptance ends at A’s reciprocal Fight choice. [429 checks](docs/plans/evidence/2026-12-19-p5terror-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5terror-visible.json) passed. No owner retest is required.
+
 Completed **[P5-CH5 / PR #45](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/45)** on `codex/p5-crushing-impact` from PR #44 merge `46946fb`. Follow [Crushing Impact offer](docs/development/p5-crushing-impact.md) with Core 49.3.0. Acceptance ends at the first Fight choice. [417 checks](docs/plans/evidence/2026-12-19-p5impact-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5impact-visible.json) passed. No owner retest is required.
 
 Completed **[P5-CH4 / PR #44](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/44)** on `codex/p5-charge-miss` from PR #43 merge `b1ecf67`. Follow [Missed Charge](docs/development/p5-charge-miss.md) with Core 49.3.0. Acceptance ends at B’s Movement decision. [409 checks](docs/plans/evidence/2026-12-19-p5miss-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5miss-visible.json) passed. No owner retest is required.

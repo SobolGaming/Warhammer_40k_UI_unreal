@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Fight start](docs/development/p5-fight-start.md)** shows which unit can use Terror of Khorne and which enemy would take a Battle-shock test at -1. Selecting the enemy sends the choice immediately. In the two-vehicle game B can use the ability, then hand off for A’s own choice during B’s turn.
+
 **[Crushing Impact](docs/development/p5-crushing-impact.md)** shows the charging unit and model, the enemy and the base CP cost for one post-Charge offer. Submit now sends the selected option immediately. Declining in the two-vehicle example starts Fight with a Terror of Khorne choice.
 
 **[Charge target](docs/development/p5-charge-target.md)** shows the charging unit, final roll, movement limit and distance when Core offers one target and a decline. Choose the target to continue to the Charge Move request. For one ordinary ground model, [Charge Move](docs/development/p4-charge-move.md) carries that committed target into the path editor. Check the limit, enter the endpoint and facing, then review the pink preview. Confirm once to send the path. Cancel clears the local draft and leaves the request pending. Core 49.3.0 [rejects a no-move submission after target selection](https://github.com/SobolGaming/Warhammer_40k_AI/issues/867).
