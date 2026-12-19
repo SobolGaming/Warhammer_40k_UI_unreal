@@ -379,9 +379,16 @@ public:
                     .Text_Lambda([this]() { return FText::FromString(State().Phase.IsEmpty()
                         ? FString(TEXT("Session setup")) : State().Phase.Replace(TEXT("_"), TEXT(" ")).ToUpper()); })]]
             + SHorizontalBox::Slot().FillWidth(1).Padding(16, 0).VAlign(VAlign_Center)
-            [SNew(STextBlock).ColorAndOpacity(Muted).Font(Font(11))
-                .OverflowPolicy(ETextOverflowPolicy::Ellipsis)
-                .Text_Lambda([this]() { return FText::FromString(State().MissionSummary.Replace(TEXT("_"), TEXT(" "))); })]
+            [SNew(SVerticalBox).Clipping(EWidgetClipping::ClipToBounds)
+                + SVerticalBox::Slot().AutoHeight()
+                [SNew(STextBlock).ColorAndOpacity(Brass).Font(Font(10, true))
+                    .Visibility_Lambda([this]() { return Visible(State().PublicPoints.IsSet()); })
+                    .OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+                    .Text_Lambda([this]() { return FText::FromString(Warhammer::LiveCore::PublicPointsSummary(State())); })]
+                + SVerticalBox::Slot().AutoHeight()
+                [SNew(STextBlock).ColorAndOpacity(Muted).Font(Font(11))
+                    .OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+                    .Text_Lambda([this]() { return FText::FromString(State().MissionSummary.Replace(TEXT("_"), TEXT(" "))); })]]
             + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
             [SNew(SHorizontalBox).Visibility_Lambda([this]() { return Visible(State().bHasSession); })
                 + SHorizontalBox::Slot().AutoWidth()
