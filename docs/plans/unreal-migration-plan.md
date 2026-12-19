@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 331, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 332, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-END1 — Choose the end of turn mission order
+
+[PR #60](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/60) merged at 2026-12-19 10:11:37 UTC as `9747344a535fd39da2823e9141abec1b60641190`. Branch `codex/p5-score-order` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue from [the Consolidate check](../development/p4-fight-consolidate.md) after A’s vehicle is destroyed. Core still reports Fight while it asks B for mission order.
+
+### Implementation
+
+- [ ] Show readable names for the two public mandatory choices, Outmanoeuvre and fixed Bring It Down. Keep the issued order, exact viewer identities and original finite option IDs. Distinguish choosing the next mission from awarding points.
+- [ ] Only B can act on this offer. Reject inconsistent timing, owner, participants and options. Invalidate old controls on refresh and handoff. Preserve unrelated sequencing.
+- [ ] Choose Bring It Down first, read the resulting board and stop at the next decision. Leave other mission pairs, scoring summaries, further commands and local score calculations outside this change.
+
+### Verification
+
+- [ ] Run independent reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Check the selected order against both public histories, mission events, next request, surviving vehicle and normal shutdown.
+- [ ] **P5ORDER-V1 — Check the mission choices.** Open as A and verify the wait, hand off privately to B, inspect the two named choices and refresh. Verify the board and zero acceptances.
+- [ ] **P5ORDER-V2 — Choose Bring It Down first.** Submit once. Check HTTP 200, one acceptance, the new decision and no stale scoring options. Hand off to A, inspect the corresponding view, close and compare with both histories. Leave the next decision unanswered.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-score-order.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-FI13 — Show the Counteroffensive offer and its blocked decline
 
