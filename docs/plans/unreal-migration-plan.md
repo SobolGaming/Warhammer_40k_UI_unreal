@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 356, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 357, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-TR1 — Choose the Ranger reaction during the opposing Movement phase
 
-[PR #68](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/68) merged at 2026-12-19 13:42:46 UTC as `0c56ebbce9e379c54ba61570919a1a8d98be2d3e`. Branch `codex/p4-ranger-reaction` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Cover Path of the Outcast after a Normal Move with one eligible Ranger unit. Core calls the following proposal `surge_move` and specifies normal movement in the nested descriptor. Leave editing and sending the path for P4-TR2. Other triggers and a full tournament roster remain separate.
+[PR #68](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/68) merged at 2026-12-19 13:42:46 UTC as `0c56ebbce9e379c54ba61570919a1a8d98be2d3e`. [PR #69](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/69) starts there on `codex/p4-ranger-reaction`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Cover Path of the Outcast after a Normal Move with one eligible Ranger unit. Core calls the following proposal `surge_move` and specifies normal movement in the nested descriptor. Leave editing and sending the path for P4-TR2. Other triggers and a full tournament roster remain separate.
 
 ### Implementation
 
-- [ ] Read the current viewer’s optional Ranger reaction, including source, timing, eligible squad, supplied allowance and the two exact options. Keep the turn owner distinct from the reacting player.
-- [ ] Show B the offered choice and decline actions. Send only the chosen option once. Preserve ordinary finite decisions and reject stale or malformed Ranger requests.
-- [ ] Show the pending path, unit and Core distance read-only. Do not fabricate a path, assume a roll, decide eligibility or give A controls for B.
+- [x] Read the current viewer’s optional Ranger reaction, including source, timing, eligible squad, supplied allowance and the two exact options. Keep the turn owner distinct from the reacting player.
+- [x] Show B the offered choice and decline actions. Send only the chosen option once. Preserve ordinary finite decisions and reject stale or malformed Ranger requests.
+- [x] Show the pending path, unit and Core distance read-only. Do not fabricate a path, assume a roll, decide eligibility or give A controls for B.
 
 ### Verification
 
-- [ ] Run both source reviews, controls for wrong viewers and malformed payloads, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live reaction. Verify the recorded option, requested path and selected unit in both viewer histories. Core omits the internal scope event from that feed.
+- [x] Run both source reviews, controls for wrong viewers and malformed payloads, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live reaction. Verify the recorded option, requested path and selected unit in both viewer histories. Core omits the internal scope event from that feed.
 - [ ] **P4SURGE-V1 — Check the reaction.** Open as A and check the 15 Rangers with no action for A. Hand off privately to B. Verify B’s unit, distance, choose and decline actions. Refresh without changing the revision or submitting.
 - [ ] **P4SURGE-V2 — Select once and stop at the path.** Choose the Rangers once. Check HTTP 200, one acceptance, newer revision and the same unit and allowance with no path controls. Verify A cannot act, all positions and CP remain unchanged and both processes exit normally.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-ranger-reaction.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Both reviews of `a94d484` found that a casualty hid the controls and a mistyped request could leave generic choices enabled. Review of `ef44289` also identified missing source IDs, unrelated split units and other valid move endings. Added regression checks and repeated verification. That intermediate Managed run failed at CORE_START during a separate diagnostic. Its isolated rerun passed. Codex verified runtime `6715ad477948855444ebb34d4205754bc4e21415` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [683 checks and both source reviews](evidence/2026-12-19-p4surge-native.json) passed. The incremental Windows build succeeded without C4701 warnings. The first candidate emitted existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. B selected Path of the Outcast once in A’s Movement phase. Both histories confirmed the same reaction in their own viewer scope, 15 unchanged models, unchanged command point ledgers and an unanswered path. An earlier HTTP probe expected an internal scope event. The corrected probe and the verifier check the three player-visible events. The dedicated host exited normally in 3.30 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Submitting the path, live decline, reverse roles, other trigger variants and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `6715ad4` has 50 files (989,561,009 bytes). The nested executable SHA-256 is `952cae10ce0e42c025a7c9cf107f590efdc52114f4e81400826781b3ad93cbb4`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-ranger-reaction.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4surge\6715ad4\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-SEL3 — Inspect a placed model by pointing at it without changing selection
 
