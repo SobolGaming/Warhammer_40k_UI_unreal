@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 399, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 400, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH10 — Read the first D3 attack count at the re-roll window
+
+[PR #82](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/82) merged at 2026-12-19 18:11:47 UTC as `9360a32c0f96411463b9a55f526438a4a89bebb1`. Branch `codex/p5-d3-attack-count` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. P5-SH9 ended with two generic choices. Give the acting player the missing die and price before deciding. Stop before choosing either option. Leave expenditure, replacements and later pools for separate checks.
+
+### Implementation
+
+- [ ] Recognize the initial single unmodified D3 attack count from a matching Shooting opportunity. Bind the actor, affected shooter, game, roll, scope and offered choices. Withhold extra detail for inconsistent data.
+- [ ] Show the affected unit, die face, pending total and quoted cost to the actor. Preserve 2D6 presentation and the original controls. Keep the number of attacks distinct from the pending roll.
+- [ ] Clear the roll while refreshing or handing off. Verify the initial pool corresponds to the first of the two declared cannons through public history.
+
+### Verification
+
+- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live check. Check the two original histories, unchanged projections and unanswered decision.
+- [ ] **P5D3-V1 — Inspect the first attack count.** Open as A. Check the Forgefiend, D3 face, total, 1 CP offer and both choices through Refresh. Compare with Core.
+- [ ] **P5D3-V2 — Check the handoff.** Verify the two privacy curtains, B waiting without A’s panel and the original roll on return to A. Leave both options untouched. Check zero acceptances.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p5-d3-attack-count.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-MV6 — Review and submit a Normal Move for one model on an ellipse
 
