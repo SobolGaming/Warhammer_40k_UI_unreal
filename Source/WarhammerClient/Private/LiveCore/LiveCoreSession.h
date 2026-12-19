@@ -344,6 +344,32 @@ struct FLiveCoreShot
     FString UnavailableReason;
 };
 
+struct FLiveCoreMeleeProfile
+{
+    FString ProfileId;
+    FString WeaponName;
+    int32 Attacks = 0;
+};
+
+struct FLiveCoreMeleeOffer
+{
+    FString SessionId;
+    FString ViewerId;
+    FString RequestId;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    int64 Round = 0;
+    FString UnitId;
+    FString AttackerModelId;
+    FString TargetUnitId;
+    FString TargetModelId;
+    FString SourceRequestId;
+    FString SourceResultId;
+    FString WeaponId;
+    FString WargearId;
+    TArray<FLiveCoreMeleeProfile> Profiles;
+};
+
 struct FLiveCoreShootingOffer
 {
     FString SessionId;
@@ -386,6 +412,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     FiniteOptions,
     Overwatch,
     Shooting,
+    Melee,
     Deployment
 };
 
@@ -428,6 +455,7 @@ struct FLiveCoreState
     // Replace on every snapshot. Old Slate callbacks cannot submit a refreshed offer.
     TSharedPtr<const FLiveCoreOverwatchOffer> Overwatch;
     TSharedPtr<const FLiveCoreShootingOffer> Shooting;
+    TSharedPtr<const FLiveCoreMeleeOffer> Melee;
     TOptional<FLiveCoreRollOffer> AttackCount;
     TOptional<FLiveCoreRollOffer> ChargeRoll;
     TOptional<FLiveCoreChargeTarget> ChargeTarget;
@@ -511,6 +539,7 @@ bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bP
 FString MakeStartCommand(const FString& SessionId, const FString& CommandId);
 FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId,
     int64 Revision, const FString& RequestId, const FString& OptionId);
+FString MakeMeleeCommand(const FLiveCoreState& State, const FLiveCoreMeleeOffer& Offer, const FString& CommandId, int32 Index);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId,
     const TArray<int32>& Selected);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
@@ -538,6 +567,7 @@ public:
     void ContinuePlayerHandoff();
     void SelectOfferedOption(const FString& OptionId);
     void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
+    bool SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index);
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer);
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected);
     bool DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer);

@@ -473,6 +473,8 @@ public:
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
+                    if (V.Melee)
+                    { return FText::FromString(ReviewingMelee.Pin() == V.Melee ? TEXT("Review melee") : TEXT("Declare melee")); }
                     if (V.Shooting)
                     { return FText::FromString(ReviewingShot.Pin() == V.Shooting ? TEXT("Review shooting") : TEXT("Declare shooting")); }
                     if (V.Deployment.IsSet()) { return FText::FromString(V.Deployment->IsPathMove() ? TEXT("Plan a path") : TEXT("Place models")); }
@@ -488,6 +490,10 @@ public:
                             return FText::FromString(TEXT("Core reports no pending decision."));
                         case ELiveCoreDecisionPresentation::Hidden:
                             return FText::FromString(TEXT("Core has hidden the pending decision from this viewer. No hidden details are displayed."));
+                        case ELiveCoreDecisionPresentation::Melee:
+                            return FText::FromString(ReviewingMelee.Pin() == Value.Melee
+                                ? TEXT("Confirm to send the selected profile and all its attacks to Core.")
+                                : TEXT("Choose one profile. All attacks go to the engaged target."));
                         case ELiveCoreDecisionPresentation::Shooting:
                             return FText::FromString(ReviewingShot.Pin() == Value.Shooting
                                 ? TEXT("Confirm to send this declaration to Core.")
@@ -495,6 +501,8 @@ public:
                                     ? TEXT("Select one or both weapons. Review your choices before sending.")
                                     : TEXT("Review the available shot before sending.")));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
+                            if (Value.RequestType == TEXT("submit_melee_declaration"))
+                            { return FText::FromString(TEXT("Unsupported melee offer. This editor needs one fighter with two fixed profiles on one weapon and one engaged target, without extra selections.")); }
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
                             { return FText::FromString(TEXT("Unsupported declaration. This editor needs one or two Normal weapon choices between two single-model units without extra selections.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
@@ -944,31 +952,31 @@ public:
             [Label(TEXT("Submit now"), 10, Ink, true)]];
     }
 
-    enum class EShotAction { Toggle, Review, Cancel, Confirm };
+    enum class EDeclarationAction { Toggle, Review, Cancel, Confirm };
     TArray<int32> SelectedShots;
     TWeakPtr<const FLiveCoreShootingOffer> ReviewingShot;
 
-    FReply ShotAction(EShotAction Action, uint64 Version, int32 WeaponIndex)
+    FReply ShotAction(EDeclarationAction Action, uint64 Version, int32 WeaponIndex)
     {
         if (!Scene || !Scene->Session || Version != EditorVersion || State().bBusy || State().bHandoffPending ||
             State().bUnknown || State().bCanReconcile ||
             State().DecisionPresentation != ELiveCoreDecisionPresentation::Shooting) { return FReply::Handled(); }
         const auto Offer = State().Shooting;
-        const bool bReview = Action == EShotAction::Confirm || Action == EShotAction::Cancel;
+        const bool bReview = Action == EDeclarationAction::Confirm || Action == EDeclarationAction::Cancel;
         if (!Offer || bReview != (ReviewingShot.Pin() == Offer) || EditorProjection != State().ProjectionVersion)
         { return FReply::Handled(); }
-        if (Action == EShotAction::Toggle)
+        if (Action == EDeclarationAction::Toggle)
         {
             if (Offer->EligibleCount != 2 || !Offer->Weapons.IsValidIndex(WeaponIndex) ||
                 !Offer->Weapons[WeaponIndex].UnavailableReason.IsEmpty()) { return FReply::Handled(); }
             if (!SelectedShots.Remove(WeaponIndex)) { SelectedShots.Add(WeaponIndex); }
         }
-        else if (Action == EShotAction::Review)
+        else if (Action == EDeclarationAction::Review)
         {
             if (SelectedShots.IsEmpty()) { return FReply::Handled(); }
             ReviewingShot = Offer;
         }
-        else if (Action == EShotAction::Cancel) { ReviewingShot.Reset(); }
+        else if (Action == EDeclarationAction::Cancel) { ReviewingShot.Reset(); }
         else
         {
             Scene->Session->SubmitShooting(*Offer, SelectedShots);
@@ -1008,7 +1016,7 @@ public:
             }
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 8))
-                .OnClicked(this, &SLiveCorePanel::ShotAction, EShotAction::Toggle, EditorVersion, Index)
+                .OnClicked(this, &SLiveCorePanel::ShotAction, EDeclarationAction::Toggle, EditorVersion, Index)
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bSelected ? Mint : Ice).AutoWrapText(true)
                     .Text(FText::FromString((bSelected ? TEXT("[x]   ") : TEXT("[ ]   ")) + Name))]];
         }
@@ -1029,7 +1037,7 @@ public:
         Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
         [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
             .IsEnabled(!SelectedShots.IsEmpty())
-            .OnClicked(this, &SLiveCorePanel::ShotAction, bReview ? EShotAction::Confirm : EShotAction::Review,
+            .OnClicked(this, &SLiveCorePanel::ShotAction, bReview ? EDeclarationAction::Confirm : EDeclarationAction::Review,
                 EditorVersion, int32(INDEX_NONE))
             [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ink).AutoWrapText(true)
                 .Text(FText::FromString(bReview ? ConfirmLabel : ReviewLabel))]];
@@ -1037,8 +1045,86 @@ public:
         {
             Options->AddSlot().AutoHeight()
             [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
-                .OnClicked(this, &SLiveCorePanel::ShotAction, EShotAction::Cancel, EditorVersion, int32(INDEX_NONE))
+                .OnClicked(this, &SLiveCorePanel::ShotAction, EDeclarationAction::Cancel, EditorVersion, int32(INDEX_NONE))
                 [Label(TEXT("Cancel"), 11, Ice, true)]];
+        }
+    }
+
+    int32 SelectedProfile = INDEX_NONE;
+    TWeakPtr<const FLiveCoreMeleeOffer> ReviewingMelee;
+
+    FReply MeleeAction(EDeclarationAction Action, uint64 Version, int32 ProfileIndex)
+    {
+        if (!Scene || !Scene->Session || Version != EditorVersion || State().bBusy || State().bHandoffPending ||
+            State().bUnknown || State().bCanReconcile ||
+            State().DecisionPresentation != ELiveCoreDecisionPresentation::Melee) { return FReply::Handled(); }
+        const auto Offer = State().Melee;
+        const bool bReview = Action == EDeclarationAction::Confirm || Action == EDeclarationAction::Cancel;
+        if (!Offer || bReview != (ReviewingMelee.Pin() == Offer) || EditorProjection != State().ProjectionVersion)
+        { return FReply::Handled(); }
+        if (Action == EDeclarationAction::Toggle)
+        {
+            if (!Offer->Profiles.IsValidIndex(ProfileIndex)) { return FReply::Handled(); }
+            SelectedProfile = ProfileIndex;
+        }
+        else if (Action == EDeclarationAction::Review)
+        {
+            if (!Offer->Profiles.IsValidIndex(SelectedProfile)) { return FReply::Handled(); }
+            ReviewingMelee = Offer;
+        }
+        else if (Action == EDeclarationAction::Cancel) { ReviewingMelee.Reset(); }
+        else
+        {
+            Scene->Session->SubmitMelee(*Offer, SelectedProfile);
+            return FReply::Handled();
+        }
+        RefreshOptions();
+        OrdersScroll->ScrollToStart();
+        return FReply::Handled();
+    }
+
+    void AddMelee()
+    {
+        using namespace LiveHud;
+        const auto& Offer = *State().Melee;
+        const bool bReview = ReviewingMelee.Pin() == State().Melee;
+        const auto Line = [this](const FString& Text, FLinearColor Color, bool bBold = false)
+        {
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
+            [SNew(STextBlock).AutoWrapText(true).Font(Font(11, bBold)).ColorAndOpacity(Color)
+                .Text(FText::FromString(Text))];
+        };
+        Line(TEXT("Fighter   /   ") + Offer.UnitId, Ice);
+        Line(TEXT("Target   /   ") + Offer.TargetUnitId, Ice);
+        for (int32 Index = 0; Index < Offer.Profiles.Num(); ++Index)
+        {
+            const auto& Profile = Offer.Profiles[Index];
+            const bool bSelected = SelectedProfile == Index;
+            const FString Detail = FString::Printf(TEXT("%s   /   %d attacks"), *Profile.WeaponName, Profile.Attacks);
+            if (bReview)
+            {
+                if (bSelected) { Line(Detail, Mint, true); }
+                continue;
+            }
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 8))
+                .OnClicked(this, &SLiveCorePanel::MeleeAction, EDeclarationAction::Toggle, EditorVersion, Index)
+                [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bSelected ? Mint : Ice).AutoWrapText(true)
+                    .Text(FText::FromString((bSelected ? TEXT("Selected   /   ") : TEXT("")) + Detail))]];
+        }
+        Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
+        [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
+            .IsEnabled(Offer.Profiles.IsValidIndex(SelectedProfile))
+            .OnClicked(this, &SLiveCorePanel::MeleeAction, bReview ? EDeclarationAction::Confirm : EDeclarationAction::Review,
+                EditorVersion, int32(INDEX_NONE))
+            [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ink).AutoWrapText(true)
+                .Text(FText::FromString(bReview ? TEXT("Confirm melee") : TEXT("Review melee")))]];
+        if (bReview)
+        {
+            Options->AddSlot().AutoHeight()
+            [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
+                .OnClicked(this, &SLiveCorePanel::MeleeAction, EDeclarationAction::Cancel, EditorVersion, int32(INDEX_NONE))
+                [Label(TEXT("Edit"), 11, Ice, true)]];
         }
     }
 
@@ -1052,6 +1138,11 @@ public:
         { SessionIdBox->SetText(FText::GetEmpty()); }
         if (!Options.IsValid()) { return; }
         RebuildDeployment();
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::Melee && State().Melee &&
+            !State().bBusy && !State().bUnknown && !State().bHandoffPending && !State().bCanReconcile)
+        {
+            AddMelee();
+        }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::Shooting && State().Shooting &&
             !State().bBusy && !State().bUnknown && !State().bHandoffPending && !State().bCanReconcile)
         {
@@ -1143,6 +1234,8 @@ public:
             IntelScroll->ScrollToStart();
         }
         if (State().bBusy || State().bHandoffPending) { OrdersScroll->ScrollToStart(); }
+        ReviewingMelee.Reset();
+        SelectedProfile = INDEX_NONE;
         ReviewingShot.Reset();
         SelectedShots.Reset();
         if (State().Shooting && State().Shooting->EligibleCount == 1)
