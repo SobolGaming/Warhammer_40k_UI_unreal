@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "79a615b245d73a432bd1c1c4288b92e7ce693641",
+  "criteria": "6c090b1b31b4f8fa10ce777bd16d8be919258647",
+  "runtimeSource": "ea77181759603017b551ab5cab282b60a5276b21",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 993169073,
+    "executableSha256": "9fd5668ad830921525f2b4af19359573ad99b74134a6bc80ddc86251153abb3d",
+    "inventory": {
+      "privatePath": ".local/development/p5rifle-outside-copy.json",
+      "sha256": "3c131f6f0ab8e6e75afbb7677be25ea5ec0715456a97ea7b0368ced34dae0798"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5rifle-package-result.json",
+      "sha256": "abd436ea3a0cd3dee8ca6040ee33ee70e6a1175df85b3d233016f68ff5d42b32"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "47aef2887ca9b4176d82d33f133bc69ee30c2828",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5rifle-visible-20261219T200920Z-9ce028c8e8d24a7aab2e859e04b43536/result.json",
+    "sha256": "16a2b31204ac36c57235f4357f205f61f22502053f19b832e0dff3e78a353add"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T20:09:20.8169763Z",
+    "finishedUtc": "2026-12-19T20:11:42.8985739Z",
+    "gameLifetimeSeconds": 139.4593789,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 23,
+    "index": {
+      "privatePath": ".local/development/p5rifle-visible-captures/index.json",
+      "sha256": "e31c2a1f86854c8202617051a3d2a585818ba93d3cfb2239da147c53525f4152"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5rifle-screen-verify.json",
+    "sha256": "8c28dbe446030679e52675c5499ecbbfdadec096fb45a5ca86aebe8afea800cd"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5rifle-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T20:11:44.9915891Z"
+  },
+  "P5RIFLE-V1": "In the compact window I checked the five model IDs, one eligible long rifle against the Forgefiend and nine out-of-range weapons. Cancelling both reviews and refreshing kept revision 102 with zero acceptances. The privacy curtain hid both handoffs and B had no shooting controls.",
+  "P5RIFLE-V2": "After returning to A I confirmed the same Ranger, Normal mode, target and weapon copy. One click on Confirm shot cleared the controls during synchronization. HTTP 200 at revision 112 showed one acceptance, 1 CP and 0 VP per player. I left Command Re-roll and Decline Stratagem Window unanswered. Both histories identified the offer as the hit roll.",
+  "limits": "Windows x64 only. The HUD shows generic stratagem options here. This check does not resolve the attack or certify other squad and target combinations.",
+  "log": {
+    "privatePath": ".local/development/p5rifle-visible-20261219T200920Z-9ce028c8e8d24a7aab2e859e04b43536/native.log",
+    "sha256": "8d83e37007cd1f6197fc766ab1e3671885c52cef60e5b1c14bf14f565f1df94b"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "ea77181759603017b551ab5cab282b60a5276b21"
+}

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 416, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 417, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live declaration test.
-- [ ] **P5RIFLE-V1 — Inspect the Ranger weapons.** Check the one eligible rifle, nine out-of-range weapons, the shooter and target. Cancel both the shot and hold-fire reviews without submitting. Refresh and hand off privately to B and back. B must have no declaration controls.
-- [ ] **P5RIFLE-V2 — Declare one rifle.** Review the same rifle again and confirm once. Check HTTP 200, one acceptance, a newer revision and the unanswered hit re-roll offer. Verify both histories, all six poses and CP.
+- [x] **P5RIFLE-V1 — Inspect the Ranger weapons.** Check the one eligible rifle, nine out-of-range weapons, the shooter and target. Cancel both the shot and hold-fire reviews without submitting. Refresh and hand off privately to B and back. B must have no declaration controls.
+- [x] **P5RIFLE-V2 — Declare one rifle.** Review the same rifle again and confirm once. Check HTTP 200, one acceptance, a newer revision and the unanswered hit re-roll offer. Verify both histories, all six poses and CP.
 
-Codex runs the packaged Windows x64 checks using [the full procedure](../development/p5-ranger-rifle.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p5-ranger-rifle.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `ea77181` has 50 files (993,169,073 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5rifle\ea77181\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5RIFLE-V1 and P5RIFLE-V2 passed](evidence/2026-12-19-p5rifle-visible.json) using Computer Use from 20:09:20 to 20:11:42 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `ea77181` at checkpoint `47aef28` with a separate Core 49.3.0 host. In the compact window I checked the five model IDs, one eligible long rifle against the Forgefiend and nine out-of-range weapons. Cancelling both reviews and refreshing kept revision 102 with zero acceptances. The privacy curtain hid both handoffs and B had no shooting controls. After returning to A I confirmed the same Ranger, Normal mode, target and weapon copy. One click on Confirm shot cleared the controls during synchronization. HTTP 200 at revision 112 showed one acceptance, 1 CP and 0 VP per player. I left Command Re-roll and Decline Stratagem Window unanswered. Both histories identified the offer as the hit roll. The game and launcher exited normally. Both histories confirmed the one Ranger rifle, unchanged poses and CP. The host survived the client and stopped normally. The linked evidence indexes the private reports and 23 screenshots. No owner retest is required.
 
 ## P4-BF2 — Move five Rangers under Flitting Shadows
 
@@ -3301,7 +3305,7 @@ Verification:
 Implementation:
 
 - [ ] Migrate supported setup/prebattle choices and all ten supported model-placement kinds: deployment, redeploy, reinforcement, deep strike, strategic reserves, disembark, scout-reserve setup, materialization, healing revival and return on death.
-- [ ] Migrate all eight movement kinds: normal move, advance, fall back, surge, charge, pile in, consolidate and Scout. [P4-BF1](#p4-bf1--choose-a-battle-focus-grant-for-the-rangers) verified choosing Flitting Shadows before a Normal Move. [P4-BF2](#p4-bf2--move-five-rangers-under-flitting-shadows) verified five direct paths under that grant. Preserve emitted physical membership, subset/group assignments, no-move/committed-target and setup envelopes.
+- [ ] Migrate all eight movement kinds: normal move, advance, fall back, surge, charge, pile in, consolidate and Scout. [P4-BF1](#p4-bf1--choose-a-battle-focus-grant-for-the-rangers) verified choosing Flitting Shadows before a Normal Move. [P4-BF2](#p4-bf2--move-five-rangers-under-flitting-shadows) verified five direct paths under that grant. [P5-SH11](#p5-sh11--declare-one-ranger-long-rifle) verified one eligible long rifle from the five-Ranger squad. Preserve emitted physical membership, subset/group assignments, no-move/committed-target and setup envelopes.
 - [ ] Provide usable entity/pose/path editors with endpoints, waypoints, readiness, review, explicit confirmation and cancellation; submit public `PathWitness`/proposal forms and preserve request/context/variant identity.
 - [ ] Add actual Core-offered coherency casualty selection and source-reposition choices when the adopted contract emits them; refresh authoritative casualties/placement rather than choosing casualties, resolving drift or imposing legality locally.
 

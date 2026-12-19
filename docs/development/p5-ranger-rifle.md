@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5rifle-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5rifle-native.json) and [P5RIFLE-V1 and V2](../plans/evidence/2026-12-19-p5rifle-visible.json) passed. Reproduction is optional.
+
 ## P5RIFLE-V1 — Inspect the Ranger weapons
 
 1. Open the prepared game as A. Check Shooting, the Ranger unit and B’s Forgefiend. Scroll the action panel. Find one eligible long rifle and nine unavailable weapons marked out of range. Check the model labels distinguish the five Rangers.
