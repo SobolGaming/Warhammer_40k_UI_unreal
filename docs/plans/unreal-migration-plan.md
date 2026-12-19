@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 308, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 309, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-FI7 — Show the current Fight hit die and keep it through Command Re-roll
 
-[PR #52](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/52) merged at 2026-12-19 06:39:31 UTC as `59445df3dcbf9bd3b788a3b8152383884f1f0a2c`. Branch `codex/p5-melee-hit-roll` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [B’s confirmed Strike declaration](../development/p5-melee-declaration.md) through the first [Command Re-roll window](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2228). When Core first offers Frenzied Resilience, the preparation helper verifies and declines it as A with A’s current request and revision. The tested interaction always starts at B’s first hit die.
+[PR #52](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/52) merged at 2026-12-19 06:39:31 UTC as `59445df3dcbf9bd3b788a3b8152383884f1f0a2c`. [PR #53](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/53) starts there on `codex/p5-melee-hit-roll`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [B’s confirmed Strike declaration](../development/p5-melee-declaration.md) through the first [Command Re-roll window](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2228). When Core first offers Frenzied Resilience, the preparation helper verifies and declines it as A with A’s current request and revision. The tested interaction always starts at B’s first hit die.
 
 ### Implementation
 
-- [ ] Show B’s affected fighter, the single hit die in the current window and the offered CP price. Match the precise roll type to the catalog class. Validate the original and current faces, owner, timing, interaction and action copies. Keep other offers generic. Do not display hidden rolls or decide hit success.
-- [ ] Preserve the issued options. Clear stale roll details and refresh the offer without submitting. Preserve the separate attack-count and Charge 2D6 windows.
-- [ ] Decline one re-roll and stop at the second hit die. Keep distinct windows separate even when the faces match. Spending CP, replacement dice, wound rolls, saves and damage are outside this check.
+- [x] Show B’s affected fighter, the single hit die in the current window and the offered CP price. Match the precise roll type to the catalog class. Validate the original and current faces, owner, timing, interaction and action copies. Keep other offers generic. Do not display hidden rolls or decide hit success.
+- [x] Preserve the issued options. Clear stale roll details and refresh the offer without submitting. Preserve the separate attack-count and Charge 2D6 windows.
+- [x] Decline one re-roll and stop at the second hit die. Keep distinct windows separate even when the faces match. Spending CP, replacement dice, wound rolls, saves and damage are outside this check.
 
 ### Verification
 
-- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera tests, Resources, Managed, Attach and a live decline. Check both histories against the first two recorded rolls, unchanged CP and vehicles, and normal exits.
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera tests, Resources, Managed, Attach and a live decline. Check both histories against the first two recorded rolls, unchanged CP and vehicles, and normal exits.
 - [ ] **P5HIT-V1 — Inspect the offered hit die.** A waits. Privately hand off to B. Inspect the fighter, die face, CP cost and both choices against the issued offer. Refresh with no acceptance.
 - [ ] **P5HIT-V2 — Keep the die.** Decline once. Check HTTP 200 and one acceptance. Verify a separate offer for the second roll without stale details. Close without another command and check both histories and normal exits.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-melee-hit-roll.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `1e31ea99400cab7e286b4ef5fcb64cc2cf390c4a` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [510 checks and both source reviews](evidence/2026-12-19-p5hit-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A waited. B inspected the first hit roll and its 1 CP price. Refresh returned the same offer. A single committed HTTP 200 decline reached a new hit offer. Both histories confirmed two distinct dice, unchanged positions and CP. The native values matched the verifier, from a first roll of 1 to a second roll of 5. First Fight hit die on the two-model board. Spending CP, replacement dice, wounds, saves, damage and Linux are unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `1e31ea9` has 50 files (985,304,241 bytes). The nested executable SHA-256 is `265a7cad883232a647fcfb56933f6e01e40afc9b2636bb34e500bb6464344046`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-melee-hit-roll.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5hit\1e31ea9\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-FI6 — Choose and review one melee profile against one engaged enemy
 
