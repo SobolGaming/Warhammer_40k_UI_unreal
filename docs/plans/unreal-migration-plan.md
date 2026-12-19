@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 391, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 392, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P2-OPENB — Open an existing local session directly as Player B
 
-[PR #79](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/79) merged at 2026-12-19 17:35:54 UTC as `ac65853554d1475f8fe3c4c7f576c566a46ee4ed`. Branch `codex/p2-open-as-b` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use the two existing local player identities. Core’s development host uses known session IDs. It does not offer discovery, seat claims, new principal registration or durable recovery. Defer the delayed spectator role, remote networking and persistence.
+[PR #79](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/79) merged at 2026-12-19 17:35:54 UTC as `ac65853554d1475f8fe3c4c7f576c566a46ee4ed`. [PR #80](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/80) starts there on `codex/p2-open-as-b`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use the two existing local player identities. Core’s development host uses known session IDs. It does not offer discovery, seat claims, new principal registration or durable recovery. Defer the delayed spectator role, remote networking and persistence.
 
 ### Implementation
 
-- [ ] Allow an explicit open as Player B using a known session ID. Preserve creation and existing open behavior as A. A missing ID must not trigger an open.
-- [ ] Limit the client’s initial session reads to B. Keep authentication, viewer checks and pending-command guards. Do not display A’s private state or fall back to A after a failed B open.
-- [ ] Keep refresh and the privacy curtain working for both players. Leave A’s first Movement choice unanswered. Keep the launcher’s separate administrator catalog check unchanged.
+- [x] Allow an explicit open as Player B using a known session ID. Preserve creation and existing open behavior as A. A missing ID must not trigger an open.
+- [x] Limit the client’s initial session reads to B. Keep authentication, viewer checks and pending-command guards. Do not display A’s private state or fall back to A after a failed B open.
+- [x] Keep refresh and the privacy curtain working for both players. Leave A’s first Movement choice unanswered. Keep the launcher’s separate administrator catalog check unchanged.
 
 ### Verification
 
-- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the direct B test. Check the client’s initial reads, fresh B projection, private handoffs, original per-viewer revisions and zero accepted commands. Test invalid identities and credentials.
+- [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the direct B test. Check the client’s initial reads, fresh B projection, private handoffs, original per-viewer revisions and zero accepted commands. Test invalid identities and credentials.
 - [ ] **P2OPENB-V1 — Open as B.** Check the controls with an empty ID, enter the prepared ID and open directly as B. Check the waiting state, two models, refresh, unchanged revision and zero acceptances.
 - [ ] **P2OPENB-V2 — Hand off and return.** Verify private handoff to A, A’s sole Forgefiend Movement choice, private return to B and unchanged waiting state. Leave the choice unanswered.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p2-open-as-b.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `f817a331668b576080469c8bca76b8578c204f58` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [773 checks and both source reviews](evidence/2026-12-19-p2openb-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. The client opened the existing game directly as B, refreshed and handed off to A and back. The original Movement request and public poses stayed unchanged. The dedicated host exited normally in 1.14 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Direct opening uses existing development credentials. Spectating, remote participation, persistence and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `f817a33` has 50 files (991,419,057 bytes). The nested executable SHA-256 is `a7c4cbb774b79face75d31cd4a2c35d05038034433ce9060b2e92f4e26a9ad4f`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p2-open-as-b.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2openb\f817a33\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-DEP5 — Deploy one vehicle on an elliptical support
 

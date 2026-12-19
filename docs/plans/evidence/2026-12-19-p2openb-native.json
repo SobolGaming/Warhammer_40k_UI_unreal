@@ -1,0 +1,137 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "ac65853554d1475f8fe3c4c7f576c566a46ee4ed",
+  "criteria": "8a382909d80d5d80badf194b45839fa259b35358",
+  "runtimeSource": "f817a331668b576080469c8bca76b8578c204f58",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 991419057,
+    "executableSha256": "a7c4cbb774b79face75d31cd4a2c35d05038034433ce9060b2e92f4e26a9ad4f",
+    "inventory": {
+      "privatePath": ".local/development/p2openb-outside-copy.json",
+      "sha256": "cfdbfd9efd507a1b5ef1caac240383100b2cb7d65c1e757165b0269690b10898"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2openb-package-result.json",
+      "sha256": "40b4d314340d3a6ff17e6d7ce0af45082d0c50d1b9de76397f30e01697ff8477"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T173718Z-170f4013/uat-stdout.log",
+      "sha256": "0017ef2b66f82ae3b8aa7a617573ae26fac44a5737ce694750773cb0051f4c50"
+    },
+    "startedUtc": "2026-12-19T17:37:18.6884065Z",
+    "finishedUtc": "2026-12-19T17:39:02.1348934Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p2openb-offline.json",
+    "sha256": "797b4c24f05fe87e074a2d77b8ae2b4a9e1ef9a1236633b6ebea37ab694af706"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T173946Z-16c8a8943604449883ac8b14c47ef78c/result.json",
+        "sha256": "55096d6a0370e313f1fc88e346423cdab99204781f5a30534c52d6426bf095fc"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T173953Z-7c16233a377f4c58986ea1aac4425b04/result.json",
+        "sha256": "f561834cb9e1831ca58b82c87c0738e91e9b5ff524e56f8902038b032b9495ae"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 176,
+      "report": {
+        "privatePath": ".local/development/p2openb-unit-20261219T173905Z/result.json",
+        "sha256": "5dd41ae03abbefdb04df3285942c8f27471ff4be5ab3f1ba3b4c4975a02cf3e1"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T174041Z-31bc66e6db0948afb749e6d096e337d8/result.json",
+        "sha256": "a4e56d3759f782a908cecbef91edc073dc65acb7741557ae859a9c0d08c70ee6"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p2openb-attach-result.json",
+        "sha256": "9f37fa2bc94bcac41579a6c913c48f1db7a8d527aca90c548e8c9080dc10f8fc"
+      }
+    },
+    "OpenAsBSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p2openb-ingress-20261219T174157Z/result.json",
+        "sha256": "050dc294ceac8b67e3d373980a49ed204e928f0569f20c453a74e0cabbbb562e"
+      },
+      "views": {
+        "privatePath": ".local/development/p2openb-ingress-verification.json",
+        "sha256": "ec961b5c97884cf622908a2f18e6a8a84a9f660576a9ad508dc3d740d7e8be31"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T174102Z-fa3fba4e8a684e17a6e27362c1ed51e7/receipt.json",
+      "sha256": "4c2030996e30f96396774df2293968c1cc3b43c5f071222772b78dc15ae4a862"
+    },
+    "normalExitSeconds": 1.144292,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p2openb-real-outer-stop.json",
+    "sha256": "f4b7289fef281b0ca80c96d323428ecad8378c250790b628d666135fe607c573"
+  },
+  "testsFinishedUtc": "2026-12-19T17:42:19.8652963Z",
+  "helperRevision": "f817a331668b576080469c8bca76b8578c204f58",
+  "offlineVerifier": {
+    "passed": 435,
+    "report": {
+      "privatePath": ".local/development/p2openb-verifier.json",
+      "sha256": "178e68587c17fb8743770e5caaeda81a509ffe3af5d3a516caccd7da3636b5e0"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 773,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p2openb-code.md",
+      "sha256": "ae3abe0d5d9c505182c29fe2361cf78a2df43cd288d2798811b69682260f5361"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p2openb-req.md",
+      "sha256": "6425ca03f00a28e802159c84431b4c7467d74537efab841d36ffb8a66a038806"
+    }
+  },
+  "commands": [
+    "See docs/development/p2-open-as-b.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "The client opened the existing game directly as B, refreshed and handed off to A and back. The original Movement request and public poses stayed unchanged. The dedicated host exited normally in 1.14 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Direct opening uses existing development credentials. Spectating, remote participation, persistence and Linux remain unverified."
+}

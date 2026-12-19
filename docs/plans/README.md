@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P2-OPENB** covers [Open as B](../development/p2-open-as-b.md).
+**P2-OPENB** in [PR #80](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/80) covers [Open as B](../development/p2-open-as-b.md). [773 automated checks](evidence/2026-12-19-p2openb-native.json) passed.
 
 **P4-DEP5** in [PR #79](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/79) covers [Oval deployment](../development/p4-oval-deployment.md). [770 automated checks](evidence/2026-12-19-p4ovaldep-native.json) and [both screen checks](evidence/2026-12-19-p4ovaldep-visible.json) passed.
 
