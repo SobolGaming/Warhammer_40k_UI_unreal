@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "406dd339a0bee4777a29dde3b05bf8ce9f51a3ae",
+  "criteria": "a6bc773f6cf286403451e2c81f25ea09da95b2a3",
+  "runtimeSource": "795c07cfaf288181b093b1e70084032cf4d29c35",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 991247537,
+    "executableSha256": "e6c41129ea8613007916e5bf50dbb55bc5907c4c889a44d5326f9a97116a1ba4",
+    "inventory": {
+      "privatePath": ".local/development/p4ovaldep-outside-copy.json",
+      "sha256": "6e8e8a055c7d4d9f13fd39552c1245fcc6eb75ba28f9f965c1eb9db281023103"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4ovaldep-package-result.json",
+      "sha256": "e2f8468457af3e61e2bb15d19ca52c535aa6cbc47aa1efa1dd3d4f2f24752798"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "bcef9031a16de9ec0901654b206e1e2fd5285d4c",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4ovaldep-visible-20261219T173143Z-963ba335b57742bca852992048e740e7/result.json",
+    "sha256": "95aee770587c4ca56c568019df1c1907096e1bd057d3b3e2380e63f8fa63535c"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T17:31:43.0882128Z",
+    "finishedUtc": "2026-12-19T17:35:07.1887449Z",
+    "gameLifetimeSeconds": 201.4500726,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 41,
+    "index": {
+      "privatePath": ".local/development/p4ovaldep-visible-captures/index.json",
+      "sha256": "e07fe11a5ecefacee6e5a64e1b93520a9894e49b9689f922f562278dc2cb5e9b"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4ovaldep-screen-verify.json",
+    "sha256": "da1f350c20f68e29f0ca8e3db5646384b40b0437b5e3a9f67937bf0978ab9a9b"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4ovaldep-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T17:35:08.6668153Z"
+  },
+  "P4OVALDEP-V1": "At 1201×721 A waited with two unplaced vehicles. After private handoff and Refresh, B saw one 4.724 × 3.622 inch ellipse with blank X and Y. A pink preview at (22, 30, 90°) cleared on Refresh. Comparing 0° and 90° at the same point showed the expected change of orientation. Edit removed the preview and Cancel cleared the draft. The new review showed (40, 57.4, 180°), revision 19 and zero acceptances.",
+  "P4OVALDEP-V2": "One Confirm deployment cleared the preview and returned HTTP 200, revision 23 and one acceptance. The board showed one blue vehicle and one still unplaced. B’s inspector showed X 40, Y 57.4, Z 0 and facing 180°. After the privacy curtain, A saw that same pose and only the Lord of Skulls deployment choice. Left it unanswered.",
+  "limits": "This proof covers one ground deployment, zero local shape rotation, no cutouts and a compact Windows window. Other placement variants and Linux remain unverified.",
+  "log": {
+    "privatePath": ".local/development/p4ovaldep-visible-20261219T173143Z-963ba335b57742bca852992048e740e7/native.log",
+    "sha256": "1fe89478c09ab6f6666fd29b55eae766c7be219ddfe20517a31cc0f6c375cb2d"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "795c07cfaf288181b093b1e70084032cf4d29c35"
+}
