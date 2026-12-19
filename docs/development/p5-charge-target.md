@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5target-client-executable.txt' -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5target-native.json) and [P5TARGET-V1 and V2](../plans/evidence/2026-12-19-p5target-visible.json) passed. Reproduction is optional.
+
 ## P5TARGET-V1 — Read the target choice
 
 1. Open as A and check that you can only wait. Hand off privately to Player B. Verify the charging unit belongs to B. Note the final roll, movement limit and A’s target distance. Check the issued target and the option to decline.
