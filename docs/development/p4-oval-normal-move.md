@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4ovalmv-client-executable.txt' -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p4ovalmv-native.json) and [P4OVALMV-V1 and V2](../plans/evidence/2026-12-19-p4ovalmv-visible.json) passed. Reproduction is optional.
+
 ## P4OVALMV-V1 — Review the oval destination
 
 1. Open as A. Confirm two vehicles and a Normal Move for one 4.724 × 3.622 inch ellipse. Note the revision and start at X 11.5, Y 58, facing 0°. Refresh and check the same state.
@@ -86,7 +88,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p4ovalmv-client-executable.txt' -
 
 ## P4OVALMV-V2 — Submit the path once
 
-1. Confirm once. Wait for HTTP 200, one acceptance, a newer revision and no remaining preview. Check the two vehicles and inspect A at X 17.5, Y 58. Stop at the shooting unit selection.
+1. Scroll down in the Action panel if needed and choose Confirm Normal Move once. Wait for HTTP 200, one acceptance, a newer revision and no remaining preview. Check the two vehicles and inspect A at X 17.5, Y 58. Stop at the shooting unit selection.
 2. Hand off privately to B. Check A’s new position and B at X 40, Y 57.4, facing 180°. Leave shooting unanswered. Close with Alt+F4. Check both views and then stop terminal 1 with Ctrl+C.
 
 ```powershell
