@@ -83,7 +83,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p3rowid-client-executable.txt' -R
 | 004 | 28.25 | 58.75 |
 | 005 | 30.75 | 58.75 |
 
-3. Choose **Review draft**. Read the five full IDs again and verify their endpoints, the preview and unchanged revision. Maximize the window to see the short amber lines above the pink destinations. Check the wide view keeps the identifiers readable. Choose **Edit draft**, verify retention and review again. No command should have been accepted.
+3. Double-click **Review draft**. Expect review with zero acceptances. Read the five full IDs again and verify their endpoints, the preview and unchanged revision. Maximize the window to see the short amber lines above the pink destinations. Check the wide view keeps the identifiers readable. Choose **Edit draft**, verify retention and review again. No command should have been accepted.
 
 ## P3ROWID-V2 — Check the reviewed identities and submit
 

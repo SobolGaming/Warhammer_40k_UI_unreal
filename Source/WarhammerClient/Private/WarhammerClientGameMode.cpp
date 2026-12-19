@@ -1722,7 +1722,8 @@ private:
                     [SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("Model %d"), Index + 1)))]
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
                     [SNew(SButton).IsFocusable(false)
-                        .Visibility(bReviewing ? EVisibility::Collapsed : EVisibility::Visible)
+                        // Keep review controls aligned even in a scrolled five-model draft.
+                        .Visibility(bReviewing ? EVisibility::Hidden : EVisibility::Visible)
                         .Text(FText::FromString(State().Deployment->IsPathMove() ? TEXT("Pick end") : TEXT("Pick X/Y")))
                         .OnClicked(this, &SLiveCorePanel::PickCoordinates, Index, static_cast<int32>(INDEX_NONE), EditorVersion)]
                 ]

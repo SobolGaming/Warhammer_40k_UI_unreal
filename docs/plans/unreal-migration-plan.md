@@ -21,7 +21,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 - [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated Ranger path check including recovery from an invalid move.
 - [ ] **P3ROWID-V1 — Read five full model IDs.** Open as A, hand off privately to B and refresh. In the compact editor check the full IDs, suffixes and row numbers of all five Rangers. Match starts and enter the five destinations in the linked procedure.
-- [ ] **P3ROWID-V2 — Check the reviewed identities and submit.** Check the full IDs and destinations in review and wide view. Edit and verify retention. Review again and confirm once. Check HTTP 200, one acceptance, cleared review and A’s next selection after private handoff. Verify both histories and close.
+- [ ] **P3ROWID-V2 — Check the reviewed identities and submit.** Double-click Review and check that nothing was sent. Check the full IDs and destinations in review and wide view. Edit and verify retention. Review again and confirm once. Check HTTP 200, one acceptance, cleared review and A’s next selection after private handoff. Verify both histories and close.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-ground-model-ids.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
