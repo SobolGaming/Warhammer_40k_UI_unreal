@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 335, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 336, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-MV3 — Review and submit one Ordered Retreat after the return Fight
 
-[PR #61](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/61) merged at 2026-12-19 10:54:09 UTC as `59be34a7b3f9cb244632349a905a4f891fd14837`. Branch `codex/p4-ordered-retreat` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue the [return Fight](../development/p5-return-fight.md) route with both vehicles alive into A’s next Movement phase. This route uses Sweep for both vehicles. A spends 2 CP on Frenzied Resilience before the blocked Counteroffensive can arise.
+[PR #61](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/61) merged at 2026-12-19 10:54:09 UTC as `59be34a7b3f9cb244632349a905a4f891fd14837`. [PR #62](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/62) starts there on `codex/p4-ordered-retreat`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue the [return Fight](../development/p5-return-fight.md) route with both vehicles alive into A’s next Movement phase. This route uses Sweep for both vehicles. A spends 2 CP on Frenzied Resilience before the blocked Counteroffensive can arise.
 
 ### Implementation
 
-- [ ] Keep Core’s labels and order for A’s offered actions. Enable Ordered Retreat only for the supported single-vehicle context. Preserve existing movement actions. Leave other Fall Back modes unavailable.
-- [ ] Bind the path to the new proposal, selected mode, actor, single model and refreshed public board. Support numeric entry, explicit review, editing and confirmation. Clear a stale review on refresh or handoff. Keep previews advisory and preserve the issued movement and Fall Back modes separately.
-- [ ] Submit the reviewed path once. Show the returned board and next request. Stop there. Leave Desperate Escape, multi-model movement, waypoints and follow-up decisions outside this PR.
+- [x] Keep Core’s labels and order for A’s offered actions. Enable Ordered Retreat only for the supported single-vehicle context. Preserve existing movement actions. Leave other Fall Back modes unavailable.
+- [x] Bind the path to the new proposal, selected mode, actor, single model and refreshed public board. Support numeric entry, explicit review, editing and confirmation. Clear a stale review on refresh or handoff. Keep previews advisory and preserve the issued movement and Fall Back modes separately.
+- [x] Submit the reviewed path once. Show the returned board and next request. Stop there. Leave Desperate Escape, multi-model movement, waypoints and follow-up decisions outside this PR.
 
 ### Verification
 
-- [ ] Run independent source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Verify both public histories, start and end poses, unchanged wounds, both CP gains during B’s Command phase, B’s Movement unit offer and exit.
+- [x] Run independent source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Verify both public histories, start and end poses, unchanged wounds, both CP gains during B’s Command phase, B’s Movement unit offer and exit.
 - [ ] **P4RETREAT-V1 — Review the issued retreat.** Open as A, check both posed vehicles, select Ordered Retreat and verify one acceptance. Review the first destination, edit it and refresh. Check the old confirmation disappears without moving either vehicle.
 - [ ] **P4RETREAT-V2 — Confirm once.** Review the two-inch path and confirm it once. Check HTTP 200, two acceptances including selection, updated poses and A waiting for B in Movement. Hand off to B and compare the board and unit selection. Leave it unanswered, close, verify both histories and check cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-ordered-retreat.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Both reviews of `349864d` requested changes. Selection and the editor now require the same single disclosed army. Both player histories must show the two Command point gains before the Command step and phase completion. The regression tests cover absent or ambiguous rosters and reordered credits.
+
+Codex verified runtime `cf3bf920a9f0bcf1b548bdb6a4d34a041ae9e9ff` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [643 checks and both source reviews](evidence/2026-12-19-p4retreat-native.json) passed. The initial build emitted the existing E02 C4701 warnings. The final incremental build reported no C4701 warning. E02 was unchanged. A selected Ordered Retreat and submitted one path. A moved from X 21.5 to 19.5. Both histories and refreshed poses agreed. A stayed at 22 wounds and B at 20. Core advanced to B’s Movement and credited both players in B’s Command phase. The dedicated host exited normally in 4.55 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Single vehicle path only. Other Fall Back modes, follow-up actions and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `cf3bf92` has 50 files (987,802,801 bytes). The nested executable SHA-256 is `7e48eb1658482cd80e9c2101a5774e6f3557c18c62437025376ae4d2da3a31ac`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-ordered-retreat.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4retreat\cf3bf92\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-END1 — Choose the end of turn mission order
 

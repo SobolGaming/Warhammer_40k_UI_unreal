@@ -1,0 +1,180 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "59be34a7b3f9cb244632349a905a4f891fd14837",
+  "criteria": "d8f46edb802e55db18a5fa44c49e01ba9f5d69df",
+  "runtimeSource": "cf3bf920a9f0bcf1b548bdb6a4d34a041ae9e9ff",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 987802801,
+    "executableSha256": "7e48eb1658482cd80e9c2101a5774e6f3557c18c62437025376ae4d2da3a31ac",
+    "inventory": {
+      "privatePath": ".local/development/p4retreat-outside-copy.json",
+      "sha256": "52637d32bdba2323dc11d8928158dc07887698c9d87820f58dcdd302245dc46d"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4retreat-package-result.json",
+      "sha256": "05cdb5190795030dc3da1a039a9035efce81b0bdce0e984e57489ee4946d32a5"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T110115Z-b35cb099/uat-stdout.log",
+      "sha256": "b5496a31b70f99b54fa5b6cc755bfa23afd2e2200f33b04c6ef351cc0d68aa1b"
+    },
+    "startedUtc": "2026-12-19T11:01:15.2975398Z",
+    "finishedUtc": "2026-12-19T11:02:07.4323686Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4retreat-offline.json",
+    "sha256": "3637b9865cbda5d37fff9aef9f6f5618bf10a920743b8b2bdca8f1941827e925"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T110246Z-64b104f97aa3473993c3693326978c05/result.json",
+        "sha256": "c2e93b0a1f7117faaa5fe8048e28a1baf804bd118d7ae2f6c283d3e5bcecdfd8"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T110253Z-5d6cb6f3819d42f6bc79a534ceb98b4d/result.json",
+        "sha256": "227d540c00e95b27c7982ed8149f870bf900fd3c98cef3359bc83ac20b846937"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 142,
+      "report": {
+        "privatePath": ".local/development/p4retreat-unit-20261219T110211Z/result.json",
+        "sha256": "37c03ea0083d37b5cea6cad490350611bdd04c8dbebdda0646a1b5f5206ad487"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T110340Z-72eb2231464b4c8db52d27001c4011d8/result.json",
+        "sha256": "45cdf0f2278dd07294e63cf3e66c92555955abfd02a65ad2a2ed0a4ee0dfee7b"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4retreat-attach-result.json",
+        "sha256": "0940cefbfc60c45d7d82dc31a4ff32e1530b2562bca54e36c627cc960fa8f9c0"
+      }
+    },
+    "RetreatSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4retreat-ingress-20261219T110837Z/result.json",
+        "sha256": "6cf8e68406d66ec9d0f45456eb815deaea4e3adc0ba819d61959260e3a6d6dab"
+      },
+      "views": {
+        "privatePath": ".local/development/p4retreat-ingress-verification.json",
+        "sha256": "9de7d78728d0098febad16d3c49edf9d4008f788a1920c5ab96685c8a260f605"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T110401Z-e3e45f103d784bb5baa42e8eac0bc466/receipt.json",
+      "sha256": "60857f52697dad4d4319cc230bc0c11359c8fbe09a3e163b2e01ea4d08522758"
+    },
+    "normalExitSeconds": 4.550237,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4retreat-real-outer-stop.json",
+    "sha256": "b60ea05320667e09873dc50124757a481b6fb0a7a3d134c2bac3dc6bb5da5233"
+  },
+  "testsFinishedUtc": "2026-12-19T11:09:19.0638940Z",
+  "helperRevision": "cf3bf920a9f0bcf1b548bdb6a4d34a041ae9e9ff",
+  "offlineVerifier": {
+    "passed": 339,
+    "report": {
+      "privatePath": ".local/development/p4retreat-verifier.json",
+      "sha256": "599d62b2f03e4cd4914da1c137ce14bbc5810cf307b29591b98bb2c9630dd216"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The initial build emitted the existing E02 C4701 warnings. The final incremental build reported no C4701 warning. E02 was unchanged.",
+  "automatedPassed": 643,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4retreat-code.md",
+      "sha256": "d773f2f54d9ecc20954a9db3c0440fbbf04bcf8f2ae342f89ac729932b4a28ed"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4retreat-req.md",
+      "sha256": "1d6fa1071a43b1c1909050919ec2b5565626daa5b7b5af7729cf4c51369ffce0"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-ordered-retreat.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "A selected Ordered Retreat and submitted one path. A moved from X 21.5 to 19.5. Both histories and refreshed poses agreed. A stayed at 22 wounds and B at 20. Core advanced to B’s Movement and credited both players in B’s Command phase. The dedicated host exited normally in 4.55 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Single vehicle path only. Other Fall Back modes, follow-up actions and Linux remain unverified.",
+  "superseded": {
+    "source": "349864d090dadef706c32c05d10a0b5c6a24998c",
+    "code": {
+      "privatePath": ".local/development/p4retreat-initial-349864d/p4retreat-code.md",
+      "sha256": "5cdde4f7b92720e115051fd1db914505f0a2e579db22ec5430823cd7f8064ace"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4retreat-initial-349864d/p4retreat-req.md",
+      "sha256": "1f9ab406a142a6342e0b4b043130d45e602781bb5aa6351030b4f4154d39418f"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4retreat-initial-349864d/p4retreat-unit-summary.json",
+      "sha256": "7f9442b69c53df1344e6c2d1fb70513fee87a8705338a1eef82ee634b0e85fbf"
+    },
+    "package": {
+      "privatePath": ".local/development/p4retreat-initial-349864d/p4retreat-package-result.json",
+      "sha256": "ea58ccc3172469faa57fc4539f69244d6025a9d6bc2226ebf967964a5c1664ea"
+    },
+    "offline": {
+      "privatePath": ".local/development/p4retreat-initial-349864d/p4retreat-offline.json",
+      "sha256": "1fee2ce45f99e14d8a5fd5d34c7fe3291b99c1b56bfcece8dc39186103fc500e"
+    },
+    "verifier": {
+      "privatePath": ".local/development/p4retreat-initial-349864d/p4retreat-verifier.json",
+      "sha256": "78493ac7d62d08cc267e7b3a078ee2a09796705495fef833c1c0313a21922d8b"
+    },
+    "resources": {
+      "privatePath": ".local/development/p4retreat-initial-349864d/p4retreat-resource-result.json",
+      "sha256": "cce004a581fe0d73031f637ad0a29ae94705f3f552562b31f497567aa9c3d085"
+    },
+    "managed": {
+      "privatePath": ".local/development/p4retreat-initial-349864d/p4retreat-managed-result.json",
+      "sha256": "cfc26367de16d4faf01ea023b16059e90f2ed7ba993d5d4933495f0598ff38f1"
+    },
+    "status": "Both reviews requested changes. Selection could strand the player without a disclosed army and the verifier allowed out-of-phase credits. Superseded before Attach, dedicated live or rendered testing."
+  },
+  "discovery": {
+    "cleanup": {
+      "privatePath": ".local/development/p4engaged-explore-20261219T102606Z/stop.json",
+      "sha256": "fb7527a370f01788b9aed7c7b93981351ce4d37d5992ca80c1b79257c1c24ef0"
+    },
+    "finding": "An early disposable exploration expected A to stay active. Core advanced automatically through the rest of the turn to B’s Movement. The verifier requires this handoff and checks the phase sequence in both histories."
+  }
+}
