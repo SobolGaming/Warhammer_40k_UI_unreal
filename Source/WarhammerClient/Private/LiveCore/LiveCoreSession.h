@@ -409,13 +409,19 @@ struct FLiveCoreShootingOffer
     int32 EligibleCount = 0;
 };
 
-struct FLiveCoreOverwatchOffer
+struct FLiveCoreDeclineOffer
 {
     FString SessionId;
     FString ViewerId;
     FString RequestId;
     int64 Revision = -1;
     uint64 ProjectionVersion = 0;
+};
+
+struct FLiveCoreCounterOffer : FLiveCoreDeclineOffer
+{
+    FString EligibleUnitId;
+    int32 Cost = 0;
 };
 
 // Presentation of the authenticated projection only; never a second legality path.
@@ -429,6 +435,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedActor,
     FiniteOptions,
     Overwatch,
+    Counteroffensive,
     Shooting,
     Melee,
     Deployment
@@ -471,7 +478,14 @@ struct FLiveCoreState
     int32 AcceptedActionCount = 0;
     FBox2D BoardBoundsInches = FBox2D(ForceInit);
     // Replace on every snapshot. Old Slate callbacks cannot submit a refreshed offer.
-    TSharedPtr<const FLiveCoreOverwatchOffer> Overwatch;
+    TSharedPtr<const FLiveCoreDeclineOffer> Overwatch;
+    TSharedPtr<const FLiveCoreCounterOffer> Counteroffensive;
+    TSharedPtr<const FLiveCoreDeclineOffer> CurrentDecline() const
+    {
+        if (DecisionPresentation == ELiveCoreDecisionPresentation::Overwatch && !Counteroffensive) { return Overwatch; }
+        if (DecisionPresentation == ELiveCoreDecisionPresentation::Counteroffensive && !Overwatch) { return Counteroffensive; }
+        return {};
+    }
     TSharedPtr<const FLiveCoreShootingOffer> Shooting;
     TSharedPtr<const FLiveCoreMeleeOffer> Melee;
     TOptional<FLiveCoreRollOffer> AttackCount;
@@ -567,7 +581,7 @@ FString MakeMeleeCommand(const FLiveCoreState& State, const FLiveCoreMeleeOffer&
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId,
     const TArray<int32>& Selected);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
-FString MakeOverwatchDecline(const FLiveCoreState& State, const FLiveCoreOverwatchOffer& Offer, const FString& CommandId);
+FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId);
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
     const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered);
 }
@@ -594,7 +608,7 @@ public:
     bool SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index);
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer);
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected);
-    bool DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer);
+    bool DeclineStratagem(const FLiveCoreDeclineOffer& Offer);
     // Only explicit confirmation of the complete reviewed offer may submit a placement.
     bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses,
         ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered);
@@ -619,7 +633,7 @@ private:
         // Retain the exact reviewed scope separately from the immutable HTTP body.
         TOptional<FLiveCoreDeploymentRequest> Deployment;
         FString InvalidDeploymentResponse;
-        bool bOverwatchDecline = false;
+        bool bStratagemDecline = false;
         TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;
@@ -640,6 +654,7 @@ private:
 #if WITH_DEV_AUTOMATION_TESTS
     friend struct FLiveCoreSessionCreationTestAccess;
     friend struct FLiveCoreSessionIntegrationTestAccess;
+    friend struct FLiveCoreCounterTestAccess;
     // A focused test can count/block requests before HTTP or credentials are touched.
     TFunction<void(const FString&, const FString&, bool, bool)> RequestAttemptForTests;
     // Nonblocking real-integration observation: verb/path, mutation and admin flags only.

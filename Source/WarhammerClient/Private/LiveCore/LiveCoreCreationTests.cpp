@@ -501,6 +501,43 @@ TArray<FLiveCoreDeploymentPose> DeploymentPoses(const FLiveCoreDeploymentRequest
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCounterRetainedTest,
+    "Warhammer.LiveCore.Unit.Fight.CounterRetained", CreationFlags)
+bool FLiveCoreCounterRetainedTest::RunTest(const FString& Parameters)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    TArray<FOpenRequestAttempt> Attempts;
+    const auto Client = FLiveCoreSession::Create();
+    Access::RecordAndBlockRequests(Client.Get(), Attempts);
+    Access::SeedPrivateDisplay(Client.Get());
+    auto& State = Access::MutableState(Client.Get());
+    State.Options.Reset();
+    State.RequestType = TEXT("submit_stratagem_target_proposal");
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::Counteroffensive;
+    const auto Offer = MakeShared<FLiveCoreCounterOffer>(FLiveCoreCounterOffer{
+        {State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion},
+        TEXT("Alpha"), 2});
+    State.Counteroffensive = Offer;
+    if (!TestTrue(TEXT("Single diagnostic submission"), Client->DeclineStratagem(*Offer))) { return false; }
+    const FString Original = Access::PendingBody(Client.Get());
+    TestTrue(TEXT("Dispatch invalidates the offer"), !State.Counteroffensive && !Client->DeclineStratagem(*Offer));
+    Access::CommandReply(Client.Get(), 400, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{
+        "code":"canonical_schema_invalid","message":"session command envelope failed canonical schema validation at $.submission."}})"));
+    TestTrue(TEXT("Real error fields stay distinct from an accepted command"), State.bUnknown && !State.bCanReconcile &&
+        !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted &&
+        State.LastHttpStatus == 400 && State.Error.Contains(TEXT("canonical_schema_invalid")) &&
+        State.Error.Contains(TEXT("$.submission")) && !State.Status.Contains(TEXT("Movement")) &&
+        State.AcceptedActionCount == 9 && State.SessionRevision == Offer->Revision);
+    Client->Refresh();
+    Client->ReconcileUnknown();
+    TestTrue(TEXT("Retain original bytes without retry, handoff or another action"),
+        !Client->BeginPlayerHandoff() && !Client->DeclineStratagem(*Offer) && !Original.IsEmpty() &&
+        Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive) &&
+        Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator && Attempts[0].Verb == TEXT("POST"));
+    Client->Shutdown();
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchReconcileTest,
     "Warhammer.LiveCore.Unit.Overwatch.RetainedDecline", CreationFlags)
 bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
@@ -516,15 +553,15 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
         State.Options.Reset();
         State.RequestType = TEXT("submit_stratagem_target_proposal");
         State.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
-        const auto Offer = MakeShared<FLiveCoreOverwatchOffer>(FLiveCoreOverwatchOffer{
+        const auto Offer = MakeShared<FLiveCoreDeclineOffer>(FLiveCoreDeclineOffer{
             State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion});
         State.Overwatch = Offer;
         const auto Stale = *Offer;
-        TestFalse(TEXT("Copied old control cannot submit"), Client->DeclineOverwatch(Stale));
+        TestFalse(TEXT("Copied old control cannot submit"), Client->DeclineStratagem(Stale));
         State.bBusy = true;
-        TestFalse(TEXT("Busy blocks the current control"), Client->DeclineOverwatch(*Offer));
+        TestFalse(TEXT("Busy blocks the current control"), Client->DeclineStratagem(*Offer));
         State.bBusy = false;
-        if (!TestTrue(TEXT("Responder confirms once"), Client->DeclineOverwatch(*Offer))) { return false; }
+        if (!TestTrue(TEXT("Responder confirms once"), Client->DeclineStratagem(*Offer))) { return false; }
         const FString Original = Access::PendingBody(Client.Get());
         const auto Visible = [&]() { return Warhammer::LiveCore::ShowDeclineSnapshot(State, Offer->SessionId, Offer->ViewerId, Offer->ProjectionVersion); };
         // The synthetic request interception returns before the real HTTP busy notification.
@@ -538,7 +575,7 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
         State.bHandoffPending = false;
         State.bBusy = false;
         TestTrue(TEXT("No other control survives the post"), !State.Overwatch && State.Options.IsEmpty());
-        TestFalse(TEXT("No double dispatch"), Client->DeclineOverwatch(*Offer));
+        TestFalse(TEXT("No double dispatch"), Client->DeclineStratagem(*Offer));
         if (bSchemaError)
         {
             Access::CommandReply(Client.Get(), 400, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{"code":"canonical_schema_invalid","message":"session command envelope failed canonical schema validation at $.submission."}})"));
@@ -555,7 +592,7 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
             !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted);
         TestTrue(TEXT("Same revision and action count"), State.SessionRevision == 2 && State.AcceptedActionCount == 9);
         TestFalse(TEXT("Handoff remains blocked"), Client->BeginPlayerHandoff());
-        TestFalse(TEXT("No new decline"), Client->DeclineOverwatch(*Offer));
+        TestFalse(TEXT("No new decline"), Client->DeclineStratagem(*Offer));
         Client->Refresh();
         if (!TestEqual(TEXT("No automatic replay or read"), Attempts.Num(), 1)) { return false; }
         Client->ReconcileUnknown();

@@ -3066,6 +3066,180 @@ bool FLiveCoreChargeUnitProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace
+{
+// The two synthetic vehicles use the Pile In board. Only the option and
+// interaction descriptor are shared with the other target-binding control.
+bool BuildCounterControl(FAutomationTestBase& Test, FPileInControl& C)
+{
+    TSharedPtr<FJsonObject> Overwatch, Data;
+    E01::FReadError Error;
+    if (!C.Build(Test, false) || !LoadOverwatchControl(Test, Overwatch)) { return false; }
+    const FString Fixture = TEXT(R"({
+        "payload":{
+            "declinable":true,"handler_payload":{"declinable":true},"interrupts_parent":true,
+            "parent":{"phase":"fight","step":"fight"},
+            "reaction_window":{"eligible_player_ids":["player-a"],"blocks_parent":true,"timing_window":{
+                "window_id":"Window","game_id":"game-1","battle_round":1,"phase":"fight","active_player_id":"player-b",
+                "trigger_event_id":"Fought","descriptor":{"descriptor_id":"core-counteroffensive-after-enemy-fought",
+                    "source_rule_id":"core:counteroffensive","source_step":"fight","phase":"fight",
+                    "trigger_kind":"just_after_enemy_unit_has_fought"}}},
+            "proposal_request":{
+                "request_id":"view-A:Counter.1","decision_type":"submit_stratagem_target_proposal","actor_id":"player-a",
+                "proposal_kind":"stratagem_target_binding","target_binding":null,"effect_selection":null,
+                "catalog_record":{"record_id":"Record","availability_kind":"core","disabled":false,"detachment_id":null,
+                    "definition":{"stratagem_id":"counteroffensive","name":"Counteroffensive","handler_id":"core:counteroffensive",
+                        "category":"strategic_ploy","source_id":"gw-11e-core-stratagems:core:counteroffensive","command_point_cost":2,
+                        "timing":{"trigger_kind":"just_after_enemy_unit_has_fought","phase":"fight","timing_window_id":null},
+                        "target_spec":{"target_kind":"friendly_unit","enumerable":false,"target_policy_id":"counteroffensive_unit",
+                            "required_keywords":[],"required_keywords_any":[],"required_faction_keywords":[],
+                            "excluded_keywords":[],"excluded_faction_keywords":[]},
+                        "effect_payload":{"requires_opponent_turn":true},"eligible_roll_types":[],
+                        "restriction_policy":{"same_stratagem_per_phase":true}}},
+                "context":{"game_id":"game-1","battle_round":1,"phase":"fight","active_player_id":"player-b",
+                    "player_id":"player-a","trigger_kind":"just_after_enemy_unit_has_fought","timing_window_id":"Window",
+                    "trigger_payload":{"trigger_event_id":"Fought","eligible_unit_instance_ids":["Alpha"],
+                        "fought_unit_instance_id":"carrier","fought_selection":{"request_id":"Activation","result_id":"Result",
+                            "unit_instance_id":"carrier","player_id":"player-b","battle_round":1,"fight_type":"normal",
+                            "ordering_band":"fights_first","interrupt_id":null,
+                            "eligibility_reasons":["charged_this_turn","engaged_at_fight_step_start","currently_engaged"]}}}
+            }
+        },
+        "unit_display_by_id":{
+            "Alpha":{"unit_instance_id":"Alpha","model_instance_ids":["m1"],"owner_player_id":"player-a",
+                "visible_status":"visible","redaction":{"hidden":false,"reason":null}},
+            "carrier":{"unit_instance_id":"carrier","model_instance_ids":["m5"],"owner_player_id":"player-b",
+                "visible_status":"visible","redaction":{"hidden":false,"reason":null}}
+        },
+        "model_display_by_id":{
+            "m1":{"unit_instance_id":"Alpha","model_instance_id":"m1","starting_wounds":24,"wounds_remaining":8,
+                "visible_status":"visible","redaction":{"hidden":false,"reason":null}},
+            "m5":{"unit_instance_id":"carrier","model_instance_id":"m5","starting_wounds":24,"wounds_remaining":24,
+                "visible_status":"visible","redaction":{"hidden":false,"reason":null}}
+        }
+    })");
+    if (!Test.TestTrue(TEXT("Synthetic Counteroffensive fixture"), E01::ParseObject(Fixture, Data, Error))) { return false; }
+    C.Pending = Overwatch->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Data->GetObjectField(TEXT("payload"));
+    C.Proposal = Payload->GetObjectField(TEXT("proposal_request"));
+    C.Request = C.Proposal->GetStringField(TEXT("request_id"));
+    C.Pending->SetStringField(TEXT("request_id"), C.Request);
+    C.Pending->SetStringField(TEXT("actor_id"), C.Actor);
+    C.Pending->SetObjectField(TEXT("payload"), Payload);
+    C.View->SetObjectField(TEXT("pending_decision"), C.Pending);
+    C.View->SetObjectField(TEXT("pending_proposal"), C.Proposal);
+    Payload->GetObjectField(TEXT("handler_payload"))->SetObjectField(TEXT("proposal_request"), C.Proposal);
+    const auto Trigger = C.Proposal->GetObjectField(TEXT("context"))->GetObjectField(TEXT("trigger_payload"));
+    Payload->GetObjectField(TEXT("reaction_window"))->GetObjectField(TEXT("timing_window"))
+        ->GetObjectField(TEXT("descriptor"))->SetObjectField(TEXT("metadata"), Trigger);
+    for (const TCHAR* Key : {TEXT("unit_display_by_id"), TEXT("model_display_by_id")})
+    { C.View->SetObjectField(Key, Data->GetObjectField(Key)); }
+    C.State.bHasSession = true;
+    C.State.SessionId = C.Root->GetStringField(TEXT("session_id"));
+    return Test.TestTrue(TEXT("A has one optional reaction on B's turn"), C.Read() &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::Counteroffensive && C.State.Counteroffensive &&
+        C.State.Counteroffensive->EligibleUnitId.Equals(C.Unit, ESearchCase::CaseSensitive) &&
+        C.State.Counteroffensive->Cost == 2 && !C.State.Overwatch && C.State.Options.IsEmpty());
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCounterOfferTest, "Warhammer.LiveCore.Unit.Fight.CounterOffer", LiveSessionTestFlags)
+bool FLiveCoreCounterOfferTest::RunTest(const FString& Parameters)
+{
+    FPileInControl C;
+    if (!BuildCounterControl(*this, C)) { return false; }
+    using Presentation = ELiveCoreDecisionPresentation;
+    const auto Payload = C.Pending->GetObjectField(TEXT("payload"));
+    const auto Handler = Payload->GetObjectField(TEXT("handler_payload"));
+    const auto Timing = Payload->GetObjectField(TEXT("reaction_window"))->GetObjectField(TEXT("timing_window"));
+    const auto Descriptor = Timing->GetObjectField(TEXT("descriptor"));
+    const auto Definition = C.Proposal->GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition"));
+    const auto Context = C.Proposal->GetObjectField(TEXT("context"));
+    const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+    const auto Fought = Trigger->GetObjectField(TEXT("fought_selection"));
+    auto Unsupported = [&]()
+    {
+        return !C.State.CurrentDecline() && !C.State.Counteroffensive && !C.State.Overwatch && C.State.Options.IsEmpty() &&
+            C.State.DecisionPresentation == Presentation::ParameterizedUnsupported;
+    };
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TSharedPtr<FJsonValue>& Wrong)
+    {
+        const auto Original = Row->TryGetField(Key);
+        Row->SetField(Key, Wrong);
+        TestTrue(Label, C.Read() && Unsupported());
+        Row->SetField(Key, Original);
+    };
+    TestTrue(TEXT("Unverified game"), C.Read(FString()) && Unsupported());
+    Block(TEXT("Wrong turn"), C.View, TEXT("active_player_id"), MakeShared<FJsonValueString>(C.Actor));
+    Block(TEXT("Required reaction"), Payload, TEXT("declinable"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Conflicting handler"), Handler, TEXT("declinable"), MakeShared<FJsonValueBoolean>(false));
+    Handler->SetBoolField(TEXT("additional_selection"), true);
+    TestTrue(TEXT("Unrecognized handler input"), C.Read() && Unsupported());
+    Handler->RemoveField(TEXT("additional_selection"));
+    Block(TEXT("Missing handler copy"), Handler, TEXT("proposal_request"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Missing projection copy"), C.View, TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Already targeted"), C.Proposal, TEXT("target_binding"), MakeShared<FJsonValueString>(C.Unit));
+    Block(TEXT("Drifted price"), Definition, TEXT("command_point_cost"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Wrong rule"), Definition, TEXT("handler_id"), MakeShared<FJsonValueString>(TEXT("core:fire-overwatch")));
+    Block(TEXT("Different window"), Timing, TEXT("window_id"), MakeShared<FJsonValueString>(TEXT("Other")));
+    Block(TEXT("Different event"), Timing, TEXT("trigger_event_id"), MakeShared<FJsonValueString>(TEXT("fought")));
+    Block(TEXT("Missing trigger copy"), Descriptor, TEXT("metadata"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Wrong completed fighter"), Fought, TEXT("unit_instance_id"), MakeShared<FJsonValueString>(C.Unit));
+    Block(TEXT("Stale activation"), Fought, TEXT("request_id"), MakeShared<FJsonValueString>(C.Request));
+    Block(TEXT("Interrupted"), Fought, TEXT("interrupt_id"), MakeShared<FJsonValueString>(TEXT("other")));
+    const auto Single = Trigger->GetArrayField(TEXT("eligible_unit_instance_ids"));
+    auto Extra = Single;
+    Extra.Add(MakeShared<FJsonValueString>(C.Target));
+    Block(TEXT("Multiple units"), Trigger, TEXT("eligible_unit_instance_ids"), MakeShared<FJsonValueArray>(Extra));
+    Extra.RemoveAt(0);
+    Block(TEXT("Enemy unit"), Trigger, TEXT("eligible_unit_instance_ids"), MakeShared<FJsonValueArray>(Extra));
+    Block(TEXT("Lost vehicle"), C.Models->GetObjectField(TEXT("m1")), TEXT("state"), MakeShared<FJsonValueString>(TEXT("destroyed")));
+    Block(TEXT("Unconfirmed survivor"), C.View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(TEXT("m1")),
+        TEXT("wounds_remaining"), MakeShared<FJsonValueNumber>(0));
+    Block(TEXT("Different option"), C.Pending->GetArrayField(TEXT("options"))[0]->AsObject(),
+        TEXT("option_id"), MakeShared<FJsonValueString>(TEXT("decline_stratagem_window")));
+    Block(TEXT("Wrong cardinality"), C.Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints")),
+        TEXT("maximum_selections"), MakeShared<FJsonValueNumber>(2));
+    TestTrue(TEXT("The intact offer returns"), C.Read() && C.State.Counteroffensive.IsValid());
+    C.Actor = TEXT("player-b");
+    C.View->SetStringField(TEXT("viewer_player_id"), C.Actor);
+    TestTrue(TEXT("B has no response control"), C.Read() && C.State.DecisionPresentation == Presentation::OtherActor &&
+        !C.State.Counteroffensive && !C.State.CurrentDecline() && C.State.Options.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCounterDeclineTest, "Warhammer.LiveCore.Unit.Fight.CounterDecline", LiveSessionTestFlags)
+bool FLiveCoreCounterDeclineTest::RunTest(const FString& Parameters)
+{
+    FPileInControl C;
+    if (!BuildCounterControl(*this, C)) { return false; }
+    const auto Previous = C.State.Counteroffensive;
+    if (!TestTrue(TEXT("Refresh at same revision"), C.Read() && C.State.Counteroffensive &&
+        C.State.ProjectionRevision == Previous->Revision)) { return false; }
+    const auto Current = C.State.Counteroffensive;
+    auto Encode = [&](const FLiveCoreDeclineOffer& Offer)
+    { return LiveCoreProtocol::MakeStratagemDecline(C.State, Offer, TEXT("counter-1")); };
+    TestTrue(TEXT("Refreshed controls are distinct"), Encode(*Previous).IsEmpty());
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError Error;
+    if (!TestTrue(TEXT("Preserve the issued identity and A's visible revision"), E01::ReadCommandEnvelope(
+        Encode(*Current), Envelope, Error, E01::EWireProfile::Contract49) && Envelope.ExpectedSessionRevision == 79 &&
+        Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(C.Request, ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    TestTrue(TEXT("Decline only, with no target, use or CP choice"), Payload->Values.Num() == 1 &&
+        Payload->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive));
+    C.State.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
+    TestTrue(TEXT("Different presentation"), Encode(*Current).IsEmpty());
+    C.State.DecisionPresentation = ELiveCoreDecisionPresentation::Counteroffensive;
+    C.State.bHandoffPending = true;
+    TestTrue(TEXT("Behind privacy curtain"), Encode(*Current).IsEmpty());
+    C.State.bHandoffPending = false;
+    LiveCoreProtocol::InvalidateDecisionPresentation(C.State);
+    TestTrue(TEXT("Invalidated"), !C.State.Counteroffensive && Encode(*Current).IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOfferTest, "Warhammer.LiveCore.Unit.Overwatch.Offer", LiveSessionTestFlags)
 bool FLiveCoreOverwatchOfferTest::RunTest(const FString& Parameters)
 {
@@ -3197,9 +3371,9 @@ bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("Initial offer"), Read())) { return false; }
     const auto Previous = State.Overwatch;
     if (!TestTrue(TEXT("Identical projection refresh"), Read())) { return false; }
-    TestTrue(TEXT("Old control is stale at the same revision"), LiveCoreProtocol::MakeOverwatchDecline(State, *Previous, CommandId).IsEmpty());
+    TestTrue(TEXT("Old control is stale at the same revision"), LiveCoreProtocol::MakeStratagemDecline(State, *Previous, CommandId).IsEmpty());
     const auto Current = State.Overwatch;
-    const FString Body = LiveCoreProtocol::MakeOverwatchDecline(State, *Current, CommandId);
+    const FString Body = LiveCoreProtocol::MakeStratagemDecline(State, *Current, CommandId);
     E01::FCommandEnvelope Envelope;
     E01::FReadError ReadError;
     if (!TestTrue(TEXT("Diagnostic uses the v3 parameterized envelope"),
@@ -3218,7 +3392,7 @@ bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
     {
         auto Changed = State;
         Change(Changed);
-        TestTrue(Label, LiveCoreProtocol::MakeOverwatchDecline(Changed, *Current, CommandId).IsEmpty());
+        TestTrue(Label, LiveCoreProtocol::MakeStratagemDecline(Changed, *Current, CommandId).IsEmpty());
     };
     Block(TEXT("Wrong viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-a"); });
     Block(TEXT("Different session"), [](auto& S) { S.SessionId = TEXT("other"); });
@@ -3230,7 +3404,7 @@ bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
     Block(TEXT("Privacy curtain"), [](auto& S) { S.bHandoffPending = true; });
     LiveCoreProtocol::InvalidateDecisionPresentation(State);
     TestTrue(TEXT("Invalidation clears the action"), !State.Overwatch.IsValid() &&
-        LiveCoreProtocol::MakeOverwatchDecline(State, *Current, CommandId).IsEmpty());
+        LiveCoreProtocol::MakeStratagemDecline(State, *Current, CommandId).IsEmpty());
     return true;
 }
 
