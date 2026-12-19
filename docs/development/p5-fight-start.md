@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5terror-client-executable.txt' -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5terror-native.json) and [P5TERROR-V1 and V2](../plans/evidence/2026-12-19-p5terror-visible.json) passed. Reproduction is optional.
+
 ## P5TERROR-V1 — Inspect the Fight ability
 
 1. Open as A. Expect Fight with no controls or summary for B’s ability. Hand off to B.
