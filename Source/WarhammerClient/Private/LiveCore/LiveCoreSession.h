@@ -458,6 +458,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreMeleeOffer> Melee;
     TOptional<FLiveCoreRollOffer> AttackCount;
     TOptional<FLiveCoreRollOffer> ChargeRoll;
+    TOptional<FLiveCoreRollOffer> HitRoll;
     TOptional<FLiveCoreChargeTarget> ChargeTarget;
     TOptional<FLiveCoreImpact> Impact;
     TOptional<FLiveCoreFightStart> FightStart;

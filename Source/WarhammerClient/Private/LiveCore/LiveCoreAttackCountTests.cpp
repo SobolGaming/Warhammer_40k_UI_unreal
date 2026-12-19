@@ -515,4 +515,179 @@ bool FLiveCoreChargeMissScopeTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace LiveCoreAttackCountTest
+{
+// Synthetic Fight opportunity. Keep the opaque option and unit IDs from CountProjection.
+// The affected model now belongs to B and the catalog class differs from the roll type.
+FString HitProjection()
+{
+    FString Wire = CountProjection();
+    Wire.ReplaceInline(TEXT("player-a"), TEXT("player-b"));
+    Wire.ReplaceInline(TEXT(R"("battle_round":2)"), TEXT(R"("battle_round":1)"));
+    Wire.ReplaceInline(TEXT("shooting"), TEXT("fight"));
+    Wire.ReplaceInline(TEXT(R"("ranged_attack_count_scope_id":"Scope-A",)"), TEXT(""));
+    Wire.ReplaceInline(TEXT("number_of_attacks_roll"), TEXT("attack_sequence.hit"));
+    Wire.ReplaceInline(TEXT(R"("hit_roll","attack_sequence.hit")"), TEXT(R"("hit_roll","wound_roll")"));
+    Wire.ReplaceInline(TEXT("Attack count"), TEXT("Hit roll for synthetic Strike"));
+    Wire.ReplaceInline(TEXT(R"("quantity":2)"), TEXT(R"("quantity":1)"));
+    Wire.ReplaceInline(TEXT("[5,2]"), TEXT("[5]"));
+    Wire.ReplaceInline(TEXT(R"("total":7)"), TEXT(R"("total":5)"));
+    Wire.ReplaceInline(TEXT(R"("current_total":7)"), TEXT(R"("current_total":5)"));
+    Wire.ReplaceInline(TEXT(R"("models_by_id":{})"), TEXT(R"("models_by_id":{
+        "Fighter":{"model_instance_id":"Fighter","owner_player_id":"player-b",
+            "unit_instance_id":"Unit-A","rules_unit_instance_id":"Unit-A",$placed,
+            "pose":{"position":{"x_inches":20,"y_inches":20,"z_inches":0},"facing_degrees":90}},
+        "Target":{"model_instance_id":"Target","owner_player_id":"player-a",
+            "unit_instance_id":"Enemy","rules_unit_instance_id":"Enemy",$placed,
+            "pose":{"position":{"x_inches":20,"y_inches":27.25,"z_inches":0},"facing_degrees":270}}
+    })"));
+    Wire.ReplaceInline(TEXT("$placed"), TEXT(R"("entity_kind":"model","state":"placed",
+        "state_context":{"reserve_kind":null,"transport_unit_instance_id":null},
+        "geometry":{"support_shape":{"kind":"rectangle","length_inches":7,"width_inches":5,
+            "radius_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0}}})"));
+    Wire.ReplaceInline(TEXT(R"("is_parameterized":false,)"), TEXT(R"("is_parameterized":false,
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"opportunity_window",
+            "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_option"],
+            "constraints":{"candidate_option_ids":["$use","$decline"],"entity_kinds":[],"placement_kinds":[],
+                "exact_model_count":null,"minimum_selections":1,"maximum_selections":1,"maximum_distance_in":null,
+                "minimum_enemy_distance_in":null,"may_enter_engagement_range":null,"must_preserve_coherency":null,
+                "proposal_schema_ref":null,"submission_schema_ref":"finite-submission.schema.json"},
+            "display_hints":{"confirm_label":"Resolve Opportunity","decline_label":"Decline"},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"opportunity_window",
+                "required_inputs":["selected_option"],"display_label":"Resolve Opportunity","proposal_schema_ref":null}]},)"));
+    Wire.ReplaceInline(TEXT("$use"), UseId);
+    Wire.ReplaceInline(TEXT("$decline"), PassId);
+    return Wire;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightHitRollDetailsTest,
+    "Warhammer.LiveCore.Unit.Fight.HitRollDetails", LiveCoreAttackCountTest::CountFlags)
+bool FLiveCoreFightHitRollDetailsTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackCountTest;
+    const FString Wire = HitProjection();
+    FLiveCoreState State;
+    auto Finite = [&](const FString& Text)
+    {
+        return ReadCount(Text, State, TEXT("player-b")) && HasChoices(State) &&
+            State.Options[0].bAvailable && State.Options[1].bAvailable && !State.AttackCount.IsSet() &&
+            !State.ChargeRoll.IsSet() && !State.FightStratagem.IsSet();
+    };
+    if (!TestTrue(TEXT("B can inspect the hit before choosing"), Finite(Wire) && State.HitRoll.IsSet())) { return false; }
+    TestEqualSensitive(TEXT("Affected fighter"), State.HitRoll->UnitId, FString(TEXT("Unit-A")));
+    TestEqualSensitive(TEXT("Issued paid option"), State.HitRoll->RerollOption, State.Options[0].Id);
+    TestTrue(TEXT("Single original D6 and price"), State.HitRoll->First == 5 && State.HitRoll->Second == 0 &&
+        State.HitRoll->Total == 5 && State.HitRoll->Cost == 1);
+
+    // Vary every copy of the roll together to isolate the range and integer checks.
+    auto Face = [&](const TCHAR* Token)
+    {
+        FString Changed = Wire;
+        Changed.ReplaceInline(TEXT("[5]"), *FString::Printf(TEXT("[%s]"), Token));
+        Changed.ReplaceInline(TEXT(R"("total":5)"), *FString::Printf(TEXT("\"total\":%s"), Token));
+        Changed.ReplaceInline(TEXT(R"("current_total":5)"), *FString::Printf(TEXT("\"current_total\":%s"), Token));
+        return Finite(Changed);
+    };
+    TestTrue(TEXT("The lowest face is still an offer"), Face(TEXT("1")) && State.HitRoll.IsSet() && State.HitRoll->First == 1);
+    TestTrue(TEXT("The highest face is still an offer"), Face(TEXT("6")) && State.HitRoll.IsSet() && State.HitRoll->First == 6);
+    for (const TCHAR* Token : {TEXT("0"), TEXT("7"), TEXT("5.0"), TEXT("true")})
+    {
+        TestTrue(FString::Printf(TEXT("Not a D6 integer (%s)"), Token), Face(Token) && !State.HitRoll.IsSet());
+    }
+
+    auto Withheld = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To, bool bOneCopy = false)
+    {
+        const int32 At = Wire.Find(From, ESearchCase::CaseSensitive);
+        if (!TestTrue(Label, At != INDEX_NONE)) { return; }
+        const FString Changed = bOneCopy ? Wire.Left(At) + To + Wire.Mid(At + FCString::Strlen(From)) :
+            Wire.Replace(From, To, ESearchCase::CaseSensitive);
+        TestTrue(Label, Finite(Changed) && !State.HitRoll.IsSet());
+    };
+    Withheld(TEXT("Runtime type cannot substitute for catalog class"), TEXT("hit_roll"), TEXT("attack_sequence.hit"));
+    Withheld(TEXT("Ambiguous catalog class"), TEXT("wound_roll"), TEXT("hit_roll"));
+    Withheld(TEXT("Catalog class cannot substitute for runtime type"), TEXT("attack_sequence.hit"), TEXT("hit_roll"));
+    Withheld(TEXT("Other source phase"), TEXT(R"("source_phase":"fight")"), TEXT(R"("source_phase":"shooting")"));
+    Withheld(TEXT("Other round"), TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":2)"));
+    Withheld(TEXT("Other active player"), TEXT(R"("active_player_id":"player-b")"), TEXT(R"("active_player_id":"player-a")"));
+    Withheld(TEXT("Pending proposal"), TEXT(R"("pending_proposal":null)"), TEXT(R"("pending_proposal":{})"));
+    Withheld(TEXT("Unrelated scope"), TEXT(R"("source_phase":"fight")"), TEXT(R"("source_phase":"fight","charge_action_id":"other")"));
+    Withheld(TEXT("Missing fighter"), TEXT(R"("rules_unit_instance_id":"Unit-A")"), TEXT(R"("rules_unit_instance_id":"other")"));
+    Withheld(TEXT("Opponent's model"), TEXT(R"("owner_player_id":"player-b")"), TEXT(R"("owner_player_id":"player-a")"));
+    Withheld(TEXT("Destroyed model with retained pose"), TEXT(R"("state":"placed")"), TEXT(R"("state":"destroyed")"), true);
+    Withheld(TEXT("Stale descriptor candidates"), TEXT(R"("candidate_option_ids":[")"), TEXT(R"("candidate_option_ids":["old-)"));
+    Withheld(TEXT("Other variant"), TEXT(R"("variant_id":"finite_option")"), TEXT(R"("variant_id":"other")"));
+    Withheld(TEXT("Prior re-roll"), TEXT(R"("rerolls":[])"), TEXT(R"("rerolls":[{}])"));
+    Withheld(TEXT("Overridden roll"), TEXT(R"("result_override":null)"), TEXT(R"("result_override":{})"));
+    Withheld(TEXT("Re-roll forbidden"), TEXT(R"("reroll_forbidden_rule_ids":[])"), TEXT(R"("reroll_forbidden_rule_ids":["blocked"])"));
+    Withheld(TEXT("Wrong die"), TEXT(R"("sides":6)"), TEXT(R"("sides":8)"));
+    Withheld(TEXT("Modified roll"), TEXT(R"("modifier":0)"), TEXT(R"("modifier":1)"));
+    Withheld(TEXT("Wrong quantity"), TEXT(R"("quantity":1)"), TEXT(R"("quantity":2)"));
+    Withheld(TEXT("Extra die with same total"), TEXT("[5]"), TEXT("[3,2]"));
+    Withheld(TEXT("Changed face"), TEXT(R"("current_values":[5])"), TEXT(R"("current_values":[4])"));
+    Withheld(TEXT("Changed total"), TEXT(R"("current_total":5)"), TEXT(R"("current_total":4)"));
+    Withheld(TEXT("Stale context"), TEXT("Roll-A"), TEXT("Roll-B"), true);
+    Withheld(TEXT("Timing drift"), TEXT(R"("source_step":"attack_sequence.hit")"), TEXT(R"("source_step":"attack_sequence.wound")"));
+    Withheld(TEXT("Mismatched action price"), TEXT(R"("amount":1)"), TEXT(R"("amount":2)"), true);
+    Withheld(TEXT("Stale window revision"), TEXT(R"("revision":1)"), TEXT(R"("revision":2)"), true);
+    Withheld(TEXT("Wrong legal action fingerprint"), TEXT("Fingerprint"), TEXT("other"), true);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightHitRollScopeTest,
+    "Warhammer.LiveCore.Unit.Fight.HitRollScope", LiveCoreAttackCountTest::CountFlags)
+bool FLiveCoreFightHitRollScopeTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackCountTest;
+    using Presentation = ELiveCoreDecisionPresentation;
+    const FString Wire = HitProjection();
+    FLiveCoreState State;
+    auto Refresh = [&]() { return ReadCount(Wire, State, TEXT("player-b")) && HasChoices(State) && State.HitRoll.IsSet(); };
+    auto Cleared = [&](Presentation Expected)
+    {
+        return State.DecisionPresentation == Expected && State.Options.IsEmpty() && !State.HitRoll.IsSet();
+    };
+    if (!TestTrue(TEXT("Initial B hit"), Refresh())) { return false; }
+    const uint64 Delivery = State.ProjectionVersion;
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    TestTrue(TEXT("Refresh clears the offer"), Cleared(Presentation::Unavailable));
+    TestFalse(TEXT("Stale revision"), ReadCount(Wire.Replace(TEXT(R"("session_revision":56)"),
+        TEXT(R"("session_revision":55)")), State, TEXT("player-b")));
+    TestFalse(TEXT("B's projection cannot satisfy A's read"), ReadCount(Wire, State, TEXT("player-a")));
+    TestTrue(TEXT("Rejected reads leave no stale details"), Cleared(Presentation::Unavailable));
+    TestTrue(TEXT("New delivery at the same revision"), Refresh() && State.ProjectionVersion > Delivery);
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Dispatch clears details and identity"), Cleared(Presentation::Unavailable) &&
+        State.RequestId.IsEmpty() && State.RequestType.IsEmpty());
+
+    const FString A = Wire.Replace(TEXT(R"("viewer_player_id":"player-b")"), TEXT(R"("viewer_player_id":"player-a")"));
+    FLiveCoreState Other;
+    TestTrue(TEXT("A waits for B"), ReadCount(A, Other, TEXT("player-a")) &&
+        Other.DecisionPresentation == Presentation::OtherActor && Other.Options.IsEmpty() && !Other.HitRoll.IsSet());
+    FString ForA = Wire;
+    ForA.ReplaceInline(TEXT("player-b"), TEXT("$temporary"));
+    ForA.ReplaceInline(TEXT("player-a"), TEXT("player-b"));
+    ForA.ReplaceInline(TEXT("$temporary"), TEXT("player-a"));
+    TestTrue(TEXT("The corresponding A activation remains generic"), ReadCount(ForA, Other, TEXT("player-a")) &&
+        HasChoices(Other) && !Other.HitRoll.IsSet());
+    FString Error;
+    TestTrue(TEXT("Without the authenticated game keep the issued choices only"), Refresh() &&
+        LiveCoreProtocol::ReadProjection(Wire, TEXT("session-Test"), State, Error, TEXT("player-b")) &&
+        HasChoices(State) && !State.HitRoll.IsSet());
+
+    const int32 At = Wire.Find(TEXT("\"pending_decision\":"), ESearchCase::CaseSensitive);
+    if (!TestTrue(TEXT("Synthetic hit request"), At != INDEX_NONE)) { return false; }
+    const FString Prefix = Wire.Left(At) + TEXT("\"pending_decision\":");
+    const FString Hidden = Prefix + TEXT(R"({"schema_version":"decision-request-view-v6-viewer-identities",
+        "decision_type":"hidden_decision","options":[]}}})");
+    TestTrue(TEXT("Hidden replacement"), Refresh() && ReadCount(Hidden, State, TEXT("player-b")) &&
+        Cleared(Presentation::Hidden) && State.RequestId.IsEmpty());
+    TestTrue(TEXT("No pending decision"), Refresh() && ReadCount(Prefix + TEXT("null}}"), State, TEXT("player-b")) &&
+        Cleared(Presentation::NoPending));
+    const FString Next = Wire.Replace(TEXT("Roll-A"), TEXT("Roll-Next")).Replace(TEXT("Request-A"), TEXT("Request-Next"));
+    TestTrue(TEXT("Same face and labels can belong to a new roll"), Refresh() && ReadCount(Next, State, TEXT("player-b")) &&
+        State.HitRoll.IsSet() && State.HitRoll->First == 5 &&
+        State.RequestId.Equals(TEXT("Request-Next"), ESearchCase::CaseSensitive) && HasChoices(State));
+    return true;
+}
 #endif

@@ -1133,18 +1133,22 @@ bool SetupProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
     return DeploymentMission(Projection, Proposal, Offer);
 }
 
-// Only the ordinary, initial 2D6 windows share this annotation. The private
-// attack-die selector and its event reader always use the attack descriptor.
+// The attack-count selector and its event reader still require the 2D6 descriptor.
+// Core uses a separate catalog label for an individual hit roll.
 struct FInitialRollKind
 {
     const TCHAR* Phase;
     const TCHAR* RollType;
     const TCHAR* Scope;
     bool bExactTrigger;
+    const TCHAR* CatalogType = nullptr;
+    int32 Quantity = 2;
 };
 
 constexpr FInitialRollKind AttackRollKind{TEXT("shooting"), TEXT("number_of_attacks_roll"), TEXT("ranged_attack_count_scope_id"), false};
 constexpr FInitialRollKind ChargeRollKind{TEXT("charge"), TEXT("charge_roll"), TEXT("charge_action_id"), true};
+
+constexpr FInitialRollKind FightHitKind{TEXT("fight"), TEXT("attack_sequence.hit"), nullptr, true, TEXT("hit_roll"), 1};
 
 bool ReadInitialDice(const FInitialRollKind& Kind, const TSharedPtr<FJsonObject>& Trigger, const FString& Actor, FLiveCoreRollOffer& Out)
 {
@@ -1155,22 +1159,22 @@ bool ReadInitialDice(const FInitialRollKind& Kind, const TSharedPtr<FJsonObject>
     FString RollId, Scope;
     const TArray<TSharedPtr<FJsonValue>> *Current = nullptr, *Initial = nullptr;
     int64 Total = 0;
-    if ((Kind.bExactTrigger && (!Trigger || Trigger->Values.Num() != 6)) ||
+    if (Kind.Quantity < 1 || Kind.Quantity > 2 || (Kind.bExactTrigger && (!Trigger || Trigger->Values.Num() != (Kind.Scope ? 6 : 5))) ||
         !IsString(Trigger, TEXT("source_phase"), Kind.Phase) ||
         !IsString(Trigger, TEXT("roll_type"), Kind.RollType) ||
-        !String(Trigger, Kind.Scope, Scope) || Scope.TrimStartAndEnd().IsEmpty() ||
+        (Kind.Scope && (!String(Trigger, Kind.Scope, Scope) || Scope.TrimStartAndEnd().IsEmpty())) ||
         !String(Trigger, TEXT("affected_unit_instance_id"), Out.UnitId) || Out.UnitId.TrimStartAndEnd().IsEmpty() ||
         !String(Trigger, TEXT("roll_id"), RollId) || RollId.TrimStartAndEnd().IsEmpty() ||
         !IsString(Original, TEXT("roll_id"), *RollId) || !IsString(Spec, TEXT("actor_id"), *Actor) ||
         !IsString(Spec, TEXT("roll_type"), Kind.RollType) ||
-        !MatchesInteger(Expression, TEXT("quantity"), 2) || !MatchesInteger(Expression, TEXT("sides"), 6) ||
+        !MatchesInteger(Expression, TEXT("quantity"), Kind.Quantity) || !MatchesInteger(Expression, TEXT("sides"), 6) ||
         !MatchesInteger(Expression, TEXT("modifier"), 0) || !Null(Roll, TEXT("result_override")) ||
         !ExactStrings(Roll, TEXT("rerolls"), {}) || !ExactStrings(Spec, TEXT("reroll_forbidden_rule_ids"), {}) ||
-        !Array(Roll, TEXT("current_values"), Current) || Current->Num() != 2 ||
-        !Array(Original, TEXT("values"), Initial) || Initial->Num() != 2 ||
+        !Array(Roll, TEXT("current_values"), Current) || Current->Num() != Kind.Quantity ||
+        !Array(Original, TEXT("values"), Initial) || Initial->Num() != Kind.Quantity ||
         !Revision(Roll, TEXT("current_total"), Total) || !MatchesInteger(Original, TEXT("total"), Total)) { return false; }
     int32 Faces[2] = {};
-    for (int32 Index = 0; Index < 2; ++Index)
+    for (int32 Index = 0; Index < Kind.Quantity; ++Index)
     {
         int64 Face = 0, FirstRoll = 0;
         E01::FReadError Error;
@@ -1234,7 +1238,7 @@ bool RerollCatalog(const FInitialRollKind& Kind, const TSharedPtr<FJsonObject>& 
     for (const auto& Type : *Types)
     {
         if (Type->Type != EJson::String) { return false; }
-        if (Exact(Type->AsString(), Kind.RollType)) { ++Matches; }
+        if (Exact(Type->AsString(), Kind.CatalogType ? Kind.CatalogType : Kind.RollType)) { ++Matches; }
     }
     return Matches == 1;
 }
@@ -1554,6 +1558,21 @@ bool PairOpportunity(const TSharedPtr<FJsonObject>& Pending, const TArray<TShare
         !IsString(Variant, TEXT("interaction_kind"), TEXT("opportunity_window")) || !Null(Variant, TEXT("proposal_schema_ref")) ||
         !ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")})) { return false; }
     return true;
+}
+
+TOptional<FLiveCoreRollOffer> FightHitOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor)
+{
+    if (!Exact(Actor, TEXT("player-b")) || !IsString(Projection, TEXT("game_id"), *GameId) ||
+        !IsString(Projection, TEXT("viewer_player_id"), *Actor) || !MatchesInteger(Projection, TEXT("battle_round"), 1) ||
+        !IsString(Pending, TEXT("actor_id"), *Actor) || !PairOpportunity(Pending, Options) ||
+        !Models || Models->Values.Num() != 2) { return {}; }
+    auto Result = RerollOffer(FightHitKind, Projection, Pending, Options, GameId, Actor);
+    FString Model;
+    if (!Result.IsSet() || !SafeId(Result->UnitId) || !SinglePlacedModel(Models, Result->UnitId, Actor, Model))
+    { return {}; }
+    return Result;
 }
 
 // Core's modifier type is an integer. Keep the number token distinct from -1.0 or -1e0.
@@ -3630,7 +3649,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -3830,6 +3849,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                         Candidate.FightStratagem = FightStratagemOffer(P, Pending, *Options, Models, ExpectedGameId, Actor);
                         if (!Candidate.FightStratagem.IsSet())
                         { Candidate.FightStratagem = ClarityOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
+                        if (!Candidate.FightStratagem.IsSet())
+                        { Candidate.HitRoll = FightHitOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
                     }
                     else
                     { Candidate.AttackCount = RerollOffer(AttackRollKind, P, Pending, *Options, ExpectedGameId, Actor); }
@@ -3886,7 +3907,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 
