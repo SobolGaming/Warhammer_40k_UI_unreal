@@ -418,9 +418,17 @@ public:
         return SNew(SVerticalBox)
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(STextBlock).Font(Font(11, true)).AutoWrapText(true).ColorAndOpacity(Brass)
-                .Visibility_Lambda([this]() { return Visible(State().AttackOutcome.IsSet() || State().ChargeOutcome.IsSet()); })
+                .Visibility_Lambda([this]() { return Visible(State().AttackOutcome.IsSet() || State().ChargeOutcome.IsSet() || State().ShockOutcome.IsSet()); })
                 .Text_Lambda([this]()
                 {
+                    if (State().ShockOutcome.IsSet())
+                    {
+                        const auto& Shock = State().ShockOutcome.GetValue();
+                        return FText::FromString(FString::Printf(
+                            TEXT("Battle-shock    /    %s\n%s\n%d + %d   %d = %d    /    Leadership %d"),
+                            Shock.bPassed ? TEXT("Passed") : TEXT("Failed"), *Shock.UnitId,
+                            Shock.Values[0], Shock.Values[1], Shock.Modifier, Shock.Total, Shock.Leadership));
+                    }
                     if (State().ChargeOutcome.IsSet())
                     {
                         const auto& Miss = State().ChargeOutcome.GetValue();

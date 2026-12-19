@@ -186,11 +186,13 @@ def check_events(events, game, original, request):
     check_shock(shock, game, issued, selected)
     impact.check_fight(asked, opened, request, game, original["request"], actor=A)
     ability(request, game, A)
+    return shock[3]["battle_shock_result"]
 
 
 def verify(saved):
     session, before = saved["session_id"], saved["baseline"]
     require(re.fullmatch(r"session-p3rect-[a-f0-9]{32}", session) and set(before) == {A, B}, "invalid session")
+    summaries = []
     for viewer in (A, B):
         original = before[viewer]
         require(type(original["revision"]) is int and original["revision"] >= 0 and original["cursor"].strip()
@@ -199,7 +201,12 @@ def verify(saved):
         require(row["rows"] == original["rows"] and row["ledgers"] == original["ledgers"],
                 "unexpected model or CP ledger change")
         events = multi.viewer_events(session, viewer, original, row, view)
-        check_events(events, view["game_id"], original, request)
+        result = check_events(events, view["game_id"], original, request)
+        summaries.append(dict(unit=units[A], dice=result["roll_state"]["current_values"],
+                              modifier=result["modified_roll"]["modifiers"][0]["operand"], total=result["total"],
+                              leadership=result["leadership_target"], passed=result["passed"]))
+    require(digest(summaries[0]) == digest(summaries[1]), "viewer outcomes disagree")
+    return summaries[0]
 
 
 def main():
@@ -216,8 +223,8 @@ def main():
             and path.resolve() == core.LOCAL / path.name, "expected private Fight start receipt")
     if args.verify:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        verify(json.loads(path.read_bytes()))
-        print("PASS — one selection, Battle-shock, unchanged vehicles and CP ledgers, both histories and A pending")
+        summary = verify(json.loads(path.read_bytes()))
+        print("PASS — one selection, Battle-shock, unchanged vehicles and CP ledgers, both histories and A pending", json.dumps(summary, sort_keys=True))
         return
     require(not path.exists(), "receipt already exists")
     saved = prepare()

@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 288, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 291, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI2 — Read the Battle-shock result
+
+[PR #46](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/46) merged at 2026-12-19 05:13:25 UTC as `cb085ccd8088480677365d952e7795f1af438856`. [PR #47](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/47) starts there on `codex/p5-battle-shock-result`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Extend [Fight start](../development/p5-fight-start.md) using the public [Battle-shock resolution](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/catalog_selected_target_battle_shock.py).
+
+### Implementation
+
+- [x] Show B the result of selecting A’s vehicle with Terror of Khorne during B’s first Fight phase. Display the enemy unit, two dice, -1 modifier, total, Leadership and Core’s pass or fail above the waiting message. Do not re-roll or submit another command.
+- [x] Use one bounded history read for the accepted selection. Bind both cursors, viewer, revision interval, request, response, modifier, roll, outcome and A’s next choice. On absent, incomplete or conflicting history keep the accepted command and omit the result. Clear it on refresh, handoff and invalidation.
+- [x] Stop at A’s reciprocal offer. Exclude persistent history, other Battle-shock sources, special modifiers and submitting A’s choice. Reuse the Fight start helper and integration test, with result checks added.
+
+### Verification
+
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live selection. Check both outcomes synthetically, malformed and stale history, both real viewer histories, unchanged poses and CP, and process cleanup.
+- [x] **P5SHOCK-V1 — Read the recorded test.** Open as A, hand off to B and select A’s vehicle once. Check one acceptance, HTTP 200 and the result above the wait. Compare the displayed unit, dice, modifier, total, Leadership and outcome to Core.
+- [x] **P5SHOCK-V2 — Clear the result.** Refresh as B without a new submission. Check the result disappears. Hand off to A, confirm the reciprocal offer without the old result, then close without submitting. Verify both histories and normal exits.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-battle-shock-result.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `afefbcadc8c395ff085c5e9bf1f465848c238fb3` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [432 checks and both source reviews](evidence/2026-12-19-p5shock-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. B selected A’s vehicle once. The native client and both histories agreed on 2 + 4 - 1 = 5, a failed test against Leadership 6. Refresh cleared the result. Handoff showed A’s own ability. Both histories verified the recorded test and unchanged poses and CP. B’s fresh round-one selection in a two-vehicle game. Persistent history, other Battle-shock sources, A’s submission and Linux are unverified. The new Fight controls test malformed and stale history. They do not simulate a failed history GET or a callback after shutdown.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `afefbca` has 50 files (983,971,505 bytes). The nested executable SHA-256 is `c6ce56b24b2a990c2bc36690fbe1452f8a9252e405092337095204e5757389f7`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-battle-shock-result.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5shock\afefbca\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5SHOCK-V1 and P5SHOCK-V2 passed](evidence/2026-12-19-p5shock-visible.json) using Computer Use from 05:22:59 to 05:23:59 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `afefbca` at checkpoint `b48da3a` with a separate Core 49.3.0 host. A saw no previous result. After a private handoff B selected A’s vehicle once at revision 204. Above the wait, the HUD showed a failed Battle-shock test on A’s unit with 2 + 1 - 1 = 2 against Leadership 6. One acceptance and HTTP 200 were visible at revision 213. Both histories confirmed every value. The result disappeared during refresh and stayed cleared when B returned to revision 213 with one acceptance. After handoff A saw the reciprocal choice against B at revision 214, with no prior result and no commands issued by A. The game and launcher exited normally. Both viewer histories confirmed the displayed result, unchanged vehicles and CP and A’s pending decision. The host survived the client and stopped normally. The linked evidence indexes the private reports and 12 screenshots. No owner retest is required.
 
 ## P5-FI1 — Show a Fight start ability for both players
 
@@ -1854,7 +1888,7 @@ Verification:
 
 ### P5 — Complete remaining supported interactions and progression
 
-[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. [P5-CH2](#p5-ch2--read-the-charge-roll-and-re-roll-both-dice) verified the initial Command Re-roll and [P5-CH3](#p5-ch3--select-a-charge-target) verified one target through the resulting move request. These are separate two-vehicle scenarios. P4-CH1 covered one Charge path. [P5-CH4](#p5-ch4--explain-a-missed-charge) verified a missed Charge after declining the re-roll. [P5-CH5](#p5-ch5--inspect-crushing-impact-after-a-charge) verified one Crushing Impact decline and the transition to Fight. [P5-FI1](#p5-fi1--show-a-fight-start-ability-for-both-players) verified one Fight start ability and the reciprocal handoff. Multiple Charge targets, missed replacement rolls, no-move submissions and further Fight actions need their own evidence.
+[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. [P5-CH2](#p5-ch2--read-the-charge-roll-and-re-roll-both-dice) verified the initial Command Re-roll and [P5-CH3](#p5-ch3--select-a-charge-target) verified one target through the resulting move request. These are separate two-vehicle scenarios. P4-CH1 covered one Charge path. [P5-CH4](#p5-ch4--explain-a-missed-charge) verified a missed Charge after declining the re-roll. [P5-CH5](#p5-ch5--inspect-crushing-impact-after-a-charge) verified one Crushing Impact decline and the transition to Fight. [P5-FI1](#p5-fi1--show-a-fight-start-ability-for-both-players) verified one Fight start ability and the reciprocal handoff. [P5-FI2](#p5-fi2--read-the-battle-shock-result) verified the recorded Battle-shock result. Multiple Charge targets, missed replacement rolls, no-move submissions and further Fight actions need their own evidence.
 
 Implementation:
 

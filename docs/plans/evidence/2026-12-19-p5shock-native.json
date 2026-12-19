@@ -1,0 +1,127 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "cb085ccd8088480677365d952e7795f1af438856",
+  "criteria": "6879ac1471ae643256477ba7ac11f26a03fefba5",
+  "runtimeSource": "afefbcadc8c395ff085c5e9bf1f465848c238fb3",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 983971505,
+    "executableSha256": "c6ce56b24b2a990c2bc36690fbe1452f8a9252e405092337095204e5757389f7",
+    "inventory": {
+      "privatePath": ".local/development/p5shock-outside-copy.json",
+      "sha256": "3154942de525fd86dd8f4c52ef6ca5ee4718538321907e77e0ecd44f161d226b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5shock-package-result.json",
+      "sha256": "f37a89f2c5a982ab11c89d34284bfcfc9ad0ead8ef99897f3a4f26d9c55883bb"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T051441Z-0c26bc68/uat-stdout.log",
+      "sha256": "afc0ca9580e00fa3f09ec78dcc3b925a3c6563711859898ff8d273e20436a12a"
+    },
+    "startedUtc": "2026-12-19T05:14:41.0972860Z",
+    "finishedUtc": "2026-12-19T05:15:58.8986829Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5shock-offline.json",
+    "sha256": "2140daf3699f5e5aba116acb55ce26112f718679b1b66c1206a90fe00f3b4b6b"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T051629Z-27f039d4cec54a8f857190454c2024b7/result.json",
+        "sha256": "481089c2b013f1357ffb7ff8493c34ba581d0da64e9cd4e4ba8f4522b9e5876e"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T051636Z-8e9d941b05d84cd7a644c969c9274a2f/result.json",
+        "sha256": "a653d90efff1f6485c4e67c73f1b9bfd77984d33c985b9091e88ea94c9ad0878"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 108,
+      "report": {
+        "privatePath": ".local/development/p5shock-unit-20261219T051602Z/result.json",
+        "sha256": "55cbdb6132138958f318c27eecee23988a6eaf632764c25f3d6847ceda7cebb7"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T051722Z-321dab187c094ba9b4a47e31453d33d2/result.json",
+        "sha256": "f77f2ab9ceca7ce5cf4e9ba9c336bc6ec854c5d916cafe3a4c8abc6fffbc8277"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5shock-attach-result.json",
+        "sha256": "eceaa18a870e7e50bc801cbdfbd3cef106cc143bfcb318af545aef63300e26c6"
+      }
+    },
+    "TerrorSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5shock-ingress-20261219T051945Z/result.json",
+        "sha256": "8abe2a2126e14484ae5403766a653907cdf5d7f68c7d0c1ea69e098069ead804"
+      },
+      "views": {
+        "privatePath": ".local/development/p5shock-ingress-verification.json",
+        "sha256": "411a58ce7b20bc71fdc751e457deba1bc8fb16aeb12bdfa0119d6ef2cab059ee"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5shock-real-outer-stop.json",
+    "sha256": "6f1420c7a9c41891215ca1bf57d71bb33271bf4180f8c495620c30638ea7e80d"
+  },
+  "testsFinishedUtc": "2026-12-19T05:20:14.0983125Z",
+  "helperRevision": "afefbcadc8c395ff085c5e9bf1f465848c238fb3",
+  "offlineVerifier": {
+    "passed": 163,
+    "report": {
+      "privatePath": ".local/development/p5shock-verifier.json",
+      "sha256": "56c0475b25f567e2b43de1397aecade3160e765e32c44064241bee32326d7d2f"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 432,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5shock-code.md",
+      "sha256": "14aad2e2169ac94395cb2e89eed312219bf06cf801725d569b18d7127ecf7e93"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5shock-req.md",
+      "sha256": "455bc8f23b739f4e4dbf714974ca562aaea6f35380bc183a01b06e15b74a76cc"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-battle-shock-result.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "B selected A’s vehicle once. The native client and both histories agreed on 2 + 4 - 1 = 5, a failed test against Leadership 6. Refresh cleared the result. Handoff showed A’s own ability. Both histories verified the recorded test and unchanged poses and CP.",
+  "limits": "B’s fresh round-one selection in a two-vehicle game. Persistent history, other Battle-shock sources, A’s submission and Linux are unverified. The new Fight controls test malformed and stale history. They do not simulate a failed history GET or a callback after shutdown."
+}
