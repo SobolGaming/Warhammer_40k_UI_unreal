@@ -53,10 +53,13 @@ class FocusVerification(unittest.TestCase):
             "payload": {"phase": "movement", "game_id": GAME, "active_player_id": A, "battle_round": 1,
                         "source_rule_id": "gw-11e-core-rules:movement-phase:move-units-step"},
         }
+        source = Path(__file__).with_name("fixtures") / game.core.PIN / "contracts/examples/projections"
+        fixture = json.loads((source / "initial_setup_view_player1.json").read_bytes())
+        self.zones = fixture["battlefield_view"]["authoritative"]["deployment_zones_by_id"]
         self.view = {
             "stage": "battle", "game_id": GAME, "active_player_id": A, "battle_round": 1,
             "current_battle_phase": "movement", "current_setup_step": None, "pending_proposal": None,
-            "battlefield_view": {"authoritative": {"models_by_id": self.rows}},
+            "battlefield_view": {"authoritative": {"models_by_id": self.rows, "deployment_zones_by_id": self.zones}},
             "pending_decision": self.request,
         }
 
@@ -108,6 +111,24 @@ class FocusVerification(unittest.TestCase):
         ):
             with patch.dict(target, changes), self.assertRaises(SystemExit):
                 game.board_digest(self.view, None)
+
+    def test_zone_membership_and_boundaries_in_both_steps(self):
+        first, second = self.zones.values()
+        shape = first["shape"]
+        for scouts in (self.scouts, None):
+            if scouts is None:
+                self.select()
+            game.board_digest(self.view, scouts)
+            for row, changes in (
+                (self.view["battlefield_view"]["authoritative"], {"deployment_zones_by_id": {}}),
+                (first, {"owner_player_id": second["owner_player_id"]}),
+                (second, {"deployment_zone_id": first["deployment_zone_id"]}),
+                (shape, {"circle_cutouts": [{}]}), (shape, {"polygon_cutouts": [[]]}),
+                (shape["polygons"][0][0], {"x_inches": False}),
+                (second["shape"]["polygons"][0][2], {"y_inches": 17.5}),
+            ):
+                with patch.dict(row, changes), self.assertRaisesRegex(SystemExit, "deployment zone"):
+                    game.board_digest(self.view, scouts)
 
     def test_each_model_is_bound_across_the_choice(self):
         before = game.board_digest(self.view, self.scouts)

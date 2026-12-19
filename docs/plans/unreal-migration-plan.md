@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 364, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 367, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-ZONE1 — Show rectangular deployment zones on the board
+
+[PR #71](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/71) merged at 2026-12-19 15:12:28 UTC as `451690112c38fc029195e32ce55a9599a7d3d494`. [PR #72](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/72) starts there on `codex/p3-deployment-zones`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. This slice adds optional player outlines for a single axis-aligned rectangle per side. Leave cutouts, multi-part and rotated zones, deployment legality and saved preferences separate.
+
+### Implementation
+
+- [x] Read both owners and their public zone polygons from the current player’s board. Reject malformed or unsupported geometry as a pair without blocking ordinary play.
+- [x] Add an independent Session toggle and player key. Draw non-colliding outlines in world coordinates. Preserve the grid, camera, model selection and supplied commands.
+- [x] Default to off and clear stale outlines on refresh, handoff, new state or teardown.
+
+### Verification
+
+- [x] Run both source reviews, offline and geometry controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated Movement game. Check both players’ zone shapes and unchanged models before and after one explicit selection.
+- [x] **P3ZONE-V1 — Inspect both boundaries.** Check off by default, ownership, footprint, grid coexistence, unchanged picking and coordinates, then refresh. Expect no outlines, no revision change and zero acceptances.
+- [x] **P3ZONE-V2 — Check privacy and submit once.** Verify a private handoff and B’s independent wide view, then hand back to A. Submit only the placed squad. Verify HTTP 200, one acceptance, reset and unchanged models. Stop before choosing movement, verify both views and close.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-deployment-zones.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `272d75ff17b847569d1fa9acd3bac990c158122a` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [707 checks and both source reviews](evidence/2026-12-19-p3zone-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. Both public deployment zones and model inspection passed on the first Movement board. One explicit selection opened A’s movement actions. Both player views confirmed all fourteen model records were unchanged. The dedicated host exited normally in 1.22 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Cutouts, complex zones and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `272d75f` has 50 files (990,198,961 bytes). The nested executable SHA-256 is `168e67596af38b0955809f7b72afdae46e8b9c85f6b7977ba17ebf9830f053f7`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-deployment-zones.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3zone\272d75f\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P3ZONE-V1 and P3ZONE-V2 passed](evidence/2026-12-19-p3zone-visible.json) using Computer Use from 15:19:51 to 15:22:29 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `272d75f` at checkpoint `cad8285` with a separate Core 49.3.0 host. At compact size A enabled the cyan and orange boundaries with the 5-inch grid. The outlines matched the player key and opposite full-width ends. Re-picking the same infantry model ending in 003 returned X 2, Y 53.6, Z 0. Hiding the outlines kept the grid. Refresh cleared both at revision 80 with zero acceptances. Both handoffs hid the board. B had no submission controls and no inherited overlay. Enabling the outlines on the maximized board kept A cyan and B orange. A returned with the overlay off, enabled it and selected the placed squad once. HTTP 200 advanced A from revision 80 to 83 with one acceptance. The outlines cleared, ten placed and four unplaced models remained and all three movement actions were available. The game and launcher exited normally. Both player views confirmed the unchanged models and A’s three actions. The host survived the client and stopped normally. The linked evidence indexes the private reports and 29 screenshots. No owner retest is required.
 
 ## P5-END3 — Show Core’s final scores and reopen a completed battle
 
@@ -2701,7 +2735,7 @@ Verification:
 
 ### P3 — Complete battlefield presentation, picking and selection
 
-[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. Overlap cycling and component groups remain open.
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
 
 Implementation:
 
