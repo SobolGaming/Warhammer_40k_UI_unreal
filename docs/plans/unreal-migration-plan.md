@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 408, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 409, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-BF1 — Choose a Battle Focus grant for the Rangers
+
+[PR #85](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/85) merged at 2026-12-19 19:02:12 UTC as `79cb09bb6250c49a9e4dd93d26a809820676650b`. Branch `codex/p4-battle-focus` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. A two-Forgefiend diagnostic stopped at Fire Overwatch before Shooting. [Core #868](https://github.com/SobolGaming/Warhammer_40k_AI/issues/868) tracks the parameterized stratagem gap. Use the public Battle Focus route for A’s Rangers. Scope ends at the path request. Subsequent movement, shooting, Surge and other grant uses need separate checks.
+
+### Implementation
+
+- [ ] Bind the offered Normal Move grants to the current actor, unit, phase and original action. Preserve both issued grants and the decline choice. Hide mismatched details and prevent stale submission.
+- [ ] Show the quoted Battle Focus token cost and effects for Flitting Shadows and Swift as the Wind. Use Core’s choices. Keep unsupported paths unavailable.
+- [ ] Refresh and hand off without carrying choices over to a different player. Check both player histories, the one selected grant and the five original positions after submission.
+
+### Verification
+
+- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated grant check. Verify the selected grant in the successor request.
+- [ ] **P4FOCUS-V1 — Inspect the Battle Focus choices.** Check both named grants, token cost and effects and the decline option as A. Refresh and hand off privately to B and back. Check B cannot respond.
+- [ ] **P4FOCUS-V2 — Choose Flitting Shadows.** Confirm one acceptance, HTTP 200 and a newer revision leading to a path for the same five Rangers. Verify unchanged positions. Leave the path unanswered.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-battle-focus.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P3-OBJ1 — Inspect objective markers on hover
 
