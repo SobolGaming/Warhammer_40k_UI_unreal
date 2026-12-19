@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "9e3df379a1be77571052f5a763e4073f0b18b50f",
+  "criteria": "2915033800a46496fdf2d9d9bd98362af32a585c",
+  "runtimeSource": "2d7067ad5839a896cdb833895cdb043164eb5e22",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 992267441,
+    "executableSha256": "19b4a6f76f5c7117c3f6ed8882fb0512c7550f8a7559834d41d2498383276b64",
+    "inventory": {
+      "privatePath": ".local/development/p3objective-outside-copy.json",
+      "sha256": "430bc516f23b7d1b3355da6578e4337f71e7a87639822cd2fc137e459c7cf226"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3objective-package-result.json",
+      "sha256": "e9960c8678e287bf6a68b09b18c25ccc055ab8f0f03b988a32c3e45375e1f23c"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f05e01d492a9316e88b85158dfeb532741c771aa",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3objective-visible-20261219T185718Z-e6490d3df52b489dbc091200404cd899/result.json",
+    "sha256": "2556687b29c2a05ef933f550ccdf40c3d1ad693e2cccd46181bf68c6c43d6899"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T18:57:18.7165091Z",
+    "finishedUtc": "2026-12-19T19:00:48.7774275Z",
+    "gameLifetimeSeconds": 207.4919678,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 20,
+    "index": {
+      "privatePath": ".local/development/p3objective-visible-captures/index.json",
+      "sha256": "3480901e2a6832fbf93fe4973691285a4a7a5ef55c2d315a2a2f39b8d818048d"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3objective-screen-verify.json",
+    "sha256": "fa57eb474cd2fb9e75db970af1b2f35060be1722ab485945593c6ae36bd61631"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3objective-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T19:00:49.9490611Z"
+  },
+  "P3OBJECTIVE-V1": "Player A, compact 1201x721. Focused Forgefiend and opened Roster. Upper central-south at (20.300,24.250,0) and lower central-north at (23.700,35.750,0) showed complete marker IDs, central role and 1.575 in diameter. Roster and inspector retained Forgefiend selection. Entering HUD cleared hover and Refresh cleared selection at revision 71.",
+  "P3OBJECTIVE-V2": "Private handoff concealed board. Waiting B inspected both central markers then Lord of Skulls at (40,57.4,0) belonging to B. Handed back behind curtain to A's original Movement choice with no card or selection, rev 71 / accepted 0 / HTTP 200. Both views and models unchanged at shutdown.",
+  "limits": "Compact Windows Development client and dedicated attached Core only. Capture 08 was labeled north while the marker ID said south. Captures 09 and 10 record the corrected pair. No ownership, control, scoring inference or Linux result.",
+  "log": {
+    "privatePath": ".local/development/p3objective-visible-20261219T185718Z-e6490d3df52b489dbc091200404cd899/native.log",
+    "sha256": "f996b89294f45d00364b7a6b4aedfad8d0a0bbd3676a5e7f22246ac3c3eb43e8"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "2d7067ad5839a896cdb833895cdb043164eb5e22"
+}

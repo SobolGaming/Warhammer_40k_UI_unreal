@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 407, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 408, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live oval inspection test. Check both public views for unchanged models and decisions.
-- [ ] **P3OBJECTIVE-V1 — Inspect two markers.** Compare both central IDs, roles, coordinates and diameters with the public layout. Keep the Forgefiend highlighted and verify that the card clears on HUD entry.
-- [ ] **P3OBJECTIVE-V2 — Verify viewer isolation.** Refresh, hand off privately to B and inspect an objective and a model. Return to A with the same choice, same revision and zero accepted commands.
+- [x] **P3OBJECTIVE-V1 — Inspect two markers.** Compare both central IDs, roles, coordinates and diameters with the public layout. Keep the Forgefiend highlighted and verify that the card clears on HUD entry.
+- [x] **P3OBJECTIVE-V2 — Verify viewer isolation.** Refresh, hand off privately to B and inspect an objective and a model. Return to A with the same choice, same revision and zero accepted commands.
 
-Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-objective-hover.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-objective-hover.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `2d7067a` has 50 files (992,267,441 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3objective\2d7067a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P3OBJECTIVE-V1 and P3OBJECTIVE-V2 passed](evidence/2026-12-19-p3objective-visible.json) using Computer Use from 18:57:18 to 19:00:48 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `2d7067a` at checkpoint `f05e01d` with a separate Core 49.3.0 host. Player A, compact 1201x721. Focused Forgefiend and opened Roster. Upper central-south at (20.300,24.250,0) and lower central-north at (23.700,35.750,0) showed complete marker IDs, central role and 1.575 in diameter. Roster and inspector retained Forgefiend selection. Entering HUD cleared hover and Refresh cleared selection at revision 71. Private handoff concealed board. Waiting B inspected both central markers then Lord of Skulls at (40,57.4,0) belonging to B. Handed back behind curtain to A's original Movement choice with no card or selection, rev 71 / accepted 0 / HTTP 200. Both views and models unchanged at shutdown. The game and launcher exited normally. Both views confirmed the original revision, unchanged decision and both poses. The host survived the client and stopped normally. The linked evidence indexes the private reports and 20 screenshots. No owner retest is required.
 
 ## P7-WATCH1 — Watch delayed session status without player controls
 
@@ -3177,7 +3181,7 @@ Verification:
 
 ### P3 — Complete battlefield presentation, picking and selection
 
-[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-SEL4](#p3-sel4--keep-model-identifiers-readable-in-placement-and-path-rows) verified the full issued IDs in the ground editor. [P3-OVAL1](#p3-oval1--inspect-placed-elliptical-supports-on-the-board) verified viewing and selecting a placed ellipse. [P3-SEL5](#p3-sel5--show-the-full-model-identifier-in-the-inspector) verified the long model IDs on the oval and rectangular vehicles in both layouts. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-SEL4](#p3-sel4--keep-model-identifiers-readable-in-placement-and-path-rows) verified the full issued IDs in the ground editor. [P3-OVAL1](#p3-oval1--inspect-placed-elliptical-supports-on-the-board) verified viewing and selecting a placed ellipse. [P3-SEL5](#p3-sel5--show-the-full-model-identifier-in-the-inspector) verified the long model IDs on the oval and rectangular vehicles in both layouts. [P3-OBJ1](#p3-obj1--inspect-objective-markers-on-hover) verified public objective hover on two central markers. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
 
 Implementation:
 

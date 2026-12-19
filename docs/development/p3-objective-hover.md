@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p3objective-client-executable.txt
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p3objective-native.json) and [P3OBJECTIVE-V1 and V2](../plans/evidence/2026-12-19-p3objective-visible.json) passed. Reproduction is optional.
+
 ## P3OBJECTIVE-V1 — Inspect two markers
 
 1. Open as A in a compact window. Confirm the Movement choice. Select the Forgefiend. Open the roster to return focus to the HUD.
