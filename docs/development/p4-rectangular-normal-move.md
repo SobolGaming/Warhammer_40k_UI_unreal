@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4rectmove-client-executable.txt'
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p4rectmove-native.json) and [P4RECTMOVE-V1 and V2](../plans/evidence/2026-12-19-p4rectmove-visible.json) passed. Reproduction is optional.
+
 ## P4RECTMOVE-V1 — Review the rectangular destination
 
 1. Open as A. Confirm two vehicles and a Normal Move for one 7.5 × 5 inch rectangle. Note the revision and start at X 10, Y 57.4, facing 0°. Refresh and check the same state.
