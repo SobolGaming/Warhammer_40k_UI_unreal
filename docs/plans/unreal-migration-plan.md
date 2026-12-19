@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 378, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 379, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH8 — Let a selected shooter declare no attacks
+
+[PR #75](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/75) merged at 2026-12-19 16:40:17 UTC as `da34c1ac18bab4403511ea4c0c0f02b2ef470461`. Branch `codex/p5-hold-fire` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Cover the explicit empty declaration for the existing Normal shooting editor. Keep targetless selected weapons, automatic completion, different shooting types and multiple targets separate.
+
+### Implementation
+
+- [ ] Give the acting player a separate review and confirmation for holding fire. Show the selected shooter and explain that no weapon will fire. Cancelling restores the player’s choices.
+- [ ] Keep normal review disabled for an empty selection. Invalidate the hold review on refresh, handoff and submission. Reject mixed or stale submissions.
+- [ ] Submit the issued Normal declaration with an empty list exactly once. Preserve the source references, player and visibility data. Leave the first new choice unanswered.
+
+### Verification
+
+- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live game. Verify both histories, the exact empty declaration, no attacks and the new choice.
+- [ ] **P5EMPTY-V1 — Review a choice to hold fire.** Verify the ordinary empty selection is disabled, cancel back to a selected weapon, refresh a new hold review, check B cannot act and return as A. Check zero acceptances.
+- [ ] **P5EMPTY-V2 — Confirm once.** Check HTTP 200, one acceptance, a newer revision, unchanged models and no dice. Verify both players and stop at the next decision.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p5-hold-fire.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P3-SEL4 — Keep model identifiers readable in placement and path rows
 

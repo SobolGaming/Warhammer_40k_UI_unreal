@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P5-SH8** on `codex/p5-hold-fire` from PR #75 merge `da34c1a`. Follow [Hold fire](docs/development/p5-hold-fire.md) with Core 49.3.0. Stop at the first decision after holding fire.
+
 Completed **[P3-SEL4 / PR #75](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/75)** on `codex/p3-ground-model-ids` from PR #74 merge `6dcc554`. Follow [Ground model identifiers](docs/development/p3-ground-model-ids.md) with Core 49.3.0. Acceptance ends at A’s next unit selection. [731 checks](docs/plans/evidence/2026-12-19-p3rowid-fixed-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p3rowid-visible.json) passed. No owner retest is required.
 
 Completed **[P4-DEP4 / PR #74](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/74)** on `codex/p4-rectangular-deployment` from PR #73 merge `82576c6`. Follow [Rectangular deployment](docs/development/p4-rectangular-deployment.md) with Core 49.3.0. Acceptance ends at A’s next deployment selection. [731 checks](docs/plans/evidence/2026-12-19-p4rectdeploy-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p4rectdeploy-visible.json) passed. No owner retest is required.
