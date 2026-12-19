@@ -77,6 +77,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p3zone-client-executable.txt' -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p3zone-native.json) and [P3ZONE-V1 and V2](../plans/evidence/2026-12-19-p3zone-visible.json) passed. Reproduction is optional.
+
 ## P3ZONE-V1 — Inspect both boundaries
 
 1. Open the prepared game as A at compact size. Inspect a placed model. Note its ID, position and the revision. In Session check that the zone overlay and grid start off. Choose **Show zones**.

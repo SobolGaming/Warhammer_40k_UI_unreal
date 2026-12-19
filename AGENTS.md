@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P3-ZONE1** on `codex/p3-deployment-zones` from PR #71 merge `4516901`. Follow [Deployment zones](docs/development/p3-deployment-zones.md) with Core 49.3.0. Stop at the placed unit’s movement actions after viewing both zones.
+Completed **[P3-ZONE1 / PR #72](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/72)** on `codex/p3-deployment-zones` from PR #71 merge `4516901`. Follow [Deployment zones](docs/development/p3-deployment-zones.md) with Core 49.3.0. Acceptance ends at the placed unit’s movement actions after viewing both zones. [707 checks](docs/plans/evidence/2026-12-19-p3zone-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p3zone-visible.json) passed. No owner retest is required.
 
 Completed **[P5-END3 / PR #71](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/71)** on `codex/p5-game-complete` from PR #70 merge `1f9944d`. Follow [Game completion](docs/development/p5-game-complete.md) with Core 49.3.0. Acceptance ends at the completed result for both players. [703 checks](docs/plans/evidence/2026-12-19-p5complete-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5complete-visible.json) passed. No owner retest is required.
 

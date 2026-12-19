@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "451690112c38fc029195e32ce55a9599a7d3d494",
+  "criteria": "399066db8721d3d8df1332b99fedbcecb85d538c",
+  "runtimeSource": "272d75ff17b847569d1fa9acd3bac990c158122a",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990198961,
+    "executableSha256": "168e67596af38b0955809f7b72afdae46e8b9c85f6b7977ba17ebf9830f053f7",
+    "inventory": {
+      "privatePath": ".local/development/p3zone-outside-copy.json",
+      "sha256": "34fb8733256ede476d37fdbd2e2bcc56d0343bddef4ddef161ce140310b60f37"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3zone-package-result.json",
+      "sha256": "a08de45609cac2f30b5973bfdaa656c53281d1ce2bd80ded848f7b47b1484047"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "cad82855f44a8f7f102c1f3feed775e15ce5282a",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3zone-visible-20261219T151951Z-940d945cd0a74eebadd6916ae704beba/result.json",
+    "sha256": "ceb8c5c789437e18c7310dea276024fb34d9f767c25e8c6e2c6ef57bcb0181b5"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T15:19:51.6118906Z",
+    "finishedUtc": "2026-12-19T15:22:29.8179782Z",
+    "gameLifetimeSeconds": 155.4986316,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 29,
+    "index": {
+      "privatePath": ".local/development/p3zone-visible-captures/index.json",
+      "sha256": "088bd5c0abd3002996ad3c6fed741d2418ae3561205aac5bed5b5be352a17d4a"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3zone-screen-verify.json",
+    "sha256": "d3c327aacaef37e64d6ea3955fb415ad43d7a12548599329d9c9414c073ffb0a"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3zone-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T15:22:30.9864872Z"
+  },
+  "P3ZONE-V1": "At compact size A enabled the cyan and orange boundaries with the 5-inch grid. The outlines matched the player key and opposite full-width ends. Re-picking the same infantry model ending in 003 returned X 2, Y 53.6, Z 0. Hiding the outlines kept the grid. Refresh cleared both at revision 80 with zero acceptances.",
+  "P3ZONE-V2": "Both handoffs hid the board. B had no submission controls and no inherited overlay. Enabling the outlines on the maximized board kept A cyan and B orange. A returned with the overlay off, enabled it and selected the placed squad once. HTTP 200 advanced A from revision 80 to 83 with one acceptance. The outlines cleared, ten placed and four unplaced models remained and all three movement actions were available.",
+  "limits": "Only the two full-width rectangles on this live layout were checked on screen. Terrain can occlude portions of the floor outlines. More complex zones, saved preferences and native Linux remain outside this run.",
+  "log": {
+    "privatePath": ".local/development/p3zone-visible-20261219T151951Z-940d945cd0a74eebadd6916ae704beba/native.log",
+    "sha256": "888850080b71c3afa7cfb5259e39365d00d5264f8380920089d33a3ec051d8dc"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "272d75ff17b847569d1fa9acd3bac990c158122a"
+}
