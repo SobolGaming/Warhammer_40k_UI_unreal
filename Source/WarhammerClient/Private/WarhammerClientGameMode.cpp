@@ -536,7 +536,7 @@ public:
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Ordered Retreat needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Special grants and attachments are unsupported.")); }
+                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Special grants and attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -594,11 +594,13 @@ public:
                                     TEXT("Charge Move   /   %s\nTarget   /   %s\nLimit   /   %.2f in\nEnter the destination and facing. Core checks the path. Cancel only discards the draft."),
                                     *Move.UnitId, *Move.ChargeTargetId, Move.ChargeLimitInches));
                             }
-                            if (Value.Deployment.IsSet() && Value.Deployment->IsOrderedRetreat())
+                            if (Value.Deployment.IsSet() && Value.Deployment->IsFallBack())
                             {
                                 return FText::FromString(FString::Printf(
-                                    TEXT("Unit    %s\nPick or type one destination in inches and a facing in degrees. Core checks the direct ground path."),
-                                    *Value.Deployment->UnitId));
+                                    TEXT("Unit    %s\nPick or type one destination in inches and a facing in degrees. %s"),
+                                    *Value.Deployment->UnitId, Value.Deployment->IsDesperateEscape()
+                                    ? TEXT("Core checks the path and resolves hazard damage and Battle-shock if required.")
+                                    : TEXT("Core checks the direct ground path.")));
                             }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsAdvance())
                             { return FText::FromString(TEXT("Advance\nCore rolled the bonus shown below. Pick or type each destination in inches and facing in degrees. Add up to 8 waypoints per model on the ground (Z 0). Core checks the paths.")); }
@@ -619,10 +621,16 @@ public:
                                 return FText::FromString(TEXT("Primary    /    Outmanoeuvre\nFixed secondary    /    Bring It Down\n")
                                     TEXT("Choose which mission resolves first. Core handles scoring."));
                             }
-                            if (Value.RequestType.Equals(TEXT("select_movement_action"), ESearchCase::CaseSensitive) &&
-                                Value.Options.ContainsByPredicate([](const FLiveCoreOption& Item) { return !Item.bAvailable; }))
+                            if (Value.RequestType.Equals(TEXT("select_movement_action"), ESearchCase::CaseSensitive))
                             {
-                                return FText::FromString(TEXT("Submit now sends your choice immediately. Disabled Fall Back choices are unsupported. This editor handles A's ordinary round-two Ordered Retreat with one vehicle per side."));
+                                if (Value.Options.ContainsByPredicate([](const FLiveCoreOption& Item) { return Item.OffersDesperateEscape(); }))
+                                {
+                                    return FText::FromString(TEXT("Submit now commits your choice. Desperate Escape risks mortal wounds from a Hazard Roll and may trigger Battle-shock. Core resolves both."));
+                                }
+                                if (Value.Options.ContainsByPredicate([](const FLiveCoreOption& Item) { return !Item.bAvailable; }))
+                                {
+                                    return FText::FromString(TEXT("Submit now sends your choice immediately. Disabled Fall Back choices are unsupported. This editor handles A's ordinary round-two ground move with one vehicle per side."));
+                                }
                             }
                             if (Value.WeaponGroups.IsSet())
                             {
@@ -1521,7 +1529,7 @@ private:
             : Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
             : Offer.IsConsolidate() ? TEXT("Consolidate")
             : Offer.IsPileIn() ? TEXT("Pile In")
-            : Offer.IsOrderedRetreat() ? TEXT("Fall Back - Ordered Retreat")
+            : Offer.IsFallBack() ? Offer.FallBackLabel()
             : Offer.IsChargeMove() ? TEXT("Charge Move")
             : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
             : Offer.IsScoutReserveSetup() ? TEXT("Scout reserve setup")
@@ -1530,7 +1538,7 @@ private:
             ? FString::Printf(TEXT("Charge Move   /   %.2f in limit   /   %s"), Offer.ChargeLimitInches, *Offer.ChargeTargetId)
             : Offer.IsAdvance()
             ? FString::Printf(TEXT("Advance   /   Roll bonus +%d in"), Offer.AdvanceBonusInches)
-            : Offer.IsOrderedRetreat()
+            : Offer.IsFallBack()
             ? FString::Printf(TEXT("%s   /   %s   /   %s"), Title, Offer.MovementMode(), *Offer.FallBackMode)
             : FString(Title);
         const FString ReviewTitle = bStay

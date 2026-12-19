@@ -2,7 +2,7 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
-**[Ordered Retreat](docs/development/p4-ordered-retreat.md)** lets A select Fall Back after both vehicles survive the first Fight. Enter one destination and facing, review the direct path and confirm it. Core validates the move. Other Fall Back modes remain unavailable.
+**[Ordered Retreat](docs/development/p4-ordered-retreat.md)** lets A select Fall Back after both vehicles survive the first Fight. Enter one destination and facing, review the direct path and confirm it. Core validates the move. For the same single-vehicle setup, [Desperate Escape](docs/development/p4-desperate-escape.md) adds a Hazard Roll and may trigger Battle-shock. Review the risk and the exact mode before confirming. Core resolves the outcome. Multi-model Fall Back remains unavailable.
 
 **[End of turn scoring order](docs/development/p5-score-order.md)** lets B choose whether Outmanoeuvre or fixed Bring It Down resolves first when both are due after the Fight. Core handles the scoring.
 
