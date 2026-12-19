@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "82576c609cd4b65d3a6d0a65ea7310e6ed5474b4",
+  "criteria": "3d4008e715929a408b61385292360d9bd5bf0e81",
+  "runtimeSource": "1d39175d7a72d055c764e1a46967f8231bccc167",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990461617,
+    "executableSha256": "4c1256c44878ad1039b35b83e2c3087965c385c8187d5f7cb7350be7ea087d96",
+    "inventory": {
+      "privatePath": ".local/development/p4rectdeploy-outside-copy.json",
+      "sha256": "cacd4573f5631ab0080631c201a9f1ba3c3ac1b5c59f1aed881bd07edcf54c15"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4rectdeploy-package-result.json",
+      "sha256": "126ab116d09c924b5e1d4ba71747ffce296538637f1c978a0189a71b3a2888ae"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "eab359a2b13d797c2e8e2b7a3768d4a33a704c73",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4rectdeploy-visible-20261219T160303Z-7006d00dee2d4bb19cde710565699dbd/result.json",
+    "sha256": "a06b1b313fdd34c5907a30346fcde8120c16e43a06085f6f06b10ddb0551aaed"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T16:03:03.9939467Z",
+    "finishedUtc": "2026-12-19T16:06:05.2076129Z",
+    "gameLifetimeSeconds": 178.5963733,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 30,
+    "index": {
+      "privatePath": ".local/development/p4rectdeploy-visible-captures/index.json",
+      "sha256": "dfce08e747f45d081e0aa1adc3b47afbe67735553e003a02a94afbb19dd52063"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4rectdeploy-screen-verify.json",
+    "sha256": "5aab0fa8102d0ad089f769c90c886a0097d6c3f33f6290b860ce8f05e612d0af"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4rectdeploy-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T16:06:06.6923841Z"
+  },
+  "P4RECTDEPLOY-V1": "At revision 19 A waited with two unplaced vehicles. The private handoff hid the board. B refreshed, saw a 7.5 × 5 inch support with no start pose and reviewed a rotated pink rectangle at X 22, Y 30, facing 90°. Edit retained the values and cleared the preview. Cancel reset the inputs. B reviewed X 40, Y 57.4, facing 180° with zero accepted actions.",
+  "P4RECTDEPLOY-V2": "Confirm once returned HTTP 200 and one acceptance at revision 23. The preview became a placed token. Both inspectors showed B at X 40, Y 57.4, Z 0, facing 180°. After private handoff A could select only its unplaced vehicle. That decision remained unanswered.",
+  "limits": "Windows x64 on the first ordinary placement with two stepped polygonal zones. Zone cutouts, multiple models with rectangular bases and Linux remain untested.",
+  "log": {
+    "privatePath": ".local/development/p4rectdeploy-visible-20261219T160303Z-7006d00dee2d4bb19cde710565699dbd/native.log",
+    "sha256": "bfacd5663bebc1f1267f30d8f62a4d0dcea498730a84a82dd9dcd74157dbbca6"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "1d39175d7a72d055c764e1a46967f8231bccc167"
+}

@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4rectdeploy-client-executable.tx
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p4rectdeploy-native.json) and [P4RECTDEPLOY-V1 and V2](../plans/evidence/2026-12-19-p4rectdeploy-visible.json) passed. Reproduction is optional.
+
 ## P4RECTDEPLOY-V1 — Review the rectangular placement
 
 1. Open the prepared game as A. Check both vehicles are unplaced and A cannot submit for B. Hand off privately and continue as B. Refresh. Note the revision. Check a single 7.5 × 5 inch support and no invented start pose.
