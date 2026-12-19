@@ -355,12 +355,21 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
         if (Item.PlacedUnitId.IsEmpty()) { return false; }
         OnBoard.Add(Item.PlacedUnitId);
     }
+    // Check the entire key before any lookup. A zero in a JSON string must
+    // never turn it into an alias for an existing model or unit.
+    TMap<FString, TSharedPtr<FJsonObject>> Battlefield;
+    for (const auto& Pair : Models->Values)
+    {
+        const FString Id(Pair.Key.Len(), *Pair.Key);
+        if (!SafeId(Id)) { return false; }
+        Battlefield.Add(Id, Pair.Value->AsObject());
+    }
     const auto Cards = Object(Projection, TEXT("model_display_by_id"));
     if (!Cards) { return false; }
     TSet<FString> VisibleMembers;
     for (const auto& Pair : Cards->Values)
     {
-        const auto Card = Object(Cards, *Pair.Key);
+        const auto Card = Pair.Value->Type == EJson::Object ? Pair.Value->AsObject() : nullptr;
         if (!IsString(Card, TEXT("visible_status"), TEXT("visible"))) { continue; }
         const auto Redaction = Object(Card, TEXT("redaction"));
         bool bHidden = true;
@@ -369,10 +378,9 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
             !String(Card, TEXT("model_instance_id"), CardId) || !SafeId(CardId) ||
             !FStringView(*Pair.Key, Pair.Key.Len()).Equals(CardId, ESearchCase::CaseSensitive) ||
             !String(Card, TEXT("unit_instance_id"), UnitId) || !SafeId(UnitId)) { return false; }
-        const auto Member = Object(Models, *CardId);
         if (OnBoard.Contains(UnitId))
         {
-            if (!IsString(Member, TEXT("unit_instance_id"), *UnitId)) { return false; }
+            if (!IsString(Battlefield.FindRef(CardId), TEXT("unit_instance_id"), *UnitId)) { return false; }
             VisibleMembers.Add(CardId);
         }
     }
@@ -381,8 +389,10 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
     // placed model is ambiguous even if that other unit has no board token.
     for (const auto& Pair : Units->Values)
     {
-        const auto Unit = Object(Units, *Pair.Key);
+        const auto Unit = Pair.Value->Type == EJson::Object ? Pair.Value->AsObject() : nullptr;
         if (!IsString(Unit, TEXT("visible_status"), TEXT("visible"))) { continue; }
+        const FString Key(Pair.Key.Len(), *Pair.Key);
+        if (!SafeId(Key)) { return false; }
         const auto Redaction = Object(Unit, TEXT("redaction"));
         bool bHidden = true;
         TArray<FString> Members;
@@ -391,10 +401,11 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
             !Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason")) ||
             !String(Unit, TEXT("owner_player_id"), Owner) || !KnownPlayer(Owner) ||
             !StringIds(Unit, TEXT("model_instance_ids"), Members)) { return false; }
-        const bool bOnBoard = OnBoard.Contains(FString(Pair.Key.Len(), *Pair.Key));
+        const bool bOnBoard = OnBoard.Contains(Key);
         for (const auto& Id : Members)
         {
-            const auto Member = Object(Models, *Id);
+            if (!SafeId(Id)) { return false; }
+            const auto Member = Battlefield.FindRef(Id);
             FString MemberUnit;
             if (!bOnBoard && (!String(Member, TEXT("unit_instance_id"), MemberUnit) ||
                 !OnBoard.Contains(MemberUnit))) { continue; }
@@ -405,13 +416,21 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
     }
     // Check the reverse join too. A model without a token can still claim
     // a placed unit. Both public displays must agree before grouping it.
-    for (const auto& Pair : Models->Values)
+    for (const auto& Pair : Battlefield)
     {
-        const auto Member = Object(Models, *Pair.Key);
-        FString UnitId;
-        if (!String(Member, TEXT("unit_instance_id"), UnitId) || !OnBoard.Contains(UnitId)) { continue; }
-        const FString Id(Pair.Key.Len(), *Pair.Key);
-        if (!ListedMembers.Contains(Id) || !VisibleMembers.Contains(Id)) { return false; }
+        const auto& Member = Pair.Value;
+        FString Physical, Rules;
+        if (!String(Member, TEXT("unit_instance_id"), Physical) || !SafeId(Physical) ||
+            !String(Member, TEXT("rules_unit_instance_id"), Rules) || !SafeId(Rules)) { return false; }
+        const bool bPhysical = OnBoard.Contains(Physical);
+        const bool bRules = OnBoard.Contains(Rules);
+        if (!bPhysical && !bRules) { continue; }
+        // Only ordinary units are supported. A second component can have
+        // a different physical ID while sharing the placed unit's rules ID.
+        if (!bPhysical || !bRules || !Exact(Physical, Rules) || Field(Member, TEXT("split_origin")) ||
+            !ListedMembers.Contains(Pair.Key) || !VisibleMembers.Contains(Pair.Key)) { return false; }
+        if (!IsString(Member, TEXT("state"), TEXT("placed")) && !IsString(Member, TEXT("state"), TEXT("destroyed")) &&
+            !IsString(Member, TEXT("state"), TEXT("removed"))) { return false; }
     }
     return true;
 }

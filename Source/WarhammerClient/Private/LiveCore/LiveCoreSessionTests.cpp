@@ -559,6 +559,12 @@ bool FLiveCorePlacedUnitProjectionTest::RunTest(const FString& Parameters)
     Members.Add(MakeShared<FJsonValueString>(Rows[0].ModelIds[0]));
     Unit->SetArrayField(TEXT("model_instance_ids"), Members);
     TestTrue(TEXT("A second unit claiming a visible model hides all rows"), Read().IsEmpty() && State.Models.Num() == 10);
+    Members.Last() = MakeShared<FJsonValueString>(Id + TEXT("BAD_SUFFIX"));
+    Unit->SetArrayField(TEXT("model_instance_ids"), Members);
+    const FString WithZero = Serialize(Root.ToSharedRef()).Replace(TEXT("BAD_SUFFIX"), TEXT("\\u0000extra"));
+    TestTrue(TEXT("Embedded zero cannot alias a real model"),
+        LiveCoreProtocol::ReadProjection(WithZero, State.SessionId, State, Error) &&
+        PlacedUnitRows(State).IsEmpty() && State.Models.Num() == 10);
     Members.RemoveAt(Members.Num() - 1);
     Unit->SetArrayField(TEXT("model_instance_ids"), Members);
     const auto Reserve = P->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(TEXT("army-alpha:deep-strike-unit"));
@@ -579,6 +585,11 @@ bool FLiveCorePlacedUnitProjectionTest::RunTest(const FString& Parameters)
     ReserveToken->SetStringField(TEXT("unit_instance_id"), UnitId);
     TestTrue(TEXT("Unplaced battlefield member claiming a placed unit"), Read().IsEmpty() && State.Models.Num() == 10);
     ReserveToken->SetStringField(TEXT("unit_instance_id"), ReserveUnitId);
+    const FString ReserveRules = ReserveToken->GetStringField(TEXT("rules_unit_instance_id"));
+    ReserveToken->SetStringField(TEXT("rules_unit_instance_id"), Rows[0].UnitId);
+    TestTrue(TEXT("Reserve rules member claiming a placed squad"), Read().IsEmpty() && State.Models.Num() == 10);
+    ReserveToken->SetStringField(TEXT("rules_unit_instance_id"), ReserveRules);
+    TestEqual(TEXT("Restored reserve identity restores both squads"), Read().Num(), 2);
     ReserveMembers.Add(MakeShared<FJsonValueString>(Rows[0].ModelIds[0]));
     Reserve->SetArrayField(TEXT("model_instance_ids"), ReserveMembers);
     TestTrue(TEXT("Reserve claim on a placed member also hides all rows"), Read().IsEmpty() && State.Models.Num() == 10);
