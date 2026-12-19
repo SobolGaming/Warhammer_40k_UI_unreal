@@ -1,0 +1,127 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "46946fbfea137e83d547c3b14afeca56bc4178b1",
+  "criteria": "b2b15e997c1a9c33d439c5ed9798906104056ea8",
+  "runtimeSource": "781243e474dd662e75cc6e204e5d11bde39fd80e",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 983454385,
+    "executableSha256": "34e99c94bace655a32aaf8700de76e6b63166534615d51b34d40b7317c383914",
+    "inventory": {
+      "privatePath": ".local/development/p5impact-outside-copy.json",
+      "sha256": "ac8554f0de9cae115bb84caa26e74c721d5152d34789463d407933ea25f38467"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5impact-package-result.json",
+      "sha256": "005a41b8be50dc0024804d7bda087d70ffd43c8b8db879e72279f0e62dfa47c9"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T044509Z-bc376931/uat-stdout.log",
+      "sha256": "c4a2752e7479a2b7613b4506050a05d24b21584c5e6332d5ab16b258949e30c6"
+    },
+    "startedUtc": "2026-12-19T04:45:09.8004502Z",
+    "finishedUtc": "2026-12-19T04:46:28.8613763Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5impact-offline.json",
+    "sha256": "ff4cf460de834a4041df84afa84f6483b3c708edc4e8951126cc6d687f4e161d"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T044658Z-dfd4cdb82dd9479bbb95a40acfb797f6/result.json",
+        "sha256": "f9da04454349bf9faf14660f6b3f410b09e814d6e41c64208dedb166577502ec"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T044705Z-6ca148dca14f4fa4beea971b77aaeaa6/result.json",
+        "sha256": "cfdc8eabb6a2b3b93ae7190d9a7abe7575b0c4a204235e7a84fcde63889d7474"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 102,
+      "report": {
+        "privatePath": ".local/development/p5impact-unit-20261219T044633Z/result.json",
+        "sha256": "7d5acc08ce8dfda00ce8721d44c4f00d181bdb1b05901ed474f330627b1734e2"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T044752Z-1c799c0315fa4bf59bee8486a0b9274f/result.json",
+        "sha256": "73cc392e5ba6c63531cb78f5ff0dc7b18211a63586c6ff4ef5c135ef2a6c5639"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5impact-attach-result.json",
+        "sha256": "31327a0286d104d06ec6589c87ae41ca20b7ee0da6f625f5fdf0fe38628e5214"
+      }
+    },
+    "ImpactSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5impact-ingress-20261219T045009Z/result.json",
+        "sha256": "97deeb2d593a5f54189245ab798a8615ef9d6767ce166b14f9f12b8518a52700"
+      },
+      "views": {
+        "privatePath": ".local/development/p5impact-ingress-verification.json",
+        "sha256": "25baa5853bdaeed622b032ea79ae517558e0f59b624c5141d152925dcf75f2a4"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5impact-real-outer-stop.json",
+    "sha256": "ed0e83ff0715afa0f1c453c2d60ffd71f1362d4ad3d206ac14ff4483f2a29f17"
+  },
+  "testsFinishedUtc": "2026-12-19T04:50:32.3662961Z",
+  "helperRevision": "781243e474dd662e75cc6e204e5d11bde39fd80e",
+  "offlineVerifier": {
+    "passed": 154,
+    "report": {
+      "privatePath": ".local/development/p5impact-verifier.json",
+      "sha256": "3dd90053d99ca545f6c9c608d813530dc0eee9ef164fa1f71d312af66d4f6447"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 417,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5impact-code.md",
+      "sha256": "30b532b9f3243523cc85107b8bcd66e607a7d4685c10713549b400dc52e7b5e2"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5impact-req.md",
+      "sha256": "11ca3d79f89b4c51b8bf19a85b5823ddff2496af430501ebe6305fa40f0de111"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-crushing-impact.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A waited during Charge. B saw the charging unit, model, enemy and base cost of 1 CP. One HTTP 200 decline closed the window. Both histories confirmed unchanged vehicles and CP, the end of Charge and B’s pending Terror of Khorne choice.",
+  "limits": "One post-Charge decline in a two-vehicle game. Paying for Crushing Impact, damage, other bindings, submitting a Fight action and Linux are outside this proof."
+}

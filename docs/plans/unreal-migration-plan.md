@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 282, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 285, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CH5 — Inspect Crushing Impact after a Charge
+
+[PR #44](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/44) merged at 2026-12-19 04:42:26 UTC as `46946fbfea137e83d547c3b14afeca56bc4178b1`. [PR #45](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/45) starts there on `codex/p5-crushing-impact`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [Charge Move proof](../development/p4-charge-move.md) reaches this decision. See the [Core timing candidate builder](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/stratagem_timing_candidates.py).
+
+### Implementation
+
+- [x] Explain one ordinary post-Charge Crushing Impact offer for the actor. Show the issued source unit, model, enemy and base CP cost. Preserve both original finite commands and their immediate submission semantics. Core owns legality and the actual cost.
+- [x] Require the correct viewer, trigger, catalog, binding, effect selection and one matching placed model per side. Keep unfamiliar finite options usable without the summary. Invalidate the details on submission, refresh or handoff.
+- [x] Verify one decline in the two-vehicle game through B’s Terror of Khorne request. Stop at that decision. Spending CP, damage, additional bindings and Fight actions require separate proof.
+
+### Verification
+
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live decline. Verify both viewer histories, unchanged poses and CP, Charge completion, the Fight request and cleanup.
+- [x] **P5IMPACT-V1 — Inspect Crushing Impact.** A waits without B’s controls. Hand off to B. Check the source model and unit, A’s target, base 1 CP and both choices. Refresh and check the same offer with zero acceptances.
+- [x] **P5IMPACT-V2 — Decline and enter Fight.** Submit Decline Stratagem Window once. Expect HTTP 200, one acceptance and B’s Fight choices. Leave those untouched. Close and check both histories and normal process exits.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-crushing-impact.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `781243e474dd662e75cc6e204e5d11bde39fd80e` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [417 checks and both source reviews](evidence/2026-12-19-p5impact-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A waited during Charge. B saw the charging unit, model, enemy and base cost of 1 CP. One HTTP 200 decline closed the window. Both histories confirmed unchanged vehicles and CP, the end of Charge and B’s pending Terror of Khorne choice. One post-Charge decline in a two-vehicle game. Paying for Crushing Impact, damage, other bindings, submitting a Fight action and Linux are outside this proof.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `781243e` has 50 files (983,454,385 bytes). The nested executable SHA-256 is `34e99c94bace655a32aaf8700de76e6b63166534615d51b34d40b7317c383914`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-crushing-impact.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5impact\781243e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5IMPACT-V1 and P5IMPACT-V2 passed](evidence/2026-12-19-p5impact-visible.json) using Computer Use from 04:53:01 to 04:53:59 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `781243e` at checkpoint `ae96c44` with a separate Core 49.3.0 host. A saw Charge and a waiting message without B’s controls. A private handoff exposed B’s Crushing Impact offer. The 1201 × 721 window showed B’s unit and model, A’s enemy unit, base 1 CP and both original choices. Refresh kept revision 194 with zero accepted actions. B selected Decline Stratagem Window once. The summary and commands cleared during the update. Fight appeared at revision 204 with HTTP 200 and one acceptance. The options to pass or select A’s vehicle were left untouched. The game and launcher exited normally. Both viewer histories confirmed the decline, unchanged poses and CP and the pending Terror of Khorne decision. The host survived the client and stopped normally. The linked evidence indexes the private reports and 13 screenshots. No owner retest is required.
 
 ## P5-CH4 — Explain a missed Charge
 
@@ -1782,7 +1816,7 @@ Verification:
 
 ### P5 — Complete remaining supported interactions and progression
 
-[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. [P5-CH2](#p5-ch2--read-the-charge-roll-and-re-roll-both-dice) verified the initial Command Re-roll and [P5-CH3](#p5-ch3--select-a-charge-target) verified one target through the resulting move request. These are separate two-vehicle scenarios. P4-CH1 covered one Charge path. [P5-CH4](#p5-ch4--explain-a-missed-charge) verified a missed Charge after declining the re-roll. Multiple targets, missed replacement rolls, no-move submissions and Fight need their own evidence.
+[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. [P5-CH2](#p5-ch2--read-the-charge-roll-and-re-roll-both-dice) verified the initial Command Re-roll and [P5-CH3](#p5-ch3--select-a-charge-target) verified one target through the resulting move request. These are separate two-vehicle scenarios. P4-CH1 covered one Charge path. [P5-CH4](#p5-ch4--explain-a-missed-charge) verified a missed Charge after declining the re-roll. [P5-CH5](#p5-ch5--inspect-crushing-impact-after-a-charge) verified one Crushing Impact decline and the transition to Fight. Multiple targets, missed replacement rolls, no-move submissions and Fight actions need their own evidence.
 
 Implementation:
 

@@ -456,6 +456,7 @@ public:
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
                     if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
                     if (V.AttackDice.IsSet()) { return FText::FromString(TEXT("Re-roll one attack die")); }
+                    if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
@@ -547,6 +548,13 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("%s\n\nNumber of attacks   /   %d  +  %d\n\nCommand Re-roll is active. Pick one die to replace now. The other die stays as rolled."),
                                     *Dice.UnitId, Dice.Faces[0], Dice.Faces[1]));
+                            }
+                            if (Value.Impact.IsSet())
+                            {
+                                const auto& Impact = Value.Impact.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("After Charge Move    /    Base cost %d CP\nUnit    %s\nModel    %s\nEnemy    %s\nSubmit now sends the choice to Core."),
+                                    Impact.Cost, *Impact.UnitId, *Impact.ModelId, *Impact.TargetId));
                             }
                             if (Value.ChargeTarget.IsSet())
                             {

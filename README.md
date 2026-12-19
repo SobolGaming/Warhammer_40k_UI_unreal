@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Crushing Impact](docs/development/p5-crushing-impact.md)** shows the charging unit and model, the enemy and the base CP cost for one post-Charge offer. Submit now sends the selected option immediately. Declining in the two-vehicle example starts Fight with a Terror of Khorne choice.
+
 **[Charge target](docs/development/p5-charge-target.md)** shows the charging unit, final roll, movement limit and distance when Core offers one target and a decline. Choose the target to continue to the Charge Move request. For one ordinary ground model, [Charge Move](docs/development/p4-charge-move.md) carries that committed target into the path editor. Check the limit, enter the endpoint and facing, then review the pink preview. Confirm once to send the path. Cancel clears the local draft and leaves the request pending. Core 49.3.0 [rejects a no-move submission after target selection](https://github.com/SobolGaming/Warhammer_40k_AI/issues/867).
 
 **[Charge roll](docs/development/p5-charge-roll.md)** shows the unit, both dice, their pending total and the CP cost when Core offers Command Re-roll. Decline to keep the roll. In the two-vehicle game, if that roll misses and play passes to the opponent’s Movement phase, [Missed Charge](docs/development/p5-charge-miss.md) shows the charger and settled dice until refresh or handoff. Command Re-roll replaces both dice together, without a second die selection.
