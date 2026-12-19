@@ -28,6 +28,7 @@ inline FVector SupportSizeCm(double LengthInches, double WidthInches)
 }
 
 bool CanInspect(const FLiveCoreState& State);
+FString FinalResultSummary(const FLiveCoreState& State);
 FString PublicPointsSummary(const FLiveCoreState& State);
 bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSession,
     const FString& RenderedViewer, uint64 RenderedVersion);

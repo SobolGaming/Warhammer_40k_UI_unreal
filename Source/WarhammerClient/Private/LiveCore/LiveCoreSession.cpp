@@ -5589,6 +5589,20 @@ TOptional<FResult> ReadDelta(const FString& Text, const FRange& Range, const FCh
 }
 }
 
+bool FLiveCoreFinalResult::HasPublicOutcome() const
+{
+    // Reject contradictory final rows. Only Core's explicit result can name a winner.
+    if (BattleRound <= 0 || VictoryA < 0 || VictoryB < 0 || RawVictoryA < VictoryA || RawVictoryB < VictoryB ||
+        WinnerPlayerIds.Num() != (bDraw ? 2 : 1) ||
+        !KnownPlayer(WinnerPlayerIds[0])) { return false; }
+    if (bDraw)
+    {
+        return VictoryA == VictoryB && KnownPlayer(WinnerPlayerIds[1]) &&
+            !Exact(WinnerPlayerIds[0], WinnerPlayerIds[1]);
+    }
+    return Exact(WinnerPlayerIds[0], TEXT("player-a")) ? VictoryA > VictoryB : VictoryB > VictoryA;
+}
+
 namespace LiveCoreProtocol
 {
 bool ValidateEndpoint(const FString& Input, FString& OutEndpoint, FString& OutError)
@@ -5628,6 +5642,68 @@ bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& Ou
     OutMetadata = MoveTemp(Candidate); OutError.Reset(); return true;
 }
 
+static bool ReadFinalResult(const TSharedPtr<FJsonObject>& Metadata, const FString& Viewer,
+    FMetadata& Candidate)
+{
+    const auto Reason = Object(Metadata, TEXT("terminal_reason"));
+    const auto Status = Object(Metadata, TEXT("lifecycle_status"));
+    const auto Payload = Object(Status, TEXT("payload"));
+    FString Message;
+    FLiveCoreFinalResult Result;
+    const TArray<TSharedPtr<FJsonValue>>* Scores = nullptr;
+    if (!IsString(Reason, TEXT("code"), TEXT("game_complete")) || Reason->Values.Num() != 2 ||
+        !String(Reason, TEXT("message"), Message) || Message.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Status, TEXT("message"), *Message) || !IsString(Status, TEXT("stage"), TEXT("complete")) ||
+        !IsString(Status, TEXT("status_kind"), TEXT("terminal")) || Status->Values.Num() != 7 ||
+        !Null(Status, TEXT("pending_request_id")) || !Null(Status, TEXT("decision_type")) || !Null(Status, TEXT("actor_id")) ||
+        !String(Metadata, TEXT("projection_state_hash"), Result.ProjectionHash) || !FightHexId(Result.ProjectionHash) ||
+        !IsString(Payload, TEXT("game_id"), *Candidate.GameId) ||
+        !Revision(Payload, TEXT("battle_round"), Result.BattleRound) || Result.BattleRound <= 0 ||
+        !MatchesInteger(Payload, TEXT("game_length_battle_rounds"), Result.BattleRound) ||
+        !Array(Payload, TEXT("final_scores"), Scores) || Scores->Num() != 2 ||
+        !Boolean(Payload, TEXT("is_draw"), Result.bDraw) ||
+        !StringIds(Payload, TEXT("winner_player_ids"), Result.WinnerPlayerIds)) { return false; }
+
+    for (const auto& Item : *Scores)
+    {
+        const auto Row = Item.IsValid() && Item->Type == EJson::Object ? Item->AsObject() : nullptr;
+        FString Player;
+        int64 Total;
+        if (!String(Row, TEXT("player_id"), Player) || !KnownPlayer(Player) || Row->Values.Num() != 2 ||
+            !Revision(Row, TEXT("victory_points"), Total) || Total > MAX_int32) { return false; }
+        int32& Score = Exact(Player, TEXT("player-a")) ? Result.VictoryA : Result.VictoryB;
+        if (Score != INDEX_NONE) { return false; }
+        Score = static_cast<int32>(Total);
+    }
+    // The projection hash covers the board, not lifecycle metadata. Match the
+    // final rows to Core's audit here, then bind its raw balances to the board.
+    const TArray<TSharedPtr<FJsonValue>>* Audited = nullptr;
+    FString ResultId;
+    if (!String(Payload, TEXT("result_id"), ResultId) || ResultId.TrimStartAndEnd().IsEmpty() ||
+        !Array(Object(Payload, TEXT("scoring_audit")), TEXT("player_scores"), Audited) || Audited->Num() != 2)
+    { return false; }
+    for (const auto& Item : *Audited)
+    {
+        const auto Row = Item.IsValid() && Item->Type == EJson::Object ? Item->AsObject() : nullptr;
+        FString Player;
+        int64 Raw;
+        if (!String(Row, TEXT("player_id"), Player) || !KnownPlayer(Player) ||
+            !Revision(Row, TEXT("raw_victory_points"), Raw) || Raw > MAX_int32) { return false; }
+        const bool bA = Exact(Player, TEXT("player-a"));
+        int32& Balance = bA ? Result.RawVictoryA : Result.RawVictoryB;
+        if (Balance != INDEX_NONE || !MatchesInteger(Row, TEXT("victory_points"), bA ? Result.VictoryA : Result.VictoryB))
+        { return false; }
+        Balance = static_cast<int32>(Raw);
+    }
+    if (!Result.HasPublicOutcome()) { return false; }
+    Result.SessionId = Candidate.SessionId;
+    Result.GameId = Candidate.GameId;
+    Result.ViewerPlayerId = Viewer;
+    Result.Revision = Candidate.Revision;
+    Candidate.FinalResult = MoveTemp(Result);
+    return true;
+}
+
 bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, FMetadata& OutMetadata, FString& OutError,
     const FString& ExpectedViewerPlayerId)
 {
@@ -5651,18 +5727,24 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
     FString Lifecycle;
     if (!String(O, TEXT("session_state"), Lifecycle))
     { OutError = TEXT("Existing session metadata has no supported lifecycle state."); return false; }
-    if (!Exact(Lifecycle, TEXT("active")))
+    const auto Status = Object(O, TEXT("lifecycle_status"));
+    if (Exact(Lifecycle, TEXT("terminal")))
     {
-        if (Exact(Lifecycle, TEXT("created")) || Exact(Lifecycle, TEXT("terminal")) || Exact(Lifecycle, TEXT("closed")))
-        { OutError = TEXT("Core reports session state '") + Lifecycle + TEXT("'. This preview opens active sessions only; it never starts or closes an existing session."); }
-        else { OutError = TEXT("Existing session metadata has an unsupported lifecycle state."); }
+        if (!ReadFinalResult(O, ExpectedViewerPlayerId, Candidate))
+        { OutError = TEXT("Core supplied an unsupported or inconsistent final game result."); return false; }
+    }
+    else if (!Exact(Lifecycle, TEXT("active")) || !Null(O, TEXT("terminal_reason")) ||
+        IsString(Status, TEXT("status_kind"), TEXT("terminal")) || IsString(Status, TEXT("stage"), TEXT("complete")))
+    {
+        OutError = TEXT("Only active games and verified completed games can be opened.");
         return false;
     }
     OutMetadata = MoveTemp(Candidate); OutError.Reset(); return true;
 }
 
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
-    const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId, LiveCoreAttackOutcome::FRead* History)
+    const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId, LiveCoreAttackOutcome::FRead* History,
+    TOptional<FCompletedView>* OutCompletedView)
 {
     if (!KnownPlayer(ExpectedViewerPlayerId)) { OutError = TEXT("Unsupported expected player identity."); return false; }
     TSharedPtr<FJsonObject> O;
@@ -5696,6 +5778,35 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
+    Candidate.FinalResult.Reset();
+    TOptional<FCompletedView> Completed;
+    if (Exact(Stage, TEXT("complete")))
+    {
+        FCompletedView View;
+        const auto Interaction = Object(Object(P, TEXT("battlefield_view")), TEXT("interaction"));
+        TArray<FString> Players;
+        if (!OutCompletedView || !String(P, TEXT("game_id"), View.GameId) || !IsString(O, TEXT("game_id"), *View.GameId) ||
+            (!Candidate.SessionId.IsEmpty() && !Exact(Candidate.SessionId, SessionId)) || !FightHexId(OuterHash) ||
+            !Revision(P, TEXT("battle_round"), View.BattleRound) || View.BattleRound <= 0 ||
+            !StringIds(P, TEXT("player_ids"), Players) || Players.Num() != 2 || !KnownPlayer(Players[0]) || !KnownPlayer(Players[1]) ||
+            !Null(P, TEXT("active_player_id")) || !Null(P, TEXT("current_setup_step")) || !Null(P, TEXT("current_battle_phase")) ||
+            !Null(P, TEXT("pending_decision")) || !Null(P, TEXT("pending_proposal")) ||
+            !ExactStrings(P, TEXT("nested_interaction_requests"), {}) || !Null(Interaction, TEXT("request_id")) ||
+            !ExactStrings(Interaction, TEXT("legal_candidate_refs"), {}) ||
+            !ExactStrings(Interaction, TEXT("selected_or_acting_entity_ids"), {}) ||
+            !ExactStrings(Interaction, TEXT("measurement_overlays"), {}) || !ExactStrings(Interaction, TEXT("path_overlays"), {}))
+        { OutError = TEXT("A completed projection requires a matching final result and no active interactions."); return false; }
+        View.SessionId = SessionId;
+        View.ViewerPlayerId = ExpectedViewerPlayerId;
+        View.ProjectionHash = OuterHash;
+        View.Revision = NewRevision;
+        View.ProjectionVersion = Candidate.ProjectionVersion;
+        Completed = MoveTemp(View);
+        Candidate.SessionId = SessionId;
+        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
+    }
+    else if (!Exact(Stage, TEXT("setup")) && !Exact(Stage, TEXT("battle")))
+    { OutError = TEXT("Unsupported projection stage."); return false; }
     Candidate.Phase = Stage;
     FString Step;
     if (String(P, TEXT("current_setup_step"), Step) || String(P, TEXT("current_battle_phase"), Step)) { Candidate.Phase += TEXT(" / ") + Step; }
@@ -6028,12 +6139,40 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             (!History->Choice.bChargeDecline || bNextMovement) && (!History->Choice.bFightUse || bNextFight)
             ? LiveCoreAttackOutcome::NextDecisionDigest(O, History->Range) : FString();
     }
+    if (OutCompletedView) { *OutCompletedView = MoveTemp(Completed); }
     Candidate.Error = Candidate.RecordedCommandError;
     OutState = MoveTemp(Candidate); OutError.Reset(); return true;
 }
 
+bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
+    const FLiveCoreFinalResult& Result, FString& OutError)
+{
+    if (!Result.HasPublicOutcome() || !Candidate.PublicPoints ||
+        Candidate.PublicPoints->VictoryA != Result.RawVictoryA || Candidate.PublicPoints->VictoryB != Result.RawVictoryB ||
+        Candidate.DecisionPresentation != ELiveCoreDecisionPresentation::Unavailable ||
+        !Exact(Candidate.Phase, TEXT("complete")) || Candidate.bUnknown || Candidate.bCanReconcile ||
+        !Exact(Candidate.SessionId, View.SessionId) || !Exact(Candidate.ViewerPlayerId, View.ViewerPlayerId) ||
+        Candidate.ProjectionVersion != View.ProjectionVersion || Candidate.ProjectionRevision != View.Revision ||
+        Candidate.SessionRevision != View.Revision || !Exact(Result.SessionId, View.SessionId) ||
+        !Exact(Result.ViewerPlayerId, View.ViewerPlayerId) || !Exact(Result.GameId, View.GameId) ||
+        !Exact(Result.ProjectionHash, View.ProjectionHash) || Result.Revision != View.Revision ||
+        Result.BattleRound != View.BattleRound || Result.ProjectionVersion != 0)
+    { OutError = TEXT("The final result does not match this player's completed projection."); return false; }
+    Candidate.FinalResult = Result;
+    Candidate.FinalResult->ProjectionVersion = View.ProjectionVersion;
+    Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::GameComplete;
+    OutError.Reset();
+    return true;
+}
+
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
+    if (State.FinalResult.IsSet())
+    {
+        State.FinalResult.Reset();
+        State.Phase.Reset();
+        State.MissionSummary.Reset();
+    }
     State.RangerReaction.Reset();
     State.bEndTurnScoring = false;
     State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Counteroffensive.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.SaveRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
@@ -6464,6 +6603,7 @@ FLiveCoreSession::~FLiveCoreSession() { Shutdown(); }
 void FLiveCoreSession::Changed() { check(IsInGameThread()); OnChanged.ExecuteIfBound(); }
 void FLiveCoreSession::Fail(const FString& Message)
 {
+    PendingFinalResult.Reset(); PendingFinalView.Reset();
     // A failed handoff read must not publish even partially validated next-viewer
     // metadata, or resurrect any previous viewer snapshot. Ready remains retryable.
     if (State.bHandoffPending)
@@ -6532,6 +6672,7 @@ bool FLiveCoreSession::BeginPlayerHandoff()
 {
     check(IsInGameThread());
     if (!CanBeginPlayerHandoff()) { return false; }
+    PendingFinalResult.Reset(); PendingFinalView.Reset();
     HandoffEndpoint = State.Endpoint; HandoffSessionId = State.SessionId;
     // Each player's visible-event counter is a separate namespace. The next
     // viewer's metadata establishes its own minimum; never carry this counter.
@@ -6565,7 +6706,12 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
     PlayerToken = Player; AdministratorToken.Reset(); ExpectedViewerPlayerId = ViewerPlayerId;
     if (!bHandoff) { State = FLiveCoreState(); State.Endpoint = Endpoint; HandoffMinimumRevision = -1; VerifiedGameId.Reset(); }
     PendingCommand.Reset(); CreatingGameId.Reset();
-    State.Status = TEXT("Reading the existing active session as ") + ViewerPlayerId + TEXT("…");
+    State.Status = TEXT("Reading the existing session as ") + ViewerPlayerId + TEXT("…");
+    FetchPlayerMetadata(SessionId);
+}
+void FLiveCoreSession::FetchPlayerMetadata(const FString& SessionId)
+{
+    State.LastHttpStatus = 0;
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("GET"), TEXT("/sessions/") + SessionId, ECredential::Player, FString(), false,
         [Weak, SessionId](int32 Status, const FString& Text)
@@ -6586,18 +6732,35 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     }
     LiveCoreProtocol::FMetadata Metadata; FString Error;
     if (!LiveCoreProtocol::ReadExistingSession(Response, ExpectedSessionId, Metadata, Error, ExpectedViewerPlayerId)) { Fail(Error); return; }
+    if (!VerifiedGameId.IsEmpty() && !Exact(VerifiedGameId, Metadata.GameId))
+    { Fail(TEXT("Player metadata changed the verified game identity.")); return; }
+    if ((bCompletedSession || PendingFinalView) && !Metadata.FinalResult.IsSet())
+    { Fail(TEXT("Core did not confirm the completed game.")); return; }
+    if (PendingFinalView)
+    {
+        auto Waiting = MoveTemp(PendingFinalView);
+        if (!LiveCoreProtocol::BindFinalResult(Waiting->Candidate, Waiting->View, Metadata.FinalResult.GetValue(), Error))
+        { Fail(Error); return; }
+        bCompletedSession = true;
+        PublishProjection(MoveTemp(Waiting->Candidate));
+        return;
+    }
     if (State.bHandoffPending)
     {
-        if (!VerifiedGameId.IsEmpty() && !Exact(VerifiedGameId, Metadata.GameId))
-        { Fail(TEXT("Handoff metadata changed the verified game identity.")); return; }
         if (Metadata.Revision < HandoffMinimumRevision) { Fail(TEXT("Handoff metadata regressed this target viewer's verified revision.")); return; }
         HandoffMinimumRevision = Metadata.Revision;
     }
-    else { State.SessionId = Metadata.SessionId; State.SessionRevision = Metadata.Revision; State.bHasSession = true; }
+    else
+    {
+        if (State.bHasSession && (!Exact(State.SessionId, Metadata.SessionId) || Metadata.Revision < State.SessionRevision))
+        { Fail(TEXT("Player metadata changed the session or regressed this viewer's revision.")); return; }
+        State.SessionId = Metadata.SessionId; State.SessionRevision = Metadata.Revision; State.bHasSession = true;
+    }
+    PendingFinalResult = MoveTemp(Metadata.FinalResult);
+    bCompletedSession = PendingFinalResult.IsSet();
     VerifiedGameId = Metadata.GameId;
     State.Status = TEXT("Existing session verified. Reading the expected player's current projection…");
-    // The service may advance between the two reads. ReadProjection accepts only
-    // a matching session/viewer at this metadata revision or a later revision.
+    // An active view can advance. A final view must match its exact checkpoint.
     FetchProjection();
 }
 
@@ -6642,7 +6805,7 @@ void FLiveCoreSession::Request(const FString& Verb, const FString& Path, ECreden
     check(IsInGameThread()); if (bStopped || ActiveRequest.IsValid()) { return; }
     // Metadata and projection are separate reads. A dispatch failure on the
     // second must not report the HTTP status from the first.
-    if (State.bHandoffPending) { State.LastHttpStatus = 0; }
+    if (State.bHandoffPending || PendingFinalResult.IsSet()) { State.LastHttpStatus = 0; }
 #if WITH_DEV_AUTOMATION_TESTS
     if (RequestAttemptForTests) { RequestAttemptForTests(Verb, Path, bMutation, Credential == ECredential::Administrator); return; }
 #endif
@@ -6753,7 +6916,7 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
 {
     check(IsInGameThread());
-    if (bStopped || State.bBusy || State.bUnknown || !State.bHasSession || PendingCommand.IsSet()) { return; }
+    if (bStopped || bCompletedSession || State.bBusy || State.bUnknown || !State.bHasSession || PendingCommand.IsSet()) { return; }
     if (State.RequestId.IsEmpty() || !State.Options.ContainsByPredicate([&](const FLiveCoreOption& Option) { return Option.bAvailable && Exact(Option.Id, OptionId); }))
     { Fail(TEXT("Only an option from the current authenticated player's offered request may be submitted.")); return; }
     if (State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision) { Fail(TEXT("Session revision cannot be represented safely.")); return; }
@@ -6810,7 +6973,7 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer)
 bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected)
 {
     check(IsInGameThread());
-    if (bStopped || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
+    if (bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
     FPendingCommand Command;
     Command.Id = TEXT("unreal-shoot-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
@@ -6825,7 +6988,7 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const
 bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index)
 {
     check(IsInGameThread());
-    if (bStopped || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
+    if (bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
     FPendingCommand Command;
     Command.Id = TEXT("unreal-melee-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
@@ -6839,7 +7002,7 @@ bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index
 bool FLiveCoreSession::DeclineStratagem(const FLiveCoreDeclineOffer& Offer)
 {
     check(IsInGameThread());
-    if (bStopped || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
+    if (bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
     FPendingCommand Command;
     Command.Id = TEXT("unreal-decline-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
@@ -6855,7 +7018,7 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
     const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice)
 {
     check(IsInGameThread());
-    if (bStopped || State.bBusy || State.bUnknown || State.bHandoffPending || !State.bHasSession ||
+    if (bStopped || bCompletedSession || State.bBusy || State.bUnknown || State.bHandoffPending || !State.bHasSession ||
         PendingCommand.IsSet() || ActiveRequest.IsValid()) { return false; }
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment || !State.Deployment.IsSet() ||
         !State.Deployment->Matches(Offer) || !Exact(State.RequestType, Offer.DecisionType()) ||
@@ -6969,8 +7132,9 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         Candidate.Endpoint = HandoffEndpoint; Candidate.SessionId = HandoffSessionId;
         Candidate.SessionRevision = HandoffMinimumRevision; Candidate.bHasSession = true;
     }
+    TOptional<LiveCoreProtocol::FCompletedView> Completed;
     if (!LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
-        History.IsSet() ? &History.GetValue() : nullptr))
+        History.IsSet() ? &History.GetValue() : nullptr, &Completed))
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); Fail(Error); return; }
     if (State.bUnknown)
     {
@@ -6995,15 +7159,43 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         Changed();
         return;
     }
+    if (Completed.IsSet())
+    {
+        if (!PendingFinalResult.IsSet())
+        {
+            // An active game can finish between reads or on the last accepted choice.
+            // Keep the parsed board private until the player's metadata confirms it.
+            bCompletedSession = true;
+            PendingFinalView = MakeUnique<FPendingFinalView>();
+            PendingFinalView->Candidate = MoveTemp(Candidate);
+            PendingFinalView->View = MoveTemp(Completed.GetValue());
+            State.Status = TEXT("Checking the final result with Core…");
+            FetchPlayerMetadata(PendingFinalView->View.SessionId);
+            return;
+        }
+        if (!LiveCoreProtocol::BindFinalResult(Candidate, Completed.GetValue(), PendingFinalResult.GetValue(), Error))
+        { Fail(Error); return; }
+        PendingFinalResult.Reset();
+        PublishProjection(MoveTemp(Candidate));
+        return;
+    }
+    if (bCompletedSession)
+    { Fail(TEXT("The player projection does not confirm the completed game.")); return; }
     if (!bHandoff && History.IsSet() && !History->NextDigest.IsEmpty())
     {
         FetchRollOutcome(MoveTemp(Candidate), MoveTemp(History.GetValue()));
         return;
     }
+    PublishProjection(MoveTemp(Candidate));
+}
+void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate)
+{
+    const bool bHandoff = State.bHandoffPending;
     Candidate.bHandoffPending = false; Candidate.HandoffTargetPlayerId.Reset();
     State = MoveTemp(Candidate);
     if (bHandoff) { HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1; }
-    State.Status = !State.RecordedCommandError.IsEmpty() ? TEXT("Core recorded a rejected command; authoritative state refreshed.") :
+    State.Status = State.FinalResult.IsSet() ? TEXT("Game complete. The final board is read-only.") :
+        !State.RecordedCommandError.IsEmpty() ? TEXT("Core recorded a rejected command; authoritative state refreshed.") :
         State.bLastCommandHasOutcome && State.bLastCommandAccepted && State.AcceptedActionCount > 0
             ? TEXT("Core accepted the player action. Authoritative state refreshed.")
             : TEXT("Connected. Authoritative state refreshed.");
@@ -7101,6 +7293,12 @@ void FLiveCoreSession::Refresh()
     if (!bStopped && State.bHasSession && !State.bBusy && !State.bUnknown && !PendingCommand.IsSet())
     {
         State.Status = TEXT("Refreshing the current player view…");
+        if (bCompletedSession)
+        {
+            LiveCoreProtocol::InvalidateProjectionPresentation(State);
+            FetchPlayerMetadata(State.SessionId);
+            return;
+        }
         FetchProjection();
     }
 }
@@ -7114,6 +7312,8 @@ void FLiveCoreSession::Shutdown()
     bStopped = true; ++Generation;
     if (ActiveRequest.IsValid()) { ActiveRequest->OnProcessRequestComplete().Unbind(); ActiveRequest->CancelRequest(); ActiveRequest.Reset(); }
     State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset();
+    if (State.FinalResult.IsSet()) { LiveCoreProtocol::InvalidateProjectionPresentation(State); }
+    PendingFinalResult.Reset(); PendingFinalView.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;
     VerifiedGameId.Reset(); HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;
     // This client attaches to a service. It never stops a host or closes its sessions on teardown.

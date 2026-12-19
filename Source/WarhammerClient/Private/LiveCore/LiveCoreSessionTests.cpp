@@ -466,6 +466,335 @@ bool FLiveCorePublicPointsLifetimeTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace
+{
+// Synthetic complete game derived from the selected 49.3 examples. The lifecycle
+// payload contains the public fields the client consumes. No service is contacted.
+struct FFinalScoreControl
+{
+    TSharedPtr<FJsonObject> Metadata, Envelope, View, Payload, OriginalRequest;
+    FString Viewer, GameId, Error;
+    LiveCoreProtocol::FMetadata Parsed;
+    TOptional<LiveCoreProtocol::FCompletedView> Completed;
+    FLiveCoreState State;
+
+    bool Initialize(FAutomationTestBase& Test, const TCHAR* Player = TEXT("player-a"))
+    {
+        FString Text;
+        E01::FReadError ReadError;
+        const FString Draw = TEXT(R"({
+            "result_id":"final-scoring:ui-contract-initial:round-05","game_id":"ui-contract-initial",
+            "battle_round":5,"game_length_battle_rounds":5,
+            "final_scores":[{"player_id":"player-a","victory_points":0},{"player_id":"player-b","victory_points":0}],
+            "scoring_audit":{"player_scores":[
+                {"player_id":"player-b","victory_points":0,"raw_victory_points":0},
+                {"player_id":"player-a","victory_points":0,"raw_victory_points":0}]},
+            "winner_player_ids":["player-a","player-b"],"is_draw":true
+        })");
+        if (!LoadRuntimeMetadataControl(Test, Text) || !E01::ParseObject(Text, Metadata, ReadError) ||
+            !LoadSelected(Test, TEXT("contracts/examples/projections/initial_setup_view_player1.json"), Text) ||
+            !E01::ParseObject(Text, View, ReadError) || !E01::ParseObject(Draw, Payload, ReadError))
+        { Test.AddError(TEXT("Invalid synthetic final score control.")); return false; }
+        Test.AddInfo(TEXT("Synthetic 49.3 player metadata and completed projection parser control."));
+        Viewer = Player;
+        GameId = View->GetStringField(TEXT("game_id"));
+        State.bHasSession = true;
+        State.SessionId = Metadata->GetStringField(TEXT("session_id"));
+        State.ViewerPlayerId = Viewer;
+        Metadata->SetStringField(TEXT("game_id"), GameId);
+        Metadata->SetStringField(TEXT("session_state"), TEXT("terminal"));
+        Metadata->SetNumberField(TEXT("session_revision"), 407);
+        Metadata->SetField(TEXT("last_activity_at"), MakeShared<FJsonValueNull>());
+        Metadata->SetField(TEXT("projection_state_hash"), View->TryGetField(TEXT("projection_state_hash")));
+        const auto Visibility = Metadata->GetObjectField(TEXT("visibility"));
+        Visibility->SetStringField(TEXT("role"), TEXT("player"));
+        Visibility->SetStringField(TEXT("player_id"), Viewer);
+        Visibility->SetBoolField(TEXT("may_mutate_lifecycle"), false);
+        Visibility->SetBoolField(TEXT("may_submit_decision"), true);
+        Visibility->SetBoolField(TEXT("omniscient"), false);
+        const auto Reason = MakeShared<FJsonObject>();
+        Reason->SetStringField(TEXT("code"), TEXT("game_complete"));
+        Reason->SetStringField(TEXT("message"), TEXT("Game ended after configured battle rounds."));
+        Metadata->SetObjectField(TEXT("terminal_reason"), Reason);
+        const auto Status = Metadata->GetObjectField(TEXT("lifecycle_status"));
+        Status->SetStringField(TEXT("stage"), TEXT("complete"));
+        Status->SetStringField(TEXT("status_kind"), TEXT("terminal"));
+        Status->SetField(TEXT("message"), Reason->TryGetField(TEXT("message")));
+        Status->SetObjectField(TEXT("payload"), Payload);
+
+        OriginalRequest = View->GetObjectField(TEXT("pending_decision"));
+        View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"))->SetField(
+            TEXT("request_id"), MakeShared<FJsonValueNull>());
+        View->SetStringField(TEXT("viewer_player_id"), Viewer);
+        View->SetStringField(TEXT("stage"), TEXT("complete"));
+        View->SetNumberField(TEXT("battle_round"), 5);
+        View->SetField(TEXT("current_setup_step"), MakeShared<FJsonValueNull>());
+        View->SetField(TEXT("pending_decision"), MakeShared<FJsonValueNull>());
+        Envelope = MakeShared<FJsonObject>();
+        Envelope->SetStringField(TEXT("schema_version"), TEXT("session-projection-v10-viewer-identities"));
+        Envelope->SetStringField(TEXT("visibility_role"), TEXT("player"));
+        Envelope->SetNumberField(TEXT("retention_limit"), 4096);
+        Envelope->SetNumberField(TEXT("revision_retention_limit"), 128);
+        for (const TCHAR* Key : {TEXT("session_id"), TEXT("game_id"), TEXT("session_revision"),
+                                 TEXT("projection_state_hash"), TEXT("event_cursor")})
+        { Envelope->SetField(Key, Metadata->TryGetField(Key)); }
+        Envelope->SetObjectField(TEXT("projection"), View);
+        return true;
+    }
+
+    bool ReadMetadata()
+    {
+        return LiveCoreProtocol::ReadExistingSession(Serialize(Metadata.ToSharedRef()), State.SessionId, Parsed, Error, Viewer);
+    }
+
+    bool ReadView()
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(Envelope.ToSharedRef()), State.SessionId, State, Error,
+            Viewer, GameId, nullptr, &Completed);
+    }
+
+    bool Bind()
+    {
+        return Completed.IsSet() && Parsed.FinalResult.IsSet() &&
+            LiveCoreProtocol::BindFinalResult(State, Completed.GetValue(), Parsed.FinalResult.GetValue(), Error);
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFinalScoresTest,
+    "Warhammer.LiveCore.Unit.Core49.FinalScores", LiveSessionTestFlags)
+bool FLiveCoreFinalScoresTest::RunTest(const FString& Parameters)
+{
+    using Warhammer::LiveCore::FinalResultSummary;
+    using Warhammer::LiveCore::PublicPointsSummary;
+    for (bool bPlayerB : {false, true})
+    {
+        FFinalScoreControl C;
+        if (!C.Initialize(*this, bPlayerB ? TEXT("player-b") : TEXT("player-a"))) { return false; }
+        C.State.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
+        C.State.RequestId = C.OriginalRequest->GetStringField(TEXT("request_id"));
+        C.State.RequestType = C.OriginalRequest->GetStringField(TEXT("decision_type"));
+        C.State.Options.AddDefaulted();
+        if (!TestTrue(TEXT("A draw binds to the player's completed board"), C.ReadMetadata() && C.ReadView() &&
+            C.Bind() && C.State.FinalResult.IsSet())) { return false; }
+        TestTrue(TEXT("No actionable decision remains"), C.State.DecisionPresentation == ELiveCoreDecisionPresentation::GameComplete &&
+            C.State.Options.IsEmpty() && C.State.RequestId.IsEmpty() && C.State.RequestType.IsEmpty() &&
+            Warhammer::LiveCore::CanInspect(C.State));
+        TestTrue(TEXT("Core supplies both player IDs on a draw"), C.State.FinalResult->bDraw &&
+            C.State.FinalResult->WinnerPlayerIds.Num() == 2 && C.State.FinalResult->BattleRound == 5);
+        TestEqual(TEXT("Zero final scores are available"), FinalResultSummary(C.State), FString(TEXT("Draw    /    Final VP    A 0    B 0")));
+
+        // Give the viewer the larger raw ledger balance and the opponent the win.
+        const auto Ledgers = C.View->GetArrayField(TEXT("public_victory_point_ledgers"));
+        auto Scores = C.Payload->GetArrayField(TEXT("final_scores"));
+        if (!TestTrue(TEXT("Both players have a VP row"), Ledgers.Num() == 2 && Scores.Num() == 2)) { return false; }
+        const FString Winner = bPlayerB ? TEXT("player-a") : TEXT("player-b");
+        for (int32 Index = 0; Index < 2; ++Index)
+        {
+            const bool bWinner = Scores[Index]->AsObject()->GetStringField(TEXT("player_id")) == Winner;
+            Ledgers[Index]->AsObject()->SetNumberField(TEXT("victory_points"), bWinner ? 48 : 54);
+            Scores[Index]->AsObject()->SetNumberField(TEXT("victory_points"), bWinner ? 48 : 40);
+        }
+        const auto Audit = C.Payload->GetObjectField(TEXT("scoring_audit"))->GetArrayField(TEXT("player_scores"));
+        for (const auto& Entry : Audit)
+        {
+            const bool bWinner = Entry->AsObject()->GetStringField(TEXT("player_id")) == Winner;
+            Entry->AsObject()->SetNumberField(TEXT("victory_points"), bWinner ? 48 : 40);
+            Entry->AsObject()->SetNumberField(TEXT("raw_victory_points"), bWinner ? 48 : 54);
+        }
+        Scores.Swap(0, 1);
+        C.Payload->SetArrayField(TEXT("final_scores"), Scores);
+        C.Payload->SetArrayField(TEXT("winner_player_ids"), {MakeShared<FJsonValueString>(Winner)});
+        C.Payload->SetBoolField(TEXT("is_draw"), false);
+        if (!TestTrue(TEXT("A new delivery drops the old result before binding"), C.ReadView() &&
+            !C.State.FinalResult.IsSet() && PublicPointsSummary(C.State).IsEmpty() && C.ReadMetadata() && C.Bind()))
+        { return false; }
+        const FString Expected = bPlayerB ? TEXT("Player A wins    /    Final VP    A 48    B 40")
+                                          : TEXT("Player B wins    /    Final VP    A 40    B 48");
+        TestEqual(TEXT("Match final score rows by player ID"), FinalResultSummary(C.State), Expected);
+        TestEqual(TEXT("The HUD replaces raw VP with the final result"), PublicPointsSummary(C.State), Expected);
+        for (auto Flag : {&FLiveCoreState::bBusy, &FLiveCoreState::bUnknown, &FLiveCoreState::bCanReconcile,
+                          &FLiveCoreState::bDisplayDeclineSnapshot, &FLiveCoreState::bHandoffPending})
+        {
+            C.State.*Flag = true;
+            TestTrue(TEXT("No final or raw score during uncertainty or handoff"), PublicPointsSummary(C.State).IsEmpty());
+            C.State.*Flag = false;
+        }
+        C.State.ViewerPlayerId = Winner;
+        TestTrue(TEXT("Switching players hides the previous result"), PublicPointsSummary(C.State).IsEmpty());
+        C.State.ViewerPlayerId = C.Viewer;
+        ++C.State.SessionRevision;
+        TestTrue(TEXT("A newer receipt hides the previous result"), PublicPointsSummary(C.State).IsEmpty());
+        --C.State.SessionRevision;
+        ++C.State.ProjectionVersion;
+        TestTrue(TEXT("A different delivery hides the old result"), PublicPointsSummary(C.State).IsEmpty());
+        LiveCoreProtocol::InvalidateProjectionPresentation(C.State);
+        TestTrue(TEXT("Invalidation clears the completed game"), !C.State.FinalResult.IsSet() &&
+            C.State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable && PublicPointsSummary(C.State).IsEmpty());
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFinalMetadataTest,
+    "Warhammer.LiveCore.Unit.Core49.FinalMetadata", LiveSessionTestFlags)
+bool FLiveCoreFinalMetadataTest::RunTest(const FString& Parameters)
+{
+    FFinalScoreControl C;
+    if (!C.Initialize(*this) || !TestTrue(TEXT("Initial final metadata"), C.ReadMetadata() && C.Parsed.FinalResult.IsSet()))
+    { return false; }
+    auto Reject = [&](const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, const TSharedPtr<FJsonValue>& Invalid)
+    {
+        const auto Good = Object->TryGetField(Key);
+        if (Invalid.IsValid()) { Object->SetField(Key, Invalid); } else { Object->RemoveField(Key); }
+        LiveCoreProtocol::FMetadata Unexpected;
+        FString Error;
+        TestTrue(FString(TEXT("Reject malformed final metadata field ")) + Key,
+            !LiveCoreProtocol::ReadExistingSession(Serialize(C.Metadata.ToSharedRef()), C.State.SessionId, Unexpected, Error) &&
+            !Error.IsEmpty() && !Unexpected.FinalResult.IsSet());
+        Object->SetField(Key, Good);
+    };
+    const auto Status = C.Metadata->GetObjectField(TEXT("lifecycle_status"));
+    const auto Reason = C.Metadata->GetObjectField(TEXT("terminal_reason"));
+    const auto Scores = C.Payload->GetArrayField(TEXT("final_scores"));
+    const auto Row = Scores[0]->AsObject();
+    const auto Winners = C.Payload->GetArrayField(TEXT("winner_player_ids"));
+    for (const TCHAR* Wrong : {TEXT("active"), TEXT("closed"), TEXT("created")})
+    { Reject(C.Metadata, TEXT("session_state"), MakeShared<FJsonValueString>(Wrong)); }
+    Reject(C.Metadata->GetObjectField(TEXT("visibility")), TEXT("player_id"), MakeShared<FJsonValueString>(TEXT("player-b")));
+    Reject(C.Metadata, TEXT("projection_state_hash"), MakeShared<FJsonValueString>(TEXT("not-a-checkpoint")));
+    Reject(C.Metadata, TEXT("terminal_reason"), nullptr);
+    Reject(Reason, TEXT("code"), MakeShared<FJsonValueString>(TEXT("session_closed")));
+    Reject(Reason, TEXT("message"), MakeShared<FJsonValueString>(TEXT("Different terminal reason")));
+    Reject(Status, TEXT("status_kind"), MakeShared<FJsonValueString>(TEXT("unsupported")));
+    Reject(Status, TEXT("stage"), MakeShared<FJsonValueString>(TEXT("battle")));
+    for (const TCHAR* Key : {TEXT("actor_id"), TEXT("decision_type"), TEXT("pending_request_id")})
+    { Reject(Status, Key, MakeShared<FJsonValueString>(TEXT("still-pending"))); }
+    Reject(Status, TEXT("payload"), MakeShared<FJsonValueNull>());
+    Reject(C.Payload, TEXT("game_id"), MakeShared<FJsonValueString>(C.GameId.ToUpper()));
+    Reject(C.Payload, TEXT("battle_round"), MakeShared<FJsonValueNumber>(4));
+    Reject(C.Payload, TEXT("game_length_battle_rounds"), nullptr);
+    Reject(C.Payload, TEXT("is_draw"), MakeShared<FJsonValueBoolean>(false));
+    Reject(C.Payload, TEXT("is_draw"), MakeShared<FJsonValueNumber>(1));
+    Reject(C.Payload, TEXT("winner_player_ids"), nullptr);
+    Reject(C.Payload, TEXT("winner_player_ids"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Winners[0], Winners[0]}));
+    Reject(C.Payload, TEXT("winner_player_ids"), MakeShared<FJsonValueArray>(
+        TArray<TSharedPtr<FJsonValue>>{Winners[0], MakeShared<FJsonValueString>(TEXT("player-c"))}));
+    const auto Audit = C.Payload->GetObjectField(TEXT("scoring_audit"));
+    const auto Lines = Audit->GetArrayField(TEXT("player_scores"));
+    Reject(C.Payload, TEXT("result_id"), MakeShared<FJsonValueString>(TEXT(" ")));
+    Reject(C.Payload, TEXT("scoring_audit"), nullptr);
+    Reject(Audit, TEXT("player_scores"), nullptr);
+    Reject(Audit, TEXT("player_scores"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Lines[1], Lines[1]}));
+    Reject(Lines[0]->AsObject(), TEXT("victory_points"), MakeShared<FJsonValueNumber>(1));
+    Reject(Lines[1]->AsObject(), TEXT("raw_victory_points"), nullptr);
+    Reject(C.Payload, TEXT("final_scores"), nullptr);
+    Reject(C.Payload, TEXT("final_scores"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Scores[0]}));
+    Reject(C.Payload, TEXT("final_scores"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Scores[0], Scores[0]}));
+    Reject(Row, TEXT("player_id"), MakeShared<FJsonValueString>(TEXT("PLAYER-A")));
+    Reject(Row, TEXT("victory_points"), nullptr);
+    Reject(Row, TEXT("victory_points"), MakeShared<FJsonValueString>(TEXT("0")));
+    Reject(Row, TEXT("victory_points"), MakeShared<FJsonValueNumber>(1)); // Not a draw
+    Reject(Row, TEXT("victory_points"), MakeShared<FJsonValueBoolean>(true));
+    for (double Invalid : {-1.0, 0.5, 2147483648.0})
+    { Reject(Row, TEXT("victory_points"), MakeShared<FJsonValueNumber>(Invalid)); }
+    Row->SetNumberField(TEXT("victory_points"), 1);
+    C.Payload->SetBoolField(TEXT("is_draw"), false);
+    C.Payload->SetArrayField(TEXT("winner_player_ids"), {Winners[0]});
+    TestFalse(TEXT("Changed winner and scores disagree with unchanged audit"), C.ReadMetadata());
+    Lines[1]->AsObject()->SetNumberField(TEXT("victory_points"), 1);
+    TestFalse(TEXT("Final VP cannot exceed the raw balance"), C.ReadMetadata());
+    Lines[1]->AsObject()->SetNumberField(TEXT("raw_victory_points"), 1);
+    TestTrue(TEXT("A legitimate one point win"), C.ReadMetadata());
+    C.Metadata->SetStringField(TEXT("session_state"), TEXT("active"));
+    C.Metadata->SetField(TEXT("terminal_reason"), MakeShared<FJsonValueNull>());
+    TestFalse(TEXT("An active label cannot disguise a terminal status"), C.ReadMetadata());
+    Status->SetStringField(TEXT("stage"), TEXT("setup"));
+    Status->SetStringField(TEXT("status_kind"), TEXT("advanced"));
+    Status->SetField(TEXT("message"), MakeShared<FJsonValueNull>());
+    Status->SetField(TEXT("payload"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("Active metadata remains supported and replaces old results"), C.ReadMetadata() && !C.Parsed.FinalResult.IsSet());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFinalProjectionTest,
+    "Warhammer.LiveCore.Unit.Core49.FinalProjection", LiveSessionTestFlags)
+bool FLiveCoreFinalProjectionTest::RunTest(const FString& Parameters)
+{
+    FFinalScoreControl C;
+    if (!C.Initialize(*this) || !TestTrue(TEXT("Final metadata"), C.ReadMetadata() && C.Parsed.FinalResult.IsSet()))
+    { return false; }
+    TestFalse(TEXT("The ordinary projection reader cannot publish an unpaired result"), LiveCoreProtocol::ReadProjection(
+        Serialize(C.Envelope.ToSharedRef()), C.State.SessionId, C.State, C.Error, C.Viewer, C.GameId));
+    auto Reject = [&](const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, const TSharedPtr<FJsonValue>& Invalid)
+    {
+        const auto Good = Object->TryGetField(Key);
+        Object->SetField(Key, Invalid);
+        TestTrue(FString(TEXT("Reject inconsistent complete projection field ")) + Key,
+            !C.ReadView() && !C.Error.IsEmpty() && !C.State.FinalResult.IsSet() && C.State.ProjectionVersion == 0);
+        Object->SetField(Key, Good);
+    };
+    Reject(C.Envelope, TEXT("game_id"), MakeShared<FJsonValueString>(C.GameId.ToUpper()));
+    Reject(C.View, TEXT("projection_state_hash"), MakeShared<FJsonValueString>(FString::ChrN(64, TEXT('1'))));
+    Reject(C.View, TEXT("viewer_player_id"), MakeShared<FJsonValueString>(TEXT("player-b")));
+    Reject(C.View, TEXT("active_player_id"), MakeShared<FJsonValueString>(TEXT("player-a")));
+    Reject(C.View, TEXT("current_setup_step"), MakeShared<FJsonValueString>(TEXT("select_secondary_missions")));
+    Reject(C.View, TEXT("current_battle_phase"), MakeShared<FJsonValueString>(TEXT("fight")));
+    Reject(C.View, TEXT("pending_decision"), MakeShared<FJsonValueObject>(C.OriginalRequest));
+    Reject(C.View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction")),
+        TEXT("request_id"), C.OriginalRequest->TryGetField(TEXT("request_id")));
+    Reject(C.View, TEXT("pending_proposal"), MakeShared<FJsonValueObject>(MakeShared<FJsonObject>()));
+    Reject(C.View, TEXT("nested_interaction_requests"), MakeShared<FJsonValueArray>(
+        TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(C.OriginalRequest)}));
+    Reject(C.View, TEXT("player_ids"), MakeShared<FJsonValueArray>(
+        TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueString>(TEXT("player-a")), MakeShared<FJsonValueString>(TEXT("player-a"))}));
+    if (!TestTrue(TEXT("Completed board stays unavailable until paired"), C.ReadView() && C.Completed.IsSet() &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable && !C.State.FinalResult.IsSet() &&
+        !Warhammer::LiveCore::CanInspect(C.State) && Warhammer::LiveCore::PublicPointsSummary(C.State).IsEmpty()))
+    { return false; }
+    const auto Valid = C.Parsed.FinalResult.GetValue();
+    auto Mismatch = [&](const TCHAR* Label, const FLiveCoreFinalResult& Other)
+    {
+        TestTrue(Label, !LiveCoreProtocol::BindFinalResult(C.State, C.Completed.GetValue(), Other, C.Error) &&
+            !C.Error.IsEmpty() && !C.State.FinalResult.IsSet() &&
+            C.State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable);
+    };
+    auto Changed = Valid;
+    ++Changed.RawVictoryA; Mismatch(TEXT("Raw A score differs from the projected ledger"), Changed);
+    Changed = Valid; ++Changed.RawVictoryB; Mismatch(TEXT("Raw B score differs from the projected ledger"), Changed);
+    C.State.PublicPoints.Reset();
+    Mismatch(TEXT("Missing public ledger"), Valid);
+    if (!TestTrue(TEXT("Restore current board"), C.ReadView())) { return false; }
+    Changed = Valid; Changed.SessionId = Valid.SessionId.ToUpper(); Mismatch(TEXT("Different session"), Changed);
+    Changed = Valid; Changed.ViewerPlayerId = TEXT("player-b"); Mismatch(TEXT("Different viewer"), Changed);
+    Changed = Valid; Changed.GameId = Valid.GameId.ToUpper(); Mismatch(TEXT("Different game"), Changed);
+    Changed = Valid; ++Changed.Revision; Mismatch(TEXT("Different revision"), Changed);
+    Changed = Valid; --Changed.BattleRound; Mismatch(TEXT("Different round"), Changed);
+    Changed = Valid; Changed.ProjectionHash = FString::ChrN(64, TEXT('1')); Mismatch(TEXT("Different hash"), Changed);
+    Changed = Valid; Changed.ProjectionVersion = C.State.ProjectionVersion; Mismatch(TEXT("Already bound result"), Changed);
+    ++C.State.ProjectionVersion;
+    Mismatch(TEXT("Stale board delivery"), Valid);
+    TestTrue(TEXT("Matching fresh reads recover"), C.ReadView() && C.Bind());
+    C.View->SetStringField(TEXT("stage"), TEXT("battle"));
+    C.View->SetStringField(TEXT("current_battle_phase"), TEXT("fight"));
+    C.View->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("No pending decision during battle does not imply completion"), C.ReadView() &&
+        !C.Completed.IsSet() && !C.State.FinalResult.IsSet() &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::NoPending);
+    C.View->SetStringField(TEXT("stage"), TEXT("setup"));
+    C.View->SetField(TEXT("current_battle_phase"), MakeShared<FJsonValueNull>());
+    C.View->SetField(TEXT("active_player_id"), MakeShared<FJsonValueNull>());
+    C.View->SetStringField(TEXT("current_setup_step"), TEXT("select_secondary_missions"));
+    C.View->SetNumberField(TEXT("battle_round"), 0);
+    C.View->SetObjectField(TEXT("pending_decision"), C.OriginalRequest);
+    C.View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"))->SetField(
+        TEXT("request_id"), C.OriginalRequest->TryGetField(TEXT("request_id")));
+    TestTrue(TEXT("An ordinary setup projection still offers the supplied controls"), C.ReadView() &&
+        !C.Completed.IsSet() && !C.State.FinalResult.IsSet() && !C.State.Options.IsEmpty() &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+        Warhammer::LiveCore::FinalResultSummary(C.State).IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInspectorWoundsTest,
     "Warhammer.LiveCore.Unit.Inspection.VisibleWounds", LiveSessionTestFlags)
 bool FLiveCoreInspectorWoundsTest::RunTest(const FString& Parameters)

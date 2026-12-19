@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "1f9944da6547b85facf51f74c12d5c9d43bfec5d",
+  "criteria": "3ed01bf7b7ca89b11331f3296f67d510b7a96a8c",
+  "runtimeSource": "9581078910fb4721d3b6efe0ff98bd14901761d4",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 989973169,
+    "executableSha256": "9f44d326d70341c2bc8edc639aa01dd5ab4acd35cea768ca435a42c11758dc45",
+    "inventory": {
+      "privatePath": ".local/development/p5complete-outside-copy.json",
+      "sha256": "80a3f912bc96ce35184a499212679d814b53ba392f034df128610adab2f452a3"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5complete-package-result.json",
+      "sha256": "423057a2901088e398eb1afc5f2e0df274b04e69c70d6a109bd55bce8eb22f66"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "ef4084d665f25cb8ca8955b8fd638bee8391c523",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5complete-visible-20261219T151034Z-245c89195e824b2db8282ea5ec5ad214/result.json",
+    "sha256": "2e8078f6156e6879b9074dceb045a0527570d91bd37a2bcb2c7466b00c768b50"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T15:10:34.1225981Z",
+    "finishedUtc": "2026-12-19T15:11:38.3264785Z",
+    "gameLifetimeSeconds": 61.3712731,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 10,
+    "index": {
+      "privatePath": ".local/development/p5complete-visible-captures/index.json",
+      "sha256": "603b107a7eefe75ae8fc89cbb817b2616ed8eaa7b55e4290cdba11896a719384"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5complete-screen-verify.json",
+    "sha256": "75b4ec6f1c3436c3193f7c84f3f0cf407db8edf00ada91c89976c3ca8e495e69"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5complete-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T15:11:40.6856791Z"
+  },
+  "P5COMPLETE-V1": "A opened the completed game at round 5. The header and action panel matched Core’s draw at 0 VP each. Refresh retained revision 794, HTTP 200 and zero acceptances. The two placed models stayed visible for inspection without action controls.",
+  "P5COMPLETE-V2": "The handoff hid both board and result. B saw the same read-only draw with no prior selection. B’s own revision stayed at 794 with zero acceptances after refresh.",
+  "limits": "This live game ended in a draw. Winner display and capped scores have synthetic coverage. Completing a battle during a read, recovery from missing final metadata after submission, service restarts and Linux were outside this check.",
+  "log": {
+    "privatePath": ".local/development/p5complete-visible-20261219T151034Z-245c89195e824b2db8282ea5ec5ad214/native.log",
+    "sha256": "928b91a42db2420cb6dd94b8edbf5d49b94fce3670ee138520b098cc2bb5686d"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "9581078910fb4721d3b6efe0ff98bd14901761d4"
+}

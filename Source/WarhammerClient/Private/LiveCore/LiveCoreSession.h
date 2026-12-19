@@ -456,6 +456,7 @@ enum class ELiveCoreDecisionPresentation : uint8
 {
     Unavailable,
     NoPending,
+    GameComplete,
     Hidden,
     ParameterizedUnsupported,
     OtherActor,
@@ -481,6 +482,34 @@ struct FLiveCorePublicPoints
     int32 CommandB = INDEX_NONE;
     int32 VictoryA = INDEX_NONE;
     int32 VictoryB = INDEX_NONE;
+};
+
+namespace LiveCoreProtocol
+{
+// The viewer's terminal projection has no score result of its own.
+struct FCompletedView
+{
+    FString SessionId;
+    FString GameId;
+    FString ViewerPlayerId;
+    FString ProjectionHash;
+    int64 Revision = -1;
+    int64 BattleRound = -1;
+    uint64 ProjectionVersion = 0;
+};
+}
+
+// Only Core's public final score rows and outcome. Ledger balances can be uncapped.
+struct FLiveCoreFinalResult : LiveCoreProtocol::FCompletedView
+{
+    // Audit balances must match this player's projection before presentation.
+    int32 RawVictoryA = INDEX_NONE;
+    int32 RawVictoryB = INDEX_NONE;
+    int32 VictoryA = INDEX_NONE;
+    int32 VictoryB = INDEX_NONE;
+    bool bDraw = false;
+    TArray<FString> WinnerPlayerIds;
+    bool HasPublicOutcome() const;
 };
 
 struct FLiveCoreState
@@ -509,6 +538,7 @@ struct FLiveCoreState
     FString RequestType;
     ELiveCoreDecisionPresentation DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
     FString MissionSummary;
+    TOptional<FLiveCoreFinalResult> FinalResult;
     TOptional<FLiveCorePublicPoints> PublicPoints;
     FString LastOutcomeCode;
     // Current player's returned visible-event count; also the minimum acceptable
@@ -572,6 +602,7 @@ struct FMetadata
     FString SessionId;
     FString GameId;
     int64 Revision = -1;
+    TOptional<FLiveCoreFinalResult> FinalResult;
 };
 
 struct FReturnedViolation
@@ -607,7 +638,10 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
     const FString& ExpectedViewerPlayerId = TEXT("player-a"));
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString(),
-    LiveCoreAttackOutcome::FRead* History = nullptr);
+    LiveCoreAttackOutcome::FRead* History = nullptr, TOptional<FCompletedView>* OutCompletedView = nullptr);
+// An unpaired complete view is unavailable. Publish only after matching player metadata.
+bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
+    const FLiveCoreFinalResult& Result, FString& OutError);
 // Clear local decision controls while a fresh projection or command outcome is unavailable.
 // The separately retained command envelope and authoritative revision are unchanged.
 void InvalidateDecisionPresentation(FLiveCoreState& State);
@@ -642,7 +676,7 @@ public:
     void InitializeEndpoint(const FString& Endpoint);
     void NewSession();
     void CreateAndStart(const FString& Endpoint);
-    // Attach a fresh client to a known active session using player-scoped GETs only.
+    // Attach a fresh client to a known active or completed session using player-scoped GETs only.
     void OpenExistingSession(const FString& Endpoint, const FString& SessionId);
     // No HTTP or state mutation in Core: first clear the old viewer's display,
     // then wait for an explicit Ready action before authenticated player reads.
@@ -693,6 +727,15 @@ private:
     FString CreatingGameId;
     FString VerifiedGameId; // Private session binding across viewer changes.
     FString ExpectedViewerPlayerId = TEXT("player-a");
+    // Only the fact of completion carries across players. Never carry another viewer's result.
+    bool bCompletedSession = false;
+    TOptional<FLiveCoreFinalResult> PendingFinalResult;
+    struct FPendingFinalView
+    {
+        FLiveCoreState Candidate;
+        LiveCoreProtocol::FCompletedView View;
+    };
+    TUniquePtr<FPendingFinalView> PendingFinalView;
     FString HandoffSessionId;
     FString HandoffEndpoint;
     // Only the target viewer's metadata/projection may establish this minimum.
@@ -714,6 +757,8 @@ private:
         const FString& Body, bool bMutation, FReadReply&& OnReply, bool bOptionalHistory = false);
     void CreateCanonicalSession();
     void HandleCreateReply(int32 Status, const FString& Response);
+    void FetchPlayerMetadata(const FString& SessionId);
+    void PublishProjection(FLiveCoreState&& Candidate);
     void HandleExistingReply(int32 Status, const FString& Response, const FString& ExpectedSessionId);
     void BeginPlayerCommand(FPendingCommand&& Command);
     void SendPendingCommand();
