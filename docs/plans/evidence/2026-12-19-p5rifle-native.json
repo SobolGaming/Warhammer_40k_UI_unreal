@@ -1,0 +1,158 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "79a615b245d73a432bd1c1c4288b92e7ce693641",
+  "criteria": "6c090b1b31b4f8fa10ce777bd16d8be919258647",
+  "runtimeSource": "ea77181759603017b551ab5cab282b60a5276b21",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 993169073,
+    "executableSha256": "9fd5668ad830921525f2b4af19359573ad99b74134a6bc80ddc86251153abb3d",
+    "inventory": {
+      "privatePath": ".local/development/p5rifle-outside-copy.json",
+      "sha256": "3c131f6f0ab8e6e75afbb7677be25ea5ec0715456a97ea7b0368ced34dae0798"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5rifle-package-result.json",
+      "sha256": "abd436ea3a0cd3dee8ca6040ee33ee70e6a1175df85b3d233016f68ff5d42b32"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T200153Z-6f0a3b92/uat-stdout.log",
+      "sha256": "741010fd78b2743a3114b0b186cd45dc35dcbc7f531cbc9894ef51cc3f5552fe"
+    },
+    "startedUtc": "2026-12-19T20:01:53.3434806Z",
+    "finishedUtc": "2026-12-19T20:02:37.5233205Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 33,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 29,
+    "test_start_client.py": 26
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5rifle-offline.json",
+    "sha256": "b3e94b18dc2578099b07e0a71695c0e7a8474d28a4a9b031cecfdfb9f487fb3d"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T200322Z-9adcc40d8b8043b28c8ddf4d68b15d92/result.json",
+        "sha256": "bcbf2452a57f40612f03c2ca0bb60472d8953cd265a52f9d604383e5a033929a"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T200329Z-352268d2877f4a00868df40cbacb44c4/result.json",
+        "sha256": "4266b9fe1dc0d67351bedd15e92af4168d6baf79621b3350f70a0f1099ef13e4"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 196,
+      "report": {
+        "privatePath": ".local/development/p5rifle-unit-20261219T200241Z/result.json",
+        "sha256": "21a4fee1361e0d0911fa0e97ef91b145b8e653541428c1a3879acd1eb4cad108"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T200415Z-66dc20424230435dbb8781506d677a67/result.json",
+        "sha256": "992a358c8ef8e07f4031f167e82becc6610842168987367d16d8ee9ffd5a6f59"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5rifle-attach-result.json",
+        "sha256": "5cf551988744200aaa405fb8629b40a6efcbae1b57301961e1cc66fd26a68b05"
+      }
+    },
+    "RangerRifleSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5rifle-ingress-20261219T200627Z/result.json",
+        "sha256": "ce81d1560820478b1d87ebef21c72e315c5e701b4bd481bdeacda1d1e6df92bb"
+      },
+      "views": {
+        "privatePath": ".local/development/p5rifle-ingress-verification.json",
+        "sha256": "9f480e47ab8dfadaf87268c1da402afb7361e04c59f6c6c18b226491882bbd90"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T200436Z-f9d50198a76148adac93e0db9358cf8c/receipt.json",
+      "sha256": "b554b2ffee3648eae2a6b6b18a126000105c1eab42e634c3eece1e6b6e6cf785"
+    },
+    "normalExitSeconds": 2.883393,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5rifle-real-outer-stop.json",
+    "sha256": "eae9b4c3d3c875ca0511ec4034abef7bea49ce253dbd0b6a0c82235311269c53"
+  },
+  "testsFinishedUtc": "2026-12-19T20:06:55.7768593Z",
+  "helperRevision": "ea77181759603017b551ab5cab282b60a5276b21",
+  "offlineVerifier": {
+    "passed": 498,
+    "report": {
+      "privatePath": ".local/development/p5rifle-verifier.json",
+      "sha256": "cf28fa5a6d1b005c28e34e08f1371724ad0a4d7a6aa9467f5801aefc50ebf5ee"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The incremental build repeated C4701 in E02WorldInputTests.cpp. The earlier build also warned in E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 902,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5rifle-code.md",
+      "sha256": "ebdc50664fc76eb59343a47bbe20fc377fdea7a77843cbe1ff122d13cc446abc"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5rifle-req.md",
+      "sha256": "80bc265eba53ab8dea8a382c3ecfeada9839d5ac4d554a9e2e55e5a8860053bf"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-ranger-rifle.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "Both histories confirmed one Ranger long rifle against the Forgefiend, the +1 Heavy modifier from Core, unchanged model rows and CP and A’s unanswered hit re-roll offer. The dedicated host exited normally in 2.88 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Multiple eligible squad weapons, other target units, attack resolution and Linux remain unverified.",
+  "superseded": {
+    "source": "fb50218492035b4c841913181dfd5f49293c7d04",
+    "code": {
+      "privatePath": ".local/development/p5rifle-initial-fb50218/p5rifle-code.md",
+      "sha256": "9ca8c8855ebfb7cf668ce47021c5748f102c3781aa1baf5a7c003b59b9300eb8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5rifle-initial-fb50218/p5rifle-req.md",
+      "sha256": "bd8b11e6251cc0bd8d44a5fc0aeb2203fa5ec3ccf782ec7ebf23924416796a74"
+    },
+    "native": {
+      "privatePath": ".local/development/p5rifle-ingress-20261219T200044Z/result.json",
+      "sha256": "7c3a32533408a7d20b24d1a88481bcd859cb49544629ef6e14ea686078e750b0"
+    },
+    "stop": {
+      "privatePath": ".local/development/p5rifle-initial-fb50218/p5rifle-real-outer-stop.json",
+      "sha256": "41d68f6182ce5e286a56c897765721d2915726a8087d5f792255c57f2170e37c"
+    },
+    "status": "The native shot passed. The history check failed because it expected the pre-declaration zero modifier on the attack pool. Both saved histories passed offline with the corrected Heavy check. No screen test on this build."
+  }
+}
