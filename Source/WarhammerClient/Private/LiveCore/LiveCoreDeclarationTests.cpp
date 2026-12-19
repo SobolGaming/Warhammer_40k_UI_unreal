@@ -525,7 +525,7 @@ namespace LiveCoreDeclarationTest
 {
 // Synthetic attacks are intentionally different from both the raw profile
 // and the live game's values. Only the target-specific count goes on the wire.
-bool LoadMeleeDeclaration(TSharedPtr<FJsonObject>& Root)
+bool LoadMeleeDeclaration(TSharedPtr<FJsonObject>& Root, bool bReturn = false)
 {
     if (!LoadDeclaration(Root)) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
@@ -533,16 +533,17 @@ bool LoadMeleeDeclaration(TSharedPtr<FJsonObject>& Root)
     const auto Interaction = Pending->GetObjectField(TEXT("interaction"));
     const auto Constraints = Interaction->GetObjectField(TEXT("constraints"));
     const auto Variant = Interaction->GetArrayField(TEXT("submission_variants"))[0]->AsObject();
-    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    const TCHAR* Actor = bReturn ? TEXT("player-a") : TEXT("player-b");
+    View->SetStringField(TEXT("viewer_player_id"), Actor);
     View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
     View->SetStringField(TEXT("current_battle_phase"), TEXT("fight"));
     View->SetNumberField(TEXT("battle_round"), 1);
-    Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
-    Pending->SetStringField(TEXT("request_id"), TEXT("B-Declare"));
+    Pending->SetStringField(TEXT("actor_id"), Actor);
+    Pending->SetStringField(TEXT("request_id"), bReturn ? TEXT("A-Declare") : TEXT("B-Declare"));
     Pending->SetStringField(TEXT("decision_type"), TEXT("submit_melee_declaration"));
     Interaction->SetStringField(TEXT("proposal_kind"), TEXT("melee_declaration"));
     Interaction->SetArrayField(TEXT("selected_entity_ids"), TArray<TSharedPtr<FJsonValue>>{
-        MakeShared<FJsonValueString>(TEXT("Unit-B"))});
+        MakeShared<FJsonValueString>(bReturn ? TEXT("Unit-A") : TEXT("Unit-B"))});
     Constraints->SetArrayField(TEXT("entity_kinds"), TArray<TSharedPtr<FJsonValue>>{
         MakeShared<FJsonValueString>(TEXT("attacking_model")), MakeShared<FJsonValueString>(TEXT("target_unit"))});
     const TCHAR* Schema = TEXT("proposal-payload.schema.json#/$defs/melee_declaration");
@@ -551,32 +552,36 @@ bool LoadMeleeDeclaration(TSharedPtr<FJsonObject>& Root)
     Variant->SetStringField(TEXT("proposal_schema_ref"), Schema);
 
     FString Json = TEXT(R"({
-        "request_id":"B-Declare","decision_type":"submit_melee_declaration","actor_id":"player-b",
+        "request_id":"@side-Declare","decision_type":"submit_melee_declaration","actor_id":"@actor",
         "proposal_kind":"melee_declaration","game_id":"game-Test","battle_round":1,"phase":"fight",
-        "active_player_id":"player-b","unit_instance_id":"Unit-B","ruleset_descriptor_hash":"rules-Test",
-        "source_decision_request_id":"B-Activate","source_decision_result_id":"B-Result",
-        "target_unit_instance_ids":["Unit-A"],"available_weapons":[$first,$second]
+        "active_player_id":"player-b","unit_instance_id":"Unit-@side","ruleset_descriptor_hash":"rules-Test",
+        "source_decision_request_id":"@side-Activate","source_decision_result_id":"@side-Result",
+        "target_unit_instance_ids":["Unit-@enemy"],"available_weapons":[$first,$second]
     })");
     auto Weapon = [](const TCHAR* Name, int32 Raw, int32 Count)
     {
         FString Row = TEXT(R"({
-            "weapon_instance_id":"Copy.17","model_instance_id":"Model-B","wargear_id":"Gear-1",
+            "weapon_instance_id":"Copy.17","model_instance_id":"Model-@side","wargear_id":"Gear-1",
             "weapon_profile_id":"Profile-$name","is_extra_attacks":false,"required_weapon_ability_selections":[],
-            "maximum_declared_targets":$count,"fixed_attacks":$count,"engaged_target_unit_instance_ids":["Unit-A"],
+            "maximum_declared_targets":$count,"fixed_attacks":$count,"engaged_target_unit_instance_ids":["Unit-@enemy"],
             "weapon_profile":{$common,"attack_profile":{"dice_expression":null,"fixed_attacks":$raw}},
-            "weapon_ability_selection_context":{"source_request_id":"B-Context","weapon_instance_id":"Copy.17",
-                "target_profiles":[{"target_unit_instance_id":"Unit-A","weapon_profile":{$common,
+            "weapon_ability_selection_context":{"source_request_id":"@side-Context","weapon_instance_id":"Copy.17",
+                "target_profiles":[{"target_unit_instance_id":"Unit-@enemy","weapon_profile":{$common,
                     "attack_profile":{"dice_expression":null,"fixed_attacks":$count,"source_fixed_value":$raw}}}]}
         })");
-        Row.ReplaceInline(TEXT("$common"), TEXT(R"("name":"Blade - $name","profile_id":"Profile-$name",
+        Row.ReplaceInline(TEXT("$common"), TEXT(R"("name":"@blade - $name","profile_id":"Profile-$name",
             "range_profile":{"kind":"melee","distance_inches":null},"abilities":[],"keywords":[])"));
         Row.ReplaceInline(TEXT("$name"), Name);
         Row.ReplaceInline(TEXT("$count"), *FString::FromInt(Count));
         Row.ReplaceInline(TEXT("$raw"), *FString::FromInt(Raw));
         return Row;
     };
-    Json.ReplaceInline(TEXT("$first"), *Weapon(TEXT("Sweep"), 8, 10));
-    Json.ReplaceInline(TEXT("$second"), *Weapon(TEXT("Strike"), 3, 5));
+    Json.ReplaceInline(TEXT("$first"), *(bReturn ? Weapon(TEXT("sweep"), 18, 19) : Weapon(TEXT("Sweep"), 8, 10)));
+    Json.ReplaceInline(TEXT("$second"), *(bReturn ? Weapon(TEXT("strike"), 6, 7) : Weapon(TEXT("Strike"), 3, 5)));
+    Json.ReplaceInline(TEXT("@actor"), Actor);
+    Json.ReplaceInline(TEXT("@side"), bReturn ? TEXT("A") : TEXT("B"));
+    Json.ReplaceInline(TEXT("@enemy"), bReturn ? TEXT("B") : TEXT("A"));
+    Json.ReplaceInline(TEXT("@blade"), bReturn ? TEXT("Great cleaver of Khorne") : TEXT("Blade"));
     TSharedPtr<FJsonObject> Proposal;
     Boundary::FReadError Error;
     if (!Boundary::ParseObject(Json, Proposal, Error)) { return false; }
@@ -683,6 +688,56 @@ bool FLiveCoreMeleeOfferTest::RunTest(const FString& Parameters)
     Block(TEXT("Effective count drift"), Count, TEXT("fixed_attacks"), MakeShared<FJsonValueNumber>(3));
     Block(TEXT("Mixed random and fixed"), Count, TEXT("dice_expression"), Str(TEXT("1d6")));
     TestTrue(TEXT("Original offer remains supported"), Read() && State.Melee);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReturnMeleeTest,
+    "Warhammer.LiveCore.Unit.Fight.ReturnMelee", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreReturnMeleeTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic return Strike"), LoadMeleeDeclaration(Root, true))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = TEXT("session-Test");
+    FString Error;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(DeclarationWire(Root), State.SessionId,
+        State, Error, TEXT("player-a"), TEXT("game-Test")); };
+    if (!TestTrue(TEXT("A can fight during B's turn"), Read() && State.Melee &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::Melee && State.Melee->Profiles.Num() == 2 &&
+        State.Melee->AttackerModelId == TEXT("Model-A") && State.Melee->TargetModelId == TEXT("Model-B") &&
+        State.Melee->Profiles[0].Attacks == 19 && State.Melee->Profiles[1].Attacks == 7)) { return false; }
+    const auto Offer = State.Melee;
+    auto Strike = [&]() { return LiveCoreProtocol::MakeMeleeCommand(State, *Offer, TEXT("strike"), 1); };
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ParseError;
+    if (!TestTrue(TEXT("Return Strike uses the issued declaration"), Boundary::ReadCommandEnvelope(Strike(), Envelope,
+        ParseError, Boundary::EWireProfile::Contract49) && Envelope.RequestId.IsSet() &&
+        Envelope.RequestId->Equals(TEXT("A-Declare"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto& Rows = Payload->GetArrayField(TEXT("declarations"));
+    if (!TestTrue(TEXT("A's selection and originating activation"), Rows.Num() == 1 &&
+        Payload->GetStringField(TEXT("player_id")) == TEXT("player-a") &&
+        Payload->GetStringField(TEXT("unit_instance_id")) == TEXT("Unit-A") &&
+        Payload->GetStringField(TEXT("source_decision_request_id")) == TEXT("A-Activate") &&
+        Payload->GetStringField(TEXT("source_decision_result_id")) == TEXT("A-Result"))) { return false; }
+    const auto Row = Rows[0]->AsObject();
+    const auto& Targets = Row->GetArrayField(TEXT("target_allocations"));
+    TestTrue(TEXT("Seven effective attacks on B"), Row->GetStringField(TEXT("attacker_model_instance_id")) == TEXT("Model-A") &&
+        Row->GetStringField(TEXT("weapon_profile_id")).Equals(TEXT("Profile-strike"), ESearchCase::CaseSensitive) &&
+        Targets.Num() == 1 && Targets[0]->AsObject()->GetStringField(TEXT("target_unit_instance_id")) == TEXT("Unit-B") &&
+        Targets[0]->AsObject()->GetNumberField(TEXT("attacks")) == 7);
+    TestTrue(TEXT("Refresh expires the declaration"), Read() && State.Melee && Strike().IsEmpty());
+    Proposal->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("A cannot be active"), Read() && !State.Melee);
+    Proposal->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    const auto Weapon = Proposal->GetArrayField(TEXT("available_weapons"))[1]->AsObject();
+    const auto Target = Weapon->GetObjectField(TEXT("weapon_ability_selection_context"))->GetArrayField(TEXT("target_profiles"))[0]->AsObject();
+    for (const auto& Source : {Weapon, Target}) { Source->GetObjectField(TEXT("weapon_profile"))->SetStringField(TEXT("name"), TEXT("Blade")); }
+    TestTrue(TEXT("Two matching names cannot authorize a different weapon"), Read() && !State.Melee);
     return true;
 }
 

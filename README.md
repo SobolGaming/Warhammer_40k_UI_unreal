@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Return attack and ongoing Consolidation](docs/development/p5-return-fight.md)** lets A activate a surviving fighter, declare melee attacks and review staying in place for both players in ongoing combat. The next choice comes from Core after the Fight.
+
 **[Consolidate in place](docs/development/p4-fight-consolidate.md)** lets B review, edit, cancel and confirm staying in place after destroying the other vehicle. Movement toward an objective is still unavailable.
 
 **[Defender saves and damage](docs/development/p5-melee-damage.md)** covers keeping the last save and inspecting the vehicles after damage. Select a placed model in battle to see its remaining and starting wounds where available.

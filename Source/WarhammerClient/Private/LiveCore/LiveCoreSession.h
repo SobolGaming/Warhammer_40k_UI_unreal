@@ -11,6 +11,7 @@ struct FLiveCoreOfferedUnit
 {
     ELiveCoreUnitLocation Location = ELiveCoreUnitLocation::Battlefield;
     TArray<FString> ModelIds;
+    bool bRemainingCombat = false;
 };
 
 struct FLiveCoreOption
@@ -195,6 +196,7 @@ struct FLiveCoreDeploymentRequest
     double PileInLimitInches = 0.0;
     FString ConsolidateBoardDigest;
     double ConsolidateLimitInches = 0.0;
+    bool bOngoingConsolidation = false;
     // Bind the same-viewer carrier, including its authoritative pose, to the reviewed draft.
     FString TransportUnitId;
     FString TransportDigest;

@@ -528,7 +528,7 @@ public:
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for the surviving vehicle on B's side after A loses its vehicle. Special grants and attachments are unsupported.")); }
+                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Special grants and attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -561,8 +561,9 @@ public:
                             {
                                 const auto& Move = Value.Deployment.GetValue();
                                 return FText::FromString(FString::Printf(
-                                    TEXT("Unit    %s\nObjective Consolidation    /    %.2f in limit\nOnly staying in place is supported here. Cancel clears the draft without submitting."),
-                                    *Move.UnitId, Move.ConsolidateLimitInches));
+                                    TEXT("Unit    %s\n%s    /    %.2f in limit\nOnly staying in place is supported here. Cancel clears the draft without submitting."),
+                                    *Move.UnitId, Move.bOngoingConsolidation ? TEXT("Ongoing Consolidation") : TEXT("Objective Consolidation"),
+                                    Move.ConsolidateLimitInches));
                             }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsPileIn())
                             {
@@ -669,9 +670,11 @@ public:
                             if (Value.RequestType.Equals(TEXT("select_fight_activation"), ESearchCase::CaseSensitive))
                             {
                                 const bool bNormal = Value.Options.Num() == 1 && Value.Options[0].OfferedUnit.IsSet();
-                                return FText::FromString(bNormal
-                                    ? TEXT("Fights First    /    Normal activation\nShow on board previews the unit. Submit now selects it to fight.")
-                                    : TEXT("Submit now sends the chosen Fight option to Core."));
+                                if (!bNormal) { return FText::FromString(TEXT("Submit now sends the chosen Fight option to Core.")); }
+                                const TCHAR* Band = Value.Options[0].OfferedUnit->bRemainingCombat
+                                    ? TEXT("Remaining Combats    /    Player B's turn") : TEXT("Fights First");
+                                return FText::FromString(FString::Printf(
+                                    TEXT("%s    /    Normal activation\nShow on board previews the unit. Submit now selects it to fight."), Band));
                             }
                             if (Value.RequestType.Equals(TEXT("select_charging_unit"), ESearchCase::CaseSensitive))
                             {
