@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 358, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 359, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-TR2 — Review and submit the Rangers’ triggered ground move
+
+[PR #69](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/69) merged at 2026-12-19 14:08:23 UTC as `7c4085f95f539007d6ef582368cf3f45031afd2d`. Branch `codex/p4-ranger-path` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Start after selecting Path of the Outcast. Limit the editor to ordinary placed Ranger squads of one to five members using direct ground paths. Leave flight, waypoints, larger units and other abilities separate.
+
+### Implementation
+
+- [ ] Open a ground editor only for the reacting viewer’s verified Ranger proposal. Preserve the issued allowance, start poses, membership, source aliases and current board through review.
+- [ ] Review and edit each destination without mutation. Invalidate stale reviews. Retain a read-only summary if the path falls outside editor support.
+- [ ] Submit the supplied `surge_move` proposal and action with a model path for every member. Omit the mode carried by Core’s nested descriptor. Stop when A can choose the untouched squad.
+
+### Verification
+
+- [ ] Run both source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live path. Check both player histories, all five paths, unchanged other poses and CP, and the next action.
+- [ ] **P4RPATH-V1 — Prepare five ground paths.** Check A waiting, handoff privacy, B’s allowance and refresh. Translate each model 0.25 inches along X. Review, edit and review again. Check preview and zero acceptances.
+- [ ] **P4RPATH-V2 — Confirm the reaction move.** Confirm once. Check HTTP 200, one acceptance, newer revision and no remaining preview. Hand back to A and verify only the untouched squad is offered. Close and verify both views and shutdown.
+
+Codex runs the packaged Windows x64 checks using [the full procedure and coordinates](../development/p4-ranger-path.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-TR1 — Choose the Ranger reaction during the opposing Movement phase
 
