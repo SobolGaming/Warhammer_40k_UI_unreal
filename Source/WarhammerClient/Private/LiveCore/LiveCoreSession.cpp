@@ -355,6 +355,23 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
         if (Item.PlacedUnitId.IsEmpty()) { return false; }
         OnBoard.Add(Item.PlacedUnitId);
     }
+    const auto Cards = Object(Projection, TEXT("model_display_by_id"));
+    if (!Cards) { return false; }
+    for (const auto& Pair : Cards->Values)
+    {
+        const auto Card = Object(Cards, *Pair.Key);
+        if (!IsString(Card, TEXT("visible_status"), TEXT("visible"))) { continue; }
+        const auto Redaction = Object(Card, TEXT("redaction"));
+        bool bHidden = true;
+        FString CardId, UnitId;
+        if (!Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason")) ||
+            !String(Card, TEXT("model_instance_id"), CardId) || !SafeId(CardId) ||
+            !FStringView(*Pair.Key, Pair.Key.Len()).Equals(CardId, ESearchCase::CaseSensitive) ||
+            !String(Card, TEXT("unit_instance_id"), UnitId) || !SafeId(UnitId)) { return false; }
+        const auto Member = Object(Models, *CardId);
+        if ((OnBoard.Contains(UnitId) || IsString(Member, TEXT("state"), TEXT("placed"))) &&
+            !IsString(Member, TEXT("unit_instance_id"), *UnitId)) { return false; }
+    }
     // Core discloses reserve datacards too. A second visible claim on a
     // placed model is ambiguous even if that other unit has no board token.
     for (const auto& Pair : Units->Values)

@@ -563,6 +563,17 @@ bool FLiveCorePlacedUnitProjectionTest::RunTest(const FString& Parameters)
     Unit->SetArrayField(TEXT("model_instance_ids"), Members);
     const auto Reserve = P->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(TEXT("army-alpha:deep-strike-unit"));
     auto ReserveMembers = Reserve->GetArrayField(TEXT("model_instance_ids"));
+    if (!TestFalse(TEXT("Reserve fixture has members"), ReserveMembers.IsEmpty())) { return false; }
+    const FString ReserveId = ReserveMembers[0]->AsString();
+    const auto ReserveCard = P->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(ReserveId);
+    ReserveCard->SetStringField(TEXT("model_instance_id"), Id);
+    TestTrue(TEXT("A second visible model card claiming a placed ID hides all rows"),
+        Read().IsEmpty() && State.Models.Num() == 10);
+    ReserveCard->SetStringField(TEXT("model_instance_id"), ReserveId);
+    const FString ReserveUnitId = ReserveCard->GetStringField(TEXT("unit_instance_id"));
+    ReserveCard->SetStringField(TEXT("unit_instance_id"), UnitId);
+    TestTrue(TEXT("Reserve card claiming a placed unit"), Read().IsEmpty() && State.Models.Num() == 10);
+    ReserveCard->SetStringField(TEXT("unit_instance_id"), ReserveUnitId);
     ReserveMembers.Add(MakeShared<FJsonValueString>(Rows[0].ModelIds[0]));
     Reserve->SetArrayField(TEXT("model_instance_ids"), ReserveMembers);
     TestTrue(TEXT("Reserve claim on a placed member also hides all rows"), Read().IsEmpty() && State.Models.Num() == 10);
