@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5complete-client-executable.txt'
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5complete-native.json) and [P5COMPLETE-V1 and V2](../plans/evidence/2026-12-19-p5complete-visible.json) passed. Reproduction is optional.
+
 ## P5COMPLETE-V1 — Read final scores
 
 1. Open the prepared session as A. Compare the final VP for each player and the winner or draw with the preparation output. Check the round, the terminal state and the absence of actions.
