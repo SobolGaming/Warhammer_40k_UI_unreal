@@ -14,6 +14,7 @@ struct FChoice
     int32 Index = INDEX_NONE;
     bool bChargeDecline = false;
     bool bFightUse = false;
+    bool bHitDecline = false;
 };
 
 // Transport only. Never copy the cursors or event records into HUD state.
@@ -47,6 +48,16 @@ struct FResult
     int32 Attacks = 0;
 };
 
+struct FHitResult
+{
+    int32 Face = 0;
+    bool bSuccessful = false;
+    bool bCritical = false;
+};
+
+TOptional<FHitResult> ReadHit(const FString& Text, const FRange& Range, const FChoice& Choice,
+    const FString& NextDigest);
+
 struct FShockResult
 {
     FString UnitId;
@@ -71,7 +82,7 @@ struct FChargeResult
 TOptional<FChargeResult> ReadChargeMiss(const FString& Text, const FRange& Range, const FChoice& Choice,
     const FString& NextDigest);
 FString DecisionDigest(const TSharedPtr<FJsonObject>& Decision);
-TOptional<FRange> ReadRange(const TSharedPtr<FJsonObject>& Receipt, int64 ExpectedRevision);
+TOptional<FRange> ReadRange(const TSharedPtr<FJsonObject>& Receipt, int64 ExpectedRevision, bool bHitDecline = false);
 FString NextDecisionDigest(const TSharedPtr<FJsonObject>& ProjectionEnvelope, const FRange& Range);
 TOptional<FResult> ReadDelta(const FString& Text, const FRange& Range, const FChoice& Choice,
     const FString& NextDigest);
