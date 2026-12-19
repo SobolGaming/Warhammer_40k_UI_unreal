@@ -1075,7 +1075,7 @@ bool ConsolidateObjectives(const TSharedPtr<FJsonObject>& Context, const TShared
         const auto Marker = Entry->Type == EJson::Object ? Entry->AsObject() : nullptr;
         FString Id, Name, Source;
         FVector Point, Projected;
-        double Millimeters, Inches, Horizontal, Vertical;
+        double Millimeters = 0.0, Inches = 0.0, Horizontal = 0.0, Vertical = 0.0;
         bool bFlat, bMovement, bPlacement;
         if (!Marker || Marker->Values.Num() != 13 ||
             !String(Marker, TEXT("objective_marker_id"), Id) || !SafeId(Id) ||

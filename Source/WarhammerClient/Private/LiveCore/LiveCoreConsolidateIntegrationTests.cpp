@@ -154,11 +154,14 @@ private:
         if (ReceiptStatus != 200 || !State.bLastCommandHasOutcome || !State.bLastCommandAccepted ||
             !State.bLastCommandCommitted || State.AcceptedActionCount != 1)
         { return Finish(TEXT("Expected a single accepted and committed HTTP 200 Stay.")); }
-        if (State.ProjectionRevision <= Original.Revision || State.RequestId.Equals(Original.RequestId, ESearchCase::CaseSensitive) ||
-            State.RequestType.Equals(TEXT("submit_movement_proposal"), ESearchCase::CaseSensitive) || State.Deployment.IsSet())
-        { return Finish(TEXT("The refreshed projection retained B's movement request.")); }
-        if (State.Models.IsEmpty() ? State.UnplacedModelCount != 2 :
-            (!Survivor(State) || !State.Models[0].Id.Equals(Original.Members[0].ModelId, ESearchCase::CaseSensitive)))
+        if (State.ProjectionRevision <= Original.Revision || State.RequestId.IsEmpty() ||
+            State.RequestId.Equals(Original.RequestId, ESearchCase::CaseSensitive) || State.Deployment.IsSet() ||
+            !State.Phase.Equals(TEXT("battle / command"), ESearchCase::CaseSensitive) ||
+            !State.RequestType.Equals(TEXT("select_faction_rule_battle_round_option"), ESearchCase::CaseSensitive) ||
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || State.Options.IsEmpty() ||
+            !RollsClear(State))
+        { return Finish(TEXT("Expected B's new Command choice after Consolidate.")); }
+        if (!Survivor(State) || !State.Models[0].Id.Equals(Original.Members[0].ModelId, ESearchCase::CaseSensitive))
         { return Finish(TEXT("The survivor moved or the public inventory changed unexpectedly.")); }
         Test->AddInfo(FString::Printf(TEXT("One Stay committed. Refreshed board has %d placed and %d unplaced."),
             State.Models.Num(), State.UnplacedModelCount));
