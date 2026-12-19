@@ -1,0 +1,162 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "367dd9c3cb80a33ffffc79e987325345d75d41e5",
+  "criteria": "65c2b82b24d3cd3062e14ca6029d063faedfbfd3",
+  "runtimeSource": "b7d45c499d57e78293446b0a69f3f54ad44c2415",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990264497,
+    "executableSha256": "e023cc89ae0e8b0576963dfa6dc85eb47346681378b1b71fbead6aaa4afc3fd2",
+    "inventory": {
+      "privatePath": ".local/development/p4rectmove-outside-copy.json",
+      "sha256": "ce86f478116c2a2f4c7a33c282c0b415ed3ae7fcdd0c6bc5b99b43a8c6b550f1"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4rectmove-package-result.json",
+      "sha256": "e2794d7b6385defbcd728fb54514f87803aadad5d6519fd930ee9deb306a424c"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T153141Z-61844498/uat-stdout.log",
+      "sha256": "4f5af8e071c723a97baf18ef9fc6f1df55e302857c7766b352552a72530f17af"
+    },
+    "startedUtc": "2026-12-19T15:31:41.1327845Z",
+    "finishedUtc": "2026-12-19T15:32:29.7785194Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4rectmove-offline.json",
+    "sha256": "87e599cc6a7e28605b5cb167071ff799ea416ed89b0797cda94d4367aef51ae1"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T153314Z-4ebd0091bf0e4434869f59470b28c375/result.json",
+        "sha256": "b5128d964d41142592423a47a0309a5eac6bcd13f19c53e9d63c8b0071e8e5de"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T153320Z-50b5347d60fd4e3cbc53fe43e0fc0c54/result.json",
+        "sha256": "a472af1c60847245a30c5343548bc874902b1e19d29b04968271e5b36454654c"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 164,
+      "report": {
+        "privatePath": ".local/development/p4rectmove-unit-20261219T153233Z/result.json",
+        "sha256": "f4d95f187d7d449c70f663c6232993f3086aadc45bc253fe3911ae3776cb429f"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T153412Z-5e33d6b637314385b30f0b56b72a1b48/result.json",
+        "sha256": "2855a0e7c7a430e65936869fcb168889ba7133d5f15ac49cfd66a68912323498"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4rectmove-attach-result.json",
+        "sha256": "2defe99d8ee54f5caf07e37b6b6a7814067bdb807bb031f46bc751a76043f571"
+      }
+    },
+    "RectMoveSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4rectmove-ingress-20261219T153539Z/result.json",
+        "sha256": "bf585771744816399e1372ab8bb4ab1a145924115681fea495837146584a922b"
+      },
+      "views": {
+        "privatePath": ".local/development/p4rectmove-ingress-verification.json",
+        "sha256": "01b34ebc745bf739aea47a5a8aa64c72629216d80f8eb852a7d7f129fb37cfac"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T153433Z-0deb2c4c73224f0486ca9f3fd4fa40b6/receipt.json",
+      "sha256": "cd327e1c1d9e54779fe3e5a416e967871bc3de35c1989c30fef85fe706beb3de"
+    },
+    "normalExitSeconds": 1.36798,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4rectmove-real-outer-stop.json",
+    "sha256": "bc986374d08c2775e17cf924043a9f29e3623575287d6f7e578eb6412fd33b3a"
+  },
+  "testsFinishedUtc": "2026-12-19T15:36:03.7927586Z",
+  "helperRevision": "b7d45c499d57e78293446b0a69f3f54ad44c2415",
+  "offlineVerifier": {
+    "passed": 396,
+    "report": {
+      "privatePath": ".local/development/p4rectmove-verifier.json",
+      "sha256": "404e739b88007a31519901096787ec0511cc9f348bce2518389326d81088ba9b"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 722,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4rectmove-code.md",
+      "sha256": "fd753890b82fc458445a4a8afa11b7862477e23cb6a926c2724a80faafdb21ab"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4rectmove-req.md",
+      "sha256": "d33c9a2920bd011d3668c8d1703fcd7863c3990d54d751a090697030da9a2c1f"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-rectangular-normal-move.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "diagnostic": "Initial Python diagnostic compared a pre-move snapshot to current metadata after submission and failed that comparison. Pairing each snapshot with its original metadata confirmed both ten-event histories. The dedicated test prepares and checks each snapshot at the time it is read.",
+  "observations": "A moved a single rectangular vehicle along X by 11.5 inches with one Normal Move. Both players retained B’s original pose and saw the next shooting decision. The dedicated host exited normally in 1.37 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Other movement variants for rectangular models, multi-model rectangular moves, waypoints on rectangular models and Linux remain unverified.",
+  "superseded": {
+    "source": "e4a3b2538487d9950e6d33116697b4e7b7454283",
+    "code": {
+      "privatePath": ".local/development/p4rectmove-initial-e4a3b25/p4rectmove-code.md",
+      "sha256": "d7072c7c815d47f90ab4e62609d19716119b38d80180017c0047c03e8fed812f"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4rectmove-initial-e4a3b25/p4rectmove-req.md",
+      "sha256": "f43bd92eac6bc659f4cd1f49899b9e59b8aea3e9d95620e41a3048da1c606944"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4rectmove-initial-e4a3b25/p4rectmove-unit-summary.json",
+      "sha256": "75c1a023e59426f8f87e29b89c419764f75e797336b49d328f348cb682dd2d1f"
+    },
+    "resources": {
+      "privatePath": ".local/development/p4rectmove-initial-e4a3b25/p4rectmove-resource-result.json",
+      "sha256": "1d2cfc369f41c164bd064a686d445473f5f4c2a631eecb1358acecf2792cb52c"
+    },
+    "live": {
+      "privatePath": ".local/development/p4rectmove-initial-e4a3b25/p4rectmove-ingress-summary.json",
+      "sha256": "04f4e148f53b88322e14096890ec19521332b7bac594979072350c8035bcdd93"
+    },
+    "status": "Requirements review found missing outer game, battlefield interaction and grant array guards. Superseded before graphical checks."
+  }
+}

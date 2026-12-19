@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 368, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 369, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-MV5 — Review and submit a Normal Move for one rectangular model
 
-[PR #72](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/72) merged at 2026-12-19 15:23:15 UTC as `367dd9c3cb80a33ffffc79e987325345d75d41e5`. Branch `codex/p4-rectangular-normal-move` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Limit this extension to one placed, centered rectangular model on a direct ground path with an ordinary Normal Move. Leave rectangular Advance, multi-model hulls, special grants, arrivals, flight and waypoints separate.
+[PR #72](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/72) merged at 2026-12-19 15:23:15 UTC as `367dd9c3cb80a33ffffc79e987325345d75d41e5`. [PR #73](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/73) starts there on `codex/p4-rectangular-normal-move`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Limit this extension to one placed, centered rectangular model on a direct ground path with an ordinary Normal Move. Leave rectangular Advance, multi-model hulls, special grants, arrivals, flight and waypoints separate.
 
 ### Implementation
 
-- [ ] Bind the issued path request, game and viewer, ordinary unit membership, rectangular support, current board and start pose. Keep unsupported forms read-only and reject stale drafts.
-- [ ] Show the dimensions and start, review the rectangular destination and path, and allow edits without submission. Keep existing circular unit editors intact.
-- [ ] Confirm one witness with the original start and entered destination. Check Core’s authoritative move and stop at the next shooting unit selection.
+- [x] Bind the issued path request, game and viewer, ordinary unit membership, rectangular support, current board and start pose. Keep unsupported forms read-only and reject stale drafts.
+- [x] Show the dimensions and start, review the rectangular destination and path, and allow edits without submission. Keep existing circular unit editors intact.
+- [x] Confirm one witness with the original start and entered destination. Check Core’s authoritative move and stop at the next shooting unit selection.
 
 ### Verification
 
-- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Check the accepted path and both projected vehicles in each player’s view.
+- [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Check the accepted path and both projected vehicles in each player’s view.
 - [ ] **P4RECTMOVE-V1 — Review the rectangular destination.** Open as A, refresh, verify private handoff and B’s waiting view, then return. Review X 21.5, Y 57.4, facing 0°, edit and review again. Check the pink rectangle, amber path and zero submissions.
 - [ ] **P4RECTMOVE-V2 — Submit the path once.** Confirm once. Check HTTP 200, one acceptance, newer revision, a cleared preview, A’s moved vehicle and unchanged B. Check the next decision, verify both players and close.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-rectangular-normal-move.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Initial Python diagnostic compared a pre-move snapshot to current metadata after submission and failed that comparison. Pairing each snapshot with its original metadata confirmed both ten-event histories. The dedicated test prepares and checks each snapshot at the time it is read. Requirements review of `e4a3b25` identified missing checks for the outer game ID, board request, selected actor and both movement grant lists. Added the checks and covered mismatches, omissions, mixed groups and multiple rectangular models. Codex verified runtime `b7d45c499d57e78293446b0a69f3f54ad44c2415` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [722 checks and both source reviews](evidence/2026-12-19-p4rectmove-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A moved a single rectangular vehicle along X by 11.5 inches with one Normal Move. Both players retained B’s original pose and saw the next shooting decision. The dedicated host exited normally in 1.37 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Other movement variants for rectangular models, multi-model rectangular moves, waypoints on rectangular models and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `b7d45c4` has 50 files (990,264,497 bytes). The nested executable SHA-256 is `e023cc89ae0e8b0576963dfa6dc85eb47346681378b1b71fbead6aaa4afc3fd2`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-rectangular-normal-move.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4rectmove\b7d45c4\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-ZONE1 — Show rectangular deployment zones on the board
 
