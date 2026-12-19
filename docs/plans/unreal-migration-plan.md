@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 280, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 281, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,7 +10,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-CH4 — Explain a missed Charge
 
-[PR #43](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/43) merged at 2026-12-19 04:21:28 UTC as `b1ecf6762316998f20ef72d6e4b2d83980e5642a`. Branch `codex/p5-charge-miss` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See the [Charge roll contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3068) and [resolution events](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/charge_roll_flow.py#L310-L325).
+[PR #43](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/43) merged at 2026-12-19 04:21:28 UTC as `b1ecf6762316998f20ef72d6e4b2d83980e5642a`. [PR #44](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/44) starts there on `codex/p5-charge-miss`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See the [Charge roll contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3068) and [resolution events](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/charge_roll_flow.py#L310-L325).
 
 ### Related Core gap
 
@@ -18,17 +18,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] After the actor declines the first Charge re-roll, show both settled dice, the total, the charger and Core's no-move result above the waiting state for the next player. Use the existing two-vehicle game with an initial roll below 11. Stop at B’s Movement decision.
-- [ ] Require a single accepted submission and matching viewer, game, revision, decision, result, original roll and resolved events. Read only the bounded public event range for that command. Hide stale or incomplete outcomes, preserve the known acceptance and usable projection on history failure, and clear the outcome on refresh or handoff.
-- [ ] Check both viewer histories and poses. Distinguish the next turn’s CP gains from a spend. No re-roll replacement, reachable-target result, move, Fight or general history browser in this change.
+- [x] After the actor declines the first Charge re-roll, show both settled dice, the total, the charger and Core's no-move result above the waiting state for the next player. Use the existing two-vehicle game with an initial roll below 11. Stop at B’s Movement decision.
+- [x] Require a single accepted submission and matching viewer, game, revision, decision, result, original roll and resolved events. Read only the bounded public event range for that command. Hide stale or incomplete outcomes, preserve the known acceptance and usable projection on history failure, and clear the outcome on refresh or handoff.
+- [x] Check both viewer histories and poses. Distinguish the next turn’s CP gains from a spend. No re-roll replacement, reachable-target result, move, Fight or general history browser in this change.
 
 ### Verification
 
-- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live short Charge. Verify both histories and cleanup.
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live short Charge. Verify both histories and cleanup.
 - [ ] **P5MISS-V1 — Inspect the short roll.** Open as A, check both faces and total. Refresh, hand off privately to B and back. Expect the same offer, zero accepted commands and no controls for B.
 - [ ] **P5MISS-V2 — Keep the dice and inspect the outcome.** Decline once. Expect HTTP 200, one acceptance, the original dice and a clear missed Charge message while A waits. Refresh to clear the result and hand off to B. Check Movement, then close. Verify both histories, unchanged vehicles and normal CP gains.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-miss.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Reviews of `e9d0bf8` found that the client could request more events than the command produced, accept incomplete copies of a result, and use a different test variable from the guide. The repair limits the read to the receipt’s visible event count, checks the source IDs, roll trace, budget and phase completion, and aligns the test instructions. A further review of `c97ddd1` found that the footer could still show a missed Charge during refresh. The live check now requires a neutral refresh message immediately.
+
+Codex verified runtime `e319e785570a5a7a8b413b7c2112835397f02d20` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [409 checks and both source reviews](evidence/2026-12-19-p5miss-native.json) passed. No C++ warning found in the final packaging log. Earlier full rebuild reported existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. A’s short roll survived refresh and handoff. B had no Charge controls. A declined the re-roll once, received one accepted HTTP 200 and saw both original faces, the charger and no move while waiting. Refresh cleared the result. B had the next Movement decision. Both histories confirmed the roll, unchanged vehicles, no spend and two command phase gains. One initial unmodified ground Charge in the two-vehicle game. No replacement roll result, multiple chargers, move decline, Fight controls or Linux proof.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `e319e78` has 50 files (983,268,017 bytes). The nested executable SHA-256 is `18b0cbb1a6ad3a9c1257c2d5a5abc74d1696d890aea9f17a7426a5cd3e4c9c20`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-charge-miss.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5miss\e319e78\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-CH1 — Make a ground Charge Move
 
