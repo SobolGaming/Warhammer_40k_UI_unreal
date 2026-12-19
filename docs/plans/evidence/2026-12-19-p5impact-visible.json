@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "46946fbfea137e83d547c3b14afeca56bc4178b1",
+  "criteria": "b2b15e997c1a9c33d439c5ed9798906104056ea8",
+  "runtimeSource": "781243e474dd662e75cc6e204e5d11bde39fd80e",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 983454385,
+    "executableSha256": "34e99c94bace655a32aaf8700de76e6b63166534615d51b34d40b7317c383914",
+    "inventory": {
+      "privatePath": ".local/development/p5impact-outside-copy.json",
+      "sha256": "ac8554f0de9cae115bb84caa26e74c721d5152d34789463d407933ea25f38467"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5impact-package-result.json",
+      "sha256": "005a41b8be50dc0024804d7bda087d70ffd43c8b8db879e72279f0e62dfa47c9"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "ae96c44c286a2dc6902277fedc7d0befe33da986",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5impact-visible-20261219T045301Z-ddd7653455e7438fad6da80ec28c7d00/result.json",
+    "sha256": "deade6c9fa09db4dddc77d776609d257199a4dcfce789d4adc8ace3d562e4fed"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T04:53:01.3737671Z",
+    "finishedUtc": "2026-12-19T04:53:59.2898651Z",
+    "gameLifetimeSeconds": 55.2909372,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 13,
+    "index": {
+      "privatePath": ".local/development/p5impact-visible-captures/index.json",
+      "sha256": "6c2c40634f8778013d2d0b8e27ef5f25c535f1fc50a3de551d83b3069c5452e1"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5impact-screen-verify.json",
+    "sha256": "1e87f1af06688e322aec37544151a81f3bf6869b3758db5bb0ffbc4963fbd53c"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5impact-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T04:54:01.3620304Z"
+  },
+  "P5IMPACT-V1": "A saw Charge and a waiting message without B’s controls. A private handoff exposed B’s Crushing Impact offer. The 1201 × 721 window showed B’s unit and model, A’s enemy unit, base 1 CP and both original choices. Refresh kept revision 194 with zero accepted actions.",
+  "P5IMPACT-V2": "B selected Decline Stratagem Window once. The summary and commands cleared during the update. Fight appeared at revision 204 with HTTP 200 and one acceptance. The options to pass or select A’s vehicle were left untouched.",
+  "limits": "One actor decline in the two-vehicle game on Windows x64. No proof of CP spending, damage, additional bindings, Fight submissions or Linux.",
+  "log": {
+    "privatePath": ".local/development/p5impact-visible-20261219T045301Z-ddd7653455e7438fad6da80ec28c7d00/native.log",
+    "sha256": "aa4785f1fb97d4632ddedd880afb559bb8d219befa5ae1eea6be587892c6b6bd"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "781243e474dd662e75cc6e204e5d11bde39fd80e"
+}

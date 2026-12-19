@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5impact-client-executable.txt' -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5impact-native.json) and [P5IMPACT-V1 and V2](../plans/evidence/2026-12-19-p5impact-visible.json) passed. Reproduction is optional.
+
 ## P5IMPACT-V1 — Inspect Crushing Impact
 
 1. Open as A. Expect the Charge phase with no controls or details for B's choice. Hand off privately to B.
