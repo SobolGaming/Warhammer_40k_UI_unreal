@@ -35,9 +35,10 @@ def require(ok, message):
         raise SystemExit(f"P5 Ranger rifle failed - {message}")
 
 
-def move_rangers():
-    session, revision, request_id = focus.start(prefix=PREFIX, points=POINTS)
-    require(re.fullmatch(SESSION, session), "wrong game")
+def move_rangers(*, prefix=PREFIX):
+    require(prefix in (PREFIX, "p4fury-"), "wrong game prefix")
+    session, revision, request_id = focus.start(prefix=prefix, points=POINTS)
+    require(re.fullmatch("session-" + re.escape(prefix) + r"[0-9a-f]{32}", session), "wrong game")
     before, view, request = focus.snapshot(session, A, focus.SELECT, points=POINTS)
     require(before["revision"] == revision and before["request"] == request_id, "stale grant")
     before["option"] = focus.offer(request, view["game_id"])["option_id"]
@@ -63,7 +64,7 @@ def move_rangers():
     return session, dict(row, rows=digest(moved))
 
 
-def snapshot(session, viewer, kind):
+def snapshot(session, viewer, kind, *, actor=A):
     revision, view = core.projection(session, viewer)
     meta = core.request(viewer, f"/sessions/{session}")
     core.check_metadata(meta, session, viewer)
@@ -76,7 +77,7 @@ def snapshot(session, viewer, kind):
             and status["status_kind"] == "waiting_for_decision" and status["stage"] == view["stage"] == "battle"
             and view["current_setup_step"] is None and view["current_battle_phase"] == "shooting"
             and type(view["battle_round"]) is int and view["battle_round"] == 1 and view["nested_interaction_requests"] == []
-            and request["actor_id"] == status["actor_id"] == view["active_player_id"] == A
+            and request["actor_id"] == status["actor_id"] == actor and actor in PLAYERS and view["active_player_id"] == A
             and request["decision_type"] == status["decision_type"] == kind
             and request["request_id"].strip() and request["request_id"] == status["pending_request_id"]
             and request["schema_version"] == "decision-request-view-v6-viewer-identities"
@@ -173,8 +174,8 @@ def decline_ambush(session, old):
     return row
 
 
-def prepare():
-    session, moved = move_rangers()
+def prepare(*, prefix=PREFIX):
+    session, moved = move_rangers(prefix=prefix)
     old = decline_ambush(session, moved)
     shooter, view, request = snapshot(session, A, rect.END)
     decl.context(request["payload"], view["game_id"])

@@ -56,7 +56,7 @@ Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 & ./.local/core-49.3.0/Scripts/python.exe -I -B ./.local/core-source-49.3.0/scripts/run_phase18m_reference_server.py --host 127.0.0.1 --port 19159
 ```
 
-In terminal 2 prepare a fresh game. Keep the receipt and session ID private. The helper uses five Rangers from anvanth-11th and a Forgefiend from vehicle-zerkers in a disposable, non-strict development game. It uses the public API to resolve one Ranger rifle and stops at B’s Goaded to Fury offer. If preparation stops, retain the failure, close the server and investigate before starting over. Never submit a command twice.
+In terminal 2 prepare a fresh game. Keep the receipt and session ID private. The helper uses five Rangers from anvanth-11th and a Forgefiend from vehicle-zerkers in a disposable, non-strict development game. It uses the public API to resolve one Ranger rifle, declining optional re-rolls, Casting Back the Veil, Eldritch Suppression and Nomads of the Hidden Way if offered, and stops at B’s Goaded to Fury offer. If preparation stops, retain the failure, close the server and investigate before starting over. Never submit a command twice.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -95,7 +95,7 @@ python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
 if ($LASTEXITCODE -ne 0) { throw 'Verifier controls failed.' }
 ```
 
-Use the same terminal 1 setup and a new terminal 2 session. The native check checks B’s offer, pays once and leaves the following selection unanswered.
+Use the same terminal 1 setup and a new terminal 2 session. The native test verifies B’s offer, pays once and leaves the following selection unanswered.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'

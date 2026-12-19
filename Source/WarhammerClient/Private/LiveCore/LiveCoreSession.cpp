@@ -4161,6 +4161,347 @@ TOptional<FLiveCoreBattleFocus> BattleFocusPath(const TSharedPtr<FJsonObject>& P
     return Out;
 }
 
+// Only enrich Core-issued choices. A new projection always owns its own
+// reaction. A payment never creates a local movement request or rolls a die.
+namespace Fury
+{
+constexpr const TCHAR* Source = TEXT("gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:goaded-to-fury");
+constexpr const TCHAR* Trigger = TEXT("just_after_enemy_unit_has_shot");
+constexpr const TCHAR* Pay = TEXT("use-stratagem:goaded-to-fury:target:");
+
+using FObject = TSharedPtr<FJsonObject>;
+using FArray = TArray<TSharedPtr<FJsonValue>>;
+
+bool Flag(const FObject& Row, const TCHAR* Name, bool Expected)
+{
+    bool bValue = false;
+    return Boolean(Row, Name, bValue) && bValue == Expected;
+}
+
+FObject Only(const FObject& Row, const TCHAR* Name)
+{
+    const FArray* Items = nullptr;
+    return Array(Row, Name, Items) && Items->Num() == 1 && (*Items)[0]->Type == EJson::Object ?
+        (*Items)[0]->AsObject() : nullptr;
+}
+
+// A corrupt copy of the source or decision type must not turn this into
+// generic submit buttons. Leave unrelated stratagems and movement unchanged.
+bool Mentions(const FObject& Request, const FArray& Options)
+{
+    const auto Tagged = [](const FObject& Row)
+    {
+        FString Value;
+        return (String(Row, TEXT("source_rule_id"), Value) && Value.TrimStartAndEnd().Equals(Source, ESearchCase::IgnoreCase)) ||
+            (String(Row, TEXT("source_id"), Value) && Value.TrimStartAndEnd().Equals(Source, ESearchCase::IgnoreCase));
+    };
+    if (Tagged(Object(Request, TEXT("descriptor"))) ||
+        (Tagged(Request) && Field(Request, TEXT("triggered_movement_kind")))) { return true; }
+    const FArray* Units = nullptr;
+    if (Array(Request, TEXT("eligible_units"), Units))
+    {
+        for (const auto& Value : *Units)
+        {
+            if (Value->Type == EJson::Object && Tagged(Value->AsObject())) { return true; }
+        }
+    }
+    for (const auto& Value : Options)
+    {
+        const auto Option = Value->AsObject();
+        const auto Body = Object(Option, TEXT("payload"));
+        const auto Definition = Object(Object(Body, TEXT("catalog_record")), TEXT("definition"));
+        FString Id;
+        if (Tagged(Object(Body, TEXT("descriptor"))) || Tagged(Object(Body, TEXT("eligible_unit"))) ||
+            Tagged(Definition) || Tagged(Object(Object(Definition, TEXT("effect_payload")), TEXT("rule_ir"))) ||
+            (String(Option, TEXT("option_id"), Id) && Id.TrimStartAndEnd().StartsWith(Pay, ESearchCase::IgnoreCase)) ||
+            (String(Definition, TEXT("stratagem_id"), Id) && Id.TrimStartAndEnd().Equals(TEXT("goaded-to-fury"), ESearchCase::IgnoreCase)))
+        { return true; }
+    }
+    return false;
+}
+
+// This increment covers two ordinary units only. Do not replace the existing
+// finite presentation for other armies, multiple defenders or tied enemies.
+bool MixedBoard(const FObject& Projection, const FObject& Models)
+{
+    const auto Units = Object(Projection, TEXT("unit_display_by_id"));
+    if (!Models || Models->Values.Num() != 6 || !Units || Units->Values.Num() != 2) { return false; }
+    bool bRangers = false, bForgefiend = false;
+    for (const auto& Entry : Units->Values)
+    {
+        if (Entry.Value->Type != EJson::Object) { return false; }
+        bRangers |= IsString(Entry.Value->AsObject(), TEXT("datasheet_id"), TEXT("000000592"));
+        bForgefiend |= IsString(Entry.Value->AsObject(), TEXT("datasheet_id"), TEXT("000002638"));
+    }
+    return bRangers && bForgefiend;
+}
+
+// PlacedUnitId includes the public card, model, owner and rules-unit joins.
+// Ignore the hit count. The shooting trigger includes declared targets even on a miss.
+bool MatchesUnits(const FObject& Projection, const FLiveCoreState& State, const FLiveCoreFuryReaction& Reaction,
+    const FString& Actor, const FString& Active)
+{
+    const auto Units = Object(Projection, TEXT("unit_display_by_id"));
+    if (!SafeId(Reaction.UnitId) || !SafeId(Reaction.OpponentId) || State.Models.Num() != 6 ||
+        State.UnplacedModelCount != 0 || !IsString(Object(Units, *Reaction.UnitId), TEXT("datasheet_id"), TEXT("000002638")) ||
+        !IsString(Object(Units, *Reaction.OpponentId), TEXT("datasheet_id"), TEXT("000000592"))) { return false; }
+    int32 Rangers = 0;
+    for (const auto& Model : State.Models)
+    {
+        if (Exact(Model.PlacedUnitId, Reaction.OpponentId))
+        {
+            if (!Exact(Model.OwnerPlayerId, Active) || Model.RadiusInches <= 0) { return false; }
+            ++Rangers;
+        }
+        else if (!Exact(Model.PlacedUnitId, Reaction.UnitId) || !Exact(Model.OwnerPlayerId, Actor) || !Model.Ellipse)
+        { return false; }
+    }
+    return Rangers == 5;
+}
+
+bool GrantParameters(const FArray* Params)
+{
+    if (!Params || Params->Num() != 5) { return false; }
+    // The rule contract emits parameters in key order.
+    const auto Param = [Params](int32 Index, const TCHAR* Key) -> FObject
+    {
+        const auto& Value = (*Params)[Index];
+        const auto Row = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        return IsString(Row, TEXT("key"), Key) && Row->Values.Num() == 2 ? Row : nullptr;
+    };
+    return IsString(Param(0, TEXT("ability")), TEXT("value"), TEXT("triggered_normal_move")) &&
+        IsString(Param(1, TEXT("movement_kind")), TEXT("value"), TEXT("surge")) &&
+        Flag(Param(2, TEXT("one_per_phase")), TEXT("value"), true) &&
+        MatchesInteger(Param(3, TEXT("roll_sides")), TEXT("value"), 6) &&
+        IsString(Param(4, TEXT("source_step")), TEXT("value"), Trigger);
+}
+
+bool Catalog(const FObject& Record)
+{
+    const auto Definition = Object(Record, TEXT("definition"));
+    const auto Timing = Object(Definition, TEXT("timing"));
+    const auto Target = Object(Definition, TEXT("target_spec"));
+    const auto Effect = Object(Definition, TEXT("effect_payload"));
+    const auto Rule = Object(Effect, TEXT("rule_ir"));
+    const auto Clause = Only(Rule, TEXT("clauses"));
+    const auto Grant = Only(Clause, TEXT("effects"));
+    FString RecordId;
+    const FArray* Params = nullptr;
+    if (!String(Record, TEXT("record_id"), RecordId) || !ScoringAlias(RecordId, TEXT("view-record-")) ||
+        !IsString(Record, TEXT("availability_kind"), TEXT("detachment")) || !Flag(Record, TEXT("disabled"), false) ||
+        !IsString(Record, TEXT("detachment_id"), TEXT("brazen-engines")) ||
+        !IsString(Definition, TEXT("name"), TEXT("Goaded to Fury")) ||
+        !IsString(Definition, TEXT("stratagem_id"), TEXT("goaded-to-fury")) || !IsString(Definition, TEXT("source_id"), Source) ||
+        !IsString(Definition, TEXT("handler_id"), TEXT("generic:rule-ir")) ||
+        !IsString(Definition, TEXT("category"), TEXT("strategic_ploy")) || !MatchesInteger(Definition, TEXT("command_point_cost"), 1) ||
+        !IsString(Timing, TEXT("trigger_kind"), Trigger) || !IsString(Timing, TEXT("phase"), TEXT("shooting")) ||
+        !Null(Timing, TEXT("timing_window_id")) || !IsString(Target, TEXT("target_kind"), TEXT("friendly_unit")) ||
+        !IsString(Target, TEXT("target_policy_id"), TEXT("canonical_friendly_rules_unit")) || !Flag(Target, TEXT("enumerable"), true) ||
+        !ExactStrings(Target, TEXT("required_keywords"), {TEXT("DAEMON"), TEXT("VEHICLE")}) ||
+        !ExactStrings(Target, TEXT("excluded_keywords"), {TEXT("TITANIC")}) ||
+        !IsString(Effect, TEXT("target_required_trigger_context_list_key"), TEXT("targeted_unit_instance_ids")) ||
+        !Flag(Effect, TEXT("requires_opponent_turn"), true) || !Flag(Effect, TEXT("target_requires_surge_eligibility"), true) ||
+        !IsString(Rule, TEXT("source_id"), Source) || !IsString(Rule, TEXT("rule_id"), *(FString(Source) + TEXT(":rule"))) ||
+        !IsString(Clause, TEXT("clause_id"), TEXT("targeted-vehicle-surge")) ||
+        !IsString(Object(Clause, TEXT("target")), TEXT("kind"), TEXT("friendly_unit")) ||
+        !Null(Clause, TEXT("unsupported_reason")) || !IsString(Grant, TEXT("kind"), TEXT("grant_ability")) ||
+        !Array(Grant, TEXT("parameters"), Params)) { return false; }
+
+    return GrantParameters(Params);
+}
+
+bool Payment(const FObject& Request, const FObject& Use, const FObject& Pass,
+    const FString& Game, const FString& Actor, const FString& Active, int64 Round, FLiveCoreFuryReaction& Out)
+{
+    const auto Context = Object(Request, TEXT("stratagem_context"));
+    const auto Shot = Object(Context, TEXT("trigger_payload"));
+    const auto Choice = Object(Use, TEXT("payload"));
+    const auto Binding = Object(Choice, TEXT("target_binding"));
+    const auto Decline = Object(Pass, TEXT("payload"));
+    FString Window, Sequence, Participant, Completion;
+    if (!Flag(Request, TEXT("finite"), true) || Request->Values.Num() != 3 ||
+        !String(Request, TEXT("timing_participant_id"), Participant) || !ScoringAlias(Participant, TEXT("view-derived-")) ||
+        !IsString(Context, TEXT("game_id"), *Game) || !MatchesInteger(Context, TEXT("battle_round"), Round) ||
+        !IsString(Context, TEXT("phase"), TEXT("shooting")) || !IsString(Context, TEXT("player_id"), *Actor) ||
+        !IsString(Context, TEXT("active_player_id"), *Active) || !IsString(Context, TEXT("trigger_kind"), Trigger) ||
+        !String(Context, TEXT("timing_window_id"), Window) || !ScoringAlias(Window, TEXT("view-window-")) || Context->Values.Num() != 8 ||
+        !IsString(Shot, TEXT("shooting_player_id"), *Active) || !String(Shot, TEXT("attack_sequence_id"), Sequence) || !SafeId(Sequence) ||
+        !String(Shot, TEXT("attack_sequence_completed_event_id"), Completion) || !ScoringAlias(Completion, TEXT("view-event-")) ||
+        !String(Shot, TEXT("shot_unit_instance_id"), Out.OpponentId) ||
+        !ExactStrings(Shot, TEXT("destroyed_target_unit_instance_ids"), {}) ||
+        !ExactStrings(Shot, TEXT("destroyed_enemy_unit_instance_ids"), {}) ||
+        !IsString(Pass, TEXT("option_id"), TEXT("decline_stratagem_window")) ||
+        !IsString(Pass, TEXT("label"), TEXT("Decline Stratagem Window")) ||
+        !IsString(Decline, TEXT("submission_kind"), TEXT("decline_stratagem_window")) || Decline->Values.Num() != 1 ||
+        !IsString(Use, TEXT("label"), TEXT("Goaded to Fury")) || !IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) ||
+        !Null(Choice, TEXT("effect_selection")) || Choice->Values.Num() != 5 ||
+        !Exact(OfferDigest(Context), OfferDigest(Object(Choice, TEXT("context")))) ||
+        !IsString(Binding, TEXT("target_kind"), TEXT("friendly_unit")) || !IsString(Binding, TEXT("target_player_id"), *Actor) ||
+        !String(Binding, TEXT("target_unit_instance_id"), Out.UnitId) || Binding->Values.Num() != 3 ||
+        !ExactStrings(Shot, TEXT("targeted_unit_instance_ids"), {*Out.UnitId}) ||
+        (!ExactStrings(Shot, TEXT("hit_target_unit_instance_ids"), {}) &&
+            !ExactStrings(Shot, TEXT("hit_target_unit_instance_ids"), {*Out.UnitId})) ||
+        !IsString(Use, TEXT("option_id"), *(Pay + Out.UnitId)) || !Catalog(Object(Choice, TEXT("catalog_record")))) { return false; }
+
+    // Targeted and hit are different. A miss can still leave the targeted defender a reaction.
+    Out.Cost = 1;
+    return true;
+}
+
+// Read the grant from this viewer's selection. A refresh or reopening can
+// land here directly, so no previous payment is assumed or remembered.
+bool GrantMatches(const FObject& Replay, const FString& Unit, const FString& Game, const FString& Actor,
+    const FString& Active, int64 Round)
+{
+    const auto Execution = Object(Replay, TEXT("generic_rule_execution_result"));
+    const auto Effect = Object(Replay, TEXT("generic_rule_effect"));
+    const auto Ability = Object(Effect, TEXT("effect"));
+    const auto Context = Object(Effect, TEXT("context"));
+    const auto Payload = Object(Context, TEXT("trigger_payload"));
+    const auto Window = Object(Payload, TEXT("stratagem_context"));
+    const auto Shot = Object(Window, TEXT("trigger_payload"));
+    FString UseId, Shooter, Timing;
+    const FArray* Params = nullptr;
+    return IsString(Execution, TEXT("source_id"), Source) && IsString(Execution, TEXT("status"), TEXT("applied")) &&
+        Exact(OfferDigest(Only(Execution, TEXT("effect_payloads"))), OfferDigest(Effect)) &&
+        IsString(Effect, TEXT("source_id"), Source) && IsString(Effect, TEXT("clause_id"), TEXT("targeted-vehicle-surge")) &&
+        ExactStrings(Effect, TEXT("target_unit_instance_ids"), {*Unit}) &&
+        IsString(Ability, TEXT("kind"), TEXT("grant_ability")) && Array(Ability, TEXT("parameters"), Params) && GrantParameters(Params) &&
+        IsString(Context, TEXT("game_id"), *Game) && IsString(Context, TEXT("player_id"), *Actor) &&
+        IsString(Context, TEXT("active_player_id"), *Active) && MatchesInteger(Context, TEXT("battle_round"), Round) &&
+        IsString(Context, TEXT("phase"), TEXT("shooting")) && IsString(Context, TEXT("source_unit_instance_id"), *Unit) &&
+        String(Context, TEXT("timing_window_id"), Timing) && ScoringAlias(Timing, TEXT("view-window-")) &&
+        String(Replay, TEXT("stratagem_use_id"), UseId) && !UseId.TrimStartAndEnd().IsEmpty() &&
+        IsString(Payload, TEXT("stratagem_use_id"), *UseId) && IsString(Payload, TEXT("stratagem_id"), TEXT("goaded-to-fury")) &&
+        IsString(Window, TEXT("game_id"), *Game) && IsString(Window, TEXT("player_id"), *Actor) &&
+        IsString(Window, TEXT("active_player_id"), *Active) && MatchesInteger(Window, TEXT("battle_round"), Round) &&
+        IsString(Window, TEXT("phase"), TEXT("shooting")) && IsString(Window, TEXT("trigger_kind"), Trigger) &&
+        IsString(Window, TEXT("timing_window_id"), *Timing) && IsString(Shot, TEXT("shooting_player_id"), *Active) &&
+        ExactStrings(Shot, TEXT("targeted_unit_instance_ids"), {*Unit}) &&
+        String(Shot, TEXT("shot_unit_instance_id"), Shooter) && SafeId(Shooter) &&
+        IsString(Payload, TEXT("shot_unit_instance_id"), *Shooter) && ExactStrings(Payload, TEXT("targeted_unit_instance_ids"), {*Unit});
+}
+
+bool Distance(const FObject& Replay, int32 Inches, const FString& Actor)
+{
+    const auto Roll = Object(Replay, TEXT("distance_roll"));
+    const auto Initial = Object(Roll, TEXT("original_result"));
+    const auto Spec = Object(Initial, TEXT("spec"));
+    const auto Expression = Object(Spec, TEXT("expression"));
+    const auto MatchesDie = [Inches](const FObject& Row, const TCHAR* Key)
+    {
+        const FArray* Items = nullptr;
+        int64 Face = 0;
+        E01::FReadError Error;
+        return Array(Row, Key, Items) && Items->Num() == 1 && E01::ReadExactRevision((*Items)[0], Face, Error) &&
+            Face == Inches;
+    };
+    FString RollId;
+    return IsString(Replay, TEXT("effect_kind"), TEXT("generic_rule_ir_triggered_normal_move")) &&
+        String(Initial, TEXT("roll_id"), RollId) && ScoringAlias(RollId, TEXT("view-roll-")) &&
+        IsString(Initial, TEXT("source"), TEXT("rng")) && IsString(Spec, TEXT("actor_id"), *Actor) &&
+        IsString(Spec, TEXT("roll_type"), TEXT("generic_rule_ir_triggered_normal_move")) &&
+        MatchesInteger(Expression, TEXT("quantity"), 1) && MatchesInteger(Expression, TEXT("sides"), 6) &&
+        MatchesInteger(Expression, TEXT("modifier"), 0) && ExactStrings(Roll, TEXT("rerolls"), {}) &&
+        Null(Roll, TEXT("result_override")) && MatchesDie(Initial, TEXT("values")) && MatchesDie(Roll, TEXT("current_values")) &&
+        MatchesInteger(Initial, TEXT("total"), Inches) && MatchesInteger(Roll, TEXT("current_total"), Inches);
+}
+
+bool Selection(const FObject& Request, const FObject& Use, const FObject& Pass,
+    const FString& Game, const FString& Actor, const FString& Active, int64 Round, FLiveCoreFuryReaction& Out)
+{
+    const auto Descriptor = Object(Request, TEXT("descriptor"));
+    const auto Unit = Only(Request, TEXT("eligible_units"));
+    const auto Replay = Object(Unit, TEXT("replay_payload"));
+    const auto Timing = Object(Descriptor, TEXT("trigger_timing"));
+    const auto Choice = Object(Use, TEXT("payload"));
+    const auto Decline = Object(Pass, TEXT("payload"));
+    FString Event;
+    double Inches = 0.0, Penalty = 0.0;
+    if (!IsString(Request, TEXT("game_id"), *Game) || !MatchesInteger(Request, TEXT("battle_round"), Round) ||
+        !IsString(Request, TEXT("current_phase"), TEXT("shooting")) || !IsString(Request, TEXT("player_id"), *Actor) ||
+        !IsString(Request, TEXT("active_player_id"), *Active) || Request->Values.Num() != 12 ||
+        !Flag(Request, TEXT("requires_movement_proposal"), true) || !IsString(Request, TEXT("movement_phase_action"), TEXT("surge_move")) ||
+        !IsString(Descriptor, TEXT("source_rule_id"), Source) || Descriptor->Values.Num() != 9 ||
+        !IsString(Descriptor, TEXT("movement_kind"), TEXT("surge")) || !IsString(Descriptor, TEXT("movement_mode"), TEXT("normal")) ||
+        !Flag(Descriptor, TEXT("optional"), true) || !Flag(Descriptor, TEXT("one_per_phase"), true) ||
+        !Flag(Descriptor, TEXT("allow_battle_shocked"), false) || !Flag(Descriptor, TEXT("allow_within_engagement_range"), false) ||
+        !Number(Descriptor, TEXT("max_distance_inches"), Inches) || Inches < 1 || Inches > 6 || Inches != static_cast<int32>(Inches) ||
+        !IsString(Timing, TEXT("phase"), TEXT("shooting")) || !IsString(Timing, TEXT("source_step"), Trigger) ||
+        !IsString(Timing, TEXT("window_kind"), TEXT("rule_trigger")) || Timing->Values.Num() != 4 ||
+        !String(Timing, TEXT("source_event_id"), Event) || !ScoringAlias(Event, TEXT("view-event-")) ||
+        !String(Unit, TEXT("unit_instance_id"), Out.UnitId) || !IsString(Unit, TEXT("source_id"), Source) ||
+        !IsString(Unit, TEXT("hook_id"), TEXT("generic:rule-ir")) || Unit->Values.Num() != 8 ||
+        !Null(Unit, TEXT("decision_effect_payload")) || !Null(Unit, TEXT("distance_reroll_permission")) ||
+        !Null(Unit, TEXT("distance_roll_state")) || !MatchesInteger(Unit, TEXT("distance_roll_bonus_inches"), 0) ||
+        !Distance(Replay, static_cast<int32>(Inches), Actor) ||
+        !GrantMatches(Replay, Out.UnitId, Game, Actor, Active, Round)) { return false; }
+
+    const FString DescriptorDigest = OfferDigest(Descriptor);
+    const FString TimingDigest = OfferDigest(Timing);
+    for (const auto& Part : {Request, Choice, Decline})
+    {
+        if (!IsString(Part, TEXT("source_rule_id"), Source) || !IsString(Part, TEXT("triggered_movement_kind"), TEXT("surge")) ||
+            !Exact(TimingDigest, OfferDigest(Object(Part, TEXT("trigger_timing")))) ||
+            (Part != Request && (!IsString(Part, TEXT("displacement_kind"), TEXT("surge_move")) ||
+                !Exact(DescriptorDigest, OfferDigest(Object(Part, TEXT("descriptor"))))))) { return false; }
+    }
+    if (!IsString(Pass, TEXT("option_id"), TEXT("decline_triggered_movement")) ||
+        !IsString(Pass, TEXT("label"), TEXT("Decline Triggered Movement")) || !Null(Decline, TEXT("movement_phase_action")) ||
+        !Flag(Decline, TEXT("declined"), true) || !Flag(Decline, TEXT("requires_movement_proposal"), false) ||
+        Decline->Values.Num() != 8 || Choice->Values.Num() != 14 ||
+        !IsString(Choice, TEXT("unit_instance_id"), *Out.UnitId) || !Exact(OfferDigest(Unit), OfferDigest(Object(Choice, TEXT("eligible_unit")))) ||
+        !IsString(Choice, TEXT("movement_phase_action"), TEXT("surge_move")) || !Flag(Choice, TEXT("requires_movement_proposal"), true) ||
+        !Flag(Choice, TEXT("take_to_the_skies"), false) || !ExactStrings(Choice, TEXT("flying_model_instance_ids"), {}) ||
+        !Number(Choice, TEXT("flight_penalty_inches"), Penalty) || Penalty != 0 ||
+        !String(Choice, TEXT("surge_target_unit_instance_id"), Out.OpponentId) ||
+        !ExactStrings(Choice, TEXT("closest_target_unit_instance_ids"), {*Out.OpponentId}) ||
+        !IsString(Use, TEXT("option_id"), *(TEXT("surge:") + Out.UnitId + TEXT(":target:") + Out.OpponentId)) ||
+        !IsString(Use, TEXT("label"), *(TEXT("Surge ") + Out.UnitId + TEXT(" towards ") + Out.OpponentId))) { return false; }
+    // The reviewed board has one enemy unit. Both the original shot and the
+    // current closest-target option refer to it. Core alone chooses the target set.
+    const auto Grant = Object(Replay, TEXT("generic_rule_effect"));
+    if (!IsString(Object(Object(Grant, TEXT("context")), TEXT("trigger_payload")),
+        TEXT("shot_unit_instance_id"), *Out.OpponentId)) { return false; }
+    Out.DistanceInches = static_cast<int32>(Inches);
+    return true;
+}
+
+TOptional<FLiveCoreFuryReaction> Read(const FObject& Projection, const FObject& Pending,
+    const FArray& Options, const FString& Game, const FLiveCoreState& State)
+{
+    const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+    const bool bPayment = Exact(State.RequestType, TEXT("use_stratagem"));
+    const auto& Actor = State.ViewerPlayerId;
+    FString Active;
+    int64 Round = 0;
+    if ((!bPayment && !Exact(State.RequestType, TEXT("select_triggered_movement"))) ||
+        !PairOpportunity(Pending, Options) || Pending->Values.Num() != 8 || !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
+        !IsString(BoardUI, TEXT("request_id"), *State.RequestId) || !ExactStrings(BoardUI, TEXT("legal_candidate_refs"), {}) ||
+        !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {}) ||
+        !SafeId(Game) || !IsString(Projection, TEXT("game_id"), *Game) || !IsString(Projection, TEXT("stage"), TEXT("battle")) ||
+        !Null(Projection, TEXT("current_setup_step")) || !Null(Projection, TEXT("pending_proposal")) ||
+        !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+        !IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")) ||
+        !String(Projection, TEXT("active_player_id"), Active) || !KnownPlayer(Active) || Exact(Active, Actor) ||
+        !Revision(Projection, TEXT("battle_round"), Round) || Round < 1) { return {}; }
+
+    // Compare against the issued IDs. Sending a choice still goes through
+    // SelectOfferedOption with the original current request and option IDs.
+    auto Use = Options[0]->AsObject();
+    auto Pass = Options[1]->AsObject();
+    if (IsString(Use, TEXT("option_id"), bPayment ? TEXT("decline_stratagem_window") : TEXT("decline_triggered_movement")))
+    { Swap(Use, Pass); }
+    if (Use->Values.Num() != 3 || Pass->Values.Num() != 3) { return {}; }
+    FLiveCoreFuryReaction Result;
+    const auto Request = Object(Pending, TEXT("payload"));
+    const bool bBound = bPayment ? Payment(Request, Use, Pass, Game, Actor, Active, Round, Result) :
+        Selection(Request, Use, Pass, Game, Actor, Active, Round, Result);
+    if (!bBound || !MatchesUnits(Projection, State, Result, Actor, Active)) { return {}; }
+    return Result;
+}
+}
+
 constexpr const TCHAR* RangerSource = TEXT("data-package:core-v2:court-of-slaughter-anvanth-bridge:2026-08:Datasheets_abilities:000000592:4");
 constexpr const TCHAR* RangerHook = TEXT("catalog-ir:movement-end-reactive-normal-move");
 constexpr const TCHAR* RangerDecline = TEXT("decline_triggered_movement");
@@ -6462,6 +6803,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
     Candidate.BattleFocus.Reset();
+    Candidate.FuryReaction.Reset();
     Candidate.RangerReaction.Reset();
     Candidate.bEndTurnScoring = false;
     Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Counteroffensive.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
@@ -6724,6 +7066,16 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     }
                     else if (bGeneric) { Candidate.BattleFocus.Reset(); }
                 }
+                else if (Fury::MixedBoard(P, Models) && Fury::Mentions(FinitePayload, *Options))
+                {
+                    if (IsString(O, TEXT("game_id"), *ExpectedGameId))
+                    { Candidate.FuryReaction = Fury::Read(P, Pending, *Options, ExpectedGameId, Candidate); }
+                    if (!Candidate.FuryReaction)
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedFuryReaction;
+                    }
+                }
                 else if (bMissingSource || TriggerSource.TrimStartAndEnd().Equals(RangerSource, ESearchCase::IgnoreCase) ||
                     MentionsRangers(FinitePayload, *Options))
                 {
@@ -6906,6 +7258,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
         State.MissionSummary.Reset();
     }
     State.BattleFocus.Reset();
+    State.FuryReaction.Reset();
     State.RangerReaction.Reset();
     State.bEndTurnScoring = false;
     State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Counteroffensive.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.SaveRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
@@ -7670,6 +8023,12 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
         if (Exact(Options[Index].Id, ShadowsHook)) { return TEXT("Flitting Shadows"); }
         if (Exact(Options[Index].Id, SwiftHook)) { return TEXT("Swift as the Wind"); }
         if (Exact(Options[Index].Id, DeclineMoveGrant)) { return TEXT("Decline Battle Focus"); }
+    }
+    if (FuryReaction.IsSet())
+    {
+        if (FuryReaction->DistanceInches > 0)
+        { return Exact(Options[Index].Id, TEXT("decline_triggered_movement")) ? TEXT("Decline Surge") : TEXT("Choose target"); }
+        return Exact(Options[Index].Id, TEXT("decline_stratagem_window")) ? TEXT("Decline stratagem") : TEXT("Goaded to Fury");
     }
     if (RangerReaction.IsSet() && !RangerReaction->bPathPending)
     { return Exact(Options[Index].Id, RangerDecline) ? TEXT("Decline reaction") : TEXT("Choose Rangers"); }
