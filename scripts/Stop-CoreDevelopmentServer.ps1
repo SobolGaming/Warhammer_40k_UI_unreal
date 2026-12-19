@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$ReceiptPath,
-    [ValidateRange(1, 5)][int]$GraceSeconds = 5,
+    [ValidateRange(1, 15)][int]$GraceSeconds = 5,
     [ValidateRange(1, 3)][int]$CleanupSeconds = 3
 )
 

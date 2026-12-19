@@ -51,6 +51,12 @@ struct FLiveCoreRectangle
     }
 };
 
+struct FLiveCoreWounds
+{
+    int32 Remaining;
+    int32 Starting;
+};
+
 struct FLiveCoreModel
 {
     FString Id;
@@ -59,6 +65,7 @@ struct FLiveCoreModel
     double RadiusInches = 0.0;
     double FacingDegrees = 0.0;
     TOptional<FLiveCoreRectangle> Rectangle;
+    TOptional<FLiveCoreWounds> Wounds = {};
 };
 
 // Original pre-session selection identities, not inferred current formation or

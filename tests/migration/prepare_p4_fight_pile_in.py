@@ -77,29 +77,34 @@ def check_step(event, game, completed):
             and state["pile_in_state"] == expected, "wrong Fight step or completed units")
 
 
-def decline_option(request, game):
-    fight.ability(request, game, A)
+def decline_option(request, game, actor=A):
+    fight.ability(request, game, actor)
     decline, = (o for o in request["options"] if o["payload"]["use_ability"] is False)
     return decline
 
 
-def check_decline(events, game, original, request):
-    record, selected, resolved, started, asked, opened = history(events, original, DECLINE_KINDS)
+def check_nonuse(record, selected, game, original, actor):
     issued, result = record["request"], record["result"]
-    option = decline_option(issued, game)
-    expected = dict(actor_id=A, decision_type=impact.FIGHT, request_id=original["request"],
+    option = decline_option(issued, game, actor)
+    expected = dict(actor_id=actor, decision_type=impact.FIGHT, request_id=original["request"],
                     result_id=result["result_id"], selected_option_id=option["option_id"], payload=option["payload"])
     require(record["record_id"].strip() and result["result_id"].strip() and digest(result) == digest(expected),
-            "wrong recorded reciprocal decline")
+            "wrong recorded Fight start decline")
     keys = ("active_player_id", "battle_round", "catalog_record_id", "game_id", "hook_id", "phase", "player_id",
             "selection_clause_id", "source_model_instance_id", "source_rule_id", "source_unit_instance_id")
     effect = {k: issued["payload"][k] for k in keys}
     effect.update(attack_sequence_id=None, persisting_effects=[], request_id=original["request"],
                   result_id=result["result_id"], selected_option_id=option["option_id"],
                   target_unit_instance_id=None, use_ability=False)
+    require(digest(selected) == digest(effect), "unexpected effects after declining")
+
+
+def check_decline(events, game, original, request):
+    record, selected, resolved, started, asked, opened = history(events, original, DECLINE_KINDS)
+    check_nonuse(record, selected, game, original, A)
     window = resolved["timing_window"]
     impact.check_phase(window, game, "fight")
-    require(digest(selected) == digest(effect) and resolved["resolution_order"] == [] and window["window_id"].strip()
+    require(resolved["resolution_order"] == [] and window["window_id"].strip()
             and window["descriptor"]["phase"] == "fight" and window["descriptor"]["trigger_kind"] == "start_phase",
             "unexpected reciprocal effect or Fight start window")
     check_step(started, game, False)
@@ -260,12 +265,20 @@ def snapshot(session, viewer, after, *, following=impact.USE, actors=(B,)):
     return row, view, request
 
 
-def prepare():
+def prepare(*, decline_terror=False):
     saved = fight.prepare()
     session, original = saved["session_id"], saved["baseline"][B]
-    core.command(session, B, original["revision"], dict(submission_kind="finite_option", option_id=original["option"]),
+    option = original["option"]
+    if decline_terror:
+        # Exercise save windows without giving B a chance to Battle-shock A out of using stratagems.
+        current, view, offer = impact.snapshot(session, B, "fight")
+        require(all(digest(current[k]) == digest(original[k]) for k in ("revision", "request", "decision", "rows", "ledgers")),
+                "stale Fight start offer")
+        option = decline_option(offer, view["game_id"], B)["option_id"]
+    core.command(session, B, original["revision"], dict(submission_kind="finite_option", option_id=option),
                  original["request"])
-    fight.verify(saved)
+    if not decline_terror:
+        fight.verify(saved)
 
     # Rebind the verified reciprocal offer to each player's own cursor before A answers.
     reciprocal = {}
@@ -275,7 +288,12 @@ def prepare():
         require(row["rows"] == previous["rows"] and row["ledgers"] == previous["ledgers"],
                 "unexpected model or CP change before A's choice")
         events = multi.viewer_events(session, viewer, previous, row, view)
-        fight.check_events(events, view["game_id"], previous, request)
+        if decline_terror:
+            record, selected, asked, opened = history(events, previous, [fight.KINDS[0], *fight.KINDS[-3:]])
+            check_nonuse(record, selected, view["game_id"], previous, B)
+            impact.check_fight(asked, opened, request, view["game_id"], previous["request"], actor=A)
+        else:
+            fight.check_events(events, view["game_id"], previous, request)
         row["option"] = decline_option(request, view["game_id"])["option_id"]
         reciprocal[viewer] = row
     original = reciprocal[A]

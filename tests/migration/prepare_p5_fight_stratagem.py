@@ -22,8 +22,8 @@ def require(ok, reason):
         raise SystemExit(f"P5 Fight stratagem failed — {reason}")
 
 
-def prepare():
-    saved = pile.prepare()
+def prepare(*, decline_terror=False):
+    saved = pile.prepare(decline_terror=decline_terror)
     session = saved["session_id"]
     # Play the verified Pile In example. Each command uses its own actor's current view.
     for actor in (B, A):

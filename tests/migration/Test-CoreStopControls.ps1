@@ -38,6 +38,16 @@ try {
     $tokens = $null; $parseErrors = $null
     $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repo 'scripts/Stop-CoreDevelopmentServer.ps1'), [ref]$tokens, [ref]$parseErrors)
     Assert-True ($parseErrors.Count -eq 0) 'Stop source must parse'
+    # Bind the production parameters only. Never invoke the Stop body in these offline tests.
+    $binding = [scriptblock]::Create($ast.ParamBlock.Extent.Text + [Environment]::NewLine + '@($GraceSeconds, $CleanupSeconds)')
+    Assert-True ((& $binding) -join ',' -ceq '5,3') 'Default grace or cleanup changed'
+    Assert-True ((& $binding -GraceSeconds 15) -join ',' -ceq '15,3') 'Missing long-game grace'
+    foreach ($invalid in @(0,16)) {
+        $rejected = $false
+        try { $null = & $binding -GraceSeconds $invalid }
+        catch [System.Management.Automation.ParameterBindingException] { $rejected = $true }
+        Assert-True $rejected 'Grace outside the allowed range'
+    }
     $functions = @($ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq 'Invoke-VerifiedCoreStop' }, $false))
     Assert-True ($functions.Count -eq 1) 'Expected one production verified-stop function'
     . ([scriptblock]::Create($functions[0].Extent.Text))
@@ -70,7 +80,7 @@ try {
         if ($Faults.ContainsKey('DisposeFails')) { $server.DisposeFails = $Faults.DisposeFails }
         $processes = [Collections.Generic.List[object]]::new()
         $receipt = [ordered]@{ status = 'READY'; shutdownFile = 'inert-shutdown-file'; server = @{ pid = 5101 }; launcher = @{ pid = 5102 } }
-        $ReceiptPath = 'inert-receipt'; $GraceSeconds = 5; $CleanupSeconds = 3; $primaryFailure = $null
+        $ReceiptPath = 'inert-receipt'; $GraceSeconds = if ($Faults.ContainsKey('LongGame')) { 15 } else { 5 }; $CleanupSeconds = 3; $primaryFailure = $null
         function Find-OwnedProcess($Identity) {
             $global:WarhammerCoreStopProbe.IdentityCalls++
             if ($Identity.pid -eq 5102 -and $global:WarhammerCoreStopProbe.IdentityFails) { throw [IO.IOException]::new('Synthetic second identity mismatch') }
@@ -108,9 +118,9 @@ try {
                 Assert-True ($server.KillCalls -eq 1 -and $launcher.KillCalls -eq 1 -and $server.EntireTree -and $launcher.EntireTree) 'A first process error skipped another verified process or changed tree scope'
             } else { Assert-True ($server.KillCalls -eq 0 -and $launcher.KillCalls -eq 0) 'Graceful exit must not be force-terminated' }
             $cleanup = if ($caught -and $caught.Exception.Data.Contains('CoreStopCleanup')) { $caught.Exception.Data['CoreStopCleanup'] } else { $stopResult }
-            Assert-True ($null -ne $cleanup -and $cleanup.graceSeconds -eq 5 -and $cleanup.forcedExitSeconds -eq 3) 'Bounded cleanup result is missing'
+            Assert-True ($null -ne $cleanup -and $cleanup.graceSeconds -eq $GraceSeconds -and $cleanup.forcedExitSeconds -eq 3) 'Bounded cleanup result is missing'
             Assert-True ($cleanup.allExited -eq !$server.KillFails -and ($cleanup.status -ceq 'STOPPED') -eq $cleanup.allExited) 'STOPPED must require confirmed exit of every retained process'
-            foreach ($process in @($server, $launcher)) { foreach ($budget in $process.Budgets) { Assert-True ($budget -ge 0 -and $budget -le 5000) 'An unbounded wait was requested' } }
+            foreach ($process in @($server, $launcher)) { foreach ($budget in $process.Budgets) { Assert-True ($budget -ge 0 -and $budget -le ($GraceSeconds * 1000)) 'An unbounded wait was requested' } }
             if ($probe.MarkerFails) {
                 Assert-True ($caught.Exception.Message.Contains('Synthetic marker-write failure')) 'A later failure replaced the marker failure'
                 Assert-True (!$cleanup.shutdownRequested -and $server.WaitCalls -eq [int]$server.KillFails -and $launcher.WaitCalls -eq 0) 'Marker failure must skip grace without skipping forced cleanup/exit checks'
@@ -128,6 +138,7 @@ try {
     }
 
     Invoke-InertStopCase @{ Graceful = $true }
+    Invoke-InertStopCase @{ Graceful = $true; LongGame = $true }
     Invoke-InertStopCase @{}
     Invoke-InertStopCase @{ MarkerFails = $true }
     Invoke-InertStopCase @{ KillFails = $true }
