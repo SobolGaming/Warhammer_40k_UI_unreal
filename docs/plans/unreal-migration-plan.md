@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 361, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 362, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-END3 — Show Core’s final scores and reopen a completed battle
+
+[PR #70](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/70) merged at 2026-12-19 14:36:38 UTC as `1f9944da6547b85facf51f74c12d5c9d43bfec5d`. Branch `codex/p5-game-complete` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Limit this slice to viewing a two-player game that reaches `game_complete` through normal play on a running server. Leave other terminal reasons, service restarts and score breakdowns separate.
+
+### Implementation
+
+- [ ] Bind Core’s terminal metadata to the correct player projection, game, revision and round. Reject incomplete or inconsistent pairs and clear old results during transitions.
+- [ ] Show the supplied final VP and winner or draw in the basic HUD. Keep the final outcome distinct from running balances. Never calculate a result locally.
+- [ ] Open the completed session, refresh it and hand off privately without offering gameplay commands.
+
+### Verification
+
+- [ ] Run both source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live check. Verify completed metadata and projections for both players before and after read-only access.
+- [ ] **P5COMPLETE-V1 — Read final scores.** Open as A, compare the outcome and scores with Core, then refresh at the same revision. Check zero local acceptances and no action controls.
+- [ ] **P5COMPLETE-V2 — Check the other player’s result.** Check handoff privacy and B’s matching read-only result. Close and verify both views and shutdown.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p5-game-complete.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-TR2 — Review and submit the Rangers’ triggered ground move
 
