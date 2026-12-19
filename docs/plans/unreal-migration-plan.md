@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 370, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 371, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-DEP4 — Deploy one rectangular vehicle during setup
+
+[PR #73](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/73) merged at 2026-12-19 15:40:35 UTC as `82576c609cd4b65d3a6d0a65ea7310e6ed5474b4`. Branch `codex/p4-rectangular-deployment` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Start at the defender’s first ordinary deployment proposal. Support one centered rectangle. Leave redeploy, reserves, attachments, split or mixed units and subsequent setup separate.
+
+### Implementation
+
+- [ ] Bind the authenticated deployment request to the current game, actor, mission, board, unit, exact model and public support. Withhold the editor on unsupported or inconsistent shapes and reject stale reviews.
+- [ ] Show dimensions and a rotated rectangular preview. Preserve unplaced state through review, edits and cancellation. Keep existing circular placement and movement behavior intact.
+- [ ] Submit one ordinary ground placement with the supplied identities and reviewed pose. Stop at the next player’s deployment choice.
+
+### Verification
+
+- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live check. Check both players’ placement histories, authoritative vehicle pose and next unit choice.
+- [ ] **P4RECTDEPLOY-V1 — Review the rectangular placement.** Verify A waiting, private handoff, B’s refresh, a rotated preview and cancellation without acceptance. Review the actual destination at X 40, Y 57.4 and facing 180°.
+- [ ] **P4RECTDEPLOY-V2 — Place the vehicle once.** Confirm once. Check HTTP 200, one acceptance, a newer revision and cleared preview. Verify B’s position and A’s sole remaining deployment option. Check both views and close.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-rectangular-deployment.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-MV5 — Review and submit a Normal Move for one rectangular model
 
