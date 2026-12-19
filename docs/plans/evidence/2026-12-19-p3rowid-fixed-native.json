@@ -1,0 +1,161 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "6dcc55471f38f047bb5216c299638d71fb9edf6b",
+  "criteria": "7619d1ef19acce8284c38a0804d3b837b9f7d918",
+  "runtimeSource": "912938815536e9084fcc9c0b4a8f60e194f6c44f",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990487729,
+    "executableSha256": "88af4fdda9825471c114bc4cb15dd479ff6fc2a4bf0c55effd12cbea19622f00",
+    "inventory": {
+      "privatePath": ".local/development/p3rowid-outside-copy.json",
+      "sha256": "50dbbf5c319727ff54885f921fcf5d5c66b14a3d916269f58eb84593a1cd1a95"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3rowid-package-result.json",
+      "sha256": "776f6b3eb51b11a6bb296cff65ab2742d912ed8adfbd4bf8c8f080ebd8a62712"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T162823Z-9b13c50c/uat-stdout.log",
+      "sha256": "cf179faa5809e9455cac09eddc1d00d60a5661ef88ff9b00909982ecea69af83"
+    },
+    "startedUtc": "2026-12-19T16:28:23.3445911Z",
+    "finishedUtc": "2026-12-19T16:29:08.4115996Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3rowid-offline.json",
+    "sha256": "aa7ac0658718b27a3054647ada0bcecd2bcf5d42f40c2d356233590c5ee9b00c"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T162953Z-d56cd341ca734c9d9940ac8a5e299766/result.json",
+        "sha256": "38acb699fcc4ca20114e943d52afede0a7e7bd4ce1bb9c0b085f98b1fe15d962"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T163000Z-c0841606e5e8479f8bc104efc2137a31/result.json",
+        "sha256": "6c3c620cfbdc3d1f1315732c149f52eee28afc9f8c34a01a47a7959618ed7fa1"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 166,
+      "report": {
+        "privatePath": ".local/development/p3rowid-unit-20261219T162912Z/result.json",
+        "sha256": "2121f7cb8a335b8cdcfd6700a3df73ac12f112fcd51bf78752486763e8115f45"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T163050Z-1fa0949a41d3463184ae5d8bb54c8b5c/result.json",
+        "sha256": "cc84ce491fa5faa7d1d9804ce35f58e3f2889080041693161c9529a9e1478ad1"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3rowid-attach-result.json",
+        "sha256": "aaea385a1cec13c46fca79825589387da3dc987465fd639b3aea7afe091483be"
+      }
+    },
+    "RangerPathSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3rowid-ingress-20261219T163252Z/result.json",
+        "sha256": "1b165604d382be5db4a77e870ce143aa049e799e1ee5207925b34b397b201c1a"
+      },
+      "views": {
+        "privatePath": ".local/development/p3rowid-ingress-verification.json",
+        "sha256": "d0d9b50703693b9e5220bde3e2867873f0ad4b64ba977d40523170b268543ed6"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T163111Z-8d8a4e48cbc54db6a0681883f0d156b1/receipt.json",
+      "sha256": "fb8263fd32b13545b4eef20329d30ad34e68ba35077553392f962fcd92e70dd8"
+    },
+    "normalExitSeconds": 2.634617,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p3rowid-real-outer-stop.json",
+    "sha256": "92849cc1d3f544e9e3d8a39472cc2e535895b29be92751a87a59bfbb8490304b"
+  },
+  "testsFinishedUtc": "2026-12-19T16:33:20.8640253Z",
+  "helperRevision": "912938815536e9084fcc9c0b4a8f60e194f6c44f",
+  "offlineVerifier": {
+    "passed": 403,
+    "report": {
+      "privatePath": ".local/development/p3rowid-verifier.json",
+      "sha256": "fe1da7ab3b158d02df0f3071c36aebe98d06a568f385eba9c374807b7fe3d275"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 731,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3rowid-code.md",
+      "sha256": "f67fd69a164cd66dfb5523c0bc6dac89f51d29520b48043be6011202eb84b748"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3rowid-req.md",
+      "sha256": "e304664e9745ca4dd2c31cf45d151f5837f0eb6db3be6762fff9d666e55e743f"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-ground-model-ids.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "B recovered from one rejected path and submitted a quarter-inch ground move for five Rangers in A’s Movement phase. Both player histories confirmed all five paths and A’s next unit selection. The dedicated host exited normally in 2.63 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Larger squads, waypoints, other triggers and Linux remain unverified.",
+  "superseded": {
+    "source": "7331c5056c4819d18a592b20a07fd75ab9a03609",
+    "code": {
+      "privatePath": ".local/development/p3rowid-initial-7331c50/p3rowid-code.md",
+      "sha256": "9459d94da55ef7ade28ef589f1fadebc441e065704a34a618db5d8b8e6593b3c"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3rowid-initial-7331c50/p3rowid-req.md",
+      "sha256": "bbe36859368524a1d7eee477173df422b26a94b63087ad74eb918d87ef201146"
+    },
+    "unit": {
+      "privatePath": ".local/development/p3rowid-initial-7331c50/p3rowid-unit-summary.json",
+      "sha256": "edefabb8a36a299b23d76e413159627cdbeddec7d2935cc4f951f8b7b9ad53e7"
+    },
+    "resources": {
+      "privatePath": ".local/development/p3rowid-initial-7331c50/p3rowid-resource-result.json",
+      "sha256": "380cc71e46cbaadc1f1ef416bd72f2c8cb96ef27dc6f09cd318bbfcc198a4a18"
+    },
+    "live": {
+      "privatePath": ".local/development/p3rowid-initial-7331c50/p3rowid-ingress-summary.json",
+      "sha256": "68889451a10820e648e986b18b63ce8a550e7bb4844112068c145913a6ce4845"
+    },
+    "status": "Code review identified a potential second-click risk when the pick button collapsed in review. Superseded before graphical checks."
+  }
+}

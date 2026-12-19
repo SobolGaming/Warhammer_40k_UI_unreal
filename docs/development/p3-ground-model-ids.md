@@ -2,6 +2,14 @@
 
 Use the head of `codex/p3-ground-model-ids` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Core offers B’s Rangers an optional Path of the Outcast reaction after A moves. The helper accepts that offer once. Start at B’s pending path. Use the existing Ranger helper and its required private receipt name. The client never rolls the distance or decides eligibility.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `9129388` has 50 files (990,487,729 bytes). The nested executable SHA-256 is `88af4fdda9825471c114bc4cb15dd479ff6fc2a4bf0c55effd12cbea19622f00`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3rowid\9129388\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
