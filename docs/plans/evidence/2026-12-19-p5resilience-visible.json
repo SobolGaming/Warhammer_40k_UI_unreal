@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "9641bd92cec5932cc2c70d8037dc514f86463d3a",
+  "criteria": "80873b80176de08a7c6cbb6af1897c94ba396467",
+  "runtimeSource": "cbf20baa56791f49a995824c775d888026e1cf97",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 988170929,
+    "executableSha256": "fe48ff41e68148e5ce0734c9283f6b084085c79ed635dcd7f2eff54e4168d783",
+    "inventory": {
+      "privatePath": ".local/development/p5resilience-outside-copy.json",
+      "sha256": "16b10e09fcdf1a6030e1eaf682533d9858dbe396db2408d0a94203270b659133"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5resilience-package-result.json",
+      "sha256": "253af5c45b9b4be659cd19dbb06e2a56a17ad6fd07b9b97fd2af15ead5e2aad2"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "87c2fe2c87f4bb6b49c6301eb637d907e56053b4",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5resilience-visible-20261219T124616Z-f4aa4b45c94e4e6aac60750f7def02ac/result.json",
+    "sha256": "65f69b067d4ceef5e35a33101c43203fb22ba202b1939daefd0b7278532e70d5"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T12:46:16.8871860Z",
+    "finishedUtc": "2026-12-19T12:47:52.9205536Z",
+    "gameLifetimeSeconds": 93.4323664,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 17,
+    "index": {
+      "privatePath": ".local/development/p5resilience-visible-captures/index.json",
+      "sha256": "a9dfbb5fa41d7dc06b07b93ab2678788fe55d8d3ed6ebee0eeca5adf5dad6ed5"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5resilience-screen-verify.json",
+    "sha256": "60c46945e13f9f8a005c668a562a45ce27d41099c195a72438dd1cc4f98eb1a1"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5resilience-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T12:47:55.4014836Z"
+  },
+  "P5RESILIENCE-V1": "In the compact window A inspected both vehicles, the attacker, target, phase, 2 CP base cost and both actions. Refresh kept A’s revision at 240 with no acceptance. B waited without A’s controls and the private return restored A’s offer. Each handoff hid the board and scores.",
+  "P5RESILIENCE-V2": "A chose Frenzied Resilience once. The pending state cleared the summary and balances. HTTP 200 and one acceptance left A waiting with 0 CP and 4 VP. B retained 2 CP and 0 VP. Both vehicles remained. B saw the first hit die of 4 with both choices and no inherited acceptance in compact and maximized views. Command Re-roll remained unanswered.",
+  "limits": "Windows x64, one defensive choice. Damage resolution, other target windows and Linux remain unverified.",
+  "log": {
+    "privatePath": ".local/development/p5resilience-visible-20261219T124616Z-f4aa4b45c94e4e6aac60750f7def02ac/native.log",
+    "sha256": "b8f3bbfa209d3e2ba4b0036aef529ee596243a6a50acda07c0eba564d73b82a3"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "cbf20baa56791f49a995824c775d888026e1cf97"
+}

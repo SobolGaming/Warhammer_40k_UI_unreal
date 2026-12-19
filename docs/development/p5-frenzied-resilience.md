@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5resilience-client-executable.tx
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5resilience-native.json) and [P5RESILIENCE-V1 and V2](../plans/evidence/2026-12-19-p5resilience-visible.json) passed. Reproduction is optional.
+
 ## P5RESILIENCE-V1 — Check the defender’s offer
 
 1. Resize to about 1200 pixels wide. Open as A. Check the two vehicles, both scores, Fight phase, attacker, defender, name, base cost and both actions. Confirm A can spend 2 CP. Refresh. Both actions and both scores must remain unchanged with zero acceptances.

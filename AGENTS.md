@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P5-FI14** on `codex/p5-frenzied-resilience` from PR #64 merge `9641bd9`. Follow [Frenzied Resilience](docs/development/p5-frenzied-resilience.md) with Core 49.3.0. Stop at the first melee hit offer after the paid defense.
+Completed **[P5-FI14 / PR #65](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/65)** on `codex/p5-frenzied-resilience` from PR #64 merge `9641bd9`. Follow [Frenzied Resilience](docs/development/p5-frenzied-resilience.md) with Core 49.3.0. Acceptance ends at the first melee hit offer after the paid defense. [664 checks](docs/plans/evidence/2026-12-19-p5resilience-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5resilience-visible.json) passed. No owner retest is required.
 
 Completed **[P5-END2 / PR #64](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/64)** on `codex/p5-public-points` from PR #63 merge `3eb4179`. Follow [Public CP and VP](docs/development/p5-public-points.md) with Core 49.3.0. Acceptance ends at the first decision after scoring. [654 checks](docs/plans/evidence/2026-12-19-p5points-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5points-visible.json) passed. No owner retest is required.
 
