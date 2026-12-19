@@ -86,6 +86,42 @@ FString CountProjection()
     return Wire;
 }
 
+void AddRollInteraction(FString& Wire)
+{
+    Wire.ReplaceInline(TEXT(R"("is_parameterized":false,)"), TEXT(R"("is_parameterized":false,
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"opportunity_window",
+            "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_option"],
+            "constraints":{"candidate_option_ids":["$use","$decline"],"entity_kinds":[],"placement_kinds":[],
+                "exact_model_count":null,"minimum_selections":1,"maximum_selections":1,"maximum_distance_in":null,
+                "minimum_enemy_distance_in":null,"may_enter_engagement_range":null,"must_preserve_coherency":null,
+                "proposal_schema_ref":null,"submission_schema_ref":"finite-submission.schema.json"},
+            "display_hints":{"confirm_label":"Resolve Opportunity","decline_label":"Decline"},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"opportunity_window",
+                "required_inputs":["selected_option"],"display_label":"Resolve Opportunity","proposal_schema_ref":null}]},)"));
+    Wire.ReplaceInline(TEXT("$use"), UseId);
+    Wire.ReplaceInline(TEXT("$decline"), PassId);
+}
+
+FString D3Projection(const TCHAR* Face = TEXT("3"))
+{
+    FString Wire = CountProjection();
+    AddRollInteraction(Wire);
+    Wire.ReplaceInline(TEXT(R"("pending_proposal":null)"), TEXT(R"("pending_proposal":null,"nested_interaction_requests":[])"));
+    Wire.ReplaceInline(TEXT(R"("models_by_id":{})"), TEXT(R"("models_by_id":{
+        "Shooter":{"model_instance_id":"Shooter","owner_player_id":"player-a","entity_kind":"model","state":"placed",
+            "unit_instance_id":"Unit-A","rules_unit_instance_id":"Unit-A",
+            "state_context":{"reserve_kind":null,"transport_unit_instance_id":null},
+            "geometry":{"support_shape":{"kind":"ellipse","length_inches":4.75,"width_inches":3.625,
+                "radius_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0}}},
+            "pose":{"position":{"x_inches":20,"y_inches":20,"z_inches":0},"facing_degrees":90}}
+    })"));
+    Wire.ReplaceInline(TEXT(R"("quantity":2,"sides":6)"), TEXT(R"("quantity":1,"sides":3)"));
+    Wire.ReplaceInline(TEXT("[5,2]"), *FString::Printf(TEXT("[%s]"), Face));
+    Wire.ReplaceInline(TEXT(R"("total":7)"), *FString::Printf(TEXT("\"total\":%s"), Face));
+    Wire.ReplaceInline(TEXT(R"("current_total":7)"), *FString::Printf(TEXT("\"current_total\":%s"), Face));
+    return Wire;
+}
+
 FString ChargeProjection()
 {
     FString Wire = CountProjection();
@@ -241,6 +277,105 @@ bool FLiveCoreAttackCountScopeTest::RunTest(const FString& Parameters)
         State.DecisionPresentation == Presentation::FiniteOptions && !State.AttackCount.IsSet() &&
         State.RequestId.Equals(TEXT("Request-Next"), ESearchCase::CaseSensitive) && State.Options.Num() == 2 &&
         State.Options[0].Id == TEXT("reroll:0") && State.Options[1].Id == TEXT("reroll:1"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreD3AttackCountDetailsTest,
+    "Warhammer.LiveCore.Unit.Shooting.D3AttackCountDetails", LiveCoreAttackCountTest::CountFlags)
+bool FLiveCoreD3AttackCountDetailsTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackCountTest;
+    FLiveCoreState State;
+    auto Finite = [&](const FString& Text)
+    {
+        return ReadCount(Text, State) && HasChoices(State) && State.Options[0].bAvailable && State.Options[1].bAvailable &&
+            !State.ChargeRoll.IsSet() && !State.HitRoll.IsSet() && !State.AttackDice.IsSet();
+    };
+    for (int32 Face = 1; Face <= 3; ++Face)
+    {
+        if (!TestTrue(TEXT("One unmodified D3 and both issued choices"),
+            Finite(D3Projection(*FString::FromInt(Face))) && State.AttackCount.IsSet())) { return false; }
+        const auto& Roll = State.AttackCount.GetValue();
+        TestTrue(TEXT("Single face, pending total and offered price"), Roll.Sides == 3 && Roll.First == Face &&
+            Roll.Second == 0 && Roll.Total == Face && Roll.Cost == 1);
+        TestEqualSensitive(TEXT("Affected shooter"), Roll.UnitId, FString(TEXT("Unit-A")));
+        TestEqualSensitive(TEXT("Original re-roll ID"), Roll.RerollOption, State.Options[0].Id);
+    }
+    const FString Wire = D3Projection();
+    TestTrue(TEXT("Use the issued price even when the catalog shows one CP"),
+        Finite(Wire.Replace(TEXT(R"("amount":1)"), TEXT(R"("amount":0)"))) &&
+        State.AttackCount.IsSet() && State.AttackCount->Cost == 0);
+    for (const TCHAR* Token : {TEXT("0"), TEXT("4"), TEXT("3.0"), TEXT("true")})
+    {
+        TestTrue(FString::Printf(TEXT("Reject invalid D3 face %s"), Token),
+            Finite(D3Projection(Token)) && !State.AttackCount.IsSet());
+    }
+    auto Withheld = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To, bool bOneCopy = false)
+    {
+        const int32 At = Wire.Find(From, ESearchCase::CaseSensitive);
+        if (!TestTrue(Label, At != INDEX_NONE)) { return; }
+        const FString Changed = bOneCopy ? Wire.Left(At) + To + Wire.Mid(At + FCString::Strlen(From)) :
+            Wire.Replace(From, To, ESearchCase::CaseSensitive);
+        TestTrue(Label, Finite(Changed) && !State.AttackCount.IsSet());
+    };
+    Withheld(TEXT("D6 count"), TEXT(R"("sides":3)"), TEXT(R"("sides":6)"));
+    Withheld(TEXT("Extra die with the same total"), TEXT("[3]"), TEXT("[1,2]"));
+    Withheld(TEXT("Wrong quantity"), TEXT(R"("quantity":1)"), TEXT(R"("quantity":2)"));
+    Withheld(TEXT("Modifier"), TEXT(R"("modifier":0)"), TEXT(R"("modifier":1)"));
+    Withheld(TEXT("Changed initial face"), TEXT(R"("values":[3])"), TEXT(R"("values":[2])"));
+    Withheld(TEXT("Changed total"), TEXT(R"("current_total":3)"), TEXT(R"("current_total":2)"));
+    Withheld(TEXT("Previous replacement"), TEXT(R"("rerolls":[])"), TEXT(R"("rerolls":[{}])"));
+    Withheld(TEXT("Override"), TEXT(R"("result_override":null)"), TEXT(R"("result_override":{})"));
+    Withheld(TEXT("Wrong source"), TEXT(R"("source":"rng")"), TEXT(R"("source":"injected")"));
+    Withheld(TEXT("Wrong roll actor"), TEXT(R"("actor_id":"player-a","roll_type")"), TEXT(R"("actor_id":"player-b","roll_type")"));
+    Withheld(TEXT("Other phase"), TEXT(R"("current_battle_phase":"shooting")"), TEXT(R"("current_battle_phase":"fight")"));
+    Withheld(TEXT("Charge scope mixed in"), TEXT(R"("source_phase":)"), TEXT(R"("charge_action_id":"other","source_phase":)"));
+    Withheld(TEXT("Missing scope"), TEXT("Scope-A"), TEXT(" "));
+    Withheld(TEXT("Scope drift"), TEXT("Scope-A"), TEXT("Scope-B"), true);
+    Withheld(TEXT("Another game"), TEXT(R"("game_id":"game-Test","battle_round")"), TEXT(R"("game_id":"other","battle_round")"));
+    Withheld(TEXT("Nested interaction"), TEXT(R"("nested_interaction_requests":[])"), TEXT(R"("nested_interaction_requests":[{}])"));
+    Withheld(TEXT("Other shooter"), TEXT(R"("owner_player_id":"player-a")"), TEXT(R"("owner_player_id":"player-b")"));
+    Withheld(TEXT("Stale candidates"), TEXT(R"("candidate_option_ids":[")"), TEXT(R"("candidate_option_ids":["old-)"));
+    Withheld(TEXT("Unrelated catalog entry"), TEXT(R"("hit_roll","number_of_attacks_roll")"), TEXT(R"("hit_roll")"));
+    Withheld(TEXT("Wrong action controller"), TEXT(R"("controller_id":"player-a")"), TEXT(R"("controller_id":"player-b")"));
+    Withheld(TEXT("Stale action"), TEXT("Fingerprint"), TEXT("Other"), true);
+    Withheld(TEXT("Conflicting prices"), TEXT(R"("amount":1)"), TEXT(R"("amount":2)"), true);
+    Withheld(TEXT("Invalid pass"), TEXT(R"("pass":true)"), TEXT(R"("pass":false)"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreD3AttackCountScopeTest,
+    "Warhammer.LiveCore.Unit.Shooting.D3AttackCountScope", LiveCoreAttackCountTest::CountFlags)
+bool FLiveCoreD3AttackCountScopeTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackCountTest;
+    using Presentation = ELiveCoreDecisionPresentation;
+    const FString Wire = D3Projection();
+    FLiveCoreState State;
+    auto Refresh = [&]()
+    {
+        return ReadCount(Wire, State) && HasChoices(State) && State.AttackCount.IsSet() &&
+            State.AttackCount->Sides == 3 && State.AttackCount->First == 3 && State.AttackCount->Total == 3;
+    };
+    if (!TestTrue(TEXT("Initial D3 offer"), Refresh())) { return false; }
+    const uint64 Version = State.ProjectionVersion;
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    TestTrue(TEXT("Invalidation clears the roll, choices and identity"), !State.AttackCount.IsSet() &&
+        State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.DecisionPresentation == Presentation::Unavailable);
+    FLiveCoreState Other;
+    const FString B = Wire.Replace(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
+    TestTrue(TEXT("B waits without A's roll or options"), ReadCount(B, Other, TEXT("player-b")) &&
+        Other.DecisionPresentation == Presentation::OtherActor && !Other.AttackCount.IsSet() && Other.Options.IsEmpty());
+    TestTrue(TEXT("Stale response cannot restore the roll"),
+        !ReadCount(Wire.Replace(TEXT(R"("session_revision":56)"), TEXT(R"("session_revision":55)")), State) &&
+        !State.AttackCount.IsSet() && State.Options.IsEmpty());
+    TestTrue(TEXT("A refresh restores the same pending offer on a new delivery"),
+        Refresh() && State.ProjectionVersion > Version && State.SessionRevision == 56);
+    TestTrue(TEXT("A subsequent 2D6 offer replaces the single die"), ReadCount(CountProjection(), State) &&
+        HasChoices(State) && State.AttackCount.IsSet() && State.AttackCount->Sides == 6 && State.AttackCount->Second == 2);
+    FString Error;
+    TestTrue(TEXT("Missing verified game leaves original options only"), Refresh() &&
+        LiveCoreProtocol::ReadProjection(Wire, TEXT("session-Test"), State, Error) && HasChoices(State) && !State.AttackCount.IsSet());
     return true;
 }
 
@@ -545,18 +680,7 @@ FString HitProjection()
         "state_context":{"reserve_kind":null,"transport_unit_instance_id":null},
         "geometry":{"support_shape":{"kind":"rectangle","length_inches":7,"width_inches":5,
             "radius_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0}}})"));
-    Wire.ReplaceInline(TEXT(R"("is_parameterized":false,)"), TEXT(R"("is_parameterized":false,
-        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"opportunity_window",
-            "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_option"],
-            "constraints":{"candidate_option_ids":["$use","$decline"],"entity_kinds":[],"placement_kinds":[],
-                "exact_model_count":null,"minimum_selections":1,"maximum_selections":1,"maximum_distance_in":null,
-                "minimum_enemy_distance_in":null,"may_enter_engagement_range":null,"must_preserve_coherency":null,
-                "proposal_schema_ref":null,"submission_schema_ref":"finite-submission.schema.json"},
-            "display_hints":{"confirm_label":"Resolve Opportunity","decline_label":"Decline"},
-            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"opportunity_window",
-                "required_inputs":["selected_option"],"display_label":"Resolve Opportunity","proposal_schema_ref":null}]},)"));
-    Wire.ReplaceInline(TEXT("$use"), UseId);
-    Wire.ReplaceInline(TEXT("$decline"), PassId);
+    AddRollInteraction(Wire);
     return Wire;
 }
 }

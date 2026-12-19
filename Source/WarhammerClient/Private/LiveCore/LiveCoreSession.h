@@ -437,6 +437,7 @@ struct FLiveCoreRollOffer
     int32 Second = 0;
     int32 Total = 0;
     int32 Cost = 0;
+    int32 Sides = 0;
 };
 
 // IDs and faces are indexed by position in the roll, independent of option order.

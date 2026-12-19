@@ -794,6 +794,12 @@ public:
                             if (Value.AttackCount.IsSet())
                             {
                                 const auto& Roll = Value.AttackCount.GetValue();
+                                if (Roll.Sides == 3)
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("%s\n\nD3 face   /   %d\nPending total   /   %d\n\nCommand Re-roll   /   Offered cost %d CP. Decline to keep this roll."),
+                                        *Roll.UnitId, Roll.First, Roll.Total, Roll.Cost));
+                                }
                                 return FText::FromString(FString::Printf(
                                     TEXT("%s\n\nDice   /   %d  +  %d\nPending total   /   %d\n\nCommand Re-roll   /   Offered cost %d CP. Core may ask about modifiers before you pick a die. Decline to keep this roll."),
                                     *Roll.UnitId, Roll.First, Roll.Second, Roll.Total, Roll.Cost));

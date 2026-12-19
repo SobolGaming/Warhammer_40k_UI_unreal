@@ -45,8 +45,8 @@ def decision(request):
     return {k: request[k] for k in ("request_id", "actor_id", "decision_type", "options", "payload")}
 
 
-def snapshot(session, player, kind):
-    require(re.fullmatch(SESSION, session), "invalid session")
+def snapshot(session, player, kind, *, session_pattern=SESSION):
+    require(re.fullmatch(session_pattern, session), "invalid session")
     revision, view = core.projection(session, player)
     meta = oval.complete.metadata(session, player, revision, view)
     status, request = meta["lifecycle_status"], view["pending_decision"]
@@ -122,12 +122,12 @@ def declaration(view, request):
                 declarations=[rows[0], rows[2]])
 
 
-def prepare():
+def prepare(*, equipment=configure, session_pattern=SESSION):
     # Reuse the public deployment and Remain Stationary route, then only submit finite choices.
-    session = rect.prepare(equipment=configure)
+    session = rect.prepare(equipment=equipment)
     seen, last = set(), 0
     for kind, choice in ((rect.END, UNITS[A]), (decl.STRATAGEM, decl.DECLINE), (decl.TYPE, "normal")):
-        row, view, request = snapshot(session, A, kind)
+        row, view, request = snapshot(session, A, kind, session_pattern=session_pattern)
         require(row["revision"] > last and row["request"] not in seen, "stale preparation request")
         option = rect.flow.choose(request, (choice,))
         if kind == rect.END:
@@ -152,7 +152,7 @@ def prepare():
         core.command(session, A, last, dict(submission_kind="finite_option", option_id=option["option_id"]), row["request"])
     baseline = {}
     for player in PLAYERS:
-        row, view, request = snapshot(session, player, decl.DECLARE)
+        row, view, request = snapshot(session, player, decl.DECLARE, session_pattern=session_pattern)
         expected = declaration(view, request)
         if player == A:
             require(row["revision"] > last and row["request"] not in seen
@@ -260,20 +260,26 @@ def check_events(events, original, view):
             and digest(trigger["dice_roll_state"]) == digest(state), "expected first cannon's unanswered D3 offer")
 
 
-def verify(saved):
+def verify(saved, *, session_pattern=SESSION, capture=False):
     session, baseline = saved["session_id"], saved["baseline"]
-    require(set(saved) == {"session_id", "baseline"} and re.fullmatch(SESSION, session)
+    require(set(saved) == {"session_id", "baseline"} and re.fullmatch(session_pattern, session)
             and set(baseline) == set(PLAYERS) and all(
                 set(row) == {"revision", "cursor", "request", "decision", "rows", "expected"}
                 and type(row["revision"]) is int and row["revision"] > 0 and row["cursor"].strip()
                 and row["request"].strip() and all(re.fullmatch(oval.complete.SHA, row[k]) for k in ("rows", "expected", "decision"))
                 for row in baseline.values()), "invalid receipt")
+    verified = {}
     for player in PLAYERS:
         original = baseline[player]
-        row, view, _ = snapshot(session, player, decl.STRATAGEM)
+        row, view, request = snapshot(session, player, decl.STRATAGEM, session_pattern=session_pattern)
         require(row["revision"] > original["revision"] and row["request"] != original["request"]
                 and row["rows"] == original["rows"], "stale request, changed models or CP spend")
-        check_events(multi.viewer_events(session, player, original, row, view), original, view)
+        events = multi.viewer_events(session, player, original, row, view)
+        check_events(events, original, view)
+        if capture:
+            verified[player] = row, view, request, events
+    if capture:
+        return verified
 
 
 def main():

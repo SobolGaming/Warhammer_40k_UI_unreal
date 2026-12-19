@@ -1724,9 +1724,11 @@ struct FInitialRollKind
     bool bExactTrigger;
     const TCHAR* CatalogType = nullptr;
     int32 Quantity = 2;
+    int32 Sides = 6;
 };
 
 constexpr FInitialRollKind AttackRollKind{TEXT("shooting"), TEXT("number_of_attacks_roll"), TEXT("ranged_attack_count_scope_id"), false};
+constexpr FInitialRollKind D3AttackRollKind{AttackRollKind.Phase, AttackRollKind.RollType, AttackRollKind.Scope, true, nullptr, 1, 3};
 constexpr FInitialRollKind ChargeRollKind{TEXT("charge"), TEXT("charge_roll"), TEXT("charge_action_id"), true};
 
 constexpr FInitialRollKind FightSaveKind{TEXT("fight"), TEXT("attack_sequence.save.invulnerable"), nullptr, true, TEXT("save_roll"), 1};
@@ -1750,22 +1752,30 @@ bool ReadInitialDice(const FInitialRollKind& Kind, const TSharedPtr<FJsonObject>
         !String(Trigger, TEXT("roll_id"), RollId) || RollId.TrimStartAndEnd().IsEmpty() ||
         !IsString(Original, TEXT("roll_id"), *RollId) || !IsString(Spec, TEXT("actor_id"), *Actor) ||
         !IsString(Spec, TEXT("roll_type"), Kind.RollType) ||
-        !MatchesInteger(Expression, TEXT("quantity"), Kind.Quantity) || !MatchesInteger(Expression, TEXT("sides"), 6) ||
+        !MatchesInteger(Expression, TEXT("quantity"), Kind.Quantity) || !MatchesInteger(Expression, TEXT("sides"), Kind.Sides) ||
         !MatchesInteger(Expression, TEXT("modifier"), 0) || !Null(Roll, TEXT("result_override")) ||
         !ExactStrings(Roll, TEXT("rerolls"), {}) || !ExactStrings(Spec, TEXT("reroll_forbidden_rule_ids"), {}) ||
         !Array(Roll, TEXT("current_values"), Current) || Current->Num() != Kind.Quantity ||
         !Array(Original, TEXT("values"), Initial) || Initial->Num() != Kind.Quantity ||
         !Revision(Roll, TEXT("current_total"), Total) || !MatchesInteger(Original, TEXT("total"), Total)) { return false; }
+    if (&Kind == &D3AttackRollKind)
+    {
+        FString Reason;
+        if (Roll->Values.Num() != 5 || Original->Values.Num() != 5 || Spec->Values.Num() != 5 ||
+            Expression->Values.Num() != 3 || !IsString(Original, TEXT("source"), TEXT("rng")) ||
+            !String(Spec, TEXT("reason"), Reason) || Reason.TrimStartAndEnd().IsEmpty()) { return false; }
+    }
     int32 Faces[2] = {};
     for (int32 Index = 0; Index < Kind.Quantity; ++Index)
     {
         int64 Face = 0, FirstRoll = 0;
         E01::FReadError Error;
-        if (!E01::ReadExactRevision((*Current)[Index], Face, Error) || Face < 1 || Face > 6 ||
+        if (!E01::ReadExactRevision((*Current)[Index], Face, Error) || Face < 1 || Face > Kind.Sides ||
             !E01::ReadExactRevision((*Initial)[Index], FirstRoll, Error) || Face != FirstRoll) { return false; }
         Faces[Index] = static_cast<int32>(Face);
     }
     if (Total != Faces[0] + Faces[1]) { return false; }
+    Out.Sides = Kind.Sides;
     Out.First = Faces[0];
     Out.Second = Faces[1];
     Out.Total = static_cast<int32>(Total);
@@ -6297,8 +6307,19 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                             }
                         }
                     }
-                    else
-                    { Candidate.AttackCount = RerollOffer(AttackRollKind, P, Pending, *Options, ExpectedGameId, Actor); }
+                    else if (IsString(P, TEXT("current_battle_phase"), TEXT("shooting")))
+                    {
+                        Candidate.AttackCount = RerollOffer(AttackRollKind, P, Pending, *Options, ExpectedGameId, Actor);
+                        // A single D3 has no component choice. Bind it only to the current shooter's public offer.
+                        if (!Candidate.AttackCount.IsSet() && PairOpportunity(Pending, *Options) &&
+                            ExactStrings(P, TEXT("nested_interaction_requests"), {}))
+                        {
+                            auto Roll = RerollOffer(D3AttackRollKind, P, Pending, *Options, ExpectedGameId, Actor);
+                            FString Shooter;
+                            if (Roll.IsSet() && SafeId(Roll->UnitId) && SinglePlacedModel(Models, Roll->UnitId, Actor, Shooter))
+                            { Candidate.AttackCount = MoveTemp(Roll); }
+                        }
+                    }
                 }
                 else if (Exact(Candidate.RequestType, TEXT("select_faction_rule_fight_phase_start_option")))
                 { Candidate.FightStart = FightStartOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }

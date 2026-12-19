@@ -48,6 +48,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Attack roll result](docs/development/p5-attack-outcome.md)** shows which die you replaced, its old and new face, the roll total and the attack count Core recorded. The two totals can differ because Core applies weapon rules. The summary covers one gathered weapon at the first pool. It clears on refresh, handoff or the next action. If the event history is unavailable, check the current action. An accepted selection remains accepted.
 
+**[D3 attack count](docs/development/p5-d3-attack-count.md)** shows the Forgefiend’s pending face, total and offered cost before you decide whether to spend a Command Point. The roll belongs to the current weapon. Core gathers the final number of attacks later.
+
 **[Attack count re-roll](docs/development/p5-attack-count-reroll.md)** shows the affected unit, both dice, the pending total and Core’s CP cost for a supported 2D6 shooting roll. **Command Re-roll** submits the choice immediately. Core may offer a cost modifier before spending CP. When the re-roll is granted, [choose one die privately](docs/development/p5-attack-die.md). Die 1 and Die 2 show their current faces. Choose by position even if both show the same number. The selected die can roll the same number again. **Decline Stratagem Window** leaves the roll unchanged.
 
 **[Weapon group order](docs/development/p5-weapon-order.md)** lets the shooter choose which weapon resolves first. When two supported groups are pending, check the target and select **Resolve Skullhurler** or **Resolve Ichor cannon**. The button submits immediately. Core rolls the attack count for that weapon and may offer a Command Re-roll.
