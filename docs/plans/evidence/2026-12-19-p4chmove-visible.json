@@ -1,0 +1,85 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "ec98f8fc034cf44c773f69be2de8847254924c6a",
+  "criteria": "250b44a71c449755a5db74d42a91c55729c1c65c",
+  "runtimeSource": "94b256cadf27bf6d696f3ba7e200ee7a4bf069b1",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 983036593,
+    "executableSha256": "972b01c26fadac8c1baccf549266ecea11e2e73ce0f05ed9fe27bb751ffd2d41",
+    "inventory": {
+      "privatePath": ".local/development/p4chmove-outside-copy.json",
+      "sha256": "fba9cf318e0ea657f6aff0bf744bfd977b6bba812e5c6e22ddfd5fd8f288ebda"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4chmove-package-result.json",
+      "sha256": "6c437f7950d2e7f6420ffb01fd066952cf6ddf9764df4c57f2e885425d0fe39e"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "8e037b3bdfd038c2cb00b68e7a795847fcee4d49",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4chmove-visible-20261219T041841Z-c7734029a5644101a46a452d39e58107/result.json",
+    "sha256": "87c57e1d06032eb857cfd894d519122ce980e6cbe5f91c382c9f95301744a48b"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T04:18:41.1038402Z",
+    "finishedUtc": "2026-12-19T04:20:40.1255016Z",
+    "gameLifetimeSeconds": 116.2827257,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 30,
+    "index": {
+      "privatePath": ".local/development/p4chmove-visible-captures/index.json",
+      "sha256": "621ca146a1e6d0c004f82ab69ecfe6478f8540bc928376812a66ba6c00de86cc"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4chmove-screen-verify.json",
+    "sha256": "1badb7cac526a99b7b79be1e704920cbe203369bfcbe896710fe407ae318496f"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4chmove-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T04:20:42.1814383Z"
+  },
+  "P4CHMOVE-V1": "A saw only a waiting message. After private handoff B saw the committed A vehicle and the correct 8-inch limit. The inspector showed (31.25, 57.46) at 180 degrees. Review showed (29.5, 57.46) at 180 degrees and a pink rectangular footprint. The short amber line was faint at compact size and distinct above the preview when maximized. Cancel and refresh restored the same offer at B revision 190 with zero acceptances.",
+  "P4CHMOVE-V2": "B reviewed the path again and confirmed once. Core returned HTTP 200, one acceptance and revision 194. The inspector showed B at (29.5, 57.46). The preview cleared and the Crushing Impact and Decline Stratagem Window choices appeared. Neither was submitted.",
+  "limits": "One Windows ground Charge. Facing remained at 180 degrees. Short segments are easier to see in the expanded window. No other Charge variant, follow-up stratagem, Fight or native Linux check.",
+  "log": {
+    "privatePath": ".local/development/p4chmove-visible-20261219T041841Z-c7734029a5644101a46a452d39e58107/native.log",
+    "sha256": "3a69f9b8e6e80c445c4f8928a459b822c5b5c9550be4a93aab3aed7eb0287075"
+  },
+  "closeMarkers": 1,
+  "displayMatchesVerifiedCharge": true,
+  "helperRevision": "94b256cadf27bf6d696f3ba7e200ee7a4bf069b1"
+}

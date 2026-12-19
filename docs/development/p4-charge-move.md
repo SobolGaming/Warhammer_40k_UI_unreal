@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4chmove-client-executable.txt' -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p4chmove-native.json) and [P4CHMOVE-V1 and V2](../plans/evidence/2026-12-19-p4chmove-visible.json) passed. Reproduction is optional.
+
 ## P4CHMOVE-V1 — Review the path
 
 1. Open as A. Check that no movement controls are shown. Hand off privately to Player B. Verify the charging vehicle, its committed target, current movement limit and starting pose (31.25, 57.46), facing 180 degrees.
