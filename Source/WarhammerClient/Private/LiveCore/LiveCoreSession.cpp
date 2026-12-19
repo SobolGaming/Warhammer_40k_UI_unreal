@@ -485,6 +485,59 @@ bool OrdinaryCharge(const TSharedPtr<FJsonObject>& Payload, const FString& UnitI
     return bHasLegal;
 }
 
+// The original roll ID survives a whole-roll replacement. The settled
+// components, however, must describe the current dice, not the old faces.
+bool ChargeDiceMatch(const TSharedPtr<FJsonObject>& Charge, const FString& Actor)
+{
+    const auto State = Object(Charge, TEXT("roll_state"));
+    const auto Original = Object(State, TEXT("original_result"));
+    const auto Spec = Object(Object(Charge, TEXT("request")), TEXT("spec"));
+    const auto Expression = Object(Spec, TEXT("expression"));
+    const auto Raw = Object(Object(Charge, TEXT("modified_roll")), TEXT("unmodified"));
+    FString Id;
+    const TArray<TSharedPtr<FJsonValue>>* Rerolls = nullptr;
+    if (!IsString(Spec, TEXT("actor_id"), *Actor) || !IsString(Spec, TEXT("roll_type"), TEXT("charge_roll")) ||
+        !MatchesInteger(Expression, TEXT("quantity"), 2) || !MatchesInteger(Expression, TEXT("sides"), 6) ||
+        !MatchesInteger(Expression, TEXT("modifier"), 0) ||
+        !Exact(OfferDigest(Spec), OfferDigest(Object(Original, TEXT("spec")))) ||
+        !String(Original, TEXT("roll_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Raw, TEXT("roll_id"), *Id) || !IsString(Raw, TEXT("roll_type"), TEXT("charge_roll")) ||
+        !Null(State, TEXT("result_override")) || !Null(Raw, TEXT("result_override")) ||
+        !Array(State, TEXT("rerolls"), Rerolls) || Rerolls->Num() > 1) { return false; }
+
+    auto ReadPair = [](const TSharedPtr<FJsonObject>& Parent, const TCHAR* Key, int64& First, int64& Second)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Pair = nullptr;
+        E01::FReadError Error;
+        return Array(Parent, Key, Pair) && Pair->Num() == 2 &&
+            E01::ReadExactRevision((*Pair)[0], First, Error) && E01::ReadExactRevision((*Pair)[1], Second, Error);
+    };
+    int64 First = 0, Second = 0, Left = 0, Right = 0;
+    auto ReadResult = [&](const TSharedPtr<FJsonObject>& Result)
+    {
+        return ReadPair(Result, TEXT("values"), First, Second) && First >= 1 && First <= 6 && Second >= 1 && Second <= 6 &&
+            MatchesInteger(Result, TEXT("total"), First + Second);
+    };
+    if (!ReadResult(Original)) { return false; }
+    if (!Rerolls->IsEmpty())
+    {
+        if ((*Rerolls)[0]->Type != EJson::Object) { return false; }
+        const auto Entry = (*Rerolls)[0]->AsObject();
+        const auto Replacement = Object(Entry, TEXT("replacement_result"));
+        const auto NewSpec = Object(Replacement, TEXT("spec"));
+        FString NewId;
+        if (!ReadPair(Entry, TEXT("selected_indices"), Left, Right) || Left != 0 || Right != 1 ||
+            !String(Replacement, TEXT("roll_id"), NewId) || NewId.TrimStartAndEnd().IsEmpty() || Exact(NewId, Id) ||
+            !IsString(NewSpec, TEXT("actor_id"), *Actor) || !IsString(NewSpec, TEXT("roll_type"), TEXT("charge_roll.reroll")) ||
+            !Exact(OfferDigest(Expression), OfferDigest(Object(NewSpec, TEXT("expression")))) ||
+            !ReadResult(Replacement)) { return false; }
+    }
+    return ReadPair(State, TEXT("current_values"), Left, Right) && Left == First && Right == Second &&
+        MatchesInteger(State, TEXT("current_total"), First + Second) &&
+        ReadPair(Raw, TEXT("component_values"), Left, Right) && Left == First && Right == Second &&
+        MatchesInteger(Raw, TEXT("value"), First + Second);
+}
+
 // Preview only an issued one-target choice with an explicit decline. Core
 // owns reachability, the settled roll and the current movement budget.
 TOptional<FLiveCoreChargeTarget> ChargeTargetOffer(const TSharedPtr<FJsonObject>& Projection,
@@ -516,8 +569,7 @@ TOptional<FLiveCoreChargeTarget> ChargeTargetOffer(const TSharedPtr<FJsonObject>
         !IsString(Request, TEXT("player_id"), *Actor) || !IsString(Request, TEXT("unit_instance_id"), *Result.UnitId) ||
         !String(Request, TEXT("request_id"), RequestId) || RequestId.TrimStartAndEnd().IsEmpty() ||
         !IsString(Charge, TEXT("status"), TEXT("move_pending")) || !Boolean(Charge, TEXT("move_available"), bMove) || !bMove ||
-        !IsString(Object(Request, TEXT("spec")), TEXT("actor_id"), *Actor) ||
-        !IsString(Object(Request, TEXT("spec")), TEXT("roll_type"), TEXT("charge_roll")) ||
+        !ChargeDiceMatch(Charge, Actor) ||
         !Revision(Charge, TEXT("value"), Final) || Final > MAX_int32 ||
         !MatchesInteger(Object(Charge, TEXT("modified_roll")), TEXT("final_value"), Final) ||
         !Exact(OfferDigest(Object(Charge, TEXT("modified_roll"))), OfferDigest(Object(Budget, TEXT("modified_roll")))) ||

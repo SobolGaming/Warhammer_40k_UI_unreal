@@ -846,6 +846,42 @@ bool FLiveCoreChargeTargetProjectionTest::RunTest(const FString& Parameters)
     Block(TEXT("Missing roll request identity"), Request, TEXT("request_id"), Str(TEXT(" ")));
     Block(TEXT("Wrong rolling player"), Request, TEXT("player_id"), Str(TEXT("player-b")));
     Block(TEXT("Wrong charging unit case"), Request, TEXT("unit_instance_id"), Str(TEXT("alpha")));
+    const auto Dice = Roll->GetObjectField(TEXT("roll_state"));
+    const auto Raw = Roll->GetObjectField(TEXT("modified_roll"))->GetObjectField(TEXT("unmodified"));
+    const auto WrongSpec = MakeShared<FJsonObject>(*Original->GetObjectField(TEXT("spec")));
+    WrongSpec->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    Block(TEXT("Original dice belong to someone else"), Original, TEXT("spec"), MakeShared<FJsonValueObject>(WrongSpec));
+    Block(TEXT("Different original roll"), Original, TEXT("roll_id"), Str(TEXT("view-roll-Other")));
+    Block(TEXT("Blank original roll"), Original, TEXT("roll_id"), Str(TEXT(" ")));
+    Block(TEXT("Unrelated settled roll"), Raw, TEXT("roll_type"), Str(TEXT("advance_roll")));
+    Block(TEXT("Current dice total drift"), Dice, TEXT("current_total"), MakeShared<FJsonValueNumber>(8));
+    Block(TEXT("Missing roll state"), Roll, TEXT("roll_state"), MakeShared<FJsonValueNull>());
+    const auto Swapped = MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{
+        MakeShared<FJsonValueNumber>(4), MakeShared<FJsonValueNumber>(3)});
+    Block(TEXT("Wrong settled faces"), Raw, TEXT("component_values"), Swapped);
+    Block(TEXT("Unexpected face change"), Dice, TEXT("current_values"), Swapped);
+    // A whole-roll replacement changes the faces while retaining the first roll ID.
+    const auto Replacement = MakeShared<FJsonObject>(*Original);
+    const auto NewSpec = MakeShared<FJsonObject>(*Original->GetObjectField(TEXT("spec")));
+    NewSpec->SetStringField(TEXT("roll_type"), TEXT("charge_roll.reroll"));
+    Replacement->SetObjectField(TEXT("spec"), NewSpec);
+    Replacement->SetField(TEXT("values"), Swapped);
+    Replacement->SetStringField(TEXT("roll_id"), TEXT("view-roll-B"));
+    const auto Entry = MakeShared<FJsonObject>();
+    Entry->SetObjectField(TEXT("replacement_result"), Replacement);
+    Entry->SetArrayField(TEXT("selected_indices"), {MakeShared<FJsonValueNumber>(0), MakeShared<FJsonValueNumber>(1)});
+    Dice->SetArrayField(TEXT("rerolls"), {MakeShared<FJsonValueObject>(Entry)});
+    Dice->SetField(TEXT("current_values"), Swapped);
+    Raw->SetField(TEXT("component_values"), Swapped);
+    TestTrue(TEXT("Full re-roll keeps the summary"), Finite() && State.ChargeTarget.IsSet());
+    Block(TEXT("Wrong replacement actor"), NewSpec, TEXT("actor_id"), Str(TEXT("player-b")));
+    Block(TEXT("Wrong replacement identity"), Replacement, TEXT("roll_id"), Str(TEXT("view-roll-A")));
+    Block(TEXT("Partial replacement"), Entry, TEXT("selected_indices"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueNumber>(1)}));
+    Dice->SetArrayField(TEXT("rerolls"), TArray<TSharedPtr<FJsonValue>>{});
+    Dice->SetField(TEXT("current_values"), Original->TryGetField(TEXT("values")));
+    Raw->SetField(TEXT("component_values"), Original->TryGetField(TEXT("values")));
+    TestTrue(TEXT("Original faces restored"), Finite() && State.ChargeTarget.IsSet());
     Block(TEXT("Friendly target"), Enemy, TEXT("owner_player_id"), Str(TEXT("player-a")));
     Block(TEXT("No pending move"), Roll, TEXT("status"), Str(TEXT("no_move_possible")));
     Block(TEXT("Move unavailable"), Roll, TEXT("move_available"), MakeShared<FJsonValueBoolean>(false));
