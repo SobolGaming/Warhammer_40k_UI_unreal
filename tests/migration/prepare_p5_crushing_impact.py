@@ -30,7 +30,7 @@ def check_phase(row, game, phase):
             and type(row["battle_round"]) is int and row["battle_round"] == 1, "wrong game, turn or phase")
 
 
-def snapshot(session, viewer, phase):
+def snapshot(session, viewer, phase, actor=B):
     revision, view = core.projection(session, viewer)
     meta = core.request(viewer, f"/sessions/{session}")
     core.check_metadata(meta, session, viewer)
@@ -43,7 +43,7 @@ def snapshot(session, viewer, phase):
             and meta["projection_state_hash"] == view["projection_state_hash"] and view["viewer_player_id"] == viewer
             and view["stage"] == "battle" and view["current_setup_step"] is None and view["pending_proposal"] is None
             and request["schema_version"] == "decision-request-view-v6-viewer-identities"
-            and request["is_parameterized"] is False and request["actor_id"] == B and request["request_id"].strip(),
+            and request["is_parameterized"] is False and request["actor_id"] == actor and request["request_id"].strip(),
             "wrong player projection or pending decision")
     rect.POSES[A], rect.POSES[B] = target.A_END, movement.END
     rect.check_models(view)
@@ -117,29 +117,30 @@ def prepare():
     return {"session_id": session, "baseline": baseline}
 
 
-def check_fight(asked, opened, request, game, previous):
+def check_fight(asked, opened, request, game, previous, actor=B):
+    enemy = B if actor == A else A
     ctx = asked["payload"]
     check_phase(ctx, game, "fight")
     check_phase(opened, game, "fight")
     require(digest(asked) == digest(roll.decision_fields(request)) and request["is_parameterized"] is False
             and asked["decision_type"] == opened["decision_type"] == FIGHT
-            and asked["actor_id"] == opened["actor_id"] == ctx["player_id"] == B
+            and asked["actor_id"] == opened["actor_id"] == ctx["player_id"] == actor
             and asked["request_id"] == opened["request_id"] != previous and asked["request_id"].strip()
             and ctx["submission_kind"] == "catalog_selected_target_fight_start_effect"
             and ctx["hook_id"] == "catalog-ir:selected-target-effect" and ctx["ability_name"] == "Terror of Khorne"
-            and ctx["optional"] is True and ctx["source_unit_instance_id"] == units[B]
-            and ctx["source_model_instance_id"] is None and ctx["available_target_unit_instance_ids"] == [units[A]],
+            and ctx["optional"] is True and ctx["source_unit_instance_id"] == units[actor]
+            and ctx["source_model_instance_id"] is None and ctx["available_target_unit_instance_ids"] == [units[enemy]],
             "wrong pending Fight ability")
     options = asked["options"]
     require(len(options) == 2 and len({o["option_id"] for o in options}) == 2
             and all(o["option_id"].strip() for o in options)
-            and {o["label"] for o in options} == {"Do not use this ability", "Select " + units[A]}, "wrong Fight choices")
+            and {o["label"] for o in options} == {"Do not use this ability", "Select " + units[enemy]}, "wrong Fight choices")
     common = {k: v for k, v in ctx.items() if k not in ("available_target_unit_instance_ids",
                                                         "available_catalog_selected_target_options")}
     for option in options:
         value = option["payload"]
-        select = option["label"] == "Select " + units[A]
-        selected = dict(option_id=option["option_id"], target_unit_instance_id=units[A]) if select else None
+        select = option["label"] == "Select " + units[enemy]
+        selected = dict(option_id=option["option_id"], target_unit_instance_id=units[enemy]) if select else None
         require(digest({k: value[k] for k in common}) == digest(common) and value["use_ability"] is select
                 and value["selected_catalog_target_effect"] == selected
                 and (not select or ctx["available_catalog_selected_target_options"] == [selected]),

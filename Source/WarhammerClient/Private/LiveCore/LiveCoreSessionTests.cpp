@@ -1175,6 +1175,206 @@ bool FLiveCoreImpactOfferTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace
+{
+// Synthetic 49.3 control. Both ability owners can receive a choice during B's turn.
+struct FFightStartControl
+{
+    TSharedPtr<FJsonObject> Root, View, Pending, Models;
+    FLiveCoreState State;
+    FString Actor;
+
+    bool Build(FAutomationTestBase& Test, bool bActorB = true)
+    {
+        Actor = bActorB ? TEXT("player-b") : TEXT("player-a");
+        const TCHAR* Common = TEXT(R"(@turn,@identity,@hook,"source_rule_id":"@rule","rule_ir_hash":"@hash",
+            "optional":true,"effect_clause_ids":["terror-02-battle-shock"],
+            "selection_clause":{"clause_id":"terror-01-target","target":{"kind":"enemy_unit"},
+                "trigger":{"kind":"timing_window","parameters":[{"key":"edge","value":"start"},{"key":"phase","value":"fight"}]}})");
+        FString Decision = TEXT(R"({
+            "schema_version":"decision-request-view-v6-viewer-identities","request_id":"Fight-R",
+            "actor_id":"@actor","decision_type":"select_faction_rule_fight_phase_start_option","is_parameterized":false,
+            "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"opportunity_window",
+                "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_option"],
+                "display_hints":{},"submission_variants":[{"variant_id":"finite_option","interaction_kind":"opportunity_window",
+                    "required_inputs":["selected_option"],"proposal_schema_ref":null,"display_label":"Resolve Opportunity"}],
+                "constraints":{"candidate_option_ids":["Offer-P","Offer-T"],"entity_kinds":[],"placement_kinds":[],
+                    "minimum_selections":1,"maximum_selections":1,"submission_schema_ref":"finite-submission.schema.json",
+                    "maximum_distance_in":null,"minimum_enemy_distance_in":null,"exact_model_count":null,
+                    "must_preserve_coherency":null,"may_enter_engagement_range":null,"proposal_schema_ref":null}},
+            "payload":{@common,"available_target_unit_instance_ids":["@target"],
+                "available_catalog_selected_target_options":[{"option_id":"Offer-T","target_unit_instance_id":"@target"}]},
+            "options":[
+                {"option_id":"Offer-P","label":"Do not use this ability","payload":{@common,"use_ability":false,
+                    "selected_catalog_target_effect":null,"generic_rule_effect_records":[]}},
+                {"option_id":"Offer-T","label":"Select @target","payload":{@common,"use_ability":true,
+                    "selected_catalog_target_effect":{"option_id":"Offer-T","target_unit_instance_id":"@target"},
+                    "generic_rule_effect_records":[{
+        )")
+        TEXT(R"(@identity,"source_rule_id":"@rule","owner_player_id":"@actor","started_battle_round":1,"started_phase":"fight",
+            "expiration":{"battle_round":1,"expiration_kind":"end_phase","phase":"fight","player_id":"player-b"},
+            "selected_target_unit_instance_id":"@target","target_unit_instance_ids":["@target"],
+            "effect_clause_id":"terror-02-battle-shock","effect_index":0,"immediate_effect_kind":"force_battle_shock_test",
+            "effect_payload":{"effect_kind":"generic_rule_execution","rule_id":"@rule:rule","source_id":"@rule",
+                "rule_ir_hash":"@hash","clause_id":"terror-02-battle-shock","effect_index":0,"duration":null,"conditions":[],
+                "target":{"kind":"selected_target","parameters":[]},"target_unit_instance_ids":["@target"],
+                "catalog_selected_target":{@identity,@hook,"selected_target_unit_instance_id":"@target","attack_sequence_id":null},
+                "context":{@turn,"source_unit_instance_id":"@source","source_model_instance_id":null,
+                    "timing_window_id":"fight_phase_start","target_unit_instance_ids":["@target"],
+                    "trigger_payload":{"selected_target_unit_instance_id":"@target","selected_target_unit_instance_ids":["@target"],
+                        "catalog_record_id":"@rule:rule","selection_clause_id":"terror-01-target","target_unit_statuses":[],
+                        "submission_kind":"catalog_selected_target_fight_start_effect"}},
+                "effect":{"kind":"set_contextual_status","parameters":[
+                    {"key":"reason","value":"forced_by_ability"},{"key":"required","value":true},
+                    {"key":"roll_modifier","value":-1},{"key":"rules_context","value":"battle_shock"},
+                    {"key":"selected_target_unit_instance_id","value":"@target"},
+                    {"key":"status","value":"force_battle_shock_test"},{"key":"target_scope","value":"selected_unit"}]}}
+            }]}}]})");
+        // Expand each shared field before parsing so copies can drift independently in negative controls.
+        Decision.ReplaceInline(TEXT("@common"), Common);
+        Decision.ReplaceInline(TEXT("@turn"), TEXT(R"("game_id":"game-1","battle_round":1,"phase":"fight","active_player_id":"player-b","player_id":"@actor")"));
+        Decision.ReplaceInline(TEXT("@identity"), TEXT(R"("catalog_record_id":"@rule:rule","ability_id":"@rule:terror-of-khorne",
+            "ability_name":"Terror of Khorne","source_unit_instance_id":"@source","source_model_instance_id":null,
+            "selection_clause_id":"terror-01-target")"));
+        Decision.ReplaceInline(TEXT("@hook"), TEXT(R"("hook_id":"catalog-ir:selected-target-effect","submission_kind":"catalog_selected_target_fight_start_effect")"));
+        Decision.ReplaceInline(TEXT("@rule"), TEXT("gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:rampaging-terrors"));
+        Decision.ReplaceInline(TEXT("@hash"), TEXT("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+        Decision.ReplaceInline(TEXT("@actor"), *Actor);
+        Decision.ReplaceInline(TEXT("@source"), bActorB ? TEXT("carrier") : TEXT("Alpha"));
+        Decision.ReplaceInline(TEXT("@target"), bActorB ? TEXT("Alpha") : TEXT("carrier"));
+        if (!LoadUnitSelectionControl(Test, Decision, TEXT("fight"), Root, Pending)) { return false; }
+        View = Root->GetObjectField(TEXT("projection"));
+        View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+        View->SetStringField(TEXT("viewer_player_id"), Actor);
+        Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+        for (const TCHAR* Id : {TEXT("m2"), TEXT("m3"), TEXT("m4"), TEXT("m6")}) { Models->RemoveField(Id); }
+        const auto B = Models->GetObjectField(TEXT("m5"));
+        B->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
+        B->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), 4.25);
+        return true;
+    }
+
+    bool Read()
+    {
+        FString Error;
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Root->GetStringField(TEXT("session_id")),
+            State, Error, Actor, TEXT("game-1"));
+    }
+
+    bool Finite()
+    {
+        return Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            State.RequestId.Equals(TEXT("Fight-R"), ESearchCase::CaseSensitive) && State.Options.Num() == 2 &&
+            State.Options[0].bAvailable && State.Options[0].Id.Equals(TEXT("Offer-P"), ESearchCase::CaseSensitive) &&
+            State.Options[1].bAvailable && State.Options[1].Id.Equals(TEXT("Offer-T"), ESearchCase::CaseSensitive);
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightStartOfferTest, "Warhammer.LiveCore.Unit.Fight.StartOffer", LiveSessionTestFlags)
+bool FLiveCoreFightStartOfferTest::RunTest(const FString& Parameters)
+{
+    for (bool bActorB : {true, false})
+    {
+        FFightStartControl C;
+        if (!C.Build(*this, bActorB) || !TestTrue(TEXT("Both options for the current actor"), C.Finite() && C.State.FightStart.IsSet()))
+        { return false; }
+        const auto& Offer = C.State.FightStart.GetValue();
+        TestEqualSensitive(TEXT("Ability"), Offer.Ability, FString(TEXT("Terror of Khorne")));
+        TestEqualSensitive(TEXT("Actor's source"), Offer.UnitId, FString(bActorB ? TEXT("carrier") : TEXT("Alpha")));
+        TestEqualSensitive(TEXT("Enemy"), Offer.TargetId, FString(bActorB ? TEXT("Alpha") : TEXT("carrier")));
+        TestEqual(TEXT("Issued Battle-shock modifier"), Offer.Modifier, -1);
+        TestEqualSensitive(TEXT("Issued decline"), C.State.Options[0].Label, FString(TEXT("Do not use this ability")));
+        TestEqualSensitive(TEXT("Issued target"), C.State.Options[1].Label, FString(TEXT("Select ")) + Offer.TargetId);
+        const auto Options = C.Pending->GetArrayField(TEXT("options"));
+        const auto Constraints = C.Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+        const auto Ids = Constraints->GetArrayField(TEXT("candidate_option_ids"));
+        C.Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
+        Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
+        TestTrue(TEXT("Target first preserves issued order"), C.Read() && C.State.FightStart.IsSet() && C.State.Options.Num() == 2 &&
+            C.State.Options[0].Id.Equals(TEXT("Offer-T"), ESearchCase::CaseSensitive) &&
+            C.State.Options[1].Id.Equals(TEXT("Offer-P"), ESearchCase::CaseSensitive));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightStartFallbackTest, "Warhammer.LiveCore.Unit.Fight.StartFallback", LiveSessionTestFlags)
+bool FLiveCoreFightStartFallbackTest::RunTest(const FString& Parameters)
+{
+    FFightStartControl C;
+    if (!C.Build(*this) || !TestTrue(TEXT("Recognized before mutations"), C.Finite() && C.State.FightStart.IsSet())) { return false; }
+    const auto Payload = C.Pending->GetObjectField(TEXT("payload"));
+    const auto Options = C.Pending->GetArrayField(TEXT("options"));
+    const auto Pass = Options[0]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Use = Options[1]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Binding = Use->GetObjectField(TEXT("selected_catalog_target_effect"));
+    const auto Record = Use->GetArrayField(TEXT("generic_rule_effect_records"))[0]->AsObject();
+    const auto EffectPayload = Record->GetObjectField(TEXT("effect_payload"));
+    const auto Effect = EffectPayload->GetObjectField(TEXT("effect"));
+    const auto Params = Effect->GetArrayField(TEXT("parameters"));
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Object->TryGetField(Key);
+        Object->SetField(Key, Value);
+        TestTrue(Label, C.Finite() && !C.State.FightStart.IsSet());
+        Object->SetField(Key, Saved);
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    Block(TEXT("Outside Fight"), C.View, TEXT("current_battle_phase"), Str(TEXT("charge")));
+    Block(TEXT("Different active player"), C.View, TEXT("active_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Different game"), Payload, TEXT("game_id"), Str(TEXT("game-2")));
+    Block(TEXT("Other actor"), Payload, TEXT("player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Stale round"), Payload, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Different hook"), Payload, TEXT("hook_id"), Str(TEXT("other")));
+    Block(TEXT("Different submission"), Payload, TEXT("submission_kind"), Str(TEXT("other")));
+    Block(TEXT("Unknown catalog"), Payload, TEXT("catalog_record_id"), Str(TEXT("other")));
+    Block(TEXT("Other ability"), Use, TEXT("ability_id"), Str(TEXT("other")));
+    Block(TEXT("Stale decline"), Pass, TEXT("rule_ir_hash"), Str(TEXT("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")));
+    Block(TEXT("Model-specific ability"), Payload, TEXT("source_model_instance_id"), Str(TEXT("m5")));
+    Block(TEXT("Not optional"), Payload, TEXT("optional"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Decline claims use"), Pass, TEXT("use_ability"), MakeShared<FJsonValueBoolean>(true));
+    Block(TEXT("Binding ID case"), Binding, TEXT("option_id"), Str(TEXT("offer-T")));
+    Block(TEXT("Binding target case"), Binding, TEXT("target_unit_instance_id"), Str(TEXT("alpha")));
+    Block(TEXT("Multiple targets"), Payload, TEXT("available_target_unit_instance_ids"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("Alpha")), Str(TEXT("Bravo"))}));
+    Block(TEXT("Wrong selection clause"), Record, TEXT("selection_clause_id"), Str(TEXT("other")));
+    Block(TEXT("Wrong effect clause"), Record, TEXT("effect_clause_id"), Str(TEXT("other")));
+    Block(TEXT("Wrong effect owner"), Record, TEXT("owner_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Other immediate effect"), Record, TEXT("immediate_effect_kind"), Str(TEXT("other")));
+    Block(TEXT("Wrong effect kind"), Effect, TEXT("kind"), Str(TEXT("other")));
+    Block(TEXT("Optional test"), Params[1]->AsObject(), TEXT("value"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Fractional modifier"), Params[2]->AsObject(), TEXT("value"), MakeShared<FJsonValueNumber>(-1.25));
+    Block(TEXT("Other modifier"), Params[2]->AsObject(), TEXT("value"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Other selected target"), Params[4]->AsObject(), TEXT("value"), Str(TEXT("carrier")));
+    Block(TEXT("Other status"), Params[5]->AsObject(), TEXT("value"), Str(TEXT("other")));
+    Block(TEXT("Source removed"), C.Models->GetObjectField(TEXT("m5")), TEXT("state"), Str(TEXT("removed")));
+    Block(TEXT("Friendly target"), C.Models->GetObjectField(TEXT("m1")), TEXT("owner_player_id"), Str(TEXT("player-b")));
+    TestTrue(TEXT("Unchanged offer restores details"), C.Finite() && C.State.FightStart.IsSet());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightStartScopeTest, "Warhammer.LiveCore.Unit.Fight.StartScope", LiveSessionTestFlags)
+bool FLiveCoreFightStartScopeTest::RunTest(const FString& Parameters)
+{
+    FFightStartControl C;
+    if (!C.Build(*this) || !TestTrue(TEXT("Actor sees the offer"), C.Finite() && C.State.FightStart.IsSet())) { return false; }
+    LiveCoreProtocol::InvalidateDecisionPresentation(C.State);
+    TestTrue(TEXT("Dispatch clears details and controls"), !C.State.FightStart.IsSet() && C.State.Options.IsEmpty() &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable);
+    TestTrue(TEXT("Fresh actor projection restores offer"), C.Finite() && C.State.FightStart.IsSet());
+    C.View->SetField(TEXT("pending_decision"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("Fresh projection without an offer drops details"), C.Read() && !C.State.FightStart.IsSet() &&
+        C.State.Options.IsEmpty() && C.State.DecisionPresentation == ELiveCoreDecisionPresentation::NoPending);
+    C.View->SetObjectField(TEXT("pending_decision"), C.Pending);
+    C.View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    FLiveCoreState Other;
+    FString Error;
+    TestTrue(TEXT("A waits without B's offer or controls"), LiveCoreProtocol::ReadProjection(Serialize(C.Root.ToSharedRef()),
+        C.Root->GetStringField(TEXT("session_id")), Other, Error, TEXT("player-a"), TEXT("game-1")) &&
+        Other.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && !Other.FightStart.IsSet() && Other.Options.IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeTargetProjectionTest, "Warhammer.LiveCore.Unit.Charge.TargetProjection", LiveSessionTestFlags)
 bool FLiveCoreChargeTargetProjectionTest::RunTest(const FString& Parameters)
 {
