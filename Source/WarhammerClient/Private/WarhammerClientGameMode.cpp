@@ -6,6 +6,7 @@
 #include "LiveCore/LiveCoreDeploymentDraft.h"
 #include "LiveCore/LiveCoreDeploymentGround.h"
 #include "LiveCore/LiveCoreInspection.h"
+#include "LiveCore/LiveCoreGrid.h"
 #include "LiveCore/LiveCoreHudLayout.h"
 #include "LiveCore/SLiveHudMark.h"
 #include "Brushes/SlateColorBrush.h"
@@ -16,6 +17,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
@@ -79,6 +81,14 @@ struct FLiveCoreScene
     TStrongObjectPtr<UStaticMesh> Cylinder;
     TStrongObjectPtr<UMaterialInterface> Material;
     TArray<TWeakObjectPtr<AActor>> BoardActors;
+    // Kept outside the camera fit and the model/preview collections.
+    TWeakObjectPtr<AActor> GridActor;
+    int32 GridSpacing = 0;
+    bool bGridUnavailable = false;
+    bool CanDrawGrid() const;
+    void ClearGrid();
+    void ChooseGrid(int32 SpacingInches);
+    void UpdateGridVisibility();
     // Parallel to the current projection's placed-model array. Never join by roster position.
     TArray<TWeakObjectPtr<UStaticMeshComponent>> ModelTokens;
     int32 SelectedModel = INDEX_NONE;
@@ -223,6 +233,7 @@ struct FLiveCoreScene
 
     void ClearBoard()
     {
+        ClearGrid();
         ClearPreview();
         SelectedModel = FocusedOption = INDEX_NONE;
         FocusedModels.Reset();
@@ -764,10 +775,72 @@ public:
             + SVerticalBox::Slot().AutoHeight()[SAssignNew(Options, SVerticalBox)];
     }
 
+    TSharedPtr<SHorizontalBox> GridChoices;
+    uint64 GridVersion = 0;
+
+    FReply ChooseGrid(int32 Inches, uint64 Version)
+    {
+        if (!Scene || Version != GridVersion || Page != EPage::Session || !Scene->CanDrawGrid())
+        { return FReply::Handled(); }
+        Scene->ChooseGrid(Inches);
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::Mouse);
+    }
+
+    void RefreshGridChoices()
+    {
+        using namespace LiveHud;
+        ++GridVersion;
+        GridChoices->ClearChildren();
+        if (!CanInspect(State())) { return; }
+        const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
+        for (int32 Inches : {0, 1, 5})
+        {
+            GridChoices->AddSlot().FillWidth(1).Padding(3, 0)
+            [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
+                .OnClicked(this, &SLiveCorePanel::ChooseGrid, Inches, GridVersion)
+                [SNew(STextBlock).Font(Font(11, true))
+                    .Text(FText::FromString(Inches ? FString::Printf(TEXT("%d in"), Inches) : FString(TEXT("Off"))))
+                    .ColorAndOpacity_Lambda([WeakPanel, Inches, Version = GridVersion]()
+                    {
+                        const auto Pinned = WeakPanel.Pin();
+                        return FSlateColor(Pinned && Pinned->Scene && Pinned->GridVersion == Version &&
+                            Pinned->Scene->GridSpacing == Inches ? Mint : Ice);
+                    })]];
+        }
+    }
+
+    TSharedRef<SWidget> GridControls()
+    {
+        using namespace LiveHud;
+        const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
+        return SNew(SVerticalBox)
+            .Visibility_Lambda([WeakPanel]()
+            {
+                const auto Pinned = WeakPanel.Pin();
+                return Visible(Pinned && Pinned->Scene && Pinned->Scene->CanDrawGrid());
+            })
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 8)
+            [Label(TEXT("ADVISORY GRID"), 10, Brass, true)]
+            + SVerticalBox::Slot().AutoHeight()[SAssignNew(GridChoices, SHorizontalBox)]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 12)
+            [SNew(STextBlock).Font(Font(10)).AutoWrapText(true).ColorAndOpacity(Muted)
+                .Text_Lambda([WeakPanel]()
+                {
+                    const auto Pinned = WeakPanel.Pin();
+                    if (!Pinned || !Pinned->Scene) { return FText::GetEmpty(); }
+                    const auto& View = *Pinned->Scene;
+                    if (View.bGridUnavailable) { return FText::FromString(TEXT("Grid unavailable on this board.")); }
+                    if (View.GridActor.IsValid() && View.GridActor->IsHidden())
+                    { return FText::FromString(TEXT("Grid hidden at this scale. Zoom in to show it.")); }
+                    return FText::FromString(TEXT("No snapping. Resets when the session updates."));
+                })];
+    }
+
     TSharedRef<SWidget> SessionForm()
     {
         using namespace LiveHud;
         return SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight()[GridControls()]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 6)[Label(TEXT("CORE CONNECTION"), 10, Brass, true)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
             [SNew(STextBlock).Font(Font(17, true)).ColorAndOpacity(Ice)
@@ -1091,6 +1164,7 @@ public:
                                 return FText::FromString(Verb + TEXT("   /   ") + LiveHud::Player(State().HandoffTargetPlayerId));
                             })]]]]]];
         RefreshPlacedUnits();
+        RefreshGridChoices();
         RefreshOptions();
     }
 
@@ -1425,6 +1499,7 @@ public:
         if (State().Shooting && State().Shooting->EligibleCount == 1)
         { SelectedShots.Add(State().Shooting->EligibleIndex); }
         RefreshPlacedUnits();
+        RefreshGridChoices();
         Draft.OnSessionChanged(State());
         RefreshOptions();
     }
@@ -1436,6 +1511,8 @@ public:
         // Slate can retain this widget after it leaves the viewport (for example, focus).
         // Its callbacks must outlive the scene without retaining or dereferencing it.
         Scene = nullptr;
+        ++GridVersion;
+        if (GridChoices) { GridChoices->ClearChildren(); }
         ++RosterVersion;
         PlacedRows.Reset();
         if (RosterUnits) { RosterUnits->ClearChildren(); }
@@ -2142,8 +2219,66 @@ void FLiveCoreScene::ClickAt(const FVector2D& Absolute, bool bAimingAtPress)
     SetSelectedModel(ModelTokens.IsValidIndex(Hit) && ModelTokens[Hit].IsValid() ? Hit : INDEX_NONE);
 }
 
+bool FLiveCoreScene::CanDrawGrid() const
+{
+    return Session && SceneError.IsEmpty() && Warhammer::LiveCore::CanShowBoardGrid(
+        Session->GetState(), RenderedSession, RenderedViewer, RenderedProjectionVersion);
+}
+
+void FLiveCoreScene::ClearGrid()
+{
+    if (GridActor.IsValid()) { GridActor->Destroy(); }
+    GridActor.Reset();
+    GridSpacing = 0;
+    bGridUnavailable = false;
+}
+
+void FLiveCoreScene::ChooseGrid(int32 SpacingInches)
+{
+    if (!CanDrawGrid() || (SpacingInches != 0 && SpacingInches != 1 && SpacingInches != 5)) { return; }
+    ClearGrid();
+    if (!SpacingInches) { return; }
+
+    bGridUnavailable = true;
+    const auto Strips = Warhammer::LiveCore::BoardGridTransforms(Session->GetState(), SpacingInches);
+    if (Strips.IsEmpty() || !World() || !Cube.IsValid() || !Material.IsValid() ||
+        !Material->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes)) { return; }
+
+    AActor* Actor = World()->SpawnActor<AActor>();
+    if (!Actor) { return; }
+    Actor->SetFlags(RF_Transient);
+    auto* Batch = NewObject<UInstancedStaticMeshComponent>(Actor, NAME_None, RF_Transient);
+    Actor->SetRootComponent(Batch);
+    Batch->SetMobility(EComponentMobility::Movable);
+    Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Batch->SetGenerateOverlapEvents(false);
+    Batch->SetCanEverAffectNavigation(false);
+    Batch->SetCastShadow(false);
+    auto* Tint = UMaterialInstanceDynamic::Create(Material.Get(), Batch);
+    if (!Tint || !Batch->SetStaticMesh(Cube.Get())) { Actor->Destroy(); return; }
+    Tint->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.024f, 0.058f, 0.066f));
+    Batch->SetMaterial(0, Tint);
+    Batch->AddInstances(Strips, false, false, false);
+    Batch->RegisterComponent();
+    if (!Batch->IsRegistered() || Batch->GetInstanceCount() != Strips.Num()) { Actor->Destroy(); return; }
+    GridActor = Actor;
+    GridSpacing = SpacingInches;
+    bGridUnavailable = false;
+    UpdateGridVisibility();
+}
+
+void FLiveCoreScene::UpdateGridVisibility()
+{
+    if (!GridSpacing) { return; }
+    if (!CanDrawGrid() || !GridActor.IsValid()) { ClearGrid(); return; }
+    const bool bHide = !Camera.IsValid() || !CameraError.IsEmpty() ||
+        !Warhammer::LiveCore::GridReadable(CameraNavigation, GridSpacing);
+    if (GridActor->IsHidden() != bHide) { GridActor->SetActorHiddenInGame(bHide); }
+}
+
 void FLiveCoreScene::Changed()
 {
+    ClearGrid();
     // Never carry a click or a token index across a session notification, even
     // when a failed read or a same-revision refresh retains the previous version.
     if (CameraSurface.IsValid()) { CameraSurface->Cancel(false); }
@@ -2281,6 +2416,7 @@ void FLiveCoreScene::UpdateCameraLayout(const FGeometry& G)
 
 void FLiveCoreScene::UpdateCamera()
 {
+    UpdateGridVisibility();
     if (Camera.IsValid() && CameraNavigation.IsReady())
     { Camera->SetActorLocationAndRotation(CameraNavigation.GetLocation(), CameraNavigation.GetRotation()); }
 }
