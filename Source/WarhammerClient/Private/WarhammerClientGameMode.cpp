@@ -194,9 +194,9 @@ struct FLiveCoreScene
             if (Draft.Offer->IsPathMove())
             {
                 FVector From = DisplayPoint(FVector(Member.StartInches, 0), Bounds.GetCenter());
-                // A short single-model move can lie entirely inside both vehicle footprints.
-                // Lift only the preview above the taller pink disc (top at 2.1 cm).
-                const double LiftCm = Draft.Offer->RequiresSingleMover() ? 2.2 : 0.0;
+                // Short vehicle and Ranger paths can fit entirely under the destination.
+                // Raise the advisory line above the pink marker (top at 2.1 cm).
+                const double LiftCm = (Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove()) ? 2.2 : 0.0;
                 auto Segment = [&](const FVector& To)
                 {
                     const FVector Delta = To - From;
