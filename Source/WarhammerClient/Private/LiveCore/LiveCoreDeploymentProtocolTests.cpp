@@ -436,7 +436,7 @@ bool FLiveCoreRectangularNormalTest::RunTest(const FString& Parameters)
         State.Models[0].Rectangle.IsSet() && State.Models[1].Rectangle.IsSet());
     const auto& Member = Offer.Members[0];
     TestTrue(TEXT("Ordinary direct ground movement with an issued start and support"),
-        Offer.IsPathMove() && !Offer.SupportsWaypoints() && !Offer.AllowsStay() && !Offer.RectangularMoveBoardDigest.IsEmpty() &&
+        Offer.IsPathMove() && !Offer.SupportsWaypoints() && !Offer.AllowsStay() && !Offer.RectangularBoardDigest.IsEmpty() &&
         Member.HasSupport() && Member.Rectangle->LengthInches == 7.5 && Member.Rectangle->WidthInches == 5 &&
         Member.StartInches == FVector2D(9.123456789012345, 7.25) && Member.StartFacingDegrees == 21.5);
     auto Reject = [&](const TCHAR* Before, const TCHAR* After)
@@ -512,7 +512,7 @@ bool FLiveCoreRectangularWitnessTest::RunTest(const FString& Parameters)
     Ends[0].Waypoints.AddDefaulted();
     TestTrue(TEXT("No intermediate pose"), Encode().IsEmpty());
     Ends[0].Waypoints.Reset();
-    Offer.RectangularMoveBoardDigest.Reset();
+    Offer.RectangularBoardDigest.Reset();
     TestTrue(TEXT("No missing board"), Encode().IsEmpty() && !Offer.Matches(*State.Deployment));
     Offer = *State.Deployment;
     Offer.Action = ELiveCoreGroundAction::Advance;
@@ -1697,6 +1697,136 @@ bool FLiveCoreScoutWaypointEnvelopeTest::RunTest(const FString& Parameters)
     Route.Last().FacingDegrees = 360; Block(TEXT("Waypoint facing at upper bound"));
     TestTrue(TEXT("Deployment cannot discard waypoints"), ReadOffer(LiveCoreDeploymentTest::Projection(2)) && Encode().IsEmpty());
     TestTrue(TEXT("Redeployment cannot discard waypoints"), ReadOffer(LiveCoreDeploymentTest::RedeployProjection(2)) && Encode().IsEmpty());
+    return true;
+}
+
+namespace LiveCoreDeploymentTest
+{
+FString RectangleDeployment(int32 Count = 1)
+{
+    FString Body = Projection(Count);
+    Body.ReplaceInline(TEXT(R"("session_id":"session-test")"), TEXT(R"("session_id":"session-test","game_id":"game-1")"));
+    Body.ReplaceInline(TEXT(R"("coordinate_space":)"), TEXT(R"("interaction":{"request_id":"request-1",
+        "selected_or_acting_entity_ids":["unit-1"],"legal_candidate_refs":[]},"coordinate_space":)"));
+    Body.ReplaceInline(TEXT(R"("state":"undeployed")"), TEXT(R"("state":"undeployed",
+        "state_context":{"reserve_kind":null,"transport_unit_instance_id":null})"));
+    Body.ReplaceInline(TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":1.125})"),
+        RectangleSupport);
+    Body.ReplaceInline(TEXT(R"("label":"Submit"}])"), TEXT(R"("label":"Submit Parameterized Payload","payload":{"submission_kind":"parameterized"}}],
+        "interaction":{
+            "schema_version":"interaction-descriptor-v2-variants","interaction_kind":"multi_model_placement",
+            "proposal_kind":"deployment_placement","required_inputs":["model_poses"],
+            "selected_entity_ids":["unit-1"],"submission_kind":"parameterized",
+            "display_hints":{"confirm_label":"Submit Placement","decline_label":null},
+            "constraints":{
+                "candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
+                "exact_model_count":$count,"maximum_distance_in":null,"maximum_selections":$count,
+                "minimum_enemy_distance_in":null,"minimum_selections":$count,"may_enter_engagement_range":null,
+                "must_preserve_coherency":true,"placement_kinds":["deployment"],
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/deployment_placement",
+                "submission_schema_ref":"parameterized-submission.schema.json"
+            },
+            "submission_variants":[{"display_label":"Submit Placement","interaction_kind":"multi_model_placement",
+                "required_inputs":["model_poses"],"variant_id":"deployment_placement",
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/deployment_placement"}]
+        })"));
+    Body.ReplaceInline(TEXT("$count"), *FString::FromInt(Count));
+    return Body;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRectDeployOfferTest,
+    "Warhammer.LiveCore.Unit.Deployment.RectangularOffer", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreRectDeployOfferTest::RunTest(const FString& Parameters)
+{
+    FLiveCoreState State;
+    FString Error;
+    const FString Original = LiveCoreDeploymentTest::RectangleDeployment();
+    auto Read = [&](const FString& Wire)
+    { return LiveCoreProtocol::ReadProjection(Wire, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")); };
+    TestTrue(TEXT("No metadata game"), LiveCoreProtocol::ReadProjection(Original, TEXT("session-test"), State, Error) &&
+        !State.Deployment && State.Options.IsEmpty());
+    if (!TestTrue(TEXT("One unplaced rectangle"), Read(Original) && State.Deployment &&
+        State.Deployment->IsRectangularDeployment() && State.Deployment->HasPlacementContext() &&
+        State.Models.IsEmpty() && State.UnplacedModelCount == 1 && State.Options.IsEmpty())) { return false; }
+    const auto Offer = *State.Deployment;
+    TestTrue(TEXT("No invented start or path"), !Offer.IsPathMove() && !Offer.SupportsWaypoints() &&
+        Offer.Members[0].PlacedPoseDigest.IsEmpty() && Offer.Members[0].HasSupport() &&
+        *Offer.Members[0].Rectangle == FLiveCoreRectangle{7.5, 5.0, 0.0} && !Offer.RectangularBoardDigest.IsEmpty());
+    const auto Mixed = LiveCoreDeploymentTest::RectangleDeployment(2);
+    const auto Both = Mixed.Replace(
+        TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":2.125})"),
+        LiveCoreDeploymentTest::RectangleSupport, ESearchCase::CaseSensitive);
+    TestTrue(TEXT("No mixed group"), Read(Mixed) && State.UnplacedModelCount == 2 && !State.Deployment && State.Options.IsEmpty());
+    TestTrue(TEXT("No pair of rectangular vehicles"), Both != Mixed && Read(Both) &&
+        State.UnplacedModelCount == 2 && !State.Deployment && State.Options.IsEmpty());
+    auto Reject = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const auto Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, Changed != Original && (!Read(Changed) || (!State.Deployment && State.Options.IsEmpty())));
+    };
+    Reject(TEXT(R"("session_id":"session-test","game_id":"game-1")"), TEXT(R"("session_id":"session-test")"));
+    Reject(TEXT(R"("interaction":{"request_id":"request-1")"), TEXT(R"("interaction":{"request_id":"other")"));
+    Reject(TEXT(R"("selected_or_acting_entity_ids":["unit-1"])"), TEXT(R"("selected_or_acting_entity_ids":["other"])"));
+    Reject(TEXT(R"("selected_entity_ids":["unit-1"])"), TEXT(R"("selected_entity_ids":["other"])"));
+    Reject(TEXT(R"("exact_model_count":1)"), TEXT(R"("exact_model_count":2)"));
+    Reject(TEXT(R"("legal_deployment_zones":[{)"), TEXT(R"("legal_deployment_zones":[{"extra":1,)"));
+    Reject(TEXT(R"("submission_kind":"parameterized")"), TEXT(R"("submission_kind":"finite_option")"));
+    Reject(TEXT("choice-1"), TEXT("result-1"));
+    Reject(TEXT(R"("is_attached_rules_unit":false)"), TEXT(R"("is_attached_rules_unit":true)"));
+    Reject(TEXT(R"("reserve_kind":null)"), TEXT(R"("reserve_kind":"reserves")"));
+    Reject(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"other")"));
+    Reject(TEXT(R"("state":"undeployed")"), TEXT(R"("state":"removed")"));
+    Reject(TEXT(R"("center":{"x_inches":0)"), TEXT(R"("center":{"x_inches":1)"));
+    Reject(TEXT(R"("length_inches":7.5)"), TEXT(R"("length_inches":0)"));
+    TestTrue(TEXT("A board change retires the reviewed offer"),
+        Read(Original.Replace(TEXT("max_x_inches\":44"), TEXT("max_x_inches\":45"))) &&
+        State.Deployment && !Offer.Matches(*State.Deployment));
+    TestTrue(TEXT("Local rotation belongs to the support"),
+        Read(Original.Replace(TEXT("rotation_degrees\":0"), TEXT("rotation_degrees\":90"))) &&
+        State.Deployment && State.Deployment->IsRectangularDeployment() &&
+        State.Deployment->Members[0].Rectangle->RotationDegrees == 90 && !Offer.Matches(*State.Deployment));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRectDeployEnvelopeTest,
+    "Warhammer.LiveCore.Unit.Deployment.RectangularEnvelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreRectDeployEnvelopeTest::RunTest(const FString& Parameters)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    FLiveCoreState State;
+    FString Error;
+    if (!TestTrue(TEXT("Rectangular offer"), LiveCoreProtocol::ReadProjection(LiveCoreDeploymentTest::RectangleDeployment(),
+        TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")) && State.Deployment)) { return false; }
+    auto Offer = *State.Deployment;
+    TArray<FLiveCoreDeploymentPose> Poses = {{TEXT("model-1"), FVector2D(40, 57.4), 180}};
+    auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Poses); };
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("One placement envelope"), Boundary::ReadCommandEnvelope(
+        Encode(), Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto& Placements = Payload->GetArrayField(TEXT("model_placements"));
+    if (!TestEqual(TEXT("Only the selected model"), Placements.Num(), 1)) { return false; }
+    const auto Row = Placements[0]->AsObject();
+    const auto Pose = Row->GetObjectField(TEXT("pose"));
+    const auto Point = Pose->GetObjectField(TEXT("position"));
+    TestTrue(TEXT("Reviewed ground pose, original identities and no witness"), Payload->Values.Num() == 10 &&
+        Payload->GetStringField(TEXT("proposal_kind")) == TEXT("deployment_placement") && !Payload->HasField(TEXT("witness")) &&
+        Payload->GetStringField(TEXT("proposal_request_id")) == Offer.RequestId && Envelope.ExpectedSessionRevision == 29 &&
+        Payload->GetObjectField(TEXT("context"))->GetStringField(TEXT("source_rule_id")) == Offer.SourceRuleId &&
+        Row->GetStringField(TEXT("army_id")) == Offer.ArmyId && Row->GetStringField(TEXT("player_id")) == Offer.PlayerId &&
+        Row->GetStringField(TEXT("unit_instance_id")) == Offer.UnitId && Row->GetStringField(TEXT("model_instance_id")) == TEXT("model-1") &&
+        Point->GetNumberField(TEXT("x")) == 40 && Point->GetNumberField(TEXT("y")) == 57.4 &&
+        Point->GetNumberField(TEXT("z")) == 0 && Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == 180);
+    Poses[0].Waypoints.AddDefaulted();
+    TestTrue(TEXT("No placement path"), Encode().IsEmpty());
+    Poses[0].Waypoints.Reset();
+    Offer.Members[0].PlacedPoseDigest = TEXT("already-placed");
+    TestTrue(TEXT("No redeployment"), Encode().IsEmpty());
+    Offer = *State.Deployment;
+    Offer.RectangularBoardDigest.Reset();
+    TestTrue(TEXT("No unbound placement"), Encode().IsEmpty() && !Offer.Matches(*State.Deployment));
     return true;
 }
 

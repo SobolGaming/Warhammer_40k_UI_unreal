@@ -616,9 +616,11 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
     if (!Array(Interaction, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
         (*Variants)[0]->Type != EJson::Object) { return false; }
     const auto Variant = (*Variants)[0]->AsObject();
-    const bool bSetup = Offer.IsScoutReserveSetup();
+    const bool bDeployment = Offer.Action == ELiveCoreGroundAction::Deployment;
+    const bool bSetup = bDeployment || Offer.IsScoutReserveSetup();
     const bool bArrival = bSetup || Offer.IsMovementPlacement();
-    const TCHAR* Schema = bSetup ? TEXT("proposal-payload.schema.json#/$defs/prebattle_placement")
+    const TCHAR* Schema = bDeployment ? TEXT("proposal-payload.schema.json#/$defs/deployment_placement")
+        : bSetup ? TEXT("proposal-payload.schema.json#/$defs/prebattle_placement")
         : bArrival ? TEXT("proposal-payload.schema.json#/$defs/generic_placement") :
         Offer.IsChargeMove() ? TEXT("proposal-payload.schema.json#/$defs/charge_move") :
         Offer.IsFightMovement() ? TEXT("proposal-payload.schema.json#/$defs/fight_movement") :
@@ -633,7 +635,7 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
         return IsString(Descriptor, TEXT("interaction_kind"), TEXT("path_editor")) &&
             ExactStrings(Descriptor, TEXT("required_inputs"), {TEXT("model_paths"), TEXT("final_poses")});
     };
-    // Prebattle publishes the exact squad size. Movement cardinalities are null.
+    // Setup publishes the exact squad size. Movement cardinalities are null.
     for (const TCHAR* Key : {TEXT("exact_model_count"), TEXT("minimum_selections"), TEXT("maximum_selections")})
     {
         if (bSetup ? !MatchesInteger(Constraints, Key, SetupCount) : !Null(Constraints, Key)) { return false; }
@@ -667,6 +669,36 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
         ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("unit"), TEXT("model")}) &&
         Null(Constraints, TEXT("maximum_distance_in")) && Null(Constraints, TEXT("minimum_enemy_distance_in")) &&
         Boolean(Constraints, TEXT("must_preserve_coherency"), bCoherency) && bCoherency;
+}
+
+// SetupProposal already checked the component, membership, mission and player.
+bool OrdinaryDeployment(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonObject>& Pending,
+    const TSharedPtr<FJsonObject>& Option, const FLiveCoreDeploymentRequest& Offer)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Legal = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Zones = nullptr;
+    if (Proposal->Values.Num() != 22 || Pending->Values.Num() != 8 ||
+        !GroundInteraction(Pending, Option, Offer, 1) ||
+        !Array(Proposal, TEXT("legal_deployment_zones"), Legal) || Legal->IsEmpty() ||
+        !Array(Object(Proposal, TEXT("mission_setup")), TEXT("deployment_zones"), Zones)) { return false; }
+
+    // Each legal shape must be the exact public zone with that identity.
+    for (const auto& Entry : *Legal)
+    {
+        const auto Shape = Entry->AsObject();
+        FString Id;
+        if (!String(Shape, TEXT("deployment_zone_id"), Id)) { return false; }
+        bool bFound = false;
+        for (const auto& Zone : *Zones)
+        {
+            if (Zone->Type != EJson::Object) { return false; }
+            if (!IsString(Zone->AsObject(), TEXT("deployment_zone_id"), *Id)) { continue; }
+            if (bFound || !Exact(OfferDigest(Shape), OfferDigest(Zone->AsObject()))) { return false; }
+            bFound = true;
+        }
+        if (!bFound) { return false; }
+    }
+    return true;
 }
 
 bool MatchesUnitLocation(const TSharedPtr<FJsonObject>& Model, ELiveCoreUnitLocation Location, const FString& Transport)
@@ -4012,23 +4044,30 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         if (!IsString(Model, TEXT("model_instance_id"), *Id) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
             !IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) || !IsString(Model, TEXT("rules_unit_instance_id"), *Offer.UnitId) ||
             Field(Model, TEXT("split_origin")).IsValid() || !DisplaySupport(Model, Support) ||
-            (Support.Rectangle.IsSet() && !Offer.RequiresSingleMover() && !(Offer.IsNormalMove() && ModelIds.Num() == 1)))
+            (Support.Rectangle.IsSet() && !Offer.RequiresSingleMover() &&
+             !(ModelIds.Num() == 1 && (Offer.IsNormalMove() || Offer.Action == ELiveCoreGroundAction::Deployment))))
         { return {}; }
-        if (Support.Rectangle.IsSet() && Offer.IsNormalMove())
+        if (Support.Rectangle.IsSet() && (Offer.IsNormalMove() || Offer.Action == ELiveCoreGroundAction::Deployment))
         {
             const auto Location = Object(Model, TEXT("state_context"));
             const auto Board = Object(Projection, TEXT("battlefield_view"));
             const auto Interaction = Object(Board, TEXT("interaction"));
-            const auto Context = Object(Proposal, TEXT("context"));
             if (!IsString(Interaction, TEXT("request_id"), *Offer.RequestId) ||
                 !ExactStrings(Interaction, TEXT("selected_or_acting_entity_ids"), {*Offer.UnitId}) ||
                 !ExactStrings(Interaction, TEXT("legal_candidate_refs"), {}) ||
-                !ExactStrings(Context, TEXT("selected_movement_action_grant_hook_ids"), {}) ||
-                !ExactStrings(Context, TEXT("selected_movement_action_grants"), {}) ||
                 Exact(SourceRequest, SourceResult) || Exact(SourceResult, Offer.RequestId) ||
                 !Location || Location->Values.Num() != 2 || !Null(Location, TEXT("reserve_kind")) ||
                 !Null(Location, TEXT("transport_unit_instance_id"))) { return {}; }
-            Offer.RectangularMoveBoardDigest = OfferDigest(Board);
+            if (Offer.IsNormalMove())
+            {
+                const auto Context = Object(Proposal, TEXT("context"));
+                if (!ExactStrings(Context, TEXT("selected_movement_action_grant_hook_ids"), {}) ||
+                    !ExactStrings(Context, TEXT("selected_movement_action_grants"), {})) { return {}; }
+            }
+            else if (!OrdinaryDeployment(Proposal, Pending, (*Options)[0]->AsObject(), Offer) ||
+                     !SafeId(SourceRequest) || !SafeId(SourceResult) || Exact(SourceRequest, Offer.RequestId))
+            { return {}; }
+            Offer.RectangularBoardDigest = OfferDigest(Board);
         }
         FLiveCoreDeploymentMember Member{Id, Support.RadiusInches};
         Member.Rectangle = Support.Rectangle;
@@ -4091,13 +4130,16 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
     else if (!TransportUnitId.IsEmpty() || !TransportDigest.IsEmpty()) { return false; }
     // Strategic Reserves currently supports only the single-model editor path.
     if (IsStrategicReserves() && Members.Num() != 1) { return false; }
-    if (IsRectangularNormalMove())
+    if (IsRectangularDeployment() &&
+        (!SafeId(RequestId) || !SafeId(GameId) || !SafeId(RulesetHash) || !SafeId(ArmyId))) { return false; }
+    const bool bOrdinaryRectangle = IsRectangularNormalMove() || IsRectangularDeployment();
+    if (bOrdinaryRectangle)
     {
-        if (RectangularMoveBoardDigest.IsEmpty() || !KnownPlayer(PlayerId) || !SafeId(UnitId) ||
-            !SafeId(Members[0].ModelId) || Members[0].PlacedPoseDigest.IsEmpty()) { return false; }
+        if (RectangularBoardDigest.IsEmpty() || !KnownPlayer(PlayerId) || !SafeId(UnitId) ||
+            !SafeId(Members[0].ModelId)) { return false; }
     }
-    else if (!RectangularMoveBoardDigest.IsEmpty()) { return false; }
-    if (RequiresSingleMover() || IsRectangularNormalMove())
+    else if (!RectangularBoardDigest.IsEmpty()) { return false; }
+    if (RequiresSingleMover() || bOrdinaryRectangle)
     {
         if (Members.Num() != 1 || !Members[0].HasSupport() || Members[0].ModelId.TrimStartAndEnd().IsEmpty()) { return false; }
     }
@@ -4174,7 +4216,7 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
 {
     return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
-        Exact(RectangularMoveBoardDigest, Other.RectangularMoveBoardDigest) &&
+        Exact(RectangularBoardDigest, Other.RectangularBoardDigest) &&
         RangerLimitInches == Other.RangerLimitInches && Exact(RangerBoardDigest, Other.RangerBoardDigest) &&
         Exact(FallBackMode, Other.FallBackMode) && Exact(RetreatBoardDigest, Other.RetreatBoardDigest) &&
         Exact(ChargeBoardDigest, Other.ChargeBoardDigest) &&
@@ -6035,7 +6077,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     Candidate.Deployment = DeploymentOffer(P, Pending, Models, SessionId, Candidate);
                     if (Candidate.Deployment.IsSet() &&
                         ((Candidate.Deployment->RequiresSingleMover() && ExpectedGameId.IsEmpty()) ||
-                         (Candidate.Deployment->IsRectangularNormalMove() &&
+                         ((Candidate.Deployment->IsRectangularNormalMove() || Candidate.Deployment->IsRectangularDeployment()) &&
                           (ExpectedGameId.IsEmpty() || !IsString(O, TEXT("game_id"), *ExpectedGameId)))))
                     { Candidate.Deployment.Reset(); }
                 }
