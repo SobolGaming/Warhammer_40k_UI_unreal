@@ -4127,11 +4127,12 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         if (!IsString(Model, TEXT("model_instance_id"), *Id) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
             !IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) || !IsString(Model, TEXT("rules_unit_instance_id"), *Offer.UnitId) ||
             Field(Model, TEXT("split_origin")).IsValid() || !DisplaySupport(Model, Support) ||
-            Support.Ellipse.IsSet() || // Ellipses are display-only across all ground editors.
+            (Support.Ellipse.IsSet() && (ModelIds.Num() != 1 || Offer.Action != ELiveCoreGroundAction::Deployment)) ||
             (Support.Rectangle.IsSet() && !Offer.RequiresSingleMover() &&
              !(ModelIds.Num() == 1 && (Offer.IsNormalMove() || Offer.Action == ELiveCoreGroundAction::Deployment))))
         { return {}; }
-        if (Support.Rectangle.IsSet() && (Offer.IsNormalMove() || Offer.Action == ELiveCoreGroundAction::Deployment))
+        if (Support.Ellipse.IsSet() ||
+            (Support.Rectangle.IsSet() && (Offer.IsNormalMove() || Offer.Action == ELiveCoreGroundAction::Deployment)))
         {
             const auto Location = Object(Model, TEXT("state_context"));
             const auto Board = Object(Projection, TEXT("battlefield_view"));
@@ -4151,10 +4152,11 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             else if (!OrdinaryDeployment(Projection, Proposal, Pending, (*Options)[0]->AsObject(), Offer) ||
                      !SafeId(SourceRequest) || !SafeId(SourceResult) || Exact(SourceRequest, Offer.RequestId))
             { return {}; }
-            Offer.RectangularBoardDigest = OfferDigest(Board);
+            Offer.OrdinaryBoardDigest = OfferDigest(Board);
         }
         FLiveCoreDeploymentMember Member{Id, Support.RadiusInches};
         Member.Rectangle = Support.Rectangle;
+        Member.Ellipse = Support.Ellipse;
         if (Offer.RequiresPlacedStart())
         {
             // ReadProjection has already validated this model's pose and facing.
@@ -4214,16 +4216,16 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
     else if (!TransportUnitId.IsEmpty() || !TransportDigest.IsEmpty()) { return false; }
     // Strategic Reserves currently supports only the single-model editor path.
     if (IsStrategicReserves() && Members.Num() != 1) { return false; }
-    if (IsRectangularDeployment() &&
+    if (!IsEllipticalDeployment() && HasEllipticalMember()) { return false; }
+    if ((IsRectangularDeployment() || IsEllipticalDeployment()) &&
         (!SafeId(RequestId) || !SafeId(GameId) || !SafeId(RulesetHash) || !SafeId(ArmyId))) { return false; }
-    const bool bOrdinaryRectangle = IsRectangularNormalMove() || IsRectangularDeployment();
-    if (bOrdinaryRectangle)
+    if (RequiresOrdinaryBoard())
     {
-        if (RectangularBoardDigest.IsEmpty() || !KnownPlayer(PlayerId) || !SafeId(UnitId) ||
+        if (OrdinaryBoardDigest.IsEmpty() || !KnownPlayer(PlayerId) || !SafeId(UnitId) ||
             !SafeId(Members[0].ModelId)) { return false; }
     }
-    else if (!RectangularBoardDigest.IsEmpty()) { return false; }
-    if (RequiresSingleMover() || bOrdinaryRectangle)
+    else if (!OrdinaryBoardDigest.IsEmpty()) { return false; }
+    if (RequiresSingleMover() || RequiresOrdinaryBoard())
     {
         if (Members.Num() != 1 || !Members[0].HasSupport() || Members[0].ModelId.TrimStartAndEnd().IsEmpty()) { return false; }
     }
@@ -4300,7 +4302,7 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
 {
     return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
-        Exact(RectangularBoardDigest, Other.RectangularBoardDigest) &&
+        Exact(OrdinaryBoardDigest, Other.OrdinaryBoardDigest) &&
         RangerLimitInches == Other.RangerLimitInches && Exact(RangerBoardDigest, Other.RangerBoardDigest) &&
         Exact(FallBackMode, Other.FallBackMode) && Exact(RetreatBoardDigest, Other.RetreatBoardDigest) &&
         Exact(ChargeBoardDigest, Other.ChargeBoardDigest) &&
@@ -6161,7 +6163,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     Candidate.Deployment = DeploymentOffer(P, Pending, Models, SessionId, Candidate);
                     if (Candidate.Deployment.IsSet() &&
                         ((Candidate.Deployment->RequiresSingleMover() && ExpectedGameId.IsEmpty()) ||
-                         ((Candidate.Deployment->IsRectangularNormalMove() || Candidate.Deployment->IsRectangularDeployment()) &&
+                         (Candidate.Deployment->RequiresOrdinaryBoard() &&
                           (ExpectedGameId.IsEmpty() || !IsString(O, TEXT("game_id"), *ExpectedGameId)))))
                     { Candidate.Deployment.Reset(); }
                 }

@@ -4,6 +4,7 @@
 
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "LiveCore/LiveCoreDeploymentAim.h"
 #include "Migration/CoreBoundaryEvidence.h"
 #include "Misc/AutomationTest.h"
 #include <limits>
@@ -436,7 +437,7 @@ bool FLiveCoreRectangularNormalTest::RunTest(const FString& Parameters)
         State.Models[0].Rectangle.IsSet() && State.Models[1].Rectangle.IsSet());
     const auto& Member = Offer.Members[0];
     TestTrue(TEXT("Ordinary direct ground movement with an issued start and support"),
-        Offer.IsPathMove() && !Offer.SupportsWaypoints() && !Offer.AllowsStay() && !Offer.RectangularBoardDigest.IsEmpty() &&
+        Offer.IsPathMove() && !Offer.SupportsWaypoints() && !Offer.AllowsStay() && !Offer.OrdinaryBoardDigest.IsEmpty() &&
         Member.HasSupport() && Member.Rectangle->LengthInches == 7.5 && Member.Rectangle->WidthInches == 5 &&
         Member.StartInches == FVector2D(9.123456789012345, 7.25) && Member.StartFacingDegrees == 21.5);
     auto Reject = [&](const TCHAR* Before, const TCHAR* After)
@@ -512,7 +513,7 @@ bool FLiveCoreRectangularWitnessTest::RunTest(const FString& Parameters)
     Ends[0].Waypoints.AddDefaulted();
     TestTrue(TEXT("No intermediate pose"), Encode().IsEmpty());
     Ends[0].Waypoints.Reset();
-    Offer.RectangularBoardDigest.Reset();
+    Offer.OrdinaryBoardDigest.Reset();
     TestTrue(TEXT("No missing board"), Encode().IsEmpty() && !Offer.Matches(*State.Deployment));
     Offer = *State.Deployment;
     Offer.Action = ELiveCoreGroundAction::Advance;
@@ -1769,13 +1770,168 @@ bool FLiveCoreEllipticalEditorsTest::RunTest(const FString& Parameters)
             State.UnplacedModelCount == Unplaced && (Placed == 0 || State.Models.ContainsByPredicate(
                 [](const FLiveCoreModel& Model) { return Model.Ellipse.IsSet(); })));
     };
-    Check(TEXT("No placement or invented pose"), RectangleDeployment(), RectangleSupport, 0, 1);
+    Check(TEXT("No elliptical member in a group"), Projection(2), Member, 0, 2);
     Check(TEXT("No single Normal Move"), RectangleNormalProjection(), RectangleSupport, 1, 0);
     Check(TEXT("No partial Normal Move"), NormalProjection(5), Member, 5, 0);
     Check(TEXT("No partial redeployment"), RedeployProjection(5), Member, 5, 0);
     Check(TEXT("No Scout path"), ScoutProjection(5), Member, 5, 0);
     Check(TEXT("No Advance path"), AdvanceProjection(5), Member, 5, 0);
     Check(TEXT("No elliptical carrier"), DisembarkProjection(1, ELiveCoreGroundAction::TacticalDisembark), Carrier, 1, 1);
+    return true;
+}
+
+namespace LiveCoreDeploymentTest
+{
+// Reuse the complete single-component setup request and board. Keep the
+// support's local angle different from the editable model facing.
+FString EllipticalDeployment(int32 Count = 1)
+{
+    return RectangleDeployment(Count).Replace(RectangleSupport,
+        TEXT(R"({"kind":"ellipse","center":{"x_inches":0,"y_inches":0},
+        "length_inches":4.75,"width_inches":3.625,"rotation_degrees":17.5,"radius_inches":null,"vertices":[]})"),
+        ESearchCase::CaseSensitive);
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOvalDeployOfferTest,
+    "Warhammer.LiveCore.Unit.Deployment.EllipticalOffer", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreOvalDeployOfferTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeploymentTest;
+    FLiveCoreState State;
+    FString Error;
+    const auto Original = EllipticalDeployment();
+    auto Read = [&](const FString& Wire)
+    { return LiveCoreProtocol::ReadProjection(Wire, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")); };
+    TestTrue(TEXT("Authenticated game required"), LiveCoreProtocol::ReadProjection(
+        Original, TEXT("session-test"), State, Error) && !State.Deployment && State.Options.IsEmpty());
+    if (!TestTrue(TEXT("Only one ordinary unplaced ellipse"), Read(Original) && State.Deployment &&
+        State.Deployment->IsEllipticalDeployment() && !State.Deployment->IsRectangularDeployment() &&
+        State.Deployment->HasPlacementContext() && State.Models.IsEmpty() && State.UnplacedModelCount == 1 &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty())) { return false; }
+    const auto Offer = *State.Deployment;
+    const auto& Member = Offer.Members[0];
+    TestTrue(TEXT("No invented start, radius, rectangle or path"),
+        !Offer.OrdinaryBoardDigest.IsEmpty() && !Offer.IsPathMove() && !Offer.SupportsWaypoints() &&
+        Member.ModelId == TEXT("model-1") && Member.PlacedPoseDigest.IsEmpty() && Member.HasSupport() &&
+        !Member.Rectangle && Member.RadiusInches == 0.0 && *Member.Ellipse == FLiveCoreEllipse{4.75, 3.625, 17.5});
+    auto Reject = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Original, ESearchCase::CaseSensitive) && Read(Changed) &&
+            !State.Deployment && State.Options.IsEmpty() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+            State.Models.IsEmpty() && State.UnplacedModelCount == 1);
+    };
+    Reject(TEXT(R"("session_id":"session-test","game_id":"game-1")"), TEXT(R"("session_id":"session-test")"));
+    Reject(TEXT(R"("interaction":{"request_id":"request-1")"), TEXT(R"("interaction":{"request_id":"other")"));
+    Reject(TEXT(R"("selected_entity_ids":["unit-1"])"), TEXT(R"("selected_entity_ids":["other"])"));
+    Reject(TEXT(R"("exact_model_count":1)"), TEXT(R"("exact_model_count":2)"));
+    Reject(TEXT(R"("battlefield_state":{"battlefield_id":"field-1")"), TEXT(R"("battlefield_state":{"battlefield_id":"other")"));
+    Reject(TEXT(R"("x_inches":8)"), TEXT(R"("x_inches":9)"));
+    Reject(TEXT(R"("circle_cutouts":[])"), TEXT(R"("circle_cutouts":[{}])"));
+    Reject(TEXT(R"("is_attached_rules_unit":false)"), TEXT(R"("is_attached_rules_unit":true)"));
+    Reject(TEXT(R"("state":"undeployed")"), TEXT(R"("state":"undeployed","split_origin":{})"));
+    Reject(TEXT(R"("pose":null)"), TEXT(R"("pose":{"position":{"x_inches":2,"y_inches":3,"z_inches":0},"facing_degrees":0})"));
+    Reject(TEXT(R"("reserve_kind":null)"), TEXT(R"("reserve_kind":"reserves")"));
+    Reject(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"other")"));
+    Reject(TEXT(R"("kind":"ellipse")"), TEXT(R"("kind":"Ellipse")"));
+    Reject(TEXT(R"("center":{"x_inches":0)"), TEXT(R"("center":{"x_inches":1)"));
+    Reject(TEXT(R"("length_inches":4.75)"), TEXT(R"("length_inches":0)"));
+    Reject(TEXT(R"("length_inches":4.75)"), TEXT(R"("length_inches":3)"));
+    Reject(TEXT(R"("width_inches":3.625)"), TEXT(R"("width_inches":-2)"));
+    Reject(TEXT(R"("rotation_degrees":17.5)"), TEXT(R"("rotation_degrees":360)"));
+    Reject(TEXT(R"("radius_inches":null)"), TEXT(R"("radius_inches":2)"));
+    Reject(TEXT(R"("vertices":[])"), TEXT(R"("vertices":[{}])"));
+    const auto Mixed = EllipticalDeployment(2);
+    TestTrue(TEXT("No partial editor for an ellipse and circle"), Read(Mixed) && !State.Deployment &&
+        State.UnplacedModelCount == 2 && State.Options.IsEmpty());
+    const auto Pair = Mixed
+        .Replace(TEXT(R"("kind":"circle","length_inches":null,"width_inches":null)"),
+            TEXT(R"("kind":"ellipse","length_inches":4,"width_inches":3)"))
+        .Replace(TEXT(R"("radius_inches":2.125)"), TEXT(R"("radius_inches":null)"));
+    TestTrue(TEXT("Two ellipses have no partial editor"), !Pair.Contains(TEXT(R"("kind":"circle")")) &&
+        Read(Pair) && !State.Deployment && State.UnplacedModelCount == 2 && State.Options.IsEmpty());
+    TestTrue(TEXT("A changed public board invalidates review"), Read(Original.Replace(TEXT("field-1"), TEXT("field-2"))) &&
+        State.Deployment && !Offer.Matches(*State.Deployment));
+    TestTrue(TEXT("Local rotation changes without a new proposal"), Read(Original.Replace(TEXT("17.5"), TEXT("30"))) &&
+        State.Deployment && State.Deployment->IsEllipticalDeployment() &&
+        State.Deployment->ProposalDigest == Offer.ProposalDigest &&
+        State.Deployment->Members[0].Ellipse->RotationDegrees == 30 && !Offer.Matches(*State.Deployment));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOvalDeployEnvelopeTest,
+    "Warhammer.LiveCore.Unit.Deployment.EllipticalEnvelope", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreOvalDeployEnvelopeTest::RunTest(const FString& Parameters)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = TEXT("session-test");
+    FString Error;
+    if (!TestTrue(TEXT("Elliptical offer"), LiveCoreProtocol::ReadProjection(LiveCoreDeploymentTest::EllipticalDeployment(),
+        TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")) &&
+        State.Deployment && State.Deployment->IsEllipticalDeployment())) { return false; }
+    auto Offer = *State.Deployment;
+    FDeploymentDraft Draft;
+    FDeploymentAim Aim;
+    TArray<FDeploymentRow> Rows = {{TEXT("model-1"), TEXT(""), TEXT(""), TEXT("180")}};
+    if (!TestTrue(TEXT("Pick ground, preserve facing and review locally"),
+        !Aim.Arm(State, 0, 0) && Aim.Arm(State, 0) && Aim.Apply(State, FVector2D(40, 57.4), Rows) &&
+        Draft.Review(Offer, Rows) && Draft.Offer && Draft.Offer->Matches(Offer) &&
+        Draft.Poses.Num() == 1 && State.Models.IsEmpty() && State.AcceptedActionCount == 0)) { return false; }
+    auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Draft.Poses); };
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("Ordinary placement envelope"), Boundary::ReadCommandEnvelope(
+        Encode(), Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto& Placements = Payload->GetArrayField(TEXT("model_placements"));
+    if (!TestEqual(TEXT("One placement"), Placements.Num(), 1)) { return false; }
+    const auto Row = Placements[0]->AsObject();
+    const auto Pose = Row->GetObjectField(TEXT("pose"));
+    const auto Point = Pose->GetObjectField(TEXT("position"));
+    TestTrue(TEXT("Original identities, ground coordinates and model facing without local rotation or shape"),
+        Envelope.ExpectedSessionRevision == Offer.Revision && Envelope.RequestId && *Envelope.RequestId == Offer.RequestId &&
+        Payload->Values.Num() == 10 && !Payload->HasField(TEXT("witness")) && Row->Values.Num() == 5 &&
+        Payload->GetStringField(TEXT("proposal_request_id")) == Offer.RequestId &&
+        Payload->GetStringField(TEXT("proposal_kind")) == TEXT("deployment_placement") &&
+        Payload->GetStringField(TEXT("game_id")) == Offer.GameId &&
+        Payload->GetStringField(TEXT("ruleset_descriptor_hash")) == Offer.RulesetHash &&
+        Payload->GetStringField(TEXT("placement_kind")) == TEXT("deployment") &&
+        Payload->GetStringField(TEXT("setup_step")) == TEXT("deploy_armies") &&
+        Payload->GetObjectField(TEXT("context"))->GetStringField(TEXT("source_rule_id")) == Offer.SourceRuleId &&
+        Row->GetStringField(TEXT("army_id")) == Offer.ArmyId && Row->GetStringField(TEXT("player_id")) == Offer.PlayerId &&
+        Row->GetStringField(TEXT("unit_instance_id")) == Offer.UnitId && Row->GetStringField(TEXT("model_instance_id")) == TEXT("model-1") &&
+        Point->GetNumberField(TEXT("x")) == 40 && Point->GetNumberField(TEXT("y")) == 57.4 &&
+        Point->GetNumberField(TEXT("z")) == 0 && Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == 180);
+    auto Block = [&](const TCHAR* Label)
+    {
+        FDeploymentDraft Invalid;
+        TestTrue(Label, !Offer.HasPlacementContext() && !Offer.Matches(*Draft.Offer) &&
+            Encode().IsEmpty() && !Invalid.Review(Offer, Rows));
+        Offer = *State.Deployment;
+    };
+    Offer.OrdinaryBoardDigest.Reset(); Block(TEXT("Missing board"));
+    Offer.Members[0].PlacedPoseDigest = TEXT("placed"); Block(TEXT("Not a replacement"));
+    Offer.Members[0].RadiusInches = 1; Block(TEXT("Contradictory circle"));
+    Offer.Members[0].Rectangle = FLiveCoreRectangle{4.75, 3.625, 17.5}; Block(TEXT("Contradictory rectangle"));
+    Offer.Members[0].Ellipse->LengthInches = 0; Block(TEXT("Zero length"));
+    Offer.Members[0].Ellipse->LengthInches = 3; Block(TEXT("Oval length below width"));
+    Offer.Members[0].Ellipse->WidthInches = std::numeric_limits<double>::infinity(); Block(TEXT("Nonfinite width"));
+    Offer.Members[0].Ellipse->RotationDegrees = 360; Block(TEXT("Invalid rotation"));
+    Offer.Members[0].Ellipse->WidthInches += 0.25;
+    TestFalse(TEXT("Member dimensions independently bind review"), Offer.Matches(*Draft.Offer));
+    Offer = *State.Deployment;
+    Draft.Poses[0].Waypoints.AddDefaulted();
+    TestTrue(TEXT("No waypoint on a placement"), Encode().IsEmpty());
+    Draft.Poses[0].Waypoints.Reset();
+    Draft.Poses[0].ModelId = TEXT("MODEL-1");
+    TestTrue(TEXT("Case-sensitive identity"), Encode().IsEmpty());
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Refresh retires the preview"), !Draft.Offer && Draft.Poses.IsEmpty() && Draft.Rows.IsEmpty());
     return true;
 }
 
@@ -1796,7 +1952,7 @@ bool FLiveCoreRectDeployOfferTest::RunTest(const FString& Parameters)
     const auto Offer = *State.Deployment;
     TestTrue(TEXT("No invented start or path"), !Offer.IsPathMove() && !Offer.SupportsWaypoints() &&
         Offer.Members[0].PlacedPoseDigest.IsEmpty() && Offer.Members[0].HasSupport() &&
-        *Offer.Members[0].Rectangle == FLiveCoreRectangle{7.5, 5.0, 0.0} && !Offer.RectangularBoardDigest.IsEmpty());
+        *Offer.Members[0].Rectangle == FLiveCoreRectangle{7.5, 5.0, 0.0} && !Offer.OrdinaryBoardDigest.IsEmpty());
     const auto Mixed = LiveCoreDeploymentTest::RectangleDeployment(2);
     const auto Both = Mixed.Replace(
         TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":2.125})"),
@@ -1914,7 +2070,7 @@ bool FLiveCoreRectDeployEnvelopeTest::RunTest(const FString& Parameters)
     Offer.Members[0].PlacedPoseDigest = TEXT("already-placed");
     TestTrue(TEXT("No redeployment"), Encode().IsEmpty());
     Offer = *State.Deployment;
-    Offer.RectangularBoardDigest.Reset();
+    Offer.OrdinaryBoardDigest.Reset();
     TestTrue(TEXT("No unbound placement"), Encode().IsEmpty() && !Offer.Matches(*State.Deployment));
     return true;
 }
