@@ -317,10 +317,9 @@ bool CenteredCircle(const TSharedPtr<FJsonObject>& Model, double& Radius)
 // Battle only. The inspector reads placed models. Save receipts can also
 // confirm destroyed models. During setup a visible opponent datacard
 // can report starting wounds in place of the private formation's current value.
-TOptional<FLiveCoreWounds> InspectorWounds(const TSharedPtr<FJsonObject>& Projection,
-    const TSharedPtr<FJsonObject>& Model, const FLiveCoreModel& Token, bool bDestroyed = false)
+TSharedPtr<FJsonObject> InspectorDetail(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Model, const FLiveCoreModel& Token, FString& UnitId)
 {
-    FString UnitId;
     if (!IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
         !KnownPlayer(Token.OwnerPlayerId) || !SafeId(Token.Id) ||
         !String(Model, TEXT("unit_instance_id"), UnitId) || !SafeId(UnitId)) { return {}; }
@@ -335,12 +334,121 @@ TOptional<FLiveCoreWounds> InspectorWounds(const TSharedPtr<FJsonObject>& Projec
             !Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason"))) { return {}; }
     }
     TArray<FString> Members;
-    int64 Remaining = 0, Starting = 0;
     if (!IsString(Unit, TEXT("owner_player_id"), *Token.OwnerPlayerId) ||
         !StringIds(Unit, TEXT("model_instance_ids"), Members) ||
         !Members.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Token.Id); }) ||
-        !IsString(Detail, TEXT("model_instance_id"), *Token.Id) ||
-        !Revision(Detail, TEXT("starting_wounds"), Starting) || Starting < 1 || Starting > MAX_int32 ||
+        !IsString(Detail, TEXT("model_instance_id"), *Token.Id)) { return {}; }
+    return Detail;
+}
+
+// A visible unit cannot claim a model from another unit, even if each placed
+// model appears in its own display list. Keep the board usable on disagreement.
+bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const TArray<FLiveCoreModel>& Placed)
+{
+    if (Placed.IsEmpty()) { return true; }
+    const auto Units = Object(Projection, TEXT("unit_display_by_id"));
+    if (!Units) { return false; }
+    TSet<FString> OnBoard;
+    for (const auto& Item : Placed)
+    {
+        if (Item.PlacedUnitId.IsEmpty()) { return false; }
+        if (const auto* Key = OnBoard.Find(Item.PlacedUnitId))
+        {
+            if (!Exact(*Key, Item.PlacedUnitId)) { return false; }
+        }
+        else { OnBoard.Add(Item.PlacedUnitId); }
+    }
+    // Check the entire key before any lookup. A zero in a JSON string must
+    // never turn it into an alias for an existing model or unit.
+    TMap<FString, TSharedPtr<FJsonObject>> Battlefield;
+    for (const auto& Pair : Models->Values)
+    {
+        const FString Id(Pair.Key.Len(), *Pair.Key);
+        if (!SafeId(Id) || Battlefield.Contains(Id)) { return false; }
+        Battlefield.Add(Id, Pair.Value->AsObject());
+    }
+    const auto Cards = Object(Projection, TEXT("model_display_by_id"));
+    if (!Cards) { return false; }
+    TSet<FString> VisibleMembers;
+    for (const auto& Pair : Cards->Values)
+    {
+        const auto Card = Pair.Value->Type == EJson::Object ? Pair.Value->AsObject() : nullptr;
+        if (!IsString(Card, TEXT("visible_status"), TEXT("visible"))) { continue; }
+        const auto Redaction = Object(Card, TEXT("redaction"));
+        bool bHidden = true;
+        FString CardId, UnitId;
+        if (!Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason")) ||
+            !String(Card, TEXT("model_instance_id"), CardId) || !SafeId(CardId) ||
+            !FStringView(*Pair.Key, Pair.Key.Len()).Equals(CardId, ESearchCase::CaseSensitive) ||
+            !String(Card, TEXT("unit_instance_id"), UnitId) || !SafeId(UnitId)) { return false; }
+        if (const auto* Key = OnBoard.Find(UnitId))
+        {
+            // FString container lookup folds case. Verify the complete
+            // identity of the returned record, including non-token members.
+            const auto Member = Battlefield.FindRef(CardId);
+            if (!Exact(*Key, UnitId) || !IsString(Member, TEXT("model_instance_id"), *CardId) ||
+                !IsString(Member, TEXT("unit_instance_id"), *UnitId)) { return false; }
+            VisibleMembers.Add(CardId);
+        }
+    }
+    TSet<FString> ListedMembers;
+    // Core discloses reserve datacards too. A second visible claim on a
+    // placed model is ambiguous even if that other unit has no board token.
+    for (const auto& Pair : Units->Values)
+    {
+        const auto Unit = Pair.Value->Type == EJson::Object ? Pair.Value->AsObject() : nullptr;
+        if (!IsString(Unit, TEXT("visible_status"), TEXT("visible"))) { continue; }
+        const FString Key(Pair.Key.Len(), *Pair.Key);
+        if (!SafeId(Key)) { return false; }
+        const auto Redaction = Object(Unit, TEXT("redaction"));
+        bool bHidden = true;
+        TArray<FString> Members;
+        FString Owner;
+        if (!IsString(Unit, TEXT("unit_instance_id"), *Pair.Key) ||
+            !Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason")) ||
+            !String(Unit, TEXT("owner_player_id"), Owner) || !KnownPlayer(Owner) ||
+            !StringIds(Unit, TEXT("model_instance_ids"), Members)) { return false; }
+        const auto* PlacedKey = OnBoard.Find(Key);
+        if (PlacedKey && !Exact(*PlacedKey, Key)) { return false; }
+        for (const auto& Id : Members)
+        {
+            if (!SafeId(Id)) { return false; }
+            const auto Member = Battlefield.FindRef(Id);
+            FString MemberUnit;
+            if (!PlacedKey && (!String(Member, TEXT("unit_instance_id"), MemberUnit) ||
+                !OnBoard.Contains(MemberUnit))) { continue; }
+            if (!IsString(Member, TEXT("model_instance_id"), *Id) ||
+                !IsString(Member, TEXT("unit_instance_id"), *Pair.Key) ||
+                !IsString(Member, TEXT("owner_player_id"), *Owner)) { return false; }
+            ListedMembers.Add(Id);
+        }
+    }
+    // Check the reverse join too. A model without a token can still claim
+    // a placed unit. Both public displays must agree before grouping it.
+    for (const auto& Pair : Battlefield)
+    {
+        const auto& Member = Pair.Value;
+        FString Physical, Rules;
+        if (!String(Member, TEXT("unit_instance_id"), Physical) || !SafeId(Physical) ||
+            !String(Member, TEXT("rules_unit_instance_id"), Rules) || !SafeId(Rules)) { return false; }
+        const bool bPhysical = OnBoard.Contains(Physical);
+        const bool bRules = OnBoard.Contains(Rules);
+        if (!bPhysical && !bRules) { continue; }
+        // Only ordinary units are supported. A second component can have
+        // a different physical ID while sharing the placed unit's rules ID.
+        if (!bPhysical || !bRules || !Exact(Physical, Rules) || Field(Member, TEXT("split_origin")) ||
+            !ListedMembers.Contains(Pair.Key) || !VisibleMembers.Contains(Pair.Key)) { return false; }
+        if (!IsString(Member, TEXT("state"), TEXT("placed")) && !IsString(Member, TEXT("state"), TEXT("destroyed")) &&
+            !IsString(Member, TEXT("state"), TEXT("removed"))) { return false; }
+    }
+    return true;
+}
+
+TOptional<FLiveCoreWounds> InspectorWounds(const TSharedPtr<FJsonObject>& Detail, bool bDestroyed = false)
+{
+    int64 Remaining = 0, Starting = 0;
+    if (!Detail || !Revision(Detail, TEXT("starting_wounds"), Starting) || Starting < 1 || Starting > MAX_int32 ||
         !Revision(Detail, TEXT("wounds_remaining"), Remaining) || (Remaining == 0) != bDestroyed || Remaining > Starting) { return {}; }
     return FLiveCoreWounds{static_cast<int32>(Remaining), static_cast<int32>(Starting)};
 }
@@ -5178,7 +5286,8 @@ bool ConfirmSaveRemoval(const FObject& Projection, const FObject& Row)
     if (!IsString(Row, TEXT("state"), TEXT("destroyed")) || !IsString(Row, TEXT("owner_player_id"), TEXT("player-a")) ||
         !String(Row, TEXT("model_instance_id"), Defender.Id)) { return false; }
     Defender.OwnerPlayerId = TEXT("player-a");
-    const auto Wounds = InspectorWounds(Projection, Row, Defender, true);
+    FString DefenderUnit;
+    const auto Wounds = InspectorWounds(InspectorDetail(Projection, Row, Defender, DefenderUnit), true);
     return Wounds.IsSet() && Wounds->Starting == 24 && Wounds->Remaining == 0;
 }
 
@@ -5429,8 +5538,17 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         if (!Exact(ModelState, TEXT("placed"))) { OutError = TEXT("Unsupported Core model placement state."); return false; }
         if (!Pose.IsValid() || !DisplaySupport(Model, Item))
         { OutError = TEXT("Placed model lacks supported actual pose/support geometry."); return false; }
-        Item.Wounds = InspectorWounds(P, Model, Item);
+        FString CurrentUnit;
+        const auto Detail = InspectorDetail(P, Model, Item, CurrentUnit);
+        Item.Wounds = InspectorWounds(Detail);
+        if (Detail && IsString(Model, TEXT("rules_unit_instance_id"), *CurrentUnit) && !Field(Model, TEXT("split_origin")) &&
+            MatchesUnitLocation(Model, ELiveCoreUnitLocation::Battlefield, FString()))
+        { Item.PlacedUnitId = MoveTemp(CurrentUnit); }
         Candidate.Models.Add(MoveTemp(Item));
+    }
+    if (!ConsistentPlacedMembership(P, Models, Candidate.Models))
+    {
+        for (auto& Item : Candidate.Models) { Item.PlacedUnitId.Reset(); }
     }
     if (!PublicRosters(P, Candidate, OutError)) { return false; }
     Candidate.PublicPoints = ReadPublicPoints(P, SessionId, Candidate);
@@ -5673,6 +5791,7 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
 {
     InvalidateDecisionPresentation(State);
     State.bDisplayDeclineSnapshot = false;
+    for (auto& Model : State.Models) { Model.PlacedUnitId.Reset(); }
     State.PublicPoints.Reset();
     State.UnplacedModelCount = 0;
     State.bHasPublicArmyRosters = false;

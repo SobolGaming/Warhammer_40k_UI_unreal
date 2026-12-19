@@ -161,6 +161,82 @@ int32 FocusForModel(const FLiveCoreState& State, int32 ModelIndex)
     return FocusMembers(State, Found).Contains(ModelIndex) ? Found : INDEX_NONE;
 }
 
+TArray<FPlacedUnitRow> PlacedUnitRows(const FLiveCoreState& State)
+{
+    if (!CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot) { return {}; }
+    auto Player = [](const FString& Id)
+    {
+        return Id.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) ||
+            Id.Equals(TEXT("player-b"), ESearchCase::CaseSensitive);
+    };
+    if (!Player(State.ViewerPlayerId)) { return {}; }
+
+    // Do not present a partial group if a placed model lacks a verified ordinary unit.
+    // Reserve, embarked and destroyed models never enter State.Models.
+    TArray<int32> Order;
+    Order.Reserve(State.Models.Num());
+    for (int32 Index = 0; Index < State.Models.Num(); ++Index)
+    {
+        const auto& Model = State.Models[Index];
+        if (!Player(Model.OwnerPlayerId) || Model.Id.IsEmpty() || Model.PlacedUnitId.IsEmpty()) { return {}; }
+        Order.Add(Index);
+    }
+    Order.Sort([&](int32 A, int32 B)
+    { return State.Models[A].Id.Compare(State.Models[B].Id, ESearchCase::CaseSensitive) < 0; });
+    for (int32 I = 1; I < Order.Num(); ++I)
+    {
+        if (State.Models[Order[I - 1]].Id.Equals(State.Models[Order[I]].Id, ESearchCase::CaseSensitive)) { return {}; }
+    }
+    // Stable sort keeps the model IDs in exact order within each unit.
+    Order.StableSort([&](int32 A, int32 B)
+    {
+        const auto& Left = State.Models[A];
+        const auto& Right = State.Models[B];
+        const int32 OwnerOrder = Left.OwnerPlayerId.Compare(Right.OwnerPlayerId, ESearchCase::CaseSensitive);
+        if (OwnerOrder != 0) { return OwnerOrder < 0; }
+        return Left.PlacedUnitId.Compare(Right.PlacedUnitId, ESearchCase::CaseSensitive) < 0;
+    });
+
+    TArray<FPlacedUnitRow> Rows;
+    for (int32 Index : Order)
+    {
+        const auto& Model = State.Models[Index];
+        if (Rows.IsEmpty() || !Rows.Last().OwnerPlayerId.Equals(Model.OwnerPlayerId, ESearchCase::CaseSensitive) ||
+            !Rows.Last().UnitId.Equals(Model.PlacedUnitId, ESearchCase::CaseSensitive))
+        {
+            auto& NewRow = Rows.AddDefaulted_GetRef();
+            NewRow.OwnerPlayerId = Model.OwnerPlayerId;
+            NewRow.UnitId = Model.PlacedUnitId;
+            NewRow.SessionId = State.SessionId;
+            NewRow.ViewerPlayerId = State.ViewerPlayerId;
+            NewRow.Revision = State.ProjectionRevision;
+            NewRow.ProjectionVersion = State.ProjectionVersion;
+        }
+        Rows.Last().Members.Add(Index);
+        Rows.Last().ModelIds.Add(Model.Id);
+    }
+    return Rows;
+}
+
+int32 InspectPlacedUnit(const FLiveCoreState& State, const FPlacedUnitRow& Row, int32 SelectedModel)
+{
+    if (!Row.SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) ||
+        !Row.ViewerPlayerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
+        Row.Revision != State.ProjectionRevision || Row.ProjectionVersion != State.ProjectionVersion) { return INDEX_NONE; }
+    for (const auto& Current : PlacedUnitRows(State))
+    {
+        if (!Current.OwnerPlayerId.Equals(Row.OwnerPlayerId, ESearchCase::CaseSensitive) ||
+            !Current.UnitId.Equals(Row.UnitId, ESearchCase::CaseSensitive)) { continue; }
+        if (Row.Members != Current.Members || Row.ModelIds.Num() != Current.ModelIds.Num()) { return INDEX_NONE; }
+        for (int32 I = 0; I < Current.ModelIds.Num(); ++I)
+        {
+            if (!Current.ModelIds[I].Equals(Row.ModelIds[I], ESearchCase::CaseSensitive)) { return INDEX_NONE; }
+        }
+        return Current.Members.Contains(SelectedModel) ? SelectedModel : Current.Members[0];
+    }
+    return INDEX_NONE;
+}
+
 FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)
 {
     if (ShowDeclineSnapshot(State, State.SessionId, State.ViewerPlayerId, State.ProjectionVersion))

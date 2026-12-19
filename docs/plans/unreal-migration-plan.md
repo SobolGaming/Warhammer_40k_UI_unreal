@@ -1,12 +1,48 @@
 # Unreal client migration and development plan
 
-**Revision 346, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 349, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL2 — Inspect placed units from the roster and the board
+
+[PR #65](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/65) merged at 2026-12-19 12:48:36 UTC as `a8530663cb7a6bbdd1746b419a35f2cba7444996`. [PR #66](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/66) starts there on `codex/p3-roster-focus`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Reuse the [Movement focus](../development/p3-movement-focus.md) scenario to check two ordinary placed squads. Overlap cycling, hover, attached units and physical groups remain separate.
+
+### Implementation
+
+- [x] Add a list of visible placed units in the Roster tab and wide inspector. Keep the original army disclosure separate. Use exact public owner, unit and model identities. Exclude unplaced models. Suppress the optional list if identity or membership is ambiguous.
+- [x] Inspect from each list and show which row contains the selection from the board or Action tab. Preserve a selected member where possible. Only focus an action when Core supplied that unit as an option.
+- [x] Keep local inspection free of commands. Clear it on refresh, viewer changes and submission. Reject stale rows.
+
+### Verification
+
+- [x] Run independent reviews, negative controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live first Movement game. Verify grouping, member selection, refresh, handoff and agreement with both player views.
+- [x] **P3ROSTER-V1 — Find both units.** At compact size check both placed squads, original roster and absence of reserve controls. Inspect A, check Action focus, select from the board and inspect B. Refresh with unchanged revision and zero acceptances.
+- [x] **P3ROSTER-V2 — Hand off and select once.** Check the hidden transition, B’s inspection without A’s controls and the wide list. Return as A. Confirm no inherited focus. Inspect and explicitly submit the placed unit once. Expect HTTP 200, one acceptance, no selection and three movement actions. Close before choosing one, verify both views and confirm cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-roster-focus.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+The optional list now compares complete model and unit IDs on the battlefield and both public displays, including after a casualty. Synthetic tests cover conflicting reserve and rules membership, case changes, malformed identifiers and arrival states. They verify that ambiguous groups disappear while the board stays usable. The evidence preserves the six earlier candidates, their review findings and the C2664 build failure at `3684014`.
+
+Codex verified runtime `238d42ba409c670337f60c49c3e07b52ea56bb2f` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [666 checks and both source reviews](evidence/2026-12-19-p3roster-native.json) passed. The initial build emitted the existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The final incremental build succeeded without those warnings. Both squads were available for inspection. One explicit selection opened A’s movement actions. Both player views confirmed all fourteen model records were unchanged. The dedicated host exited normally in 1.42 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Attachments, split units and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `238d42b` has 50 files (988,469,425 bytes). The nested executable SHA-256 is `726db7f16d04e7e7cdf704e83452e85b0a038a963a8ec27e43fb56fc4ad48f7d`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-roster-focus.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3roster\238d42b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P3ROSTER-V1 and P3ROSTER-V2 passed](evidence/2026-12-19-p3roster-visible.json) using Computer Use from 13:17:44 to 13:20:29 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `238d42b` at checkpoint `7f1569d` with a separate Core 49.3.0 host. At 1201 × 721 the roster listed two squads of five above the original public selections. The four reserve models had no board controls. A’s row highlighted all five members and the corresponding Action choice. Clicks on B and A changed the roster focus. Inspecting A again retained member 004. B’s row cleared A’s highlight. Refresh cleared the selection at A’s revision 80 with zero acceptances. Both handoffs hid the private view and cleared the selection. B could inspect A but had no action at revision 73. Selecting B in the maximized right sidebar updated both lists and the highlighted model. A returned to revision 80 with no selection. A’s one explicit infantry submission produced HTTP 200, one acceptance and revision 83. Normal Move, Advance and Remain Stationary were left unanswered. The selection cleared. The game and launcher exited normally. Both player views confirmed the unchanged models and A’s three actions. The host survived the client and stopped normally. The linked evidence indexes the private reports and 31 screenshots. No owner retest is required.
 
 ## P5-FI14 — Inspect and use Frenzied Resilience after Sweep
 
@@ -2495,7 +2531,7 @@ Verification:
 
 ### P3 — Complete battlefield presentation, picking and selection
 
-[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. Roster focus, hover, overlap cycling and component groups remain open.
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. Hover, overlap cycling and component groups remain open.
 
 Implementation:
 
