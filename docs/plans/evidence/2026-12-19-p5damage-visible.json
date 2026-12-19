@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "ee4dec706cb1d438b66894dc7a9042bc274aa57f",
+  "criteria": "cc45cf44a448f072ca642024e4f1dd43a2b14ecb",
+  "runtimeSource": "7149290c207f164314a97d682eaa15cd7567e448",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 986010801,
+    "executableSha256": "6e68dc62930296b951517c031756c9a2f1f6003d12b5c1686780dc5f3ac68550",
+    "inventory": {
+      "privatePath": ".local/development/p5damage-outside-copy.json",
+      "sha256": "16503978c041ee0b4b93ca31e028151e2c478c29b3ab1f30c4463ee268c202c5"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5damage-package-result.json",
+      "sha256": "4d28bd3e160824b663c93a7eab01d6a7db625558695d6938345100c92aa3a6b6"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "c0cdd13ace54b8f3aa8246fc2f70915c35358fb2",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5damage-visible-20261219T075728Z-0141b267e05c4270a88243f44b30c9b6/result.json",
+    "sha256": "aa1435c57b7e8b5ce4fec6fb984b42ddb275d2cbcbd1615d72b1236d2f90e6a9"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T07:57:28.5140887Z",
+    "finishedUtc": "2026-12-19T07:59:33.6861792Z",
+    "gameLifetimeSeconds": 122.412208,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 22,
+    "index": {
+      "privatePath": ".local/development/p5damage-visible-captures/index.json",
+      "sha256": "858ee80434003b983e1f17452ef72a3fbbee17a36487b38202074eca501f2a73"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5damage-screen-verify.json",
+    "sha256": "a7ec2643c1d005468b64d05a74b965cf85da4d345f253cf5ca7ba2125f89f034"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5damage-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T07:59:37.4935134Z"
+  },
+  "P5DAMAGE-V1": "A saw the last invulnerable save of 4 and a 1 CP offer. Both vehicles started at 24 of 24 wounds. Refresh cleared the inspection and preserved the die at revision 307 with zero submissions. One decline reached HTTP 200 with one acceptance at revision 321. The old save controls cleared. Core requested a stratagem target and the client identified that editor as unsupported.",
+  "P5DAMAGE-V2": "A and B both saw two placed vehicles after the private handoff cleared inspection. Scrolling the compact inspector showed A at 8 of 24 wounds and B at 24 of 24. A remained at (21.5, 57.46) facing 0° and B at (29.25, 57.46) facing 180°. B waited for A. The new decision remained pending.",
+  "limits": "Windows x64. Survival observed graphically. Destruction verified in the separate native game, collateral D6+2 in synthetic controls, no new stratagem response or Linux claim.",
+  "log": {
+    "privatePath": ".local/development/p5damage-visible-20261219T075728Z-0141b267e05c4270a88243f44b30c9b6/native.log",
+    "sha256": "8310edded606b3b087243e6016dfb53f65c65853a9e9ba2146ab7a9239c836ab"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "8d5a6cde7f943e777f0a8692386f88ad507629d6"
+}

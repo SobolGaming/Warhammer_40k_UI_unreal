@@ -103,7 +103,9 @@ $hostInfo = & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Managed -Port 8765
 & ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath
 ```
 
-Logs/bootstrap/shutdown marker/receipt are under `.local/development/core-host/<run>`. Without `-ReceiptPath`, Stop uses only the current Managed receipt. It verifies PID, creation time and executable, requests shutdown with a shared 5-second grace (`-GraceSeconds`,1–5), then allows 3 seconds for verified owned termination (`-CleanupSeconds`,1–3). Marker/persistence/other-process errors do not bypass remaining cleanup. STOPPED requires confirmed exit. Attach receipts return `ATTACHED_NOT_STOPPED`; never kill by port/name.
+Logs/bootstrap/shutdown marker/receipt are under `.local/development/core-host/<run>`. Without `-ReceiptPath`, Stop uses only the current Managed receipt. It verifies PID, creation time and executable, requests shutdown with a shared 5-second default grace (`-GraceSeconds`, 1–15), then allows 3 seconds for verified owned termination (`-CleanupSeconds`,1–3). Marker/persistence/other-process errors do not bypass remaining cleanup. STOPPED requires confirmed exit. Attach receipts return `ATTACHED_NOT_STOPPED`; never kill by port/name.
+
+A long Fight can leave enough history in the reference process that its normal exit takes over five seconds. For a dedicated test server started by the same operator, request up to 15 seconds with `./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15`. Keep the separate three-second cleanup limit. Check both `status` and `forcedTermination`. A forced stop still fails the normal shutdown check. Start-Client continues to use the five-second default.
 
 ### Preserved previews
 

@@ -69,8 +69,8 @@ def check_defender(events, game, before, request, accepted):
     melee.check_offer(tail[-1], game, request, events[8])
 
 
-def prepare(*, capture=None):
-    saved = melee.prepare()
+def prepare(*, capture=None, decline_terror=False):
+    saved = melee.prepare(decline_terror=decline_terror)
     session = saved["session_id"]
     submit_strike(session, saved["baseline"][B])
     actor = melee.verify(saved)

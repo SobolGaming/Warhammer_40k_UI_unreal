@@ -65,9 +65,9 @@ def check_following(asked, request, ctx, before):
             and request["request_id"] == asked["request_id"], "stale roll opportunity")
 
 
-def prepare(*, need_defense=False):
+def prepare(*, need_defense=False, decline_terror=False):
     captured = {}
-    saved = hit.prepare(capture=captured)
+    saved = hit.prepare(capture=captured, decline_terror=decline_terror)
     session, baseline = saved["session_id"], saved["baseline"]
     game = session.removeprefix("session-")
     if need_defense and all(baseline[p]["defender_offered"] is False for p in (A, B)):

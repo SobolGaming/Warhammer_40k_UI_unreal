@@ -726,7 +726,7 @@ bool FLiveCoreFightSaveDetailsTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Wrong acting player"), Generic(TEXT(R"("acting_player_id":"player-b")"), TEXT(R"("acting_player_id":"player-a")")));
     TestTrue(TEXT("Wrong controller"), Generic(TEXT(R"("controller_id":"player-a")"), TEXT(R"("controller_id":"player-b")")));
     TestTrue(TEXT("Wrong catalog"), Generic(TEXT("save_roll"), TEXT("wound_roll")));
-    TestTrue(TEXT("No-save allocation is not a saving throw"), Generic(TEXT("attack_sequence.save.invulnerable"), TEXT("attack_sequence.save.no_save")));
+    TestTrue(TEXT("No-save allocation is not a saving throw"), Generic(TEXT("attack_sequence.save.invulnerable"), TEXT("attack_sequence.allocation_order.no_save")));
     State.WoundOutcome.Emplace();
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
     TestFalse(TEXT("No previous outcome on refresh"), State.WoundOutcome.IsSet());

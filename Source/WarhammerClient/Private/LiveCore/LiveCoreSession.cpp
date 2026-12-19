@@ -278,6 +278,36 @@ bool CenteredCircle(const TSharedPtr<FJsonObject>& Model, double& Radius)
         Number(Shape, TEXT("radius_inches"), Radius) && Radius > 0;
 }
 
+// Only inspect placed battle tokens. During setup a visible opponent datacard
+// can report starting wounds in place of the private formation's current value.
+TOptional<FLiveCoreWounds> InspectorWounds(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Model, const FLiveCoreModel& Token)
+{
+    FString UnitId;
+    if (!IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
+        !KnownPlayer(Token.OwnerPlayerId) || !SafeId(Token.Id) ||
+        !String(Model, TEXT("unit_instance_id"), UnitId) || !SafeId(UnitId)) { return {}; }
+
+    const auto Unit = Object(Object(Projection, TEXT("unit_display_by_id")), *UnitId);
+    const auto Detail = Object(Object(Projection, TEXT("model_display_by_id")), *Token.Id);
+    for (const auto& Row : {Unit, Detail})
+    {
+        const auto Redaction = Object(Row, TEXT("redaction"));
+        bool bHidden = true;
+        if (!IsString(Row, TEXT("visible_status"), TEXT("visible")) || !IsString(Row, TEXT("unit_instance_id"), *UnitId) ||
+            !Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason"))) { return {}; }
+    }
+    TArray<FString> Members;
+    int64 Remaining = 0, Starting = 0;
+    if (!IsString(Unit, TEXT("owner_player_id"), *Token.OwnerPlayerId) ||
+        !StringIds(Unit, TEXT("model_instance_ids"), Members) ||
+        !Members.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Token.Id); }) ||
+        !IsString(Detail, TEXT("model_instance_id"), *Token.Id) ||
+        !Revision(Detail, TEXT("starting_wounds"), Starting) || Starting < 1 || Starting > MAX_int32 ||
+        !Revision(Detail, TEXT("wounds_remaining"), Remaining) || Remaining < 1 || Remaining > Starting) { return {}; }
+    return FLiveCoreWounds{static_cast<int32>(Remaining), static_cast<int32>(Starting)};
+}
+
 bool DisplaySupport(const TSharedPtr<FJsonObject>& Model, FLiveCoreModel& Item)
 {
     if (CenteredCircle(Model, Item.RadiusInches)) { return true; }
@@ -4177,6 +4207,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         if (!Exact(ModelState, TEXT("placed"))) { OutError = TEXT("Unsupported Core model placement state."); return false; }
         if (!Pose.IsValid() || !DisplaySupport(Model, Item))
         { OutError = TEXT("Placed model lacks supported actual pose/support geometry."); return false; }
+        Item.Wounds = InspectorWounds(P, Model, Item);
         Candidate.Models.Add(MoveTemp(Item));
     }
     if (!PublicRosters(P, Candidate, OutError)) { return false; }

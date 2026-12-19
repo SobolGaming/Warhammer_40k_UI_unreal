@@ -166,6 +166,10 @@ FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)
             Text += FString::Printf(TEXT("\nRectangular support (in)   %.3f x %.3f   Local Rotation   %.3f°"),
                 Support.LengthInches, Support.WidthInches, Support.RotationDegrees);
         }
+        if (Model.Wounds.IsSet())
+        {
+            Text += FString::Printf(TEXT("\nWounds   %d of %d remaining"), Model.Wounds->Remaining, Model.Wounds->Starting);
+        }
         Text += TEXT("\nClick empty space to clear.");
     }
     else if (!State.Models.IsEmpty())

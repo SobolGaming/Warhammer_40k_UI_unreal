@@ -306,6 +306,63 @@ bool FLiveCoreProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInspectorWoundsTest,
+    "Warhammer.LiveCore.Unit.Inspection.VisibleWounds", LiveSessionTestFlags)
+bool FLiveCoreInspectorWoundsTest::RunTest(const FString& Parameters)
+{
+    using Warhammer::LiveCore::ModelSummary;
+    FString Text, Error;
+    if (!Load(*this, TEXT("wire/movement_before/playerA.json"), Text)) { return false; }
+    E01::FReadError ReadError;
+    TSharedPtr<FJsonObject> Root;
+    if (!E01::ParseObject(Text, Root, ReadError)) { AddError(TEXT("Invalid movement control.")); return false; }
+    const auto P = Root->GetObjectField(TEXT("projection"));
+    const FString Id(TEXT("army-beta:scout-redeploy-unit:core-intercessor-like:001"));
+    const auto Token = P->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"))->GetObjectField(Id);
+    const auto Detail = P->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Id);
+    const auto Unit = P->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Token->GetStringField(TEXT("unit_instance_id")));
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    auto Summary = [&]()
+    {
+        if (!LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error))
+        { AddError(Error); return FString(); }
+        const int32 Index = State.Models.IndexOfByPredicate([&](const FLiveCoreModel& M)
+        { return M.Id.Equals(Id, ESearchCase::CaseSensitive); });
+        return ModelSummary(State, Index);
+    };
+    Detail->SetNumberField(TEXT("wounds_remaining"), 1);
+    TestTrue(TEXT("Placed opponent shows both public values"), Summary().Contains(TEXT("Wounds   1 of 2 remaining")));
+    State.bHandoffPending = true;
+    TestFalse(TEXT("Handoff suppresses inspection"), Summary().Contains(TEXT("Wounds")));
+    State.bHandoffPending = false;
+    P->SetStringField(TEXT("stage"), TEXT("setup"));
+    TestFalse(TEXT("Setup values can be masked"), Summary().Contains(TEXT("Wounds")));
+    P->SetStringField(TEXT("stage"), TEXT("battle"));
+    for (const auto& Row : {Unit, Detail})
+    {
+        const auto Redaction = Row->GetObjectField(TEXT("redaction"));
+        Redaction->SetBoolField(TEXT("hidden"), true);
+        TestFalse(TEXT("Redaction clears an earlier value"), Summary().Contains(TEXT("Wounds")));
+        Redaction->SetBoolField(TEXT("hidden"), false);
+    }
+    Detail->SetStringField(TEXT("model_instance_id"), Id.ToUpper());
+    TestFalse(TEXT("Case changes break the join"), Summary().Contains(TEXT("Wounds")));
+    Detail->SetStringField(TEXT("model_instance_id"), Id);
+    for (double Value : {0.0, 1.5, 3.0})
+    {
+        Detail->SetNumberField(TEXT("wounds_remaining"), Value);
+        TestFalse(TEXT("Invalid live count is omitted"), Summary().Contains(TEXT("Wounds")));
+    }
+    Detail->SetNumberField(TEXT("wounds_remaining"), 2);
+    TestTrue(TEXT("Refresh replaces the count"), Summary().Contains(TEXT("Wounds   2 of 2 remaining")));
+    Token->SetStringField(TEXT("state"), TEXT("destroyed"));
+    TestFalse(TEXT("A retained pose supplies no inspector values"), Summary().Contains(TEXT("Wounds")));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreModelInventoryTest, "Warhammer.LiveCore.Unit.ModelInventory", LiveSessionTestFlags)
 bool FLiveCoreModelInventoryTest::RunTest(const FString& Parameters)
 {

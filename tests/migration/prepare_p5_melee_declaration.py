@@ -90,8 +90,8 @@ def baseline_row(session, viewer, before):
     return row
 
 
-def prepare():
-    saved = clarity.prepare()
+def prepare(*, decline_terror=False):
+    saved = clarity.prepare(decline_terror=decline_terror)
     session, original = saved["session_id"], saved["baseline"][B]
     row, view, request = pile.snapshot(session, B, True)
     require(all(row[k] == original[k] for k in ("revision", "request", "decision", "rows", "ledgers")),

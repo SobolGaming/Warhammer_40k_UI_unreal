@@ -1,0 +1,170 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "ee4dec706cb1d438b66894dc7a9042bc274aa57f",
+  "criteria": "cc45cf44a448f072ca642024e4f1dd43a2b14ecb",
+  "runtimeSource": "7149290c207f164314a97d682eaa15cd7567e448",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 986010801,
+    "executableSha256": "6e68dc62930296b951517c031756c9a2f1f6003d12b5c1686780dc5f3ac68550",
+    "inventory": {
+      "privatePath": ".local/development/p5damage-outside-copy.json",
+      "sha256": "16503978c041ee0b4b93ca31e028151e2c478c29b3ab1f30c4463ee268c202c5"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5damage-package-result.json",
+      "sha256": "4d28bd3e160824b663c93a7eab01d6a7db625558695d6938345100c92aa3a6b6"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T073751Z-ac69d394/uat-stdout.log",
+      "sha256": "b8b4b2eb2a7e828867847be57bf08d6f9504cfdd871435fc975d2f40cac059ec"
+    },
+    "startedUtc": "2026-12-19T07:37:51.9447328Z",
+    "finishedUtc": "2026-12-19T07:39:17.2290648Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5damage-offline.json",
+    "sha256": "3e0d3db420c15f5f1c1d8b06ae16444fcb91a897930ff56eeffbe39b2f95e17a"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T073951Z-7f46420cdbbd498ca3bda97229863b4b/result.json",
+        "sha256": "78522c662e60c7dc64d28c4324ce30d2bd940935472f3b65db51a440215035b1"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T073958Z-dafde05009994ec28d4787e0bb935769/result.json",
+        "sha256": "d2108c38d3ce1530bc3b200688e42b0696b9a2ca687fa928e3f7488dfd46ffb9"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 125,
+      "report": {
+        "privatePath": ".local/development/p5damage-unit-20261219T073921Z/result.json",
+        "sha256": "e8ff199d7b7c1be6aeab34dd68eca20ca7ca7f89a9156e92ca970092475605dc"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T074701Z-a491b80dbbc34a21a76f72d6c9969482/result.json",
+        "sha256": "2ae3a995dd82bd3198d1823b044b35a8d08ea1b59afbe23ebf89a7bf4d5d1ac1"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5damage-attach-result.json",
+        "sha256": "effd8e066316ace1ebc456590a3cf7edec80eac6b97f2fdbf0aafcfb722cd628"
+      }
+    },
+    "DamageSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5damage-ingress-20261219T075201Z/result.json",
+        "sha256": "3cc5d9de08b91333d9cea828ed1e1af63de9787a074eabd04b430beda79fa4cb"
+      },
+      "views": {
+        "privatePath": ".local/development/p5damage-ingress-verification.json",
+        "sha256": "e2ac8b6e7a74c519114da8e61ff3f0022fc226e2a37e1e5d343d141bc8aeff8c"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T074722Z-5f392c390bba46f8a53dbed09ba34c59/receipt.json",
+      "sha256": "ad591f7787ec59b59bc6f5405986283301096d773acbef78dff2caee6f70dcc3"
+    },
+    "normalExitSeconds": 4.338957,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5damage-real-outer-stop.json",
+    "sha256": "e517a9ebecfc77e90e9b5ba6ffadf79b2a17ace8138527e5842e3688fe2d19af"
+  },
+  "testsFinishedUtc": "2026-12-19T07:52:29.9598361Z",
+  "helperRevision": "8d5a6cde7f943e777f0a8692386f88ad507629d6",
+  "offlineVerifier": {
+    "passed": 269,
+    "report": {
+      "privatePath": ".local/development/p5damage-verifier.json",
+      "sha256": "a1a30b3189f00990087dc2847c257b62762db3b622d7a78fb089470d1a019f90"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 556,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5damage-code.md",
+      "sha256": "fc774af9af6210fd3c98e49b163e9108768a62e4a97ab5bb91d1df70a980b27f"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5damage-req.md",
+      "sha256": "9afca4ba0b79a06c69bc7fafd86fb39fe549bdcb56b35990e062f3f5cca0b22d"
+    }
+  },
+  "supersededVerifier": {
+    "source": "7149290c207f164314a97d682eaa15cd7567e448",
+    "reviews": "Both requested changes for the D3 collateral fixture. No graphical run of this version.",
+    "code": {
+      "privatePath": ".local/development/p5damage-initial-7149290/p5damage-code.md",
+      "sha256": "6dc67ffce0edf5beefd3c9f76a02fca4db198a62b81d294476a73563b5844370"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5damage-initial-7149290/p5damage-req.md",
+      "sha256": "2276d8cd805111d1fe5b9034b9b608fe96db8af63a00bdd6a951952454ec069b"
+    },
+    "verifier": {
+      "privatePath": ".local/development/p5damage-initial-7149290/p5damage-verifier.json",
+      "sha256": "ee8e28e1d7d32a073ceacfce4812073f53eed8691094a9b744ffed9ddef21846"
+    },
+    "attach": {
+      "privatePath": ".local/development/p5damage-initial-7149290/p5damage-attach-result.json",
+      "sha256": "bc506655cf70703b9b07a8120661ee81591ace65c95e04d44f13fd46d112204c"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5damage-initial-7149290/p5damage-real-outer-stop.json",
+      "sha256": "b3c5ca6d7d15af77fbdc8329bf23e5e62de6122db1a335f2c887ed6b214bbdb6"
+    },
+    "native": {
+      "privatePath": ".local/development/p5damage-initial-7149290/p5damage-ingress-summary.json",
+      "sha256": "bff71aeb27d7a936c735a053543b1b03ae47d25de8da354609f56daf387e1165"
+    },
+    "views": {
+      "privatePath": ".local/development/p5damage-initial-7149290/p5damage-ingress-verification.json",
+      "sha256": "a4e09d7a615a991b127442dae5f7ea000fb588d020965ac9de9eec8261f6c948"
+    },
+    "observed": "Earlier live test kept A’s save of 6. Both viewers showed A 16/24 and B 24/24 with a pending stratagem target proposal for A. No collateral damage exercised. Normal shutdown in 4.36 seconds. Excluded from final count."
+  },
+  "commands": [
+    "See docs/development/p5-melee-damage.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "A refreshed and declined the last save once. Both histories and the inspector confirmed the visible models and their remaining wounds after handoff. In this game A kept a 2, was destroyed and disappeared from the board. B remained at 24 of 24 wounds. Both views reported one placed and one unplaced model. The next request was B’s movement proposal. The dedicated host exited normally in 4.34 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Single Strike group against a vehicle. The D6+2 collateral path has synthetic coverage only. Paid save re-rolls, subsequent choices and Linux remain outside the test."
+}

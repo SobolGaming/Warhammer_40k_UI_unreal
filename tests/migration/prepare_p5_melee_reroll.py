@@ -23,8 +23,8 @@ def require(ok, reason):
         raise SystemExit(f"P5 melee re-roll failed — {reason}")
 
 
-def prepare():
-    saved = wound.prepare(need_defense=True)
+def prepare(*, decline_terror=False):
+    saved = wound.prepare(need_defense=True, decline_terror=decline_terror)
     session, baseline = saved["session_id"], saved["baseline"]
     game = session.removeprefix("session-")
     if all(baseline[p]["defender_offered"] is False for p in (A, B)):

@@ -22,8 +22,8 @@ def require(ok, reason):
         raise SystemExit(f"P5 selected fighter failed — {reason}")
 
 
-def prepare():
-    saved = activation.prepare()
+def prepare(*, decline_terror=False):
+    saved = activation.prepare(decline_terror=decline_terror)
     session, original = saved["session_id"], saved["baseline"][B]
     row, _, request = pile.snapshot(session, B, True, following=activation.ACTIVATE)
     require(all(row[key] == original[key] for key in ("revision", "request", "decision", "rows", "ledgers"))

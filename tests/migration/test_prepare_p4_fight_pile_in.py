@@ -114,6 +114,27 @@ def history():
     return json.loads(json.dumps([events, original, dict(asked, is_parameterized=False)]))
 
 
+class FightDeclineTests(unittest.TestCase):
+    def test_b_decline_requires_exact_actor_and_empty_effects(self):
+        request = dict(TURN, catalog_record_id="catalog", hook_id="hook", player_id=B, selection_clause_id="rule",
+                       source_model_instance_id=None, source_rule_id="terror", source_unit_instance_id=units[B])
+        option = dict(option_id="skip", payload=dict(use_ability=False))
+        issued = dict(payload=request, options=[option])
+        result = dict(actor_id=B, decision_type=check.impact.FIGHT, request_id="request", result_id="result",
+                      selected_option_id="skip", payload=option["payload"])
+        record = dict(record_id="record", request=issued, result=result)
+        selected = dict(request, attack_sequence_id=None, persisting_effects=[], request_id="request",
+                        result_id="result", selected_option_id="skip", target_unit_instance_id=None, use_ability=False)
+        with patch.object(check.fight, "ability") as ability:
+            check.check_nonuse(record, selected, "game", {"request": "request"}, B)
+            ability.assert_called_once_with(issued, "game", B)
+            for fault in (dict(persisting_effects=[{}]), dict(target_unit_instance_id=units[A]), dict(use_ability=True)):
+                with self.assertRaises(SystemExit):
+                    check.check_nonuse(record, dict(selected, **fault), "game", {"request": "request"}, B)
+            with self.assertRaises(SystemExit):
+                check.check_nonuse(record, selected, "game", {"request": "request"}, A)
+
+
 class PileInHistoryTests(unittest.TestCase):
     def setUp(self):
         self.events, self.original, self.pending = history()

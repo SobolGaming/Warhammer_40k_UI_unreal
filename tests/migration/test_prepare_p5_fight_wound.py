@@ -188,7 +188,8 @@ class FightWoundTests(unittest.TestCase):
                 revisions[p] = events[-1]["sequence_number"]
                 reads.append((row(requests[i + 1], revisions[p]), dict(game_id=GAME), requests[i + 1]))
 
-        def prepare(*, capture):
+        def prepare(*, capture, decline_terror):
+            self.assertFalse(decline_terror)
             capture.update({p: (requests[0], dice) for p in (A, B)})
             return dict(session_id=SESSION, baseline=rows)
 
