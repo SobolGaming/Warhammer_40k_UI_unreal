@@ -99,6 +99,8 @@ struct FLiveCoreScene
     void ClearGrid();
     void ChooseGrid(int32 SpacingInches);
     void UpdateGridVisibility();
+    // Keep the same local indices as State.Objectives, including failed mesh creation.
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> ObjectiveTokens;
     // Parallel to the current projection's placed-model array. Never join by roster position.
     TArray<TWeakObjectPtr<UStaticMeshComponent>> ModelTokens;
     int32 SelectedModel = INDEX_NONE;
@@ -139,6 +141,7 @@ struct FLiveCoreScene
     FReply BeginAim(int32 Index, int32 Via);
     void CancelAim();
     bool BoardRay(const FVector2D& Absolute, FVector& Origin, FVector& Ray) const;
+    int32 PickMarker(const FVector& Origin, const FVector& Ray) const;
     int32 PickToken(const FVector& Origin, const FVector& Ray) const;
     void ClickAt(const FVector2D& Absolute, bool bAimingAtPress);
     void SetSelectedModel(int32 Index)
@@ -256,6 +259,7 @@ struct FLiveCoreScene
         ClearPreview();
         SelectedModel = FocusedOption = INDEX_NONE;
         FocusedModels.Reset();
+        ObjectiveTokens.Reset();
         ModelTokens.Reset();
         for (const auto& Actor : BoardActors) { if (Actor.IsValid()) { Actor->Destroy(); } }
         BoardActors.Empty();
@@ -2195,16 +2199,17 @@ public:
             else if (!E.GetCursorDelta().IsZero())
             {
                 FVector Origin, Ray;
-                const int32 Hit = Scene->BoardRay(Cursor.ScreenPhysical, Origin, Ray)
-                    ? Scene->PickToken(Origin, Ray) : INDEX_NONE;
+                const bool bHasRay = Scene->BoardRay(Cursor.ScreenPhysical, Origin, Ray);
+                const int32 Hit = bHasRay ? Scene->PickToken(Origin, Ray) : INDEX_NONE;
+                const int32 Marker = bHasRay && Hit == INDEX_NONE ? Scene->PickMarker(Origin, Ray) : INDEX_NONE;
                 const auto& State = Scene->Session->GetState();
-                if (Hover.Update(State, Hit))
+                if (Hover.Update(State, Hit, Marker))
                 {
                     const FString Details = Hover.Details(State);
                     HoverText->SetText(FText::FromString(Details));
                     HoverLayer->SetVisibility(Details.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
                 }
-                if (Hit != INDEX_NONE)
+                if (Hit != INDEX_NONE || Marker != INDEX_NONE)
                 {
                     HoverLayer->SetVAlign(Cursor.Logical.Y * 2 > G.GetLocalSize().Y + CameraHelpHeight
                         ? VAlign_Top : VAlign_Bottom);
@@ -2289,7 +2294,7 @@ public:
     }
 #endif
 private:
-    Warhammer::LiveCore::FModelHover Hover;
+    Warhammer::LiveCore::FBoardHover Hover;
     TSharedPtr<SBox> HoverLayer;
     TSharedPtr<STextBlock> HoverText;
     bool bAimingAtPress = false;
@@ -2463,6 +2468,13 @@ bool FLiveCoreScene::BoardRay(const FVector2D& Absolute, FVector& Origin, FVecto
     if (Pixel.ContainsNaN() || Pixel.X < 0 || Pixel.Y < 0 || Pixel.X >= Pixels.X || Pixel.Y >= Pixels.Y)
     { return false; }
     return Controller->DeprojectScreenPositionToWorld(Pixel.X, Pixel.Y, Origin, Ray);
+}
+
+int32 FLiveCoreScene::PickMarker(const FVector& Origin, const FVector& Ray) const
+{
+    const int32 Hit = Warhammer::LiveCore::PickObjective(Session->GetState(), Origin, Ray);
+    return ObjectiveTokens.IsValidIndex(Hit) && ObjectiveTokens[Hit].IsValid() && ObjectiveTokens[Hit]->IsVisible()
+        ? Hit : INDEX_NONE;
 }
 
 int32 FLiveCoreScene::PickToken(const FVector& Origin, const FVector& Ray) const
@@ -2648,8 +2660,9 @@ void FLiveCoreScene::RebuildBoard()
     }
     for (const auto& Objective : State.Objectives)
     {
-        Disc(DisplayPoint(Objective.PositionInches, Centre) + FVector(0, 0, 0.35),
-            Objective.RadiusInches, 0.7, FLinearColor(0.95f, 0.68f, 0.12f));
+        constexpr double Height = Warhammer::LiveCore::ObjectiveHeightCm;
+        ObjectiveTokens.Add(Disc(DisplayPoint(Objective.PositionInches, Centre) + FVector(0, 0, Height * 0.5),
+            Objective.RadiusInches, Height, FLinearColor(0.95f, 0.68f, 0.12f)));
     }
     for (const auto& Model : State.Models)
     {

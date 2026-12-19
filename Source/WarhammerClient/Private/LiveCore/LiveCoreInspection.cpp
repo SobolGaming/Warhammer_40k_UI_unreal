@@ -281,6 +281,19 @@ int32 InspectPlacedUnit(const FLiveCoreState& State, const FPlacedUnitRow& Row, 
 
 namespace
 {
+bool CanHoverObjective(const FLiveCoreState& State, int32 Index)
+{
+    if (!CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot ||
+        !State.Objectives.IsValidIndex(Index)) { return false; }
+    const auto& Marker = State.Objectives[Index];
+    if (!Marker.HasDisplayData()) { return false; }
+    for (const auto& Other : State.Objectives)
+    {
+        if (&Other != &Marker && Other.Id.Equals(Marker.Id, ESearchCase::CaseSensitive)) { return false; }
+    }
+    return true;
+}
+
 bool CanHoverModel(const FLiveCoreState& State, int32 Index)
 {
     if (!CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot ||
@@ -293,45 +306,105 @@ bool CanHoverModel(const FLiveCoreState& State, int32 Index)
 }
 }
 
-bool FModelHover::IsCurrent(const FLiveCoreState& State) const
+int32 PickObjective(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction)
+{
+    if (!CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot ||
+        State.BoardBoundsInches.Min.ContainsNaN() || State.BoardBoundsInches.Max.ContainsNaN() ||
+        OriginCm.ContainsNaN() || Direction.ContainsNaN()) { return INDEX_NONE; }
+    const FVector Ray = Direction.GetSafeNormal();
+    if (Ray.IsNearlyZero()) { return INDEX_NONE; }
+
+    int32 Hit = INDEX_NONE;
+    double Nearest = TNumericLimits<double>::Max();
+    const FVector2D Centre = State.BoardBoundsInches.GetCenter();
+    for (int32 Index = 0; Index < State.Objectives.Num(); ++Index)
+    {
+        const auto& Marker = State.Objectives[Index];
+        if (!Marker.HasDisplayData()) { continue; }
+        const FVector Offset = OriginCm - DisplayPoint(Marker.PositionInches, Centre);
+        double Entry = 0.0;
+        double Exit = TNumericLimits<double>::Max();
+        if (!ClipAxis(Offset.Z, Ray.Z, 0.0, ObjectiveHeightCm, Entry, Exit) ||
+            !ClipDisc(Offset.X, Offset.Y, Ray.X, Ray.Y, Marker.RadiusInches * CmPerInch, Entry, Exit))
+        { continue; }
+        if (Hit == INDEX_NONE || Entry < Nearest || (Entry == Nearest &&
+            Marker.Id.Compare(State.Objectives[Hit].Id, ESearchCase::CaseSensitive) < 0))
+        {
+            Hit = Index;
+            Nearest = Entry;
+        }
+    }
+    return CanHoverObjective(State, Hit) ? Hit : INDEX_NONE;
+}
+
+bool FBoardHover::IsCurrent(const FLiveCoreState& State) const
 {
     if (Index == INDEX_NONE || Delivery != State.ProjectionVersion || Revision != State.ProjectionRevision ||
         !SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) ||
-        !ViewerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
-        !CanHoverModel(State, Index)) { return false; }
+        !ViewerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive)) { return false; }
+    if (bObjective)
+    {
+        if (!CanHoverObjective(State, Index)) { return false; }
+        const auto& Marker = State.Objectives[Index];
+        return EntityId.Equals(Marker.Id, ESearchCase::CaseSensitive) &&
+            ObjectiveRole.Equals(Marker.Role, ESearchCase::CaseSensitive) &&
+            RadiusInches == Marker.RadiusInches && Position == Marker.PositionInches;
+    }
+    if (!CanHoverModel(State, Index)) { return false; }
     const auto& Model = State.Models[Index];
-    return ModelId.Equals(Model.Id, ESearchCase::CaseSensitive) &&
+    return EntityId.Equals(Model.Id, ESearchCase::CaseSensitive) &&
         OwnerId.Equals(Model.OwnerPlayerId, ESearchCase::CaseSensitive) && Position == Model.PositionInches;
 }
 
-bool FModelHover::Update(const FLiveCoreState& State, int32 Hit)
+bool FBoardHover::Update(const FLiveCoreState& State, int32 ModelHit, int32 ObjectiveHit)
 {
-    if (Hit == Index && IsCurrent(State)) { return false; }
-    if (!CanHoverModel(State, Hit)) { return Clear(); }
-    const auto& Model = State.Models[Hit];
+    const bool bMarker = ModelHit == INDEX_NONE;
+    const int32 Hit = bMarker ? ObjectiveHit : ModelHit;
+    if (Hit == Index && bMarker == bObjective && IsCurrent(State)) { return false; }
+    if (bMarker ? !CanHoverObjective(State, Hit) : !CanHoverModel(State, Hit)) { return Clear(); }
+
+    Clear();
     Index = Hit;
     Delivery = State.ProjectionVersion;
     Revision = State.ProjectionRevision;
     SessionId = State.SessionId;
     ViewerId = State.ViewerPlayerId;
-    ModelId = Model.Id;
-    OwnerId = Model.OwnerPlayerId;
-    Position = Model.PositionInches;
+    bObjective = bMarker;
+    if (bObjective)
+    {
+        const auto& Marker = State.Objectives[Hit];
+        EntityId = Marker.Id;
+        ObjectiveRole = Marker.Role;
+        Position = Marker.PositionInches;
+        RadiusInches = Marker.RadiusInches;
+    }
+    else
+    {
+        const auto& Model = State.Models[Hit];
+        EntityId = Model.Id;
+        OwnerId = Model.OwnerPlayerId;
+        Position = Model.PositionInches;
+    }
     return true;
 }
 
-bool FModelHover::Clear()
+bool FBoardHover::Clear()
 {
     if (Index == INDEX_NONE) { return false; }
-    *this = FModelHover();
+    *this = FBoardHover();
     return true;
 }
 
-FString FModelHover::Details(const FLiveCoreState& State) const
+FString FBoardHover::Details(const FLiveCoreState& State) const
 {
     if (!IsCurrent(State)) { return {}; }
+    if (bObjective)
+    {
+        return FString::Printf(TEXT("Objective   %s\nRole   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f\nDiameter (in)   %.3f"),
+            *EntityId, *ObjectiveRole, Position.X, Position.Y, Position.Z, RadiusInches * 2.0);
+    }
     return FString::Printf(TEXT("Model   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f"),
-        *ModelId, *OwnerId, Position.X, Position.Y, Position.Z);
+        *EntityId, *OwnerId, Position.X, Position.Y, Position.Z);
 }
 
 FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)

@@ -58,6 +58,9 @@ struct FLiveCoreObjective
     FString Id;
     FVector PositionInches = FVector::ZeroVector;
     double RadiusInches = 0.0;
+    FString Role;
+
+    bool HasDisplayData() const;
 };
 
 // Model-local dimensions of a centered support from the player projection.

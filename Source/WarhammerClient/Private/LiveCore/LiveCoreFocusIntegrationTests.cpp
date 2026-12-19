@@ -170,7 +170,7 @@ private:
             DeploymentZoneTransforms(State, TEXT("player-b")).Num() == 4;
     }
 
-    Warhammer::LiveCore::FModelHover LastHover;
+    Warhammer::LiveCore::FBoardHover LastHover;
 
     bool CheckHover(const FLiveCoreState& State)
     {
