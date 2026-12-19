@@ -228,7 +228,7 @@ def check_events(events, game, original, request):
     check_window(pending, opened, request, game)
 
 
-def snapshot(session, viewer, after):
+def snapshot(session, viewer, after, *, following=impact.USE):
     revision, view = core.projection(session, viewer)
     meta = core.request(viewer, f"/sessions/{session}")
     core.check_metadata(meta, session, viewer)
@@ -242,7 +242,7 @@ def snapshot(session, viewer, after):
             and view["stage"] == "battle" and view["current_setup_step"] is None
             and request["schema_version"] == "decision-request-view-v6-viewer-identities"
             and request["actor_id"] == B and request["request_id"].strip()
-            and request["is_parameterized"] is (not after) and request["decision_type"] == (impact.USE if after else MOVE),
+            and request["is_parameterized"] is (not after) and request["decision_type"] == (following if after else MOVE),
             "wrong player projection or pending decision")
     decision = roll.decision_fields(request)
     proposal = None if after else check_request(decision, view["game_id"], B)

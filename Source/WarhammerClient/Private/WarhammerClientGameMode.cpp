@@ -465,6 +465,7 @@ public:
                     if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
                     if (V.AttackDice.IsSet()) { return FText::FromString(TEXT("Re-roll one attack die")); }
                     if (V.FightStart.IsSet()) { return FText::FromString(V.FightStart->Ability); }
+                    if (V.FightStratagem.IsSet()) { return FText::FromString(TEXT("Hack and Slash")); }
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
@@ -496,7 +497,7 @@ public:
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Charge Move supports one ground model with one committed target. Special grants and attachments are unsupported.")); }
+                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Special grants and attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -571,6 +572,13 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("Fight start    /    Optional ability\nUnit    %s\nEnemy    %s\nSelect the enemy to force a Battle-shock test at %d.\nSubmit now sends your choice to Core."),
                                     *Offer.UnitId, *Offer.TargetId, Offer.Modifier));
+                            }
+                            if (Value.FightStratagem.IsSet())
+                            {
+                                const auto& Offer = Value.FightStratagem.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Fights First    /    Base cost %d CP\nFriendly unit    %s\nImprove melee AP by 1 for this Fight phase.\nDecline to keep your CP."),
+                                    Offer.Cost, *Offer.UnitId));
                             }
                             if (Value.Impact.IsSet())
                             {

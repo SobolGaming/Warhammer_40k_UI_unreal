@@ -1827,6 +1827,153 @@ TOptional<FLiveCoreImpact> ImpactOffer(const TSharedPtr<FJsonObject>& Projection
     return Result;
 }
 
+// Match one unconditional, phase-long melee AP modifier. The catalog alone
+// describes the offer. The client never computes eligibility or applies the rule.
+bool HackAndSlashRule(const TSharedPtr<FJsonObject>& Rule, const FString& Source)
+{
+    const auto Only = [](const TSharedPtr<FJsonObject>& Parent, const TCHAR* Key) -> TSharedPtr<FJsonObject>
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+        return Array(Parent, Key, Items) && Items->Num() == 1 && (*Items)[0]->Type == EJson::Object ?
+            (*Items)[0]->AsObject() : nullptr;
+    };
+    const auto Clause = Only(Rule, TEXT("clauses"));
+    const auto Timing = Object(Clause, TEXT("trigger"));
+    const auto Target = Object(Clause, TEXT("target"));
+    const auto Duration = Object(Clause, TEXT("duration"));
+    const auto Effect = Only(Clause, TEXT("effects"));
+    FString Hash, Description;
+    if (!IsString(Rule, TEXT("source_id"), *Source) || !IsString(Rule, TEXT("rule_id"), *(Source + TEXT(":rule"))) ||
+        !IsString(Rule, TEXT("schema_version"), TEXT("phase17c-rule-ir-v1")) ||
+        !IsString(Rule, TEXT("parser_version"), TEXT("reviewed-berzerker-warband-v995")) ||
+        !String(Rule, TEXT("ir_hash"), Hash) || !FightHexId(Hash) || !String(Rule, TEXT("normalized_text"), Description) ||
+        !ExactStrings(Rule, TEXT("diagnostics"), {}) || Rule->Values.Num() != 8 ||
+        !IsString(Clause, TEXT("clause_id"), TEXT("melee-armor-penetration")) ||
+        !IsString(Clause, TEXT("template_id"), TEXT("phase17c:characteristic-modifier")) ||
+        !Null(Clause, TEXT("unsupported_reason")) || !ExactStrings(Clause, TEXT("diagnostics"), {}) ||
+        !ExactStrings(Clause, TEXT("conditions"), {}) || Clause->Values.Num() != 10 ||
+        !IsString(Timing, TEXT("kind"), TEXT("timing_window")) || !ExactStrings(Timing, TEXT("parameters"), {}) ||
+        !IsString(Target, TEXT("kind"), TEXT("this_unit")) || !ExactStrings(Target, TEXT("parameters"), {}) ||
+        !IsString(Duration, TEXT("kind"), TEXT("until_timing_endpoint")) ||
+        !IsString(Effect, TEXT("kind"), TEXT("modify_characteristic"))) { return false; }
+    for (const auto& Part : {Clause, Timing, Target, Duration, Effect})
+    {
+        const auto Span = Object(Part, TEXT("source_span"));
+        if ((Part != Clause && Part->Values.Num() != 3) || !IsString(Span, TEXT("text"), *Description) ||
+            !MatchesInteger(Span, TEXT("start"), 0) || !MatchesInteger(Span, TEXT("end"), Description.Len())) { return false; }
+    }
+
+    // RuleIR serializes parameters in key order. Bind the key as well as its typed value.
+    const auto Parameter = [](const TSharedPtr<FJsonValue>& Value, const TCHAR* Key, const TCHAR* Expected)
+    {
+        const auto Item = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        return IsString(Item, TEXT("key"), Key) && Item->Values.Num() == 2 &&
+            (Expected ? IsString(Item, TEXT("value"), Expected) : IsMinusOne(Item, TEXT("value")));
+    };
+    const TArray<TSharedPtr<FJsonValue>> *End = nullptr, *Change = nullptr;
+    return Array(Duration, TEXT("parameters"), End) && End->Num() == 2 &&
+        Parameter((*End)[0], TEXT("boundary"), TEXT("end")) && Parameter((*End)[1], TEXT("endpoint"), TEXT("phase")) &&
+        Array(Effect, TEXT("parameters"), Change) && Change->Num() == 3 &&
+        Parameter((*Change)[0], TEXT("characteristic"), TEXT("armor_penetration")) &&
+        Parameter((*Change)[1], TEXT("delta"), nullptr) && Parameter((*Change)[2], TEXT("weapon_scope"), TEXT("melee"));
+}
+
+bool HackAndSlashCatalog(const TSharedPtr<FJsonObject>& Catalog)
+{
+    const auto Definition = Object(Catalog, TEXT("definition"));
+    const auto Timing = Object(Definition, TEXT("timing"));
+    const auto Spec = Object(Definition, TEXT("target_spec"));
+    const auto Effect = Object(Definition, TEXT("effect_payload"));
+    const auto Policy = Object(Definition, TEXT("restriction_policy"));
+    const auto Flag = [](const TSharedPtr<FJsonObject>& Parent, const TCHAR* Key, bool Expected)
+    {
+        bool Value = false;
+        return Boolean(Parent, Key, Value) && Value == Expected;
+    };
+    const FString Source = TEXT("40k.app:world-eaters:berzerker-warband:hack-and-slash");
+    FString Record;
+    // The viewer's record ID is opaque. The public source and rule IDs are stable.
+    return String(Catalog, TEXT("record_id"), Record) && !Record.TrimStartAndEnd().IsEmpty() &&
+        IsString(Catalog, TEXT("availability_kind"), TEXT("detachment")) && Flag(Catalog, TEXT("disabled"), false) &&
+        IsString(Catalog, TEXT("detachment_id"), TEXT("berzerker-warband")) && Catalog->Values.Num() == 5 &&
+        IsString(Definition, TEXT("name"), TEXT("Hack and Slash")) && Definition->Values.Num() == 15 &&
+        IsString(Definition, TEXT("stratagem_id"), TEXT("000008431003")) && IsString(Definition, TEXT("source_id"), *Source) &&
+        IsString(Definition, TEXT("handler_id"), TEXT("generic:rule-ir")) && IsString(Definition, TEXT("category"), TEXT("battle_tactic")) &&
+        IsString(Definition, TEXT("when_descriptor"), TEXT("Fight phase.")) &&
+        IsString(Definition, TEXT("target_descriptor"), TEXT("One friendly World Eaters unit that made a Charge move this turn and has not been selected to fight this phase.")) &&
+        IsString(Definition, TEXT("effect_descriptor"), TEXT("Improve the unit's melee AP by 1 for this phase.")) &&
+        IsString(Definition, TEXT("restrictions_descriptor"), TEXT("Berzerker Warband Stratagem.")) &&
+        MatchesInteger(Definition, TEXT("command_point_cost"), 1) && ExactStrings(Definition, TEXT("eligible_roll_types"), {}) &&
+        IsString(Timing, TEXT("trigger_kind"), TEXT("during_phase")) && IsString(Timing, TEXT("phase"), TEXT("fight")) &&
+        Null(Timing, TEXT("timing_window_id")) && Timing->Values.Num() == 3 &&
+        IsString(Spec, TEXT("target_kind"), TEXT("friendly_unit")) && Flag(Spec, TEXT("enumerable"), true) &&
+        IsString(Spec, TEXT("target_policy_id"), TEXT("canonical_friendly_rules_unit")) && Spec->Values.Num() == 8 &&
+        ExactStrings(Spec, TEXT("required_faction_keywords"), {TEXT("WORLD EATERS")}) &&
+        ExactStrings(Spec, TEXT("required_keywords"), {}) && ExactStrings(Spec, TEXT("required_keywords_any"), {}) &&
+        ExactStrings(Spec, TEXT("excluded_keywords"), {}) && ExactStrings(Spec, TEXT("excluded_faction_keywords"), {}) &&
+        Flag(Policy, TEXT("same_stratagem_per_phase"), true) && Flag(Policy, TEXT("same_unit_target_per_phase"), true) &&
+        Flag(Policy, TEXT("allow_battle_shocked_targets"), false) && Flag(Policy, TEXT("once_per_battle"), false) &&
+        Flag(Policy, TEXT("once_per_turn"), false) && Flag(Policy, TEXT("once_per_target_per_phase"), false) && Policy->Values.Num() == 6 &&
+        Flag(Effect, TEXT("target_requires_charge_move_this_turn"), true) && Effect->Values.Num() == 3 &&
+        Flag(Effect, TEXT("target_forbidden_if_selected_to_fight"), true) && HackAndSlashRule(Object(Effect, TEXT("rule_ir")), Source);
+}
+
+TOptional<FLiveCoreFightStratagem> FightStratagemOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor)
+{
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Context = Object(Payload, TEXT("stratagem_context"));
+    const auto Trigger = Object(Context, TEXT("trigger_payload"));
+    bool bFinite = false;
+    FString Request, Window;
+    if (!Models || Models->Values.Num() != 2 || GameId.IsEmpty() || !Exact(Actor, TEXT("player-b")) ||
+        !IsString(Projection, TEXT("viewer_player_id"), *Actor) || !IsString(Projection, TEXT("game_id"), *GameId) ||
+        !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
+        !Null(Projection, TEXT("pending_proposal")) || !IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) ||
+        !IsString(Projection, TEXT("active_player_id"), *Actor) || !MatchesInteger(Projection, TEXT("battle_round"), 1) ||
+        !IsString(Pending, TEXT("actor_id"), *Actor) || !IsString(Pending, TEXT("decision_type"), TEXT("use_stratagem")) ||
+        !String(Pending, TEXT("request_id"), Request) || Request.TrimStartAndEnd().IsEmpty() || !PairOpportunity(Pending, Options) ||
+        !Boolean(Payload, TEXT("finite"), bFinite) || !bFinite || Payload->Values.Num() != 2 ||
+        !IsString(Context, TEXT("game_id"), *GameId) || !IsString(Context, TEXT("phase"), TEXT("fight")) ||
+        !MatchesInteger(Context, TEXT("battle_round"), 1) || !IsString(Context, TEXT("player_id"), *Actor) ||
+        !IsString(Context, TEXT("active_player_id"), *Actor) || !IsString(Context, TEXT("trigger_kind"), TEXT("during_phase")) ||
+        !String(Context, TEXT("timing_window_id"), Window) || Window.TrimStartAndEnd().IsEmpty() || Context->Values.Num() != 8 ||
+        !IsString(Trigger, TEXT("ordering_band"), TEXT("fights_first")) || !IsString(Trigger, TEXT("next_player_id"), *Actor) ||
+        !ExactStrings(Trigger, TEXT("selected_to_fight_unit_instance_ids"), {}) || Trigger->Values.Num() != 4) { return {}; }
+
+    auto Decline = Options[0]->AsObject();
+    auto Use = Options[1]->AsObject();
+    const TCHAR* Pass = TEXT("decline_stratagem_window");
+    if (IsString(Use, TEXT("option_id"), Pass)) { Swap(Use, Decline); }
+    const auto DeclinePayload = Object(Decline, TEXT("payload"));
+    const auto Choice = Object(Use, TEXT("payload"));
+    const auto Binding = Object(Choice, TEXT("target_binding"));
+    FLiveCoreFightStratagem Result;
+    if (!IsString(Decline, TEXT("option_id"), Pass) || !IsString(Decline, TEXT("label"), TEXT("Decline Stratagem Window")) ||
+        !IsString(DeclinePayload, TEXT("submission_kind"), Pass) || DeclinePayload->Values.Num() != 1 ||
+        !IsString(Use, TEXT("label"), TEXT("Hack and Slash")) || !IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) ||
+        !Null(Choice, TEXT("effect_selection")) || Choice->Values.Num() != 5 ||
+        !Exact(OfferDigest(Context), OfferDigest(Object(Choice, TEXT("context")))) ||
+        !IsString(Binding, TEXT("target_kind"), TEXT("friendly_unit")) || !IsString(Binding, TEXT("target_player_id"), *Actor) ||
+        !String(Binding, TEXT("target_unit_instance_id"), Result.UnitId) || !SafeId(Result.UnitId) || Binding->Values.Num() != 3 ||
+        !ExactStrings(Trigger, TEXT("eligible_unit_instance_ids"), {*Result.UnitId}) ||
+        !HackAndSlashCatalog(Object(Choice, TEXT("catalog_record")))) { return {}; }
+
+    FString OwnModel, EnemyUnit, EnemyModel;
+    if (!SinglePlacedModel(Models, Result.UnitId, Actor, OwnModel)) { return {}; }
+    for (const auto& Pair : Models->Values)
+    {
+        const auto Row = Pair.Value->AsObject();
+        if (!IsString(Row, TEXT("model_instance_id"), *OwnModel) &&
+            !String(Row, TEXT("unit_instance_id"), EnemyUnit)) { return {}; }
+    }
+    if (!SafeId(EnemyUnit) || Exact(EnemyUnit, Result.UnitId) ||
+        !SinglePlacedModel(Models, EnemyUnit, TEXT("player-a"), EnemyModel)) { return {}; }
+    Result.Cost = 1;
+    return Result;
+}
+
 // Bind the public line-of-sight record to this exact one-model pair.
 // A partially visible model is still a valid target when Core offers it.
 bool MatchesShotWitness(const TSharedPtr<FJsonObject>& Candidate, const FLiveCoreShootingOffer& Offer,
@@ -3098,7 +3245,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -3284,6 +3431,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                             Candidate.Impact = ImpactOffer(P, Pending, *Options, Models, ExpectedGameId, Actor);
                         }
                     }
+                    else if (IsString(P, TEXT("current_battle_phase"), TEXT("fight")))
+                    { Candidate.FightStratagem = FightStratagemOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
                     else
                     { Candidate.AttackCount = RerollOffer(AttackRollKind, P, Pending, *Options, ExpectedGameId, Actor); }
                 }
@@ -3339,7 +3488,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 
