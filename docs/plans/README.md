@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-FI10** in [PR #56](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/56) covers [Defender saves and damage](../development/p5-melee-damage.md). [556 automated checks](evidence/2026-12-19-p5damage-native.json) passed.
+**P5-FI10** in [PR #56](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/56) covers [Defender saves and damage](../development/p5-melee-damage.md). [556 automated checks](evidence/2026-12-19-p5damage-native.json) and [both screen checks](evidence/2026-12-19-p5damage-visible.json) passed.
 
 **P5-FI9** in [PR #55](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/55) covers [Melee wound re-roll](../development/p5-melee-reroll.md). [540 automated checks](evidence/2026-12-19-p5reroll-native.json) and [both screen checks](evidence/2026-12-19-p5reroll-visible.json) passed.
 

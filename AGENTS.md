@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P5-FI10** on `codex/p5-melee-damage` from PR #55 merge `ee4dec7`. Follow [Defender saves and damage](docs/development/p5-melee-damage.md) with Core 49.3.0. Stop at the first request following the saves.
+Completed **[P5-FI10 / PR #56](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/56)** on `codex/p5-melee-damage` from PR #55 merge `ee4dec7`. Follow [Defender saves and damage](docs/development/p5-melee-damage.md) with Core 49.3.0. Acceptance ends at the first request following the saves. [556 checks](docs/plans/evidence/2026-12-19-p5damage-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5damage-visible.json) passed. No owner retest is required.
 
 Completed **[P5-FI9 / PR #55](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/55)** on `codex/p5-melee-reroll` from PR #54 merge `a8ab4f5`. Follow [Melee wound re-roll](docs/development/p5-melee-reroll.md) with Core 49.3.0. Acceptance ends at A’s invulnerable save offer. [540 checks](docs/plans/evidence/2026-12-19-p5reroll-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5reroll-visible.json) passed. No owner retest is required.
 
