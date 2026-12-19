@@ -75,7 +75,7 @@ public:
         if (State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
             State.Options.Num() != 2 || !Use || !Decline || Use->Id.Equals(Decline->Id, ESearchCase::CaseSensitive) ||
             !Decline->Id.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) ||
-            !State.FightStratagem.IsSet() || State.FightStratagem->Cost != 1 ||
+            !State.FightStratagem.IsSet() || State.FightStratagem->bClarity || State.FightStratagem->Cost != 1 ||
             !State.FightStratagem->UnitId.Equals(TEXT("vehicles-b:khorne-lord-of-skulls"), ESearchCase::CaseSensitive))
         { return Finish(TEXT("Expected B's 1 CP Hack and Slash on B's vehicle and the decline choice.")); }
         if (Step == EStep::FirstB)

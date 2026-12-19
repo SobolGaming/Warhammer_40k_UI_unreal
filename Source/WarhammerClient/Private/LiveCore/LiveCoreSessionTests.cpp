@@ -1627,6 +1627,179 @@ bool FLiveCoreFightActivationTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreClarityOfferTest, "Warhammer.LiveCore.Unit.Fight.ClarityOffer", LiveSessionTestFlags)
+bool FLiveCoreClarityOfferTest::RunTest(const FString& Parameters)
+{
+    // Synthetic selected fighter and catalog. The use option shares the same context below.
+    FString Decision = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","request_id":"Clarity-Window",
+        "actor_id":"player-b","decision_type":"use_stratagem","is_parameterized":false,
+        "payload":{"finite":true,"stratagem_context":{"game_id":"game-1","battle_round":1,"phase":"fight",
+            "active_player_id":"player-b","player_id":"player-b","trigger_kind":"@trigger","timing_window_id":"selected-B",
+            "trigger_payload":{"selected_to_fight_unit_instance_id":"carrier","selected_unit_instance_id":"carrier",
+                "activation_selection":{"battle_round":1,"player_id":"player-b","unit_instance_id":"carrier",
+                    "ordering_band":"fights_first","fight_type":"normal","interrupt_id":null,
+                    "request_id":"activation-B","result_id":"choice-B",
+                    "eligibility_reasons":["charged_this_turn","engaged_at_fight_step_start","currently_engaged"]}}}},
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"opportunity_window",
+            "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_option"],
+            "display_hints":{"confirm_label":"Resolve Opportunity","decline_label":"Decline"},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"opportunity_window",
+                "required_inputs":["selected_option"],"proposal_schema_ref":null,"display_label":"Resolve Opportunity"}],
+            "constraints":{"candidate_option_ids":["decline_stratagem_window","Clarity-B"],"entity_kinds":[],"placement_kinds":[],
+                "minimum_selections":1,"maximum_selections":1,"submission_schema_ref":"finite-submission.schema.json",
+                "maximum_distance_in":null,"minimum_enemy_distance_in":null,"exact_model_count":null,
+                "must_preserve_coherency":null,"may_enter_engagement_range":null,"proposal_schema_ref":null}},
+    )")
+    TEXT(R"("options":[
+        {"option_id":"decline_stratagem_window","label":"Decline Stratagem Window","payload":{"submission_kind":"decline_stratagem_window"}},
+        {"option_id":"Clarity-B","label":"Apoplectic Clarity","payload":{"submission_kind":"use_stratagem","effect_selection":null,
+            "target_binding":{"target_kind":"friendly_unit","target_player_id":"player-b","target_unit_instance_id":"carrier"},
+            "catalog_record":{"record_id":"record-B","availability_kind":"detachment","detachment_id":"brazen-engines",
+                "disabled":false,"definition":{"stratagem_id":"apoplectic-clarity","name":"Apoplectic Clarity","source_id":"@source",
+                    "handler_id":"generic:rule-ir","category":"battle_tactic","command_point_cost":1,"eligible_roll_types":[],
+                    "when_descriptor":"Your Shooting phase or either Fight phase, when selected to attack.",
+                    "restrictions_descriptor":"Brazen Engines Stratagem.","target_descriptor":"The selected friendly Daemon Vehicle.",
+                    "effect_descriptor":"@text","timing":{"phase":"fight","trigger_kind":"@trigger","timing_window_id":null},
+                    "target_spec":{"target_kind":"friendly_unit","target_policy_id":"selected_to_fight_unit","enumerable":true,
+                        "required_faction_keywords":[],"required_keywords":["DAEMON","VEHICLE"],"required_keywords_any":[],
+                        "excluded_keywords":[],"excluded_faction_keywords":[]},
+                    "restriction_policy":{"same_stratagem_per_phase":true,"same_unit_target_per_phase":true,
+                        "allow_battle_shocked_targets":false,"once_per_battle":false,"once_per_turn":false,"once_per_target_per_phase":false},
+    )")
+    TEXT(R"("effect_payload":{"rule_ir":{"schema_version":"phase17c-rule-ir-v1","parser_version":"reviewed-september-2026-world-eaters-v1.3",
+            "source_id":"@source","rule_id":"@source:rule","normalized_text":"@text","diagnostics":[],
+            "ir_hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "clauses":[{"clause_id":"apoplectic-clarity","template_id":"phase17c:grant-ability","trigger":null,
+                "conditions":[],"unsupported_reason":null,"diagnostics":[],"source_span":@span,
+                "target":{"kind":"friendly_unit","parameters":[],"source_span":@span},
+                "duration":{"kind":"until_timing_endpoint","source_span":@span,"parameters":[{"key":"endpoint","value":"phase"}]},
+                "effects":[{"kind":"grant_ability","source_span":@span,"parameters":[
+                    {"key":"ability","value":"modifier_ignore_permission"},{"key":"attack_role","value":"attacker"},
+                    {"key":"modifier_kinds","value":["ballistic_skill_characteristic","weapon_skill_characteristic","hit_roll","wound_roll"]},
+                    {"key":"selection","value":"any_or_all"}]}]}]}}}}}}]})");
+    Decision.ReplaceInline(TEXT("@source"), TEXT("gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:apoplectic-clarity"));
+    Decision.ReplaceInline(TEXT("@trigger"), TEXT("just_after_friendly_unit_selected_to_fight"));
+    Decision.ReplaceInline(TEXT("@span"), TEXT(R"({"start":0,"end":71,"text":"@text"})"));
+    Decision.ReplaceInline(TEXT("@text"), TEXT("The selected Daemon Vehicle may ignore BS, WS, Hit and Wound modifiers."));
+
+    TSharedPtr<FJsonObject> Root, Pending;
+    if (!LoadUnitSelectionControl(*this, Decision, TEXT("fight"), Root, Pending)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    for (const TCHAR* Id : {TEXT("m2"), TEXT("m3"), TEXT("m4"), TEXT("m6")}) { Models->RemoveField(Id); }
+    const auto Own = Models->GetObjectField(TEXT("m5"));
+    Own->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
+    Own->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), 4.25);
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Constraints = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Ids = Constraints->GetArrayField(TEXT("candidate_option_ids"));
+    const auto Context = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"));
+    const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+    const auto Activation = Trigger->GetObjectField(TEXT("activation_selection"));
+    const auto Use = Options[1]->AsObject()->GetObjectField(TEXT("payload"));
+    Use->SetObjectField(TEXT("context"), Context);
+    const auto Binding = Use->GetObjectField(TEXT("target_binding"));
+    const auto Catalog = Use->GetObjectField(TEXT("catalog_record"));
+    const auto Definition = Catalog->GetObjectField(TEXT("definition"));
+    const auto Rule = Definition->GetObjectField(TEXT("effect_payload"))->GetObjectField(TEXT("rule_ir"));
+    const auto Clause = Rule->GetArrayField(TEXT("clauses"))[0]->AsObject();
+    const auto Effect = Clause->GetArrayField(TEXT("effects"))[0]->AsObject();
+    const auto Grant = Effect->GetArrayField(TEXT("parameters"));
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&]()
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-b"), TEXT("game-1"));
+    };
+    auto Finite = [&]()
+    {
+        return Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.Options.Num() == 2 &&
+            State.RequestId.Equals(TEXT("Clarity-Window"), ESearchCase::CaseSensitive) &&
+            State.Options[0].bAvailable && State.Options[0].Id.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) &&
+            State.Options[1].bAvailable && State.Options[1].Id.Equals(TEXT("Clarity-B"), ESearchCase::CaseSensitive);
+    };
+    if (!TestTrue(TEXT("B receives the selected fighter offer"), Finite() && State.FightStratagem.IsSet() &&
+        State.FightStratagem->bClarity && !State.FightStart.IsSet() && !State.Impact.IsSet())) { return false; }
+    TestEqualSensitive(TEXT("Selected friendly unit"), State.FightStratagem->UnitId, FString(TEXT("carrier")));
+    TestEqual(TEXT("Base CP cost"), State.FightStratagem->Cost, 1);
+    TestEqualSensitive(TEXT("Use label"), State.Options[1].Label, FString(TEXT("Apoplectic Clarity")));
+    TestEqualSensitive(TEXT("Decline label"), State.Options[0].Label, FString(TEXT("Decline Stratagem Window")));
+
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Parent, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Parent->TryGetField(Key);
+        Parent->SetField(Key, Value);
+        TestTrue(Label, Finite() && !State.FightStratagem.IsSet());
+        if (Saved) { Parent->SetField(Key, Saved); } else { Parent->RemoveField(Key); }
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    const auto Other = MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("other"))});
+    Block(TEXT("Other active player"), View, TEXT("active_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Other round"), View, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Other game"), Context, TEXT("game_id"), Str(TEXT("game-2")));
+    Block(TEXT("Earlier Fight window"), Context, TEXT("trigger_kind"), Str(TEXT("during_phase")));
+    Block(TEXT("Mismatched fighter"), Trigger, TEXT("selected_to_fight_unit_instance_id"), Str(TEXT("Carrier")));
+    Block(TEXT("Mismatched selection"), Trigger, TEXT("selected_unit_instance_id"), Str(TEXT("other")));
+    Block(TEXT("Other activation unit"), Activation, TEXT("unit_instance_id"), Str(TEXT("other")));
+    Block(TEXT("Other activation owner"), Activation, TEXT("player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Other activation round"), Activation, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Incorrect activation request"), Activation, TEXT("request_id"), Str(TEXT("Clarity-Window")));
+    Block(TEXT("Missing activation result"), Activation, TEXT("result_id"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Other fight type"), Activation, TEXT("fight_type"), Str(TEXT("overrun")));
+    Block(TEXT("Interrupted"), Activation, TEXT("interrupt_id"), Str(TEXT("interrupt")));
+    Block(TEXT("Other band"), Activation, TEXT("ordering_band"), Str(TEXT("remaining")));
+    Block(TEXT("Different activation reasons"), Activation, TEXT("eligibility_reasons"), Other);
+    const auto Stale = MakeShared<FJsonObject>(*Context);
+    Stale->SetStringField(TEXT("timing_window_id"), TEXT("older-window"));
+    Block(TEXT("Stale context"), Use, TEXT("context"), MakeShared<FJsonValueObject>(Stale));
+    Block(TEXT("Another binding"), Binding, TEXT("target_unit_instance_id"), Str(TEXT("other")));
+    Block(TEXT("Enemy binding"), Binding, TEXT("target_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Additional choice"), Use, TEXT("effect_selection"), Other);
+    Block(TEXT("Unknown use"), Options[1]->AsObject(), TEXT("label"), Str(TEXT("Other")));
+    Block(TEXT("Wrong decline"), Options[0]->AsObject()->GetObjectField(TEXT("payload")), TEXT("submission_kind"), Str(TEXT("other")));
+    Block(TEXT("Reordered candidates"), Constraints, TEXT("candidate_option_ids"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Ids[1], Ids[0]}));
+    Block(TEXT("Disabled"), Catalog, TEXT("disabled"), MakeShared<FJsonValueBoolean>(true));
+    Block(TEXT("Other detachment"), Catalog, TEXT("detachment_id"), Str(TEXT("other")));
+    Block(TEXT("Other cost"), Definition, TEXT("command_point_cost"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Decimal cost"), Definition, TEXT("command_point_cost"), MakeShared<FJsonValueNumberString>(TEXT("1.0")));
+    Block(TEXT("Shooting version"), Definition->GetObjectField(TEXT("timing")), TEXT("phase"), Str(TEXT("shooting")));
+    Block(TEXT("Other target policy"), Definition->GetObjectField(TEXT("target_spec")), TEXT("target_policy_id"), Str(TEXT("other")));
+    Block(TEXT("Other effect"), Definition, TEXT("effect_descriptor"), Str(TEXT("other")));
+    Block(TEXT("Other source"), Rule, TEXT("source_id"), Str(TEXT("other")));
+    Block(TEXT("Other normalized text"), Rule, TEXT("normalized_text"), Str(TEXT("other")));
+    Block(TEXT("Conditional clause"), Clause, TEXT("conditions"), Other);
+    Block(TEXT("Unsupported clause"), Clause, TEXT("unsupported_reason"), Str(TEXT("other")));
+    Block(TEXT("Different target"), Clause->GetObjectField(TEXT("target")), TEXT("kind"), Str(TEXT("enemy_unit")));
+    Block(TEXT("Other duration"), Clause->GetObjectField(TEXT("duration"))->GetArrayField(TEXT("parameters"))[0]->AsObject(), TEXT("value"), Str(TEXT("turn")));
+    Block(TEXT("Other effect kind"), Effect, TEXT("kind"), Str(TEXT("modify_characteristic")));
+    Block(TEXT("Conditional effect"), Effect, TEXT("conditions"), Other);
+    Block(TEXT("Different permission"), Grant[0]->AsObject(), TEXT("value"), Str(TEXT("other")));
+    Block(TEXT("Defender"), Grant[1]->AsObject(), TEXT("value"), Str(TEXT("target")));
+    Block(TEXT("Other modifiers"), Grant[2]->AsObject(), TEXT("value"), Other);
+    Block(TEXT("Repeated key"), Grant[3]->AsObject(), TEXT("key"), Str(TEXT("ability")));
+    Block(TEXT("Mandatory permission"), Grant[3]->AsObject(), TEXT("value"), Str(TEXT("all")));
+    Block(TEXT("Unplaced fighter"), Own, TEXT("state"), Str(TEXT("removed")));
+    Block(TEXT("Other rules unit"), Own, TEXT("rules_unit_instance_id"), Str(TEXT("other")));
+    Block(TEXT("Friendly opponent"), Models->GetObjectField(TEXT("m1")), TEXT("owner_player_id"), Str(TEXT("player-b")));
+
+    Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
+    TestTrue(TEXT("Use first keeps both IDs"), Read() && State.FightStratagem.IsSet() && State.FightStratagem->bClarity &&
+        State.Options.Num() == 2 && State.Options[0].Id.Equals(TEXT("Clarity-B"), ESearchCase::CaseSensitive) &&
+        State.Options[1].Id.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive));
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Invalidation clears the summary and options"), !State.FightStratagem.IsSet() && State.Options.IsEmpty());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("A gets no private choices"), LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session,
+        State, Error, TEXT("player-a"), TEXT("game-1")) && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+        !State.FightStratagem.IsSet() && State.Options.IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreImpactOfferTest, "Warhammer.LiveCore.Unit.Charge.ImpactOffer", LiveSessionTestFlags)
 bool FLiveCoreImpactOfferTest::RunTest(const FString& Parameters)
 {
