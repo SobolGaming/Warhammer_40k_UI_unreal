@@ -16,6 +16,7 @@ struct FChoice
     bool bFightUse = false;
     bool bHitDecline = false;
     bool bWoundUse = false;
+    bool bSaveUse = false;
 };
 
 // Transport only. Never copy the cursors or event records into HUD state.
@@ -31,12 +32,21 @@ struct FRange
     int64 ToRevision = -1;
 };
 
+// Only for comparing the new public board with the current viewer's receipt.
+struct FSaveView
+{
+    FString Defender, Model, Attacker, AttackingModel;
+    int32 Remaining = 0;
+    int32 EnemyRemaining = 0;
+};
+
 // These bindings live only through command and projection verification.
 struct FRead
 {
     FChoice Choice;
     FRange Range;
     FString NextDigest;
+    FSaveView SaveView = {};
 };
 
 // Only this value reaches the HUD. The roll and the gathered count are different.
@@ -48,6 +58,19 @@ struct FResult
     int32 RollTotal = 0;
     int32 Attacks = 0;
 };
+
+bool ConfirmSaveRemoval(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Row);
+
+struct FSaveResult
+{
+    int32 Original = 0;
+    int32 Replacement = 0;
+    int32 Cost = 0;
+    bool bSuccessful = false;
+};
+
+TOptional<FSaveResult> ReadSave(const FString& Text, const FRange& Range, const FChoice& Choice,
+    const FString& NextDigest, const FSaveView* RefreshedView = nullptr);
 
 struct FWoundResult
 {
