@@ -1132,6 +1132,7 @@ public:
                         ? FText::FromString(State().Options[Scene->FocusedOption].Label) : FText::GetEmpty(); })]
                 + SScrollBox::Slot()
                 [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Ice).AutoWrapText(true)
+                    .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
                     .Text_Lambda([this]() { return Scene ? FText::FromString(
                         Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel)) : FText::GetEmpty(); })]]];
     }
