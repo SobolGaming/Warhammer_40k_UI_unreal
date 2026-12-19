@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "375304e0fef685120afedef82386c7301368c3f0",
+  "criteria": "2c078bb748e4fe34e1b27de5ca8f050be2b5567d",
+  "runtimeSource": "dc6d82777b12ab44c20e14d0a420550e8402910a",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 984521905,
+    "executableSha256": "ee85e6131963baa93574f531fb0cf9f72cb742cfa14593c37e850be0db9b45f0",
+    "inventory": {
+      "privatePath": ".local/development/p5hack-outside-copy.json",
+      "sha256": "06e0beeb3c3f5d24540fd94042faa208e14934d1f9bcfe959b73c635f97ac1fd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5hack-package-result.json",
+      "sha256": "6e204c10d4936ff19d5a6513c468a065ba92a48aeb1ffe08f2793fe44eb84ef0"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "e14f90164eef4b308a57b7e8943e4726ac859716",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5hack-visible-20261219T055206Z-eda68f7c56c7478cbc124ce27ec68ca2/result.json",
+    "sha256": "bd32b49b44837ff3560cffea214d12070d12e6b73c479750331bf4a154483d0b"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T05:52:06.4098708Z",
+    "finishedUtc": "2026-12-19T05:52:56.4696336Z",
+    "gameLifetimeSeconds": 47.2948409,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 13,
+    "index": {
+      "privatePath": ".local/development/p5hack-visible-captures/index.json",
+      "sha256": "37777e3ca01e4cc7292d057c00f4b19a46f8a9da67463d3aef78a19807c32eea"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5hack-screen-verify.json",
+    "sha256": "03f49489925be72b9cd1ad8ead1023d86e53b38629fea76d57b365a097a2013f"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5hack-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T05:52:58.9511463Z"
+  },
+  "P5HACK-V1": "A waited with no private controls. After handoff B saw Fights First, the friendly unit, 1 CP base cost, melee AP improvement for this Fight phase and both issued choices. Refresh preserved revision 228 and zero acceptances.",
+  "P5HACK-V2": "B declined once. The summary and buttons cleared while updating. HTTP 200 and one acceptance advanced B to revision 232 with one normal Fight activation. The fighter remained unselected.",
+  "limits": "One first-round offer with a decline on Windows x64. Spending CP, other stratagems, activation and Linux were outside this check.",
+  "log": {
+    "privatePath": ".local/development/p5hack-visible-20261219T055206Z-eda68f7c56c7478cbc124ce27ec68ca2/native.log",
+    "sha256": "7b181c317b2f96f3edc41c01f6b94d3199d1a85354033e0de98e1972c9003fea"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "dc6d82777b12ab44c20e14d0a420550e8402910a"
+}

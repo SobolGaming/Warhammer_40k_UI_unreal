@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Hack and Slash](docs/development/p5-fight-stratagem.md)** shows B the friendly unit, 1 CP base cost and melee AP effect before choosing a fighter. Decline to preserve command points and continue to the normal Fight activation.
+
 **[Pile In](docs/development/p4-fight-pile-in.md)** lets each player review a direct path toward the other vehicle or choose **Review staying in place**. Confirm to send either choice. Cancel clears the draft. This first Fight example covers one model per side and the standard three-inch limit.
 
 **[Battle-shock result](docs/development/p5-battle-shock-result.md)** shows B the two dice, modifier, total, Leadership and pass or fail after using Terror of Khorne against A in the first Fight phase. Read it before refreshing or handing off. The next player gets a fresh view.

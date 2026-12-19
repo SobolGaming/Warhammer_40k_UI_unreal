@@ -1,0 +1,127 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "375304e0fef685120afedef82386c7301368c3f0",
+  "criteria": "2c078bb748e4fe34e1b27de5ca8f050be2b5567d",
+  "runtimeSource": "dc6d82777b12ab44c20e14d0a420550e8402910a",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 984521905,
+    "executableSha256": "ee85e6131963baa93574f531fb0cf9f72cb742cfa14593c37e850be0db9b45f0",
+    "inventory": {
+      "privatePath": ".local/development/p5hack-outside-copy.json",
+      "sha256": "06e0beeb3c3f5d24540fd94042faa208e14934d1f9bcfe959b73c635f97ac1fd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5hack-package-result.json",
+      "sha256": "6e204c10d4936ff19d5a6513c468a065ba92a48aeb1ffe08f2793fe44eb84ef0"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T054306Z-ea2b5078/uat-stdout.log",
+      "sha256": "abd282e901a3d87910a159357d8696d52417d087ff24c3b4a2c93914368fb6d7"
+    },
+    "startedUtc": "2026-12-19T05:43:06.0577739Z",
+    "finishedUtc": "2026-12-19T05:44:25.4343672Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5hack-offline.json",
+    "sha256": "86857b33c07b0b2e7d2b45623bdd5ebee06cf1c5ee54eaa5e2bb1974fa898dc3"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T054459Z-e38c9e41cccd444aa2ee96b83e3074b5/result.json",
+        "sha256": "deb3dc10b0a949fca50469424f84f1e7f1222d4dec0b7b6c4e3fc8f916e661bc"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T054506Z-6d0d2f982c0d4549ba6010a689862d8a/result.json",
+        "sha256": "bf3475356e79fd3cf80e79d124a8d3e23a59266928e58fc221cdc8945ca76b6a"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 113,
+      "report": {
+        "privatePath": ".local/development/p5hack-unit-20261219T054429Z/result.json",
+        "sha256": "beea4cd133e7b15db9fce0f80e39671f5a76ca5482bcbea284ad8616dcd95e48"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T054553Z-dd268bc304ff4aaeb17ce05741289b42/result.json",
+        "sha256": "277ca329f63c14515de4e646d9365de899d6ab739b11b343fde3a8b9bd46f56b"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5hack-attach-result.json",
+        "sha256": "f14924d1c8e9923b3eef591eafa9afb73adfe5ece2ab30629ce7858578936595"
+      }
+    },
+    "HackSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5hack-ingress-20261219T054845Z/result.json",
+        "sha256": "59c53ed320dfbcc64e733630eaa698e121f49b16bdaf081b7c9e187cec9f1d79"
+      },
+      "views": {
+        "privatePath": ".local/development/p5hack-ingress-verification.json",
+        "sha256": "9b8ad9c5fdf3e6270293688d6234a64feededa14320a8dd2aafe73e1e49a6be0"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5hack-real-outer-stop.json",
+    "sha256": "cdc51ed3f148ef34f9f6ce40899d068f506bb707ba7c8ed24a4305411a1a4d9a"
+  },
+  "testsFinishedUtc": "2026-12-19T05:49:13.6201856Z",
+  "helperRevision": "dc6d82777b12ab44c20e14d0a420550e8402910a",
+  "offlineVerifier": {
+    "passed": 185,
+    "report": {
+      "privatePath": ".local/development/p5hack-verifier.json",
+      "sha256": "868996a5fcddd95df13f5b1989c9ca1f266ace1cc847ca05a468e8724a749078"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 459,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5hack-code.md",
+      "sha256": "4cf56656411be482e2afb8008eb5c79dbf3dab0a05f805b9f660c31d2c8d3e34"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5hack-req.md",
+      "sha256": "b48500ab56097d5b227e6018b286d6f39fc5cb6e2eaffd43fbed30b76b10bd8c"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-fight-stratagem.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "B inspected the friendly target and base cost. Refresh returned the same choices. B declined once with a committed HTTP 200. Both histories confirmed the decline and pending normal Fight activation without changes to vehicles or CP.",
+  "limits": "Only the initial two-vehicle decline. Spending CP on Hack and Slash, selecting a fighter, other windows and Linux remain unverified."
+}

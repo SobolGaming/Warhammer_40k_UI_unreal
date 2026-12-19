@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 294, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 297, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI3 — Inspect Hack and Slash before choosing a fighter
+
+[PR #48](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/48) merged at 2026-12-19 05:41:57 UTC as `375304e0fef685120afedef82386c7301368c3f0`. [PR #49](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/49) starts there on `codex/p5-fight-stratagem`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow [the two Pile In choices](../development/p4-fight-pile-in.md) to [Core’s Fight stratagem window](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/fight.py#L2379).
+
+### Implementation
+
+- [x] Show B the issued friendly unit, 1 CP base cost and melee AP improvement for this phase. Preserve Core’s choices. Keep other valid offers generic and clear stale details. Include the Pile In limits in the adjacent unsupported movement message flagged in #48.
+- [x] Bind the first round’s Fights First window to the current player, turn, visible models, timing, target and catalog effect. Leave eligibility and spending to Core.
+- [x] Decline once using the current option. Stop at B’s pending normal Fight activation. Spending CP, selecting a fighter and declaring melee attacks remain outside this check.
+
+### Verification
+
+- [x] Run independent source and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live decline. Verify both histories, active unit, CP and clean shutdown.
+- [x] **P5HACK-V1 — Inspect Hack and Slash.** Open as A and wait. Hand off to B. Inspect target, base cost, effect and choices, then refresh. Expect the same offer with zero acceptances.
+- [x] **P5HACK-V2 — Decline before selecting a fighter.** Decline once. Expect HTTP 200, one acceptance, unchanged CP and positions, and B’s normal Fight activation without the earlier summary. Close without activating and verify both player histories and normal exits.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-fight-stratagem.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `dc6d82777b12ab44c20e14d0a420550e8402910a` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [459 checks and both source reviews](evidence/2026-12-19-p5hack-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. B inspected the friendly target and base cost. Refresh returned the same choices. B declined once with a committed HTTP 200. Both histories confirmed the decline and pending normal Fight activation without changes to vehicles or CP. Only the initial two-vehicle decline. Spending CP on Hack and Slash, selecting a fighter, other windows and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `dc6d827` has 50 files (984,521,905 bytes). The nested executable SHA-256 is `ee85e6131963baa93574f531fb0cf9f72cb742cfa14593c37e850be0db9b45f0`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-fight-stratagem.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5hack\dc6d827\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5HACK-V1 and P5HACK-V2 passed](evidence/2026-12-19-p5hack-visible.json) using Computer Use from 05:52:06 to 05:52:56 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `dc6d827` at checkpoint `e14f901` with a separate Core 49.3.0 host. A waited with no private controls. After handoff B saw Fights First, the friendly unit, 1 CP base cost, melee AP improvement for this Fight phase and both issued choices. Refresh preserved revision 228 and zero acceptances. B declined once. The summary and buttons cleared while updating. HTTP 200 and one acceptance advanced B to revision 232 with one normal Fight activation. The fighter remained unselected. The game and launcher exited normally. Both viewer histories confirmed the decline, unchanged vehicles and CP, and one normal Fight activation for B. The host survived the client and stopped normally. The linked evidence indexes the private reports and 13 screenshots. No owner retest is required.
 
 ## P4-FI1 — Review Pile In movement and staying in place
 
@@ -1922,7 +1956,7 @@ Verification:
 
 ### P5 — Complete remaining supported interactions and progression
 
-[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. [P5-CH2](#p5-ch2--read-the-charge-roll-and-re-roll-both-dice) verified the initial Command Re-roll and [P5-CH3](#p5-ch3--select-a-charge-target) verified one target through the resulting move request. These are separate two-vehicle scenarios. P4-CH1 covered one Charge path. [P5-CH4](#p5-ch4--explain-a-missed-charge) verified a missed Charge after declining the re-roll. [P5-CH5](#p5-ch5--inspect-crushing-impact-after-a-charge) verified one Crushing Impact decline and the transition to Fight. [P5-FI1](#p5-fi1--show-a-fight-start-ability-for-both-players) verified one Fight start ability and the reciprocal handoff. [P5-FI2](#p5-fi2--read-the-battle-shock-result) verified the recorded Battle-shock result. Multiple Charge targets, missed replacement rolls, no-move submissions and further Fight actions need their own evidence.
+[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. [P5-CH2](#p5-ch2--read-the-charge-roll-and-re-roll-both-dice) verified the initial Command Re-roll and [P5-CH3](#p5-ch3--select-a-charge-target) verified one target through the resulting move request. These are separate two-vehicle scenarios. P4-CH1 covered one Charge path. [P5-CH4](#p5-ch4--explain-a-missed-charge) verified a missed Charge after declining the re-roll. [P5-CH5](#p5-ch5--inspect-crushing-impact-after-a-charge) verified one Crushing Impact decline and the transition to Fight. [P5-FI1](#p5-fi1--show-a-fight-start-ability-for-both-players) verified one Fight start ability and the reciprocal handoff. [P5-FI2](#p5-fi2--read-the-battle-shock-result) verified the recorded Battle-shock result. [P5-FI3](#p5-fi3--inspect-hack-and-slash-before-choosing-a-fighter) verified the first Fight stratagem decline through the activation prompt. Multiple Charge targets, missed replacement rolls, no-move submissions and further Fight actions need their own evidence.
 
 Implementation:
 
