@@ -154,17 +154,24 @@ private:
         if (ReceiptStatus != 200 || !State.bLastCommandHasOutcome || !State.bLastCommandAccepted ||
             !State.bLastCommandCommitted || State.AcceptedActionCount != 1)
         { return Finish(TEXT("Expected a single accepted and committed HTTP 200 Stay.")); }
+        // The scoring window runs after Fight completes, while the projection
+        // still says Fight. Do not answer it just to force the next round.
+        const bool bScoring = State.Phase.Equals(TEXT("battle / fight"), ESearchCase::CaseSensitive) &&
+            State.RequestType.Equals(TEXT("resolve_sequencing_order"), ESearchCase::CaseSensitive) &&
+            State.Options.Num() == 2 && State.Options[0].Id.Equals(TEXT("next:") + State.Options[0].Label, ESearchCase::CaseSensitive) &&
+            State.Options[1].Id.Equals(TEXT("next:") + State.Options[1].Label, ESearchCase::CaseSensitive);
+        const bool bCommand = State.Phase.Equals(TEXT("battle / command"), ESearchCase::CaseSensitive) &&
+            State.RequestType.Equals(TEXT("select_faction_rule_battle_round_option"), ESearchCase::CaseSensitive);
         if (State.ProjectionRevision <= Original.Revision || State.RequestId.IsEmpty() ||
             State.RequestId.Equals(Original.RequestId, ESearchCase::CaseSensitive) || State.Deployment.IsSet() ||
-            !State.Phase.Equals(TEXT("battle / command"), ESearchCase::CaseSensitive) ||
-            !State.RequestType.Equals(TEXT("select_faction_rule_battle_round_option"), ESearchCase::CaseSensitive) ||
+            (!bScoring && !bCommand) ||
             State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || State.Options.IsEmpty() ||
             !RollsClear(State))
-        { return Finish(TEXT("Expected B's new Command choice after Consolidate.")); }
+        { return Finish(TEXT("Expected B's new end-turn scoring order or Command choice after Consolidate.")); }
         if (!Survivor(State) || !State.Models[0].Id.Equals(Original.Members[0].ModelId, ESearchCase::CaseSensitive))
         { return Finish(TEXT("The survivor moved or the public inventory changed unexpectedly.")); }
-        Test->AddInfo(FString::Printf(TEXT("One Stay committed. Refreshed board has %d placed and %d unplaced."),
-            State.Models.Num(), State.UnplacedModelCount));
+        Test->AddInfo(FString::Printf(TEXT("One Stay committed. B has %d choices for %s."),
+            State.Options.Num(), *State.RequestType));
         return Finish(nullptr);
     }
 

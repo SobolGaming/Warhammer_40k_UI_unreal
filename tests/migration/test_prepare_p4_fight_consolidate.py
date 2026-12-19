@@ -140,6 +140,37 @@ def history(viewer):
     return events, before, pending, view
 
 
+def scoring(viewer):
+    events, before, _, view = history(viewer)
+    events = events[:10]
+    record = "turn-" + viewer
+    events[7]["payload"]["record_ids"] = [record]
+    events[8]["payload"]["resolution_order"] = ["non_mission_rules", "mission_rules"]
+    timing = window("end_turn", B)["timing_window"]
+    timing["window_id"] = "mission-" + viewer
+    timing["descriptor"].update(source_step="mission_rules", source_rule_id="end-turn")
+    conflict = dict(active_player_id=B, conflict_id="tie", game_id=GAME, player_ids=[A, B],
+                    timing_window=timing, sequence_exception_source_id="end-turn")
+    ids = ["primary", "secondary"]
+    missions = [dict(primary_mission_id="primary-outmaneuver"), dict(secondary_mission_id="bring-it-down", mode="fixed")]
+    participants = [dict(origin="mission", player_id=B, participant_id=key, requirement="mandatory", secret=False,
+                         source_rule_id=key, payload=dict(mission, objective_control_record_id=record))
+                    for key, mission in zip(ids, missions, strict=True)]
+    payload = dict(sequencing_conflict=conflict, sequencing_model="select_next_participant", participants=participants,
+                   previously_selected_participant_ids=[], secret=False)
+    options = [dict(option_id="next:" + key, label=key,
+                    payload=dict(selected_participant_id=key, deciding_player_id=B, remaining_participant_ids=ids,
+                                 previously_selected_participant_ids=[], timing_window=timing,
+                                 sequencing_conflict_id="tie")) for key in ids]
+    ui = dict(interaction_kind="ordered_sequencing", submission_kind="finite", required_inputs=["ordered_options"],
+              constraints=dict(candidate_option_ids=[o["option_id"] for o in options]))
+    pending = dict(request_id="sequence-" + viewer, actor_id=B, decision_type=check.ORDER, options=options,
+                   payload=payload, schema_version=SCHEMA, interaction=ui, is_parameterized=False)
+    events[9].update(event_type="decision_requested", payload=deepcopy(fields(pending)))
+    view.update(battle_round=1, active_player_id=B, current_battle_phase="fight", pending_decision=pending)
+    return events, before, pending, view
+
+
 class ConsolidateTests(unittest.TestCase):
     def setUp(self):
         self.events, self.before, self.pending, self.view = history(B)
@@ -148,8 +179,8 @@ class ConsolidateTests(unittest.TestCase):
     def validate(self):
         return check.check_events(self.events, GAME, self.before, self.pending, B)
 
-    def verify(self):
-        first = history(A)
+    def verify(self, make=history):
+        first = make(A)
         saved = dict(session_id=SESSION, baseline={A: first[1], B: self.before})
         projections = [(events[-1]["sequence_number"], view) for events, view in (
             (first[0], first[3]), (self.events, self.view))]
@@ -202,6 +233,39 @@ class ConsolidateTests(unittest.TestCase):
 
     def test_accepts_stay_and_distinct_viewer_histories(self):
         self.verify()
+
+    def test_accepts_completed_fight_with_scoring_pending_and_viewer_ids(self):
+        self.events, self.before, self.pending, self.view = scoring(B)
+        self.verify(scoring)
+
+    def test_rejects_unfinished_fight_and_wrong_turn_before_scoring(self):
+        self.events, self.before, self.pending, self.view = scoring(B)
+        state = self.events[5]["payload"]["fight_phase_state"]
+        for obj, key, bad in ((state, "phase_complete", False), (self.view, "current_battle_phase", "command"),
+                              (self.view, "active_player_id", A), (self.view, "battle_round", 2)):
+            with self.subTest(key=key), patch.dict(obj, {key: bad}), self.assertRaises(SystemExit):
+                self.verify(scoring)
+
+    def test_rejects_mixed_or_stale_scoring_order(self):
+        self.events, self.before, self.pending, self.view = scoring(B)
+        payload = self.pending["payload"]
+        secondary = payload["participants"][1]["payload"]
+        for obj, key, bad in ((self.pending, "request_id", "stay"), (self.pending, "actor_id", A),
+                              (secondary, "objective_control_record_id", "turn-player-a"),
+                              (secondary, "secondary_mission_id", "other"),
+                              (payload["sequencing_conflict"]["timing_window"]["descriptor"], "trigger_kind", "end_phase"),
+                              (self.pending["options"][1]["payload"], "selected_participant_id", "primary")):
+            with self.subTest(key=key), patch.dict(obj, {key: bad}), self.assertRaises(SystemExit):
+                self.events[-1]["payload"] = deepcopy(fields(self.pending))
+                self.validate()
+
+    def test_rejects_extra_order_submission_or_divergent_players(self):
+        self.events, self.before, self.pending, self.view = scoring(B)
+        with self.assertRaises(SystemExit):
+            self.verify()
+        self.events.append(dict(event_type="decision_recorded"))
+        with self.assertRaises(SystemExit):
+            self.validate()
 
     def test_rejects_enemy_mode_wrong_actor_limit_or_stale_source(self):
         issued = self.payloads[0]["request"]

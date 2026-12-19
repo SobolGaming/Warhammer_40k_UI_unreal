@@ -1,4 +1,4 @@
-"""Prepare B's objective-only Consolidate after A's destruction. Verify one Stay, leaving round two unanswered."""
+"""Prepare B's objective-only Consolidate after A's destruction. Verify one Stay, leaving the next decision unanswered."""
 
 import argparse
 import http.client
@@ -15,6 +15,7 @@ A, B, core, pile = damage.A, damage.B, damage.core, damage.pile
 models, units, digest, roll = damage.models, damage.units, damage.digest, damage.roll
 MOVE, SUBMIT, STAY = pile.MOVE, pile.SUBMIT, "consolidate"
 NEXT = "select_faction_rule_battle_round_option"
+ORDER = "resolve_sequencing_order"
 BLESSINGS = "world_eaters_blessings_of_khorne"
 CHECKPOINT = "primary_scoring_commit_checkpoint_recorded"
 KINDS = ["decision_recorded", "fight_movement_completed", "consolidate_step_completed",
@@ -129,7 +130,10 @@ def snapshot(session, viewer, *, after):
             and view["stage"] == "battle" and view["current_setup_step"] is None
             and request["schema_version"] == "decision-request-view-v6-viewer-identities"
             and request["is_parameterized"] is (not after) and request["request_id"].strip(), "wrong player projection")
-    if after:
+    if after and request["decision_type"] == ORDER:
+        pile.impact.check_phase({**view, "phase": view["current_battle_phase"]}, view["game_id"], "fight")
+        require(view["pending_proposal"] is None, "unexpected proposal during scoring")
+    elif after:
         require(type(view["battle_round"]) is int and view["battle_round"] == 2 and view["active_player_id"] == A
                 and view["current_battle_phase"] == "command" and view["pending_proposal"] is None,
                 "wrong round two projection")
@@ -211,26 +215,32 @@ def check_step(event, game, done):
             and state["consolidate_state"] == movement, "wrong Consolidate or Fight completion")
 
 
-def check_windows(payloads, game):
+def check_windows(payloads, game, *, scoring=False):
     seen = set()
-    for opened, closed, trigger, active, battle_round, phase in (
-            (4, 6, "end_phase", B, 1, "fight"), (8, 9, "end_turn", B, 1, None),
-            (10, 11, "end_battle_round", A, 1, None), (14, None, "start_battle_round", A, 2, None)):
+    windows = [(4, 6, "end_phase", B, 1, "fight"), (8, 9, "end_turn", B, 1, None)]
+    if not scoring:
+        windows.extend([(10, 11, "end_battle_round", A, 1, None), (14, None, "start_battle_round", A, 2, None)])
+    for opened, closed, trigger, active, battle_round, phase in windows:
         event = payloads[opened]
         window, order = event["timing_window"], event["resolution_order"]
+        if scoring and trigger == "end_turn":
+            require(order == ["non_mission_rules", "mission_rules"], "wrong pending turn-end window")
+        elif closed is None:
+            require(order == [], "unexpected round-start order")
+        else:
+            require(digest(event) == digest(payloads[closed]), "unmatched timing window")
         require(window["game_id"] == game and window["active_player_id"] == active
                 and type(window["battle_round"]) is int and window["battle_round"] == battle_round
                 and window["phase"] == window["descriptor"]["phase"] == phase
                 and window["descriptor"]["trigger_kind"] == trigger and window["window_id"].strip()
-                and window["window_id"] not in seen and isinstance(order, list) and len(order) == len(set(order))
-                and (order == [] if closed is None else digest(event) == digest(payloads[closed])),
+                and window["window_id"] not in seen and isinstance(order, list) and len(order) == len(set(order)),
                 "wrong end or start timing window")
         seen.add(window["window_id"])
 
 
-def check_round(payloads, game, viewer):
+def check_round(payloads, game, viewer, *, scoring=False):
     # B alone sees the primary scoring checkpoint. Remove it only after binding it to B's end-turn evidence.
-    if viewer == B:
+    if viewer == B and not scoring:
         commit = payloads.pop(9)
         checkpoint = commit["checkpoint"]
         pile.impact.check_phase(checkpoint, game, "fight")
@@ -238,16 +248,19 @@ def check_round(payloads, game, viewer):
                 and commit["objective_control_record_id"] in payloads[7]["record_ids"], "wrong scoring checkpoint")
     check_step(payloads[2], game, False)
     check_step(payloads[5], game, True)
-    check_windows(payloads, game)
+    check_windows(payloads, game, scoring=scoring)
     for index in (3, 7):
         boundary = payloads[index]
         require(boundary["game_id"] == game and boundary["phase"] == "fight" and boundary["source_rule_id"].strip()
                 and type(boundary["battle_round"]) is int and boundary["battle_round"] == 1
                 and len(boundary["record_ids"]) == 1 and boundary["record_ids"][0].strip(), "wrong objective boundary")
+    require(payloads[3]["record_ids"] != payloads[7]["record_ids"], "reused scoring boundary")
+    if scoring:
+        return
     start, completed = payloads[12:14]
     expected = dict(game_id=game, active_player_id=A, battle_round=2, next_phase="command",
                     completed_phase="fight", phase_body_status="fight_phase_complete")
-    require(payloads[3]["record_ids"] != payloads[7]["record_ids"] and start["game_id"] == game
+    require(start["game_id"] == game
             and start["active_player_id"] == A and type(start["battle_round"]) is int and start["battle_round"] == 2
             and digest(completed) == digest(expected), "wrong turn or round handoff")
 
@@ -286,13 +299,61 @@ def check_next(die, asked, notice, request, game, previous):
     return digest([dict(payload, roll_state=None), options])
 
 
+def check_scoring(payloads, game, request, previous):
+    # Core retains the Fight phase until the mandatory mission order is resolved.
+    # Bind opaque IDs only within one player's stream.
+    asked = payloads[-1]
+    payload = asked["payload"]
+    conflict = payload["sequencing_conflict"]
+    window = conflict["timing_window"]
+    descriptor = window["descriptor"]
+    ui = request["interaction"]
+    require(asked["decision_type"] == ORDER and asked["actor_id"] == B
+            and asked["request_id"].strip() and asked["request_id"] != previous
+            and digest(asked) == digest(roll.decision_fields(request))
+            and ui["interaction_kind"] == "ordered_sequencing" and ui["submission_kind"] == "finite"
+            and ui["required_inputs"] == ["ordered_options"] and payload["secret"] is False
+            and payload["sequencing_model"] == "select_next_participant"
+            and payload["previously_selected_participant_ids"] == [], "wrong scoring request")
+    require(conflict["game_id"] == window["game_id"] == game and conflict["player_ids"] == [A, B]
+            and conflict["active_player_id"] == window["active_player_id"] == B
+            and conflict["conflict_id"].strip() and window["window_id"].strip()
+            and window["window_id"] != payloads[8]["timing_window"]["window_id"]
+            and window["phase"] is descriptor["phase"] is None and type(window["battle_round"]) is int
+            and window["battle_round"] == 1 and descriptor["trigger_kind"] == "end_turn"
+            and descriptor["source_step"] == "mission_rules"
+            and descriptor["source_rule_id"] == conflict["sequence_exception_source_id"], "wrong mission timing")
+    players = payload["participants"]
+    ids = [p["participant_id"] for p in players]
+    options = asked["options"]
+    require(len(ids) == len(set(ids)) == len(options) == 2 and all(i.strip() for i in ids)
+            and ui["constraints"]["candidate_option_ids"] == [o["option_id"] for o in options],
+            "missing scoring choices")
+    record, = payloads[7]["record_ids"]
+    missions = [dict(primary_mission_id="primary-outmaneuver"), dict(secondary_mission_id="bring-it-down", mode="fixed")]
+    for participant, choice, mission in zip(players, options, missions, strict=True):
+        key = participant["participant_id"]
+        expected = dict(selected_participant_id=key, deciding_player_id=B, remaining_participant_ids=ids,
+                        previously_selected_participant_ids=[], timing_window=window,
+                        sequencing_conflict_id=conflict["conflict_id"])
+        require(participant["player_id"] == B and participant["origin"] == "mission" and participant["secret"] is False
+                and participant["requirement"] == "mandatory" and participant["source_rule_id"].strip()
+                and digest(participant["payload"]) == digest(dict(mission, objective_control_record_id=record))
+                and choice["option_id"] == "next:" + key and choice["label"] == key
+                and digest(choice["payload"]) == digest(expected), "wrong participant or next choice")
+    return digest([ORDER, missions, ids, [p["source_rule_id"] for p in players]])
+
+
 def check_events(events, game, before, request, viewer):
-    kinds = KINDS.copy()
-    if viewer == B:
+    scoring = request["decision_type"] == ORDER
+    kinds = KINDS[:9] + ["decision_requested"] if scoring else KINDS.copy()
+    if viewer == B and not scoring:
         kinds.insert(9, CHECKPOINT)
     payloads = pile.history(events, before, kinds)
     check_stay(*payloads[:2], game)
-    check_round(payloads, game, viewer)
+    check_round(payloads, game, viewer, scoring=scoring)
+    if scoring:
+        return check_scoring(payloads, game, request, before["request"])
     return check_next(*payloads[-3:], request, game, before["request"])
 
 
@@ -311,7 +372,8 @@ def verify(saved):
                 "stale projection, movement, health, objectives or CP drift")
         events = pile.multi.viewer_events(session, viewer, before, row, view)
         outcomes[viewer] = check_events(events, view["game_id"], before, request, viewer)
-    require(outcomes[A] == outcomes[B], "players disagree on the fresh faction request")
+    require(outcomes[A] == outcomes[B], "players disagree on the new request")
+    return request["decision_type"]
 
 
 def main():
@@ -329,8 +391,9 @@ def main():
         require(0 < len(token) <= 256 and all(32 < ord(ch) < 127 for ch in token), "invalid credentials")
     if args.verify:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        verify(json.loads(path.read_bytes()))
-        print("PASS — B stayed, both histories verified, round 2 Command pending B's Blessings")
+        decision = verify(json.loads(path.read_bytes()))
+        waiting = "B's end-turn mission order" if decision == ORDER else "round 2 Command pending B's Blessings"
+        print("PASS — B stayed, both histories verified, " + waiting)
         return
     require(not path.exists(), "receipt already exists")
     saved = prepare()
