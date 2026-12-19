@@ -1,0 +1,137 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "9641bd92cec5932cc2c70d8037dc514f86463d3a",
+  "criteria": "80873b80176de08a7c6cbb6af1897c94ba396467",
+  "runtimeSource": "cbf20baa56791f49a995824c775d888026e1cf97",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 988170929,
+    "executableSha256": "fe48ff41e68148e5ce0734c9283f6b084085c79ed635dcd7f2eff54e4168d783",
+    "inventory": {
+      "privatePath": ".local/development/p5resilience-outside-copy.json",
+      "sha256": "16b10e09fcdf1a6030e1eaf682533d9858dbe396db2408d0a94203270b659133"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5resilience-package-result.json",
+      "sha256": "253af5c45b9b4be659cd19dbb06e2a56a17ad6fd07b9b97fd2af15ead5e2aad2"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T123537Z-e60354f8/uat-stdout.log",
+      "sha256": "e10e455460d2b80b09e6546733daee41a505763046b459d86a01d9154c9d8d9d"
+    },
+    "startedUtc": "2026-12-19T12:35:37.2500971Z",
+    "finishedUtc": "2026-12-19T12:37:12.2145788Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5resilience-offline.json",
+    "sha256": "e6b8294c8e7e66808b884874e1348bed730614af44b23c4c78ff32903cff114a"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T123752Z-b366cf97f0e347b990ba270ac5bb1fa9/result.json",
+        "sha256": "a7f7da614b5395574ca41c3d75df043ee7e032995f0ea4ba3a5e4ebbe3175ca4"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T123759Z-e4848410ea88492bafb3bb58ebdd8c14/result.json",
+        "sha256": "1f6525d3ee9c7aa14e230fe13f049e2a64ce4a34c86f27cddfe773b1d85e9056"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 146,
+      "report": {
+        "privatePath": ".local/development/p5resilience-unit-20261219T123716Z/result.json",
+        "sha256": "c95283b43218b2e4ad55cfb4932257746220f561e7146cb9276442d289708bfe"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T123846Z-9a4072005d2844caaab371ce90ef83f6/result.json",
+        "sha256": "d2d5651bc3ddd12e649dbfef05286c2f4e6deaa25168ca44b5b112fd724ff824"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5resilience-attach-result.json",
+        "sha256": "967eadebb2e7a0b890d920944a792b892189426cb8e6c409e5468785282e061c"
+      }
+    },
+    "ResilienceSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5resilience-ingress-20261219T124211Z/result.json",
+        "sha256": "703459375124c1d099415fa69015a76140488dbd96ffbb4551cb19d58c71791f"
+      },
+      "views": {
+        "privatePath": ".local/development/p5resilience-ingress-verification.json",
+        "sha256": "a29a9ed033e00fc35ad15df69df9e82d38dfbf17258c44ef626e819cb63d9ffc"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T123907Z-ce217d83849542ab82a0e22f5cff5f26/receipt.json",
+      "sha256": "b26226d4f23758366a906eae95c12b70b8a3fe3d38881d810c55e4d103495160"
+    },
+    "normalExitSeconds": 3.097345,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5resilience-real-outer-stop.json",
+    "sha256": "ab75a457703f05de80cfc408e18a121e98ae64e97b64cac615af0dbe1134c860"
+  },
+  "testsFinishedUtc": "2026-12-19T12:42:39.7078086Z",
+  "helperRevision": "cbf20baa56791f49a995824c775d888026e1cf97",
+  "offlineVerifier": {
+    "passed": 356,
+    "report": {
+      "privatePath": ".local/development/p5resilience-verifier.json",
+      "sha256": "46025d0f47958bcbf2638bbe79983a7d5de2a9396903a6d3f8255ed047c828b1"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 664,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5resilience-code.md",
+      "sha256": "8e6b295169392f893e2dfd488447b693a72397e8f43af2a3828f38fa10489a11"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5resilience-req.md",
+      "sha256": "25df96cda2b0389f690114cfe5b934b0afb343e0b1512117ff79849756f8fec9"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-frenzied-resilience.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "A paid 2 CP for Frenzied Resilience after B’s Sweep. Both public histories confirmed one debit from 2 CP to 0 for A. B stayed at 2 CP. A kept 4 VP and B kept 0 VP. B’s first hit die was 4 and Command Re-roll stayed unanswered. The dedicated host exited normally in 3.10 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Later attack resolution, actual damage reduction and Linux remain unverified."
+}

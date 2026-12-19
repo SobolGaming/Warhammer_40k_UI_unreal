@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 344, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 345, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-FI14 — Inspect and use Frenzied Resilience after Sweep
 
-[PR #64](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/64) merged at 2026-12-19 12:33:55 UTC as `9641bd92cec5932cc2c70d8037dc514f86463d3a`. Branch `codex/p5-frenzied-resilience` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. This increment covers one defending vehicle in the existing two-vehicle Fight. Later damage, other stratagem windows and further attack choices remain separate.
+[PR #64](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/64) merged at 2026-12-19 12:33:55 UTC as `9641bd92cec5932cc2c70d8037dc514f86463d3a`. [PR #65](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/65) starts there on `codex/p5-frenzied-resilience`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. This increment covers one defending vehicle in the existing two-vehicle Fight. Later damage, other stratagem windows and further attack choices remain separate.
 
 ### Implementation
 
-- [ ] Identify A’s current Frenzied Resilience window following B’s Sweep. Show the attacker, friendly target, timing and base cost with both issued choices. Leave the generic actions intact if a custom summary cannot be verified.
-- [ ] Reuse the current finite submission and reconciliation path. Clear the summary on refresh, handoff and submission. Read the debit and next hit offer from Core. Do not compute the effect in Unreal.
-- [ ] Prepare a fresh two-vehicle game, stop at the defensive choice and independently check the public results for each viewer after use.
+- [x] Identify A’s current Frenzied Resilience window following B’s Sweep. Show the attacker, friendly target, timing and base cost with both issued choices. Leave the generic actions intact if a custom summary cannot be verified.
+- [x] Reuse the current finite submission and reconciliation path. Clear the summary on refresh, handoff and submission. Read the debit and next hit offer from Core. Do not compute the effect in Unreal.
+- [x] Prepare a fresh two-vehicle game, stop at the defensive choice and independently check the public results for each viewer after use.
 
 ### Verification
 
-- [ ] Run independent reviews, negative controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live game. Check actor, target, timing, catalog, option identity, refresh, one accepted choice, one 2 CP debit, unchanged VP, poses and wounds and the first hit offer.
+- [x] Run independent reviews, negative controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live game. Check actor, target, timing, catalog, option identity, refresh, one accepted choice, one 2 CP debit, unchanged VP, poses and wounds and the first hit offer.
 - [ ] **P5RESILIENCE-V1 — Check the defender’s offer.** In a compact window inspect A’s offer, cost and target, refresh and verify no acceptance. Hand off privately, check that B waits without A’s actions and return to A.
 - [ ] **P5RESILIENCE-V2 — Use Frenzied Resilience.** Choose the paid action once. Check HTTP 200, one acceptance and the public balances. Hand off to B, maximize, inspect the first hit die and leave it unanswered. Verify both histories and normal cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-frenzied-resilience.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `cbf20baa56791f49a995824c775d888026e1cf97` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [664 checks and both source reviews](evidence/2026-12-19-p5resilience-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A paid 2 CP for Frenzied Resilience after B’s Sweep. Both public histories confirmed one debit from 2 CP to 0 for A. B stayed at 2 CP. A kept 4 VP and B kept 0 VP. B’s first hit die was 4 and Command Re-roll stayed unanswered. The dedicated host exited normally in 3.10 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Later attack resolution, actual damage reduction and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `cbf20ba` has 50 files (988,170,929 bytes). The nested executable SHA-256 is `fe48ff41e68148e5ce0734c9283f6b084085c79ed635dcd7f2eff54e4168d783`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-frenzied-resilience.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5resilience\cbf20ba\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-END2 — Show both players’ public command and victory points
 
