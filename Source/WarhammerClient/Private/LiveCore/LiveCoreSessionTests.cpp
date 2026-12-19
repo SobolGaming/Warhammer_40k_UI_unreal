@@ -1500,6 +1500,133 @@ bool FLiveCoreFightStratagemTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightActivationTest, "Warhammer.LiveCore.Unit.Fight.Activation", LiveSessionTestFlags)
+bool FLiveCoreFightActivationTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FString Decision = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-b","request_id":"Activation-R",
+        "decision_type":"select_fight_activation","is_parameterized":false,
+        "payload":{@turn,"eligible_pass_available":false,"eligible_contexts":[@context],
+            "step_states":[{"step":"start","status":"complete"},{"step":"pile_in","status":"complete"},
+                {"step":"fight","status":"active"},{"step":"consolidate","status":"pending"},{"step":"end","status":"pending"}]},
+        "options":[{"option_id":"Pick-X","label":"Activate","payload":{@turn,"submission_kind":"select_fight_activation",
+            "fight_type":"normal","unit_instance_id":"carrier","eligibility_context":@context}}],
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"entity_selection",
+            "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_entities"],
+            "display_hints":{"confirm_label":"Confirm Selection","decline_label":null},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"entity_selection",
+                "required_inputs":["selected_entities"],"display_label":"Confirm Selection","proposal_schema_ref":null}],
+            "constraints":{"candidate_option_ids":["Pick-X"],"entity_kinds":["unit"],"placement_kinds":[],
+                "minimum_selections":1,"maximum_selections":1,"exact_model_count":null,"maximum_distance_in":null,
+                "minimum_enemy_distance_in":null,"must_preserve_coherency":null,"may_enter_engagement_range":null,
+                "submission_schema_ref":"finite-submission.schema.json","proposal_schema_ref":null}}
+    })");
+    Decision.ReplaceInline(TEXT("@turn"), TEXT(R"("game_id":"game-1","phase":"fight","active_player_id":"player-b",
+        "battle_round":1,"player_id":"player-b","ordering_band":"fights_first")"));
+    Decision.ReplaceInline(TEXT("@context"), TEXT(R"({"unit_instance_id":"carrier","player_id":"player-b",
+        "battle_round":1,"ordering_band":"fights_first","closest_enemy_distance_inches":0.25,
+        "more_than_pass_distance_from_all_enemies":false,
+        "eligibility_reasons":["charged_this_turn","engaged_at_fight_step_start","currently_engaged"]})"));
+    TSharedPtr<FJsonObject> Root, Pending;
+    if (!LoadUnitSelectionControl(*this, Decision, TEXT("fight"), Root, Pending)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    for (const TCHAR* Id : {TEXT("m2"), TEXT("m3"), TEXT("m4"), TEXT("m6")}) { Models->RemoveField(Id); }
+    const auto Member = Models->GetObjectField(TEXT("m5"));
+    Member->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
+    Member->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), 4.25);
+
+    FString Error;
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    auto Read = [&]()
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error, TEXT("player-b"), TEXT("game-1"));
+    };
+    auto Finite = [&]()
+    {
+        return Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            State.RequestId.Equals(TEXT("Activation-R"), ESearchCase::CaseSensitive) && State.Options.Num() == 1 &&
+            State.Options[0].Id.Equals(TEXT("Pick-X"), ESearchCase::CaseSensitive) && State.Options[0].bAvailable &&
+            State.Options[0].Label == TEXT("Activate");
+    };
+    if (!TestTrue(TEXT("Only the payload identifies the acting model"), Finite() && State.Models.Num() == 2 &&
+        State.Options[0].OfferedUnit && State.Options[0].OfferedUnit->ModelIds == TArray<FString>{TEXT("m5")})) { return false; }
+    const auto Members = FocusMembers(State, 0);
+    if (!TestTrue(TEXT("Bidirectional focus excludes the opponent"), Members.Num() == 1 && State.Models[Members[0]].Id == TEXT("m5") &&
+        FocusForModel(State, Members[0]) == 0 && FocusForModel(State, 1 - Members[0]) == INDEX_NONE)) { return false; }
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError ParseError;
+    TestTrue(TEXT("The finite answer keeps the exact issued option and request"), E01::ReadCommandEnvelope(
+        LiveCoreProtocol::MakeFiniteCommand(State.SessionId, TEXT("pick"), State.SessionRevision, State.RequestId, State.Options[0].Id),
+        Envelope, ParseError, E01::EWireProfile::Contract49) && Envelope.ExpectedSessionRevision == State.SessionRevision &&
+        Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(TEXT("Activation-R"), ESearchCase::CaseSensitive) &&
+        Envelope.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")).Equals(TEXT("Pick-X"), ESearchCase::CaseSensitive));
+    ++State.SessionRevision;
+    TestTrue(TEXT("Stale snapshot cannot restore focus"), !Read() && FocusMembers(State, 0).IsEmpty() && FocusForModel(State, Members[0]) == INDEX_NONE);
+    --State.SessionRevision;
+    State.bHandoffPending = true;
+    TestTrue(TEXT("Handoff blocks both directions"), FocusMembers(State, 0).IsEmpty() && FocusForModel(State, Members[0]) == INDEX_NONE);
+    State.bHandoffPending = false;
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    TestTrue(TEXT("Refresh clears the request and annotation"), State.RequestId.IsEmpty() && State.Options.IsEmpty());
+
+    const auto Request = Pending->GetObjectField(TEXT("payload"));
+    const auto Choice = Pending->GetArrayField(TEXT("options"))[0]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Source, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Source->TryGetField(Key);
+        Source->SetField(Key, Value);
+        TestTrue(Label, Finite() && !State.Options[0].OfferedUnit && FocusMembers(State, 0).IsEmpty());
+        if (Saved) { Source->SetField(Key, Saved); } else { Source->RemoveField(Key); }
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    Block(TEXT("Different active player"), View, TEXT("active_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Different phase"), View, TEXT("current_battle_phase"), Str(TEXT("charge")));
+    Block(TEXT("Wrong request game"), Request, TEXT("game_id"), Str(TEXT("game-2")));
+    Block(TEXT("Request grants pass"), Request, TEXT("eligible_pass_available"), MakeShared<FJsonValueBoolean>(true));
+    Block(TEXT("Interrupt"), Request, TEXT("interrupt_id"), Str(TEXT("interrupt")));
+    Block(TEXT("Wrong Fight step"), Request->GetArrayField(TEXT("step_states"))[2]->AsObject(), TEXT("status"), Str(TEXT("pending")));
+    Block(TEXT("Different choice round"), Choice, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Different choice actor"), Choice, TEXT("player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Wrong band"), Choice, TEXT("ordering_band"), Str(TEXT("remaining_combats")));
+    Block(TEXT("Overrun"), Choice, TEXT("fight_type"), Str(TEXT("overrun")));
+    Block(TEXT("Unit case differs"), Choice, TEXT("unit_instance_id"), Str(TEXT("Carrier")));
+    Block(TEXT("Eligibility copy differs"), Choice->GetObjectField(TEXT("eligibility_context")),
+        TEXT("closest_enemy_distance_inches"), MakeShared<FJsonValueNumber>(0.5));
+    Block(TEXT("Candidate is a unit ID"), UI->GetObjectField(TEXT("constraints")), TEXT("candidate_option_ids"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("carrier"))}));
+    Block(TEXT("Wrong variant"), UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject(), TEXT("variant_id"), Str(TEXT("other")));
+    Block(TEXT("Split model"), Member, TEXT("split_origin"), Str(TEXT("split")));
+    Block(TEXT("Attached model"), Member, TEXT("rules_unit_instance_id"), Str(TEXT("formation")));
+    Block(TEXT("Wrong model owner"), Member, TEXT("owner_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Missing opponent"), Models->GetObjectField(TEXT("m1")), TEXT("state"), Str(TEXT("destroyed")));
+    const auto Extra = MakeShared<FJsonObject>(*Member);
+    Extra->SetStringField(TEXT("model_instance_id"), TEXT("extra"));
+    Block(TEXT("Second member"), Models, TEXT("extra"), MakeShared<FJsonValueObject>(Extra));
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Other = MakeShared<FJsonObject>(*Options[0]->AsObject());
+    Other->SetStringField(TEXT("option_id"), TEXT("Pick-Y"));
+    Pending->SetArrayField(TEXT("options"), {Options[0], MakeShared<FJsonValueObject>(Other)});
+    UI->GetObjectField(TEXT("constraints"))->SetArrayField(TEXT("candidate_option_ids"), {Str(TEXT("Pick-X")), Str(TEXT("Pick-Y"))});
+    TestTrue(TEXT("Multiple choices remain in issued order without ambiguous focus"), Read() && State.Options.Num() == 2 &&
+        State.Options[0].Id == TEXT("Pick-X") && State.Options[1].Id == TEXT("Pick-Y") &&
+        !State.Options[0].OfferedUnit && !State.Options[1].OfferedUnit);
+    Pending->SetArrayField(TEXT("options"), Options);
+    UI->GetObjectField(TEXT("constraints"))->SetArrayField(TEXT("candidate_option_ids"), {Str(TEXT("Pick-X"))});
+    TestTrue(TEXT("Fresh activation recovers focus"), Finite() && FocusMembers(State, 0).Num() == 1);
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    TestTrue(TEXT("Another actor has no local controls"), Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+        State.Options.IsEmpty() && FocusForModel(State, Members[0]) == INDEX_NONE);
+    TestEqual(TEXT("Preview submits nothing"), State.AcceptedActionCount, 0);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreImpactOfferTest, "Warhammer.LiveCore.Unit.Charge.ImpactOffer", LiveSessionTestFlags)
 bool FLiveCoreImpactOfferTest::RunTest(const FString& Parameters)
 {

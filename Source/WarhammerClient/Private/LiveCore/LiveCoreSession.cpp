@@ -1827,6 +1827,101 @@ TOptional<FLiveCoreImpact> ImpactOffer(const TSharedPtr<FJsonObject>& Projection
     return Result;
 }
 
+// Preview the single ordinary Fight offer. Core supplies the step, band, type
+// and eligibility. Only the option payload identifies the unit on the board.
+void BindFightActivation(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const TSharedPtr<FJsonObject>& Models,
+    const FString& GameId, FLiveCoreState& State)
+{
+    const TCHAR* Actor = TEXT("player-b");
+    // ReadProjection already verified the authenticated game and viewer, the
+    // finite request and all model and option identities against this snapshot.
+    if (Options.Num() != 1 || State.Options.Num() != 1 || Models->Values.Num() != 2 ||
+        GameId.TrimStartAndEnd().IsEmpty() || State.RequestId.TrimStartAndEnd().IsEmpty() ||
+        !Exact(State.ViewerPlayerId, Actor) || !IsString(Projection, TEXT("active_player_id"), Actor) ||
+        !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
+        !Null(Projection, TEXT("pending_proposal")) || !IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) ||
+        !MatchesInteger(Projection, TEXT("battle_round"), 1) || Pending->Values.Num() != 8 ||
+        !IsString(Pending, TEXT("actor_id"), Actor) || !IsString(Pending, TEXT("decision_type"), TEXT("select_fight_activation"))) { return; }
+
+    auto& Item = State.Options[0];
+    const auto Request = Object(Pending, TEXT("payload"));
+    const auto Option = Options[0]->AsObject();
+    const auto Choice = Object(Option, TEXT("payload"));
+    auto MatchesTurn = [&](const TSharedPtr<FJsonObject>& Context)
+    {
+        return IsString(Context, TEXT("game_id"), *GameId) && MatchesInteger(Context, TEXT("battle_round"), 1) &&
+            IsString(Context, TEXT("phase"), TEXT("fight")) && IsString(Context, TEXT("active_player_id"), Actor) &&
+            IsString(Context, TEXT("player_id"), Actor) && IsString(Context, TEXT("ordering_band"), TEXT("fights_first"));
+    };
+    const TArray<TSharedPtr<FJsonValue>> *Steps = nullptr, *Eligible = nullptr;
+    bool bPass = false;
+    FString UnitId;
+    if (!MatchesTurn(Request) || Request->Values.Num() != 9 || !MatchesTurn(Choice) || Choice->Values.Num() != 10 ||
+        !Boolean(Request, TEXT("eligible_pass_available"), bPass) || bPass ||
+        !Array(Request, TEXT("step_states"), Steps) || Steps->Num() != 5 ||
+        !Array(Request, TEXT("eligible_contexts"), Eligible) || Eligible->Num() != 1 || (*Eligible)[0]->Type != EJson::Object ||
+        Option->Values.Num() != 3 || Item.Id.TrimStartAndEnd().IsEmpty() || Item.Label.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Choice, TEXT("submission_kind"), TEXT("select_fight_activation")) ||
+        !IsString(Choice, TEXT("fight_type"), TEXT("normal")) || !String(Choice, TEXT("unit_instance_id"), UnitId) ||
+        UnitId.TrimStartAndEnd().IsEmpty()) { return; }
+
+    auto Step = [&](int32 Index, const TCHAR* Name, const TCHAR* Status)
+    {
+        const auto& Value = (*Steps)[Index];
+        return Value->Type == EJson::Object && Value->AsObject()->Values.Num() == 2 &&
+            IsString(Value->AsObject(), TEXT("step"), Name) && IsString(Value->AsObject(), TEXT("status"), Status);
+    };
+    if (!Step(0, TEXT("start"), TEXT("complete")) || !Step(1, TEXT("pile_in"), TEXT("complete")) ||
+        !Step(2, TEXT("fight"), TEXT("active")) || !Step(3, TEXT("consolidate"), TEXT("pending")) ||
+        !Step(4, TEXT("end"), TEXT("pending"))) { return; }
+
+    const auto Context = (*Eligible)[0]->AsObject();
+    double Distance = 0;
+    if (Context->Values.Num() != 7 || !IsString(Context, TEXT("player_id"), Actor) ||
+        !IsString(Context, TEXT("unit_instance_id"), *UnitId) || !MatchesInteger(Context, TEXT("battle_round"), 1) ||
+        !IsString(Context, TEXT("ordering_band"), TEXT("fights_first")) ||
+        !Number(Context, TEXT("closest_enemy_distance_inches"), Distance) || Distance < 0 ||
+        !Boolean(Context, TEXT("more_than_pass_distance_from_all_enemies"), bPass) || bPass ||
+        !ExactStrings(Context, TEXT("eligibility_reasons"),
+            {TEXT("charged_this_turn"), TEXT("engaged_at_fight_step_start"), TEXT("currently_engaged")}) ||
+        !Exact(OfferDigest(Context), OfferDigest(Object(Choice, TEXT("eligibility_context"))))) { return; }
+
+    const auto UI = Object(Pending, TEXT("interaction"));
+    const auto Constraints = Object(UI, TEXT("constraints"));
+    const auto Hints = Object(UI, TEXT("display_hints"));
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    if (!IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) || UI->Values.Num() != 9 ||
+        !IsString(UI, TEXT("interaction_kind"), TEXT("entity_selection")) || !IsString(UI, TEXT("submission_kind"), TEXT("finite")) ||
+        !Null(UI, TEXT("proposal_kind")) || !ExactStrings(UI, TEXT("selected_entity_ids"), {}) ||
+        !ExactStrings(UI, TEXT("required_inputs"), {TEXT("selected_entities")}) ||
+        !IsString(Hints, TEXT("confirm_label"), TEXT("Confirm Selection")) || !Null(Hints, TEXT("decline_label")) || Hints->Values.Num() != 2 ||
+        !ExactStrings(Constraints, TEXT("candidate_option_ids"), {*Item.Id}) || Constraints->Values.Num() != 12 ||
+        !ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("unit")}) || !ExactStrings(Constraints, TEXT("placement_kinds"), {}) ||
+        !MatchesInteger(Constraints, TEXT("minimum_selections"), 1) || !MatchesInteger(Constraints, TEXT("maximum_selections"), 1) ||
+        !Null(Constraints, TEXT("exact_model_count")) || !Null(Constraints, TEXT("maximum_distance_in")) ||
+        !Null(Constraints, TEXT("minimum_enemy_distance_in")) || !Null(Constraints, TEXT("must_preserve_coherency")) ||
+        !Null(Constraints, TEXT("may_enter_engagement_range")) || !Null(Constraints, TEXT("proposal_schema_ref")) ||
+        !IsString(Constraints, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json")) ||
+        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 || (*Variants)[0]->Type != EJson::Object) { return; }
+    const auto Variant = (*Variants)[0]->AsObject();
+    if (Variant->Values.Num() != 5 || !IsString(Variant, TEXT("variant_id"), TEXT("finite_option")) ||
+        !IsString(Variant, TEXT("interaction_kind"), TEXT("entity_selection")) || !Null(Variant, TEXT("proposal_schema_ref")) ||
+        !IsString(Variant, TEXT("display_label"), TEXT("Confirm Selection")) ||
+        !ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_entities")})) { return; }
+
+    FString Member, EnemyUnit, EnemyModel;
+    if (!SinglePlacedModel(Models, UnitId, Actor, Member)) { return; }
+    for (const auto& Pair : Models->Values)
+    {
+        const auto Row = Pair.Value->AsObject();
+        if (IsString(Row, TEXT("model_instance_id"), *Member)) { continue; }
+        if (!String(Row, TEXT("unit_instance_id"), EnemyUnit) || EnemyUnit.TrimStartAndEnd().IsEmpty() ||
+            !SinglePlacedModel(Models, EnemyUnit, TEXT("player-a"), EnemyModel)) { return; }
+    }
+    Item.OfferedUnit.Emplace().ModelIds.Add(Member);
+}
+
 // Match one unconditional, phase-long melee AP modifier. The catalog alone
 // describes the offer. The client never computes eligibility or applies the rule.
 bool HackAndSlashRule(const TSharedPtr<FJsonObject>& Rule, const FString& Source)
@@ -3415,6 +3510,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 if (Exact(Candidate.RequestType, TEXT("select_movement_unit")) ||
                     Exact(Candidate.RequestType, TEXT("select_shooting_unit")) || Exact(Candidate.RequestType, TEXT("select_charging_unit")))
                 { BindUnitOptions(P, Pending, *Options, Models, ExpectedGameId, Candidate); }
+                else if (Exact(Candidate.RequestType, TEXT("select_fight_activation")))
+                { BindFightActivation(P, Pending, *Options, Models, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_charge_targets")))
                 { Candidate.ChargeTarget = ChargeTargetOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
                 else if (Exact(Candidate.RequestType, TEXT("use_stratagem")))

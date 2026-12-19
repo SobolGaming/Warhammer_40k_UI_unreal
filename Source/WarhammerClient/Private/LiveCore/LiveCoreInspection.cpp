@@ -108,6 +108,7 @@ bool CanFocusUnit(const FLiveCoreState& State)
         !State.RequestId.IsEmpty() &&
         (State.RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
             State.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive) ||
+            State.RequestType.Equals(TEXT("select_fight_activation"), ESearchCase::CaseSensitive) ||
             State.RequestType.Equals(TEXT("select_charging_unit"), ESearchCase::CaseSensitive));
 }
 }
