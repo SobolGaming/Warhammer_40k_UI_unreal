@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-FI1** covers [Fight start ability](../development/p5-fight-start.md).
+**P5-FI1** in [PR #46](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/46) covers [Fight start ability](../development/p5-fight-start.md). [429 automated checks](evidence/2026-12-19-p5terror-native.json) passed.
 
 **P5-CH5** in [PR #45](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/45) covers [Crushing Impact offer](../development/p5-crushing-impact.md). [417 automated checks](evidence/2026-12-19-p5impact-native.json) and [both screen checks](evidence/2026-12-19-p5impact-visible.json) passed.
 

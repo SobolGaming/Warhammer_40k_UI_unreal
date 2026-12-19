@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 286, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 287, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,23 +10,37 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-FI1 — Show a Fight start ability for both players
 
-[PR #45](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/45) merged at 2026-12-19 04:54:44 UTC as `975918c5b9c13ce1c9c7acca9419e2a619370143`. Branch `codex/p5-fight-start` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [Crushing Impact decline](../development/p5-crushing-impact.md) sets up this choice. See Core’s [catalog options](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/catalog_selected_target_decisions.py) and [Battle-shock resolution](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/catalog_selected_target_battle_shock.py).
+[PR #45](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/45) merged at 2026-12-19 04:54:44 UTC as `975918c5b9c13ce1c9c7acca9419e2a619370143`. [PR #46](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/46) starts there on `codex/p5-fight-start`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [Crushing Impact decline](../development/p5-crushing-impact.md) sets up this choice. See Core’s [catalog options](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/catalog_selected_target_decisions.py) and [Battle-shock resolution](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/catalog_selected_target_battle_shock.py).
 
 A separate diagnostic reached A’s reciprocal offer after B’s selection. An exploratory attempt to continue past that boundary returned HTTP 409. The helper sent B’s revision for A’s command. In this game A’s starting revision was 205 and B’s was 204. Any follow-up must read A’s current request and revision together. This attempt supplies no evidence for a subsequent Fight action.
 
 ### Implementation
 
-- [ ] Explain the optional Terror of Khorne choice for the acting viewer at Fight start. Show the source unit, one offered enemy and the forced Battle-shock test with its -1 modifier. Respect the decision actor even when the active player differs.
-- [ ] Require a consistent turn, catalog, model-free unit binding, offered selection and effect. Keep both original immediate actions and fall back to the original buttons on unfamiliar finite offers. Clear the summary on submit, refresh and handoff.
-- [ ] Let B select A’s vehicle once in the two-vehicle game. Leave the roll and outcome to Core. Stop at A’s reciprocal choice. Result presentation, further actions and additional abilities need separate evidence.
+- [x] Explain the optional Terror of Khorne choice for the acting viewer at Fight start. Show the source unit, one offered enemy and the forced Battle-shock test with its -1 modifier. Respect the decision actor even when the active player differs.
+- [x] Require a consistent turn, catalog, model-free unit binding, offered selection and effect. Keep both original immediate actions and fall back to the original buttons on unfamiliar finite offers. Clear the summary on submit, refresh and handoff.
+- [x] Let B select A’s vehicle once in the two-vehicle game. Leave the roll and outcome to Core. Stop at A’s reciprocal choice. Result presentation, further actions and additional abilities need separate evidence.
 
 ### Verification
 
-- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live selection. Check both histories for the issued selection, Battle-shock roll and outcome, unchanged poses and CP, A’s pending choice and cleanup.
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live selection. Check both histories for the issued selection, Battle-shock roll and outcome, unchanged poses and CP, A’s pending choice and cleanup.
 - [ ] **P5TERROR-V1 — Inspect the Fight ability.** Check that A waits without B’s details. Hand off to B. Check the ability, source, enemy, -1 modifier and both choices. Refresh with zero acceptances.
 - [ ] **P5TERROR-V2 — Select A and hand off.** B selects A once. Check HTTP 200, one acceptance and a wait without the old offer. Hand off to A and confirm A’s own offer targeting B. Leave it untouched. Close and verify both histories and normal exits.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-fight-start.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+The first candidate `cdbebcf` could label conditional effects as guaranteed tests and accepted a decimal modifier. The revision checks the exact integer token, unconditional effect, timing, target and hook. New tests verify the original buttons survive when these details disagree. A separate follow-up diagnostic using A’s own revision also resolved the earlier HTTP 409 and reached B’s Pile In. It does not count toward the HUD proof.
+
+Codex verified runtime `83429096054f6f7614b94eb08027f08dc76c29ec` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [429 checks and both source reviews](evidence/2026-12-19-p5terror-native.json) passed. Existing C4701 warning for Origin in E02WorldProofGameMode.cpp. No change to E02 in this PR. A waited during Fight. B refreshed and selected A’s vehicle once. HTTP 200 and a single accepted action preceded a wait for A. The handoff revealed A’s own offer targeting B. Both histories confirmed the forced Battle-shock test at -1, the roll and its resolution, unchanged vehicles and CP, and A’s pending decision. One selection and a reciprocal offer in the two-vehicle game. Presenting the result, acting on A’s offer, movement and Linux need separate verification.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `8342909` has 50 files (983,717,041 bytes). The nested executable SHA-256 is `d334c579159a1864edb46b17a37c6aef71f5493db6ba2d08a3438b8f8a8a78b8`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-fight-start.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5terror\8342909\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-CH5 — Inspect Crushing Impact after a Charge
 
