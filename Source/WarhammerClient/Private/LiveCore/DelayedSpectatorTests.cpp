@@ -73,6 +73,17 @@ bool FDelayedSpectatorPolicyTest::RunTest(const FString&)
     TestTrue(TEXT("Setup status"), Read(Metadata) && Details.Lifecycle == TEXT("active") &&
         Details.Stage == TEXT("setup") && Details.Revision == 17);
     TestTrue(TEXT("Battle status"), Read(Change(TEXT("setup"), TEXT("battle"))) && Details.Stage == TEXT("battle"));
+    for (const TCHAR* Kind : {TEXT("invalid"), TEXT("unsupported")})
+    {
+        const FString Delayed = Change(TEXT("waiting_for_decision"), Kind);
+        for (const TCHAR* Stage : {TEXT("setup"), TEXT("battle")})
+        {
+            TestTrue(TEXT("A committed rejection retains only public status"),
+                Read(Delayed.Replace(TEXT("setup"), Stage)) && Details.Stage == Stage &&
+                Details.Lifecycle == TEXT("active") && Details.Revision == 17);
+        }
+        TestFalse(TEXT("A rejected action cannot be a creation status"), Read(Delayed.Replace(TEXT("active"), TEXT("created"))));
+    }
     TestTrue(TEXT("Delayed creation"), Read(Change(TEXT("active"), TEXT("created"))
         .Replace(TEXT("waiting_for_decision"), TEXT("advanced"))) && Details.Lifecycle == TEXT("created"));
     TestTrue(TEXT("Terminal status"), Read(Change(TEXT("active"), TEXT("terminal"))
@@ -94,6 +105,7 @@ bool FDelayedSpectatorPolicyTest::RunTest(const FString&)
     Reject(TEXT("active"), TEXT("not_a_state"));
     Reject(TEXT("active"), TEXT("terminal"));
     Reject(TEXT("waiting_for_decision"), TEXT("terminal"));
+    Reject(TEXT("waiting_for_decision"), TEXT("unrecognized"));
     Reject(TEXT("setup"), TEXT("complete"));
     Reject(TEXT("setup"), TEXT("untrusted stage"));
     Reject(TEXT("delayed_spectator"), TEXT("player"));

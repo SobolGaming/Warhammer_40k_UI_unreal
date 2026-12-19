@@ -5965,8 +5965,11 @@ bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSess
     }
     else if (Exact(Candidate.Lifecycle, TEXT("active")))
     {
-        if ((!bSetup && !Exact(Candidate.Stage, TEXT("battle"))) ||
-            (!bAdvanced && !IsString(Status, TEXT("status_kind"), TEXT("waiting_for_decision"))) ||
+        // A committed rejection can be the preceding delayed snapshot.
+        // The observer still sees only the session state, stage and revision.
+        const bool bActiveStatus = bAdvanced || IsString(Status, TEXT("status_kind"), TEXT("waiting_for_decision")) ||
+            IsString(Status, TEXT("status_kind"), TEXT("invalid")) || IsString(Status, TEXT("status_kind"), TEXT("unsupported"));
+        if ((!bSetup && !Exact(Candidate.Stage, TEXT("battle"))) || !bActiveStatus ||
             !Null(Root, TEXT("terminal_reason"))) { return false; }
     }
     else if (Exact(Candidate.Lifecycle, TEXT("terminal")))
