@@ -317,6 +317,14 @@ struct FLiveCoreFightStratagem
     FString AttackerUnitId;
 };
 
+// Issued allowance for the current decision only. This never authorizes a path.
+struct FLiveCoreRangerReaction
+{
+    FString UnitId;
+    int32 DistanceInches = 0;
+    bool bPathPending = false;
+};
+
 struct FLiveCoreFightStart
 {
     FString Ability, UnitId, TargetId;
@@ -449,6 +457,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     OtherActor,
     UnsupportedActor,
     FiniteOptions,
+    UnsupportedRangerReaction,
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
@@ -528,6 +537,7 @@ struct FLiveCoreState
     TOptional<LiveCoreAttackOutcome::FHitResult> HitOutcome;
     TOptional<FLiveCoreChargeTarget> ChargeTarget;
     TOptional<FLiveCoreImpact> Impact;
+    TOptional<FLiveCoreRangerReaction> RangerReaction;
     TOptional<FLiveCoreFightStart> FightStart;
     TOptional<FLiveCoreFightStratagem> FightStratagem;
     TOptional<FLiveCoreAttackDice> AttackDice;

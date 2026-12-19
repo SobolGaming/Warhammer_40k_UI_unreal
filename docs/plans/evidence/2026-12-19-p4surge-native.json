@@ -1,0 +1,185 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "0c56ebbce9e379c54ba61570919a1a8d98be2d3e",
+  "criteria": "6519e1315cea9d0072e8bae0b1943063af18ac5a",
+  "runtimeSource": "6715ad477948855444ebb34d4205754bc4e21415",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 989561009,
+    "executableSha256": "952cae10ce0e42c025a7c9cf107f590efdc52114f4e81400826781b3ad93cbb4",
+    "inventory": {
+      "privatePath": ".local/development/p4surge-outside-copy.json",
+      "sha256": "efdd4932bbf0c2a15103e2bd034a133ea1b3ae5471648661f5de296c24c9bec4"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4surge-package-result.json",
+      "sha256": "03baf7b6236096a97347a6296442b1c81a484424c032c4f4de92b0302ce35709"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T135842Z-780d3ca1/uat-stdout.log",
+      "sha256": "265183ea51ee463a015988efbf430ca381e1227cd2be146e1134b7b702d45c63"
+    },
+    "startedUtc": "2026-12-19T13:58:42.9759651Z",
+    "finishedUtc": "2026-12-19T13:59:34.6495786Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4surge-offline.json",
+    "sha256": "65fd9e7de2ecc4a81376f783c732eac02143a4d325b2579641184131f5fae370"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T140019Z-0481d0ce6b4a4b049cedb0adb9a0a7c0/result.json",
+        "sha256": "c6014f3f8c93237e1714b8d7e5f7a687ee8da1192413a9b0504eb86f7744a129"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T140025Z-f56998df1513463797f260883a4fc599/result.json",
+        "sha256": "321df29406a41111815753bfbca78c1dd115cb9970167e63ee52cd461d0b4a07"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 155,
+      "report": {
+        "privatePath": ".local/development/p4surge-unit-20261219T135938Z/result.json",
+        "sha256": "6e23957d50e998a8cd674fd714f6f6c9bb97361a5907c507baf97be66b921594"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T140113Z-bcab321d01d144f1842e1ecd9161086a/result.json",
+        "sha256": "e494fd44e72c32b3b3fc5ac40eda8897c1fd4b15735e7d2a99a863e3e8c83be4"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4surge-attach-result.json",
+        "sha256": "7d7ef72e7d59ae12e4c0db42a32224f5e88cd8a2ce2602df8d33d781639e08fc"
+      }
+    },
+    "RangerSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4surge-ingress-20261219T140259Z/result.json",
+        "sha256": "4c6f08e852983b66ee68e4bf017bbba185c1eb927e776b09f9ece67d49c95412"
+      },
+      "views": {
+        "privatePath": ".local/development/p4surge-ingress-verification.json",
+        "sha256": "3580965c8c1abfceda9e9946c2d7fc3db0b30e50bfa1d67e6880c330c6fe4dd4"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T140134Z-1624cf584ee346fb9b27ae7f1eb30150/receipt.json",
+      "sha256": "a63fd1afdd5dff1414dcdff11e0a28e9fa50be95d842c3585f127a2d06869925"
+    },
+    "normalExitSeconds": 3.29778,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4surge-real-outer-stop.json",
+    "sha256": "01cbdb51bf7114891d7e8c16fd655fbf8ac80e08ae2fd23c23574ba7e2909ea9"
+  },
+  "testsFinishedUtc": "2026-12-19T14:03:28.9025443Z",
+  "helperRevision": "6715ad477948855444ebb34d4205754bc4e21415",
+  "offlineVerifier": {
+    "passed": 366,
+    "report": {
+      "privatePath": ".local/development/p4surge-verifier.json",
+      "sha256": "a7a7f524e60b520f2dcb63f96cdc6358232826a5ad04687501d03f595d523537"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The incremental Windows build succeeded without C4701 warnings. The first candidate emitted existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp.",
+  "automatedPassed": 683,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4surge-code.md",
+      "sha256": "175d3ac30c1d1f3111d9f6b77cb17047014bc8d971835de1b0e8c34cb58b1f72"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4surge-req.md",
+      "sha256": "b7116a50c287f9692cc9101eab4ba7627d9d384155598a15e2353e9f05df347b"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-ranger-reaction.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "B selected Path of the Outcast once in A’s Movement phase. Both histories confirmed the same reaction in their own viewer scope, 15 unchanged models, unchanged command point ledgers and an unanswered path. An earlier HTTP probe expected an internal scope event. The corrected probe and the verifier check the three player-visible events. The dedicated host exited normally in 3.30 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Submitting the path, live decline, reverse roles, other trigger variants and Linux remain unverified.",
+  "superseded": {
+    "source": "a94d4847d579903799542198db011d9b41e30af0",
+    "code": {
+      "privatePath": ".local/development/p4surge-initial-a94d484/p4surge-code.md",
+      "sha256": "ba654c9df3be681dededda4be76541e282123aeddfd983cb186ac9c313b1d084"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4surge-initial-a94d484/p4surge-req.md",
+      "sha256": "89e3c3c2316c248abc089c88f0eb2486be8476c1767527449b577edd56bf6381"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4surge-initial-a94d484/p4surge-unit-summary.json",
+      "sha256": "6d53e1be760be50e5785f7f3efdcd7f42b526f1741d6b824aeb76caae6e5b1f8"
+    },
+    "live": {
+      "privatePath": ".local/development/p4surge-initial-a94d484/p4surge-ingress-summary.json",
+      "sha256": "149b7665bd21238c6dc9aa308531391d7ae7e3a192c4fd2579315bf0a4fb5af8"
+    },
+    "stop": {
+      "privatePath": ".local/development/p4surge-initial-a94d484/p4surge-real-outer-stop.json",
+      "sha256": "fc1cf7157a3599e9771de93e48917728c6940dc52a6641062561f2a0959dd41b"
+    },
+    "status": "Both source reviews requested changes for casualties and invalid decision types. Replaced before graphics.",
+    "second": {
+      "source": "ef44289f3c39c8018f98d2adb3c684ec37b5075b",
+      "code": {
+        "privatePath": ".local/development/p4surge-initial-ef44289/p4surge-code.md",
+        "sha256": "ac5d5c939aafb0638adce63c091c5e0858ee5e4e67eb5f5eed984a2c1be6672e"
+      },
+      "requirements": {
+        "privatePath": ".local/development/p4surge-initial-ef44289/p4surge-req.md",
+        "sha256": "310fdaed91d3ab0159eddc548b4528f649056d249aafda7bdcaf6333be310d1c"
+      },
+      "unit": {
+        "privatePath": ".local/development/p4surge-initial-ef44289/p4surge-unit-summary.json",
+        "sha256": "8c7fee63dea4d9e97b24338c989a476b4d587a4a7b52b87683120692a65dce1b"
+      },
+      "failedStart": {
+        "privatePath": ".local/testpackage/20261219T135613Z-76302cb1091346d2946d3b6fc06880ea/result.json",
+        "sha256": "355fc048e5b8b669814f6405d97c1e174645f6d88cbeb27e27062efcb374244a"
+      },
+      "managedRepeat": {
+        "privatePath": ".local/development/p4surge-initial-ef44289/p4surge-managed-result.json",
+        "sha256": "aa94db72340b3472bbb751226e6e05a0408f031848c446266af10fbc6e5cafea"
+      },
+      "status": "Source reviews required protection against missing source IDs and preserving other valid move endings. An overlapping diagnostic host coincided with a CORE_START failure before Game launch. Standalone rerun of Managed passed. No graphical run for this candidate."
+    }
+  }
+}
