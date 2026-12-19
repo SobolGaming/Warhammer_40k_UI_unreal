@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 364, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 365, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-ZONE1 — Show rectangular deployment zones on the board
+
+[PR #71](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/71) merged at 2026-12-19 15:12:28 UTC as `451690112c38fc029195e32ce55a9599a7d3d494`. Branch `codex/p3-deployment-zones` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. This slice adds optional player outlines for a single axis-aligned rectangle per side. Leave cutouts, multi-part and rotated zones, deployment legality and saved preferences separate.
+
+### Implementation
+
+- [ ] Read both owners and their public zone polygons from the current player’s board. Reject malformed or unsupported geometry as a pair without blocking ordinary play.
+- [ ] Add an independent Session toggle and player key. Draw non-colliding outlines in world coordinates. Preserve the grid, camera, model selection and supplied commands.
+- [ ] Default to off and clear stale outlines on refresh, handoff, new state or teardown.
+
+### Verification
+
+- [ ] Run both source reviews, offline and geometry controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated Movement game. Check both players’ zone shapes and unchanged models before and after one explicit selection.
+- [ ] **P3ZONE-V1 — Inspect both boundaries.** Check off by default, ownership, footprint, grid coexistence, unchanged picking and coordinates, then refresh. Expect no outlines, no revision change and zero acceptances.
+- [ ] **P3ZONE-V2 — Check privacy and submit once.** Verify a private handoff and B’s independent wide view, then hand back to A. Submit only the placed squad. Verify HTTP 200, one acceptance, reset and unchanged models. Stop before choosing movement, verify both views and close.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-deployment-zones.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-END3 — Show Core’s final scores and reopen a completed battle
 
