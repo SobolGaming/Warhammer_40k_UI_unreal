@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 381, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 384, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-OVAL1 — Inspect placed elliptical supports on the board
+
+[PR #76](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/76) merged at 2026-12-19 16:54:44 UTC as `a0ef50f339255036aa12c31acedc17dc42d9af56`. [PR #77](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/77) starts there on `codex/p3-oval-inspection`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Inspect a placed Forgefiend with an elliptical support alongside a Lord of Skulls with a rectangular support. Defer placement and movement editing for elliptical models.
+
+### Implementation
+
+- [x] Read a centered ellipse from the public model row with validated dimensions and rotation. Keep invalid or unsupported shapes out of editing. Preserve circles and rectangles.
+- [x] Show the scaled and oriented support. Use the rotated ellipse for pointer inspection and selection. Show its dimensions in inches.
+- [x] Preserve viewer isolation. Leave the first Movement choice and all other commands unanswered.
+
+### Verification
+
+- [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and dedicated live inspection. Verify the unchanged decision, revision and both player views.
+- [x] **P3OVAL-V1 — Inspect the Forgefiend.** Open as A in a compact window. Inspect both models and their supports. Zoom in. Check the long axis and a point just outside the ellipse within its enclosing rectangle. Refresh and confirm zero acceptances.
+- [x] **P3OVAL-V2 — Check both views without submitting.** Verify private handoff, maximize as B, inspect the same model and verify B cannot act for A. Return to A and check the original Movement choice is still pending. Close.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-oval-inspection.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Requirements review of `edd2b0d` found that the parser accepted a malformed oval with length below width. The repair rejects that input without replacing the previous board. Equal axes and rectangles wider than their length remain valid. Codex verified runtime `b949ac1ceb69d597339c639ddd9f182758087095` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [749 checks and both source reviews](evidence/2026-12-19-p3oval-native.json) passed. No C4701 warnings in this incremental build. The earlier full build reported existing E02 warnings for Pixel and Origin. E02 remains unchanged. Both players inspected the two placed vehicles. The original Movement request and public poses stayed unchanged. The dedicated host exited normally in 1.41 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Ellipse placement, moves, additional support shapes and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `b949ac1` has 50 files (990,892,209 bytes). The nested executable SHA-256 is `c34575295c62d2a0c7c4ad3ff0b985afe5d71e350efa2708fcba78896a6c1e11`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-oval-inspection.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3oval\b949ac1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P3OVAL-V1 and P3OVAL-V2 passed](evidence/2026-12-19-p3oval-visible.json) using Computer Use from 17:06:58 to 17:09:23 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `b949ac1` at checkpoint `02191eb` with a separate Core 49.3.0 host. At 1201 × 721 A could inspect the Forgefiend at (11.5, 58) with a 4.724 × 3.622 inch oval and zero facing and local rotation. Movement and roster highlights agreed. After zoom, hover and click picked it at (919, 530) inside the long rim. At (917, 519) near the enclosing box corner the hover disappeared and a click cleared selection. B’s Lord of Skulls remained a 7.5 × 5 inch rectangle at (40, 57.4) facing 180°. Refresh cleared selection at revision 71 with no acceptances. Private handoff hid both models. In the maximized window B inspected the same oval and its 12 of 12 wounds while waiting without A’s controls. After returning privately, A still had the sole Forgefiend Movement choice at revision 71, zero acceptances and no selection. Closed without answering. The maximized inspector clipped the end of the long model ID. Compact inspection and hover showed it in full. Track wrapping separately under P3. The game and launcher exited normally. Both views confirmed the original revision, unchanged decision and both poses. The host survived the client and stopped normally. The linked evidence indexes the private reports and 25 screenshots. No owner retest is required.
 
 ## P5-SH8 — Let a selected shooter declare no attacks
 
@@ -2874,7 +2908,7 @@ Verification:
 
 ### P3 — Complete battlefield presentation, picking and selection
 
-[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-SEL4](#p3-sel4--keep-model-identifiers-readable-in-placement-and-path-rows) verified the full issued IDs in the ground editor. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-SEL4](#p3-sel4--keep-model-identifiers-readable-in-placement-and-path-rows) verified the full issued IDs in the ground editor. [P3-OVAL1](#p3-oval1--inspect-placed-elliptical-supports-on-the-board) verified viewing and selecting a placed ellipse. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
 
 Implementation:
 

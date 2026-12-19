@@ -1186,7 +1186,7 @@ bool FLiveCoreRectangularSupportTest::RunTest(const FString& Parameters)
         if (Good.IsValid()) { Shape->SetField(Field, Good); }
         else { Shape->RemoveField(Field); }
     };
-    Reject(TEXT("Unsupported shape"), TEXT("kind"), MakeShared<FJsonValueString>(TEXT("ellipse")));
+    Reject(TEXT("Unsupported shape"), TEXT("kind"), MakeShared<FJsonValueString>(TEXT("oval")));
     Reject(TEXT("Unexpected shape field"), TEXT("depth_inches"), MakeShared<FJsonValueNumber>(1));
     Reject(TEXT("Missing length"), TEXT("length_inches"), nullptr);
     Reject(TEXT("Zero length"), TEXT("length_inches"), MakeShared<FJsonValueNumber>(0));
@@ -1217,6 +1217,89 @@ bool FLiveCoreRectangularSupportTest::RunTest(const FString& Parameters)
     Model->SetStringField(TEXT("state"), TEXT("destroyed"));
     TestTrue(TEXT("A retained hull pose stays out of the visible inventory"),
         Read() && !FindHull() && State.Models.Num() == 9 && State.UnplacedModelCount == 5);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEllipticalSupportTest,
+    "Warhammer.LiveCore.Unit.Inspection.EllipticalSupport", LiveSessionTestFlags)
+bool FLiveCoreEllipticalSupportTest::RunTest(const FString& Parameters)
+{
+    FString Text, Error;
+    if (!Load(*this, TEXT("wire/movement_before/playerA.json"), Text)) { return false; }
+    E01::FReadError ReadError;
+    TSharedPtr<FJsonObject> Root;
+    if (!E01::ParseObject(Text, Root, ReadError)) { AddError(TEXT("Invalid movement control.")); return false; }
+    const auto Models = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("battlefield_view"))
+        ->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const FString Id(TEXT("army-beta:scout-redeploy-unit:core-intercessor-like:001"));
+    const auto Model = Models->GetObjectField(Id);
+    const auto Pose = Model->GetObjectField(TEXT("pose"));
+    Pose->SetNumberField(TEXT("facing_degrees"), 345.25);
+    Pose->GetObjectField(TEXT("position"))->SetNumberField(TEXT("z_inches"), 2.75);
+    // Only the support changes. Leave the circular measurement geometry in place.
+    const auto Shape = Model->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
+    Shape->SetStringField(TEXT("kind"), TEXT("ellipse"));
+    Shape->SetField(TEXT("radius_inches"), MakeShared<FJsonValueNull>());
+    Shape->SetNumberField(TEXT("length_inches"), 4.75);
+    Shape->SetNumberField(TEXT("width_inches"), 3.625);
+    Shape->SetNumberField(TEXT("rotation_degrees"), 59.75);
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    FLiveCoreState State;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error); };
+    auto Find = [&]()
+    {
+        return State.Models.FindByPredicate([&](const FLiveCoreModel& Item)
+            { return Item.Id.Equals(Id, ESearchCase::CaseSensitive); });
+    };
+    if (!TestTrue(TEXT("One ellipse alongside the original circles"), Read() && State.Models.Num() == 10 &&
+        State.UnplacedModelCount == 4 && State.Models[0].RadiusInches > 0 && !State.Models[0].Ellipse)) { return false; }
+    const auto* Token = Find();
+    TestTrue(TEXT("Full dimensions, local rotation and pose survive without a rectangle or radius"),
+        Token && Token->Ellipse && *Token->Ellipse == FLiveCoreEllipse{4.75, 3.625, 59.75} &&
+        !Token->Rectangle && Token->RadiusInches == 0 && Token->FacingDegrees == 345.25 &&
+        Token->PositionInches.Z == 2.75 && Token->OwnerPlayerId == TEXT("player-b"));
+
+    const uint64 Version = State.ProjectionVersion;
+    auto Reject = [&](const TCHAR* Field, const TSharedPtr<FJsonValue>& Bad)
+    {
+        const auto Good = Shape->TryGetField(Field);
+        if (Bad) { Shape->SetField(Field, Bad); }
+        else { Shape->RemoveField(Field); }
+        const bool bPublished = Read();
+        const auto* Retained = Find();
+        TestTrue(Field, !bPublished && !Error.IsEmpty() && State.ProjectionVersion == Version &&
+            State.Models.Num() == 10 && State.UnplacedModelCount == 4 && Retained && Retained->Ellipse &&
+            *Retained->Ellipse == FLiveCoreEllipse{4.75, 3.625, 59.75});
+        if (Good) { Shape->SetField(Field, Good); }
+        else { Shape->RemoveField(Field); }
+    };
+    Reject(TEXT("kind"), MakeShared<FJsonValueString>(TEXT("Ellipse")));
+    Reject(TEXT("length_inches"), nullptr);
+    Reject(TEXT("length_inches"), MakeShared<FJsonValueNumber>(0));
+    Reject(TEXT("width_inches"), MakeShared<FJsonValueNumber>(-1));
+    Reject(TEXT("width_inches"), MakeShared<FJsonValueString>(TEXT("3.625")));
+    Reject(TEXT("length_inches"), MakeShared<FJsonValueNumber>(3.0));
+    Reject(TEXT("rotation_degrees"), nullptr);
+    Reject(TEXT("rotation_degrees"), MakeShared<FJsonValueNumber>(360));
+    Reject(TEXT("radius_inches"), nullptr);
+    Reject(TEXT("radius_inches"), MakeShared<FJsonValueNumber>(1));
+    Reject(TEXT("extra"), MakeShared<FJsonValueNull>());
+    const auto Center = Shape->GetObjectField(TEXT("center"));
+    Reject(TEXT("vertices"), MakeShared<FJsonValueArray>(
+        TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(Center)}));
+    Center->SetNumberField(TEXT("x_inches"), 0.125);
+    TestTrue(TEXT("An offset ellipse cannot replace the current projection"), !Read() && State.ProjectionVersion == Version);
+    Center->SetNumberField(TEXT("x_inches"), 0);
+    Shape->SetNumberField(TEXT("length_inches"), 3.625);
+    TestTrue(TEXT("Equal elliptical axes are valid"), Read() && Find() && Find()->Ellipse.IsSet());
+    Shape->SetStringField(TEXT("kind"), TEXT("rectangle"));
+    Shape->SetNumberField(TEXT("length_inches"), 3.0);
+    TestTrue(TEXT("A rectangle may be wider than its length"), Read() && Find() && Find()->Rectangle.IsSet());
+    Shape->SetStringField(TEXT("kind"), TEXT("ellipse"));
+    Shape->SetNumberField(TEXT("length_inches"), 4.75);
+    Model->SetStringField(TEXT("state"), TEXT("destroyed"));
+    TestTrue(TEXT("A historical ellipse pose stays off the board"),
+        Read() && !Find() && State.Models.Num() == 9 && State.UnplacedModelCount == 5);
     return true;
 }
 

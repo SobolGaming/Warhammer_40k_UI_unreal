@@ -354,8 +354,8 @@ bool PublicRosters(const TSharedPtr<FJsonObject>& Projection, FLiveCoreState& Ca
     return true;
 }
 
-// Core 49.3 uses the same complete seven-field shape envelope for circular
-// and rectangular supports. Neither can carry vertices or a center offset.
+// All supported shapes use the complete Core 49.3 seven-field envelope.
+// This display requires a zero local center and no vertices.
 bool CenteredSupport(const TSharedPtr<FJsonObject>& Shape, double& RotationDegrees)
 {
     const auto Center = Object(Shape, TEXT("center"));
@@ -522,13 +522,15 @@ bool DisplaySupport(const TSharedPtr<FJsonObject>& Model, FLiveCoreModel& Item)
     if (CenteredCircle(Model, Item.RadiusInches)) { return true; }
 
     const auto Shape = Object(Object(Model, TEXT("geometry")), TEXT("support_shape"));
-    FLiveCoreRectangle Rectangle;
-    if (!IsString(Shape, TEXT("kind"), TEXT("rectangle")) || !CenteredSupport(Shape, Rectangle.RotationDegrees) ||
-        !Null(Shape, TEXT("radius_inches")) ||
-        !Number(Shape, TEXT("length_inches"), Rectangle.LengthInches) || Rectangle.LengthInches <= 0.0 ||
-        !Number(Shape, TEXT("width_inches"), Rectangle.WidthInches) || Rectangle.WidthInches <= 0.0)
+    const bool bEllipse = IsString(Shape, TEXT("kind"), TEXT("ellipse"));
+    double Length, Width, Rotation;
+    if ((!bEllipse && !IsString(Shape, TEXT("kind"), TEXT("rectangle"))) ||
+        !CenteredSupport(Shape, Rotation) || !Null(Shape, TEXT("radius_inches")) ||
+        !Number(Shape, TEXT("length_inches"), Length) || Length <= 0.0 ||
+        !Number(Shape, TEXT("width_inches"), Width) || Width <= 0.0 || (bEllipse && Length < Width))
     { return false; }
-    Item.Rectangle = Rectangle;
+    if (bEllipse) { Item.Ellipse = FLiveCoreEllipse{Length, Width, Rotation}; }
+    else { Item.Rectangle = FLiveCoreRectangle{Length, Width, Rotation}; }
     return true;
 }
 
@@ -4125,6 +4127,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         if (!IsString(Model, TEXT("model_instance_id"), *Id) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
             !IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) || !IsString(Model, TEXT("rules_unit_instance_id"), *Offer.UnitId) ||
             Field(Model, TEXT("split_origin")).IsValid() || !DisplaySupport(Model, Support) ||
+            Support.Ellipse.IsSet() || // Ellipses are display-only across all ground editors.
             (Support.Rectangle.IsSet() && !Offer.RequiresSingleMover() &&
              !(ModelIds.Num() == 1 && (Offer.IsNormalMove() || Offer.Action == ELiveCoreGroundAction::Deployment))))
         { return {}; }

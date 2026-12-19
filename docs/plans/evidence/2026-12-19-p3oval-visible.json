@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "a0ef50f339255036aa12c31acedc17dc42d9af56",
+  "criteria": "9e235be10bcd33ec03c699760c4022d48582e121",
+  "runtimeSource": "b949ac1ceb69d597339c639ddd9f182758087095",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990892209,
+    "executableSha256": "c34575295c62d2a0c7c4ad3ff0b985afe5d71e350efa2708fcba78896a6c1e11",
+    "inventory": {
+      "privatePath": ".local/development/p3oval-outside-copy.json",
+      "sha256": "99f8ca80f7e21a42a141282a9c8e82dfe8d9f05d94f78c4c1d5fec3bb34de17c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3oval-package-result.json",
+      "sha256": "189dff381e877d04a8d81e896712ed718363ae527b18e0aec808c23fde450b10"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "02191eba35a96a1c5dbd317dc2316922a62c4676",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3oval-visible-20261219T170658Z-43b6c23c50754b0c96deac185c48160a/result.json",
+    "sha256": "f498a738d90b0fac44b188a637f0bc8a07ffaaaa1f34acab32dea12f5f750afb"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T17:06:58.0885574Z",
+    "finishedUtc": "2026-12-19T17:09:23.1415808Z",
+    "gameLifetimeSeconds": 142.3860193,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 25,
+    "index": {
+      "privatePath": ".local/development/p3oval-visible-captures/index.json",
+      "sha256": "7855fb61bea469abc6f840470aa9506aa1b381d26d194180513f7bd091d03d03"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3oval-screen-verify.json",
+    "sha256": "21302467c602aa6a8e560120a40421eb4ab362457d75099fd2451faf0b19ab51"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3oval-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T17:09:24.3081028Z"
+  },
+  "P3OVAL-V1": "At 1201 × 721 A could inspect the Forgefiend at (11.5, 58) with a 4.724 × 3.622 inch oval and zero facing and local rotation. Movement and roster highlights agreed. After zoom, hover and click picked it at (919, 530) inside the long rim. At (917, 519) near the enclosing box corner the hover disappeared and a click cleared selection. B’s Lord of Skulls remained a 7.5 × 5 inch rectangle at (40, 57.4) facing 180°. Refresh cleared selection at revision 71 with no acceptances.",
+  "P3OVAL-V2": "Private handoff hid both models. In the maximized window B inspected the same oval and its 12 of 12 wounds while waiting without A’s controls. After returning privately, A still had the sole Forgefiend Movement choice at revision 71, zero acceptances and no selection. Closed without answering.",
+  "limits": "The maximized inspector clipped the end of the long model identifier. The compact view and hover showed it in full. Pointer positioning used wheel input over the unfocused board. Nonzero local rotation was tested synthetically. Oval movement, placement and Linux are outside this proof.",
+  "log": {
+    "privatePath": ".local/development/p3oval-visible-20261219T170658Z-43b6c23c50754b0c96deac185c48160a/native.log",
+    "sha256": "e047e80d5590bbfa70cf74dd6153ec215c133d73612480450bbd6b8b82250a8e"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "b949ac1ceb69d597339c639ddd9f182758087095"
+}

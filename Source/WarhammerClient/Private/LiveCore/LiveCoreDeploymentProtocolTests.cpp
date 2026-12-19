@@ -1747,6 +1747,38 @@ FString RectangleDeployment(int32 Count = 1)
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEllipticalEditorsTest,
+    "Warhammer.LiveCore.Unit.Inspection.EllipticalEditors", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreEllipticalEditorsTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeploymentTest;
+    constexpr const TCHAR* Ellipse = TEXT(R"({"kind":"ellipse","center":{"x_inches":0,"y_inches":0},
+        "length_inches":4.75,"width_inches":3.625,"rotation_degrees":0,"radius_inches":null,"vertices":[]})");
+    constexpr const TCHAR* Member = TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":1.125})");
+    constexpr const TCHAR* Carrier = TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":1.75})");
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&](const FString& Wire)
+    { return LiveCoreProtocol::ReadProjection(Wire, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")); };
+    auto Check = [&](const TCHAR* Label, const FString& Original, const TCHAR* Support, int32 Placed, int32 Unplaced)
+    {
+        const FString Changed = Original.Replace(Support, Ellipse, ESearchCase::CaseSensitive);
+        TestTrue(Label, Read(Original) && State.Deployment && Changed != Original && Read(Changed) &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+            !State.Deployment && State.Options.IsEmpty() && State.Models.Num() == Placed &&
+            State.UnplacedModelCount == Unplaced && (Placed == 0 || State.Models.ContainsByPredicate(
+                [](const FLiveCoreModel& Model) { return Model.Ellipse.IsSet(); })));
+    };
+    Check(TEXT("No placement or invented pose"), RectangleDeployment(), RectangleSupport, 0, 1);
+    Check(TEXT("No single Normal Move"), RectangleNormalProjection(), RectangleSupport, 1, 0);
+    Check(TEXT("No partial Normal Move"), NormalProjection(5), Member, 5, 0);
+    Check(TEXT("No partial redeployment"), RedeployProjection(5), Member, 5, 0);
+    Check(TEXT("No Scout path"), ScoutProjection(5), Member, 5, 0);
+    Check(TEXT("No Advance path"), AdvanceProjection(5), Member, 5, 0);
+    Check(TEXT("No elliptical carrier"), DisembarkProjection(1, ELiveCoreGroundAction::TacticalDisembark), Carrier, 1, 1);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRectDeployOfferTest,
     "Warhammer.LiveCore.Unit.Deployment.RectangularOffer", LiveCoreDeploymentTest::ProtocolFlags)
 bool FLiveCoreRectDeployOfferTest::RunTest(const FString& Parameters)
