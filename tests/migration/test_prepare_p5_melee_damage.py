@@ -101,7 +101,8 @@ def pair(index, event, amount):
 
 
 def destroyed(collateral, attacked):
-    source = dict(source_id="effect", reaction_kind="deadly_demise")
+    descriptor = dict(mortal_wounds=dict(kind="d6", modifier=2), range_inches=6.0, trigger_roll_threshold=6)
+    source = dict(source_id="effect", reaction_kind="deadly_demise", source_rule_id="rule", payload=descriptor)
     context = dict(model_instance_id=models[A], target_unit_instance_id=units[A], sequence_id="seq",
                    attack_context_id="seq:pool-001:attack-006")
     deferred = dict(context, damage_event_id="event-5")
@@ -113,7 +114,7 @@ def destroyed(collateral, attacked):
     die = dict(spec=spec, source="rng", total=face, values=[face], roll_id="trigger")
     state = dict(original_result=deepcopy(die), current_total=face, current_values=[face],
                  result_override=None, rerolls=[])
-    demise = dict(trigger_roll=state, triggered=collateral, affected_target_unit_ids=[units[B]] if collateral else [])
+    demise = dict(descriptor=descriptor, trigger_roll=state, triggered=collateral, affected_target_unit_ids=[units[B]] if collateral else [])
     reaction = dict(context, selected_reaction_kind="deadly_demise", execution_status=(
         "resolved" if collateral else "resolved_no_effect"), selected_source=source, deadly_demise=demise)
     removal = dict(model_instance_id=models[A], source_event_id="event-5", source_phase="fight",
@@ -123,14 +124,17 @@ def destroyed(collateral, attacked):
     events = [("attack_model_destruction_deferred", deferred), attacked,
               ("attack_sequence_attacks_resolved", resolved), ("dice_rolled", die)]
     if collateral:
-        spec = dict(actor_id=A, roll_type="destruction_reaction.deadly_demise.mortal_wounds.d3_source")
-        extra = dict(spec=spec, source="rng", total=4, values=[4], roll_id="extra")
-        d3 = dict(source_d6_result=extra, value=2)
-        batch = dict(target_unit_instance_id=units[B], mortal_wounds=2, ignored_mortal_wounds=0,
-                     remaining_mortal_wounds_lost=0, applications=[application(B, 7, 6), application(B, 6, 5)])
-        hit = dict(sequence_id="seq", source=source, target_unit_instance_id=units[B], mortal_wounds=2,
-                   mortal_wound_roll=d3, mortal_wound_application=batch)
-        events.extend([("dice_rolled", extra), ("d3_roll_resolved", d3), ("deadly_demise_mortal_wounds_applied", hit)])
+        spec = dict(actor_id=A, roll_type="destruction_reaction.deadly_demise.mortal_wounds",
+                    expression=dict(quantity=1, sides=6, modifier=2), reroll_forbidden_rule_ids=[],
+                    reason=f"Deadly Demise mortal wounds for effect into {units[B]}")
+        extra = dict(spec=spec, source="rng", total=4, values=[2], roll_id="extra")
+        state = dict(original_result=extra, current_values=[2], current_total=4, rerolls=[], result_override=None)
+        batch = dict(target_unit_instance_id=units[B], mortal_wounds=4, ignored_mortal_wounds=0,
+                     remaining_mortal_wounds_lost=0, applications=[application(B, n, n - 1) for n in range(7, 3, -1)])
+        hit = dict(sequence_id="seq", source=source, source_rule_id="rule", target_unit_instance_id=units[B],
+                   attack_context_id=context["attack_context_id"], mortal_wounds=4,
+                   mortal_wound_roll=state, mortal_wound_application=batch)
+        events.extend([("dice_rolled", extra), ("deadly_demise_mortal_wounds_applied", hit)])
     return [*events, ("destruction_reaction_resolved", reaction), ("model_destroyed", removed)]
 
 
@@ -147,7 +151,7 @@ def history(mode="wounded"):
     if lethal:
         rows = pair(4, dice[1], application(A, 5, 2)) + pair(5, dice[2], application(A, 2, 0, 1))
         rows += destroyed(mode == "collateral", attacked)
-        projection = view(0, 5 if mode == "collateral" else 7)
+        projection = view(0, 3 if mode == "collateral" else 7)
     else:
         rows = pair(4, dice[1], application(A, 5, 2) if mode == "wounded" else None)
         rows += pair(5, dice[2], None) + pair(2, dice[0], None) + [attacked]
@@ -213,7 +217,7 @@ class MeleeDamageTests(unittest.TestCase):
 
     def test_survives_destroyed_or_causes_collateral_with_either_actor_next(self):
         for mode, a, b, actor in (("wounded", 2, 7, A), ("saved", 5, 7, A), ("destroyed", 0, 7, B),
-                                  ("collateral", 0, 5, B)):
+                                  ("collateral", 0, 3, B)):
             with self.subTest(mode=mode):
                 result = verify(history(mode))
                 self.assertEqual((result["remaining"], result["actor"]), ({A: a, B: b}, actor))
@@ -264,6 +268,20 @@ class MeleeDamageTests(unittest.TestCase):
         data[2]["battlefield_view"]["authoritative"]["models_by_id"] = ROWS
         with self.assertRaisesRegex(SystemExit, "placement"):
             verify(data)
+
+    def test_deadly_demise_requires_d6_plus_two_and_matching_application(self):
+        data = history("collateral")
+        events = data[1]
+        index = next(i for i, e in enumerate(events) if e["event_type"] == "deadly_demise_mortal_wounds_applied")
+        die, hit = (events[i]["payload"] for i in (index - 1, index))
+        self.assertEqual((die["values"], die["total"], hit["mortal_wounds"]), ([2], 4, 4))
+        for obj, field, value in ((die["spec"], "roll_type", die["spec"]["roll_type"] + ".d3_source"),
+                                  (die["spec"]["expression"], "modifier", 0), (die, "values", [True]),
+                                  (hit, "attack_context_id", "other"), (hit, "mortal_wounds", 2),
+                                  (hit["mortal_wound_roll"], "current_total", 2),
+                                  (hit["mortal_wound_application"], "mortal_wounds", 2)):
+            with self.subTest(field=field), patch.dict(obj, {field: value}), self.assertRaises(SystemExit):
+                verify(data)
 
     def test_rejects_missing_collateral_or_stale_b_health(self):
         data = history("collateral")

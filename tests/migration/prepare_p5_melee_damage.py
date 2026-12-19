@@ -186,19 +186,25 @@ def take(events, kind):
     return events.pop(0)["payload"]
 
 
-def check_collateral(events, source, sequence, previous):
-    # Deadly Demise can itself wound B. Bind the reported D3 and application without evaluating the rule.
+def check_collateral(events, source, sequence, context, previous, trigger_id):
+    # This vehicle's published Deadly Demise uses one D6+2. The face and total are distinct.
     die = take(events, "dice_rolled")
-    d3 = take(events, "d3_roll_resolved")
     hit = take(events, "deadly_demise_mortal_wounds_applied")
     batch = hit["mortal_wound_application"]
-    require(die["spec"]["actor_id"] == A and die["source"] == "rng"
-            and die["spec"]["roll_type"] == "destruction_reaction.deadly_demise.mortal_wounds.d3_source"
-            and digest(die) == digest(d3["source_d6_result"]) and type(d3["value"]) is int and 1 <= d3["value"] <= 3
-            and digest(hit["mortal_wound_roll"]) == digest(d3) and digest(hit["source"]) == digest(source)
+    face, = die["values"]
+    spec = dict(actor_id=A, roll_type="destruction_reaction.deadly_demise.mortal_wounds",
+                reason=f"Deadly Demise mortal wounds for {source['source_id']} into {units[B]}",
+                expression=dict(quantity=1, sides=6, modifier=2), reroll_forbidden_rule_ids=[])
+    state = dict(original_result=die, current_values=die["values"], current_total=die["total"],
+                 rerolls=[], result_override=None)
+    require(die["source"] == "rng" and digest(die["spec"]) == digest(spec)
+            and die["roll_id"].strip() and die["roll_id"] != trigger_id and type(face) is int and 1 <= face <= 6
+            and type(die["total"]) is int and die["total"] == face + 2
+            and digest(hit["mortal_wound_roll"]) == digest(state) and digest(hit["source"]) == digest(source)
+            and hit["source_rule_id"] == source["source_rule_id"] and hit["attack_context_id"] == context
             and hit["sequence_id"] == sequence and hit["target_unit_instance_id"] == batch["target_unit_instance_id"]
             == units[B] and type(hit["mortal_wounds"]) is int and type(batch["mortal_wounds"]) is int
-            and hit["mortal_wounds"] == batch["mortal_wounds"] > 0, "wrong Deadly Demise target or roll")
+            and hit["mortal_wounds"] == batch["mortal_wounds"] == die["total"], "wrong Deadly Demise target or roll")
     remaining = previous
     for application in batch["applications"]:
         remaining = check_damage(application, B, remaining, "mortal")
@@ -206,7 +212,7 @@ def check_collateral(events, source, sequence, previous):
     require(all(type(batch[k]) is int and batch[k] >= 0 for k in counters)
             and previous - remaining + batch["ignored_mortal_wounds"] + batch["remaining_mortal_wounds_lost"]
             == batch["mortal_wounds"], "unaccounted mortal wounds")
-    return remaining, digest([d3["value"], batch])
+    return remaining, digest([face, die["total"], batch])
 
 
 def check_removal(events, game, lethal, deferred, previous):
@@ -221,9 +227,13 @@ def check_removal(events, game, lethal, deferred, previous):
     collateral = bool(events) and events[0]["event_type"] == "dice_rolled"
     reaction, = (e["payload"] for e in events if e["event_type"] == "destruction_reaction_resolved")
     source, demise = reaction["selected_source"], reaction["deadly_demise"]
+    descriptor = dict(mortal_wounds=dict(kind="d6", modifier=2), range_inches=6.0, trigger_roll_threshold=6)
+    require(digest(source["payload"]) == digest(demise["descriptor"]) == digest(descriptor)
+            and die["roll_id"].strip(), "wrong Deadly Demise descriptor or trigger")
     remaining, evidence = previous, None
     if collateral:
-        remaining, evidence = check_collateral(events, source, sequence, previous)
+        remaining, evidence = check_collateral(events, source, sequence, step["attack_context_id"],
+                                                  previous, die["roll_id"])
     take(events, "destruction_reaction_resolved")
     removed = take(events, "model_destroyed")
     pile.impact.check_phase(removed, game, "fight")
