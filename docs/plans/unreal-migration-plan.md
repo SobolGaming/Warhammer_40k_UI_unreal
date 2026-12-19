@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 288, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 289, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI2 — Read the Battle-shock result
+
+[PR #46](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/46) merged at 2026-12-19 05:13:25 UTC as `cb085ccd8088480677365d952e7795f1af438856`. Branch `codex/p5-battle-shock-result` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Extend [Fight start](../development/p5-fight-start.md) using the public [Battle-shock resolution](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/catalog_selected_target_battle_shock.py).
+
+### Implementation
+
+- [ ] Show B the result of selecting A’s vehicle with Terror of Khorne during B’s first Fight phase. Display the enemy unit, two dice, -1 modifier, total, Leadership and Core’s pass or fail above the waiting message. Do not re-roll or submit another command.
+- [ ] Use one bounded history read for the accepted selection. Bind both cursors, viewer, revision interval, request, response, modifier, roll, outcome and A’s next choice. On absent, incomplete or conflicting history keep the accepted command and omit the result. Clear it on refresh, handoff and invalidation.
+- [ ] Stop at A’s reciprocal offer. Exclude persistent history, other Battle-shock sources, special modifiers and submitting A’s choice. Reuse the Fight start helper and integration test, with result checks added.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live selection. Check both outcomes synthetically, malformed and stale history, both real viewer histories, unchanged poses and CP, and process cleanup.
+- [ ] **P5SHOCK-V1 — Read the recorded test.** Open as A, hand off to B and select A’s vehicle once. Check one acceptance, HTTP 200 and the result above the wait. Compare the displayed unit, dice, modifier, total, Leadership and outcome to Core.
+- [ ] **P5SHOCK-V2 — Clear the result.** Refresh as B without a new submission. Check the result disappears. Hand off to A, confirm the reciprocal offer without the old result, then close without submitting. Verify both histories and normal exits.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-battle-shock-result.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-FI1 — Show a Fight start ability for both players
 
