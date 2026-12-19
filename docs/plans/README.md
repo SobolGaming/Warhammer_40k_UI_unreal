@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P3-GRID1** in [PR #67](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/67) covers [Board grid](../development/p3-board-grid.md). [668 automated checks](evidence/2026-12-19-p3grid-native.json) passed.
+**P3-GRID1** in [PR #67](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/67) covers [Board grid](../development/p3-board-grid.md). [668 automated checks](evidence/2026-12-19-p3grid-native.json) and [both screen checks](evidence/2026-12-19-p3grid-visible.json) passed.
 
 **P3-SEL2** in [PR #66](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/66) covers [Roster focus](../development/p3-roster-focus.md). [666 automated checks](evidence/2026-12-19-p3roster-native.json) and [both screen checks](evidence/2026-12-19-p3roster-visible.json) passed.
 

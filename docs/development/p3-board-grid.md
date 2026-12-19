@@ -77,6 +77,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p3grid-client-executable.txt' -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p3grid-native.json) and [P3GRID-V1 and V2](../plans/evidence/2026-12-19-p3grid-visible.json) passed. Reproduction is optional.
+
 ## P3GRID-V1 — Compare grid spacing
 
 1. Open as A at compact size. Inspect one of the ten placed models. Note the revision, position and identity. Open Session and confirm the grid is off. Choose 5 in and then 1 in. Check that spacing changes, lines stay on the board and models and terrain remain visible.

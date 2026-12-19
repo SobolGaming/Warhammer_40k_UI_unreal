@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 351, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 352, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run independent reviews, geometry and picking controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated first Movement game. Check both views and the unchanged board after one explicit selection.
-- [ ] **P3GRID-V1 — Compare grid spacing.** Open as A, check the off default, both spacings, camera zoom, model selection and the same displayed coordinates. Turn off and back on. Refresh. Expect no grid, no revision change and zero acceptances.
-- [ ] **P3GRID-V2 — Check isolation and submit once.** Hand off with the grid enabled. Verify a private transition, a clear board and B’s independent wide view. Return to A, enable the grid, submit only the placed unit and verify HTTP 200, one acceptance, reset and unchanged models. Close before moving and confirm both views and cleanup.
+- [x] **P3GRID-V1 — Compare grid spacing.** Open as A, check the off default, both spacings, camera zoom, model selection and the same displayed coordinates. Turn off and back on. Refresh. Expect no grid, no revision change and zero acceptances.
+- [x] **P3GRID-V2 — Check isolation and submit once.** Hand off with the grid enabled. Verify a private transition, a clear board and B’s independent wide view. Return to A, enable the grid, submit only the placed unit and verify HTTP 200, one acceptance, reset and unchanged models. Close before moving and confirm both views and cleanup.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-board-grid.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-board-grid.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `d2e94dd` has 50 files (988,912,817 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3grid\d2e94dd\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P3GRID-V1 and P3GRID-V2 passed](evidence/2026-12-19-p3grid-visible.json) using Computer Use from 13:28:28 to 13:31:24 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `d2e94dd` at checkpoint `69a2ecc` with a separate Core 49.3.0 host. At 1201 × 721 A started at revision 80 with the grid off. Both spacings stayed inside the board and left terrain and models visible. Zooming out hid the one-inch grid with an explanation. Zooming in brought it back. After framing, B’s first model still picked at (3, 3, 0) inches. Switching off and on kept the selection. Refresh cleared it and the grid without advancing or accepting any action. Both handoffs used the privacy screen and cleared the grid and selection. B had no action at revision 73. In the maximized view B enabled five-inch spacing and picked the same model. Some thin lines varied in contrast across the board. A returned to a clear view, enabled one-inch spacing and submitted just the infantry selection. HTTP 200, revision 83 and one acceptance appeared with a cleared grid and three unanswered movement choices. The game and launcher exited normally. Both player views confirmed the unchanged models and A’s three actions. The host survived the client and stopped normally. The linked evidence indexes the private reports and 32 screenshots. No owner retest is required.
 
 ## P3-SEL2 — Inspect placed units from the roster and the board
 
@@ -2561,7 +2565,7 @@ Verification:
 
 ### P3 — Complete battlefield presentation, picking and selection
 
-[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. Hover, overlap cycling and component groups remain open.
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. Hover, overlap cycling and component groups remain open.
 
 Implementation:
 
