@@ -4,7 +4,7 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Ordered Retreat](docs/development/p4-ordered-retreat.md)** lets A select Fall Back after both vehicles survive the first Fight. Enter one destination and facing, review the direct path and confirm it. Core validates the move. For the same single-vehicle setup, [Desperate Escape](docs/development/p4-desperate-escape.md) adds a Hazard Roll and may trigger Battle-shock. Review the risk and the exact mode before confirming. Core resolves the outcome. Multi-model Fall Back remains unavailable.
 
-**[End of turn scoring order](docs/development/p5-score-order.md)** lets B choose whether Outmanoeuvre or fixed Bring It Down resolves first when both are due after the Fight. Core handles the scoring.
+**[End of turn scoring order](docs/development/p5-score-order.md)** lets B choose whether Outmanoeuvre or fixed Bring It Down resolves first when both are due after the Fight. Core handles the scoring. The [public points display](docs/development/p5-public-points.md) above the mission shows both players’ command points (CP) and victory points (VP). It clears while a view reloads or changes hands.
 
 **[Counteroffensive diagnostic](docs/development/p5-counteroffensive.md)** shows the eligible vehicle and CP price after the enemy fights. The current Core blocks the documented decline. Test once in a disposable game and expect the reaction to remain open. See [Core #868](https://github.com/SobolGaming/Warhammer_40k_AI/issues/868).
 

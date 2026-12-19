@@ -168,6 +168,42 @@ bool RosterBearer(const TSharedPtr<FJsonObject>& O, const TCHAR* UnitField, FLiv
         Revision(O, TEXT("model_index"), Out.ModelIndex) && Out.ModelIndex > 0 && String(O, TEXT("source_id"), Out.SourceId);
 }
 
+// Read only the explicit public balances. Core may redact individual transactions.
+// A missing or ambiguous pair makes the optional display unavailable for this view.
+TOptional<FLiveCorePublicPoints> ReadPublicPoints(const TSharedPtr<FJsonObject>& Projection,
+    const FString& SessionId, const FLiveCoreState& Candidate)
+{
+    auto ReadPair = [&Projection](const TCHAR* Ledger, const TCHAR* Balance, int32& A, int32& B)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+        if (!Array(Projection, Ledger, Rows) || Rows->Num() != 2) { return false; }
+        for (const auto& Item : *Rows)
+        {
+            const auto Row = Item.IsValid() && Item->Type == EJson::Object ? Item->AsObject() : nullptr;
+            const auto Transactions = Field(Row, TEXT("transactions"));
+            FString Player;
+            int64 Total = 0;
+            if (!String(Row, TEXT("player_id"), Player) || !KnownPlayer(Player) ||
+                !Transactions.IsValid() || Transactions->Type != EJson::Array || Row->Values.Num() != 3 ||
+                !Revision(Row, Balance, Total) || Total > MAX_int32) { return false; }
+            int32& Value = Exact(Player, TEXT("player-a")) ? A : B;
+            if (Value != INDEX_NONE) { return false; }
+            Value = static_cast<int32>(Total);
+        }
+        return A != INDEX_NONE && B != INDEX_NONE;
+    };
+
+    FLiveCorePublicPoints Points;
+    if (!ReadPair(TEXT("public_command_point_ledgers"), TEXT("command_points"), Points.CommandA, Points.CommandB) ||
+        !ReadPair(TEXT("public_victory_point_ledgers"), TEXT("victory_points"), Points.VictoryA, Points.VictoryB))
+    { return {}; }
+    Points.SessionId = SessionId;
+    Points.ViewerPlayerId = Candidate.ViewerPlayerId;
+    Points.Revision = Candidate.ProjectionRevision;
+    Points.ProjectionVersion = Candidate.ProjectionVersion;
+    return Points;
+}
+
 bool PublicRosters(const TSharedPtr<FJsonObject>& Projection, FLiveCoreState& Candidate, FString& Error)
 {
     Candidate.bHasPublicArmyRosters = false;
@@ -5345,6 +5381,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         Candidate.Models.Add(MoveTemp(Item));
     }
     if (!PublicRosters(P, Candidate, OutError)) { return false; }
+    Candidate.PublicPoints = ReadPublicPoints(P, SessionId, Candidate);
     const TArray<TSharedPtr<FJsonValue>>* Choices = nullptr;
     if (!Array(P, TEXT("public_secondary_mission_choices"), Choices)) { OutError = TEXT("Missing scoped mission choices."); return false; }
     for (const auto& V : *Choices)
@@ -5584,6 +5621,7 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
 {
     InvalidateDecisionPresentation(State);
     State.bDisplayDeclineSnapshot = false;
+    State.PublicPoints.Reset();
     State.UnplacedModelCount = 0;
     State.bHasPublicArmyRosters = false;
     State.PublicArmyRosters.Reset();

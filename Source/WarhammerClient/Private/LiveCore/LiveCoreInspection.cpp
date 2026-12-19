@@ -15,6 +15,19 @@ bool CanInspect(const FLiveCoreState& State)
         && State.DecisionPresentation != ELiveCoreDecisionPresentation::Unavailable;
 }
 
+FString PublicPointsSummary(const FLiveCoreState& State)
+{
+    if (!CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot || !State.PublicPoints.IsSet())
+    { return {}; }
+    const auto& Points = State.PublicPoints.GetValue();
+    if (!Points.ViewerPlayerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
+        !Points.SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) ||
+        Points.Revision != State.ProjectionRevision || Points.ProjectionVersion != State.ProjectionVersion)
+    { return {}; }
+    return FString::Printf(TEXT("A   %d CP   %d VP      B   %d CP   %d VP"),
+        Points.CommandA, Points.VictoryA, Points.CommandB, Points.VictoryB);
+}
+
 bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSession,
     const FString& RenderedViewer, uint64 RenderedVersion)
 {

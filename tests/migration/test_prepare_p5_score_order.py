@@ -134,6 +134,19 @@ class ScoreOrderTests(unittest.TestCase):
         self.assertEqual(b["summary"], {"limit": 4})
         self.assertEqual(self.verify(saved), dict(secondary=3, total=3, primary=[]))
 
+    def test_report_public_points_by_player_and_reject_stale_cp(self):
+        for p in (A, B):
+            self.offers[p][-1]["public_victory_point_ledgers"].reverse()
+        saved = self.prepare()
+        result = self.verify(saved)
+        old = saved["baseline"][A]
+        a, b = old["command"][A], old["command"][B]
+        self.assertEqual(check.public_points(saved), f"A {a} CP 2 VP, B {b} CP 0 VP")
+        self.assertEqual(check.public_points(saved, result), f"A {a} CP 2 VP, B {b} CP 3 VP")
+        for p in (A, B):
+            with patch.dict(saved["baseline"][p]["command"], {B: b + 1}), self.assertRaises(SystemExit):
+                self.verify(saved)
+
     def test_stale_stay_sends_nothing(self):
         self.prepare(stale=True)
 
@@ -197,6 +210,14 @@ class ScoreOrderTests(unittest.TestCase):
             self.verify()
         self.events.append(deepcopy(self.events[0]))
         with self.assertRaises(SystemExit):
+            self.verify()
+
+    def test_rejects_zero_award_even_when_both_public_views_agree(self):
+        for p in (A, B):
+            ledger = self.after[p][-1]["public_victory_point_ledgers"][1]
+            ledger["victory_points"] = 0
+            ledger["transactions"][0]["amount"] = 0
+        with self.assertRaisesRegex(SystemExit, "did not increase"):
             self.verify()
 
     def test_rejects_missing_award_incorrect_totals_and_cross_view_drift(self):

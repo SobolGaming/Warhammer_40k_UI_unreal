@@ -307,6 +307,165 @@ bool FLiveCoreProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace
+{
+struct FPublicPointsControl
+{
+    TSharedPtr<FJsonObject> Root;
+    TSharedPtr<FJsonObject> View;
+    FLiveCoreState State;
+
+    bool Initialize(FAutomationTestBase& Test)
+    {
+        FString Text;
+        E01::FReadError Error;
+        if (!Load(Test, TEXT("wire/view_initial/playerA.json"), Text) || !E01::ParseObject(Text, Root, Error))
+        { Test.AddError(TEXT("Invalid public points control.")); return false; }
+        View = Root->GetObjectField(TEXT("projection"));
+        State.bHasSession = true;
+        State.SessionId = Root->GetStringField(TEXT("session_id"));
+        return true;
+    }
+
+    bool Read(const TCHAR* Expected = TEXT("player-a"))
+    {
+        FString Error;
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error, Expected);
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePublicPointsTest,
+    "Warhammer.LiveCore.Unit.Inspection.PublicPoints", LiveSessionTestFlags)
+bool FLiveCorePublicPointsTest::RunTest(const FString& Parameters)
+{
+    using Warhammer::LiveCore::PublicPointsSummary;
+    FPublicPointsControl C;
+    if (!C.Initialize(*this) || !TestTrue(TEXT("Projection with both public ledger pairs"), C.Read())) { return false; }
+    TestEqual(TEXT("Zero points are distinct from unknown points"), PublicPointsSummary(C.State),
+        FString(TEXT("A   0 CP   0 VP      B   0 CP   0 VP")));
+    const auto CP = C.View->GetArrayField(TEXT("public_command_point_ledgers"));
+    auto VP = C.View->GetArrayField(TEXT("public_victory_point_ledgers"));
+    if (!TestTrue(TEXT("The fixture has two rows for both balances"), CP.Num() == 2 && VP.Num() == 2)) { return false; }
+    CP[0]->AsObject()->SetNumberField(TEXT("command_points"), 2);
+    CP[1]->AsObject()->SetNumberField(TEXT("command_points"), 1);
+    VP[0]->AsObject()->SetNumberField(TEXT("victory_points"), 3);
+    VP[1]->AsObject()->SetNumberField(TEXT("victory_points"), 8);
+    // The redacted transaction contents must never become text or replace an explicit balance.
+    const auto PrivateEntry = MakeShared<FJsonObject>();
+    PrivateEntry->SetBoolField(TEXT("hidden"), true);
+    PrivateEntry->SetStringField(TEXT("source_id"), TEXT("synthetic-hidden"));
+    VP[1]->AsObject()->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(PrivateEntry)});
+    VP.Swap(0, 1);
+    C.View->SetArrayField(TEXT("public_victory_point_ledgers"), VP);
+    if (!TestTrue(TEXT("Valid reversed VP rows"), C.Read() && C.State.PublicPoints.IsSet())) { return false; }
+    TestEqual(TEXT("Join by player, never by array position"), PublicPointsSummary(C.State),
+        FString(TEXT("A   2 CP   3 VP      B   1 CP   8 VP")));
+
+    auto Omitted = [&C]()
+    {
+        return C.Read() && !C.State.PublicPoints.IsSet() && Warhammer::LiveCore::PublicPointsSummary(C.State).IsEmpty()
+            && C.State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && C.State.Options.Num() == 4;
+    };
+    for (bool bVictory : {false, true})
+    {
+        const TCHAR* FieldName = bVictory ? TEXT("public_victory_point_ledgers") : TEXT("public_command_point_ledgers");
+        const TCHAR* Balance = bVictory ? TEXT("victory_points") : TEXT("command_points");
+        const auto Rows = C.View->GetArrayField(FieldName);
+        const auto Row = Rows[0]->AsObject();
+        const auto Good = Row->TryGetField(Balance);
+        const FString Player = Row->GetStringField(TEXT("player_id"));
+        C.View->RemoveField(FieldName);
+        TestTrue(TEXT("Missing pair clears the earlier score without disabling actions"), Omitted());
+        C.View->SetField(FieldName, MakeShared<FJsonValueNull>());
+        TestTrue(TEXT("Explicit null is unavailable"), Omitted());
+        C.View->SetArrayField(FieldName, {Rows[0]});
+        TestTrue(TEXT("A partial pair is unavailable"), Omitted());
+        C.View->SetArrayField(FieldName, {Rows[0], Rows[1], Rows[0]});
+        TestTrue(TEXT("Extra players are unavailable"), Omitted());
+        C.View->SetArrayField(FieldName, {Rows[0], Rows[0]});
+        TestTrue(TEXT("Duplicate players are unavailable"), Omitted());
+        C.View->SetArrayField(FieldName, {Rows[1], MakeShared<FJsonValueNull>()});
+        TestTrue(TEXT("Non-object ledger row is unavailable"), Omitted());
+        C.View->SetArrayField(FieldName, Rows);
+        Row->SetStringField(TEXT("player_id"), Player.ToUpper());
+        TestTrue(TEXT("Player IDs are case sensitive"), Omitted());
+        Row->SetStringField(TEXT("player_id"), TEXT("player-c"));
+        TestTrue(TEXT("Only A and B have display rows"), Omitted());
+        Row->SetStringField(TEXT("player_id"), Player);
+        Row->SetBoolField(TEXT("hidden"), true);
+        TestTrue(TEXT("Unsupported row disclosure is unavailable"), Omitted());
+        Row->RemoveField(TEXT("hidden"));
+        const auto Transactions = Row->TryGetField(TEXT("transactions"));
+        Row->SetField(TEXT("transactions"), MakeShared<FJsonValueNull>());
+        TestTrue(TEXT("Incomplete ledger shape is unavailable"), Omitted());
+        Row->SetField(TEXT("transactions"), Transactions);
+        Row->RemoveField(Balance);
+        TestTrue(TEXT("Do not infer a missing balance from transactions"), Omitted());
+        Row->SetStringField(Balance, TEXT("12"));
+        TestTrue(TEXT("String balances are unavailable"), Omitted());
+        Row->SetBoolField(Balance, true);
+        TestTrue(TEXT("Boolean balances are unavailable"), Omitted());
+        for (double Invalid : {-1.0, 1.25, 2147483648.0})
+        {
+            Row->SetNumberField(Balance, Invalid);
+            TestTrue(TEXT("Require nonnegative integer balances within display range"), Omitted());
+        }
+        Row->SetField(Balance, Good);
+        TestTrue(TEXT("A new complete delivery recovers both totals"), C.Read() && C.State.PublicPoints.IsSet());
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePublicPointsLifetimeTest,
+    "Warhammer.LiveCore.Unit.Inspection.PublicPointsLifetime", LiveSessionTestFlags)
+bool FLiveCorePublicPointsLifetimeTest::RunTest(const FString& Parameters)
+{
+    using Warhammer::LiveCore::PublicPointsSummary;
+    FPublicPointsControl C;
+    if (!C.Initialize(*this)) { return false; }
+    const auto PlayerB = C.View->GetArrayField(TEXT("public_victory_point_ledgers"))[1]->AsObject();
+    PlayerB->SetNumberField(TEXT("victory_points"), 4);
+    if (!TestTrue(TEXT("Initial A view"), C.Read() && C.State.PublicPoints.IsSet())) { return false; }
+    const auto Previous = C.State.PublicPoints;
+    PlayerB->SetNumberField(TEXT("victory_points"), 8);
+    TestTrue(TEXT("Refresh replaces balances even at the same revision"), C.Read() &&
+        PublicPointsSummary(C.State).Equals(TEXT("A   0 CP   0 VP      B   0 CP   8 VP"), ESearchCase::CaseSensitive));
+    FLiveCoreState Stale = C.State;
+    Stale.PublicPoints = Previous;
+    TestTrue(TEXT("Old delivery remains hidden"), PublicPointsSummary(Stale).IsEmpty());
+    Stale = C.State;
+    ++Stale.SessionRevision;
+    TestTrue(TEXT("A receipt cannot refresh the prior balances"), PublicPointsSummary(Stale).IsEmpty());
+    ++Stale.ProjectionRevision;
+    TestTrue(TEXT("Balances are bound to their own revision"), PublicPointsSummary(Stale).IsEmpty());
+    Stale = C.State;
+    Stale.SessionId = TEXT("other-session");
+    TestTrue(TEXT("Different session hides balances"), PublicPointsSummary(Stale).IsEmpty());
+    Stale = C.State;
+    Stale.ViewerPlayerId = TEXT("player-b");
+    TestTrue(TEXT("Viewer change cannot reuse A's balances"), PublicPointsSummary(Stale).IsEmpty());
+    for (auto Flag : {&FLiveCoreState::bBusy, &FLiveCoreState::bUnknown, &FLiveCoreState::bCanReconcile,
+                      &FLiveCoreState::bDisplayDeclineSnapshot, &FLiveCoreState::bHandoffPending})
+    {
+        Stale = C.State;
+        Stale.*Flag = true;
+        TestTrue(TEXT("No points while syncing, uncertain or behind the curtain"), PublicPointsSummary(Stale).IsEmpty());
+    }
+    LiveCoreProtocol::InvalidateProjectionPresentation(C.State);
+    TestTrue(TEXT("Invalidation drops the DTO and hides its line"), !C.State.PublicPoints.IsSet() &&
+        PublicPointsSummary(C.State).IsEmpty());
+    TestFalse(TEXT("A's old response cannot supply B's totals"), C.Read(TEXT("player-b")));
+    C.View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    PlayerB->SetNumberField(TEXT("victory_points"), 9);
+    C.State.SessionRevision = -1;
+    if (!TestTrue(TEXT("Waiting B view with its own delivery"), C.Read(TEXT("player-b")) &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor)) { return false; }
+    TestEqual(TEXT("Same A/B labels in the opposite view"), PublicPointsSummary(C.State),
+        FString(TEXT("A   0 CP   0 VP      B   0 CP   9 VP")));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInspectorWoundsTest,
     "Warhammer.LiveCore.Unit.Inspection.VisibleWounds", LiveSessionTestFlags)
 bool FLiveCoreInspectorWoundsTest::RunTest(const FString& Parameters)

@@ -40,7 +40,8 @@ def ledgers(view):
 
 def score_baseline(view):
     vp = ledgers(view)
-    return dict(vp=digest(vp), count=len(vp[B]["transactions"]),
+    cp = roll.ledger_map(view)
+    return dict(command={p: cp[p]["command_points"] for p in (A, B)}, vp=digest(vp), count=len(vp[B]["transactions"]),
                 totals={p: vp[p]["victory_points"] for p in (A, B)})
 
 
@@ -98,7 +99,7 @@ def prepare():
     require(openings[A] == openings[B], "players disagree on the next offer")
     if openings[B][0] != ORDER:
         raise SystemExit("UNTESTED — Core advanced without the two-mission order")
-    require(all(baseline[A][k] == baseline[B][k] for k in (*BOARD, "totals")), "public views disagree")
+    require(all(baseline[A][k] == baseline[B][k] for k in (*BOARD, "totals", "command")), "public views disagree")
     return saved
 
 
@@ -110,6 +111,7 @@ def check_awards(view, before, boundary, source):
     prefix = dict(vp[B], victory_points=before["totals"][B], transactions=transactions[:count])
     require(count < len(transactions) and before["totals"][A] == vp[A]["victory_points"]
             and digest({A: vp[A], B: prefix}) == before["vp"], "missing award or changed prior VP history")
+    require(vp[B]["victory_points"] > before["totals"][B], "B's public VP did not increase")
     awards = transactions[count:]
     rules = set()
     for index, tx in enumerate(awards):
@@ -193,11 +195,21 @@ def verify(saved):
         row, view, request = consolidate.snapshot(session, viewer, after=True)
         require(request["decision_type"] == consolidate.NEXT and row["revision"] > before["revision"]
                 and all(row[k] == before[k] for k in BOARD), "expected the next decision with unchanged board and CP")
+        current = score_baseline(view)
+        require(digest(current["command"]) == digest(before["command"]), "unexpected change in public CP")
         events = pile.multi.viewer_events(session, viewer, before, row, view)
         outcomes[viewer] = check_events(events, before, view, request, viewer)
-    require(outcomes[A] == outcomes[B] and all(baseline[A][k] == baseline[B][k] for k in (*BOARD, "totals")),
+    require(outcomes[A] == outcomes[B] and all(baseline[A][k] == baseline[B][k] for k in (*BOARD, "totals", "command")),
             "players disagree on the scoring result or next decision")
     return outcomes[B][1]
+
+
+def public_points(saved, result=None):
+    """Report only independently verified public totals for the screen comparison."""
+    row = saved["baseline"][A]
+    cp, vp = row["command"], row["totals"]
+    total = vp[B] if result is None else result["total"]
+    return f"A {cp[A]} CP {vp[A]} VP, B {cp[B]} CP {total} VP"
 
 
 def main():
@@ -207,7 +219,7 @@ def main():
     mode.add_argument("--verify", type=Path)
     args = parser.parse_args()
     path = args.verify or args.prepare
-    require(path.is_absolute() and re.fullmatch(r"p5order-[0-9a-f]{32}\.json", path.name)
+    require(path.is_absolute() and re.fullmatch(r"p5(?:points|order)-[0-9a-f]{32}\.json", path.name)
             and core.LOCAL.resolve() == core.LOCAL and path.resolve() == core.LOCAL / path.name,
             "expected an absolute private score order receipt path")
     for actor in ((A, B) if args.verify else (core.ADMIN, A, B)):
@@ -215,8 +227,9 @@ def main():
         require(0 < len(token) <= 256 and all(32 < ord(ch) < 127 for ch in token), "invalid credentials")
     if args.verify:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        result = verify(json.loads(path.read_bytes()))
-        print(f"PASS — Both histories confirm Bring It Down first. Core recorded {result['secondary']} VP "
+        saved = json.loads(path.read_bytes())
+        result = verify(saved)
+        print(f"PASS — {public_points(saved, result)}. Both histories confirm Bring It Down first. Core recorded {result['secondary']} VP "
               f"for Bring It Down and {result['total']} VP overall for B. Round two Blessings remains unanswered.")
         return
     require(not path.exists(), "receipt already exists")
@@ -225,6 +238,7 @@ def main():
     require(len(private.encode("utf-8")) <= 8192, "oversized receipt")
     with path.open("x", encoding="utf-8") as stream:
         stream.write(private)
+    print(f"Public scores before ordering — {public_points(saved)}.")
     print("Prepared B's two turn-end missions. Choose Bring It Down first and leave the next decision unanswered.")
 
 

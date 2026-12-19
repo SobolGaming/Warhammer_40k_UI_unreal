@@ -1,0 +1,106 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "3eb4179aff74ec81c02f030cf0399a4dcabfb4aa",
+  "criteria": "370c5b7aa2724aae84f7474b55a7a2124e555874",
+  "runtimeSource": "2a007d87679ff2dbd01b331ec5556ecabc76cd16",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 987993777,
+    "executableSha256": "8f31525782cc2ef91f867e2d7bf0d2514ab6935c4ce7ef581798c1b92f683905",
+    "inventory": {
+      "privatePath": ".local/development/p5points-outside-copy.json",
+      "sha256": "4652066a358b73c8f77d468db496e946f5573e8cb57f313028799a763e8764c7"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5points-package-result.json",
+      "sha256": "8cc76443cb1b74e25f0cdf97c189548e292495ce95667aae0495765406731157"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "205c429434035d67649863f3d65b5a37f641cbc2",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5points-visible-20261219T123133Z-eff3414829e64ff8921af9ed34a39261/result.json",
+    "sha256": "d37f68334f41ace48bb647c8e335d11e1d6726fa425b6d6e7d3aac80d02b9808"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T12:31:33.5488427Z",
+    "finishedUtc": "2026-12-19T12:33:06.5769740Z",
+    "gameLifetimeSeconds": 90.3842298,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 16,
+    "index": {
+      "privatePath": ".local/development/p5points-visible-captures/index.json",
+      "sha256": "59d79d83efe1d0446d6b45a7432da8b06b7d2afef3a469001d3ed3c33f31ba51"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5points-screen-verify.json",
+    "sha256": "57b199ef82faf80357732a95996fb58650a5dccec1c7889fb8ddbc4e5059eb1b"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5points-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T12:33:09.4345709Z"
+  },
+  "P5POINTS-V1": "In the compact window both players saw A at 2 CP and 4 VP and B at 1 CP and 0 VP. A waited without controls. B’s surviving vehicle had 24 wounds at X 29.25, Y 57.46, facing 180 degrees. Refresh preserved the scores and both mission choices at zero acceptances. 4 earlier preparations stopped before any window opened. A survived in all four games, so Core did not issue the required scoring choice. Each owned server stopped normally.",
+  "P5POINTS-V2": "B chose Bring It Down first once. Scores disappeared while updating. HTTP 200 and one acceptance brought B to 8 VP with all other totals unchanged. Both privacy screens hid the board and all scores. A saw the updated balances, no inherited acceptance and a readable phase, mission and controls at compact and maximized sizes. B’s round two Blessings stayed unanswered.",
+  "limits": "Windows x64, one live award and two local players. Other scoring pairs and Linux remain untested.",
+  "log": {
+    "privatePath": ".local/development/p5points-visible-20261219T123133Z-eff3414829e64ff8921af9ed34a39261/native.log",
+    "sha256": "63e50c1bc9edf89d40358247209b139f0c6434dc0c788058c42739c395ebdb62"
+  },
+  "closeMarkers": 1,
+  "earlierGames": {
+    "result": "UNTESTED",
+    "reason": "A survived in all four games, so Core did not issue the required scoring choice.",
+    "normalExits": [
+      {
+        "privatePath": ".local/development/p5points-screen-untested-3fff833-1-stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      },
+      {
+        "privatePath": ".local/development/p5points-screen-untested-3fff833-2-stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      },
+      {
+        "privatePath": ".local/development/p5points-screen-untested-3fff833-3-stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      },
+      {
+        "privatePath": ".local/development/p5points-screen-untested-3fff833-4-stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      }
+    ]
+  },
+  "helperRevision": "3fff833558a5ee37f14c7e18f614ae2f19052bb3"
+}

@@ -46,6 +46,18 @@ public:
             !State.Phase.Equals(bAfter ? TEXT("battle / command") : TEXT("battle / fight"), ESearchCase::CaseSensitive) ||
             State.Deployment.IsSet() || State.Models.Num() != 1 || State.UnplacedModelCount != 1)
         { return Finish(TEXT("Expected the current player, board, phase and one pending decision.")); }
+        if (!State.PublicPoints.IsSet() || Warhammer::LiveCore::PublicPointsSummary(State).IsEmpty())
+        { return Finish(TEXT("Expected CP and VP from the current player's public projection.")); }
+        const auto& Points = State.PublicPoints.GetValue();
+        if (Step == EStep::OpenA) { Opening = Points; }
+        if (Step == EStep::NextB) { FinalVP = Points.VictoryB; }
+        if (Points.CommandA != Opening.CommandA || Points.CommandB != Opening.CommandB ||
+            Points.VictoryA != Opening.VictoryA || Points.VictoryB != (bAfter ? FinalVP : Opening.VictoryB) ||
+            (bAfter && FinalVP <= Opening.VictoryB))
+        { return Finish(TEXT("Expected only B's VP to increase after the mission order.")); }
+        Test->AddInfo(FString::Printf(TEXT("Public points %s %s   A %d CP %d VP, B %d CP %d VP"),
+            bA ? TEXT("A") : TEXT("B"), bAfter ? TEXT("after") : TEXT("before"),
+            Points.CommandA, Points.VictoryA, Points.CommandB, Points.VictoryB));
         const auto& Model = State.Models[0];
         if (Step == EStep::OpenA && Model.Wounds.IsSet()) { Remaining = Model.Wounds->Remaining; }
         if (!Model.OwnerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) || !Model.Rectangle.IsSet() ||
@@ -109,7 +121,8 @@ private:
     {
         if (!Session->BeginPlayerHandoff() || !State.bHandoffPending || !State.Models.IsEmpty() ||
             !State.SessionId.IsEmpty() || !State.ViewerPlayerId.IsEmpty() || !State.RequestId.IsEmpty() ||
-            State.bEndTurnScoring || !State.Options.IsEmpty() || !State.PublicArmyRosters.IsEmpty())
+            State.bEndTurnScoring || !State.Options.IsEmpty() || !State.PublicArmyRosters.IsEmpty() ||
+            State.PublicPoints.IsSet() || !Warhammer::LiveCore::PublicPointsSummary(State).IsEmpty())
         { return Finish(TEXT("The privacy screen retained a player's display.")); }
         Step = Next;
         Session->ContinuePlayerHandoff();
@@ -131,6 +144,8 @@ private:
     int64 Revision = -1;
     uint64 Delivery = 0;
     int32 Receipt = -1;
+    FLiveCorePublicPoints Opening;
+    int32 FinalVP = 0;
     int32 Remaining = 0;
     EStep Step = EStep::OpenA;
 };

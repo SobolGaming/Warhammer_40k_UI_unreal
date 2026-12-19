@@ -453,6 +453,19 @@ enum class ELiveCoreDecisionPresentation : uint8
     Deployment
 };
 
+// One authenticated display snapshot. No transaction details or derived scores.
+struct FLiveCorePublicPoints
+{
+    FString SessionId;
+    FString ViewerPlayerId;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    int32 CommandA = INDEX_NONE;
+    int32 CommandB = INDEX_NONE;
+    int32 VictoryA = INDEX_NONE;
+    int32 VictoryB = INDEX_NONE;
+};
+
 struct FLiveCoreState
 {
     bool bBusy = false;
@@ -479,6 +492,7 @@ struct FLiveCoreState
     FString RequestType;
     ELiveCoreDecisionPresentation DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
     FString MissionSummary;
+    TOptional<FLiveCorePublicPoints> PublicPoints;
     FString LastOutcomeCode;
     // Current player's returned visible-event count; also the minimum acceptable
     // projection in that viewer namespace. Administrator start is separate.
@@ -579,7 +593,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 // Clear local decision controls while a fresh projection or command outcome is unavailable.
 // The separately retained command envelope and authoritative revision are unchanged.
 void InvalidateDecisionPresentation(FLiveCoreState& State);
-// Also clear roster disclosure and the unplaced count while a new/uncertain snapshot is pending.
+// Also clear points, roster disclosure and the unplaced count while a new/uncertain snapshot is pending.
 // Geometry and the applied projection identity remain the last validated snapshot.
 void InvalidateProjectionPresentation(FLiveCoreState& State);
 bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId,
