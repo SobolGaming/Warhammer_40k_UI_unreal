@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5fighter-client-executable.txt' 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5fighter-native.json) and [P5FIGHTER-V1 and V2](../plans/evidence/2026-12-19-p5fighter-visible.json) passed. Reproduction is optional.
+
 ## P5FIGHTER-V1 — Find B’s fighter
 
 1. Open as A and check that A is waiting. Use the private handoff to B. Check Fights First, the single normal activation and the unit label.

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 299, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 300, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live activation. Verify both viewer histories, the activation, CP, the next decision and normal cleanup.
-- [ ] **P5FIGHTER-V1 — Find B’s fighter.** A waits. Hand off to B. Check the normal Fights First choice, focus its vehicle, refresh and click the vehicle. Check both directions of highlighting with zero acceptances.
-- [ ] **P5FIGHTER-V2 — Select the normal activation.** Submit once. Expect HTTP 200, one acceptance, unchanged CP and positions and the new Apoplectic Clarity prompt. Close without answering it and verify both histories and exits.
+- [x] **P5FIGHTER-V1 — Find B’s fighter.** A waits. Hand off to B. Check the normal Fights First choice, focus its vehicle, refresh and click the vehicle. Check both directions of highlighting with zero acceptances.
+- [x] **P5FIGHTER-V2 — Select the normal activation.** Submit once. Expect HTTP 200, one acceptance, unchanged CP and positions and the new Apoplectic Clarity prompt. Close without answering it and verify both histories and exits.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-fight-activation.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-fight-activation.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `37be868` has 50 files (984,696,497 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5fighter\37be868\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5FIGHTER-V1 and P5FIGHTER-V2 passed](evidence/2026-12-19-p5fighter-visible.json) using Computer Use from 06:04:14 to 06:05:15 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `37be868` at checkpoint `1735be8` with a separate Core 49.3.0 host. A waited. Handoff hid the board. B saw one normal Fights First activation. Show on board highlighted B’s left vehicle, row and inspector. Refresh cleared focus. Clicking the same vehicle restored the row highlight at zero acceptances. Submit now cleared the previous controls and highlight. B advanced from revision 232 to 236 with HTTP 200, one acceptance and the new Apoplectic Clarity and decline choices. No further answer was sent. The game and launcher exited normally. Both histories verified the selected unit, unchanged CP and models and the new stratagem window. The host survived the client and stopped normally. The linked evidence indexes the private reports and 14 screenshots. No owner retest is required.
 
 ## P5-FI3 — Inspect Hack and Slash before choosing a fighter
 
@@ -1986,7 +1990,7 @@ Verification:
 
 ### P5 — Complete remaining supported interactions and progression
 
-[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. [P5-CH2](#p5-ch2--read-the-charge-roll-and-re-roll-both-dice) verified the initial Command Re-roll and [P5-CH3](#p5-ch3--select-a-charge-target) verified one target through the resulting move request. These are separate two-vehicle scenarios. P4-CH1 covered one Charge path. [P5-CH4](#p5-ch4--explain-a-missed-charge) verified a missed Charge after declining the re-roll. [P5-CH5](#p5-ch5--inspect-crushing-impact-after-a-charge) verified one Crushing Impact decline and the transition to Fight. [P5-FI1](#p5-fi1--show-a-fight-start-ability-for-both-players) verified one Fight start ability and the reciprocal handoff. [P5-FI2](#p5-fi2--read-the-battle-shock-result) verified the recorded Battle-shock result. [P5-FI3](#p5-fi3--inspect-hack-and-slash-before-choosing-a-fighter) verified the first Fight stratagem decline through the activation prompt. Multiple Charge targets, missed replacement rolls, no-move submissions and further Fight actions need their own evidence.
+[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. [P5-CH2](#p5-ch2--read-the-charge-roll-and-re-roll-both-dice) verified the initial Command Re-roll and [P5-CH3](#p5-ch3--select-a-charge-target) verified one target through the resulting move request. These are separate two-vehicle scenarios. P4-CH1 covered one Charge path. [P5-CH4](#p5-ch4--explain-a-missed-charge) verified a missed Charge after declining the re-roll. [P5-CH5](#p5-ch5--inspect-crushing-impact-after-a-charge) verified one Crushing Impact decline and the transition to Fight. [P5-FI1](#p5-fi1--show-a-fight-start-ability-for-both-players) verified one Fight start ability and the reciprocal handoff. [P5-FI2](#p5-fi2--read-the-battle-shock-result) verified the recorded Battle-shock result. [P5-FI3](#p5-fi3--inspect-hack-and-slash-before-choosing-a-fighter) verified the first Fight stratagem decline through the activation prompt. [P5-FI4](#p5-fi4--focus-and-select-the-first-fighter) verified the first normal Fight activation through Apoplectic Clarity. Multiple Charge targets, missed replacement rolls, no-move submissions and further Fight actions need their own evidence.
 
 Implementation:
 

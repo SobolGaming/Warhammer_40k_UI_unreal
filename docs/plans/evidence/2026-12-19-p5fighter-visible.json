@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "4426696bc5e2e1cf65a3f8a488af2611a0de68b7",
+  "criteria": "7a7030cb90b7f784b4ac490c88172d1f19ed6d33",
+  "runtimeSource": "37be868c9e1cf3b1a1129fffb0f9458f3dd666dc",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 984696497,
+    "executableSha256": "418ce652bd3e1601cafb50630be58521f884faed5550c8f7f674e18de7ff38fc",
+    "inventory": {
+      "privatePath": ".local/development/p5fighter-outside-copy.json",
+      "sha256": "b87134a9095d9a21e63960cb44ad1062c745987555a236a5bb51a3e517757b51"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5fighter-package-result.json",
+      "sha256": "04adcabab91b0557bf0f9c93742563865692bab23556ed107fb0613bd78329c5"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "1735be89516e88bcdc182d628885aec59820e8a8",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5fighter-visible-20261219T060414Z-d169c87becf04020a15cc6df16a4d668/result.json",
+    "sha256": "0d089f06450aa60a73444fc5d3a8d1f6bfe07a417352593bfe51dd622adee64c"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T06:04:14.4380142Z",
+    "finishedUtc": "2026-12-19T06:05:15.3851257Z",
+    "gameLifetimeSeconds": 58.3380389,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 14,
+    "index": {
+      "privatePath": ".local/development/p5fighter-visible-captures/index.json",
+      "sha256": "301ff2f6873d08ac213cdecb26a25981df0e2fccf7eb6b3436c44e3854d50513"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5fighter-screen-verify.json",
+    "sha256": "cd4715068bd083d12ccb48c415bc36bdfc4a5fd33c275dc7d60ea3e0d15e54a5"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5fighter-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T06:05:17.8807496Z"
+  },
+  "P5FIGHTER-V1": "A waited. Handoff hid the board. B saw one normal Fights First activation. Show on board highlighted B’s left vehicle, row and inspector. Refresh cleared focus. Clicking the same vehicle restored the row highlight at zero acceptances.",
+  "P5FIGHTER-V2": "Submit now cleared the previous controls and highlight. B advanced from revision 232 to 236 with HTTP 200, one acceptance and the new Apoplectic Clarity and decline choices. No further answer was sent.",
+  "limits": "One normal activation, two vehicles and one Windows window. Other bands, multi-unit games, the stratagem response, Linux and distribution are outside this check.",
+  "log": {
+    "privatePath": ".local/development/p5fighter-visible-20261219T060414Z-d169c87becf04020a15cc6df16a4d668/native.log",
+    "sha256": "820e0a9d82852510edc4c834b83ed46b9714f39274cdbab8c6f0058374f9e1aa"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "37be868c9e1cf3b1a1129fffb0f9458f3dd666dc"
+}
