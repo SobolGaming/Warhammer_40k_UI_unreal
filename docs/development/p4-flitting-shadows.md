@@ -56,7 +56,7 @@ Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 & ./.local/core-49.3.0/Scripts/python.exe -I -B ./.local/core-source-49.3.0/scripts/run_phase18m_reference_server.py --host 127.0.0.1 --port 19159
 ```
 
-In terminal 2 prepare a fresh game. Keep the receipt and session ID private. The helper uses five Rangers from anvanth-11th and a Forgefiend from vehicle-zerkers from the vehicle-zerkers muster in a disposable, non-strict development game. It uses the public API to deploy both units and choose Normal Move with Flitting Shadows for A’s Rangers. If preparation stops, retain the failure, close the server and investigate before starting over. Never submit a command twice.
+In terminal 2 prepare a fresh game. Keep the receipt and session ID private. The helper uses five Rangers from anvanth-11th and a Forgefiend from the vehicle-zerkers muster in a disposable, non-strict development game. It uses the public API to deploy both units and choose Normal Move with Flitting Shadows for A’s Rangers. If preparation stops, retain the failure, close the server and investigate before starting over. Never submit a command twice.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -78,8 +78,9 @@ $taskExe = (Get-Content -LiteralPath './.local/p4flitting-client-executable.txt'
 ## P4FLITTING-V2 — Move all five Rangers
 
 1. Use the action panel scrollbar to inspect all five rows. Match by starting position. Change X from 7 to 7.25, 9 to 9.25 or 11 to 11.25 inches on each row. Enter the original Y on each row, 58 for three Rangers and 56 for two. Leave facing at 0 degrees throughout. Choose **Review draft**, verify all five endpoints and the preview, then choose **Confirm Flitting Shadows** once.
-2. Check HTTP 200, one acceptance, a newer revision and A’s shooting unit choice. Leave that choice unanswered.
-3. Close with Alt+F4. With terminal 1 still running, check both histories and all six models with the command below. Stop terminal 1 with Ctrl+C after verification.
+2. Check HTTP 200, one acceptance, a newer revision, no retained draft and A’s Shooting offer for Outcast Ambush on the Rangers.
+3. Choose **Decline** once for this separate stratagem window. Check HTTP 200 again, two total acceptances, another newer revision and A’s choice to shoot with the Rangers or complete Shooting. Leave that choice unanswered.
+4. Close with Alt+F4. With terminal 1 still running, check both histories and all six models with the command below. Stop terminal 1 with Ctrl+C after verification.
 
 ```powershell
 & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
@@ -96,7 +97,7 @@ python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
 if ($LASTEXITCODE -ne 0) { throw 'Verifier controls failed.' }
 ```
 
-Use the same terminal 1 setup and a new terminal 2 session. The native check moves five Rangers under Flitting Shadows and leaves the shooting choice unanswered.
+Use the same terminal 1 setup and a new terminal 2 session. The native check moves five Rangers under Flitting Shadows, separately declines Outcast Ambush and leaves the shooting choice unanswered.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'

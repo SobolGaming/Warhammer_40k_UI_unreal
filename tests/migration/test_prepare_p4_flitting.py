@@ -16,6 +16,22 @@ A, B, UNIT, GAME, SESSION = base.A, base.B, base.UNIT, base.GAME, base.SESSION
 TURN = dict(game_id=GAME, battle_round=1, active_player_id=A)
 
 
+def ambush(viewer, game):
+    trigger = dict(selected_unit_instance_ids=[], shot_unit_instance_ids=[], skipped_unit_instance_ids=[])
+    ctx = dict(game_id=game, battle_round=1, active_player_id=A, phase="shooting", player_id=A,
+               timing_window_id=viewer + "-window", trigger_kind="during_phase", trigger_payload=trigger)
+    definition = dict(stratagem_id="aeldari:corsair-coterie:outcast-ambush", command_point_cost=1,
+                      timing=dict(phase="shooting", trigger_kind="during_phase", timing_window_id=None))
+    use = dict(submission_kind="use_stratagem", context=deepcopy(ctx), effect_selection=None,
+               catalog_record=dict(definition=definition, disabled=False),
+               target_binding=dict(target_kind="friendly_unit", target_player_id=A, target_unit_instance_id=UNIT))
+    return dict(actor_id=A, decision_type="use_stratagem", request_id=viewer + "-ambush",
+                schema_version="decision-request-view-v6-viewer-identities", is_parameterized=False,
+                payload=dict(finite=True, stratagem_context=ctx), options=[
+                    dict(option_id="decline_stratagem_window", payload=dict(submission_kind="decline_stratagem_window")),
+                    dict(option_id="use-stratagem:aeldari:corsair-coterie:outcast-ambush:target:" + UNIT, payload=use)])
+
+
 def fixture(viewer):
     grant, path, selected = base.fixture(viewer)
     request = path["pending_decision"]
@@ -66,12 +82,27 @@ def fixture(viewer):
     end = dict(timing_window=dict(TURN, phase="movement", window_id=viewer + "-end",
                                   descriptor=dict(phase="movement", trigger_kind="end_phase")))
     phase = dict(TURN, completed_phase="movement", next_phase="shooting", phase_body_status="move_units_complete")
+    source = dict(TURN, phase="shooting", timing="phase_end", record_id=viewer + "-source")
+    proximity = dict(TURN, phase="shooting", source_objective_control_record=source, snapshot_id=viewer + "-snapshot",
+                     removed_model_ids=[], objective_ids_by_unit_instance_id={})
     start = dict(timing_window=dict(TURN, phase="shooting", window_id=viewer + "-start",
                                     descriptor=dict(phase="shooting", trigger_kind="start_phase")))
+    offered = move.ranger.decision(ambush(viewer, GAME))
+    ctx = offered["payload"]["stratagem_context"]
+    scope = dict(TURN, phase="shooting", request_id=offered["request_id"], player_id=A)
+    opened = dict(scope, phase_body_status="active_shooting_phase_stratagem_pending", stratagem_context=deepcopy(ctx))
+    decline = dict(actor_id=A, request_id=offered["request_id"], decision_type="use_stratagem", result_id=viewer + "-decline",
+                   selected_option_id="decline_stratagem_window", payload=dict(submission_kind="decline_stratagem_window"))
+    choice = dict(record_id=viewer + "-choice", request=deepcopy(offered), result=decline)
+    declined = dict(scope, decision_type="use_stratagem", timing_window_id=ctx["timing_window_id"],
+                    trigger_kind="during_phase", result_id=decline["result_id"])
     history = [("decision_recorded", recorded), ("movement_activation_completed", activation), ("move_units_completed", done),
                ("end_boundary_objective_control_determined", control), ("timing_window_opened", end),
-               ("timing_window_resolved", deepcopy(end)), ("battle_phase_completed", phase), ("timing_window_opened", start),
-               ("timing_window_resolved", deepcopy(start)), ("decision_requested", shooting)]
+               ("timing_window_resolved", deepcopy(end)), ("battle_phase_completed", phase),
+               ("objective_marker_phase_start_proximity_snapshot", proximity), ("timing_window_opened", start),
+               ("timing_window_resolved", deepcopy(start)), ("decision_requested", offered),
+               ("active_shooting_phase_stratagem_window_opened", opened), ("decision_recorded", choice),
+               ("stratagem_window_declined", declined), ("decision_requested", shooting)]
     events = [dict(event_id=viewer + "-event-" + str(i), event_type=kind, payload=payload)
               for i, (kind, payload) in enumerate(history)]
     return SimpleNamespace(views=[grant, path, after], histories=[selected, events], result=result, activation=activation,
@@ -82,7 +113,7 @@ class FlittingTests(unittest.TestCase):
     def setUp(self):
         self.players = {viewer: fixture(viewer) for viewer in (A, B)}
         self.a, self.b = self.players[A], self.players[B]
-        self.revisions = {A: [75, 79, 89], B: [53, 57, 67]}
+        self.revisions = {A: [75, 79, 94], B: [53, 57, 72]}
         self.index, self.reads = 0, []
         self.enterContext(patch.dict(focus.prepare.__globals__, start=lambda: (SESSION, self.revisions[A][0], A + "-grant")))
         self.enterContext(patch.object(core, "projection", side_effect=self.projection))
@@ -198,6 +229,57 @@ class FlittingTests(unittest.TestCase):
         ):
             with self.subTest(key=key), patch.dict(holder, {key: value}), self.assertRaises(SystemExit):
                 move.verify(saved)
+
+    def test_ambush_requires_current_finite_offer_and_friendly_target(self):
+        request = ambush(A, GAME)
+        decline, use = request["options"]
+        request["options"].reverse()
+        self.assertEqual(move.check_ambush(request, GAME), decline["option_id"])
+        for holder, key, value in (
+            (request, "actor_id", B),
+            (request, "is_parameterized", True),
+            (request["payload"], "finite", 1),
+            (request["payload"]["stratagem_context"], "game_id", "different-game"),
+            (decline, "option_id", use["option_id"]),
+            (decline["payload"], "submission_kind", "use_stratagem"),
+            (use["payload"]["target_binding"], "target_unit_instance_id", focus.UNITS[B]),
+            (use["payload"]["catalog_record"]["definition"], "stratagem_id", "different-stratagem"),
+            (use["payload"]["context"], "trigger_kind", "end_phase"),
+        ):
+            with self.subTest(key=key), patch.dict(holder, {key: value}), self.assertRaises(SystemExit):
+                move.check_ambush(request, GAME)
+
+    def test_shooting_proximity_and_bound_window(self):
+        saved = self.prepare()
+        for holder, key, value in (
+            (self.a.events[7]["payload"], "removed_model_ids", ["ranger-1"]),
+            (self.b.events[7]["payload"]["source_objective_control_record"], "phase", "movement"),
+            (self.b.events[11]["payload"], "player_id", B),
+            (self.a.events[11]["payload"]["stratagem_context"], "timing_window_id", "other-window"),
+        ):
+            with self.subTest(key=key), patch.dict(holder, {key: value}), self.assertRaises(SystemExit):
+                move.verify(saved)
+
+    def test_decline_must_match_issued_option_and_result(self):
+        saved = self.prepare()
+        choice, declined = self.b.events[12]["payload"], self.b.events[13]["payload"]
+        for holder, key, value in (
+            (choice["request"], "request_id", B + "-other"),
+            (choice["result"], "actor_id", B),
+            (choice["result"], "selected_option_id", move.USE),
+            (choice["result"]["payload"], "submission_kind", "use_stratagem"),
+            (declined, "result_id", self.b.result["result_id"]),
+            (declined, "timing_window_id", "another-window"),
+        ):
+            with self.subTest(key=key), patch.dict(holder, {key: value}), self.assertRaises(SystemExit):
+                move.verify(saved)
+
+    def test_stopping_at_ambush_is_incomplete(self):
+        saved = self.prepare()
+        del self.a.events[12:]
+        with self.assertRaises(SystemExit):
+            move.verify(saved)
+        self.sent.assert_called_once()
 
     def test_wrong_next_request_or_extra_decision(self):
         saved = self.prepare()

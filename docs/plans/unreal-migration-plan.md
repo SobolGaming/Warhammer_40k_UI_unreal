@@ -22,7 +22,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 - [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live path test.
 - [ ] **P4FLITTING-V1 — Review granted movement.** Confirm Flitting Shadows, five models, Refresh and the private handoff to B and back. B must have no path controls.
-- [ ] **P4FLITTING-V2 — Move all five Rangers.** Move each Ranger 0.25 inches along positive X. Review all paths, submit once and check HTTP 200, one acceptance and a newer revision. Leave A’s shooting choice unanswered. Verify both histories and all six poses.
+- [ ] **P4FLITTING-V2 — Move all five Rangers.** Move each Ranger 0.25 inches along positive X. Review all paths, submit once and check HTTP 200, one acceptance, a newer revision and A’s Outcast Ambush offer. Decline that separate offer once. Check HTTP 200, two total acceptances and a further revision. Leave A’s shooting unit choice unanswered. Verify both histories and all six poses.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-flitting-shadows.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 

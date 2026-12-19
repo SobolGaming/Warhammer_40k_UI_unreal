@@ -1,7 +1,8 @@
 """Flitting Shadows Normal Move on disposable Core 49.3.0 at 127.0.0.1:19159.
 
 --prepare chooses the issued Ranger grant and stops at A's path editor.
---verify reads both histories after the client moves each Ranger +0.25 in X.
+--verify reads both histories after the client moves each Ranger +0.25 in X
+and separately declines A's Outcast Ambush window.
 Keep the receipt private. Never retry a command or answer the Shooting choice.
 """
 
@@ -22,9 +23,14 @@ core, digest, ranger = focus.core, focus.digest, focus.ranger
 A, B = PLAYERS = focus.PLAYERS
 UNIT, MOVE, SHOOT = focus.UNITS[A], focus.MOVE, focus.rect.END
 NORMAL, SUBMIT = "normal_move", "submit_parameterized_payload"
+STRATAGEM, DECLINE = "use_stratagem", "decline_stratagem_window"
+AMBUSH = "aeldari:corsair-coterie:outcast-ambush"
+USE = f"use-stratagem:{AMBUSH}:target:{UNIT}"
 EVENTS = ["decision_recorded", "movement_activation_completed", "move_units_completed",
           "end_boundary_objective_control_determined", "timing_window_opened", "timing_window_resolved",
-          "battle_phase_completed", "timing_window_opened", "timing_window_resolved", "decision_requested"]
+          "battle_phase_completed", "objective_marker_phase_start_proximity_snapshot", "timing_window_opened",
+          "timing_window_resolved", "decision_requested", "active_shooting_phase_stratagem_window_opened",
+          "decision_recorded", "stratagem_window_declined", "decision_requested"]
 
 
 def require(ok, message):
@@ -137,10 +143,58 @@ def check_move(record, activation, before, turn):
             "missing Core coherency result")
 
 
+def check_ambush(request, game):
+    """Identify the issued decline in A's first finite Shooting window, before selecting a unit."""
+    require(request["schema_version"] == "decision-request-view-v6-viewer-identities"
+            and request["is_parameterized"] is False, "expected finite Shooting stratagem view")
+    return ambush_option(ranger.decision(request), game)
+
+
+def ambush_option(request, game):
+    require(request["actor_id"] == A and request["decision_type"] == STRATAGEM and request["request_id"].strip()
+            and len(request["options"]) == 2, "wrong Shooting stratagem request")
+    options = {row["option_id"]: row for row in request["options"]}
+    require(set(options) == {DECLINE, USE} and options[DECLINE]["payload"] == dict(submission_kind=DECLINE),
+            "wrong Outcast Ambush choices")
+    ctx = request["payload"]["stratagem_context"]
+    trigger = dict(selected_unit_instance_ids=[], shot_unit_instance_ids=[], skipped_unit_instance_ids=[])
+    expected = dict(game_id=game, battle_round=1, active_player_id=A, phase="shooting", player_id=A,
+                    trigger_kind="during_phase", timing_window_id=ctx["timing_window_id"], trigger_payload=trigger)
+    require(ctx["timing_window_id"].strip() and digest(request["payload"]) == digest(dict(finite=True, stratagem_context=expected)),
+            "wrong Shooting stratagem context")
+    use = options[USE]["payload"]
+    catalog = use["catalog_record"]
+    definition = catalog["definition"]
+    require(use["submission_kind"] == STRATAGEM and digest(use["context"]) == digest(ctx)
+            and use["target_binding"] == dict(target_kind="friendly_unit", target_player_id=A, target_unit_instance_id=UNIT)
+            and use["effect_selection"] is None and catalog["disabled"] is False and definition["stratagem_id"] == AMBUSH
+            and type(definition["command_point_cost"]) is int and definition["command_point_cost"] == 1
+            and definition["timing"] == dict(phase="shooting", trigger_kind="during_phase", timing_window_id=None),
+            "wrong Outcast Ambush target or definition")
+    return options[DECLINE]["option_id"]
+
+
+def check_decline(offered, opened, record, declined, turn):
+    option = ambush_option(offered, turn["game_id"])
+    ctx, key = offered["payload"]["stratagem_context"], offered["request_id"]
+    scope = dict(turn, phase="shooting", player_id=A, request_id=key)
+    require(digest(opened) == digest(dict(scope, phase_body_status="active_shooting_phase_stratagem_pending",
+                                          stratagem_context=ctx)), "wrong Shooting window")
+    result = record["result"]
+    require(record["record_id"].strip() and digest(record["request"]) == digest(offered) and result["result_id"].strip()
+            and result["actor_id"] == A and result["decision_type"] == STRATAGEM and result["request_id"] == key
+            and result["selected_option_id"] == option and result["payload"] == dict(submission_kind=DECLINE),
+            "wrong recorded stratagem decline")
+    require(digest(declined) == digest(dict(scope, decision_type=STRATAGEM, result_id=result["result_id"],
+                                            timing_window_id=ctx["timing_window_id"], trigger_kind=ctx["trigger_kind"])),
+            "wrong declined Shooting window")
+
+
 def check_events(events, before, view):
     require([e["event_type"] for e in events] == EVENTS and len({e["event_id"] for e in events}) == len(events)
             and all(e["event_id"].strip() for e in events), "unexpected movement history")
-    record, activation, done, control, end, ended, phase, start, started, asked = (e["payload"] for e in events)
+    (record, activation, done, control, end, ended, phase, proximity, start, started,
+     offered, ambush_window, choice, declined, asked) = (e["payload"] for e in events)
     turn = dict(game_id=view["game_id"], battle_round=1, active_player_id=A)
     check_move(record, activation, before, turn)
     step = dict(turn, phase="movement", step="move_units", phase_body_status="move_units_complete",
@@ -150,13 +204,22 @@ def check_events(events, before, view):
             and control["game_id"] == view["game_id"] and control["phase"] == "movement"
             and type(control["battle_round"]) is int and control["battle_round"] == 1
             and len(control["record_ids"]) == 1 and control["record_ids"][0].strip(), "wrong phase transition")
+    source = proximity["source_objective_control_record"]
+    shooting_turn = dict(turn, phase="shooting")
+    require(proximity["snapshot_id"].strip() and source["record_id"].strip() and source["timing"] == "phase_end"
+            and all(digest({k: row[k] for k in shooting_turn}) == digest(shooting_turn) for row in (proximity, source))
+            and proximity["removed_model_ids"] == [] and proximity["objective_ids_by_unit_instance_id"] == {},
+            "wrong Shooting proximity snapshot")
     for opened, closed, name, trigger in ((end, ended, "movement", "end_phase"), (start, started, "shooting", "start_phase")):
         window = opened["timing_window"]
         require(digest(opened) == digest(closed) and window["window_id"].strip()
                 and digest({k: window[k] for k in turn}) == digest(turn)
                 and window["phase"] == window["descriptor"]["phase"] == name
                 and window["descriptor"]["trigger_kind"] == trigger, "wrong phase window")
-    require(end["timing_window"]["window_id"] != start["timing_window"]["window_id"]
+    check_decline(offered, ambush_window, choice, declined, turn)
+    require(len({end["timing_window"]["window_id"], start["timing_window"]["window_id"], declined["timing_window_id"]}) == 3
+            and len({before["request"], offered["request_id"], asked["request_id"]}) == 3
+            and record["record_id"] != choice["record_id"] and record["result"]["result_id"] != declined["result_id"]
             and digest(asked) == digest(ranger.decision(view["pending_decision"])), "wrong next request")
 
 
@@ -199,11 +262,11 @@ def main():
     if args.prepare:
         with path.open("x", encoding="utf-8") as stream:
             json.dump(prepare(), stream, allow_nan=False)
-        print("Prepared A's Flitting Shadows path. Move five Rangers +0.25 inches in X without rotating. Stop at Shooting.")
+        print("Move five Rangers +0.25 inches in X without rotating. Decline Outcast Ambush. Stop at the Shooting unit choice.")
     else:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
         verify(json.loads(path.read_bytes()))
-        print("PASS - both histories confirm five Ranger moves, unchanged Forgefiend and CP, and A's pending Shooting choice")
+        print("PASS - five Ranger moves, Outcast Ambush declined, unchanged Forgefiend and CP, and A's pending Shooting choice in both histories")
 
 
 if __name__ == "__main__":

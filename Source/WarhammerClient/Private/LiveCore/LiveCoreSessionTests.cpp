@@ -2176,19 +2176,26 @@ bool FLiveCoreFlittingShadowsRecoveryTest::RunTest(const FString& Parameters)
     Draft.Stage = FDeploymentDraft::EStage::Submitted;
     const auto Models = C.Projection->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
         ->GetObjectField(TEXT("models_by_id"));
+    bool bChangedOpponent = false;
     for (const auto& Entry : Models->Values)
     {
         const auto Model = Entry.Value->AsObject();
-        if (Model->GetStringField(TEXT("owner_player_id")).Equals(TEXT("player-a"), ESearchCase::CaseSensitive))
-        {
-            const auto Pose = Model->GetObjectField(TEXT("pose"));
-            Pose->SetNumberField(TEXT("facing_degrees"), Pose->GetNumberField(TEXT("facing_degrees")) + 1);
-            break;
-        }
+        if (!Model->GetStringField(TEXT("owner_player_id")).Equals(TEXT("player-a"), ESearchCase::CaseSensitive) ||
+            !Model->GetStringField(TEXT("state")).Equals(TEXT("placed"), ESearchCase::CaseSensitive)) { continue; }
+        const auto Pose = Model->GetObjectField(TEXT("pose"));
+        const double OldFacing = Pose->GetNumberField(TEXT("facing_degrees"));
+        Pose->SetNumberField(TEXT("facing_degrees"), OldFacing >= 359.0 ? OldFacing - 1 : OldFacing + 1);
+        bChangedOpponent = Pose->GetNumberField(TEXT("facing_degrees")) != OldFacing;
+        break;
     }
-    if (!TestTrue(TEXT("Board drift at the same revision invalidates the reviewed offer"),
-        C.Read() && State.Deployment && !Original.Matches(*State.Deployment) &&
-        Original.ProposalDigest.Equals(State.Deployment->ProposalDigest, ESearchCase::CaseSensitive))) { return false; }
+    if (!TestTrue(TEXT("Rotated a placed opponent"), bChangedOpponent) ||
+        !TestTrue(TEXT("Fresh board retains the issued path"), C.Read() && State.Deployment.IsSet()) ||
+        !TestTrue(TEXT("Unchanged revision and proposal"), Original.Revision == State.Deployment->Revision &&
+            Original.ProposalDigest.Equals(State.Deployment->ProposalDigest, ESearchCase::CaseSensitive)) ||
+        !TestTrue(TEXT("Opponent rotation changes the board digest"),
+            !Original.FlittingBoardDigest.Equals(State.Deployment->FlittingBoardDigest, ESearchCase::CaseSensitive)) ||
+        !TestFalse(TEXT("Board drift at the same revision invalidates the reviewed offer"),
+            Original.Matches(*State.Deployment))) { return false; }
     Draft.OnSessionChanged(State);
     TestTrue(TEXT("Stale paths cleared"), !Draft.Offer && Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty());
     const auto Prior = *State.Deployment;
@@ -2206,6 +2213,23 @@ bool FLiveCoreFlittingShadowsRecoveryTest::RunTest(const FString& Parameters)
     C.Pending->SetStringField(TEXT("request_id"), Reissued);
     C.BoardUI->SetStringField(TEXT("request_id"), Reissued);
     Proposal->SetStringField(TEXT("request_id"), Reissued);
+    // A recorded invalid Normal Move keeps the action and grant but replaces the path request.
+    if (!TestTrue(TEXT("Reissued editor retains the same grant and recorded rejection"), C.Read() &&
+        State.Deployment && State.Deployment->IsFlittingShadows() && State.BattleFocus &&
+        State.Deployment->FlittingGrantDigest.Equals(Prior.FlittingGrantDigest, ESearchCase::CaseSensitive) &&
+        State.Error.Contains(TEXT("HTTP 422")) && !State.AcceptedActionCount && !Prior.Matches(*State.Deployment)))
+    { return false; }
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Reissue discards the previous paths"), !Draft.Offer && Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty());
+    if (!TestTrue(TEXT("Review the corrected paths separately"), Draft.Review(*State.Deployment, Rows))) { return false; }
+    const FString Correction = LiveCoreProtocol::MakeDeploymentCommand(*Draft.Offer, TEXT("correction"), Draft.Poses);
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError Error;
+    TestTrue(TEXT("Only the reissued request may receive the correction"),
+        E01::ReadCommandEnvelope(Correction, Envelope, Error, E01::EWireProfile::Contract49) &&
+        Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(Reissued, ESearchCase::CaseSensitive) &&
+        Envelope.ExpectedSessionRevision == 97 && !Correction.Contains(C.PathRequest));
+    Draft.Stage = FDeploymentDraft::EStage::Submitted;
     Proposal->SetStringField(TEXT("source_decision_result_id"), Failed);
     TestTrue(TEXT("A changed source result cannot silently reuse an old grant"), C.Read() &&
         !State.Deployment && !State.BattleFocus && State.Options.IsEmpty() && State.Error.Contains(TEXT("HTTP 422")) &&

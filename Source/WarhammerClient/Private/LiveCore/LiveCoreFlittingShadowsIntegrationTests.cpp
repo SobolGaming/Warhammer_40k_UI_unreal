@@ -29,7 +29,7 @@ public:
                 const auto& State = Session->GetState();
                 Draft.OnSessionChanged(State);
                 // Capture the command status before the next projection replaces it.
-                if (Step == EStep::ResultA && Receipt < 0 && State.bBusy && State.bLastCommandHasOutcome)
+                if ((Step == EStep::ResultA || Step == EStep::DeclinedA) && Receipt < 0 && State.bBusy && State.bLastCommandHasOutcome)
                 { Receipt = State.LastHttpStatus; }
             });
             Session->OpenExistingSession(TEXT("http://127.0.0.1:19159"), Id);
@@ -40,12 +40,15 @@ public:
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
         const bool bA = Step != EStep::OpenB;
-        const bool bMoved = Step == EStep::ResultA;
+        const bool bDeclined = Step == EStep::DeclinedA;
+        const bool bMoved = Step == EStep::ResultA || bDeclined;
+        const TCHAR* ExpectedDecision = bDeclined ? TEXT("select_shooting_unit") :
+            (bMoved ? TEXT("use_stratagem") : TEXT("submit_movement_proposal"));
         if (!Warhammer::LiveCore::CanInspect(State) || State.bUnknown || State.bCanReconcile || State.bHandoffPending ||
             State.LastHttpStatus != 200 || !State.Error.IsEmpty() || !State.RecordedCommandError.IsEmpty() ||
             !Exact(State.SessionId, Id) || !Exact(State.ViewerPlayerId, bA ? TEXT("player-a") : TEXT("player-b")) ||
             State.SessionRevision != State.ProjectionRevision || State.RequestId.IsEmpty() ||
-            !Exact(State.RequestType, bMoved ? TEXT("select_shooting_unit") : TEXT("submit_movement_proposal")) ||
+            !Exact(State.RequestType, ExpectedDecision) ||
             !Exact(State.Phase, bMoved ? TEXT("battle / shooting") : TEXT("battle / movement")) ||
             !State.PublicPoints || State.Models.Num() != 6 || State.UnplacedModelCount != 0)
         { return Finish(TEXT("Expected six placed models, balances and a Movement path or Shooting selection.")); }
@@ -73,9 +76,33 @@ public:
         if (bMoved)
         {
             if (Receipt != 200 || !State.bLastCommandHasOutcome || !State.bLastCommandAccepted ||
-                !State.bLastCommandCommitted || State.AcceptedActionCount != 1 || State.ProjectionRevision <= BeforeA.Revision ||
+                !State.bLastCommandCommitted || State.AcceptedActionCount != (bDeclined ? 2 : 1) ||
+                State.ProjectionRevision <= (bDeclined ? WindowRevision : BeforeA.Revision) ||
+                (bDeclined && Exact(State.RequestId, WindowRequest)) ||
                 Exact(State.RequestId, BeforeA.Request) || State.BattleFocus || State.Deployment || !DraftEmpty())
-            { return Finish(TEXT("Expected one committed move and no retained path.")); }
+            { return Finish(TEXT("Expected a fresh committed action and no retained path.")); }
+            if (!bDeclined)
+            {
+                // Only this disposable game declines Outcast Ambush after the accepted move.
+                const auto* Decline = State.Options.FindByPredicate([](const auto& Choice)
+                { return Choice.bAvailable && Exact(Choice.Id, TEXT("decline_stratagem_window")); });
+                if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 || !Decline ||
+                    !State.Options.ContainsByPredicate([](const auto& Choice)
+                    {
+                        return Choice.bAvailable && Exact(Choice.Id,
+                            TEXT("use-stratagem:aeldari:corsair-coterie:outcast-ambush:target:rangers-a:rangers-1"));
+                    }))
+                { return Finish(TEXT("Expected A's Outcast Ambush and decline on the moved Rangers.")); }
+                WindowRevision = State.ProjectionRevision;
+                WindowRequest = State.RequestId;
+                const FString ChoiceId = Decline->Id;
+                Receipt = -1;
+                Step = EStep::DeclinedA;
+                Session->SelectOfferedOption(ChoiceId);
+                if (!State.bBusy || !Cleared(State) || Session->CanBeginPlayerHandoff())
+                { return Finish(TEXT("Decline retained A's controls or failed to dispatch.")); }
+                return false;
+            }
             if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
                 !State.Options.ContainsByPredicate([&](const auto& Choice) { return Choice.bAvailable && Exact(Choice.Id, Original.UnitId); }) ||
                 !State.Options.ContainsByPredicate([](const auto& Choice) { return Choice.bAvailable && Exact(Choice.Id, TEXT("complete_shooting_phase")); }))
@@ -123,7 +150,7 @@ public:
     }
 
 private:
-    enum class EStep { OpenA, RefreshA, OpenB, ReturnA, ResultA };
+    enum class EStep { OpenA, RefreshA, OpenB, ReturnA, ResultA, DeclinedA };
     struct FBefore
     {
         FString Request;
@@ -212,6 +239,8 @@ private:
     FLiveCoreDeploymentRequest Original;
     FDeploymentDraft Draft;
     uint64 Delivery = 0;
+    FString WindowRequest;
+    int64 WindowRevision = -1;
     int32 Receipt = -1;
 };
 }
