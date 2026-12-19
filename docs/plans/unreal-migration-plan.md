@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 311, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 312, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-FI8 — Show the recorded melee hit result and the first wound die
 
-[PR #53](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/53) merged at 2026-12-19 06:55:12 UTC as `efeeeaff55b1f2ee3671258a0b179f0a316211a7`. Branch `codex/p5-fight-wound` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow [the Strike hit rolls](../development/p5-melee-hit-roll.md) through Core’s [recorded hit and wound steps](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/attack_sequence_hit_wound.py).
+[PR #53](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/53) merged at 2026-12-19 06:55:12 UTC as `efeeeaff55b1f2ee3671258a0b179f0a316211a7`. [PR #54](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/54) starts there on `codex/p5-fight-wound`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow [the Strike hit rolls](../development/p5-melee-hit-roll.md) through Core’s [recorded hit and wound steps](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/attack_sequence_hit_wound.py).
 
 ### Implementation
 
-- [ ] After B declines a hit re-roll, show the previous hit face and Core’s recorded hit, miss or critical hit separately from the next offered die. Use at most one bounded event read on the same viewer, exact request and committed revision range. Support a four-event hit transition without changing the earlier readers’ lower bounds.
-- [ ] Support the initial single D6 wound window for the same scenario. Show the unit, die, quoted CP price and both issued choices. Clear the previous result on refresh or handoff. Omit unmatched results and leave unsupported choices generic.
-- [ ] Exercise the last of seven Strike hit rolls. Decline once and stop at B’s first wound roll. Do not submit a wound answer, calculate roll success or change authoritative outcomes. An all-miss game cannot demonstrate a wound offer.
+- [x] After B declines a hit re-roll, show the previous hit face and Core’s recorded hit, miss or critical hit separately from the next offered die. Use at most one bounded event read on the same viewer, exact request and committed revision range. Support a four-event hit transition without changing the earlier readers’ lower bounds.
+- [x] Support the initial single D6 wound window for the same scenario. Show the unit, die, quoted CP price and both issued choices. Clear the previous result on refresh or handoff. Omit unmatched results and leave unsupported choices generic.
+- [x] Exercise the last of seven Strike hit rolls. Decline once and stop at B’s first wound roll. Do not submit a wound answer, calculate roll success or change authoritative outcomes. An all-miss game cannot demonstrate a wound offer.
 
 ### Verification
 
-- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live decline. Check both histories, the preceding dice and the current wound offer. Confirm normal exits.
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live decline. Check both histories, the preceding dice and the current wound offer. Confirm normal exits.
 - [ ] **P5WOUND-V1 — Keep the last hit die.** A waits. Hand off to B. Match the hit die and price to the prepared game. Refresh without a submission. Decline once. Verify HTTP 200, one acceptance and the recorded result of the previous hit.
 - [ ] **P5WOUND-V2 — Distinguish the wound die.** Check the first wound die, fighter, price and choices against Core. Refresh to clear the hit result without losing the pending wound offer. Close without answering it, verify both histories and check cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-fight-wound.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `aa5b72d9b338de42cede2f0c19e2e882ebc34d01` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [524 checks and both source reviews](evidence/2026-12-19-p5wound-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A waited. B inspected the seventh hit die and declined once. The client and history verifier agreed on a critical hit with a 6 and the first wound die of 4 at 1 CP. Refresh cleared the past result and left that offer pending. Both histories verified the declaration, hit rolls and wound offer. Single weapon and two-model first-round game. The four-event case has synthetic event coverage. A direct paired receipt test is a nonblocking follow-up for P5-FI9. Spending CP, resolving wound rolls, saves, damage and Linux are unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `aa5b72d` has 50 files (985,659,057 bytes). The nested executable SHA-256 is `731096aff5c58606978536ed6e6e544a65ec31ab620869fa2d81df5a24aab3ca`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-fight-wound.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5wound\aa5b72d\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-FI7 — Show the current Fight hit die and keep it through Command Re-roll
 
