@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 281, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 282, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -25,10 +25,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live short Charge. Verify both histories and cleanup.
-- [ ] **P5MISS-V1 — Inspect the short roll.** Open as A, check both faces and total. Refresh, hand off privately to B and back. Expect the same offer, zero accepted commands and no controls for B.
-- [ ] **P5MISS-V2 — Keep the dice and inspect the outcome.** Decline once. Expect HTTP 200, one acceptance, the original dice and a clear missed Charge message while A waits. Refresh to clear the result and hand off to B. Check Movement, then close. Verify both histories, unchanged vehicles and normal CP gains.
+- [x] **P5MISS-V1 — Inspect the short roll.** Open as A, check both faces and total. Refresh, hand off privately to B and back. Expect the same offer, zero accepted commands and no controls for B.
+- [x] **P5MISS-V2 — Keep the dice and inspect the outcome.** Decline once. Expect HTTP 200, one acceptance, the original dice and a clear missed Charge message while A waits. Refresh to clear the result and hand off to B. Check Movement, then close. Verify both histories, unchanged vehicles and normal CP gains.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-miss.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-miss.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -43,6 +43,10 @@ The tested Windows x64 Development Game at `e319e78` has 50 files (983,268,017 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5miss\e319e78\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5MISS-V1 and P5MISS-V2 passed](evidence/2026-12-19-p5miss-visible.json) using Computer Use from 04:40:40 to 04:41:43 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `e319e78` at checkpoint `cfbc86e` with a separate Core 49.3.0 host. A saw 4 + 2 for a pending total of 6 and the one CP re-roll. Refresh preserved revision 106 with zero acceptances. B waited without the roll or either button. A's offer returned unchanged after private handoff. A declined once. HTTP 200, one acceptance and revision 154 accompanied the original dice and sum, A’s charger and “No Charge Move possible” above the waiting state. A capture during refresh showed a neutral syncing footer and no result. The result remained cleared after refresh. After handoff B saw the Movement choice for one Khorne Lord of Skulls. No further command was sent. The game and launcher exited normally. Both player histories confirmed the missed Charge, unchanged poses and normal CP gains without a spend. The host survived the client and stopped normally. The linked evidence indexes the private reports and 16 screenshots. No owner retest is required.
 
 ## P4-CH1 — Make a ground Charge Move
 
@@ -1778,7 +1782,7 @@ Verification:
 
 ### P5 — Complete remaining supported interactions and progression
 
-[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. [P5-CH2](#p5-ch2--read-the-charge-roll-and-re-roll-both-dice) verified the initial Command Re-roll and [P5-CH3](#p5-ch3--select-a-charge-target) verified one target through the resulting move request. These are separate two-vehicle scenarios. P4-CH1 covered one Charge path. Multiple targets, final roll presentation after a miss, no-move submissions and Fight need their own evidence.
+[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. [P5-CH2](#p5-ch2--read-the-charge-roll-and-re-roll-both-dice) verified the initial Command Re-roll and [P5-CH3](#p5-ch3--select-a-charge-target) verified one target through the resulting move request. These are separate two-vehicle scenarios. P4-CH1 covered one Charge path. [P5-CH4](#p5-ch4--explain-a-missed-charge) verified a missed Charge after declining the re-roll. Multiple targets, missed replacement rolls, no-move submissions and Fight need their own evidence.
 
 Implementation:
 

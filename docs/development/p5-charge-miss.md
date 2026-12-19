@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5miss-client-executable.txt' -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5miss-native.json) and [P5MISS-V1 and V2](../plans/evidence/2026-12-19-p5miss-visible.json) passed. Reproduction is optional.
+
 ## P5MISS-V1 — Inspect the short roll
 
 1. Open the prepared game as A. Compare the displayed dice and total with the prepared faces. The initial roll must be below 11. Refresh, check that the offer remains and that no command has been accepted.
