@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 411, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 412, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-BF2 — Move five Rangers under Flitting Shadows
+
+[PR #86](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/86) merged at 2026-12-19 19:31:41 UTC as `bb6d597a15d3c618d18071698f69bcf54b0aec4d`. Branch `codex/p4-flitting-shadows` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue from the [Battle Focus choice](../development/p4-battle-focus.md). End at the shooting unit choice. A separate diagnostic reached that choice and selected A’s Rangers, then timed out waiting 120 seconds for the Normal shooting command. Its outcome is unknown. Do not retry that command. Further shooting, other grants and Surge need separate evidence.
+
+### Implementation
+
+- [ ] Open the existing path editor for a matching Flitting Shadows Normal Move for five Rangers. Bind it to the original action and current request, player, grant, unit and board. Keep Swift as the Wind and mismatched grants unavailable for path editing.
+- [ ] Edit five individual direct paths and review them together. Discard stale drafts. Send only Core’s required path fields without copying any grant into the submission.
+- [ ] Check each player’s history, the new Ranger positions, the unchanged opposing model and the next shooting unit choice. Core owns legality, ordering and spend.
+
+### Verification
+
+- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live path test.
+- [ ] **P4FLITTING-V1 — Review granted movement.** Confirm Flitting Shadows, five models, Refresh and the private handoff to B and back. B must have no path controls.
+- [ ] **P4FLITTING-V2 — Move all five Rangers.** Move each Ranger 0.25 inches along positive X. Review all paths, submit once and check HTTP 200, one acceptance and a newer revision. Leave A’s shooting choice unanswered. Verify both histories and all six poses.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-flitting-shadows.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-BF1 — Choose a Battle Focus grant for the Rangers
 

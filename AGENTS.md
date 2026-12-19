@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P4-BF2** on `codex/p4-flitting-shadows` from PR #86 merge `bb6d597`. Follow [Flitting Shadows paths](docs/development/p4-flitting-shadows.md) with Core 49.3.0. Stop at A’s shooting unit choice.
+
 Completed **[P4-BF1 / PR #86](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/86)** on `codex/p4-battle-focus` from PR #85 merge `79cb09b`. Follow [Battle Focus](docs/development/p4-battle-focus.md) with Core 49.3.0. Acceptance ends at A’s unanswered Ranger path. [870 checks](docs/plans/evidence/2026-12-19-p4focus-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p4focus-visible.json) passed. No owner retest is required.
 
 Completed **[P3-OBJ1 / PR #85](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/85)** on `codex/p3-objective-hover` from PR #84 merge `9e3df37`. Follow [Objective hover](docs/development/p3-objective-hover.md) with Core 49.3.0. Acceptance ends at the original Movement choice after inspecting objectives. [857 checks](docs/plans/evidence/2026-12-19-p3objective-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p3objective-visible.json) passed. No owner retest is required.
