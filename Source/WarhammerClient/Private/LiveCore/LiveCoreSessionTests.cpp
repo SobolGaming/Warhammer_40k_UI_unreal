@@ -855,6 +855,19 @@ bool FLiveCoreChargeTargetProjectionTest::RunTest(const FString& Parameters)
     Block(TEXT("Blank original roll"), Original, TEXT("roll_id"), Str(TEXT(" ")));
     Block(TEXT("Unrelated settled roll"), Raw, TEXT("roll_type"), Str(TEXT("advance_roll")));
     Block(TEXT("Current dice total drift"), Dice, TEXT("current_total"), MakeShared<FJsonValueNumber>(8));
+    const auto Modifier = MakeShared<FJsonObject>();
+    Modifier->SetStringField(TEXT("modifier_id"), TEXT("other-modifier"));
+    const auto OtherModifiers = MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(Modifier)});
+    Block(TEXT("Request modifier absent from settled roll"), Request, TEXT("roll_modifiers"), OtherModifiers);
+    Block(TEXT("Settled modifier absent from request"), Roll->GetObjectField(TEXT("modified_roll")), TEXT("modifiers"), OtherModifiers);
+    Block(TEXT("Unknown modifier list"), Request, TEXT("roll_modifiers"), MakeShared<FJsonValueNull>());
+    const auto DifferentModifier = MakeShared<FJsonObject>();
+    DifferentModifier->SetStringField(TEXT("modifier_id"), TEXT("stale-modifier"));
+    const auto SavedModifiers = Request->TryGetField(TEXT("roll_modifiers"));
+    Request->SetField(TEXT("roll_modifiers"), OtherModifiers);
+    Block(TEXT("Different modifier at the same index"), Roll->GetObjectField(TEXT("modified_roll")), TEXT("modifiers"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(DifferentModifier)}));
+    Request->SetField(TEXT("roll_modifiers"), SavedModifiers);
     Block(TEXT("Missing roll state"), Roll, TEXT("roll_state"), MakeShared<FJsonValueNull>());
     const auto Swapped = MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{
         MakeShared<FJsonValueNumber>(4), MakeShared<FJsonValueNumber>(3)});

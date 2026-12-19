@@ -86,8 +86,8 @@ def check_targets(request, game, trigger, selection):
             and context["game_id"] == source["game_id"] == game and context["phase"] == "charge"
             and context["battle_round"] == source["battle_round"] == 1 and source["player_id"] == B
             and context["unit_instance_id"] == source["unit_instance_id"] == units[B]
-            and context["action_id"].strip() and source["request_id"].strip() and trigger["charge_action_id"].strip()
-            and source["source_decision_request_id"] == selection and source["roll_modifiers"] == []
+            and context["action_id"].strip() and source["request_id"].strip() and trigger["charge_action_id"] == context["action_id"]
+            and source["source_decision_request_id"] == selection and source["roll_modifiers"] == roll["modified_roll"]["modifiers"] == []
             and roll["roll_state"] == trigger["dice_roll_state"] and roll["move_available"] is True
             and context["movement_budget"] == roll["movement_budget"]
             and distances == roll["reachable_target_distances_inches"] and set(distances) == {units[A]}

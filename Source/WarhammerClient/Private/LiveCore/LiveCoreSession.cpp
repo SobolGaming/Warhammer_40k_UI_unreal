@@ -485,6 +485,22 @@ bool OrdinaryCharge(const TSharedPtr<FJsonObject>& Payload, const FString& UnitI
     return bHasLegal;
 }
 
+// Core copies the ordered modifier records into the settled request.
+bool SameChargeModifiers(const TSharedPtr<FJsonObject>& Request, const TSharedPtr<FJsonObject>& Modified)
+{
+    const TArray<TSharedPtr<FJsonValue>> *Issued = nullptr, *Applied = nullptr;
+    if (!Array(Request, TEXT("roll_modifiers"), Issued) || !Array(Modified, TEXT("modifiers"), Applied) ||
+        Issued->Num() != Applied->Num()) { return false; }
+    for (int32 Index = 0; Index < Issued->Num(); ++Index)
+    {
+        const auto& A = (*Issued)[Index];
+        const auto& B = (*Applied)[Index];
+        if (A->Type != EJson::Object || B->Type != EJson::Object ||
+            !Exact(OfferDigest(A->AsObject()), OfferDigest(B->AsObject()))) { return false; }
+    }
+    return true;
+}
+
 // The original roll ID survives a whole-roll replacement. The settled
 // components, however, must describe the current dice, not the old faces.
 bool ChargeDiceMatch(const TSharedPtr<FJsonObject>& Charge, const FString& Actor)
@@ -569,7 +585,7 @@ TOptional<FLiveCoreChargeTarget> ChargeTargetOffer(const TSharedPtr<FJsonObject>
         !IsString(Request, TEXT("player_id"), *Actor) || !IsString(Request, TEXT("unit_instance_id"), *Result.UnitId) ||
         !String(Request, TEXT("request_id"), RequestId) || RequestId.TrimStartAndEnd().IsEmpty() ||
         !IsString(Charge, TEXT("status"), TEXT("move_pending")) || !Boolean(Charge, TEXT("move_available"), bMove) || !bMove ||
-        !ChargeDiceMatch(Charge, Actor) ||
+        !ChargeDiceMatch(Charge, Actor) || !SameChargeModifiers(Request, Object(Charge, TEXT("modified_roll"))) ||
         !Revision(Charge, TEXT("value"), Final) || Final > MAX_int32 ||
         !MatchesInteger(Object(Charge, TEXT("modified_roll")), TEXT("final_value"), Final) ||
         !Exact(OfferDigest(Object(Charge, TEXT("modified_roll"))), OfferDigest(Object(Budget, TEXT("modified_roll")))) ||

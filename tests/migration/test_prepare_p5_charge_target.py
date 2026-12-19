@@ -102,6 +102,18 @@ class ChargeTargetChecks(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.verify(history(B)[0])
 
+    def test_trigger_must_match_action_not_aliased_request(self):
+        issued = {**self.record["request"], "is_parameterized": False}
+        context = issued["payload"]
+        roll = context["charge_roll"]
+        source = roll["request"]
+        trigger = dict(charge_action_id=context["action_id"], dice_roll_state=deepcopy(roll["roll_state"]))
+        self.assertNotEqual(source["request_id"], context["action_id"])
+        check.check_targets(issued, GAME, trigger, source["source_decision_request_id"])
+        for stale in ("different-charge", source["request_id"]):
+            with self.subTest(stale=stale), self.assertRaises(SystemExit):
+                check.check_targets(issued, GAME, {**trigger, "charge_action_id": stale}, source["source_decision_request_id"])
+
     def test_exact_event_order_and_viewer_revision(self):
         self.reject((self.events[1], "event_id", self.events[0]["event_id"]), (self.events[3], "event_id", ""),
                     (self.events[2], "sequence_number", self.events[1]["sequence_number"]),
