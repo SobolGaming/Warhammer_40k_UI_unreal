@@ -34,7 +34,7 @@ bool CompleteOffer(const FLiveCoreDeploymentRequest& Offer)
     for (const auto& Member : Offer.Members)
     {
         if (Member.ModelId.IsEmpty() || Seen.Contains(Member.ModelId) ||
-            !FMath::IsFinite(Member.RadiusInches) || Member.RadiusInches <= 0.0) { return false; }
+            !Member.HasSupport()) { return false; }
         Seen.Add(Member.ModelId);
     }
     return true;

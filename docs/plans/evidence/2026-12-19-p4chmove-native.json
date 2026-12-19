@@ -1,0 +1,163 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "ec98f8fc034cf44c773f69be2de8847254924c6a",
+  "criteria": "250b44a71c449755a5db74d42a91c55729c1c65c",
+  "runtimeSource": "94b256cadf27bf6d696f3ba7e200ee7a4bf069b1",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 983036593,
+    "executableSha256": "972b01c26fadac8c1baccf549266ecea11e2e73ce0f05ed9fe27bb751ffd2d41",
+    "inventory": {
+      "privatePath": ".local/development/p4chmove-outside-copy.json",
+      "sha256": "fba9cf318e0ea657f6aff0bf744bfd977b6bba812e5c6e22ddfd5fd8f288ebda"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4chmove-package-result.json",
+      "sha256": "6c437f7950d2e7f6420ffb01fd066952cf6ddf9764df4c57f2e885425d0fe39e"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T041134Z-cd9155cb/uat-stdout.log",
+      "sha256": "0f05357689594649054267c1ed4607c426ec76de433e6e172614966f7d3e28d6"
+    },
+    "startedUtc": "2026-12-19T04:11:34.7047102Z",
+    "finishedUtc": "2026-12-19T04:12:15.7055406Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4chmove-offline.json",
+    "sha256": "d1d692447b18b2ec194f2c01cfb814faa7bad657de31efab0ea123542c107c29"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T041244Z-3c557115675b4fb3b577f6627c1d549f/result.json",
+        "sha256": "7157be0381eee0125f40cd824ad8bfdb42928726404c997dbe5c8f01da712e76"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T041251Z-baed4302781e4d968ac4965f1a734e4a/result.json",
+        "sha256": "a01c940f457d263bac43c8e3062c971b161fd7f56e32f3d94112f4a95570f81e"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 99,
+      "report": {
+        "privatePath": ".local/development/p4chmove-unit-20261219T041219Z/result.json",
+        "sha256": "c1f475e4d40f62d282a88f60897a33fbaa7f6ff04ffa1cb9a2eb53d722759764"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T041351Z-4ab2b83df08a427a96242191ad66d855/result.json",
+        "sha256": "f97502a17f449061c08d97a785c5e1702925ec81ac99f6b0953a10a367e70144"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4chmove-attach-result.json",
+        "sha256": "fc7c7736e438e266d559d2dfb6aca0a5a3c7af3a052774b5ee88d7f4a0a24a61"
+      }
+    },
+    "ChargeMoveSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4chmove-ingress-20261219T041601Z/result.json",
+        "sha256": "c3b201725be91f5454a3dcd78bab67d7126f521d748284fe64abd0212d3fd1b4"
+      },
+      "views": {
+        "privatePath": ".local/development/p4chmove-ingress-verification.json",
+        "sha256": "0ff7e936499580a725475d05dafa6f587871915713124cc3bb96d011a9110e0f"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4chmove-real-outer-stop.json",
+    "sha256": "a6539252f4e99565f6a56aad1b81f01b13b643778e4d49ebbe5accf9aafb7d85"
+  },
+  "testsFinishedUtc": "2026-12-19T04:16:25.0781018Z",
+  "helperRevision": "94b256cadf27bf6d696f3ba7e200ee7a4bf069b1",
+  "offlineVerifier": {
+    "passed": 140,
+    "report": {
+      "privatePath": ".local/development/p4chmove-verifier.json",
+      "sha256": "de160f9df6820d0301d5d78dabf2ca440c1b4320cb973931dde63960a6d17489"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing C4701 warning for Pixel in E02WorldInputTests.cpp in the packaging log. No change to E02 in this PR.",
+  "automatedPassed": 400,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4chmove-code.md",
+      "sha256": "e9f3f3890520c5e1a1223721b4dc79ea3e7dc2e36338cb30dfffb6826ffb5dfc"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4chmove-req.md",
+      "sha256": "e851b715351fd1e2abcb8fc2bdeebfb049f0e1a3404ba34fe870aba5fc3687fa"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-charge-move.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A waited without movement controls. B reviewed and cancelled the path before refreshing. One HTTP 200 accepted commitment moved B from (31.25, 57.46) to (29.5, 57.46), facing 180 degrees. Both histories verified one displacement, target engagement, Fights First and the pending stratagem. A’s pose and both CP ledgers were unchanged.",
+  "limits": "One reachable and committed target. One ordinary single-vehicle path in the Disruption game. Optional no-move submissions, required or multiple targets, reactive movement, Flight, multi-model Charge, Fight and Linux remain unverified.",
+  "superseded": {
+    "source": "6491cb786710ae9c5798e3cff6ba4c5109cd10de",
+    "code": {
+      "privatePath": ".local/development/p4chmove-initial-6491cb7/p4chmove-code.md",
+      "sha256": "e161a3e2a0f75fd0f7f75b9aca1f8cbceac202542ed519ee6cddda70d3684c13"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4chmove-initial-6491cb7/p4chmove-req.md",
+      "sha256": "d79d1633a447b7ebd86780c750a4745c6b83ca1c5bc7701a9487349d8896940f"
+    },
+    "status": "CODE requested a full battlefield comparison in same-revision recovery. Requirements passed. No graphical run. Fresh independent reviews and checks on the repair.",
+    "priorUnitReport": {
+      "privatePath": ".local/development/p4chmove-initial-6491cb7/p4chmove-unit-summary.json",
+      "sha256": "73f102eeca5644be017b7980926aab0f5a825c08b448e87c526fbb7a739bc399"
+    }
+  },
+  "secondReview": {
+    "source": "10c4542733628492155d618c5f885626607a677c",
+    "code": {
+      "privatePath": ".local/development/p4chmove-initial-10c4542/p4chmove-code.md",
+      "sha256": "17a0ca2a5f89371450fc9d8666225f3660526152dafbe4223f88a221d3fd7418"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4chmove-initial-10c4542/p4chmove-req.md",
+      "sha256": "2de8aaec453b73230c502988029f34f069b3595b2744b2ea43d9f0400846ebe6"
+    },
+    "priorUnitReport": {
+      "privatePath": ".local/development/p4chmove-initial-10c4542/p4chmove-unit-summary.json",
+      "sha256": "9754e0578cdb47483be9a41a665ca4787abfb3fbbefa2c2b3f2228e779ce0b7e"
+    },
+    "stop": {
+      "privatePath": ".local/development/p4chmove-initial-10c4542/p4chmove-real-outer-stop.json",
+      "sha256": "60d5b8e839337ddcb15314fa9d53751d15d5ce79ecd13be554c4128adc34e8c7"
+    },
+    "status": "CODE found an occluded short path and boolean coordinate validation gap. Requirements passed. Preparation rolled a natural 2 at 2.25 inches. No move test ran in that session. Host stopped. No visible launch. Fresh independent reviews and tests on the new candidate."
+  }
+}
