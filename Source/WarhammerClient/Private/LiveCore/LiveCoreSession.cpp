@@ -674,7 +674,8 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
 // Core exposes mission vertices as x/y and board vertices as x_inches/y_inches.
 // Core reverses clockwise mission polygons for the board. Preserve the first
 // vertex of the resulting order and every corner, including stepped zones.
-bool SameDeploymentShape(const TSharedPtr<FJsonObject>& Mission, const TSharedPtr<FJsonObject>& Board)
+bool SameDeploymentShape(const TSharedPtr<FJsonObject>& Mission, const TSharedPtr<FJsonObject>& Board,
+    double Width, double Depth)
 {
     using FValues = TArray<TSharedPtr<FJsonValue>>;
     const FValues* Polygons = nullptr;
@@ -698,7 +699,8 @@ bool SameDeploymentShape(const TSharedPtr<FJsonObject>& Mission, const TSharedPt
             if (Value->Type != EJson::Object) { return false; }
             auto& Corner = Corners.AddDefaulted_GetRef();
             const auto Vertex = Value->AsObject();
-            if (!Number(Vertex, TEXT("x"), Corner.X) || !Number(Vertex, TEXT("y"), Corner.Y)) { return false; }
+            if (!Number(Vertex, TEXT("x"), Corner.X) || Corner.X < 0 || Corner.X > Width ||
+                !Number(Vertex, TEXT("y"), Corner.Y) || Corner.Y < 0 || Corner.Y > Depth) { return false; }
         }
         double TwiceArea = 0;
         for (int32 J = 0; J < Corners.Num(); ++J)
@@ -752,6 +754,7 @@ bool OrdinaryDeployment(const TSharedPtr<FJsonObject>& Projection, const TShared
     if (!Rows || !Array(Proposal, TEXT("legal_deployment_zones"), Legal) || Legal->IsEmpty() ||
         !Array(Mission, TEXT("deployment_zones"), Zones) || Zones->Num() != Rows->Values.Num()) { return false; }
     TMap<FString, FString> Shapes;
+    int32 ActorZones = 0;
     for (const auto& Value : *Zones)
     {
         if (Value->Type != EJson::Object) { return false; }
@@ -762,9 +765,13 @@ bool OrdinaryDeployment(const TSharedPtr<FJsonObject>& Projection, const TShared
         const auto Row = Object(Rows, *Id);
         if (!IsString(Row, TEXT("entity_kind"), TEXT("deployment_zone")) ||
             !IsString(Row, TEXT("owner_player_id"), *Player) || !IsString(Row, TEXT("deployment_zone_id"), *Id) ||
-            !SameDeploymentShape(Object(Zone, TEXT("shape")), Object(Row, TEXT("shape")))) { return false; }
+            !SameDeploymentShape(Object(Zone, TEXT("shape")), Object(Row, TEXT("shape")), Width, Depth)) { return false; }
         Shapes.Add(Id, OfferDigest(Zone));
+        if (Exact(Player, Offer.PlayerId)) { ++ActorZones; }
     }
+    // DeploymentMission already verified unique IDs and the actor of every
+    // supplied zone. Also require that the proposal omitted none of them.
+    if (ActorZones != Legal->Num()) { return false; }
     for (const auto& Entry : *Legal)
     {
         FString Id;

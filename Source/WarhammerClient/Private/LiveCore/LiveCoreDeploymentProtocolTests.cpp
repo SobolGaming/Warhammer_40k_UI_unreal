@@ -1803,6 +1803,25 @@ bool FLiveCoreRectDeployOfferTest::RunTest(const FString& Parameters)
     Reject(TEXT(R"("deployment_zone_id":"zone-1","owner_player_id":"player-a")"),
         TEXT(R"("deployment_zone_id":"zone-1","owner_player_id":"player-b")"));
     Reject(TEXT(R"("circle_cutouts":[])"), TEXT(R"("circle_cutouts":[{}])"));
+    const auto TooWide = Original.Replace(TEXT(R"("x":8)"), TEXT(R"("x":45)"))
+        .Replace(TEXT(R"("x_inches":8)"), TEXT(R"("x_inches":45)"));
+    TestTrue(TEXT("Zone exceeds both copies of the board width"),
+        Read(TooWide) && !State.Deployment && State.Options.IsEmpty());
+    const auto TooDeep = Original.Replace(TEXT(R"("y":60)"), TEXT(R"("y":61)"))
+        .Replace(TEXT(R"("y_inches":60)"), TEXT(R"("y_inches":61)"));
+    TestTrue(TEXT("Matching zone exceeds mission depth"),
+        Read(TooDeep) && !State.Deployment && State.Options.IsEmpty());
+    const auto Extra = Original.Replace(TEXT(R"("deployment_zones":[)"), TEXT(R"("deployment_zones":[
+        {"deployment_zone_id":"zone-2","player_id":"$owner",
+        "shape":{"cutouts":[],"polygons":[{"vertices":[{"x":38,"y":0},{"x":44,"y":0},{"x":44,"y":60},{"x":38,"y":60}]}]}},)"))
+        .Replace(TEXT(R"("deployment_zones_by_id":{)"), TEXT(R"("deployment_zones_by_id":{
+        "zone-2":{"entity_kind":"deployment_zone","deployment_zone_id":"zone-2","owner_player_id":"$owner",
+        "shape":{"circle_cutouts":[],"polygon_cutouts":[],"polygons":[[{"x_inches":38,"y_inches":0},
+        {"x_inches":44,"y_inches":0},{"x_inches":44,"y_inches":60},{"x_inches":38,"y_inches":60}]]}},)"));
+    TestTrue(TEXT("Other player zone stays outside the legal set"),
+        Read(Extra.Replace(TEXT("$owner"), TEXT("player-b"))) && State.Deployment && State.DeploymentZones);
+    TestTrue(TEXT("No omitted actor zone"),
+        Read(Extra.Replace(TEXT("$owner"), TEXT("player-a"))) && !State.Deployment && State.Options.IsEmpty());
     const auto Clockwise = Original.Replace(
         TEXT(R"({"x":0,"y":0},{"x":8,"y":0},{"x":8,"y":60},{"x":0,"y":60})"),
         TEXT(R"({"x":0,"y":60},{"x":8,"y":60},{"x":8,"y":0},{"x":0,"y":0})"));
