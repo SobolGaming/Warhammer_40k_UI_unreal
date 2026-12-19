@@ -16,10 +16,16 @@ class FightHistoryTests(unittest.TestCase):
         saved = {who: dict(cursor=who, request=who, revision=i, rows=who, ledgers=who)
                  for i, who in enumerate(players, 10)}
         snapshots = [(dict(saved[w], revision=saved[w]["revision"] + 9), {"game_id": "game"}, w) for w in players]
+        def resolved(events, game, row, request):
+            self.assertEqual(events, row["cursor"])
+            return dict(roll_state=dict(current_values=[4, 3]), modified_roll=dict(modifiers=[dict(operand=-1)]),
+                        total=6, leadership_target=6, passed=True)
+
         with (patch.object(check.impact, "snapshot", side_effect=snapshots) as load,
               patch.object(check.multi, "viewer_events", side_effect=players) as events,
-              patch.dict(check.verify.__globals__, {"check_events": lambda e, g, r, q: self.assertEqual(e, r["cursor"])})):
-            check.verify(dict(session_id=session, baseline=saved))
+              patch.dict(check.verify.__globals__, {"check_events": resolved})):
+            self.assertEqual(check.verify(dict(session_id=session, baseline=saved)),
+                             dict(unit=check.units[check.A], dice=[4, 3], modifier=-1, total=6, leadership=6, passed=True))
         self.assertEqual(load.call_args_list, [call(session, w, "fight", actor=check.A) for w in players])
         self.assertEqual(events.call_args_list, [call(session, w, saved[w], row, view)
                                                  for w, (row, view, _) in zip(players, snapshots)])

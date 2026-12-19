@@ -271,6 +271,7 @@ struct FLiveCoreDeploymentRequest
 struct FLiveCoreFightStart
 {
     FString Ability, UnitId, TargetId;
+    FString RequestDigest, SelectId;
     int32 Modifier = 0;
 };
 
@@ -419,6 +420,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreAttackDice> AttackDice;
     TOptional<LiveCoreAttackOutcome::FResult> AttackOutcome;
     TOptional<LiveCoreAttackOutcome::FChargeResult> ChargeOutcome;
+    TOptional<LiveCoreAttackOutcome::FShockResult> ShockOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;

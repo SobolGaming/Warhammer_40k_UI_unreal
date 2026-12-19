@@ -13,6 +13,7 @@ struct FChoice
     FString OptionId;
     int32 Index = INDEX_NONE;
     bool bChargeDecline = false;
+    bool bFightUse = false;
 };
 
 // Transport only. Never copy the cursors or event records into HUD state.
@@ -45,6 +46,19 @@ struct FResult
     int32 RollTotal = 0;
     int32 Attacks = 0;
 };
+
+struct FShockResult
+{
+    FString UnitId;
+    int32 Values[2] = {};
+    int32 Modifier = 0;
+    int32 Total = 0;
+    int32 Leadership = 0;
+    bool bPassed = false;
+};
+
+TOptional<FShockResult> ReadShock(const FString& Text, const FRange& Range, const FChoice& Choice,
+    const FString& NextDigest);
 
 struct FChargeResult
 {

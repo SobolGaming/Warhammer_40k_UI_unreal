@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Battle-shock result](docs/development/p5-battle-shock-result.md)** shows B the two dice, modifier, total, Leadership and pass or fail after using Terror of Khorne against A in the first Fight phase. Read it before refreshing or handing off. The next player gets a fresh view.
+
 **[Fight start](docs/development/p5-fight-start.md)** shows which unit can use Terror of Khorne and which enemy would take a Battle-shock test at -1. Selecting the enemy sends the choice immediately. In the two-vehicle game B can use the ability, then hand off for A’s own choice during B’s turn.
 
 **[Crushing Impact](docs/development/p5-crushing-impact.md)** shows the charging unit and model, the enemy and the base CP cost for one post-Charge offer. Submit now sends the selected option immediately. Declining in the two-vehicle example starts Fight with a Terror of Khorne choice.

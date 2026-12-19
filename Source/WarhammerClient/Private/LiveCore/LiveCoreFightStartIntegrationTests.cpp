@@ -57,6 +57,30 @@ public:
             if (State.ProjectionRevision <= RevisionB || State.RequestId.Equals(RequestB, ESearchCase::CaseSensitive) ||
                 !Waiting(State))
             { return Finish(TEXT("Expected B to wait for A's new Fight decision without either player's controls.")); }
+            if (!State.ShockOutcome.IsSet()) { return Finish(TEXT("Expected B's recorded Battle-shock result.")); }
+            const auto& Shock = State.ShockOutcome.GetValue();
+            if (!Shock.UnitId.Equals(TEXT("vehicles-a:khorne-lord-of-skulls"), ESearchCase::CaseSensitive) ||
+                Shock.Values[0] < 1 || Shock.Values[0] > 6 || Shock.Values[1] < 1 || Shock.Values[1] > 6 ||
+                Shock.Modifier != -1 || Shock.Leadership != 6 || Shock.Total != Shock.Values[0] + Shock.Values[1] - 1 ||
+                Shock.bPassed != (Shock.Total >= Shock.Leadership))
+            { return Finish(TEXT("Unexpected Battle-shock result for the enemy vehicle.")); }
+            Test->AddInfo(FString::Printf(TEXT("Battle-shock dice %d %d modifier %d total %d Leadership %d %s"),
+                Shock.Values[0], Shock.Values[1], Shock.Modifier, Shock.Total, Shock.Leadership,
+                Shock.bPassed ? TEXT("passed") : TEXT("failed")));
+            RequestB = State.RequestId;
+            RevisionB = State.ProjectionRevision;
+            DeliveryB = State.ProjectionVersion;
+            Step = EStep::ClearedB;
+            Session->Refresh();
+            if (!State.bBusy || !Cleared(State)) { return Finish(TEXT("Refresh retained Battle-shock.")); }
+            return false;
+        }
+        if (State.ShockOutcome.IsSet()) { return Finish(TEXT("Stale Battle-shock result.")); }
+        if (Step == EStep::ClearedB)
+        {
+            if (!Waiting(State) || State.AcceptedActionCount != 1 || State.ProjectionRevision != RevisionB ||
+                State.ProjectionVersion <= DeliveryB || !State.RequestId.Equals(RequestB, ESearchCase::CaseSensitive))
+            { return Finish(TEXT("Expected the same pending request without a further submission.")); }
             return Handoff(TEXT("player-a"), EStep::ReturnedA);
         }
         if (State.AcceptedActionCount != 0 || State.bLastCommandHasOutcome)
@@ -120,7 +144,7 @@ public:
     }
 
 private:
-    enum class EStep { OpenA, FirstB, RefreshedB, ReceiptB, ReturnedA };
+    enum class EStep { OpenA, FirstB, RefreshedB, ReceiptB, ClearedB, ReturnedA };
 
     static const FLiveCoreModel* Vehicle(const FLiveCoreState& State, const TCHAR* Owner, double X, double Facing)
     {
@@ -156,7 +180,7 @@ private:
     {
         return State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable &&
             State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && State.Options.IsEmpty() &&
-            !State.FightStart.IsSet() && !HasOtherControls(State);
+            !State.FightStart.IsSet() && !State.ShockOutcome.IsSet() && !HasOtherControls(State);
     }
 
     bool Handoff(const TCHAR* Target, EStep Next)

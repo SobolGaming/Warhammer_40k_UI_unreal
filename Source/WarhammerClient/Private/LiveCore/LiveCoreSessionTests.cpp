@@ -1273,6 +1273,246 @@ struct FFightStartControl
 };
 }
 
+namespace
+{
+// Synthetic 49.3 player-b interval. Reuse the issued Fight controls on both sides
+// of the command and project A's next offer through B's authenticated view.
+struct FFightShockTrace
+{
+    FLiveCoreState State;
+    LiveCoreAttackOutcome::FRead History;
+    FString Projection, Delta;
+
+    bool Load(FAutomationTestBase& Test, bool bPass = true)
+    {
+        FFightStartControl B, A;
+        if (!B.Build(Test, true) || !A.Build(Test, false)) { return false; }
+        B.Root->SetNumberField(TEXT("session_revision"), 70);
+        B.Root->SetStringField(TEXT("event_cursor"), FString::ChrN(64, TEXT('F')));
+        if (!B.Finite() || !B.State.FightStart.IsSet()) { return false; }
+        const auto& Offer = B.State.FightStart.GetValue();
+        if (Offer.RequestDigest.IsEmpty() || !Offer.RequestDigest.Equals(
+            LiveCoreAttackOutcome::DecisionDigest(B.Pending), ESearchCase::CaseSensitive) ||
+            !Offer.SelectId.Equals(TEXT("Offer-T"), ESearchCase::CaseSensitive)) { return false; }
+        History.Choice = {Offer.RequestDigest, Offer.SelectId, INDEX_NONE, false, true};
+        History.Range = {B.Root->GetStringField(TEXT("session_id")), TEXT("game-1"), B.Actor,
+            B.Root->GetStringField(TEXT("event_cursor")), FString::ChrN(64, TEXT('T')), FString::ChrN(64, TEXT('a')),
+            B.State.SessionRevision, 79};
+        const auto& Range = History.Range;
+        A.Pending->SetStringField(TEXT("request_id"), TEXT("Fight-Next"));
+        B.View->SetObjectField(TEXT("pending_decision"), A.Pending);
+        B.View->SetStringField(TEXT("projection_state_hash"), Range.ProjectionHash);
+        B.Root->SetStringField(TEXT("projection_state_hash"), Range.ProjectionHash);
+        B.Root->SetStringField(TEXT("event_cursor"), Range.ToCursor);
+        B.Root->SetNumberField(TEXT("session_revision"), 79);
+        Projection = Serialize(B.Root.ToSharedRef());
+        FString Error;
+        State = MoveTemp(B.State);
+        if (!LiveCoreProtocol::ReadProjection(Projection, Range.Session, State, Error, Range.Viewer, Range.Game, &History) ||
+            History.NextDigest.IsEmpty()) { return false; }
+
+        // Event requests contain five fields. The view-only interaction and schema stay in the projection.
+        const auto Request = [](const TSharedPtr<FJsonObject>& Pending)
+        {
+            const auto Wire = MakeShared<FJsonObject>();
+            for (const TCHAR* Key : {TEXT("actor_id"), TEXT("decision_type"), TEXT("request_id"), TEXT("options"), TEXT("payload")})
+            { Wire->SetField(Key, Pending->TryGetField(Key)); }
+            return Serialize(Wire);
+        };
+        const auto Use = B.Pending->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"));
+        const auto Record = Use->GetArrayField(TEXT("generic_rule_effect_records"))[0]->AsObject();
+        Delta = TEXT(R"({"schema_version":"event-delta-v6-viewer-identities","visibility_role":"player",
+            "session_id":"$session","game_id":"game-1","from_revision":70,"to_revision":79,
+            "supplied_cursor":"$from","next_cursor":"$end","projection_state_hash":"$hash",
+            "has_more":false,"resync_required":false,"resync_reason":null,"command_id":null,
+            "retention_limit":500,"revision_retention_limit":500,"events":[
+            {"sequence_number":71,"event_id":"E1","event_type":"decision_recorded",
+                "payload":{"record_id":"Record-B","request":$request,"result":$decision}},
+            {"sequence_number":72,"event_id":"E2","event_type":"battle_shock_test_requested","payload":{$asked}},
+            {"sequence_number":73,"event_id":"E3","event_type":"dice_rolled","payload":$dice},
+            {"sequence_number":74,"event_id":"E4","event_type":"battle_shock_modifier_applications_recorded",
+                "payload":{$asked,"phase_start_battle_shocked_unit_ids":[],"battle_shock_modifier_applications":[{
+                    "hook_id":"catalog-ir:selected-target-battle-shock-roll","source_id":"$rule","modifiers":[$modifier]}]}},
+            {"sequence_number":75,"event_id":"E5","event_type":"battle_shock_test_resolved","payload":$resolved},
+            {"sequence_number":76,"event_id":"E6","event_type":"catalog_selected_target_battle_shock_resolved","payload":$resolved},
+            {"sequence_number":77,"event_id":"E7","event_type":"catalog_selected_target_effect_selected",
+                "payload":{$common,"player_id":"player-b","source_model_instance_id":null,"attack_sequence_id":null,
+                    "request_id":"Fight-R","result_id":"Choice-B","selected_option_id":"Offer-T","use_ability":true,
+                    "target_unit_instance_id":"Alpha","persisting_effects":[$resolved]}},
+        )")
+        TEXT(R"({"sequence_number":78,"event_id":"E8","event_type":"decision_requested","payload":$next},
+            {"sequence_number":79,"event_id":"E9","event_type":"fight_phase_start_faction_rule_requested",
+                "payload":{$turn,"decision_type":"$kind","request_id":"Fight-Next","actor_id":"player-a"}}
+        ]})");
+        Delta.ReplaceInline(TEXT("$asked"), TEXT(R"($base,"battle_shock_test_request":$test)"));
+        Delta.ReplaceInline(TEXT("$resolved"), TEXT(R"({$base,"auto_passed":false,"cleared_battle_shocked_unit_ids":[],
+            "state_update":"$update","battle_shock_result":{"result_id":"Shock-Result","request":$test,
+                "roll_state":{"original_result":$dice,"current_values":$faces,"current_total":$raw,"rerolls":[],"result_override":null},
+                "modified_roll":{"unmodified":{"roll_id":"Shock-Roll","roll_type":"battle_shock_roll","value":$raw,
+                    "component_values":$faces,"result_override":null},"intrinsic_offset":0,"modifiers":[$modifier],
+                    "applied_modifier_ids":["Mod-1"],"unbounded_value":$total,"modified_value":$total,"final_value":$total},
+                "total":$total,"leadership_target":6,"passed":$passed}})"));
+        Delta.ReplaceInline(TEXT("$base"), TEXT(R"($common,"source_kind":"catalog_selected_target_effect",
+            "effect_clause_id":"terror-02-battle-shock","effect_index":0,"effect_payload":$effect,
+            "selected_target_unit_instance_id":"Alpha","target_unit_instance_id":"Alpha",
+            "target_identity_resolution":"unchanged","target_player_id":"player-a",
+            "selected_target_decision_request":$request,"selected_target_decision_result":$decision,
+            "selected_target_payload":$use,"selected_target_final_event_type":"catalog_selected_target_effect_selected",
+            "selected_target_recorded_effects_before_battle_shock":[],"selected_target_remaining_effect_records_after_battle_shock":[],
+            "selected_target_remaining_effect_start_index":1)"));
+        Delta.ReplaceInline(TEXT("$common"), TEXT(R"($turn,"hook_id":"catalog-ir:selected-target-effect",
+            "catalog_record_id":"$rule:rule","source_rule_id":"$rule","source_unit_instance_id":"carrier",
+            "selection_clause_id":"terror-01-target")"));
+        Delta.ReplaceInline(TEXT("$turn"), TEXT(R"("game_id":"game-1","battle_round":1,"active_player_id":"player-b","phase":"fight")"));
+        Delta.ReplaceInline(TEXT("$decision"), TEXT(R"({"actor_id":"player-b","decision_type":"$kind","request_id":"Fight-R",
+            "result_id":"Choice-B","selected_option_id":"Offer-T","payload":$use})"));
+        Delta.ReplaceInline(TEXT("$test"), TEXT(R"({"request_id":"Shock-Request","game_id":"game-1","battle_round":1,
+            "player_id":"player-a","unit_instance_id":"Alpha","reason":"forced_by_army_rule","leadership_target":6,
+            "below_half_strength_context":{"player_id":"player-a","unit_instance_id":"Alpha","starting_model_count":1,
+                "current_model_count":1,"single_model_starting_wounds":24,"single_model_wounds_remaining":24,
+                "is_below_starting_strength":false,"is_at_half_strength":false,"is_below_half_strength":false},"spec":$spec})"));
+        Delta.ReplaceInline(TEXT("$dice"), TEXT(R"({"roll_id":"Shock-Roll","spec":$spec,"values":$faces,"total":$raw,"source":"rng"})"));
+        Delta.ReplaceInline(TEXT("$spec"), TEXT(R"({"actor_id":"Alpha","roll_type":"battle_shock_roll",
+            "reason":"Battle-shock test for Alpha","expression":{"quantity":2,"sides":6,"modifier":0},"reroll_forbidden_rule_ids":[]})"));
+        Delta.ReplaceInline(TEXT("$modifier"), TEXT(R"({"modifier_id":"Mod-1","source_id":"$rule","operation":"add","operand":-1,"priority":0})"));
+        Delta.ReplaceInline(TEXT("$faces"), bPass ? TEXT("[2,5]") : TEXT("[2,4]"));
+        Delta.ReplaceInline(TEXT("$raw"), bPass ? TEXT("7") : TEXT("6"));
+        Delta.ReplaceInline(TEXT("$total"), bPass ? TEXT("6") : TEXT("5"));
+        Delta.ReplaceInline(TEXT("$passed"), bPass ? TEXT("true") : TEXT("false"));
+        Delta.ReplaceInline(TEXT("$update"), bPass ? TEXT("not_required") : TEXT("recorded_battle_shocked"));
+        Delta.ReplaceInline(TEXT("$session"), *Range.Session);
+        Delta.ReplaceInline(TEXT("$from"), *Range.FromCursor);
+        Delta.ReplaceInline(TEXT("$end"), *Range.ToCursor);
+        Delta.ReplaceInline(TEXT("$hash"), *Range.ProjectionHash);
+        Delta.ReplaceInline(TEXT("$kind"), *B.Pending->GetStringField(TEXT("decision_type")));
+        Delta.ReplaceInline(TEXT("$rule"), *Use->GetStringField(TEXT("source_rule_id")));
+        Delta.ReplaceInline(TEXT("$request"), *Request(B.Pending));
+        Delta.ReplaceInline(TEXT("$next"), *Request(A.Pending));
+        Delta.ReplaceInline(TEXT("$effect"), *Serialize(Record->GetObjectField(TEXT("effect_payload")).ToSharedRef()));
+        Delta.ReplaceInline(TEXT("$use"), *Serialize(Use.ToSharedRef()));
+        return true;
+    }
+
+    TOptional<LiveCoreAttackOutcome::FShockResult> Read(const FString& Text) const
+    {
+        return LiveCoreAttackOutcome::ReadShock(Text, History.Range, History.Choice, History.NextDigest);
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightShockResultTest, "Warhammer.LiveCore.Unit.Fight.ShockResult", LiveSessionTestFlags)
+bool FLiveCoreFightShockResultTest::RunTest(const FString& Parameters)
+{
+    for (bool bPass : {true, false})
+    {
+        FFightShockTrace Trace;
+        if (!TestTrue(TEXT("Synthetic ability use through A's pending choice"), Trace.Load(*this, bPass))) { return false; }
+        auto& State = Trace.State;
+        State.ShockOutcome = Trace.Read(Trace.Delta);
+        if (!TestTrue(TEXT("B sees the recorded test while waiting"), State.ShockOutcome.IsSet() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && !State.FightStart.IsSet() &&
+            State.Options.IsEmpty())) { return false; }
+        const auto& Result = State.ShockOutcome.GetValue();
+        TestEqualSensitive(TEXT("Enemy tested"), Result.UnitId, FString(TEXT("Alpha")));
+        TestTrue(TEXT("Ordered dice and applied modifier"), Result.Values[0] == 2 && Result.Values[1] == (bPass ? 5 : 4) &&
+            Result.Modifier == -1);
+        TestTrue(TEXT("At Leadership or one below"), Result.Leadership == 6 && Result.Total == (bPass ? 6 : 5) &&
+            Result.bPassed == bPass);
+        const auto& Range = Trace.History.Range;
+        FString Error;
+        TestTrue(TEXT("A fresh delivery at the same revision drops the result"), LiveCoreProtocol::ReadProjection(
+            Trace.Projection, Range.Session, State, Error, Range.Viewer, Range.Game) && !State.ShockOutcome.IsSet());
+        State.ShockOutcome = Trace.Read(Trace.Delta);
+        LiveCoreProtocol::InvalidateProjectionPresentation(State);
+        TestFalse(TEXT("Refresh hides the outcome immediately"), State.ShockOutcome.IsSet());
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightShockScopeTest, "Warhammer.LiveCore.Unit.Fight.ShockScope", LiveSessionTestFlags)
+bool FLiveCoreFightShockScopeTest::RunTest(const FString& Parameters)
+{
+    FFightShockTrace Trace;
+    if (!TestTrue(TEXT("Matching B history"), Trace.Load(*this) && Trace.Read(Trace.Delta).IsSet())) { return false; }
+    auto& History = Trace.History;
+    auto Reject = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To)
+    {
+        const int32 At = Trace.Delta.Find(From, ESearchCase::CaseSensitive);
+        if (!TestTrue(Label, At != INDEX_NONE)) { return; }
+        TestFalse(Label, Trace.Read(Trace.Delta.Left(At) + To + Trace.Delta.Mid(At + FCString::Strlen(From))).IsSet());
+    };
+    Reject(TEXT("Stale cursor"), *History.Range.FromCursor, *History.Range.ToCursor);
+    Reject(TEXT("Partial history"), TEXT(R"("has_more":false)"), TEXT(R"("has_more":true)"));
+    Reject(TEXT("Duplicate event"), TEXT(R"("E6")"), TEXT(R"("E5")"));
+    Reject(TEXT("Wrong roll event"), TEXT("dice_rolled"), TEXT("dice_reroll_resolved"));
+    Reject(TEXT("Changed original request"), TEXT("Select Alpha"), TEXT("Select Bravo"));
+    Reject(TEXT("Recorded decline"), TEXT(R"("selected_option_id":"Offer-T")"), TEXT(R"("selected_option_id":"Offer-P")"));
+    Reject(TEXT("Test request mismatch"), TEXT("Shock-Request"), TEXT("Shock-Old"));
+    Reject(TEXT("Modifier identity mismatch"), TEXT("Mod-1"), TEXT("Mod-2"));
+    Reject(TEXT("Conflicting resolution copies"), TEXT("Shock-Result"), TEXT("Shock-Other"));
+    Reject(TEXT("Stale next decision"), TEXT("Fight-Next"), TEXT("Fight-Old"));
+    Reject(TEXT("Missing reciprocal window"), TEXT("fight_phase_start_faction_rule_requested"), TEXT("decision_requested"));
+    Reject(TEXT("Window actor mismatch"), TEXT(R"("request_id":"Fight-Next","actor_id":"player-a")"),
+        TEXT(R"("request_id":"Fight-Next","actor_id":"player-b")"));
+    auto Wrong = History.Choice;
+    Wrong.OptionId = TEXT("offer-T");
+    TestFalse(TEXT("Retained option case matters"), LiveCoreAttackOutcome::ReadShock(
+        Trace.Delta, History.Range, Wrong, History.NextDigest).IsSet());
+    Wrong = History.Choice;
+    Wrong.bFightUse = false;
+    TestFalse(TEXT("Unrelated command"), LiveCoreAttackOutcome::ReadShock(
+        Trace.Delta, History.Range, Wrong, History.NextDigest).IsSet());
+    TestFalse(TEXT("Stale next projection"), LiveCoreAttackOutcome::ReadShock(
+        Trace.Delta, History.Range, History.Choice, History.Choice.RequestDigest).IsSet());
+    auto Other = History.Range;
+    Other.Viewer = TEXT("player-a");
+    TestFalse(TEXT("A may not reuse B's interval"), LiveCoreAttackOutcome::ReadShock(
+        Trace.Delta, Other, History.Choice, History.NextDigest).IsSet());
+
+    TSharedPtr<FJsonObject> Envelope;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("Synthetic next projection"), E01::ParseObject(Trace.Projection, Envelope, ParseError))) { return false; }
+    Envelope->GetObjectField(TEXT("projection"))->SetStringField(TEXT("current_battle_phase"), TEXT("charge"));
+    FString Error;
+    const auto& Range = History.Range;
+    TestTrue(TEXT("Other phase loads without a Fight history lookup"), LiveCoreProtocol::ReadProjection(
+        Serialize(Envelope.ToSharedRef()), Range.Session, Trace.State, Error, Range.Viewer, Range.Game, &History) &&
+        History.NextDigest.IsEmpty() && Trace.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightShockInvalidTest, "Warhammer.LiveCore.Unit.Fight.ShockInvalid", LiveSessionTestFlags)
+bool FLiveCoreFightShockInvalidTest::RunTest(const FString& Parameters)
+{
+    FFightShockTrace Trace;
+    if (!TestTrue(TEXT("Complete synthetic pass"), Trace.Load(*this) && Trace.Read(Trace.Delta).IsSet())) { return false; }
+    // Alter every echo together. Comparing the three resolution copies alone cannot detect these contradictions.
+    auto Reject = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To)
+    {
+        FString Changed = Trace.Delta;
+        if (!TestTrue(Label, Changed.ReplaceInline(From, To, ESearchCase::CaseSensitive) >= 3)) { return; }
+        TestFalse(Label, Trace.Read(Changed).IsSet());
+    };
+    Reject(TEXT("Wrong test owner"), TEXT(R"("target_player_id":"player-a")"), TEXT(R"("target_player_id":"player-b")"));
+    Reject(TEXT("Dice attributed to source"), TEXT(R"("actor_id":"Alpha")"), TEXT(R"("actor_id":"carrier")"));
+    Reject(TEXT("Invalid die with same sum"), TEXT("[2,5]"), TEXT("[0,7]"));
+    Reject(TEXT("Fractional face syntax"), TEXT("[2,5]"), TEXT("[2.0,5]"));
+    Reject(TEXT("Reordered components"), TEXT(R"("component_values":[2,5])"), TEXT(R"("component_values":[5,2])"));
+    Reject(TEXT("Re-roll present"), TEXT(R"("rerolls":[])"), TEXT(R"("rerolls":[{}])"));
+    Reject(TEXT("Changed modifier"), TEXT(R"("operand":-1)"), TEXT(R"("operand":1)"));
+    Reject(TEXT("Different modifier applied"), TEXT(R"("applied_modifier_ids":["Mod-1"])"), TEXT(R"("applied_modifier_ids":["Mod-2"])"));
+    Reject(TEXT("Inconsistent final value"), TEXT(R"("final_value":6)"), TEXT(R"("final_value":7)"));
+    Reject(TEXT("Raw total reported as adjusted"), TEXT(R"("total":6)"), TEXT(R"("total":7)"));
+    Reject(TEXT("Missing Leadership"), TEXT(R"("leadership_target":6)"), TEXT(R"("other":6)"));
+    Reject(TEXT("Unrecorded pass"), TEXT(R"("passed":true)"), TEXT(R"("passed":null)"));
+    Reject(TEXT("Automatic pass"), TEXT(R"("auto_passed":false)"), TEXT(R"("auto_passed":true)"));
+    Reject(TEXT("Status contradicts pass"), TEXT("not_required"), TEXT("recorded_battle_shocked"));
+    FString Failed = Trace.Delta.Replace(TEXT(R"("passed":true)"), TEXT(R"("passed":false)"), ESearchCase::CaseSensitive);
+    Failed.ReplaceInline(TEXT("not_required"), TEXT("recorded_battle_shocked"), ESearchCase::CaseSensitive);
+    TestFalse(TEXT("Consistent failed status contradicts the recorded total at Leadership"), Trace.Read(Failed).IsSet());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightStartOfferTest, "Warhammer.LiveCore.Unit.Fight.StartOffer", LiveSessionTestFlags)
 bool FLiveCoreFightStartOfferTest::RunTest(const FString& Parameters)
 {
