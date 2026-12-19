@@ -455,6 +455,8 @@ public:
                         V.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden)
                     { return FText::FromString(TEXT("Waiting for a decision")); }
                     if (V.RequestType == TEXT("select_movement_unit")) { return FText::FromString(TEXT("Choose a unit")); }
+                    if (V.RequestType.Equals(TEXT("select_fight_activation"), ESearchCase::CaseSensitive))
+                    { return FText::FromString(TEXT("Choose a fighter")); }
                     if (V.RequestType.Equals(TEXT("select_charging_unit"), ESearchCase::CaseSensitive))
                     { return FText::FromString(TEXT("Choose a charging unit")); }
                     if (V.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive))
@@ -607,6 +609,13 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("%s\n\nDice   /   %d  +  %d\nPending total   /   %d\n\nCommand Re-roll   /   Offered cost %d CP. Core may ask about modifiers before you pick a die. Decline to keep this roll."),
                                     *Roll.UnitId, Roll.First, Roll.Second, Roll.Total, Roll.Cost));
+                            }
+                            if (Value.RequestType.Equals(TEXT("select_fight_activation"), ESearchCase::CaseSensitive))
+                            {
+                                const bool bNormal = Value.Options.Num() == 1 && Value.Options[0].OfferedUnit.IsSet();
+                                return FText::FromString(bNormal
+                                    ? TEXT("Fights First    /    Normal activation\nShow on board previews the unit. Submit now selects it to fight.")
+                                    : TEXT("Submit now sends the chosen Fight option to Core."));
                             }
                             if (Value.RequestType.Equals(TEXT("select_charging_unit"), ESearchCase::CaseSensitive))
                             {

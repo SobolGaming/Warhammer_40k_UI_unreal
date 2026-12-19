@@ -1,0 +1,127 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "4426696bc5e2e1cf65a3f8a488af2611a0de68b7",
+  "criteria": "7a7030cb90b7f784b4ac490c88172d1f19ed6d33",
+  "runtimeSource": "37be868c9e1cf3b1a1129fffb0f9458f3dd666dc",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 984696497,
+    "executableSha256": "418ce652bd3e1601cafb50630be58521f884faed5550c8f7f674e18de7ff38fc",
+    "inventory": {
+      "privatePath": ".local/development/p5fighter-outside-copy.json",
+      "sha256": "b87134a9095d9a21e63960cb44ad1062c745987555a236a5bb51a3e517757b51"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5fighter-package-result.json",
+      "sha256": "04adcabab91b0557bf0f9c93742563865692bab23556ed107fb0613bd78329c5"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T055452Z-320d9ad7/uat-stdout.log",
+      "sha256": "6261d615856514e8c05ac71dd6120448195411ec696c846af23a723c67a2fb50"
+    },
+    "startedUtc": "2026-12-19T05:54:52.9463967Z",
+    "finishedUtc": "2026-12-19T05:56:12.1899892Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5fighter-offline.json",
+    "sha256": "bb6eb4aa0c18a0080e18345e08300ef4f52734e706077a82196c19ac1e49276c"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T055646Z-56db1aa099f841c3949376a2a7468287/result.json",
+        "sha256": "31d27706066e8b56eeddfa52eb9ee2aa96e48c4c61048a2c1a8da004d440c1a6"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T055653Z-27c28cad4f1f46c9970df638c4eed91e/result.json",
+        "sha256": "19fa41dedb059bd7e9ece05dcdfd020d3dcb5497733c0c9462eaa52a17569df3"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 114,
+      "report": {
+        "privatePath": ".local/development/p5fighter-unit-20261219T055616Z/result.json",
+        "sha256": "f4546c1485855a6c6b36c274a73ba4728a72719bcc0d64024118b93f2d94c666"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T055741Z-92a3bdca84fc46439f53e07e4041b1cb/result.json",
+        "sha256": "fdd9e457495449cea7e1f7baf7af6d21c5ff75f60b930c8ce2f7344e9f1a3d74"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5fighter-attach-result.json",
+        "sha256": "4467726a78d3882007faa48a098913e62cdf094f0c4d2499fdf6297285dce1cf"
+      }
+    },
+    "ActivationSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5fighter-ingress-20261219T060043Z/result.json",
+        "sha256": "0d9bd693f987fe2e416c7685c6e1a1813a4479ef40669dfb3a0af0b617b95ce0"
+      },
+      "views": {
+        "privatePath": ".local/development/p5fighter-ingress-verification.json",
+        "sha256": "4e258e81863a3a2374194441aa187bbab96c7f9dff1562001e402851d75a71de"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5fighter-real-outer-stop.json",
+    "sha256": "e4cfaf9fbaccbad79a7cd2feec83555bb2b200eba45ddae6d2884f75caa34b62"
+  },
+  "testsFinishedUtc": "2026-12-19T06:01:12.5086070Z",
+  "helperRevision": "37be868c9e1cf3b1a1129fffb0f9458f3dd666dc",
+  "offlineVerifier": {
+    "passed": 196,
+    "report": {
+      "privatePath": ".local/development/p5fighter-verifier.json",
+      "sha256": "464cb14b7497eeb15f70667a6f610aebf2ff7b2be0eb83eabfb074fc7dad6afd"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 471,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5fighter-code.md",
+      "sha256": "a6ee018cc281994db4ba995c0bbc5c5dea2bc4292b08b58a3c6c3c7af09e7219"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5fighter-req.md",
+      "sha256": "674a8251814b0086cca08e89ff5cceadfbfaba8a0bdb50d218b7ec973351acc3"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-fight-activation.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A waited. After handoff B’s only normal activation had bidirectional focus. Refresh cleared the controls and returned the same request. One committed HTTP 200 selected B’s fighter. Both histories showed unchanged CP and vehicles and the new Apoplectic Clarity window.",
+  "limits": "First normal Fights First activation on the two-model board. Pass, other ordering bands, multiple units, the stratagem response, melee declarations and Linux are unverified."
+}
