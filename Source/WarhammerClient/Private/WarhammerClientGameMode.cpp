@@ -471,6 +471,7 @@ public:
                     { return FText::FromString(V.FightStratagem->bClarity ? TEXT("Apoplectic Clarity") : TEXT("Hack and Slash")); }
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
+                    if (V.HitRoll.IsSet()) { return FText::FromString(TEXT("Melee hit roll")); }
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
                     if (V.Melee)
@@ -610,6 +611,13 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("Charging   /   %s\nRoll   /   %d     Move limit   /   %.2f in\n\nTarget   /   %s\nDistance   /   %.2f in\n\nChoose the target to proceed to movement, or decline."),
                                     *Target.UnitId, Target.Roll, Target.Limit, *Target.TargetId, Target.Distance));
+                            }
+                            if (Value.HitRoll.IsSet())
+                            {
+                                const auto& Roll = Value.HitRoll.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Fighter   /   %s\nHit die   /   %d\n\nCommand Re-roll   /   Offered cost %d CP. Decline to keep this die."),
+                                    *Roll.UnitId, Roll.First, Roll.Cost));
                             }
                             if (Value.ChargeRoll.IsSet())
                             {

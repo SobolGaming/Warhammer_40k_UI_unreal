@@ -1,0 +1,127 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "59445df3dcbf9bd3b788a3b8152383884f1f0a2c",
+  "criteria": "af1f9c053b6c0d1bc8721a79ab502d908b59bd15",
+  "runtimeSource": "1e31ea99400cab7e286b4ef5fcb64cc2cf390c4a",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 985304241,
+    "executableSha256": "265a7cad883232a647fcfb56933f6e01e40afc9b2636bb34e500bb6464344046",
+    "inventory": {
+      "privatePath": ".local/development/p5hit-outside-copy.json",
+      "sha256": "fc54de53365a11e2da3d6248124528abc0e3b8a0576ae5f1e83a1ee940ce8cab"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5hit-package-result.json",
+      "sha256": "32727cf304e7fe112cf81ca0387a61965e932333507b3242f8dab1184600bb52"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T064031Z-eac626b0/uat-stdout.log",
+      "sha256": "80973cf70f842bdf8818e68077b49c4143f8f26738274c8ce29f3f52ffdc267a"
+    },
+    "startedUtc": "2026-12-19T06:40:31.8552383Z",
+    "finishedUtc": "2026-12-19T06:41:55.6017859Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5hit-offline.json",
+    "sha256": "37bbacfe0c23446b290a73fe45bae71e19c8c48419331ab8160d1f7596399f7b"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T064230Z-1a65bc9821b745b8a423b4506127140e/result.json",
+        "sha256": "fd8e6263243f100f6de695fe2494950bd585a5c9ce3171decd87690f935ff052"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T064437Z-067f6a9827424ddc8a63a390d830851c/result.json",
+        "sha256": "3bb6b94bcf31e51ee8c4d8afe62bc45345b56439f79bdfa22257bc275d634009"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 119,
+      "report": {
+        "privatePath": ".local/development/p5hit-unit-20261219T064159Z/result.json",
+        "sha256": "e8bd04752396c8864e735d4d2bf0eb4a10dd0db708c81e3e6b92c714e3f234ba"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T064525Z-e362077348a142ad95b6b4ffba06286a/result.json",
+        "sha256": "bafcc42c41bafe17c6c68abe912723ba9d9ff60b8190354db5a4d91e2ed68692"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5hit-attach-result.json",
+        "sha256": "7ce20d8b57b9c8df10ad4f0ead9941875f9309b963d859e284cd011f4595bf7e"
+      }
+    },
+    "HitSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5hit-ingress-20261219T064900Z/result.json",
+        "sha256": "8cda74e2740433c324f77ee0a20d0cbd2ffa35ed0c26583aca9f69b319cb63b8"
+      },
+      "views": {
+        "privatePath": ".local/development/p5hit-ingress-verification.json",
+        "sha256": "6276400bf53ccd8b4aadf1ed74b83f2238665a6982dbc694a66418b04d8e2f49"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5hit-real-outer-stop.json",
+    "sha256": "d19fcf8b031407ffd99f0cf925dec32888bdfddd1727b5f17ced6b2b132a7da4"
+  },
+  "testsFinishedUtc": "2026-12-19T06:49:30.2647908Z",
+  "helperRevision": "1e31ea99400cab7e286b4ef5fcb64cc2cf390c4a",
+  "offlineVerifier": {
+    "passed": 230,
+    "report": {
+      "privatePath": ".local/development/p5hit-verifier.json",
+      "sha256": "771a7181cc0cf8db4f0bfba08e20eed49f064eadda76e1cba693068e641c0625"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 510,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5hit-code.md",
+      "sha256": "93f65bb0ffc31541363d1363cb6aef4dafde7c9879cb53acaca4a4a98c407969"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5hit-req.md",
+      "sha256": "4e3ba23a07c3b5f818eb1bd467ed7fc4d4a246139ab4b2629dfca43a54ffdeee"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-melee-hit-roll.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A waited. B inspected the first hit roll and its 1 CP price. Refresh returned the same offer. A single committed HTTP 200 decline reached a new hit offer. Both histories confirmed two distinct dice, unchanged positions and CP. The native values matched the verifier, from a first roll of 1 to a second roll of 5.",
+  "limits": "First Fight hit die on the two-model board. Spending CP, replacement dice, wounds, saves, damage and Linux are unverified."
+}
