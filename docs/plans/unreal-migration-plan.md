@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 385, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 386, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-SH9 — Select individual copies of three Normal shooting weapons
 
-[PR #77](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/77) merged at 2026-12-19 17:10:07 UTC as `30fb1543f8a3d9dbaec1e1b7b7c0f3b08569ae30`. Branch `codex/p5-physical-weapons` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Extend the one-model, one-target Normal declaration to three eligible weapons. Keep additional attackers, targets, selections and dice editors separate.
+[PR #77](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/77) merged at 2026-12-19 17:10:07 UTC as `30fb1543f8a3d9dbaec1e1b7b7c0f3b08569ae30`. [PR #78](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/78) starts there on `codex/p5-physical-weapons`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Extend the one-model, one-target Normal declaration to three eligible weapons. Keep additional attackers, targets, selections and dice editors separate.
 
 ### Implementation
 
-- [ ] Distinguish same-name weapons by their inventory position and exact copy ID. Preserve the existing eligible and unavailable rows. Keep ordinary review disabled without a selection and retain the explicit hold-fire option.
-- [ ] Keep selected weapons through review and cancellation. Discard them on refresh, handoff or submission. Reject duplicate, stale or mismatched bindings.
-- [ ] Send the exact selected copies once in original inventory order. Omit all unselected weapons. Stop at Core’s next decision.
+- [x] Distinguish same-name weapons by their inventory position and exact copy ID. Preserve the existing eligible and unavailable rows. Keep ordinary review disabled without a selection and retain the explicit hold-fire option.
+- [x] Keep selected weapons through review and cancellation. Discard them on refresh, handoff or submission. Reject duplicate, stale or mismatched bindings.
+- [x] Send the exact selected copies once in original inventory order. Omit all unselected weapons. Stop at Core’s next decision.
 
 ### Verification
 
-- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live three-cannon test. Check both public histories.
+- [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live three-cannon test. Check both public histories.
 - [ ] **P5PHYSICAL-V1 — Choose identical weapons individually.** At compact size choose 3 then 1. Review 1 and 3, cancel and inspect the retained selection. Refresh. Check private handoff and zero acceptances.
 - [ ] **P5PHYSICAL-V2 — Submit copies one and three.** Maximize. Choose 3 then 1 and review the two copies in inventory order. Confirm once. Check HTTP 200, one acceptance and a newer revision. Leave the first re-roll choice unanswered.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p5-physical-weapons.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `e66f5855eff4ca916f60a1c9dea7d3fee72b9ba9` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [757 checks and both source reviews](evidence/2026-12-19-p5physical-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A selected the third and first copies. Both players saw the first and third weapons, in inventory order, and the next attack-count re-roll offer. The dedicated host exited normally in 1.61 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Additional models, targets, firing deck selections and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `e66f585` has 50 files (991,072,433 bytes). The nested executable SHA-256 is `1dacb9f69294caf0cf962d3ae61a4c99efce8b6c494eff4210af241ac56a4f1a`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-physical-weapons.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5physical\e66f585\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-OVAL1 — Inspect placed elliptical supports on the board
 
