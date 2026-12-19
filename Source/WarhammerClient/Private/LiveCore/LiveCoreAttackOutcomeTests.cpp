@@ -913,6 +913,8 @@ bool FLiveCoreFightSaveOutcomeTest::RunTest(const FString& Parameters)
     const auto Failed = Trace.Read(Trace.Delta);
     TestFalse(TEXT("A successful rule cannot confirm failure"),
         Trace.Read(Trace.Delta.Replace(TEXT("failed"), TEXT("armour_save"))).IsSet());
+    TestFalse(TEXT("An unmodified five cannot carry the one-only reason"),
+        Trace.Read(Trace.Delta.Replace(TEXT("failed"), TEXT("unmodified_1"))).IsSet());
     TestTrue(TEXT("An unchanged face is a new roll with Core's recorded failure"), Failed.IsSet() &&
         Failed->Original == 5 && Failed->Replacement == 5 && !Failed->bSuccessful && Failed->Cost == 1);
     if (!TestTrue(TEXT("Lethal save history"), Trace.Load(false, true))) { return false; }
@@ -923,6 +925,31 @@ bool FLiveCoreFightSaveOutcomeTest::RunTest(const FString& Parameters)
         TEXT(R"("damage_event_id":"PaidDamage")"), TEXT(R"("damage_event_id":"OtherDamage")"))).IsSet());
     TestFalse(TEXT("Unrelated destroyed model"), Trace.Read(Trace.Delta.Replace(
         TEXT(R"("removed_model_instance_ids":["DefenderModel"])"), TEXT(R"("removed_model_instance_ids":["Other"])"))).IsSet());
+    const FString Projection = TEXT(R"({
+        "stage":"battle","current_setup_step":null,
+        "unit_display_by_id":{"Defender":{"visible_status":"visible","owner_player_id":"player-a","unit_instance_id":"Defender",
+            "model_instance_ids":["DefenderModel"],"redaction":{"hidden":false,"reason":null}}},
+        "model_display_by_id":{"DefenderModel":{"visible_status":"visible","model_instance_id":"DefenderModel","unit_instance_id":"Defender",
+            "starting_wounds":24,"wounds_remaining":0,"redaction":{"hidden":false,"reason":null}}}
+    })");
+    const auto Row = MakeShared<FJsonObject>();
+    Row->SetStringField(TEXT("state"), TEXT("destroyed"));
+    Row->SetStringField(TEXT("owner_player_id"), TEXT("player-a"));
+    Row->SetStringField(TEXT("unit_instance_id"), TEXT("Defender"));
+    Row->SetStringField(TEXT("model_instance_id"), TEXT("DefenderModel"));
+    const auto Confirm = [&](const FString& Wire)
+    {
+        Boundary::FReadError Error;
+        TSharedPtr<FJsonObject> Parsed;
+        return Boundary::ParseObject(Wire, Parsed, Error) && Outcome::ConfirmSaveRemoval(Parsed, Row);
+    };
+    TestTrue(TEXT("Visible zero wounds confirm destruction"), Confirm(Projection));
+    TestFalse(TEXT("No display row"), Confirm(Projection.Replace(TEXT("model_display_by_id"), TEXT("other"))));
+    TestFalse(TEXT("Wrong model"), Confirm(Projection.Replace(TEXT("DefenderModel"), TEXT("OtherModel"))));
+    TestFalse(TEXT("Wrong starting wounds"), Confirm(Projection.Replace(TEXT(":24"), TEXT(":20"))));
+    TestFalse(TEXT("Contradictory remaining wounds"), Confirm(Projection.Replace(TEXT(":0"), TEXT(":1"))));
+    TestFalse(TEXT("Hidden wound count"), Confirm(Projection.Replace(TEXT(":false"), TEXT(":true"))));
+    TestFalse(TEXT("Nonpublic display"), Confirm(Projection.Replace(TEXT(R"(:"visible")"), TEXT(R"(:"hidden")"))));
     if (!TestTrue(TEXT("Earlier lethal save"), Trace.Load(true, true, true))) { return false; }
     TestFalse(TEXT("No result when damage removed A before the paid die resolved"), Trace.Read(Trace.Delta).IsSet());
     if (!TestTrue(TEXT("Paid save followed by a Deadly Demise D6+2"), Trace.Load(false, true, false, true))) { return false; }

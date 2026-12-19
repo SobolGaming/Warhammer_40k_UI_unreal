@@ -127,13 +127,21 @@ class SaveTests(unittest.TestCase):
         self.assertIs(verify(saved, events, after)["successful"], True)
 
     def test_rejects_contradictions_even_when_damage_echo_matches(self):
-        for rule in ("armour_save", "invulnerable_save", "unknown"):
+        for rule in ("armour_save", "invulnerable_save", "unmodified_1", "unknown"):
             saved, events, after = prepare()
             save, damage = [e["payload"]["payload"] for e in events[6:8]]
             for throw in (save, damage["saving_throw"]):
                 throw["resolution_rule"] = rule
             with self.subTest(rule=rule), self.assertRaisesRegex(SystemExit, "save rule"):
                 verify(saved, events, after)
+
+    def test_rejects_generic_failure_for_a_one(self):
+        saved, events, after = death(before_paid=True)
+        save, damage = [e["payload"]["payload"] for e in events[6:8]]
+        for throw in (save, damage["saving_throw"]):
+            throw["resolution_rule"] = "failed"
+        with self.assertRaisesRegex(SystemExit, "save rule"):
+            verify(saved, events, after)
 
     def test_lethal_save_with_and_without_collateral(self):
         for collateral in (False, True):

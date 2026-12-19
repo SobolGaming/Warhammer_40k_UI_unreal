@@ -278,10 +278,11 @@ bool CenteredCircle(const TSharedPtr<FJsonObject>& Model, double& Radius)
         Number(Shape, TEXT("radius_inches"), Radius) && Radius > 0;
 }
 
-// Only inspect placed battle tokens. During setup a visible opponent datacard
+// Battle only. The inspector reads placed models. Save receipts can also
+// confirm destroyed models. During setup a visible opponent datacard
 // can report starting wounds in place of the private formation's current value.
 TOptional<FLiveCoreWounds> InspectorWounds(const TSharedPtr<FJsonObject>& Projection,
-    const TSharedPtr<FJsonObject>& Model, const FLiveCoreModel& Token)
+    const TSharedPtr<FJsonObject>& Model, const FLiveCoreModel& Token, bool bDestroyed = false)
 {
     FString UnitId;
     if (!IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
@@ -304,7 +305,7 @@ TOptional<FLiveCoreWounds> InspectorWounds(const TSharedPtr<FJsonObject>& Projec
         !Members.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Token.Id); }) ||
         !IsString(Detail, TEXT("model_instance_id"), *Token.Id) ||
         !Revision(Detail, TEXT("starting_wounds"), Starting) || Starting < 1 || Starting > MAX_int32 ||
-        !Revision(Detail, TEXT("wounds_remaining"), Remaining) || Remaining < 1 || Remaining > Starting) { return {}; }
+        !Revision(Detail, TEXT("wounds_remaining"), Remaining) || (Remaining == 0) != bDestroyed || Remaining > Starting) { return {}; }
     return FLiveCoreWounds{static_cast<int32>(Remaining), static_cast<int32>(Starting)};
 }
 
@@ -4243,7 +4244,8 @@ static bool SavePair(const FObject& Detail, const FObject& Damage, FSaveBatch& B
     // Cross-check Core's explicit verdict and chosen option, without computing
     // a save from the die, modifiers or target.
     const TCHAR* SuccessRule = Exact(Kind, TEXT("armour")) ? TEXT("armour_save") : TEXT("invulnerable_save");
-    if (bSuccessful ? !Exact(Rule, SuccessRule) : (!Exact(Rule, TEXT("failed")) && !Exact(Rule, TEXT("unmodified_1"))))
+    const bool bOne = MatchesInteger(Detail, TEXT("unmodified_roll"), 1);
+    if (bSuccessful ? (bOne || !Exact(Rule, SuccessRule)) : !Exact(Rule, bOne ? TEXT("unmodified_1") : TEXT("failed")))
     { return false; }
     int32 Matches = 0;
     for (const auto& Value : *Options)
@@ -4586,6 +4588,18 @@ TOptional<FSaveResult> ReadSave(const FString& Text, const FRange& Range, const 
     return Out;
 }
 
+// Destroyed models have no display token. Confirm the public wound record
+// explicitly before treating an absent token as a casualty.
+bool ConfirmSaveRemoval(const FObject& Projection, const FObject& Row)
+{
+    FLiveCoreModel Defender;
+    if (!IsString(Row, TEXT("state"), TEXT("destroyed")) || !IsString(Row, TEXT("owner_player_id"), TEXT("player-a")) ||
+        !String(Row, TEXT("model_instance_id"), Defender.Id)) { return false; }
+    Defender.OwnerPlayerId = TEXT("player-a");
+    const auto Wounds = InspectorWounds(Projection, Row, Defender, true);
+    return Wounds.IsSet() && Wounds->Starting == 24 && Wounds->Remaining == 0;
+}
+
 // Never create B's controls in A's view. Match only publicly visible board
 // rows at the two supported endpoints before asking for this receipt's events.
 static bool SaveEndpoint(const FObject& Projection, const FObject& Models, const FObject& Pending,
@@ -4607,7 +4621,13 @@ static bool SaveEndpoint(const FObject& Projection, const FObject& Models, const
         auto& Unit = bA ? View.Defender : View.Attacker;
         if (!Model.IsEmpty() || !String(Row, TEXT("model_instance_id"), Model) || !SafeId(Model) ||
             !String(Row, TEXT("unit_instance_id"), Unit) || !SafeId(Unit)) { return false; }
-        if (bA && IsString(Row, TEXT("state"), TEXT("destroyed"))) { continue; }
+        if (!bA && !IsString(Row, TEXT("owner_player_id"), TEXT("player-b"))) { return false; }
+        if (bA && IsString(Row, TEXT("state"), TEXT("destroyed")))
+        {
+            if (!ConfirmSaveRemoval(Projection, Row)) { return false; }
+            View.Remaining = 0;
+            continue;
+        }
         const auto* Placed = Candidate.Models.FindByPredicate([&](const FLiveCoreModel& Item) { return Exact(Item.Id, Model); });
         if (!Placed || !Placed->Rectangle.IsSet() || !Placed->Wounds.IsSet() || Placed->Wounds->Starting != 24) { return false; }
         (bA ? View.Remaining : View.EnemyRemaining) = Placed->Wounds->Remaining;

@@ -59,6 +59,8 @@ struct FResult
     int32 Attacks = 0;
 };
 
+bool ConfirmSaveRemoval(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Row);
+
 struct FSaveResult
 {
     int32 Original = 0;
