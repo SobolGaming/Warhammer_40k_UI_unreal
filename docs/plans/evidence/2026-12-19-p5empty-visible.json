@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "da34c1ac18bab4403511ea4c0c0f02b2ef470461",
+  "criteria": "42aad29ca0d65b43a16627b7280146749ff8d1e9",
+  "runtimeSource": "0df93810a0afff8a8ab48fca631f2c6ee9a18c12",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990652081,
+    "executableSha256": "02ebfbc8baef68a18b70eb7fd1d2f8deb2e4791d1152392255737845cd32280d",
+    "inventory": {
+      "privatePath": ".local/development/p5empty-outside-copy.json",
+      "sha256": "09505a13f7897b9c2010868e6793e468a44a6ca0c6d9735b9b739d18f55d00bd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5empty-package-result.json",
+      "sha256": "c48497df696e7ed35a34b8317730e0a7a44a0006b06864e113ece4dfc12a932d"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "024fd7e5a4a8e72327d4947d29b821c896ca7f33",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5empty-visible-20261219T165207Z-14235161e52040e99bd7caef19b92759/result.json",
+    "sha256": "f60fd05c2843983e6eb1b2a0df31261e5f0d1c5aa5e555a7ec3c8eb1929dadf8"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T16:52:07.6835305Z",
+    "finishedUtc": "2026-12-19T16:53:58.7156496Z",
+    "gameLifetimeSeconds": 108.4044919,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 23,
+    "index": {
+      "privatePath": ".local/development/p5empty-visible-captures/index.json",
+      "sha256": "b3e49b1362d8c5d9938c926a77e26259292ad8cd058421c71dc6f796ccbb75d4"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5empty-screen-verify.json",
+    "sha256": "8404a9173e5601d985a5826bc6d9011384de083bada5eaed564a37f916b79e31"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5empty-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T16:54:00.5737162Z"
+  },
+  "P5EMPTY-V1": "At 1201 × 721 A saw the Ichor cannon and Skullhurler with ordinary review disabled. Selecting the Skullhurler enabled it. Cancelling the separate hold review restored that selection. Refresh cleared the next review and selections. Handoff from another hold review hid the board. B could only wait. A returned to a clean editor at revision 99 with zero acceptances. The final review named the shooter, warned that no weapons would fire and showed no target or shot.",
+  "P5EMPTY-V2": "Confirm hold fire once returned HTTP 200 with one acceptance at A revision 154. A waited. The inspector showed both vehicles at 24 of 24 wounds and Y 57.4, A at X 6.6 facing 0°, B at X 40 facing 180°. Private handoff showed B’s sole Khorne Lord of Skulls Movement choice at B revision 153. Left it unanswered. Both histories confirmed the empty declaration without attacks or dice. Alt+F4 closed the game normally.",
+  "limits": "One Normal shooter with two eligible weapons and one target on Windows x64. A and B have separate revisions and acceptance counters. The compact inspector required scrolling. Linux remains untested.",
+  "log": {
+    "privatePath": ".local/development/p5empty-visible-20261219T165207Z-14235161e52040e99bd7caef19b92759/native.log",
+    "sha256": "9f5312c203f0763896b70e195185195845712a23c3b9c45ae4998437c30a2d90"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "0df93810a0afff8a8ab48fca631f2c6ee9a18c12"
+}

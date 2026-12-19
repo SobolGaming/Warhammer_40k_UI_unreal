@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5empty-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5empty-native.json) and [P5EMPTY-V1 and V2](../plans/evidence/2026-12-19-p5empty-visible.json) passed. Reproduction is optional.
+
 ## P5EMPTY-V1 — Review a choice to hold fire
 
 1. Open as A, note the revision and inspect the two weapons. A normal review with no selections should be disabled. Select a weapon, choose to review holding fire, then cancel. The original choice should still be selected and the revision unchanged.
