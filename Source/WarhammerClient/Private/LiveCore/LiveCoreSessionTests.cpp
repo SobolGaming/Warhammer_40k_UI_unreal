@@ -1324,6 +1324,129 @@ bool FLiveCoreRangerPathPendingTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRangerPathCommandTest,
+    "Warhammer.LiveCore.Unit.Movement.RangerPathCommand", LiveSessionTestFlags)
+bool FLiveCoreRangerPathCommandTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FRangerReactionControl C;
+    FString RosterText;
+    TSharedPtr<FJsonObject> Example;
+    E01::FReadError Error;
+    if (!C.Build(*this) || !C.Install(*this, true) ||
+        !LoadSelected(*this, TEXT("contracts/examples/projections/initial_setup_view_player1.json"), RosterText) ||
+        !TestTrue(TEXT("Public roster example"), E01::ParseObject(RosterText, Example, Error))) { return false; }
+
+    // The historical board alone lacks the army disclosure needed by the editor.
+    C.Projection->SetField(TEXT("public_army_rosters"), Example->TryGetField(TEXT("public_army_rosters")));
+    const auto& State = C.State;
+    auto Opens = [&](int32 Count)
+    {
+        return C.Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment &&
+            State.Options.IsEmpty() && State.Deployment.IsSet() && State.Deployment->IsRangerMove() &&
+            State.Deployment->HasPlacementContext() && State.Deployment->Members.Num() == Count;
+    };
+    if (!TestTrue(TEXT("B can enter five direct paths during A's turn"), Opens(5))) { return false; }
+    const auto Offer = *State.Deployment;
+    TestTrue(TEXT("The issued path binds the reacting army, limit and board"), Offer.IsPathMove() &&
+        !Offer.AllowsStay() && !Offer.SupportsWaypoints() && !Offer.RangerBoardDigest.IsEmpty() &&
+        Offer.RangerLimitInches == 4 && Offer.PlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) &&
+        Offer.ArmyId.Equals(TEXT("army-beta"), ESearchCase::CaseSensitive) &&
+        Offer.UnitId.Equals(C.Unit, ESearchCase::CaseSensitive) && Offer.RequestId.Equals(C.PathRequest, ESearchCase::CaseSensitive));
+
+    FDeploymentDraft Draft;
+    FDeploymentAim Aim;
+    TArray<FDeploymentRow> Rows;
+    for (const auto& Member : Offer.Members)
+    {
+        Rows.Add(FDeploymentRow{Member.ModelId, FString::Printf(TEXT("%.3f"), Member.StartInches.X + 0.25),
+            FString::Printf(TEXT("%.3f"), Member.StartInches.Y), TEXT("178.5")});
+    }
+    TestFalse(TEXT("No Stay"), Draft.ReviewStay(Offer, Rows));
+    TestFalse(TEXT("No waypoint pick"), Aim.Arm(State, 0, 0));
+    auto Indirect = Rows;
+    Indirect[0].Waypoints.Add(FWaypointRow{TEXT("40"), TEXT("10"), TEXT("180")});
+    TestFalse(TEXT("No intermediate point in the preview"), Draft.Review(Offer, Indirect));
+    if (!TestTrue(TEXT("Review binds all five endpoints"), Draft.Review(Offer, Rows) && Draft.Offer.IsSet() &&
+        Draft.Offer->Matches(Offer) && Draft.Poses.Num() == 5)) { return false; }
+
+    const FString CommandId = TEXT("cmd-ranger");
+    const auto Wire = LiveCoreProtocol::MakeDeploymentCommand(*Draft.Offer, CommandId, Draft.Poses);
+    E01::FCommandEnvelope Envelope;
+    if (!TestTrue(TEXT("Current viewer request and revision"), E01::ReadCommandEnvelope(Wire, Envelope, Error,
+        E01::EWireProfile::Contract49) && Envelope.RequestId.IsSet() && Envelope.ExpectedSessionRevision == 94 &&
+        Envelope.RequestId->Equals(C.PathRequest, ESearchCase::CaseSensitive) &&
+        Envelope.SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) &&
+        Envelope.CommandId.Equals(CommandId, ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    if (!TestTrue(TEXT("The mode belongs to Core's descriptor only"), Body->Values.Num() == 5 &&
+        !Body->HasField(TEXT("movement_mode")) &&
+        Body->GetStringField(TEXT("proposal_request_id")).Equals(C.PathRequest, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("unit_instance_id")).Equals(C.Unit, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("proposal_kind")).Equals(TEXT("surge_move"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_phase_action")).Equals(TEXT("surge_move"), ESearchCase::CaseSensitive) &&
+        Body->HasTypedField<EJson::Object>(TEXT("witness")))) { return false; }
+    const auto Witness = Body->GetObjectField(TEXT("witness"));
+    const auto& Paths = Witness->GetArrayField(TEXT("model_paths"));
+    if (!TestTrue(TEXT("One path per Ranger"), Witness->Values.Num() == 1 && Paths.Num() == 5)) { return false; }
+    for (int32 Index = 0; Index < Paths.Num(); ++Index)
+    {
+        const auto& Member = Offer.Members[Index];
+        const auto Path = Paths[Index]->AsObject();
+        const auto& Poses = Path->GetArrayField(TEXT("poses"));
+        auto At = [&](int32 Point, double Offset, double Facing)
+        {
+            const auto Pose = Poses[Point]->AsObject();
+            const auto Position = Pose->GetObjectField(TEXT("position"));
+            return FMath::IsNearlyEqual(Position->GetNumberField(TEXT("x")), Member.StartInches.X + Offset, 1.e-9) &&
+                FMath::IsNearlyEqual(Position->GetNumberField(TEXT("y")), Member.StartInches.Y, 1.e-9) &&
+                Position->GetNumberField(TEXT("z")) == 0.0 &&
+                Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == Facing;
+        };
+        TestTrue(TEXT("Exact member, original start and reviewed destination"), Path->Values.Num() == 2 &&
+            Path->GetStringField(TEXT("model_id")).Equals(Member.ModelId, ESearchCase::CaseSensitive) &&
+            Poses.Num() == 2 && At(0, 0.0, Member.StartFacingDegrees) && At(1, 0.25, 178.5));
+    }
+
+    auto Bad = Draft.Poses;
+    Bad[0].Waypoints.Add(FLiveCoreWaypoint{FVector2D(40, 10), 180});
+    TestTrue(TEXT("Reject an injected waypoint"), LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, Bad).IsEmpty());
+    Bad = Draft.Poses;
+    Bad[0].ModelId = Bad[1].ModelId;
+    TestTrue(TEXT("Reject duplicate member"), LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, Bad).IsEmpty());
+    auto Changed = Offer;
+    Changed.RangerBoardDigest.Reset();
+    TestTrue(TEXT("No unbound board"), !Changed.Matches(Offer) &&
+        LiveCoreProtocol::MakeDeploymentCommand(Changed, CommandId, Draft.Poses).IsEmpty());
+    Changed = Offer;
+    Changed.RangerLimitInches = 0;
+    TestTrue(TEXT("No missing allowance"), !Changed.Matches(Offer) &&
+        LiveCoreProtocol::MakeDeploymentCommand(Changed, CommandId, Draft.Poses).IsEmpty());
+
+    const auto Models = C.Projection->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Enemy = Models->GetObjectField(TEXT("army-alpha:scout-redeploy-unit:core-intercessor-like:001"));
+    TestTrue(TEXT("Destination picking is available before refresh"), Aim.Arm(State, 0));
+    Enemy->GetObjectField(TEXT("pose"))->SetNumberField(TEXT("facing_degrees"), 15);
+    if (!TestTrue(TEXT("An opposing pose change invalidates the same-revision offer"), Opens(5) &&
+        !State.Deployment->Matches(Offer))) { return false; }
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("No stale review or active pick"), Draft.Poses.IsEmpty() && Draft.Rows.IsEmpty() &&
+        !Draft.Offer.IsSet() && Aim.ActiveRow(State) == INDEX_NONE);
+    for (int32 Index = 0; Index < 4; ++Index)
+    {
+        Models->GetObjectField(Offer.Members[Index].ModelId)->SetStringField(TEXT("state"), TEXT("destroyed"));
+        if (!TestTrue(TEXT("Only surviving Rangers receive paths"), Opens(4 - Index) &&
+            State.Deployment->Members[0].ModelId.Equals(Offer.Members[Index + 1].ModelId, ESearchCase::CaseSensitive)))
+        { return false; }
+    }
+    C.Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))->RemoveField(TEXT("may_enter_engagement_range"));
+    TestTrue(TEXT("Incomplete interaction cannot open an editor"),
+        C.Read() && !State.Deployment.IsSet() && State.Options.IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreMovementUnitProjectionTest, "Warhammer.LiveCore.Unit.Movement.UnitProjection", LiveSessionTestFlags)
 bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
 {

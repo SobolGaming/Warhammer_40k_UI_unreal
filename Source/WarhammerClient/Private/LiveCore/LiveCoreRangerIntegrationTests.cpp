@@ -43,8 +43,8 @@ public:
             State.SessionRevision != State.ProjectionRevision || State.RequestId.IsEmpty() ||
             !State.RequestType.Equals(bAfter ? TEXT("submit_movement_proposal") : TEXT("select_triggered_movement"), ESearchCase::CaseSensitive) ||
             !State.Phase.Equals(TEXT("battle / movement"), ESearchCase::CaseSensitive) ||
-            State.Models.Num() != 15 || State.UnplacedModelCount != 0 || !State.PublicPoints || State.Deployment)
-        { return Finish(TEXT("Expected the latest Ranger decision, 15 models, public scores and no editable path.")); }
+            State.Models.Num() != 15 || State.UnplacedModelCount != 0 || !State.PublicPoints || State.Deployment.IsSet() != (Step == EStep::NextB))
+        { return Finish(TEXT("Expected the latest Ranger decision, 15 models, public scores and the correct editor state.")); }
         const auto& Points = State.PublicPoints.GetValue();
         if (Step == EStep::OpenA) { Opening = Points; }
         if (Points.CommandA != Opening.CommandA || Points.CommandB != Opening.CommandB ||
@@ -71,8 +71,9 @@ public:
             if (Receipt != 200 || !State.bLastCommandHasOutcome || !State.bLastCommandAccepted ||
                 !State.bLastCommandCommitted || State.AcceptedActionCount != 1 || State.ProjectionRevision <= Revision ||
                 State.RequestId.Equals(Request, ESearchCase::CaseSensitive) || !State.Options.IsEmpty() ||
-                State.DecisionPresentation != Presentation::ParameterizedUnsupported)
-            { return Finish(TEXT("Expected one committed reaction and a distinct read-only path.")); }
+                State.DecisionPresentation != Presentation::Deployment || !State.Deployment->IsRangerMove() ||
+                State.Deployment->RangerLimitInches != Distance || State.Deployment->Members.Num() != 5)
+            { return Finish(TEXT("Expected one committed reaction and a distinct path request.")); }
             Test->AddInfo(FString::Printf(TEXT("B selected one Ranger unit with %d inches. Path unanswered."), Distance));
             return Handoff(State, EStep::NextA);
         }

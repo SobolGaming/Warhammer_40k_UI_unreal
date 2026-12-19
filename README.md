@@ -56,7 +56,7 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Normal shooting declaration](docs/development/p5-normal-declaration.md)** supports a single legal weapon and a single opposing target between two single-model units. Check the shooter, target and weapon under **Action**. Choose **Review**, then **Confirm shot** to send once. **Cancel**, **Refresh** and **Hand off** discard the review. Core determines which weapons are available and issues the next decision.
 
-[Path of the Outcast](docs/development/p4-ranger-reaction.md) lets the reacting player choose one offered Ranger squad or decline. The HUD shows the distance Core supplied after an enemy Normal Move. Choosing the Rangers opens a path request. This build can inspect that request only. Use a disposable session to try it.
+[Path of the Outcast](docs/development/p4-ranger-reaction.md) lets the reacting player choose one offered Ranger squad or decline. The HUD shows the distance Core supplied after an enemy Normal Move. Choosing the Rangers opens a [path request](docs/development/p4-ranger-path.md). For up to five ordinary placed members, enter a destination for each model, review the ground paths and confirm once. Use a disposable session to try it.
 
 [Point at a model](docs/development/p3-board-hover.md) to see its ID, owner and position in inches. To compare it to a different model, click the first model and point to the second. The inspector keeps the selected model. Moving away closes the temporary readout.
 
