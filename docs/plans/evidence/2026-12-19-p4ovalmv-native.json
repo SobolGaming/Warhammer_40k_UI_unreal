@@ -1,0 +1,137 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "ec91eb08dc0f093c0ff050842be071da4e99277a",
+  "criteria": "9f3a89d5c282d078736af77c478fe682fd6a1d1f",
+  "runtimeSource": "59a7b8acd4bbfd2f315b19a8d6d2ff390621557b",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 991427249,
+    "executableSha256": "a2827f9bfc1a7ef61ef44dd4e419791c2f68c50a41ec36790e6485c17d1bf3ba",
+    "inventory": {
+      "privatePath": ".local/development/p4ovalmv-outside-copy.json",
+      "sha256": "f0ff1fba8ac31b4f83a2ab40a7c57b79caa454e7968e866a997a2a983b5168f8"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4ovalmv-package-result.json",
+      "sha256": "799dbd3808cd6b1af6ace18da398285b3bedc6a60fb396379cbedc1a69f1fe58"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T180201Z-3f1d9b1d/uat-stdout.log",
+      "sha256": "96e97a74b7e80fae88167985f8194c35179d76e9ccb3f77991c462c537605804"
+    },
+    "startedUtc": "2026-12-19T18:02:01.7299963Z",
+    "finishedUtc": "2026-12-19T18:03:47.0705836Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4ovalmv-offline.json",
+    "sha256": "ddd838a07eda1acffa5f3d0cad23cc70469ac8c9eca275b5b205afa76eea0553"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T180431Z-e0ed2237e6cf4c6490212d5c523c1801/result.json",
+        "sha256": "baa3a33386fd0102ea49b45895131b65988ca928d92364c4dd82f6837a1cfdf9"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T180438Z-dc2170ff45ee4ac9b443e83540549879/result.json",
+        "sha256": "2196dacc0aa240f0760da33e04dc524b85f3574925d7404633bcc4dd9d866154"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 179,
+      "report": {
+        "privatePath": ".local/development/p4ovalmv-unit-20261219T180350Z/result.json",
+        "sha256": "9c1acd12f5594c03e5913471329e298c17f7620900a6e2b3b1ab151350f4afe4"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T180524Z-05fc54d1f14c4d1cb4a99721a16867b4/result.json",
+        "sha256": "5f53028e3352e54449611c50af25f395e821f9c9f1693c9541d62cce85b22ee9"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4ovalmv-attach-result.json",
+        "sha256": "e8a32cda8b507069bab15598c3ac660159723f3d9a7d65fce84841c1827b467c"
+      }
+    },
+    "OvalMoveSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4ovalmv-ingress-20261219T180652Z/result.json",
+        "sha256": "7c3baaf6d20da2e2b86ae830804f5742a5e40e2ade4963b840f4d29ec41561ec"
+      },
+      "views": {
+        "privatePath": ".local/development/p4ovalmv-ingress-verification.json",
+        "sha256": "358bf878f002afc6df1374cae84cce1e2e580305e553daed0441baeb625be855"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T180545Z-5db107db7a86495989e7b8d9c11e5de1/receipt.json",
+      "sha256": "2746febbe77c629d14c463198dbfd3decbfb6aa19447be915bdf9a1049ccc8fe"
+    },
+    "normalExitSeconds": 1.378663,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4ovalmv-real-outer-stop.json",
+    "sha256": "4c617c554c3eb367c6bae6e6c998a8e11fe8609c543b24c6952cec01749c9800"
+  },
+  "testsFinishedUtc": "2026-12-19T18:07:20.3289364Z",
+  "helperRevision": "59a7b8acd4bbfd2f315b19a8d6d2ff390621557b",
+  "offlineVerifier": {
+    "passed": 445,
+    "report": {
+      "privatePath": ".local/development/p4ovalmv-verifier.json",
+      "sha256": "35aadf5b35a21ded77bd71887a5bfd231502cbadd78deab8cc41fb2e555c3dad"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 786,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4ovalmv-code.md",
+      "sha256": "2598a253716e39f126d187f50d7a7757b07f8ba4eb9e876b3344603366fb84b8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4ovalmv-req.md",
+      "sha256": "88fb53335b8be391064be6631a1f01a52f9f79ba7293ff4bb00290818b4ccd0a"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-oval-normal-move.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "A moved a single oval vehicle along X by 6 inches with one Normal Move. Both players retained B’s original pose and saw the next shooting decision. The dedicated host exited normally in 1.38 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Other movement variants for oval models, multi-model oval moves, waypoints on oval models and Linux remain unverified."
+}

@@ -4119,6 +4119,8 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             { return Key.Equals(Id, ESearchCase::CaseSensitive); })) { return {}; }
     }
     if (ModelIds.IsEmpty() || (Offer.RequiresSingleMover() && ModelIds.Num() != 1)) { return {}; }
+    const bool bSingleOrdinary = ModelIds.Num() == 1 &&
+        (Offer.IsNormalMove() || Offer.Action == ELiveCoreGroundAction::Deployment);
 
     for (const FString& Id : ModelIds)
     {
@@ -4127,12 +4129,10 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         if (!IsString(Model, TEXT("model_instance_id"), *Id) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
             !IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) || !IsString(Model, TEXT("rules_unit_instance_id"), *Offer.UnitId) ||
             Field(Model, TEXT("split_origin")).IsValid() || !DisplaySupport(Model, Support) ||
-            (Support.Ellipse.IsSet() && (ModelIds.Num() != 1 || Offer.Action != ELiveCoreGroundAction::Deployment)) ||
-            (Support.Rectangle.IsSet() && !Offer.RequiresSingleMover() &&
-             !(ModelIds.Num() == 1 && (Offer.IsNormalMove() || Offer.Action == ELiveCoreGroundAction::Deployment))))
+            (Support.Ellipse.IsSet() && !bSingleOrdinary) ||
+            (Support.Rectangle.IsSet() && !bSingleOrdinary && !Offer.RequiresSingleMover()))
         { return {}; }
-        if (Support.Ellipse.IsSet() ||
-            (Support.Rectangle.IsSet() && (Offer.IsNormalMove() || Offer.Action == ELiveCoreGroundAction::Deployment)))
+        if (bSingleOrdinary && (Support.Ellipse.IsSet() || Support.Rectangle.IsSet()))
         {
             const auto Location = Object(Model, TEXT("state_context"));
             const auto Board = Object(Projection, TEXT("battlefield_view"));
@@ -4216,7 +4216,7 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
     else if (!TransportUnitId.IsEmpty() || !TransportDigest.IsEmpty()) { return false; }
     // Strategic Reserves currently supports only the single-model editor path.
     if (IsStrategicReserves() && Members.Num() != 1) { return false; }
-    if (!IsEllipticalDeployment() && HasEllipticalMember()) { return false; }
+    if (HasEllipticalMember() && !IsEllipticalDeployment() && !IsEllipticalNormalMove()) { return false; }
     if ((IsRectangularDeployment() || IsEllipticalDeployment()) &&
         (!SafeId(RequestId) || !SafeId(GameId) || !SafeId(RulesetHash) || !SafeId(ArmyId))) { return false; }
     if (RequiresOrdinaryBoard())

@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "ec91eb08dc0f093c0ff050842be071da4e99277a",
+  "criteria": "9f3a89d5c282d078736af77c478fe682fd6a1d1f",
+  "runtimeSource": "59a7b8acd4bbfd2f315b19a8d6d2ff390621557b",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 991427249,
+    "executableSha256": "a2827f9bfc1a7ef61ef44dd4e419791c2f68c50a41ec36790e6485c17d1bf3ba",
+    "inventory": {
+      "privatePath": ".local/development/p4ovalmv-outside-copy.json",
+      "sha256": "f0ff1fba8ac31b4f83a2ab40a7c57b79caa454e7968e866a997a2a983b5168f8"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4ovalmv-package-result.json",
+      "sha256": "799dbd3808cd6b1af6ace18da398285b3bedc6a60fb396379cbedc1a69f1fe58"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "c90d938fa5b08c4770348c1f1747c3bdb06276a7",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4ovalmv-visible-20261219T180858Z-123a13b12a384c0ebeac8d6413391098/result.json",
+    "sha256": "130620fcafd6cf9af51caaa95c977c273c64974ee4775909db6a82aee1877254"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T18:08:58.5013014Z",
+    "finishedUtc": "2026-12-19T18:11:05.8310833Z",
+    "gameLifetimeSeconds": 124.5253012,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 27,
+    "index": {
+      "privatePath": ".local/development/p4ovalmv-visible-captures/index.json",
+      "sha256": "6e25329509b216b6e0ae2ad7140ee7416c9f374c8d371c7e41307f611e91c9c1"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4ovalmv-screen-verify.json",
+    "sha256": "ed0a4d484bced11e9aff89f62b44b6aa4381112dcdd302d48fd6fc1e7b494a62"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4ovalmv-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T18:11:07.6367278Z"
+  },
+  "P4OVALMV-V1": "At revision 80 A refreshed and handed off privately to B, who had no path controls. On return A reviewed the 4.724 × 3.622 inch ellipse from (11.5, 58) to (17.5, 58), facing 0°. Edit cleared the pink oval and amber path, retained the fields and allowed a second review with zero acceptances.",
+  "P4OVALMV-V2": "In the 1201 × 721 window A scrolled to Confirm Normal Move and pressed it once. Core returned HTTP 200 and one acceptance at revision 90. The preview cleared and A could choose the Forgefiend or end Shooting. Both viewers saw the new position. B waited without A’s controls and inspected the unchanged rectangle at (40, 57.4), facing 180°.",
+  "limits": "One centered oval, one direct six-inch ground path. No oval waypoints, Advance or native Linux verification.",
+  "log": {
+    "privatePath": ".local/development/p4ovalmv-visible-20261219T180858Z-123a13b12a384c0ebeac8d6413391098/native.log",
+    "sha256": "27657dad722373400580a48f86ff246b6199569dbc118e84dcb18deb6e5ed155"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "59a7b8acd4bbfd2f315b19a8d6d2ff390621557b"
+}

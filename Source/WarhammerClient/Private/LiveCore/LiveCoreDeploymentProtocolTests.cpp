@@ -524,6 +524,283 @@ bool FLiveCoreRectangularWitnessTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace LiveCoreDeploymentTest
+{
+// Retain a precise start, a nonzero local rotation and an independent model facing.
+constexpr const TCHAR* OvalMoverSupport = TEXT(R"({"kind":"ellipse","center":{"x_inches":0,"y_inches":0},
+    "length_inches":4.75,"width_inches":3.625,"rotation_degrees":17.5,"radius_inches":null,"vertices":[]})");
+
+FString EllipticalNormalProjection(int32 Count = 1)
+{
+    return RectangleNormalProjection(Count).Replace(RectangleSupport, OvalMoverSupport, ESearchCase::CaseSensitive);
+}
+
+bool ReadOvalMove(const FString& Wire, FLiveCoreState& State)
+{
+    FString Error;
+    return LiveCoreProtocol::ReadProjection(Wire, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1"));
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOvalMoveOfferTest,
+    "Warhammer.LiveCore.Unit.NormalMove.EllipticalOffer", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreOvalMoveOfferTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeploymentTest;
+    const auto Original = EllipticalNormalProjection();
+    FLiveCoreState State;
+    FString Error;
+    TestFalse(TEXT("Wrong viewer"), LiveCoreProtocol::ReadProjection(
+        Original, TEXT("session-test"), State, Error, TEXT("player-b"), TEXT("game-1")));
+    TestFalse(TEXT("Wrong game"), LiveCoreProtocol::ReadProjection(
+        Original, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-2")));
+    TestTrue(TEXT("Missing authenticated game"), LiveCoreProtocol::ReadProjection(
+        Original, TEXT("session-test"), State, Error) && !State.Deployment && State.Options.IsEmpty());
+    if (!TestTrue(TEXT("Direct Normal Move for one placed ellipse"), ReadOvalMove(Original, State) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty() &&
+        State.Models.Num() == 1 && State.Deployment && State.Deployment->IsEllipticalNormalMove() &&
+        State.Deployment->HasPlacementContext())) { return false; }
+    const auto& Offer = *State.Deployment;
+    const auto& Member = Offer.Members[0];
+    TestTrue(TEXT("Board, pose and centered support are bound without a radius or rectangle"),
+        Offer.IsPathMove() && !Offer.SupportsWaypoints() && !Offer.AllowsStay() && !Offer.IsEllipticalDeployment() &&
+        !Offer.OrdinaryBoardDigest.IsEmpty() && !Offer.ProposalDigest.IsEmpty() && !Member.PlacedPoseDigest.IsEmpty() &&
+        Member.ModelId.Equals(State.Models[0].Id, ESearchCase::CaseSensitive) && Member.HasSupport() &&
+        Member.Ellipse == State.Models[0].Ellipse && !Member.Rectangle && Member.RadiusInches == 0.0 &&
+        *Member.Ellipse == FLiveCoreEllipse{4.75, 3.625, 17.5} &&
+        Member.StartInches == FVector2D(9.123456789012345, 7.25) && Member.StartFacingDegrees == 21.5);
+
+    auto Block = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const auto Wire = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        FLiveCoreState Trial;
+        TestTrue(Before, !Wire.Equals(Original, ESearchCase::CaseSensitive) && ReadOvalMove(Wire, Trial) &&
+            !Trial.Deployment && Trial.Options.IsEmpty() && Trial.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment);
+    };
+    Block(TEXT(R"("session_id":"session-test","game_id":"game-1")"), TEXT(R"("session_id":"session-test")"));
+    Block(TEXT(R"("session_id":"session-test","game_id":"game-1")"), TEXT(R"("session_id":"session-test","game_id":"other")"));
+    Block(TEXT(R"("interaction":{"request_id":"move-1")"), TEXT(R"("interaction":{"request_id":"other")"));
+    Block(TEXT(R"("selected_or_acting_entity_ids":["unit-1"],)"), TEXT(""));
+    Block(TEXT(R"("selected_or_acting_entity_ids":["unit-1"])"), TEXT(R"("selected_or_acting_entity_ids":["other"])"));
+    Block(TEXT(R"("legal_candidate_refs":[])"), TEXT(R"("legal_candidate_refs":["other"])"));
+    Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Block(TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"));
+    Block(TEXT(R"("selected_entity_ids":["unit-1"])"), TEXT(R"("selected_entity_ids":["other"])"));
+    Block(TEXT(R"("variant_id":"normal_move")"), TEXT(R"("variant_id":"advance")"));
+    Block(TEXT(R"("selected_movement_action_grant_hook_ids":[],)"), TEXT(""));
+    Block(TEXT(R"(,"selected_movement_action_grants":[])"), TEXT(""));
+    Block(TEXT(R"("selected_movement_action_grant_hook_ids":[])"), TEXT(R"("selected_movement_action_grant_hook_ids":["extra"])"));
+    Block(TEXT(R"("selected_movement_action_grants":[])"), TEXT(R"("selected_movement_action_grants":[{}])"));
+    Block(TEXT(R"("movement_mode":"normal")"), TEXT(R"("movement_mode":"fly_take_to_skies")"));
+    Block(TEXT("result-1"), TEXT("source-1"));
+    Block(TEXT("result-1"), TEXT("move-1"));
+    Block(TEXT(R"("owner_player_id":"player-a")"), TEXT(R"("owner_player_id":"player-b")"));
+    Block(TEXT(R"("rules_unit_instance_id":"unit-1")"), TEXT(R"("rules_unit_instance_id":"UNIT-1")"));
+    Block(TEXT(R"("unit_instance_id":"unit-1","rules_unit_instance_id")"), TEXT(R"("unit_instance_id":"other","rules_unit_instance_id")"));
+    Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"placed","split_origin":{})"));
+    Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"destroyed")"));
+    Block(TEXT(R"("reserve_kind":null)"), TEXT(R"("reserve_kind":"reserves")"));
+    Block(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"carrier")"));
+    Block(TEXT(R"("z_inches":0)"), TEXT(R"("z_inches":1)"));
+    const int32 At = Original.Find(TEXT("result-1"), ESearchCase::CaseSensitive);
+    FLiveCoreState Drift;
+    TestTrue(TEXT("Both proposal copies must agree"), At != INDEX_NONE &&
+        ReadOvalMove(Original.Left(At) + TEXT("result-2") + Original.Mid(At + 8), Drift) && !Drift.Deployment);
+
+    auto InvalidSupport = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        FLiveCoreState Trial;
+        TestFalse(Before, ReadOvalMove(Original.Replace(Before, After, ESearchCase::CaseSensitive), Trial));
+        TestTrue(TEXT("No invented geometry or controls"), Trial.Models.IsEmpty() && !Trial.Deployment && Trial.Options.IsEmpty());
+    };
+    InvalidSupport(TEXT(R"("center":{"x_inches":0)"), TEXT(R"("center":{"x_inches":1)"));
+    InvalidSupport(TEXT(R"("length_inches":4.75)"), TEXT(R"("length_inches":3)"));
+    InvalidSupport(TEXT(R"("width_inches":3.625)"), TEXT(R"("width_inches":0)"));
+    InvalidSupport(TEXT(R"("rotation_degrees":17.5)"), TEXT(R"("rotation_degrees":360)"));
+    InvalidSupport(TEXT(R"("radius_inches":null)"), TEXT(R"("radius_inches":1)"));
+    InvalidSupport(TEXT(R"("vertices":[])"), TEXT(R"("vertices":[{}])"));
+    const auto Mixed = EllipticalNormalProjection(2);
+    constexpr const TCHAR* Second = TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":2.125})");
+    for (const TCHAR* Other : {Second, RectangleSupport, OvalMoverSupport})
+    {
+        FLiveCoreState Pair;
+        TestTrue(TEXT("No partial editor with a circle, rectangle or second ellipse"), Mixed.Contains(Second) &&
+            ReadOvalMove(Mixed.Replace(Second, Other, ESearchCase::CaseSensitive), Pair) && Pair.Models.Num() == 2 &&
+            !Pair.Deployment && Pair.Options.IsEmpty() && Pair.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOvalMoveWitnessTest,
+    "Warhammer.LiveCore.Unit.NormalMove.EllipticalWitness", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreOvalMoveWitnessTest::RunTest(const FString& Parameters)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    using namespace Warhammer::LiveCore;
+    using namespace LiveCoreDeploymentTest;
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = TEXT("session-test");
+    if (!TestTrue(TEXT("Current ellipse"), ReadOvalMove(EllipticalNormalProjection(), State) &&
+        State.Deployment && State.Deployment->IsEllipticalNormalMove())) { return false; }
+    auto Offer = *State.Deployment;
+    FDeploymentAim Aim;
+    FDeploymentDraft Draft;
+    TArray<FDeploymentRow> Rows = {{TEXT("model-1"), TEXT(""), TEXT(""), TEXT("123.5")}};
+    if (!TestTrue(TEXT("Single destination only, with an independently chosen facing"),
+        !Aim.Arm(State, 0, 0) && Aim.Arm(State, 0) && Aim.Apply(State, FVector2D(10.5, 8), Rows) &&
+        !Draft.ReviewStay(Offer, Rows) && Draft.Review(Offer, Rows) && Draft.Offer && Draft.Offer->Matches(Offer) &&
+        Draft.Poses.Num() == 1 && Draft.Poses[0].Waypoints.IsEmpty() && State.AcceptedActionCount == 0))
+    { return false; }
+    auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Draft.Poses); };
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("Public command"), Boundary::ReadCommandEnvelope(
+        Encode(), Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto Witness = Payload->GetObjectField(TEXT("witness"));
+    const auto& Paths = Witness->GetArrayField(TEXT("model_paths"));
+    if (!TestTrue(TEXT("One physical model, no setup or shape fields"),
+        Envelope.CommandId == TEXT("cmd") && Envelope.SessionId == State.SessionId &&
+        Envelope.ExpectedSessionRevision == Offer.Revision && Envelope.RequestId && *Envelope.RequestId == Offer.RequestId &&
+        Payload->Values.Num() == 6 && Payload->GetStringField(TEXT("proposal_request_id")) == TEXT("move-1") &&
+        Payload->GetStringField(TEXT("proposal_kind")) == TEXT("normal_move") &&
+        Payload->GetStringField(TEXT("movement_phase_action")) == TEXT("normal_move") &&
+        Payload->GetStringField(TEXT("movement_mode")) == TEXT("normal") &&
+        Payload->GetStringField(TEXT("unit_instance_id")) == TEXT("unit-1") &&
+        Witness->Values.Num() == 1 && Paths.Num() == 1 && Paths[0]->AsObject()->Values.Num() == 2 &&
+        Paths[0]->AsObject()->GetStringField(TEXT("model_id")).Equals(TEXT("model-1"), ESearchCase::CaseSensitive)))
+    { return false; }
+    const auto& Poses = Paths[0]->AsObject()->GetArrayField(TEXT("poses"));
+    if (!TestEqual(TEXT("One direct segment"), Poses.Num(), 2)) { return false; }
+    for (int32 Index = 0; Index < 2; ++Index)
+    {
+        const auto Pose = Poses[Index]->AsObject();
+        const auto Point = Pose->GetObjectField(TEXT("position"));
+        TestTrue(TEXT("Preserve start and endpoint, without applying local support rotation to model facing"),
+            Pose->Values.Num() == 2 && Point->Values.Num() == 3 && Pose->GetObjectField(TEXT("facing"))->Values.Num() == 1 &&
+            Point->GetNumberField(TEXT("x")) == (Index == 0 ? 9.123456789012345 : 10.5) &&
+            Point->GetNumberField(TEXT("y")) == (Index == 0 ? 7.25 : 8.0) && Point->GetNumberField(TEXT("z")) == 0 &&
+            Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == (Index == 0 ? 21.5 : 123.5));
+    }
+    auto Block = [&](const TCHAR* Label)
+    {
+        FDeploymentDraft Invalid;
+        TestTrue(Label, !Offer.HasPlacementContext() && !Offer.Matches(*Draft.Offer) && Encode().IsEmpty() &&
+            !Invalid.Review(Offer, Rows) && !Invalid.Offer && Invalid.Poses.IsEmpty());
+        Offer = *State.Deployment;
+    };
+    Offer.OrdinaryBoardDigest.Reset(); Block(TEXT("Missing board"));
+    Offer.Members[0].PlacedPoseDigest.Reset(); Block(TEXT("Missing placed start"));
+    Offer.Members[0].StartFacingDegrees = 360; Block(TEXT("Invalid original facing"));
+    Offer.Members[0].RadiusInches = 1; Block(TEXT("Contradictory radius"));
+    Offer.Members[0].Rectangle = FLiveCoreRectangle{4.75, 3.625, 17.5}; Block(TEXT("Contradictory rectangle"));
+    Offer.Members[0].Ellipse->LengthInches = 3; Block(TEXT("Length smaller than width"));
+    Offer.Members[0].Ellipse->WidthInches = std::numeric_limits<double>::infinity(); Block(TEXT("Nonfinite axis"));
+    Offer.Members[0].Ellipse->RotationDegrees = -1; Block(TEXT("Invalid local rotation"));
+    Offer.Action = ELiveCoreGroundAction::Advance;
+    Offer.OrdinaryBoardDigest.Reset();
+    Offer.AdvanceBonusInches = 4;
+    Offer.AdvanceRollDigest = TEXT("roll");
+    Block(TEXT("Even an otherwise complete Advance cannot reuse an ellipse"));
+    Offer.Action = ELiveCoreGroundAction::ChargeMove;
+    Offer.OrdinaryBoardDigest.Reset();
+    Offer.ChargeTargetId = TEXT("other");
+    Offer.ChargeBoardDigest = TEXT("board");
+    Offer.ChargeLimitInches = 6;
+    Block(TEXT("No ellipse through a single-model Charge"));
+    FDeploymentDraft Invalid;
+    Rows[0].Waypoints.Add({TEXT("10"), TEXT("7"), TEXT("90")});
+    Draft.Poses[0].Waypoints.Add({FVector2D(10, 7), 90});
+    TestTrue(TEXT("No intermediate pose in review or submission"), !Invalid.Review(Offer, Rows) &&
+        Invalid.Poses.IsEmpty() && Encode().IsEmpty());
+    Draft.Poses[0].Waypoints.Reset();
+    Draft.Poses[0].ModelId = TEXT("MODEL-1");
+    TestTrue(TEXT("Exact model identity"), Encode().IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOvalMoveRecoveryTest,
+    "Warhammer.LiveCore.Unit.NormalMove.EllipticalRecovery", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreOvalMoveRecoveryTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    using namespace LiveCoreDeploymentTest;
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = TEXT("session-test");
+    const auto Original = EllipticalNormalProjection();
+    if (!TestTrue(TEXT("Initial projection"), ReadOvalMove(Original, State) &&
+        State.Deployment && State.Deployment->IsEllipticalNormalMove())) { return false; }
+    const auto& Offer = *State.Deployment;
+    TArray<FDeploymentRow> Rows = {{TEXT("model-1"), TEXT("10.5"), TEXT("8"), TEXT("123.5")}};
+    FDeploymentDraft Reviewed;
+    FDeploymentAim Aim;
+    if (!TestTrue(TEXT("Local input"), Reviewed.Review(Offer, Rows) && Aim.Arm(State, 0))) { return false; }
+    FLiveCoreState Fresh = State;
+    if (!TestTrue(TEXT("Identical delivery invalidates old pick"), ReadOvalMove(Original, Fresh) &&
+        Fresh.Deployment && Offer.Matches(*Fresh.Deployment) && !Aim.Apply(Fresh, FVector2D(20, 30), Rows) &&
+        Rows[0].X == TEXT("10.5") && Rows[0].Y == TEXT("8"))) { return false; }
+    auto Cancelled = Reviewed;
+    Cancelled.OnSessionChanged(Fresh);
+    TestTrue(TEXT("Refresh clears a local review"), !Cancelled.Offer && Cancelled.Rows.IsEmpty() && Cancelled.Poses.IsEmpty());
+
+    // Distinguish a returned rejection in the original context from a replacement offer.
+    auto Submitted = Reviewed;
+    Submitted.Stage = FDeploymentDraft::EStage::Submitted;
+    Fresh.bLastCommandHasOutcome = true;
+    auto Retry = Submitted;
+    Retry.OnSessionChanged(Fresh);
+    TestTrue(TEXT("Same offer restores inputs only"), Retry.Stage == FDeploymentDraft::EStage::Editing &&
+        !Retry.Offer && Retry.Poses.IsEmpty() && Retry.Rows.Num() == 1 && Retry.Rows[0].X == TEXT("10.5") &&
+        Retry.Rows[0].Y == TEXT("8") && Retry.Rows[0].Facing == TEXT("123.5"));
+    auto Stale = [&](const TCHAR* Label, const FLiveCoreState& Changed)
+    {
+        auto Rejected = Submitted;
+        Rejected.OnSessionChanged(Changed);
+        TestTrue(Label, Changed.Deployment && !Offer.Matches(*Changed.Deployment) &&
+            Aim.Arm(State, 0) && Aim.ActiveRow(Changed) == INDEX_NONE &&
+            !Rejected.Offer && Rejected.Rows.IsEmpty() && Rejected.Poses.IsEmpty());
+    };
+    auto Change = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        FLiveCoreState Changed = State;
+        const auto Wire = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        if (!TestTrue(Before, ReadOvalMove(Wire, Changed) && Changed.Deployment &&
+            Changed.Deployment->IsEllipticalNormalMove())) { return; }
+        Stale(Before, Changed);
+    };
+    Change(TEXT(R"("max_x_inches":44)"), TEXT(R"("max_x_inches":45)"));
+    Change(TEXT("9.123456789012345"), TEXT("9.125"));
+    Change(TEXT("21.5"), TEXT("21.75"));
+    Change(TEXT("17.5"), TEXT("19.5"));
+    Change(TEXT("4.75"), TEXT("4.5"));
+    Change(TEXT("3.625"), TEXT("3.5"));
+    Change(TEXT("result-1"), TEXT("result-2"));
+    Change(TEXT("01234567"), TEXT("11234567"));
+    Change(TEXT("move-1"), TEXT("move-2"));
+    Change(TEXT(R"("session_revision":29)"), TEXT(R"("session_revision":30)"));
+
+    // Isolate typed bindings from the digest and delivery count.
+    auto Changed = State;
+    Changed.Deployment->Members[0].Ellipse->RotationDegrees += 1;
+    Stale(TEXT("Typed orientation drift"), Changed);
+    Changed = State;
+    Changed.Deployment->Members[0].Ellipse->WidthInches += 0.125;
+    Stale(TEXT("Typed dimension drift"), Changed);
+    Changed = State;
+    Changed.Deployment->Members[0].StartInches.X += 0.25;
+    Stale(TEXT("Typed start drift"), Changed);
+    Changed = State;
+    Changed.Deployment->GameId = TEXT("game-2");
+    Stale(TEXT("Changed game"), Changed);
+    Changed = State;
+    Changed.ViewerPlayerId = TEXT("player-b");
+    Changed.Deployment->PlayerId = Changed.ViewerPlayerId;
+    Stale(TEXT("Another viewer"), Changed);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAdvanceOfferTest, "Warhammer.LiveCore.Unit.Advance.Offer", LiveCoreDeploymentTest::ProtocolFlags)
 bool FLiveCoreAdvanceOfferTest::RunTest(const FString& Parameters)
 {
@@ -1771,7 +2048,9 @@ bool FLiveCoreEllipticalEditorsTest::RunTest(const FString& Parameters)
                 [](const FLiveCoreModel& Model) { return Model.Ellipse.IsSet(); })));
     };
     Check(TEXT("No elliptical member in a group"), Projection(2), Member, 0, 2);
-    Check(TEXT("No single Normal Move"), RectangleNormalProjection(), RectangleSupport, 1, 0);
+    Check(TEXT("No single Normal Move without board binding"), NormalProjection(1), Member, 1, 0);
+    Check(TEXT("No single Advance"), AdvanceProjection(1), Member, 1, 0);
+    Check(TEXT("No single Scout move"), ScoutProjection(1), Member, 1, 0);
     Check(TEXT("No partial Normal Move"), NormalProjection(5), Member, 5, 0);
     Check(TEXT("No partial redeployment"), RedeployProjection(5), Member, 5, 0);
     Check(TEXT("No Scout path"), ScoutProjection(5), Member, 5, 0);

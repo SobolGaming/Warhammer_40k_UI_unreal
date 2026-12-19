@@ -205,7 +205,8 @@ struct FLiveCoreScene
                 FVector From = DisplayPoint(FVector(Member.StartInches, 0), Bounds.GetCenter());
                 // Short vehicle and Ranger paths can fit entirely under the destination.
                 // Raise the advisory line above the pink marker (top at 2.1 cm).
-                const double LiftCm = (Member.Rectangle.IsSet() || Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove()) ? 2.2 : 0.0;
+                const double LiftCm = (Member.Rectangle.IsSet() || Member.Ellipse.IsSet() ||
+                    Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove()) ? 2.2 : 0.0;
                 auto Segment = [&](const FVector& To)
                 {
                     const FVector Delta = To - From;
@@ -236,7 +237,7 @@ struct FLiveCoreScene
             }
             else if (Member.Ellipse.IsSet())
             {
-                if (!Draft.Offer->IsEllipticalDeployment() ||
+                if ((!Draft.Offer->IsEllipticalDeployment() && !Draft.Offer->IsEllipticalNormalMove()) ||
                     !Record(EllipticalDisc(Location + FVector(0, 0, 1.1), *Member.Ellipse, End.FacingDegrees, Pink))) { break; }
             }
             else if (!Record(Disc(Location + FVector(0, 0, 1.1), Member.RadiusInches, 2.0, Pink))) { break; }
@@ -599,7 +600,7 @@ public:
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Normal Move also supports one rectangular model on a direct path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Special grants and attachments are unsupported.")); }
+                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Normal Move also supports one centered rectangle or ellipse on a direct ground path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Special grants and attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -673,6 +674,8 @@ public:
                                     TEXT("%s    /    Normal Move up to %d in\nPick or type each destination in inches and facing in degrees. Core checks the straight ground paths."),
                                     *Value.Deployment->UnitId, Value.Deployment->RangerLimitInches));
                             }
+                            if (Value.Deployment.IsSet() && Value.Deployment->IsEllipticalNormalMove())
+                            { return FText::FromString(TEXT("Normal Move\nPick or enter a destination in inches and facing in degrees. Core checks the direct ground path for this elliptical model.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRectangularNormalMove())
                             { return FText::FromString(TEXT("Normal Move\nPick or enter a destination in inches and facing in degrees. Core checks the direct ground path for this rectangular model.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsNormalMove())
@@ -1877,8 +1880,8 @@ private:
             ? FString::Printf(TEXT("Charge Move   /   %.2f in limit   /   %s"), Offer.ChargeLimitInches, *Offer.ChargeTargetId)
             : Offer.IsRangerMove()
             ? FString::Printf(TEXT("Rangers   /   Normal Move up to %d in"), Offer.RangerLimitInches)
-            : Offer.IsEllipticalDeployment()
-            ? FString::Printf(TEXT("Deployment   /   Ellipse %.4g × %.4g in   /   Local rotation %.3f°"),
+            : (Offer.IsEllipticalDeployment() || Offer.IsEllipticalNormalMove())
+            ? FString::Printf(TEXT("%s   /   Ellipse %.4g × %.4g in   /   Local rotation %.3f°"), Title,
                 Offer.Members[0].Ellipse->LengthInches, Offer.Members[0].Ellipse->WidthInches,
                 Offer.Members[0].Ellipse->RotationDegrees)
             : (Offer.IsRectangularNormalMove() || Offer.IsRectangularDeployment())
