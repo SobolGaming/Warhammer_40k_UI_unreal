@@ -77,6 +77,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p3hover-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p3hover-native.json) and [P3HOVER-V1 and V2](../plans/evidence/2026-12-19-p3hover-visible.json) passed. Reproduction is optional.
+
 ## P3HOVER-V1 — Inspect without selecting
 
 1. Open as A at compact size. Point to A’s infantry without clicking. Check the hover readout, then move over clear ground. The readout should disappear and no selection should appear.

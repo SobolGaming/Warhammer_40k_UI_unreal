@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "95032361550522f096c2f186ae80e18b6386e6f9",
+  "criteria": "c8da76499cc523e3335c45ca5a4cbe30a77c2802",
+  "runtimeSource": "7fa82113520c7dbbd5e872c8e872a1fa126c807b",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 989235377,
+    "executableSha256": "fa764d25810429899350a42bcdb8a31fa33d900c137c67de0dd050c8ce78de73",
+    "inventory": {
+      "privatePath": ".local/development/p3hover-outside-copy.json",
+      "sha256": "8dd5d2a2c7e17ee2789616a025667d96017dd2d8183c284fc06a310870bebe6e"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3hover-package-result.json",
+      "sha256": "0ff580528c79a7e1046cf5ba8f2007cd58f295269027c91fc943b789f6f06fb6"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "a17d524f01c64827dd576b1ed30e328ba5215223",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3hover-visible-20261219T133940Z-b0d457a3213a41d4aa5efe88851a4f1f/result.json",
+    "sha256": "374c2e8eea09edb517d74c7a433742c5a32fdb053396f12fa5d763e66b3879b0"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T13:39:40.4782445Z",
+    "finishedUtc": "2026-12-19T13:41:43.7453349Z",
+    "gameLifetimeSeconds": 120.5152723,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 21,
+    "index": {
+      "privatePath": ".local/development/p3hover-visible-captures/index.json",
+      "sha256": "1a59966622cf8b52f04b99e97f219d053a6a034f97d2b73775e8d7dde9fa94fc"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3hover-screen-verify.json",
+    "sha256": "9c2a97e0f913403c7c21cab604b90eae49901418534582920d580feaebc12413"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3hover-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T13:41:44.8811882Z"
+  },
+  "P3HOVER-V1": "In the 1201 × 721 window pointing without clicking identified A’s model 004 at (3.8, 50, 0) inches. Clear ground hid the readout. Clicking selected 004. Pointing to B’s model 001 showed player B at (3, 3, 0) while A’s model remained selected. Moving over the panel cleared only the readout. Refresh cleared selection at revision 80, zero acceptances.",
+  "P3HOVER-V2": "Both handoffs hid the board and inspector. B waited at revision 73 with no submit control or inherited selection. Hovering in the maximized window showed B’s 001 and the same position. Returning to A gave a clear inspector. One explicit infantry selection produced HTTP 200, revision 83 and one acceptance, with Advance, Normal Move and Remain Stationary unanswered.",
+  "limits": "Pointer positioning used wheel input over an unfocused board. Long IDs and overlapping models were outside this fixture. Linux is untested.",
+  "log": {
+    "privatePath": ".local/development/p3hover-visible-20261219T133940Z-b0d457a3213a41d4aa5efe88851a4f1f/native.log",
+    "sha256": "4e5a5287b8f992d861e6912c7e0900e1803451cfac899fbb6cbdc2e03bce5daa"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "7fa82113520c7dbbd5e872c8e872a1fa126c807b"
+}

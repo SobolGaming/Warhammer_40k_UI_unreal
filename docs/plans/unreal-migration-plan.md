@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 354, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 355, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run both reviews, pointer and lifetime tests, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated Movement game through the first unit selection. Check both views and the unchanged models.
-- [ ] **P3HOVER-V1 — Inspect without selecting.** Test A and B in a compact window. Compare a temporary readout with a different selected model. Check empty ground and panel clearing, no acceptance and no revision change on refresh.
-- [ ] **P3HOVER-V2 — Switch viewers and submit once.** Hand off privately to B. Test pointing in a wide window and check that B has no action. Hand back and submit only the placed unit. Verify HTTP 200, one acceptance, the original model positions, the three actions and normal shutdown.
+- [x] **P3HOVER-V1 — Inspect without selecting.** Test A and B in a compact window. Compare a temporary readout with a different selected model. Check empty ground and panel clearing, no acceptance and no revision change on refresh.
+- [x] **P3HOVER-V2 — Switch viewers and submit once.** Hand off privately to B. Test pointing in a wide window and check that B has no action. Hand back and submit only the placed unit. Verify HTTP 200, one acceptance, the original model positions, the three actions and normal shutdown.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-board-hover.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-board-hover.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `7fa8211` has 50 files (989,235,377 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3hover\7fa8211\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P3HOVER-V1 and P3HOVER-V2 passed](evidence/2026-12-19-p3hover-visible.json) using Computer Use from 13:39:40 to 13:41:43 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `7fa8211` at checkpoint `a17d524` with a separate Core 49.3.0 host. In the 1201 × 721 window pointing without clicking identified A’s model 004 at (3.8, 50, 0) inches. Clear ground hid the readout. Clicking selected 004. Pointing to B’s model 001 showed player B at (3, 3, 0) while A’s model remained selected. Moving over the panel cleared only the readout. Refresh cleared selection at revision 80, zero acceptances. Both handoffs hid the board and inspector. B waited at revision 73 with no submit control or inherited selection. Hovering in the maximized window showed B’s 001 and the same position. Returning to A gave a clear inspector. One explicit infantry selection produced HTTP 200, revision 83 and one acceptance, with Advance, Normal Move and Remain Stationary unanswered. The game and launcher exited normally. Both player views confirmed the unchanged models and A’s three actions. The host survived the client and stopped normally. The linked evidence indexes the private reports and 21 screenshots. No owner retest is required.
 
 ## P3-GRID1 — Add a toggleable world grid without snapping
 
@@ -2595,7 +2599,7 @@ Verification:
 
 ### P3 — Complete battlefield presentation, picking and selection
 
-[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. Hover, overlap cycling and component groups remain open.
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. Overlap cycling and component groups remain open.
 
 Implementation:
 
