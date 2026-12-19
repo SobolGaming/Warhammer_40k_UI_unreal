@@ -1803,6 +1803,20 @@ bool FLiveCoreRectDeployOfferTest::RunTest(const FString& Parameters)
     Reject(TEXT(R"("deployment_zone_id":"zone-1","owner_player_id":"player-a")"),
         TEXT(R"("deployment_zone_id":"zone-1","owner_player_id":"player-b")"));
     Reject(TEXT(R"("circle_cutouts":[])"), TEXT(R"("circle_cutouts":[{}])"));
+    const auto Clockwise = Original.Replace(
+        TEXT(R"({"x":0,"y":0},{"x":8,"y":0},{"x":8,"y":60},{"x":0,"y":60})"),
+        TEXT(R"({"x":0,"y":60},{"x":8,"y":60},{"x":8,"y":0},{"x":0,"y":0})"));
+    TestTrue(TEXT("Core reverses clockwise mission vertices for the board"), Clockwise != Original &&
+        Read(Clockwise) && State.Deployment && State.Deployment->IsRectangularDeployment());
+    const auto WrongOrder = Clockwise.Replace(
+        TEXT(R"([{"x_inches":0,"y_inches":0},
+        {"x_inches":8,"y_inches":0},{"x_inches":8,"y_inches":60},{"x_inches":0,"y_inches":60}])"),
+        TEXT(R"([{"x_inches":0,"y_inches":60},{"x_inches":8,"y_inches":60},
+        {"x_inches":8,"y_inches":0},{"x_inches":0,"y_inches":0}])"));
+    TestTrue(TEXT("Board must use counter-clockwise order"), Read(WrongOrder) && !State.Deployment && State.Options.IsEmpty());
+    const auto FlatZone = Original.Replace(TEXT(R"("x":8)"), TEXT(R"("x":0)"))
+        .Replace(TEXT(R"("x_inches":8)"), TEXT(R"("x_inches":0)"));
+    TestTrue(TEXT("Zero-area polygon"), Read(FlatZone) && !State.Deployment && State.Options.IsEmpty());
     TestTrue(TEXT("A consistent new board retires the reviewed offer"),
         Read(Original.Replace(TEXT("field-1"), TEXT("field-2"))) &&
         State.Deployment && !Offer.Matches(*State.Deployment));

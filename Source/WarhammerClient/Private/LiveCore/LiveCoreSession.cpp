@@ -672,7 +672,8 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
 }
 
 // Core exposes mission vertices as x/y and board vertices as x_inches/y_inches.
-// Compare the issued order directly. Do not replace stepped zones with bounds.
+// Core reverses clockwise mission polygons for the board. Preserve the first
+// vertex of the resulting order and every corner, including stepped zones.
 bool SameDeploymentShape(const TSharedPtr<FJsonObject>& Mission, const TSharedPtr<FJsonObject>& Board)
 {
     using FValues = TArray<TSharedPtr<FJsonValue>>;
@@ -690,15 +691,31 @@ bool SameDeploymentShape(const TSharedPtr<FJsonObject>& Mission, const TSharedPt
         if ((*Polygons)[I]->Type != EJson::Object ||
             !Array((*Polygons)[I]->AsObject(), TEXT("vertices"), Vertices) || Vertices->Num() < 3 ||
             !(*Outlines)[I]->TryGetArray(Points) || Points->Num() != Vertices->Num()) { return false; }
-        for (int32 J = 0; J < Vertices->Num(); ++J)
+        TArray<FVector2D> Corners;
+        Corners.Reserve(Vertices->Num());
+        for (const auto& Value : *Vertices)
         {
-            if ((*Vertices)[J]->Type != EJson::Object || (*Points)[J]->Type != EJson::Object) { return false; }
-            const auto Vertex = (*Vertices)[J]->AsObject();
+            if (Value->Type != EJson::Object) { return false; }
+            auto& Corner = Corners.AddDefaulted_GetRef();
+            const auto Vertex = Value->AsObject();
+            if (!Number(Vertex, TEXT("x"), Corner.X) || !Number(Vertex, TEXT("y"), Corner.Y)) { return false; }
+        }
+        double TwiceArea = 0;
+        for (int32 J = 0; J < Corners.Num(); ++J)
+        {
+            const auto& Current = Corners[J];
+            const auto& Next = Corners[(J + 1) % Corners.Num()];
+            TwiceArea += Current.X * Next.Y - Next.X * Current.Y;
+        }
+        if (TwiceArea == 0) { return false; }
+        for (int32 J = 0; J < Corners.Num(); ++J)
+        {
+            if ((*Points)[J]->Type != EJson::Object) { return false; }
             const auto Point = (*Points)[J]->AsObject();
-            double X, Y, BoardX, BoardY;
-            if (!Number(Vertex, TEXT("x"), X) || !Number(Vertex, TEXT("y"), Y) ||
-                !Number(Point, TEXT("x_inches"), BoardX) || !Number(Point, TEXT("y_inches"), BoardY) ||
-                X != BoardX || Y != BoardY) { return false; }
+            const auto& Corner = Corners[TwiceArea > 0 ? J : Corners.Num() - 1 - J];
+            double X, Y;
+            if (!Number(Point, TEXT("x_inches"), X) || !Number(Point, TEXT("y_inches"), Y) ||
+                X != Corner.X || Y != Corner.Y) { return false; }
         }
     }
     return true;
