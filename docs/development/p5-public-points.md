@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5points-client-executable.txt' -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5points-native.json) and [P5POINTS-V1 and V2](../plans/evidence/2026-12-19-p5points-visible.json) passed. Reproduction is optional.
+
 ## P5POINTS-V1 — Compare public balances
 
 1. Open as A. Resize to a compact window about 1200 pixels wide. Read the CP and VP values for both players and compare with the preparation output. Confirm A’s vehicle is absent and A waits with no mission controls. Hand off to B. Confirm the privacy screen hides all four totals, then inspect the surviving vehicle and compare B’s copy of the balances.
