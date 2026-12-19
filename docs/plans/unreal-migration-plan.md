@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 313, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 314, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI9 — Spend a command point on the first melee wound die and show the result
+
+[PR #54](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/54) merged at 2026-12-19 07:11:31 UTC as `a8ab4f5da99739a04e47c11540f97d629bbbd315`. Branch `codex/p5-melee-reroll` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [the first wound offer](../development/p5-fight-wound.md) through the [single-die replacement](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2228) and [A’s first saving throw](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/command_reroll_windows.py).
+
+### Implementation
+
+- [ ] Submit B’s issued Command Re-roll once on a single melee wound die. For that paid replacement followed by A’s grouped invulnerable saves, show B’s original face, replacement, Core outcome and CP spent. Read at most one exact page of B’s history. Suppress missing or ambiguous outcomes. Display no unoffered rolls.
+- [ ] Show the defender, invulnerable save die, offered cost and issued choices only to A after handoff. B remains the active player during A’s save. Clear the previous result at the privacy screen. Keep unsupported offers generic.
+- [ ] Verify the seven-hit Strike route through the first save opportunity, stopping before A answers it. Games without a save offer cannot satisfy this check. Further saves, damage, the next activation and Consolidation need separate evidence.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and one live paid re-roll. Add the P5-FI8 review follow-up comparing a four-event hit receipt with the unchanged six-event minimum on other choices. Verify replacement identity, both histories and CP ledgers, the new offer and normal exits.
+- [ ] **P5REROLL-V1 — Pay for one wound re-roll.** A waits. Hand off to B. Check the prepared face and price, refresh without a submission and select Command Re-roll once. Verify one HTTP 200 acceptance, the original and replacement faces, result and cost. B now waits.
+- [ ] **P5REROLL-V2 — Check the defender’s save.** Hand off to A. Check the invulnerable save die and offered price for the defender. Check both choices, no stale outcome and refresh without submission. Close without answering the save. Verify both histories, roll identities, prices and exits.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-melee-reroll.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-FI8 — Show the recorded melee hit result and the first wound die
 
