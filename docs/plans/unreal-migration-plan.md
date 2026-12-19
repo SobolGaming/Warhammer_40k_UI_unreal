@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 340, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 341, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-END2 — Show both players’ public command and victory points
+
+[PR #63](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/63) merged at 2026-12-19 11:49:24 UTC as `3eb4179aff74ec81c02f030cf0399a4dcabfb4aa`. Branch `codex/p5-public-points` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use the [mission order](../development/p5-score-order.md) game for a live score change. This PR covers the two public balances per player. Detailed transactions, scoring rules, history and HUD redesign remain separate.
+
+### Implementation
+
+- [ ] Read the two players’ CP and VP from the current viewer’s public ledgers. Accept genuine zero values. Leave missing, ambiguous or malformed balances unavailable. Never reconstruct totals from choices, transaction history or private information.
+- [ ] Show both players’ totals on the live HUD without obscuring the phase, mission or action controls. Clear stale information during refresh, failed reads and handoff. Do not change scoring commands or gameplay rules.
+- [ ] Extend the existing scoring workflow to check both views before and after an award and to report the public amounts for comparison.
+
+### Verification
+
+- [ ] Run independent source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Check invalid balances, visibility, refresh, CP and VP consistency across players, award timing and cleanup.
+- [ ] **P5POINTS-V1 — Compare public balances.** Open as A in a compact window. Compare A and B CP and VP with preparation. Check privacy, hand off to B and refresh. Confirm the same four values and both ordering choices.
+- [ ] **P5POINTS-V2 — Check the awarded points.** Choose Bring It Down first once. Check HTTP 200, one acceptance, B’s VP change, unchanged CP and A’s VP, and the new decision. Hand off to A, check the hidden transition and compare both players’ totals in the wide HUD. Leave Blessings unanswered, close, check both public histories and confirm cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-public-points.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-MV4 — Review one Desperate Escape and inspect the outcome
 
