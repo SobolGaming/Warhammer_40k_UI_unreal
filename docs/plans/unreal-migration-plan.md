@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 316, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 317, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI10 — Finish the defender’s saves and inspect remaining wounds
+
+[PR #55](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/55) merged at 2026-12-19 07:36:24 UTC as `ee4dec706cb1d438b66894dc7a9042bc274aa57f`. Branch `codex/p5-melee-damage` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [the invulnerable saves](../development/p5-melee-reroll.md) through [Core’s grouped resolution](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/attack_sequence_grouped_allocation.py) and inspect the [public model display](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/adapters/projection.py#L875).
+
+### Implementation
+
+- [ ] Show remaining and starting wounds in the model inspector on matching visible placed battle tokens. Omit uncertain values including setup, hidden, unplaced and removed rows. Clear inspection on refresh and handoff. Never resolve a save or apply damage locally.
+- [ ] Use a dedicated test route where both players decline Terror of Khorne so a failed Battle-shock test cannot suppress A’s stratagems. Preserve the older scenarios. Keep A’s earlier dice using issued options. Open on A’s last saving throw against B’s Strike. Decline once, verify the actual damage or destruction and stop at the next issued request. A surviving defender and a destroyed defender may lead to different decisions. Record the path reached in each game.
+- [ ] Leave a paid save re-roll, an answer to the next decision, return attacks and Consolidation for separate slices. Only the specific routes observed in real games count as live evidence.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and one live last-save decline. Replace the synthetic non-save in the P5-FI9 regression test with Core’s actual no-save allocation type. Check both histories, ledgers, visible models and normal exits. The preceding live game exceeded the five-second shutdown grace once. Allow the dedicated server owner to request up to 15 seconds for the longer test. Verify the existing five-second default, three-second cleanup and ownership checks remain intact. A forced exit still fails.
+- [ ] **P5DAMAGE-V1 — Keep the defender’s last die.** A inspects its vehicle and checks the last offer and price. Refresh without acceptance. Decline once. Verify HTTP 200, one acceptance, cleared save details and the next Core state.
+- [ ] **P5DAMAGE-V2 — Check the remaining models.** Inspect every surviving vehicle from A and B across a private handoff. Compare visible model counts, removals and wounds with both player histories. Close without advancing the next request and verify normal exits.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-melee-damage.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-FI9 — Spend a command point on the first melee wound die and show the result
 
