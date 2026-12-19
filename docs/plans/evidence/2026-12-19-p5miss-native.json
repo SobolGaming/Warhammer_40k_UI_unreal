@@ -1,0 +1,159 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "b1ecf6762316998f20ef72d6e4b2d83980e5642a",
+  "criteria": "f63680c2569261c7ffbc47c4a0b8aa876e2a49a1",
+  "runtimeSource": "e319e785570a5a7a8b413b7c2112835397f02d20",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 983268017,
+    "executableSha256": "18b0cbb1a6ad3a9c1257c2d5a5abc74d1696d890aea9f17a7426a5cd3e4c9c20",
+    "inventory": {
+      "privatePath": ".local/development/p5miss-outside-copy.json",
+      "sha256": "eee597b48693f75369f1782e6ba387247e6461ccb4a6fff9a6b0babaec2a07c0"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5miss-package-result.json",
+      "sha256": "a480b4ed33c61c48106a64ac57d074e4629c62f91a9fde41a79b8e6c81940533"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T043425Z-6a7429d8/uat-stdout.log",
+      "sha256": "21fc8d159d8fb9b4e0573f1b029753aeb2644393e7df8a534b74b2b4a7a8d4da"
+    },
+    "startedUtc": "2026-12-19T04:34:25.6832057Z",
+    "finishedUtc": "2026-12-19T04:35:16.2499418Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5miss-offline.json",
+    "sha256": "c9640cb47e35d9f911cb09000367998e4407be8e38956d2b0a4e72dce8e33688"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T043545Z-3788e993883341c5a13439b067ae8ba7/result.json",
+        "sha256": "30535746d8d48ee0c9251bac36c2dd44f6b3668d23c325beda6647d28e1dffee"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T043552Z-c41f4aa1545540da96e2c3d28e0e5f42/result.json",
+        "sha256": "227ca879c40de33b3a15de0b13513a4dfc533fca735f3d964657fc1d28f03db6"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 101,
+      "report": {
+        "privatePath": ".local/development/p5miss-unit-20261219T043520Z/result.json",
+        "sha256": "2728956a795a731596d2757340ab370e6e172a890dc033ddf2c0abfa1e9851f3"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T043641Z-20423dca69444fe89aaf03774262e20b/result.json",
+        "sha256": "c3fddc6f5635f934b004c7f64026068f7d10d96e659899cc5fb9d780a2fd1baf"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5miss-attach-result.json",
+        "sha256": "d8e1a6719df35b53817005711cd9699b282b38daa2508b7bd81fb111b0d424a7"
+      }
+    },
+    "ChargeMissSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5miss-ingress-20261219T043821Z/result.json",
+        "sha256": "d64c1a97d6ed9f61ec66ddcfc35c9a821b6d0e67859bff8cd816a3344e2cca11"
+      },
+      "views": {
+        "privatePath": ".local/development/p5miss-ingress-verification.json",
+        "sha256": "1bbc05e960b2d13c074e412243e9043ade1826823fec32edd95b491b3f616f52"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5miss-real-outer-stop.json",
+    "sha256": "cbb9d150941c5eccd9a03d9aa3295af864d8ee0c12d4adfbadd5fb84cb1255f6"
+  },
+  "testsFinishedUtc": "2026-12-19T04:38:49.0634595Z",
+  "helperRevision": "e319e785570a5a7a8b413b7c2112835397f02d20",
+  "offlineVerifier": {
+    "passed": 147,
+    "report": {
+      "privatePath": ".local/development/p5miss-verifier.json",
+      "sha256": "116995e623f102159afd57561e967a686980c66262078d9430723e31d8cbafa4"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "No C++ warning found in the final packaging log. Earlier full rebuild reported existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp.",
+  "automatedPassed": 409,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5miss-code.md",
+      "sha256": "779b47544000d0042ec8402b39b829199ba5cc1679687389fc154fa51bd35ecc"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5miss-req.md",
+      "sha256": "03328ba9881ea8956ab7e263fc035c07630ef1f043208121444c48166cab742e"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-charge-miss.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A’s short roll survived refresh and handoff. B had no Charge controls. A declined the re-roll once, received one accepted HTTP 200 and saw both original faces, the charger and no move while waiting. Refresh cleared the result. B had the next Movement decision. Both histories confirmed the roll, unchanged vehicles, no spend and two command phase gains.",
+  "limits": "One initial unmodified ground Charge in the two-vehicle game. No replacement roll result, multiple chargers, move decline, Fight controls or Linux proof.",
+  "superseded": {
+    "source": "e9d0bf8115bf9af4936a6d20829200cf187a22b1",
+    "code": {
+      "privatePath": ".local/development/p5miss-initial-e9d0bf8/p5miss-code.md",
+      "sha256": "bdee2a45a0e027d18c5df49190518e6d3e3421df58bc7fb8ae9f1a9a7196c6ac"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5miss-initial-e9d0bf8/p5miss-req.md",
+      "sha256": "fd078c90df9f41c0ffad412b4ef657997f0a06b85e81a159c8ed4023a580b9a5"
+    },
+    "priorUnitReport": {
+      "privatePath": ".local/development/p5miss-initial-e9d0bf8/p5miss-unit-summary.json",
+      "sha256": "15cbe3025cbbf04746e2e943737010da5740c99c46a5b3b7092b5e87b34390b0"
+    },
+    "status": "Both reviewers requested narrower event paging, stricter roll verification and matching test variable names. No Attach or visible launch on that checkpoint. Fresh independent reviews and checks on the repair."
+  },
+  "secondReview": {
+    "source": "c97ddd1cc97bd8c7a38b8027343049d7d13ef1dc",
+    "code": {
+      "privatePath": ".local/development/p5miss-initial-c97ddd1/p5miss-code.md",
+      "sha256": "8276535d31b987bfcb96332a0d2dd846a09e8314e954dce7fc898e4a02ba5a55"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5miss-initial-c97ddd1/p5miss-req.md",
+      "sha256": "72fda38984570f21ad5c3e659e18c09a0d902fd56731bb5e701bf7c809db4a95"
+    },
+    "priorUnitReport": {
+      "privatePath": ".local/development/p5miss-initial-c97ddd1/p5miss-unit-summary.json",
+      "sha256": "f3e7bfc18e4eb46470013e6e5eed8f5a3051e648f8851e2fd844b291a5a95629"
+    },
+    "status": "CODE found that a second copy of the no-move message persisted in the footer during refresh. Requirements passed. No Attach or visible launch on that checkpoint. Fresh independent reviews and checks on the repair."
+  }
+}

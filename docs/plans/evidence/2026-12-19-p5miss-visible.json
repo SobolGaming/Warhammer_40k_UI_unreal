@@ -1,0 +1,85 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "b1ecf6762316998f20ef72d6e4b2d83980e5642a",
+  "criteria": "f63680c2569261c7ffbc47c4a0b8aa876e2a49a1",
+  "runtimeSource": "e319e785570a5a7a8b413b7c2112835397f02d20",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 983268017,
+    "executableSha256": "18b0cbb1a6ad3a9c1257c2d5a5abc74d1696d890aea9f17a7426a5cd3e4c9c20",
+    "inventory": {
+      "privatePath": ".local/development/p5miss-outside-copy.json",
+      "sha256": "eee597b48693f75369f1782e6ba387247e6461ccb4a6fff9a6b0babaec2a07c0"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5miss-package-result.json",
+      "sha256": "a480b4ed33c61c48106a64ac57d074e4629c62f91a9fde41a79b8e6c81940533"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "cfbc86eeca6db1ae1817b2aecc116341874ace30",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5miss-visible-20261219T044040Z-38edccf5ae604dd6add6f5f155d42751/result.json",
+    "sha256": "c9fd9f0fbeb7195d57343b18df3d2749413c4007ec566aaa8684a079dad9aa65"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T04:40:40.2781022Z",
+    "finishedUtc": "2026-12-19T04:41:43.1499272Z",
+    "gameLifetimeSeconds": 60.2690806,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 16,
+    "index": {
+      "privatePath": ".local/development/p5miss-visible-captures/index.json",
+      "sha256": "340fb24652eb2a170985bec79064c233d1bc16afa882ea25d206033e90ef442e"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5miss-screen-verify.json",
+    "sha256": "96abc8ce5ba20b2a37901af9f615167abffe305dcc22296d20453a23fb927623"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5miss-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T04:41:45.0062172Z"
+  },
+  "P5MISS-V1": "A saw 4 + 2 for a pending total of 6 and the one CP re-roll. Refresh preserved revision 106 with zero acceptances. B waited without the roll or either button. A's offer returned unchanged after private handoff.",
+  "P5MISS-V2": "A declined once. HTTP 200, one acceptance and revision 154 accompanied the original dice and sum, A’s charger and “No Charge Move possible” above the waiting state. A capture during refresh showed a neutral syncing footer and no result. The result remained cleared after refresh. After handoff B saw the Movement choice for one Khorne Lord of Skulls. No further command was sent.",
+  "limits": "Windows standalone game. This covers one missed ground Charge after declining the original re-roll. No forced history failure, replacement dice, Fight controls or Linux run.",
+  "log": {
+    "privatePath": ".local/development/p5miss-visible-20261219T044040Z-38edccf5ae604dd6add6f5f155d42751/native.log",
+    "sha256": "79c951cf03bb8c23d125cb3cf1811634fd35320accdfd7ed24bf5d767edcfffa"
+  },
+  "closeMarkers": 1,
+  "displayMatchesVerifiedRoll": true,
+  "helperRevision": "e319e785570a5a7a8b413b7c2112835397f02d20"
+}

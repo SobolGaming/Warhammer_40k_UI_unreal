@@ -6,12 +6,13 @@ class FJsonObject;
 
 namespace LiveCoreAttackOutcome
 {
-// Retain with the exact pending command. Index comes from AttackDice.OptionIds.
+// Retain with the exact pending command. Only an attack die choice has an index.
 struct FChoice
 {
     FString RequestDigest;
     FString OptionId;
     int32 Index = INDEX_NONE;
+    bool bChargeDecline = false;
 };
 
 // Transport only. Never copy the cursors or event records into HUD state.
@@ -45,6 +46,16 @@ struct FResult
     int32 Attacks = 0;
 };
 
+struct FChargeResult
+{
+    FString UnitId;
+    int32 Values[2] = {};
+    int32 Total = 0;
+    bool bMoveAvailable = false;
+};
+
+TOptional<FChargeResult> ReadChargeMiss(const FString& Text, const FRange& Range, const FChoice& Choice,
+    const FString& NextDigest);
 FString DecisionDigest(const TSharedPtr<FJsonObject>& Decision);
 TOptional<FRange> ReadRange(const TSharedPtr<FJsonObject>& Receipt, int64 ExpectedRevision);
 FString NextDecisionDigest(const TSharedPtr<FJsonObject>& ProjectionEnvelope, const FRange& Range);

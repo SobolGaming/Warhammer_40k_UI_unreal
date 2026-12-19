@@ -226,6 +226,7 @@ def check_events(events, game, original, request):
 
 
 def verify(saved):
+    sources = {}
     session, before = saved["session_id"], saved["baseline"]
     require(re.fullmatch(r"session-p3rect-[a-f0-9]{32}", session) and set(before) == {A, B}, "invalid session")
     for viewer in (A, B):
@@ -237,6 +238,8 @@ def verify(saved):
                 "unexpected battlefield change or CP spend")
         events = multi.viewer_events(session, viewer, original, row, view)
         check_events(events, view["game_id"], original, request)
+        sources[viewer] = digest(events[3]["payload"]["charge_roll_request"])
+    return sources
 
 
 def main():

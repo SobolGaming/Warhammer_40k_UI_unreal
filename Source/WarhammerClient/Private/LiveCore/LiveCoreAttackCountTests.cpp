@@ -2,7 +2,10 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Migration/CoreBoundaryEvidence.h"
 #include "Misc/AutomationTest.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 
 namespace LiveCoreAttackCountTest
 {
@@ -80,6 +83,17 @@ FString CountProjection()
         "current_values":[5,2],"current_total":7,"rerolls":[],"result_override":null})"));
     Wire.ReplaceInline(TEXT("$use"), UseId);
     Wire.ReplaceInline(TEXT("$decline"), PassId);
+    return Wire;
+}
+
+FString ChargeProjection()
+{
+    FString Wire = CountProjection();
+    Wire.ReplaceInline(TEXT("shooting"), TEXT("charge"));
+    Wire.ReplaceInline(TEXT("number_of_attacks_roll"), TEXT("charge_roll"));
+    Wire.ReplaceInline(TEXT("ranged_attack_count_scope_id"), TEXT("charge_action_id"));
+    Wire.ReplaceInline(TEXT("Scope-A"), TEXT("charge-roll:Result-A"));
+    Wire.ReplaceInline(TEXT("Attack count"), TEXT("Charge distance for Unit-A"));
     return Wire;
 }
 
@@ -237,12 +251,7 @@ bool FLiveCoreChargeRollDetailsTest::RunTest(const FString& Parameters)
     using namespace LiveCoreAttackCountTest;
     using Presentation = ELiveCoreDecisionPresentation;
     const FString Shooting = CountProjection();
-    FString Wire = Shooting;
-    Wire.ReplaceInline(TEXT("shooting"), TEXT("charge"));
-    Wire.ReplaceInline(TEXT("number_of_attacks_roll"), TEXT("charge_roll"));
-    Wire.ReplaceInline(TEXT("ranged_attack_count_scope_id"), TEXT("charge_action_id"));
-    Wire.ReplaceInline(TEXT("Scope-A"), TEXT("charge-roll:Result-A"));
-    Wire.ReplaceInline(TEXT("Attack count"), TEXT("Charge distance for Unit-A"));
+    const FString Wire = ChargeProjection();
 
     FLiveCoreState State;
     auto Refresh = [&]()
@@ -298,6 +307,211 @@ bool FLiveCoreChargeRollDetailsTest::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("A current response restores the Charge offer"), Refresh())) { return false; }
     LiveCoreProtocol::InvalidateDecisionPresentation(State);
     TestTrue(TEXT("Dispatch clears the roll and its choices"), !State.ChargeRoll.IsSet() && State.Options.IsEmpty());
+    return true;
+}
+
+namespace LiveCoreAttackCountTest
+{
+namespace Outcome = LiveCoreAttackOutcome;
+namespace Boundary = Warhammer::Migration::E01;
+
+struct FChargeMissTrace
+{
+    FLiveCoreState State;
+    Outcome::FRead History;
+    FString Projection;
+    FString Delta;
+
+    bool Load()
+    {
+        const FString Wire = ChargeProjection();
+        TSharedPtr<FJsonObject> Envelope, Next;
+        Boundary::FReadError Error;
+        if (!ReadCount(Wire, State) || !State.ChargeRoll.IsSet() || !HasChoices(State) ||
+            !Boundary::ParseObject(Wire, Envelope, Error)) { return false; }
+        const auto View = Envelope->GetObjectField(TEXT("projection"));
+        const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+        History.Choice = {Outcome::DecisionDigest(Pending), PassId, INDEX_NONE, true};
+        if (History.Choice.RequestDigest.IsEmpty() ||
+            !State.ChargeRoll->RequestDigest.Equals(History.Choice.RequestDigest, ESearchCase::CaseSensitive)) { return false; }
+        History.Range = {TEXT("session-Test"), TEXT("game-Test"), TEXT("player-a"), FString::ChrN(64, TEXT('F')),
+            FString::ChrN(64, TEXT('T')), FString::ChrN(64, TEXT('a')), State.SessionRevision, 63};
+
+        const auto Encode = [](const TSharedPtr<FJsonObject>& Object)
+        {
+            FString Text;
+            FJsonSerializer::Serialize(Object.ToSharedRef(), TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Text));
+            return Text;
+        };
+        // The recorded request omits the view metadata. Keep the issued pass payload and original dice.
+        Pending->RemoveField(TEXT("schema_version"));
+        Pending->RemoveField(TEXT("is_parameterized"));
+        const auto Pass = Pending->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"));
+        const auto Roll = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"))
+            ->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"));
+        const FString Movement = TEXT(R"({"actor_id":"player-b","request_id":"Request-Next","decision_type":"select_movement_unit",
+            "options":[{"option_id":"Unit-B","label":"Unit B","payload":{"unit_instance_id":"Unit-B"}}],"payload":{"finite":true}})");
+        Delta = TEXT(R"({"schema_version":"event-delta-v6-viewer-identities","visibility_role":"player",
+            "session_id":"session-Test","game_id":"game-Test","from_revision":56,"to_revision":63,
+            "supplied_cursor":"$from","next_cursor":"$to","projection_state_hash":"$hash",
+            "has_more":false,"resync_required":false,"resync_reason":null,"command_id":null,
+            "retention_limit":500,"revision_retention_limit":500,"events":[
+                {"sequence_number":57,"event_id":"E1","event_type":"decision_recorded","payload":{
+                    "request":$request,"result":{"actor_id":"player-a","decision_type":"use_stratagem","request_id":"Request-A",
+                        "result_id":"Decline-A","selected_option_id":"decline_stratagem_window","payload":$pass}}},
+                {"sequence_number":58,"event_id":"E2","event_type":"stratagem_window_declined","payload":{
+                    "game_id":"game-Test","player_id":"player-a","phase":"charge","battle_round":2,"active_player_id":"player-a",
+                    "trigger_kind":"after_dice_roll","timing_window_id":"Window-A","decision_type":"use_stratagem",
+                    "request_id":"Request-A","result_id":"Decline-A"}},
+                {"sequence_number":59,"event_id":"E3","event_type":"charge_roll_resolved","payload":$resolution},
+                {"sequence_number":60,"event_id":"E4","event_type":"charge_no_move_possible","payload":$resolution},
+                {"sequence_number":61,"event_id":"E5","event_type":"charge_phase_completed","payload":{
+                    "game_id":"game-Test","battle_round":2,"active_player_id":"player-a","phase":"charge",
+                    "phase_body_status":"charge_phase_complete","skipped_unit_ids":[]}},
+                {"sequence_number":62,"event_id":"E6","event_type":"command_points_gained","payload":{}},
+                {"sequence_number":63,"event_id":"E7","event_type":"decision_requested","payload":$next}
+            ]})");
+        Delta.ReplaceInline(TEXT("$resolution"), TEXT(R"({"phase":"charge","phase_body_status":"no_move_possible",
+            "unit_instance_id":"Unit-A","maximum_distance_inches":7,"charge_move_available":false,"charge_roll_modifiers":[],
+            "reachable_target_distances_inches":{},"reachable_target_unit_instance_ids":[],
+            "roll_result":{"status":"no_move_possible","move_available":false,"value":7,"reachable_target_distances_inches":{},
+                "request":{"request_id":"Request-Roll","game_id":"game-Test","battle_round":2,"player_id":"player-a",
+                    "unit_instance_id":"Unit-A","roll_modifiers":[],"take_to_the_skies":false,"spec":$spec,
+                    "source_decision_request_id":"Request-Select","source_decision_result_id":"Result-A"},
+                "roll_state":$roll,"modified_roll":$modified,
+                "movement_budget":{"maximum_distance_inches":7,"distance_modifiers":[],"roll_limit":null,"modified_roll":$modified}}})"));
+        Delta.ReplaceInline(TEXT("$modified"), TEXT(R"({"unmodified":{"roll_id":"Roll-A","roll_type":"charge_roll","value":7,
+            "component_values":[5,2],"result_override":null},"intrinsic_offset":0,"modifiers":[],"unbounded_value":7,
+            "modified_value":7,"final_value":7,"applied_modifier_ids":[]})"));
+        Delta.ReplaceInline(TEXT("$from"), *History.Range.FromCursor);
+        Delta.ReplaceInline(TEXT("$to"), *History.Range.ToCursor);
+        Delta.ReplaceInline(TEXT("$hash"), *History.Range.ProjectionHash);
+        Delta.ReplaceInline(TEXT("$request"), *Encode(Pending));
+        Delta.ReplaceInline(TEXT("$pass"), *Encode(Pass));
+        Delta.ReplaceInline(TEXT("$roll"), *Encode(Roll));
+        Delta.ReplaceInline(TEXT("$spec"), *Encode(Roll->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec"))));
+        Delta.ReplaceInline(TEXT("$next"), *Movement);
+
+        if (!Boundary::ParseObject(Movement, Next, Error)) { return false; }
+        Next->SetStringField(TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities"));
+        Next->SetBoolField(TEXT("is_parameterized"), false);
+        View->SetObjectField(TEXT("pending_decision"), Next);
+        View->SetStringField(TEXT("current_battle_phase"), TEXT("movement"));
+        View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+        View->SetStringField(TEXT("projection_state_hash"), History.Range.ProjectionHash);
+        Envelope->SetStringField(TEXT("projection_state_hash"), History.Range.ProjectionHash);
+        Envelope->SetStringField(TEXT("event_cursor"), History.Range.ToCursor);
+        Envelope->SetNumberField(TEXT("session_revision"), 63);
+        Projection = Encode(Envelope);
+        FString ReadError;
+        return LiveCoreProtocol::ReadProjection(Projection, History.Range.Session, State, ReadError,
+            History.Range.Viewer, History.Range.Game, &History) && !History.NextDigest.IsEmpty();
+    }
+
+    TOptional<Outcome::FChargeResult> Read(const FString& Text) const
+    {
+        return Outcome::ReadChargeMiss(Text, History.Range, History.Choice, History.NextDigest);
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeMissDetailsTest,
+    "Warhammer.LiveCore.Unit.Charge.MissDetails", LiveCoreAttackCountTest::CountFlags)
+bool FLiveCoreChargeMissDetailsTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackCountTest;
+    FChargeMissTrace Trace;
+    if (!TestTrue(TEXT("Synthetic decline and next Movement projection"), Trace.Load())) { return false; }
+    const auto Result = Trace.Read(Trace.Delta);
+    if (!TestTrue(TEXT("A declined re-roll can be followed by a CP gain"), Result.IsSet())) { return false; }
+    TestEqualSensitive(TEXT("Original charger"), Result->UnitId, FString(TEXT("Unit-A")));
+    TestTrue(TEXT("Settled dice, total and Core's no-move result"), Result->Values[0] == 5 &&
+        Result->Values[1] == 2 && Result->Total == 7 && !Result->bMoveAvailable);
+
+    // Change both resolution events together, leaving the offered request intact.
+    const int32 At = Trace.Delta.Find(TEXT("charge_roll_resolved"), ESearchCase::CaseSensitive);
+    if (!TestTrue(TEXT("Synthetic resolution events"), At != INDEX_NONE)) { return false; }
+    auto Reject = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To)
+    {
+        FString Tail = Trace.Delta.Mid(At);
+        if (!TestTrue(Label, Tail.ReplaceInline(From, To, ESearchCase::CaseSensitive) >= 2)) { return; }
+        TestFalse(Label, Trace.Read(Trace.Delta.Left(At) + Tail).IsSet());
+    };
+    Reject(TEXT("Different charger"), TEXT("Unit-A"), TEXT("unit-A"));
+    Reject(TEXT("Different roll identity"), TEXT("Roll-A"), TEXT("Roll-B"));
+    Reject(TEXT("Reordered dice with the same total"), TEXT("[5,2]"), TEXT("[2,5]"));
+    Reject(TEXT("Altered settled components"), TEXT(R"("component_values":[5,2])"), TEXT(R"("component_values":[4,3])"));
+    Reject(TEXT("Missing selection result"), TEXT(R"("source_decision_result_id":"Result-A")"), TEXT(R"("other":"Result-A")"));
+    Reject(TEXT("Empty selection request"), TEXT(R"("source_decision_request_id":"Request-Select")"),
+        TEXT(R"("source_decision_request_id":" ")"));
+    Reject(TEXT("Intermediate roll drift"), TEXT(R"("modified_value":7)"), TEXT(R"("modified_value":9)"));
+    Reject(TEXT("Unexpected cap"), TEXT(R"("roll_limit":null)"), TEXT(R"("roll_limit":3)"));
+    Reject(TEXT("Unexpected distance modifier"), TEXT(R"("distance_modifiers":[])"), TEXT(R"("distance_modifiers":[{}])"));
+    Reject(TEXT("Modified total"), TEXT(R"("final_value":7)"), TEXT(R"("final_value":8)"));
+    Reject(TEXT("Wrong distance"), TEXT(R"("maximum_distance_inches":7)"), TEXT(R"("maximum_distance_inches":8)"));
+    Reject(TEXT("Reachable enemy"), TEXT(R"("reachable_target_distances_inches":{})"),
+        TEXT(R"("reachable_target_distances_inches":{"Unit-B":6})"));
+    Reject(TEXT("Move available"), TEXT(R"("move_available":false)"), TEXT(R"("move_available":true)"));
+    Reject(TEXT("Other phase status"), TEXT(R"("phase_body_status":"no_move_possible")"), TEXT(R"("phase_body_status":"move_pending")"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeMissScopeTest,
+    "Warhammer.LiveCore.Unit.Charge.MissScope", LiveCoreAttackCountTest::CountFlags)
+bool FLiveCoreChargeMissScopeTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackCountTest;
+    FChargeMissTrace Trace;
+    if (!TestTrue(TEXT("Matching history before mutation"), Trace.Load() && Trace.Read(Trace.Delta).IsSet())) { return false; }
+    auto Reject = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To)
+    {
+        const int32 At = Trace.Delta.Find(From, ESearchCase::CaseSensitive);
+        if (!TestTrue(Label, At != INDEX_NONE)) { return; }
+        TestFalse(Label, Trace.Read(Trace.Delta.Left(At) + To + Trace.Delta.Mid(At + FCString::Strlen(From))).IsSet());
+    };
+    const auto& Range = Trace.History.Range;
+    Reject(TEXT("Stale cursor"), *Range.FromCursor, *Range.ToCursor);
+    Reject(TEXT("Wrong game"), TEXT("game-Test"), TEXT("game-test"));
+    Reject(TEXT("Wrong revision"), TEXT(R"("to_revision":63)"), TEXT(R"("to_revision":64)"));
+    Reject(TEXT("Partial history"), TEXT(R"("has_more":false)"), TEXT(R"("has_more":true)"));
+    Reject(TEXT("Changed offered request"), TEXT("Fingerprint"), TEXT("Other"));
+    Reject(TEXT("Wrong result ID"), TEXT("Decline-A"), TEXT("Decline-B"));
+    Reject(TEXT("Different selection"), TEXT(R"("selected_option_id":"decline_stratagem_window")"),
+        TEXT(R"("selected_option_id":"use_stratagem")"));
+    Reject(TEXT("Changed pass payload"), TEXT(R"("selected_option_id":"decline_stratagem_window","payload":{)"),
+        TEXT(R"("selected_option_id":"decline_stratagem_window","payload":{"extra":true,)"));
+    Reject(TEXT("Conflicting event copies"), TEXT("Request-Roll"), TEXT("Other-Roll"));
+    Reject(TEXT("No explicit miss"), TEXT("charge_no_move_possible"), TEXT("charge_move_required"));
+    Reject(TEXT("Other completion game"), TEXT(R"("game_id":"game-Test","battle_round":2,"active_player_id")"),
+        TEXT(R"("game_id":"other","battle_round":2,"active_player_id")"));
+    Reject(TEXT("Missing completion"), TEXT("charge_phase_completed"), TEXT("phase_started"));
+    Reject(TEXT("Second command"), TEXT("command_points_gained"), TEXT("decision_recorded"));
+    Reject(TEXT("Re-roll"), TEXT("command_points_gained"), TEXT("dice_reroll_resolved"));
+    Reject(TEXT("CP spend"), TEXT("command_points_gained"), TEXT("command_points_spent"));
+    Reject(TEXT("Further charge"), TEXT("command_points_gained"), TEXT("charge_move_required"));
+    Reject(TEXT("Wrong next decision"), TEXT("Request-Next"), TEXT("Request-Other"));
+    auto Other = Range;
+    Other.Viewer = TEXT("player-b");
+    TestFalse(TEXT("Wrong viewer"), Outcome::ReadChargeMiss(Trace.Delta, Other, Trace.History.Choice, Trace.History.NextDigest).IsSet());
+    auto Wrong = Trace.History.Choice;
+    Wrong.bChargeDecline = false;
+    TestFalse(TEXT("Unrelated command"), Outcome::ReadChargeMiss(Trace.Delta, Range, Wrong, Trace.History.NextDigest).IsSet());
+
+    auto& State = Trace.State;
+    State.ChargeOutcome = Trace.Read(Trace.Delta);
+    TestTrue(TEXT("Only the settled roll remains while A waits"), State.ChargeOutcome.IsSet() && !State.ChargeRoll.IsSet() &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && State.Options.IsEmpty());
+    TestTrue(TEXT("A new delivery at the same revision clears the result"),
+        ReadCount(Trace.Projection, State) && !State.ChargeOutcome.IsSet());
+    State.ChargeOutcome = Trace.Read(Trace.Delta);
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    TestFalse(TEXT("Refresh hides the previous result immediately"), State.ChargeOutcome.IsSet());
+    FString Error;
+    const FString WrongPhase = Trace.Projection.Replace(TEXT(R"("current_battle_phase":"movement")"),
+        TEXT(R"("current_battle_phase":"charge")"));
+    TestTrue(TEXT("A different phase still loads but cannot trigger a history read"),
+        LiveCoreProtocol::ReadProjection(WrongPhase, Range.Session, State, Error, Range.Viewer, Range.Game, &Trace.History) &&
+        Trace.History.NextDigest.IsEmpty() && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
     return true;
 }
 

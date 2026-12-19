@@ -29,7 +29,7 @@ struct FLiveCoreSessionCreationTestAccess
     static void MissingHistoryCredential(FLiveCoreSession& Client, FLiveCoreState&& Candidate)
     {
         Client.PlayerToken.Reset();
-        Client.FetchAttackOutcome(MoveTemp(Candidate), LiveCoreAttackOutcome::FRead{});
+        Client.FetchRollOutcome(MoveTemp(Candidate), LiveCoreAttackOutcome::FRead{});
     }
     static void BlockRequests(FLiveCoreSession& Client, int32& Count)
     {
