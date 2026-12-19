@@ -1,12 +1,34 @@
 # Unreal client migration and development plan
 
-**Revision 279, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 280, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CH4 — Explain a missed Charge
+
+[PR #43](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/43) merged at 2026-12-19 04:21:28 UTC as `b1ecf6762316998f20ef72d6e4b2d83980e5642a`. Branch `codex/p5-charge-miss` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See the [Charge roll contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3068) and [resolution events](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/charge_roll_flow.py#L310-L325).
+
+### Related Core gap
+
+- [ ] **P4-CH2 — Decline an optional move after choosing a target.** Blocked by [Core #867](https://github.com/SobolGaming/Warhammer_40k_AI/issues/867). A Windows HTTP check on 2026-12-19 submitted the six documented fields with empty targets and no witness once. Core 49.3.0 returned HTTP 400 `canonical_schema_invalid`. Both revisions, pending requests, proposals, vehicle poses and CP ledgers stayed unchanged. The host stopped normally. The [schema](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/contracts/schemas/proposal-payload.schema.json#L1048) requires a witness that the [engine forbids](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/charge.py#L372). The error did not name the rejected field. Retest the issued optional move once on a compatible pin before adding a separate review and confirmation. Require one recorded decline, unchanged poses and no Fights First grant. This is separate from declining a re-roll or declining target selection.
+
+### Implementation
+
+- [ ] After the actor declines the first Charge re-roll, show both settled dice, the total, the charger and Core's no-move result above the waiting state for the next player. Use the existing two-vehicle game with an initial roll below 11. Stop at B’s Movement decision.
+- [ ] Require a single accepted submission and matching viewer, game, revision, decision, result, original roll and resolved events. Read only the bounded public event range for that command. Hide stale or incomplete outcomes, preserve the known acceptance and usable projection on history failure, and clear the outcome on refresh or handoff.
+- [ ] Check both viewer histories and poses. Distinguish the next turn’s CP gains from a spend. No re-roll replacement, reachable-target result, move, Fight or general history browser in this change.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live short Charge. Verify both histories and cleanup.
+- [ ] **P5MISS-V1 — Inspect the short roll.** Open as A, check both faces and total. Refresh, hand off privately to B and back. Expect the same offer, zero accepted commands and no controls for B.
+- [ ] **P5MISS-V2 — Keep the dice and inspect the outcome.** Decline once. Expect HTTP 200, one acceptance, the original dice and a clear missed Charge message while A waits. Refresh to clear the result and hand off to B. Check Movement, then close. Verify both histories, unchanged vehicles and normal CP gains.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-miss.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-CH1 — Make a ground Charge Move
 
