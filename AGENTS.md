@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P5-SH9** on `codex/p5-physical-weapons` from PR #77 merge `30fb154`. Follow [Physical weapon copies](docs/development/p5-physical-weapons.md) with Core 49.3.0. Stop at the first D3 re-roll offer.
+Completed **[P5-SH9 / PR #78](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/78)** on `codex/p5-physical-weapons` from PR #77 merge `30fb154`. Follow [Physical weapon copies](docs/development/p5-physical-weapons.md) with Core 49.3.0. Acceptance ends at the first D3 re-roll offer. [757 checks](docs/plans/evidence/2026-12-19-p5physical-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5physical-visible.json) passed. No owner retest is required.
 
 Completed **[P3-OVAL1 / PR #77](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/77)** on `codex/p3-oval-inspection` from PR #76 merge `a0ef50f`. Follow [Oval inspection](docs/development/p3-oval-inspection.md) with Core 49.3.0. Acceptance ends at A’s first Movement selection with both vehicles placed. [749 checks](docs/plans/evidence/2026-12-19-p3oval-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p3oval-visible.json) passed. No owner retest is required.
 

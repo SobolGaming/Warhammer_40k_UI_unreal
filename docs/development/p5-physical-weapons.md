@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5physical-client-executable.txt'
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5physical-native.json) and [P5PHYSICAL-V1 and V2](../plans/evidence/2026-12-19-p5physical-visible.json) passed. Reproduction is optional.
+
 ## P5PHYSICAL-V1 — Choose identical weapons individually
 
 1. Open as A in a compact window. Check that all three cannon choices have distinct numbers and no weapon starts selected. Check that ordinary review is disabled. Choose the third cannon and the first cannon in that order. Review the selected weapons and check that only 1 and 3 are shown, in that order.
