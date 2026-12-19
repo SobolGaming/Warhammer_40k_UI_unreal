@@ -2916,17 +2916,17 @@ TOptional<FLiveCoreFightStratagem> ClarityOffer(const TSharedPtr<FJsonObject>& P
     return Result;
 }
 
-// Bind the public line-of-sight record to this exact one-model pair.
+// Bind the public line-of-sight record to the owner of this exact weapon copy.
 // A partially visible model is still a valid target when Core offers it.
 bool MatchesShotWitness(const TSharedPtr<FJsonObject>& Candidate, const FLiveCoreShootingOffer& Offer,
-    const FString& Ruleset)
+    const FLiveCoreShot& Shot, const FString& Ruleset)
 {
     const auto Witness = Object(Candidate, TEXT("line_of_sight_witness"));
     const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
     bool bVisible = false, bFull = false;
     if (!IsString(Witness, TEXT("los_cache_key"), *Offer.VisibilityKey) ||
         !IsString(Witness, TEXT("ruleset_descriptor_hash"), *Ruleset) ||
-        !IsString(Witness, TEXT("observer_model_id"), *Offer.AttackerModelId) ||
+        !IsString(Witness, TEXT("observer_model_id"), *Shot.AttackerModelId) ||
         !ExactStrings(Witness, TEXT("target_model_ids"), {*Offer.TargetModelId}) ||
         !ExactStrings(Witness, TEXT("visible_model_ids"), {*Offer.TargetModelId}) ||
         !Boolean(Witness, TEXT("unit_visible"), bVisible) || !bVisible ||
@@ -3350,14 +3350,68 @@ void BindWeaponGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
     for (int32 I = 0; I < 2; ++I) { State.Options[I].Label = TEXT("Resolve ") + Names[I]; }
 }
 
+// PlacedUnitId is populated only after the public model and unit cards,
+// ownership, placement and physical/rules membership agree. Keep this first
+// squad editor limited to five Rangers and exactly one enemy Forgefiend.
+bool RangerRifleBoard(const TSharedPtr<FJsonObject>& Projection, const FLiveCoreState& State,
+    const FLiveCoreShootingOffer& Offer)
+{
+    const auto Units = Object(Projection, TEXT("unit_display_by_id"));
+    if (!Exact(Offer.ViewerId, TEXT("player-a")) || State.Models.Num() != 6 || State.UnplacedModelCount ||
+        !IsString(Object(Units, *Offer.UnitId), TEXT("datasheet_id"), TEXT("000000592"))) { return false; }
+    int32 Members = 0;
+    for (const auto& Model : State.Models)
+    {
+        if (Exact(Model.PlacedUnitId, Offer.UnitId))
+        {
+            if (!Exact(Model.OwnerPlayerId, Offer.ViewerId) || Model.RadiusInches <= 0) { return false; }
+            ++Members;
+        }
+        else if (Model.PlacedUnitId.IsEmpty() || !Exact(Model.OwnerPlayerId, TEXT("player-b")) || !Model.Ellipse ||
+            !IsString(Object(Units, *Model.PlacedUnitId), TEXT("datasheet_id"), TEXT("000002638"))) { return false; }
+    }
+    return Members == 5;
+}
+
+constexpr const TCHAR* RangerRifleGear = TEXT("000000592:long-rifle");
+constexpr const TCHAR* RangerPistolGear = TEXT("000000592:shuriken-pistol");
+
+// Ten rows, two different physical weapons per placed Ranger. Inventory order
+// is for display only. Core's per-copy candidate decides which rifle can fire.
+bool RangerWeapon(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FLiveCoreShot& Shot)
+{
+    const bool bRifle = Exact(Shot.WargearId, RangerRifleGear);
+    return (bRifle || Exact(Shot.WargearId, RangerPistolGear)) &&
+        Exact(Shot.ProfileId, Shot.WargearId + TEXT(":standard")) &&
+        Exact(Shot.WeaponName, bRifle ? TEXT("Long rifle") : TEXT("Shuriken pistol")) &&
+        State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+        { return Exact(Model.Id, Shot.AttackerModelId) && Exact(Model.PlacedUnitId, Offer.UnitId); }) &&
+        !Offer.Weapons.ContainsByPredicate([&](const FLiveCoreShot& Prior)
+        { return Exact(Prior.AttackerModelId, Shot.AttackerModelId) && Exact(Prior.WargearId, Shot.WargearId); });
+}
+
+bool OutOfRangeRangerWeapon(const TSharedPtr<FJsonObject>& Candidate, const FLiveCoreShot& Shot)
+{
+    return Exact(Shot.UnavailableReason, TEXT("out_of_range")) && Null(Candidate, TEXT("observer_model_id")) &&
+        Null(Candidate, TEXT("line_of_sight_witness")) && ExactStrings(Candidate, TEXT("target_visible_model_ids"), {}) &&
+        ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {});
+}
+
 // The declaration editor supports one opponent and one to three eligible Normal weapons.
 bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonObject>& Models,
-    FLiveCoreShootingOffer& Offer, const FString& Ruleset)
+    FLiveCoreShootingOffer& Offer, const FString& Ruleset, const TSharedPtr<FJsonObject>& Projection,
+    const FLiveCoreState& State)
 {
     const TArray<TSharedPtr<FJsonValue>> *Weapons = nullptr, *Candidates = nullptr;
     if (!Array(Proposal, TEXT("available_weapons"), Weapons) || Weapons->IsEmpty() || Weapons->Num() > 64 ||
-        !Array(Proposal, TEXT("target_candidates"), Candidates) || Weapons->Num() != Candidates->Num() ||
-        !SinglePlacedModel(Models, Offer.UnitId, Offer.ViewerId, Offer.AttackerModelId)) { return false; }
+        !Array(Proposal, TEXT("target_candidates"), Candidates) || Weapons->Num() != Candidates->Num()) { return false; }
+    FString SingleAttacker;
+    if (!SinglePlacedModel(Models, Offer.UnitId, Offer.ViewerId, SingleAttacker))
+    {
+        if (Weapons->Num() != 10 || !RangerRifleBoard(Projection, State, Offer)) { return false; }
+        Offer.bRangerRifle = true;
+    }
+    else { Offer.AttackerModelId = SingleAttacker; }
     const FString Enemy = Exact(Offer.ViewerId, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a");
     TMap<FString, int32> Indices;
     for (const auto& Value : *Weapons)
@@ -3366,12 +3420,14 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         const auto Weapon = Value->AsObject();
         const auto Profile = Object(Weapon, TEXT("weapon_profile"));
         FLiveCoreShot Shot;
-        if (Weapon->Values.Num() != 5 || !IsString(Weapon, TEXT("model_instance_id"), *Offer.AttackerModelId) ||
+        if (Weapon->Values.Num() != 5 || !String(Weapon, TEXT("model_instance_id"), Shot.AttackerModelId) ||
             !String(Weapon, TEXT("weapon_instance_id"), Shot.WeaponId) || Shot.WeaponId.TrimStartAndEnd().IsEmpty() ||
             !String(Weapon, TEXT("weapon_profile_id"), Shot.ProfileId) || Shot.ProfileId.TrimStartAndEnd().IsEmpty() ||
             !String(Weapon, TEXT("wargear_id"), Shot.WargearId) || Shot.WargearId.TrimStartAndEnd().IsEmpty() ||
             !IsString(Profile, TEXT("profile_id"), *Shot.ProfileId) || !String(Profile, TEXT("name"), Shot.WeaponName) ||
             Shot.WeaponName.TrimStartAndEnd().IsEmpty() || Indices.Contains(Shot.WeaponId)) { return false; }
+        if (Offer.bRangerRifle ? !RangerWeapon(State, Offer, Shot) : !Exact(Shot.AttackerModelId, SingleAttacker))
+        { return false; }
         Indices.Add(Shot.WeaponId, Offer.Weapons.Num());
         Offer.Weapons.Add(MoveTemp(Shot));
     }
@@ -3384,6 +3440,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         bool bLegal = false;
         if (Candidate->Values.Num() != 17 || !String(Candidate, TEXT("weapon_instance_id"), WeaponId) ||
             !Indices.RemoveAndCopyValue(WeaponId, Index) || !Boolean(Candidate, TEXT("is_legal"), bLegal) ||
+            (Offer.bRangerRifle && !MatchesInteger(Candidate, TEXT("hit_roll_modifier"), 0)) ||
             !IsString(Candidate, TEXT("attacker_unit_instance_id"), *Offer.UnitId) ||
             !String(Candidate, TEXT("target_unit_instance_id"), Target) || Target.TrimStartAndEnd().IsEmpty() ||
             !IsString(Candidate, TEXT("visibility_cache_key"), *Offer.VisibilityKey) ||
@@ -3411,13 +3468,20 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         {
             if (!ExactStrings(Candidate, TEXT("shooting_types"), {}) ||
                 !String(Candidate, TEXT("violation_code"), Shot.UnavailableReason) ||
-                Shot.UnavailableReason.TrimStartAndEnd().IsEmpty()) { return false; }
+                Shot.UnavailableReason.TrimStartAndEnd().IsEmpty() ||
+                (Offer.bRangerRifle && !OutOfRangeRangerWeapon(Candidate, Shot))) { return false; }
             continue;
         }
-        if (++Offer.EligibleCount > FLiveCoreShootingOffer::MaxEligibleWeapons || !MatchesShotWitness(Candidate, Offer, Ruleset) ||
+        if (Offer.bRangerRifle)
+        {
+            if (Offer.EligibleCount != 0 || !Exact(Shot.WargearId, RangerRifleGear)) { return false; }
+            Offer.AttackerModelId = Shot.AttackerModelId;
+        }
+        if (++Offer.EligibleCount > FLiveCoreShootingOffer::MaxEligibleWeapons ||
+            !MatchesShotWitness(Candidate, Offer, Shot, Ruleset) ||
             !Null(Candidate, TEXT("violation_code")) ||
             !ExactStrings(Candidate, TEXT("shooting_types"), {TEXT("normal")}) ||
-            !IsString(Candidate, TEXT("observer_model_id"), *Offer.AttackerModelId) ||
+            !IsString(Candidate, TEXT("observer_model_id"), *Shot.AttackerModelId) ||
             !ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {*Offer.TargetModelId}) ||
             !ExactStrings(Candidate, TEXT("target_visible_model_ids"), {*Offer.TargetModelId})) { return false; }
         Offer.EligibleIndex = Offer.EligibleCount == 1 ? Index : INDEX_NONE;
@@ -3461,7 +3525,7 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
         !String(Proposal, TEXT("source_decision_result_id"), Offer.SourceResultId) || Offer.SourceResultId.TrimStartAndEnd().IsEmpty() ||
         !String(Proposal, TEXT("visibility_cache_key"), Offer.VisibilityKey) || Offer.VisibilityKey.TrimStartAndEnd().IsEmpty() ||
         !String(Proposal, TEXT("ruleset_descriptor_hash"), Ruleset) || Ruleset.TrimStartAndEnd().IsEmpty() ||
-        !DeclarationInteraction(Pending, Offer.UnitId, false) || !ReadShots(Proposal, Models, Offer, Ruleset)) { return {}; }
+        !DeclarationInteraction(Pending, Offer.UnitId, false) || !ReadShots(Proposal, Models, Offer, Ruleset, Projection, State)) { return {}; }
     return MakeShared<FLiveCoreShootingOffer>(MoveTemp(Offer));
 }
 
@@ -7076,10 +7140,10 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
     {
         if (!Selected.Contains(Index)) { continue; }
         const auto& Shot = Offer.Weapons[Index];
-        if (!Shot.UnavailableReason.IsEmpty()) { return {}; }
+        if (!Shot.UnavailableReason.IsEmpty() || !Exact(Shot.AttackerModelId, Offer.AttackerModelId)) { return {}; }
 
         auto Row = MakeShared<FJsonObject>();
-        Row->SetStringField(TEXT("attacker_model_instance_id"), Offer.AttackerModelId);
+        Row->SetStringField(TEXT("attacker_model_instance_id"), Shot.AttackerModelId);
         Row->SetStringField(TEXT("weapon_instance_id"), Shot.WeaponId);
         Row->SetStringField(TEXT("wargear_id"), Shot.WargearId);
         Row->SetStringField(TEXT("weapon_profile_id"), Shot.ProfileId);
