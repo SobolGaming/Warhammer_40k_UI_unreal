@@ -3790,9 +3790,8 @@ bool IsBattleFocusWindow(const TSharedPtr<FJsonObject>& Projection, const TShare
     const bool bGrant = State.RequestType.TrimStartAndEnd().Equals(TEXT("select_movement_action_grant"), ESearchCase::IgnoreCase);
     const bool bMovement = Field(Payload, TEXT("available_grants")) &&
         (Field(Payload, TEXT("movement_phase_action")) || Field(Payload, TEXT("movement_mode")));
+    // Flitting Shadows also has a separate Charge declaration hook.
     if (!bGrant && !bMovement) { return false; }
-    if ((IsString(Payload, TEXT("movement_phase_action"), TEXT("advance")) && IsString(Payload, TEXT("movement_mode"), TEXT("advance"))) ||
-        (IsString(Payload, TEXT("movement_phase_action"), TEXT("fall_back")) && IsString(Payload, TEXT("movement_mode"), TEXT("fall_back")))) { return false; }
     const auto Units = Object(Projection, TEXT("unit_display_by_id"));
     if (String(Payload, TEXT("unit_instance_id"), Unit) && IsString(Object(Units, *Unit), TEXT("datasheet_id"), TEXT("000000592")))
     { return true; }
@@ -3804,7 +3803,8 @@ bool IsBattleFocusWindow(const TSharedPtr<FJsonObject>& Projection, const TShare
 }
 
 bool BattleFocusContext(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
-    const TSharedPtr<FJsonObject>& Request, const FString& Game, const FLiveCoreState& State, FLiveCoreBattleFocus& Out)
+    const TSharedPtr<FJsonObject>& Request, const FString& Game, const FLiveCoreState& State, FLiveCoreBattleFocus& Out,
+    const TCHAR* Action = TEXT("normal_move"), bool bGeneric = false)
 {
     const auto Board = Object(Projection, TEXT("battlefield_view"));
     const auto Interaction = Object(Board, TEXT("interaction"));
@@ -3819,7 +3819,7 @@ bool BattleFocusContext(const TSharedPtr<FJsonObject>& Projection, const TShared
         !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
         !Revision(Projection, TEXT("battle_round"), Round) || Round <= 0 ||
         !MatchesInteger(Request, TEXT("battle_round"), Round) || !IsString(Request, TEXT("phase"), TEXT("movement")) ||
-        !IsString(Request, TEXT("movement_phase_action"), TEXT("normal_move")) ||
+        !IsString(Request, TEXT("movement_phase_action"), Action) ||
         !String(Request, TEXT("source_decision_request_id"), Out.ActionRequest) ||
         !ScoringAlias(Out.ActionRequest, TEXT("view-request-")) || Exact(Out.ActionRequest, State.RequestId) ||
         !String(Request, TEXT("source_decision_result_id"), Out.ActionResult) ||
@@ -3830,6 +3830,11 @@ bool BattleFocusContext(const TSharedPtr<FJsonObject>& Projection, const TShared
         !ExactStrings(Interaction, TEXT("legal_candidate_refs"), {})) { return false; }
 
     const auto Unit = Object(Object(Projection, TEXT("unit_display_by_id")), *Out.UnitId);
+    if (bGeneric)
+    {
+        return IsString(Unit, TEXT("unit_instance_id"), *Out.UnitId) &&
+            IsString(Unit, TEXT("owner_player_id"), *State.ViewerPlayerId);
+    }
     TArray<FString> Members;
     if (!IsString(Unit, TEXT("datasheet_id"), TEXT("000000592")) ||
         !StringIds(Unit, TEXT("model_instance_ids"), Members) || Members.Num() != 5) { return false; }
@@ -3849,7 +3854,8 @@ bool BattleFocusContext(const TSharedPtr<FJsonObject>& Projection, const TShared
 
 // Verify the entire issued effect and cost before using either description.
 // Neither the movement allowance nor token accounting is calculated locally.
-bool ReadBattleFocusGrant(const TSharedPtr<FJsonObject>& Grant, const FString& Player, FLiveCoreBattleFocus& Out)
+bool ReadBattleFocusGrant(const TSharedPtr<FJsonObject>& Grant, const FString& Player, FLiveCoreBattleFocus& Out,
+    const TCHAR* Action = TEXT("normal_move"))
 {
     const bool bShadows = IsString(Grant, TEXT("hook_id"), ShadowsHook);
     const TCHAR* Maneuver = bShadows ? TEXT("flitting_shadows") : TEXT("swift_as_the_wind");
@@ -3875,7 +3881,7 @@ bool ReadBattleFocusGrant(const TSharedPtr<FJsonObject>& Grant, const FString& P
     }
     if (Replay->Values.Num() != 6 || Spend->Values.Num() != 7 || Effect->Values.Num() != 6 ||
         !IsString(Replay, TEXT("effect_kind"), TEXT("aeldari_agile_manoeuvre")) ||
-        !IsString(Replay, TEXT("movement_phase_action"), TEXT("normal_move")) ||
+        !IsString(Replay, TEXT("movement_phase_action"), Action) ||
         !IsString(Spend, TEXT("effect_kind"), TEXT("aeldari_battle_focus_token_spent")) ||
         !IsString(Spend, TEXT("turn_player_id"), *Player) || !MatchesInteger(Spend, TEXT("battle_focus_token_cost"), 1) ||
         !IsString(Effect, TEXT("effect_kind"), TEXT("aeldari_agile_manoeuvre"))) { return false; }
@@ -3916,22 +3922,41 @@ bool BattleFocusInteraction(const TSharedPtr<FJsonObject>& UI, const FString& Un
 
 TOptional<FLiveCoreBattleFocus> BattleFocusOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
-    const FString& Game, const FLiveCoreState& State)
+    const FString& Game, const FLiveCoreState& State, bool& bGeneric)
 {
     FLiveCoreBattleFocus Out;
     const auto Request = Object(Pending, TEXT("payload"));
     const TArray<TSharedPtr<FJsonValue>>* Grants = nullptr;
-    FString Timing;
-    if (!BattleFocusContext(Projection, Pending, Request, Game, State, Out) || Request->Values.Num() != 11 ||
+    FString Timing, Unit, Sheet, Action, Mode;
+    if (!String(Request, TEXT("unit_instance_id"), Unit) || !SafeId(Unit) ||
+        !String(Object(Object(Projection, TEXT("unit_display_by_id")), *Unit), TEXT("datasheet_id"), Sheet) || !SafeId(Sheet) ||
+        !String(Request, TEXT("movement_phase_action"), Action) || !String(Request, TEXT("movement_mode"), Mode)) { return {}; }
+    const bool bNormal = Exact(Action, TEXT("normal_move"));
+    if (bNormal ? !Exact(Mode, TEXT("normal")) :
+        (!Exact(Action, Mode) || !(Exact(Action, TEXT("advance")) || Exact(Action, TEXT("fall_back"))))) { return {}; }
+    // Battle Focus is army-wide. Keep the existing finite controls for other
+    // units and actions only after checking the grant and its issued copies.
+    bGeneric = !bNormal || !Exact(Sheet, TEXT("000000592"));
+    if (!BattleFocusContext(Projection, Pending, Request, Game, State, Out, *Action, bGeneric) || Request->Values.Num() != 11 ||
         !Null(Projection, TEXT("pending_proposal")) || !IsString(Request, TEXT("active_player_id"), *State.ViewerPlayerId) ||
-        !IsString(Request, TEXT("movement_mode"), TEXT("normal")) || !String(Request, TEXT("timing_participant_id"), Timing) ||
+        !String(Request, TEXT("timing_participant_id"), Timing) ||
         !ScoringAlias(Timing, TEXT("movement-grant:")) ||
         !BattleFocusInteraction(Object(Pending, TEXT("interaction")), Out.UnitId, State.Options) ||
-        !Array(Request, TEXT("available_grants"), Grants) || Grants->Num() < 1 || Grants->Num() > 2 ||
+        !Array(Request, TEXT("available_grants"), Grants) || Grants->Num() < 1 || (!bGeneric && Grants->Num() > 2) ||
         Options.Num() != Grants->Num() + 1) { return {}; }
+    TMap<FString, FString> Offered;
     for (const auto& Entry : *Grants)
     {
-        if (Entry->Type != EJson::Object || !ReadBattleFocusGrant(Entry->AsObject(), State.ViewerPlayerId, Out)) { return {}; }
+        const auto Grant = Entry->Type == EJson::Object ? Entry->AsObject() : nullptr;
+        FString Hook;
+        if (!String(Grant, TEXT("hook_id"), Hook) || !SafeId(Hook) || Offered.Contains(Hook)) { return {}; }
+        if (Exact(Hook, ShadowsHook) || Exact(Hook, SwiftHook))
+        {
+            if (!ReadBattleFocusGrant(Grant, State.ViewerPlayerId, Out, *Action)) { return {}; }
+            Offered.Add(Hook, Exact(Hook, ShadowsHook) ? Out.ShadowsDigest : Out.SwiftDigest);
+        }
+        else if (bGeneric) { Offered.Add(Hook, OfferDigest(Grant)); }
+        else { return {}; }
     }
     bool bDecline = false;
     for (const auto& Value : Options)
@@ -3941,7 +3966,7 @@ TOptional<FLiveCoreBattleFocus> BattleFocusOffer(const TSharedPtr<FJsonObject>& 
         const TArray<TSharedPtr<FJsonValue>>* Selected = nullptr;
         if (Option->Values.Num() != 3 || !IsString(Choice, TEXT("submission_kind"), TEXT("select_movement_action_grant")) ||
             Choice->Values.Num() != 7 || !IsString(Choice, TEXT("unit_instance_id"), *Out.UnitId) ||
-            !IsString(Choice, TEXT("movement_phase_action"), TEXT("normal_move")) || !IsString(Choice, TEXT("movement_mode"), TEXT("normal")) ||
+            !IsString(Choice, TEXT("movement_phase_action"), *Action) || !IsString(Choice, TEXT("movement_mode"), *Mode) ||
             !IsString(Choice, TEXT("source_decision_request_id"), *Out.ActionRequest) ||
             !IsString(Choice, TEXT("source_decision_result_id"), *Out.ActionResult) ||
             !Array(Choice, TEXT("selected_movement_action_grants"), Selected)) { return {}; }
@@ -3956,8 +3981,7 @@ TOptional<FLiveCoreBattleFocus> BattleFocusOffer(const TSharedPtr<FJsonObject>& 
         FString Id, Label;
         if (!String(Option, TEXT("option_id"), Id) || !IsString(Grant, TEXT("hook_id"), *Id) ||
             !String(Option, TEXT("label"), Label) || !IsString(Grant, TEXT("label"), *Label) ||
-            !(Exact(Id, ShadowsHook) || Exact(Id, SwiftHook)) ||
-            !Exact(OfferDigest(Grant), Exact(Id, ShadowsHook) ? Out.ShadowsDigest : Out.SwiftDigest)) { return {}; }
+            !Offered.Contains(Id) || Offered[Id].IsEmpty() || !Exact(OfferDigest(Grant), Offered[Id])) { return {}; }
     }
     if (!bDecline) { return {}; }
     return Out;
@@ -6529,14 +6553,16 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     TriggerSource.TrimStartAndEnd().IsEmpty());
                 if (IsBattleFocusWindow(P, FinitePayload, Candidate))
                 {
+                    bool bGeneric = false;
                     if (Exact(Candidate.RequestType, TEXT("select_movement_action_grant")) &&
                         IsString(O, TEXT("game_id"), *ExpectedGameId))
-                    { Candidate.BattleFocus = BattleFocusOffer(P, Pending, *Options, ExpectedGameId, Candidate); }
+                    { Candidate.BattleFocus = BattleFocusOffer(P, Pending, *Options, ExpectedGameId, Candidate, bGeneric); }
                     if (!Candidate.BattleFocus.IsSet())
                     {
                         Candidate.Options.Reset();
                         Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedBattleFocus;
                     }
+                    else if (bGeneric) { Candidate.BattleFocus.Reset(); }
                 }
                 else if (bMissingSource || TriggerSource.TrimStartAndEnd().Equals(RangerSource, ESearchCase::IgnoreCase) ||
                     MentionsRangers(FinitePayload, *Options))

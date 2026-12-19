@@ -1763,6 +1763,52 @@ bool FLiveCoreBattleFocusScopeTest::RunTest(const FString& Parameters)
     C.Projection->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
     const auto Payload = C.Pending->GetObjectField(TEXT("payload"));
     const auto& Grants = Payload->GetArrayField(TEXT("available_grants"));
+    const auto Unit = C.Projection->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(C.Unit);
+    const auto& Choices = C.Pending->GetArrayField(TEXT("options"));
+    auto Generic = [&]()
+    {
+        return C.Read() && !S.BattleFocus && S.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            S.Options.Num() == 3 && S.Options[0].Id == C.Decline && S.Options[1].Id == C.Shadows && S.Options[2].Id == C.Swift &&
+            S.Options[0].bAvailable && S.Options[1].bAvailable && S.Options[2].bAvailable;
+    };
+    Unit->SetStringField(TEXT("datasheet_id"), TEXT("other-aeldari-unit"));
+    TestTrue(TEXT("Non-Ranger unit keeps all issued controls"), Generic());
+    Payload->SetStringField(TEXT("unit_instance_id"), TEXT("other-unit"));
+    TestTrue(TEXT("An inconsistent unit cannot escape through the generic route"), Blocked());
+    Payload->SetStringField(TEXT("unit_instance_id"), C.Unit);
+    Unit->SetStringField(TEXT("datasheet_id"), TEXT("000000592"));
+    auto SetAction = [&](const TCHAR* Action, const TCHAR* Mode, bool bUpdateCopies)
+    {
+        auto SetFields = [&](const TSharedPtr<FJsonObject>& Row)
+        {
+            Row->SetStringField(TEXT("movement_phase_action"), Action);
+            Row->SetStringField(TEXT("movement_mode"), Mode);
+        };
+        SetFields(Payload);
+        if (!bUpdateCopies) { return; }
+        auto SetReplay = [&](const TSharedPtr<FJsonValue>& Row)
+        {
+            Row->AsObject()->GetObjectField(TEXT("replay_payload"))->SetStringField(TEXT("movement_phase_action"), Action);
+        };
+        for (const auto& Grant : Grants) { SetReplay(Grant); }
+        for (const auto& Choice : Choices)
+        {
+            const auto Fields = Choice->AsObject()->GetObjectField(TEXT("payload"));
+            SetFields(Fields);
+            for (const auto& Grant : Fields->GetArrayField(TEXT("selected_movement_action_grants"))) { SetReplay(Grant); }
+        }
+    };
+    for (const TCHAR* Mode : {TEXT("advance"), TEXT("fall_back")})
+    {
+        SetAction(Mode, Mode, false);
+        TestTrue(TEXT("Outer action disagrees with choices"), Blocked());
+        SetAction(Mode, Mode, true);
+        TestTrue(TEXT("Matching other movement keeps all issued controls"), Generic());
+        Grants[0]->AsObject()->GetObjectField(TEXT("replay_payload"))->SetStringField(TEXT("movement_phase_action"), TEXT("normal_move"));
+        TestTrue(TEXT("Stale replay cannot restore generic controls"), Blocked());
+        SetAction(TEXT("normal_move"), TEXT("normal"), true);
+    }
+    TestTrue(TEXT("Restored Normal Move"), C.Read() && S.BattleFocus.IsSet());
     const auto Spend = Grants[0]->AsObject()->GetObjectField(TEXT("decision_effect_payload"));
     Spend->SetNumberField(TEXT("battle_focus_token_cost"), 2);
     TestTrue(TEXT("Invalid spend"), Blocked());
