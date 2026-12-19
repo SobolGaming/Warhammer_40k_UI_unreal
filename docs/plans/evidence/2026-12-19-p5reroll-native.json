@@ -1,0 +1,149 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "a8ab4f5da99739a04e47c11540f97d629bbbd315",
+  "criteria": "4b3ee1745b0b2ee841b04091952a31705c8cd83a",
+  "runtimeSource": "f22fdac8c7bb7a53fdb2208e3527d92ed2ed9f46",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 985957553,
+    "executableSha256": "9a1033ef5e500cccde04e6b5aae914824778b8da5d654cd36a45d5bbe9bef899",
+    "inventory": {
+      "privatePath": ".local/development/p5reroll-outside-copy.json",
+      "sha256": "dd9b5683e672666be537cc3ee24b9a973a4e9ab824da624c79f09b06048a50c1"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5reroll-package-result.json",
+      "sha256": "74b58b3f837c6bef3e43ae7c33cc540bbec947da42bcf239f12bf96a2ad5f642"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T071234Z-7d4776f7/uat-stdout.log",
+      "sha256": "77760010dc464a94e16110208b3a76964ccfdc4eceea35a6df80e60a8db5ab72"
+    },
+    "startedUtc": "2026-12-19T07:12:34.4874140Z",
+    "finishedUtc": "2026-12-19T07:14:04.2285854Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5reroll-offline.json",
+    "sha256": "42f663c73cc3ebb883a8987b89e4e58d91d6676d1c20cbdc33d53bdc3aeda36f"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T071439Z-ede3d8fecbdd46e6ab9c1f7f1ab76669/result.json",
+        "sha256": "6ab34becd536b7bf147f3356a470f2d84a8d2d5ddf301e8c65ab2669d09c1d03"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T071535Z-73a51b935a2b425ba4740e909446897f/result.json",
+        "sha256": "c5356e1208e20dd38d899bd9db677b26b42077e34acb38467e90afdee739f025"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 124,
+      "report": {
+        "privatePath": ".local/development/p5reroll-unit-20261219T071408Z/result.json",
+        "sha256": "ec0e3fcb7545e92c4185c3a6e9cd98a50539a16931f6b7a3daa8fda7e9d3f7bc"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T071814Z-521949fbe6214fd6a42c6c1c7878a919/result.json",
+        "sha256": "9df8b8c0dbc564439dcc3c5181028e748b53e9c762f0300baf9905ce1e866d69"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5reroll-attach-result.json",
+        "sha256": "ea0715b64c6fba7ad930f2bb3a0cbd2917d7ee00390672cd8aafaa7485778e2e"
+      }
+    },
+    "RerollSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5reroll-ingress-20261219T072842Z/result.json",
+        "sha256": "5d48ebdc90067939fcf9ae5965f7973bd5d7c67a4739b9b2135095212b2cf35d"
+      },
+      "views": {
+        "privatePath": ".local/development/p5reroll-ingress-verification.json",
+        "sha256": "aa22db345ca67a75542da0245ec2499098ac4237b8d5e0647a15da4e656f7670"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5reroll-real-outer-stop.json",
+    "sha256": "07f71ccb8304de864f7c41f029b54e3cd718b10dea9224e71a264c3607366b45"
+  },
+  "testsFinishedUtc": "2026-12-19T07:29:11.0466727Z",
+  "helperRevision": "f22fdac8c7bb7a53fdb2208e3527d92ed2ed9f46",
+  "offlineVerifier": {
+    "passed": 255,
+    "report": {
+      "privatePath": ".local/development/p5reroll-verifier.json",
+      "sha256": "39cabd592010c4b10278759a8ac444676425e7271289279d1785ddd468a451bc"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 540,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5reroll-code.md",
+      "sha256": "1446d2be70d9bde54d5b28f05f78a5a4523e92eb3cf0b8e5e76a28d91fe8b6da"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5reroll-req.md",
+      "sha256": "9b7442f7d8539860a16a4dee2a2a296790ea5ccda9bb6fa24de20ea084a26ce7"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-melee-reroll.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A waited and B refreshed the first wound offer. B spent 1 CP once, with the original and replacement face and result verified against Core. B waited for A. The private handoff showed A’s first invulnerable save. Both histories and ledgers verified. In the fresh game B rolled 1 then 2. Core reported the replacement failed and A saw a first save of 2 for the group. The separate host stopped in 4.21 seconds. The earlier five-second cleanup failure remains a failure. The repeat game exited normally within the same budget.",
+  "limits": "One paid B wound re-roll through an A invulnerable save offer. The negative roll control uses a synthetic unsupported type. The P5-FI10 follow-up will use Core’s actual no-save allocation type. No save answer, damage or Linux test.",
+  "failedCleanupAttempts": [
+    {
+      "source": "f22fdac8c7bb7a53fdb2208e3527d92ed2ed9f46",
+      "stop": {
+        "privatePath": ".local/development/p5reroll-native-forced-1/p5reroll-real-outer-stop.json",
+        "sha256": "3c46b93ece843b06c0cb5d9251fca6dac8082423328c2130ea4b7a9b1612dc65"
+      },
+      "details": {
+        "privatePath": ".local/development/core-host/20261219T071835Z-410c79950a6b4440b37b167182b1d819/receipt.json",
+        "sha256": "217d328060c0a4ba41daa17e6ed92a9697c49301d722abd85de1e3345a34b363"
+      },
+      "native": {
+        "privatePath": ".local/development/p5reroll-native-forced-1/p5reroll-ingress-summary.json",
+        "sha256": "151096e91454e9f95603aee73a4dcea3a4ca8bd654a14fdba66c1e6aee5e4202"
+      },
+      "views": {
+        "privatePath": ".local/development/p5reroll-native-forced-1/p5reroll-ingress-verification.json",
+        "sha256": "9cfb48a922496d820afad952871f9831fb289511a796ce6f8b37f3c6bd30ac2c"
+      },
+      "result": "Client and both histories passed. Separate host exceeded five seconds and required forced termination. Exit confirmed. Overall cleanup FAIL."
+    }
+  ]
+}

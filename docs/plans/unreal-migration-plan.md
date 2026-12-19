@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 314, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 315, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-FI9 — Spend a command point on the first melee wound die and show the result
 
-[PR #54](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/54) merged at 2026-12-19 07:11:31 UTC as `a8ab4f5da99739a04e47c11540f97d629bbbd315`. Branch `codex/p5-melee-reroll` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [the first wound offer](../development/p5-fight-wound.md) through the [single-die replacement](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2228) and [A’s first saving throw](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/command_reroll_windows.py).
+[PR #54](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/54) merged at 2026-12-19 07:11:31 UTC as `a8ab4f5da99739a04e47c11540f97d629bbbd315`. [PR #55](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/55) starts there on `codex/p5-melee-reroll`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [the first wound offer](../development/p5-fight-wound.md) through the [single-die replacement](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2228) and [A’s first saving throw](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/command_reroll_windows.py).
 
 ### Implementation
 
-- [ ] Submit B’s issued Command Re-roll once on a single melee wound die. For that paid replacement followed by A’s grouped invulnerable saves, show B’s original face, replacement, Core outcome and CP spent. Read at most one exact page of B’s history. Suppress missing or ambiguous outcomes. Display no unoffered rolls.
-- [ ] Show the defender, invulnerable save die, offered cost and issued choices only to A after handoff. B remains the active player during A’s save. Clear the previous result at the privacy screen. Keep unsupported offers generic.
-- [ ] Verify the seven-hit Strike route through the first save opportunity, stopping before A answers it. Games without a save offer cannot satisfy this check. Further saves, damage, the next activation and Consolidation need separate evidence.
+- [x] Submit B’s issued Command Re-roll once on a single melee wound die. For that paid replacement followed by A’s grouped invulnerable saves, show B’s original face, replacement, Core outcome and CP spent. Read at most one exact page of B’s history. Suppress missing or ambiguous outcomes. Display no unoffered rolls.
+- [x] Show the defender, invulnerable save die, offered cost and issued choices only to A after handoff. B remains the active player during A’s save. Clear the previous result at the privacy screen. Keep unsupported offers generic.
+- [x] Verify the seven-hit Strike route through the first save opportunity, stopping before A answers it. Games without a save offer cannot satisfy this check. Further saves, damage, the next activation and Consolidation need separate evidence.
 
 ### Verification
 
-- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and one live paid re-roll. Add the P5-FI8 review follow-up comparing a four-event hit receipt with the unchanged six-event minimum on other choices. Verify replacement identity, both histories and CP ledgers, the new offer and normal exits.
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and one live paid re-roll. Add the P5-FI8 review follow-up comparing a four-event hit receipt with the unchanged six-event minimum on other choices. Verify replacement identity, both histories and CP ledgers, the new offer and normal exits.
 - [ ] **P5REROLL-V1 — Pay for one wound re-roll.** A waits. Hand off to B. Check the prepared face and price, refresh without a submission and select Command Re-roll once. Verify one HTTP 200 acceptance, the original and replacement faces, result and cost. B now waits.
 - [ ] **P5REROLL-V2 — Check the defender’s save.** Hand off to A. Check the invulnerable save die and offered price for the defender. Check both choices, no stale outcome and refresh without submission. Close without answering the save. Verify both histories, roll identities, prices and exits.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-melee-reroll.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+The initial game at `f22fdac` showed B’s 5 replaced by 1 and A’s first save of 5. Both histories agreed but the dedicated Core host exceeded the default five-second grace. The supervisor forced its exit and confirmed cleanup. This attempt failed normal shutdown.
+
+Codex verified runtime `f22fdac8c7bb7a53fdb2208e3527d92ed2ed9f46` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [540 checks and both source reviews](evidence/2026-12-19-p5reroll-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A waited and B refreshed the first wound offer. B spent 1 CP once, with the original and replacement face and result verified against Core. B waited for A. The private handoff showed A’s first invulnerable save. Both histories and ledgers verified. In the fresh game B rolled 1 then 2. Core reported the replacement failed and A saw a first save of 2 for the group. The separate host stopped in 4.21 seconds. The earlier five-second cleanup failure remains a failure. The repeat game exited normally within the same budget. One paid B wound re-roll through an A invulnerable save offer. The negative roll control uses a synthetic unsupported type. The P5-FI10 follow-up will use Core’s actual no-save allocation type. No save answer, damage or Linux test.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `f22fdac` has 50 files (985,957,553 bytes). The nested executable SHA-256 is `9a1033ef5e500cccde04e6b5aae914824778b8da5d654cd36a45d5bbe9bef899`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-melee-reroll.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5reroll\f22fdac\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-FI8 — Show the recorded melee hit result and the first wound die
 
