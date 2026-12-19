@@ -590,7 +590,7 @@ public:
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
                             { return FText::FromString(TEXT("Unsupported redeployment. This editor requires a standard offer for up to five placed circular models in one unattached, unsplit unit on the ground.")); }
                             if (Value.RequestType == TEXT("submit_deployment_placement"))
-                            { return FText::FromString(TEXT("This editor supports one unattached, unsplit unit of up to five circular models for ordinary deployment.")); }
+                            { return FText::FromString(TEXT("This editor supports ordinary deployment for one unattached, unsplit unit with up to five circular models or one rectangular model. Rectangular deployment requires matching polygonal zones without cutouts.")); }
                             return FText::FromString(TEXT("This visible decision needs an editor that this preview does not yet support.\nDecision: ") + Value.RequestType);
                         case ELiveCoreDecisionPresentation::OtherActor:
                             return FText::FromString(TEXT("This visible decision belongs to a different actor. This preview cannot submit it."));
@@ -1810,8 +1810,8 @@ private:
             ? FString::Printf(TEXT("Charge Move   /   %.2f in limit   /   %s"), Offer.ChargeLimitInches, *Offer.ChargeTargetId)
             : Offer.IsRangerMove()
             ? FString::Printf(TEXT("Rangers   /   Normal Move up to %d in"), Offer.RangerLimitInches)
-            : Offer.IsRectangularNormalMove()
-            ? FString::Printf(TEXT("Normal Move   /   %.4g × %.4g in"), Offer.Members[0].Rectangle->LengthInches,
+            : (Offer.IsRectangularNormalMove() || Offer.IsRectangularDeployment())
+            ? FString::Printf(TEXT("%s   /   %.4g × %.4g in"), Title, Offer.Members[0].Rectangle->LengthInches,
                 Offer.Members[0].Rectangle->WidthInches)
             : Offer.IsAdvance()
             ? FString::Printf(TEXT("Advance   /   Roll bonus +%d in"), Offer.AdvanceBonusInches)

@@ -215,7 +215,7 @@ struct FLiveCoreDeploymentRequest
     // Keep the issued Fall Back mode separate from the movement mode.
     FString FallBackMode;
     FString RetreatBoardDigest;
-    FString RectangularMoveBoardDigest;
+    FString RectangularBoardDigest;
     FString RangerBoardDigest;
     int32 RangerLimitInches = 0;
     FString ChargeTargetId;
@@ -236,6 +236,10 @@ struct FLiveCoreDeploymentRequest
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
     bool IsRangerMove() const { return Action == ELiveCoreGroundAction::RangerMove; }
     bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove; }
+    bool IsRectangularDeployment() const
+    {
+        return Action == ELiveCoreGroundAction::Deployment && Members.Num() == 1 && Members[0].Rectangle.IsSet();
+    }
     bool IsRectangularNormalMove() const
     {
         return IsNormalMove() && Members.Num() == 1 && Members[0].Rectangle.IsSet();
