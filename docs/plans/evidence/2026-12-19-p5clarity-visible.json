@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "2ab05ec327ee2998612983845aeb21988c6a866b",
+  "criteria": "e2e3bee6d21c06ec85d99357b0f2bcaad2195a88",
+  "runtimeSource": "af7e0206b48bd3fc94d1a8afface8c9e2bfccf31",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 984821937,
+    "executableSha256": "812e7d4bef9bf4f19e4711f498b93b5a97bcca09cea1fc6858afbd43416cd1cb",
+    "inventory": {
+      "privatePath": ".local/development/p5clarity-outside-copy.json",
+      "sha256": "7e06b45f3a78e9b2717ab622e097030a1ddebdfdc3db5c35d3560939db373238"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5clarity-package-result.json",
+      "sha256": "9446f305221d31a23b8b0bea37d0f87e19e7172b83e45b9838027a302c071f78"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "a43dd6f593dfe2a06f09071e8a330d6a4d03494f",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5clarity-visible-20261219T061732Z-fbe76307311748ef8e0ccff2933dbbcb/result.json",
+    "sha256": "f7d1b8c5b7ddb5adb8512d0970f6706595a46bd6e3a42ce2a8e1981054d80de7"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T06:17:32.9640867Z",
+    "finishedUtc": "2026-12-19T06:18:14.8598055Z",
+    "gameLifetimeSeconds": 39.2718822,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 13,
+    "index": {
+      "privatePath": ".local/development/p5clarity-visible-captures/index.json",
+      "sha256": "e15886ebb3517f4478ed2bfff2c538cd2553daa4a5922772fe9ad107049ee5ab"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5clarity-screen-verify.json",
+    "sha256": "4680ee91b617e112cbe1820ebd1e26d88110a254b1cd7ef01d05aa717ec8d954"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5clarity-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T06:18:17.4132462Z"
+  },
+  "P5CLARITY-V1": "A waited and handoff hid the board. B saw Apoplectic Clarity, the friendly fighter, base cost 1 CP, permission to ignore any or all BS, WS, Hit and Wound modifiers when attacking this phase, and two choices. Refresh retained the offer with zero acceptances.",
+  "P5CLARITY-V2": "One decline cleared the action panel while Core updated. B advanced from revision 236 to 240 with HTTP 200 and one acceptance. The new submit_melee_declaration request displayed its unsupported editor message. No additional answer was sent.",
+  "limits": "Decline only. Spending CP, applying modifiers, the melee editor, Linux and external distribution remain unverified.",
+  "log": {
+    "privatePath": ".local/development/p5clarity-visible-20261219T061732Z-fbe76307311748ef8e0ccff2933dbbcb/native.log",
+    "sha256": "80a9143418d89c54f92d8b93eae2f484159931373abc72ca39ad78fbdca56c7e"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "af7e0206b48bd3fc94d1a8afface8c9e2bfccf31"
+}

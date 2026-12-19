@@ -1,0 +1,151 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "2ab05ec327ee2998612983845aeb21988c6a866b",
+  "criteria": "e2e3bee6d21c06ec85d99357b0f2bcaad2195a88",
+  "runtimeSource": "af7e0206b48bd3fc94d1a8afface8c9e2bfccf31",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 984821937,
+    "executableSha256": "812e7d4bef9bf4f19e4711f498b93b5a97bcca09cea1fc6858afbd43416cd1cb",
+    "inventory": {
+      "privatePath": ".local/development/p5clarity-outside-copy.json",
+      "sha256": "7e06b45f3a78e9b2717ab622e097030a1ddebdfdc3db5c35d3560939db373238"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5clarity-package-result.json",
+      "sha256": "9446f305221d31a23b8b0bea37d0f87e19e7172b83e45b9838027a302c071f78"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T060823Z-b26eea09/uat-stdout.log",
+      "sha256": "c8346409fe15067532af60b113118e2e6de57f0c88ddf5d56073dc86f62d7b85"
+    },
+    "startedUtc": "2026-12-19T06:08:23.4969522Z",
+    "finishedUtc": "2026-12-19T06:09:04.8507207Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5clarity-offline.json",
+    "sha256": "cf1c2e340b30ca99c35f8d0918e2aee7e658365f32e7b5ea6d5e846cf8f5f055"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T060939Z-b941d5e799ec4af4b4550dc71a99adea/result.json",
+        "sha256": "45929a633f87afd97191a03ba7399a677fc696b44c3121181bf1a4aa1d653689"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T060946Z-0ef791843aad4b649e038f66a7694f39/result.json",
+        "sha256": "a3d7b5645c6ffab815ec3e5945ed410bb506688d11113f00b41b13b15dfcae21"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 115,
+      "report": {
+        "privatePath": ".local/development/p5clarity-unit-20261219T060908Z/result.json",
+        "sha256": "d8b8569acc744d1beb11596a266784fc9ad27cbd3a6599563690acda706b3e6e"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T061032Z-219069b3e16f4bf4a85f759df122175b/result.json",
+        "sha256": "1bef7d5ed07e923677b8bc9d51eef84ef503d44f01fb1d0ee967d8f28208b48e"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5clarity-attach-result.json",
+        "sha256": "68e8d226d666afe266b02c131afd558516902bb5ec243df63e7dbb189aee8415"
+      }
+    },
+    "ClaritySession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5clarity-ingress-20261219T061344Z/result.json",
+        "sha256": "2593b311788ad52439aaacfea7c674177f954428b0baa0aaf8d20552c6867305"
+      },
+      "views": {
+        "privatePath": ".local/development/p5clarity-ingress-verification.json",
+        "sha256": "2a66b09c82fcef25e69194cdbbbbb9581ceb71736e5c19da9f4b0a53be0805a4"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5clarity-real-outer-stop.json",
+    "sha256": "f9554fb8dc3c7823411a77e1cd8f1d5dd32ceaf8c4937b76985a4d2a000a1086"
+  },
+  "testsFinishedUtc": "2026-12-19T06:14:13.1761243Z",
+  "helperRevision": "af7e0206b48bd3fc94d1a8afface8c9e2bfccf31",
+  "offlineVerifier": {
+    "passed": 207,
+    "report": {
+      "privatePath": ".local/development/p5clarity-verifier.json",
+      "sha256": "e08c7fab0a8a0b83552d9fdd3ab850b51c6a63ad1bf84e7d34ef8c9234da5a39"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The incremental rebuild completed without C++ warnings. Earlier C4701 warnings in the unchanged E02 code remain outside this PR.",
+  "automatedPassed": 483,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5clarity-code.md",
+      "sha256": "dee69cc342276f900d99540734a4717e90d84a0f27615552e99a9f209bd6df5f"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5clarity-req.md",
+      "sha256": "e7ddd30e970b8350e7e9cad9f8e0a23cd8e4362bd3f0ac65158d1c3367b3ba58"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-selected-fighter.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "A waited. B inspected and refreshed the selected fighter’s stratagem offer. One committed HTTP 200 declined it. Both histories showed unchanged CP and vehicles and the new melee declaration for that activation.",
+  "limits": "One decline for the selected fighter in the two-model game. Spending CP, applying modifiers, declaring attacks and Linux are unverified.",
+  "superseded": {
+    "source": "dd9dbcff7a61b0669a4d06368e131f76bd75ed25",
+    "code": {
+      "privatePath": ".local/development/p5clarity-initial-dd9dbcf/p5clarity-code.md",
+      "sha256": "21e759412fa903fa22f74fdfb765168745c218358749aa16eb3d88b1cb07b546"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5clarity-initial-dd9dbcf/p5clarity-req.md",
+      "sha256": "19abb8afa4a492ef98999e84cf8d82b3f744d6d673cbf367665210d7a38f0c33"
+    },
+    "offline": {
+      "privatePath": ".local/development/p5clarity-initial-dd9dbcf/p5clarity-offline.json",
+      "sha256": "fb08ecb1cd2897a23902281ab05e180e065ae81ad735c87569f88ab24b6150d4"
+    },
+    "verifier": {
+      "privatePath": ".local/development/p5clarity-initial-dd9dbcf/p5clarity-verifier.json",
+      "sha256": "571be6d598c157f703e757c0bd13271e842e3f9f6a54ceaef3c9ba43ff493536"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T060703Z-d4db5321/uat-stdout.log",
+      "sha256": "a2c654ce3e12a0a8490295951c502f55d087fbb10542ac2101e6ef6d2dd35b08"
+    },
+    "status": "Editor build failed with C2664 in LiveCoreSession.cpp. The initial source reviews passed without catching the Unreal JSON key type mismatch. No graphical launch. Replaced implicit conversion with a case-sensitive string view and repeated reviews and checks."
+  }
+}

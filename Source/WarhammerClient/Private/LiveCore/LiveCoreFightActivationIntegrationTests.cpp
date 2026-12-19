@@ -143,7 +143,8 @@ private:
             !State.bLastCommandCommitted || State.AcceptedActionCount != 1)
         { return Finish(TEXT("Expected one accepted and committed HTTP 200 activation.")); }
         if (State.ProjectionRevision <= Revision || State.RequestId.Equals(RequestId, ESearchCase::CaseSensitive) ||
-            State.FightStratagem.IsSet() || !State.Phase.Equals(TEXT("battle / fight"), ESearchCase::CaseSensitive) ||
+            !State.FightStratagem.IsSet() || !State.FightStratagem->bClarity ||
+            !State.Phase.Equals(TEXT("battle / fight"), ESearchCase::CaseSensitive) ||
             !State.RequestType.Equals(TEXT("use_stratagem"), ESearchCase::CaseSensitive) ||
             State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || State.Options.Num() != 2 ||
             !Offered(State, TEXT("Apoplectic Clarity")) || !Offered(State, TEXT("Decline Stratagem Window")) ||

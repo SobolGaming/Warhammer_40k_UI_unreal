@@ -2069,6 +2069,163 @@ TOptional<FLiveCoreFightStratagem> FightStratagemOffer(const TSharedPtr<FJsonObj
     return Result;
 }
 
+// Match the issued permission only. Core owns every modifier choice and its resolution.
+bool ClarityPermission(const TSharedPtr<FJsonObject>& Rule, const FString& Source, const FString& Description)
+{
+    const auto Only = [](const TSharedPtr<FJsonObject>& Parent, const TCHAR* Key) -> TSharedPtr<FJsonObject>
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+        return Array(Parent, Key, Items) && Items->Num() == 1 && (*Items)[0]->Type == EJson::Object ?
+            (*Items)[0]->AsObject() : nullptr;
+    };
+    const auto Clause = Only(Rule, TEXT("clauses"));
+    const auto Target = Object(Clause, TEXT("target"));
+    const auto Duration = Object(Clause, TEXT("duration"));
+    const auto Endpoint = Only(Duration, TEXT("parameters"));
+    const auto Effect = Only(Clause, TEXT("effects"));
+    FString Hash;
+    if (!IsString(Rule, TEXT("source_id"), *Source) || !IsString(Rule, TEXT("rule_id"), *(Source + TEXT(":rule"))) ||
+        !IsString(Rule, TEXT("schema_version"), TEXT("phase17c-rule-ir-v1")) ||
+        !IsString(Rule, TEXT("parser_version"), TEXT("reviewed-september-2026-world-eaters-v1.3")) ||
+        !String(Rule, TEXT("ir_hash"), Hash) || !FightHexId(Hash) || !IsString(Rule, TEXT("normalized_text"), *Description) ||
+        !ExactStrings(Rule, TEXT("diagnostics"), {}) || Rule->Values.Num() != 8 ||
+        !IsString(Clause, TEXT("clause_id"), TEXT("apoplectic-clarity")) || Clause->Values.Num() != 10 ||
+        !IsString(Clause, TEXT("template_id"), TEXT("phase17c:grant-ability")) || !Null(Clause, TEXT("trigger")) ||
+        !Null(Clause, TEXT("unsupported_reason")) || !ExactStrings(Clause, TEXT("diagnostics"), {}) ||
+        !ExactStrings(Clause, TEXT("conditions"), {}) || !IsString(Target, TEXT("kind"), TEXT("friendly_unit")) ||
+        !ExactStrings(Target, TEXT("parameters"), {}) || !IsString(Duration, TEXT("kind"), TEXT("until_timing_endpoint")) ||
+        !IsString(Endpoint, TEXT("key"), TEXT("endpoint")) || !IsString(Endpoint, TEXT("value"), TEXT("phase")) ||
+        Endpoint->Values.Num() != 2 || !IsString(Effect, TEXT("kind"), TEXT("grant_ability"))) { return false; }
+    for (const auto& Part : {Clause, Target, Duration, Effect})
+    {
+        const auto Span = Object(Part, TEXT("source_span"));
+        if ((Part != Clause && Part->Values.Num() != 3) || !IsString(Span, TEXT("text"), *Description) ||
+            !MatchesInteger(Span, TEXT("start"), 0) || !MatchesInteger(Span, TEXT("end"), Description.Len()) ||
+            Span->Values.Num() != 3) { return false; }
+    }
+
+    const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+    if (!Array(Effect, TEXT("parameters"), Items) || Items->Num() != 4) { return false; }
+    const auto Parameter = [Items](int32 Index, const TCHAR* Key) -> TSharedPtr<FJsonObject>
+    {
+        const auto& Value = (*Items)[Index];
+        const auto Item = Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        return IsString(Item, TEXT("key"), Key) && Item->Values.Num() == 2 ? Item : nullptr;
+    };
+    return IsString(Parameter(0, TEXT("ability")), TEXT("value"), TEXT("modifier_ignore_permission")) &&
+        IsString(Parameter(1, TEXT("attack_role")), TEXT("value"), TEXT("attacker")) &&
+        ExactStrings(Parameter(2, TEXT("modifier_kinds")), TEXT("value"), {TEXT("ballistic_skill_characteristic"),
+            TEXT("weapon_skill_characteristic"), TEXT("hit_roll"), TEXT("wound_roll")}) &&
+        IsString(Parameter(3, TEXT("selection")), TEXT("value"), TEXT("any_or_all"));
+}
+
+bool ClarityCatalog(const TSharedPtr<FJsonObject>& Catalog, const TCHAR* TriggerKind)
+{
+    const auto Definition = Object(Catalog, TEXT("definition"));
+    const auto Timing = Object(Definition, TEXT("timing"));
+    const auto Spec = Object(Definition, TEXT("target_spec"));
+    const auto Effect = Object(Definition, TEXT("effect_payload"));
+    const auto Policy = Object(Definition, TEXT("restriction_policy"));
+    const auto Flag = [](const TSharedPtr<FJsonObject>& Parent, const TCHAR* Key, bool Expected)
+    {
+        bool Value = false;
+        return Boolean(Parent, Key, Value) && Value == Expected;
+    };
+    const FString Source = TEXT("gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:apoplectic-clarity");
+    const FString Description = TEXT("The selected Daemon Vehicle may ignore BS, WS, Hit and Wound modifiers.");
+    FString Record;
+    return String(Catalog, TEXT("record_id"), Record) && !Record.TrimStartAndEnd().IsEmpty() &&
+        IsString(Catalog, TEXT("availability_kind"), TEXT("detachment")) && Flag(Catalog, TEXT("disabled"), false) &&
+        IsString(Catalog, TEXT("detachment_id"), TEXT("brazen-engines")) && Catalog->Values.Num() == 5 &&
+        IsString(Definition, TEXT("name"), TEXT("Apoplectic Clarity")) && Definition->Values.Num() == 15 &&
+        IsString(Definition, TEXT("stratagem_id"), TEXT("apoplectic-clarity")) && IsString(Definition, TEXT("source_id"), *Source) &&
+        IsString(Definition, TEXT("handler_id"), TEXT("generic:rule-ir")) && IsString(Definition, TEXT("category"), TEXT("battle_tactic")) &&
+        IsString(Definition, TEXT("when_descriptor"), TEXT("Your Shooting phase or either Fight phase, when selected to attack.")) &&
+        IsString(Definition, TEXT("target_descriptor"), TEXT("The selected friendly Daemon Vehicle.")) &&
+        IsString(Definition, TEXT("effect_descriptor"), *Description) &&
+        IsString(Definition, TEXT("restrictions_descriptor"), TEXT("Brazen Engines Stratagem.")) &&
+        MatchesInteger(Definition, TEXT("command_point_cost"), 1) && ExactStrings(Definition, TEXT("eligible_roll_types"), {}) &&
+        IsString(Timing, TEXT("trigger_kind"), TriggerKind) && IsString(Timing, TEXT("phase"), TEXT("fight")) &&
+        Null(Timing, TEXT("timing_window_id")) && Timing->Values.Num() == 3 &&
+        IsString(Spec, TEXT("target_kind"), TEXT("friendly_unit")) && Flag(Spec, TEXT("enumerable"), true) &&
+        IsString(Spec, TEXT("target_policy_id"), TEXT("selected_to_fight_unit")) && Spec->Values.Num() == 8 &&
+        ExactStrings(Spec, TEXT("required_keywords"), {TEXT("DAEMON"), TEXT("VEHICLE")}) &&
+        ExactStrings(Spec, TEXT("required_faction_keywords"), {}) && ExactStrings(Spec, TEXT("required_keywords_any"), {}) &&
+        ExactStrings(Spec, TEXT("excluded_keywords"), {}) && ExactStrings(Spec, TEXT("excluded_faction_keywords"), {}) &&
+        Flag(Policy, TEXT("same_stratagem_per_phase"), true) && Flag(Policy, TEXT("same_unit_target_per_phase"), true) &&
+        Flag(Policy, TEXT("allow_battle_shocked_targets"), false) && Flag(Policy, TEXT("once_per_battle"), false) &&
+        Flag(Policy, TEXT("once_per_turn"), false) && Flag(Policy, TEXT("once_per_target_per_phase"), false) && Policy->Values.Num() == 6 &&
+        Effect && Effect->Values.Num() == 1 && ClarityPermission(Object(Effect, TEXT("rule_ir")), Source, Description);
+}
+
+TOptional<FLiveCoreFightStratagem> ClarityOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor)
+{
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Context = Object(Payload, TEXT("stratagem_context"));
+    const auto Trigger = Object(Context, TEXT("trigger_payload"));
+    const auto Activation = Object(Trigger, TEXT("activation_selection"));
+    const TCHAR* TriggerKind = TEXT("just_after_friendly_unit_selected_to_fight");
+    bool bFinite = false;
+    FString Request, Window, PriorRequest, PriorResult;
+    FLiveCoreFightStratagem Result;
+    if (!IsString(Context, TEXT("trigger_kind"), TriggerKind) || !Models || Models->Values.Num() != 2 ||
+        GameId.IsEmpty() || !Exact(Actor, TEXT("player-b")) || !IsString(Projection, TEXT("viewer_player_id"), *Actor) ||
+        !IsString(Projection, TEXT("game_id"), *GameId) || !IsString(Projection, TEXT("stage"), TEXT("battle")) ||
+        !Null(Projection, TEXT("current_setup_step")) || !Null(Projection, TEXT("pending_proposal")) ||
+        !IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) ||
+        !IsString(Projection, TEXT("active_player_id"), *Actor) || !MatchesInteger(Projection, TEXT("battle_round"), 1) ||
+        !IsString(Pending, TEXT("actor_id"), *Actor) || !IsString(Pending, TEXT("decision_type"), TEXT("use_stratagem")) ||
+        !String(Pending, TEXT("request_id"), Request) || Request.TrimStartAndEnd().IsEmpty() || !PairOpportunity(Pending, Options) ||
+        !Boolean(Payload, TEXT("finite"), bFinite) || !bFinite || Payload->Values.Num() != 2 ||
+        !IsString(Context, TEXT("game_id"), *GameId) || !IsString(Context, TEXT("phase"), TEXT("fight")) ||
+        !MatchesInteger(Context, TEXT("battle_round"), 1) || !IsString(Context, TEXT("player_id"), *Actor) ||
+        !IsString(Context, TEXT("active_player_id"), *Actor) || Context->Values.Num() != 8 ||
+        !String(Context, TEXT("timing_window_id"), Window) || Window.TrimStartAndEnd().IsEmpty()) { return {}; }
+
+    if (!String(Activation, TEXT("unit_instance_id"), Result.UnitId) || !SafeId(Result.UnitId) || Activation->Values.Num() != 9 ||
+        !IsString(Activation, TEXT("player_id"), *Actor) || !MatchesInteger(Activation, TEXT("battle_round"), 1) ||
+        !IsString(Activation, TEXT("fight_type"), TEXT("normal")) || !Null(Activation, TEXT("interrupt_id")) ||
+        !IsString(Activation, TEXT("ordering_band"), TEXT("fights_first")) ||
+        !ExactStrings(Activation, TEXT("eligibility_reasons"), {TEXT("charged_this_turn"), TEXT("engaged_at_fight_step_start"),
+            TEXT("currently_engaged")}) ||
+        !String(Activation, TEXT("request_id"), PriorRequest) || !SafeId(PriorRequest) || Exact(PriorRequest, Request) ||
+        !String(Activation, TEXT("result_id"), PriorResult) || !SafeId(PriorResult) ||
+        Exact(PriorResult, PriorRequest) || Exact(PriorResult, Request) ||
+        !IsString(Trigger, TEXT("selected_to_fight_unit_instance_id"), *Result.UnitId) ||
+        !IsString(Trigger, TEXT("selected_unit_instance_id"), *Result.UnitId) || Trigger->Values.Num() != 3) { return {}; }
+
+    auto Decline = Options[0]->AsObject();
+    auto Use = Options[1]->AsObject();
+    const TCHAR* Pass = TEXT("decline_stratagem_window");
+    if (IsString(Use, TEXT("option_id"), Pass)) { Swap(Use, Decline); }
+    const auto DeclinePayload = Object(Decline, TEXT("payload"));
+    const auto Choice = Object(Use, TEXT("payload"));
+    const auto Binding = Object(Choice, TEXT("target_binding"));
+    if (!IsString(Decline, TEXT("option_id"), Pass) || !IsString(Decline, TEXT("label"), TEXT("Decline Stratagem Window")) ||
+        !IsString(DeclinePayload, TEXT("submission_kind"), Pass) || DeclinePayload->Values.Num() != 1 ||
+        !IsString(Use, TEXT("label"), TEXT("Apoplectic Clarity")) || !IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) ||
+        !Null(Choice, TEXT("effect_selection")) || Choice->Values.Num() != 5 ||
+        !Exact(OfferDigest(Context), OfferDigest(Object(Choice, TEXT("context")))) ||
+        !IsString(Binding, TEXT("target_kind"), TEXT("friendly_unit")) || !IsString(Binding, TEXT("target_player_id"), *Actor) ||
+        !IsString(Binding, TEXT("target_unit_instance_id"), *Result.UnitId) || Binding->Values.Num() != 3 ||
+        !ClarityCatalog(Object(Choice, TEXT("catalog_record")), TriggerKind)) { return {}; }
+
+    FString OwnModel, EnemyUnit, EnemyModel;
+    if (!SinglePlacedModel(Models, Result.UnitId, Actor, OwnModel)) { return {}; }
+    for (const auto& Pair : Models->Values)
+    {
+        if (!FStringView(*Pair.Key, Pair.Key.Len()).Equals(OwnModel, ESearchCase::CaseSensitive) &&
+            !String(Pair.Value->AsObject(), TEXT("unit_instance_id"), EnemyUnit)) { return {}; }
+    }
+    if (!SafeId(EnemyUnit) || Exact(EnemyUnit, Result.UnitId) ||
+        !SinglePlacedModel(Models, EnemyUnit, TEXT("player-a"), EnemyModel)) { return {}; }
+    Result.Cost = 1;
+    Result.bClarity = true;
+    return Result;
+}
+
 // Bind the public line-of-sight record to this exact one-model pair.
 // A partially visible model is still a valid target when Core offers it.
 bool MatchesShotWitness(const TSharedPtr<FJsonObject>& Candidate, const FLiveCoreShootingOffer& Offer,
@@ -3529,7 +3686,11 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                         }
                     }
                     else if (IsString(P, TEXT("current_battle_phase"), TEXT("fight")))
-                    { Candidate.FightStratagem = FightStratagemOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
+                    {
+                        Candidate.FightStratagem = FightStratagemOffer(P, Pending, *Options, Models, ExpectedGameId, Actor);
+                        if (!Candidate.FightStratagem.IsSet())
+                        { Candidate.FightStratagem = ClarityOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
+                    }
                     else
                     { Candidate.AttackCount = RerollOffer(AttackRollKind, P, Pending, *Options, ExpectedGameId, Actor); }
                 }

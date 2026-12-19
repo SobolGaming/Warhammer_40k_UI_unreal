@@ -281,6 +281,7 @@ struct FLiveCoreFightStratagem
 {
     FString UnitId;
     int32 Cost = 0;
+    bool bClarity = false;
 };
 
 struct FLiveCoreFightStart

@@ -467,7 +467,8 @@ public:
                     if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
                     if (V.AttackDice.IsSet()) { return FText::FromString(TEXT("Re-roll one attack die")); }
                     if (V.FightStart.IsSet()) { return FText::FromString(V.FightStart->Ability); }
-                    if (V.FightStratagem.IsSet()) { return FText::FromString(TEXT("Hack and Slash")); }
+                    if (V.FightStratagem.IsSet())
+                    { return FText::FromString(V.FightStratagem->bClarity ? TEXT("Apoplectic Clarity") : TEXT("Hack and Slash")); }
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
@@ -578,6 +579,12 @@ public:
                             if (Value.FightStratagem.IsSet())
                             {
                                 const auto& Offer = Value.FightStratagem.GetValue();
+                                if (Offer.bClarity)
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("Selected to fight    /    Base cost %d CP\nFriendly unit    %s\nWhen attacking this phase, this Daemon Vehicle may ignore any or all BS, WS, Hit and Wound modifiers."),
+                                        Offer.Cost, *Offer.UnitId));
+                                }
                                 return FText::FromString(FString::Printf(
                                     TEXT("Fights First    /    Base cost %d CP\nFriendly unit    %s\nImprove melee AP by 1 for this Fight phase.\nDecline to keep your CP."),
                                     Offer.Cost, *Offer.UnitId));
