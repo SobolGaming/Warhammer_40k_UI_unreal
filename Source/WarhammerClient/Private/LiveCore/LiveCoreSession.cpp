@@ -2522,11 +2522,13 @@ bool ScoringInteraction(const TSharedPtr<FJsonObject>& UI, const TArray<FLiveCor
         IsString(Variant, TEXT("display_label"), TEXT("Confirm Order")) && Null(Variant, TEXT("proposal_schema_ref"));
 }
 
-bool ScoringMissions(const TSharedPtr<FJsonObject>& Projection)
+bool ScoringMissions(const TSharedPtr<FJsonObject>& Projection, FString& Source)
 {
     const auto Setup = Object(Projection, TEXT("mission_setup"));
     const TArray<TSharedPtr<FJsonValue>> *Assignments = nullptr, *Choices = nullptr, *Cards = nullptr;
-    if (!IsString(Setup, TEXT("source_id"), TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12")) ||
+    if (!String(Setup, TEXT("source_id"), Source) ||
+        (!Exact(Source, TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12")) &&
+         !Exact(Source, TEXT("gw-11e-warhammer-event-companion-v1-1-2026-07"))) ||
         !Array(Setup, TEXT("primary_mission_assignments"), Assignments) ||
         !Array(Projection, TEXT("public_secondary_mission_choices"), Choices) ||
         !Array(Projection, TEXT("public_secondary_mission_card_states"), Cards)) { return false; }
@@ -2605,9 +2607,23 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
     const TCHAR* Secondary = TEXT("secondary-scoring:player-b:bring-it-down:objective-control:round-01:player-b:fight:turn_end");
     const TArray<TSharedPtr<FJsonValue>>* Participants = nullptr;
     const bool bInventory = Array(Context, TEXT("participants"), Participants);
+    const auto Constraints = Object(Object(Pending, TEXT("interaction")), TEXT("constraints"));
     auto References = [&](const TCHAR* Id)
     {
         const FString OptionId = FString(TEXT("next:")) + Id;
+        auto Contains = [](const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const FString& Expected)
+        {
+            const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+            return Array(Row, Key, Values) && Values->ContainsByPredicate([&](const TSharedPtr<FJsonValue>& V)
+            { return V->Type == EJson::String && Exact(V->AsString(), Expected); });
+        };
+        if (Contains(Constraints, TEXT("candidate_option_ids"), OptionId)) { return true; }
+        for (const auto& Option : Options)
+        {
+            const auto Choice = Object(Option->AsObject(), TEXT("payload"));
+            if (IsString(Choice, TEXT("selected_participant_id"), Id) ||
+                Contains(Choice, TEXT("remaining_participant_ids"), Id)) { return true; }
+        }
         return State.Options.ContainsByPredicate([&](const FLiveCoreOption& Choice)
         {
             return Exact(Choice.Id, OptionId) || Exact(Choice.Label, Id);
@@ -2652,11 +2668,36 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
                 })) { return; }
         }
     }
-    // A larger menu is a different selection. Leave it on the finite path.
-    if (bInventory && Participants->Num() > 2 && Participants->Num() == Options.Num()) { return; }
+    // A larger menu is a different selection. Only defer to generic controls
+    // if all copies of the larger inventory agree in issued order.
+    auto LargerOrder = [&]()
+    {
+        TArray<FString> Candidates, Ids;
+        if (!bInventory || Participants->Num() <= 2 || Participants->Num() != Options.Num() ||
+            !StringIds(Constraints, TEXT("candidate_option_ids"), Candidates) || Candidates.Num() != Options.Num()) { return false; }
+        for (int32 I = 0; I < Options.Num(); ++I)
+        {
+            const auto& Value = (*Participants)[I];
+            FString Id;
+            if (Value->Type != EJson::Object || !String(Value->AsObject(), TEXT("participant_id"), Id) ||
+                !Exact(Candidates[I], State.Options[I].Id) || !Exact(Candidates[I], TEXT("next:") + Id)) { return false; }
+            Ids.Add(MoveTemp(Id));
+        }
+        for (int32 I = 0; I < Options.Num(); ++I)
+        {
+            const auto Choice = Object(Options[I]->AsObject(), TEXT("payload"));
+            TArray<FString> Remaining;
+            if (!IsString(Choice, TEXT("selected_participant_id"), *Ids[I]) ||
+                !StringIds(Choice, TEXT("remaining_participant_ids"), Remaining) || Remaining.Num() != Ids.Num()) { return false; }
+            for (int32 J = 0; J < Ids.Num(); ++J)
+            { if (!Exact(Ids[J], Remaining[J])) { return false; } }
+        }
+        return true;
+    };
+    if (LargerOrder()) { return; }
 
     const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
-    FString ConflictId, WindowId, DescriptorId;
+    FString ConflictId, WindowId, DescriptorId, Source;
     bool bSecret = true;
     TArray<FString> Previous;
     const TCHAR* PreviousKey = TEXT("previously_selected_participant_ids");
@@ -2669,7 +2710,7 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
             !ScoringAlias(State.RequestId, TEXT("view-request-")) || !IsString(BoardUI, TEXT("request_id"), *State.RequestId) ||
             !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {}) || !ExactStrings(BoardUI, TEXT("legal_candidate_refs"), {}) ||
             Pending->Values.Num() != 8 || Options.Num() != 2 || !ScoringInteraction(Object(Pending, TEXT("interaction")), State.Options) ||
-            !ScoringMissions(Projection)) { return false; }
+            !ScoringMissions(Projection, Source)) { return false; }
 
         if (!IsString(Context, TEXT("sequencing_model"), TEXT("select_next_participant")) || Context->Values.Num() != 7 ||
             !IsString(Context, TEXT("sequencing_source_rule_id"), TEXT("gw-11e-core-sequencing:rules-sequencing")) ||
@@ -2726,12 +2767,12 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
             if (I == 0)
             {
                 if (!Exact(Id, Primary) ||
-                    !IsString(Participant, TEXT("source_rule_id"), TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12:scoring:player-b:primary-outmaneuver")) ||
+                    !IsString(Participant, TEXT("source_rule_id"), *(Source + TEXT(":scoring:player-b:primary-outmaneuver"))) ||
                     !IsString(Mission, TEXT("primary_mission_id"), TEXT("primary-outmaneuver")) || Mission->Values.Num() != 2 ||
                     !String(Mission, TEXT("objective_control_record_id"), Record) || !ScoringAlias(Record, TEXT("view-record-"))) { return false; }
             }
             else if (!Exact(Id, Secondary) ||
-                !IsString(Participant, TEXT("source_rule_id"), TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12:secondary:bring-it-down:scoring-rule:bring-it-down-fixed")) ||
+                !IsString(Participant, TEXT("source_rule_id"), *(Source + TEXT(":secondary:bring-it-down:scoring-rule:bring-it-down-fixed"))) ||
                 !IsString(Mission, TEXT("secondary_mission_id"), TEXT("bring-it-down")) || Mission->Values.Num() != 3 ||
                 !IsString(Mission, TEXT("mode"), TEXT("fixed")) || !IsString(Mission, TEXT("objective_control_record_id"), *Record)) { return false; }
         }

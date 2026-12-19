@@ -167,6 +167,22 @@ bool FLiveCoreScoringIntegrityTest::RunTest(const FString& Parameters)
     Reject(TEXT("Wrong input"), TEXT("ordered_options"), TEXT("selected_option"));
     Reject(TEXT("Wrong variant"), TEXT("finite_option"), TEXT("another"));
     Reject(TEXT("Wrong constraints"), TEXT(R"("candidate_option_ids":["next:)"), TEXT(R"("candidate_option_ids":["x:)"));
+    const TCHAR* July = TEXT("gw-11e-warhammer-event-companion-v1-1-2026-07");
+    const TCHAR* December = TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12");
+    TestTrue(TEXT("Consistent July inventory"), Read(Wire.Replace(December, July), State) &&
+        State.bEndTurnScoring && State.Options.Num() == 2);
+    Reject(TEXT("Mixed pack and scoring sources"), December, July);
+    // Remove the second option and participant but keep the IDs repeated
+    // by the remaining option and the interaction descriptor.
+    const int32 SecondRow = Wire.Find(TEXT(R"(,{"option_id":"next:secondary-scoring:)"), ESearchCase::CaseSensitive);
+    const int32 OptionsEnd = Wire.Find(TEXT(R"(],"payload":{)"), ESearchCase::CaseSensitive, ESearchDir::FromStart, SecondRow);
+    const int32 SecondMission = Wire.Find(TEXT(R"({"participant_id":"secondary-scoring:)"), ESearchCase::CaseSensitive);
+    const int32 Control = Wire.Find(TEXT(R"("interaction":{"schema_version")"), ESearchCase::CaseSensitive);
+    if (!TestTrue(TEXT("Two scoring entries"), SecondRow >= 0 && OptionsEnd > SecondRow &&
+        SecondMission > OptionsEnd && Control > SecondMission)) { return false; }
+    const FString Short = Wire.Left(SecondRow) + Wire.Mid(OptionsEnd, SecondMission - OptionsEnd).TrimEnd().LeftChop(1) +
+        TEXT("]},") + Wire.Mid(Control);
+    TestTrue(TEXT("Missing participant and option"), Read(Short, State) && Blocked());
     TestTrue(TEXT("Canonical fixed mission spelling"), Read(Wire.Replace(TEXT("bring_it_down"), TEXT("bring-it-down")), State) &&
         State.bEndTurnScoring && State.FiniteOptionLabel(1).Equals(TEXT("Bring It Down first"), ESearchCase::CaseSensitive));
     TestTrue(TEXT("Duplicate setup aliases"), Read(Wire.Replace(TEXT("assassination"), TEXT("bring-it-down")), State) && Blocked());
