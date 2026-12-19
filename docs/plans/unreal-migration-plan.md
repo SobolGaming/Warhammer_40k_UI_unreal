@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 277, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 278, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-CH1 — Make a ground Charge Move
 
-[PR #42](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/42) merged at 2026-12-19 03:58:23 UTC as `ec98f8fc034cf44c773f69be2de8847254924c6a`. Branch `codex/p4-charge-move` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [Phase 15B contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3180) and [proposal flow](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/charge_proposal_flow.py#L192).
+[PR #42](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/42) merged at 2026-12-19 03:58:23 UTC as `ec98f8fc034cf44c773f69be2de8847254924c6a`. [PR #43](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/43) starts there on `codex/p4-charge-move`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [Phase 15B contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3180) and [proposal flow](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/charge_proposal_flow.py#L192).
 
 ### Implementation
 
-- [ ] Use the existing path editor for one placed model, one already committed enemy and a standard ground Charge in the actor’s Charge phase. Show the target and issued limit. Preview the vehicle using its rectangular support and edited facing. Bind the current proposal, roll, unit, player and board. Keep unsupported proposals explicit.
-- [ ] Keep review and local cancellation separate from submission. Send only the current committed target and public path with the exact issued identifiers. Leave legality, movement and subsequent decisions to Core.
-- [ ] Prepare a two-vehicle game using public commands. Confirm a single path as B and stop at the next decision. No-move submissions, mandatory or multiple targets, reactive charges, multi-model movement and Fight remain separate.
+- [x] Use the existing path editor for one placed model, one already committed enemy and a standard ground Charge in the actor’s Charge phase. Show the target and issued limit. Preview the vehicle using its rectangular support and edited facing. Bind the current proposal, roll, unit, player and board. Keep unsupported proposals explicit.
+- [x] Keep review and local cancellation separate from submission. Send only the current committed target and public path with the exact issued identifiers. Leave legality, movement and subsequent decisions to Core.
+- [x] Prepare a two-vehicle game using public commands. Confirm a single path as B and stop at the next decision. No-move submissions, mandatory or multiple targets, reactive charges, multi-model movement and Fight remain separate.
 
 ### Verification
 
-- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Charge Move. Check both histories, poses and cleanup.
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Charge Move. Check both histories, poses and cleanup.
 - [ ] **P4CHMOVE-V1 — Review the path.** Open as A, check waiting and hand off privately to B. Verify the target, limit and start. Review (29.5, 57.46) at 180 degrees. Cancel and refresh. Expect the same offer and no submission.
 - [ ] **P4CHMOVE-V2 — Complete the move.** Review again. Confirm once. Check HTTP 200, one acceptance and a new request. Close and verify both histories, the recorded path, authoritative poses and host cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-charge-move.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Review of `6491cb7` found that same-revision recovery compared only model rows. The repaired version also binds the displayed terrain, objectives and bounds to the draft. A regression changes the bounds with an otherwise identical offer. Review of `10c4542` found the short route hidden under the token and a boolean coordinate ambiguity in the verifier. The preview now raises Charge segments and waypoints above both footprints. The verifier rejects booleans in every copy of the path. That build's separate live preparation rolled a natural 2 and stopped before the move.
+
+Codex verified runtime `94b256cadf27bf6d696f3ba7e200ee7a4bf069b1` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [400 checks and both source reviews](evidence/2026-12-19-p4chmove-native.json) passed. Existing C4701 warning for Pixel in E02WorldInputTests.cpp in the packaging log. No change to E02 in this PR. A waited without movement controls. B reviewed and cancelled the path before refreshing. One HTTP 200 accepted commitment moved B from (31.25, 57.46) to (29.5, 57.46), facing 180 degrees. Both histories verified one displacement, target engagement, Fights First and the pending stratagem. A’s pose and both CP ledgers were unchanged. One reachable and committed target. One ordinary single-vehicle path in the Disruption game. Optional no-move submissions, required or multiple targets, reactive movement, Flight, multi-model Charge, Fight and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `94b256c` has 50 files (983,036,593 bytes). The nested executable SHA-256 is `972b01c26fadac8c1baccf549266ecea11e2e73ce0f05ed9fe27bb751ffd2d41`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-charge-move.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4chmove\94b256c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-CH3 — Select a Charge target
 
