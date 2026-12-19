@@ -33,6 +33,26 @@ struct FLiveCoreTerrain
     double HeightInches = 0.0;
 };
 
+// A single public, axis-aligned rectangle without cutouts. No placement authority.
+struct FLiveCoreDeploymentZone
+{
+    FString Id;
+    FString OwnerPlayerId;
+    FBox2D BoundsInches = FBox2D(ForceInit);
+};
+
+struct FLiveCoreDeploymentZones
+{
+    FString SessionId;
+    FString ViewerPlayerId;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    FLiveCoreDeploymentZone A;
+    FLiveCoreDeploymentZone B;
+
+    bool CanOutlineOn(const FBox2D& Board) const;
+};
+
 struct FLiveCoreObjective
 {
     FString Id;
@@ -585,6 +605,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreDeploymentRequest> Deployment;
     TArray<FLiveCoreTerrain> Terrain;
     TArray<FLiveCoreObjective> Objectives;
+    TOptional<FLiveCoreDeploymentZones> DeploymentZones;
     // Only actual placed models with supplied poses; undeployed/reserve models stay absent.
     TArray<FLiveCoreModel> Models;
     // Count only explicitly non-placed rows in this player's projection. No hidden membership inference.

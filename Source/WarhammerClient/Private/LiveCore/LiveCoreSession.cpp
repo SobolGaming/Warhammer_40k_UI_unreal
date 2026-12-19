@@ -168,6 +168,70 @@ bool RosterBearer(const TSharedPtr<FJsonObject>& O, const TCHAR* UnitField, FLiv
         Revision(O, TEXT("model_index"), Out.ModelIndex) && Out.ModelIndex > 0 && String(O, TEXT("source_id"), Out.SourceId);
 }
 
+// Core supplies absolute, counter-clockwise polygons. Only take the bounds
+// after proving the four issued edges describe exactly that rectangle.
+bool ReadZoneRectangle(const TSharedPtr<FJsonObject>& Shape, FBox2D& Bounds)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Cutouts = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Polygons = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Points = nullptr;
+    if (!Shape || Shape->Values.Num() != 3 ||
+        !Array(Shape, TEXT("circle_cutouts"), Cutouts) || !Cutouts->IsEmpty() ||
+        !Array(Shape, TEXT("polygon_cutouts"), Cutouts) || !Cutouts->IsEmpty() ||
+        !Array(Shape, TEXT("polygons"), Polygons) || Polygons->Num() != 1 ||
+        !(*Polygons)[0].IsValid() || (*Polygons)[0]->Type != EJson::Array ||
+        !(*Polygons)[0]->TryGetArray(Points) || Points->Num() != 4) { return false; }
+
+    FVector2D Corners[4];
+    for (int32 I = 0; I < 4; ++I)
+    {
+        const auto& Value = (*Points)[I];
+        const auto Point = Value.IsValid() && Value->Type == EJson::Object ? Value->AsObject() : nullptr;
+        if (!Point || Point->Values.Num() != 2 ||
+            !Number(Point, TEXT("x_inches"), Corners[I].X) || !Number(Point, TEXT("y_inches"), Corners[I].Y))
+        { return false; }
+    }
+    for (int32 I = 0; I < 4; ++I)
+    {
+        const FVector2D Edge = Corners[(I + 1) % 4] - Corners[I];
+        const FVector2D Next = Corners[(I + 2) % 4] - Corners[(I + 1) % 4];
+        if ((Edge.X != 0 && Edge.Y != 0) || Edge.X * Next.Y - Edge.Y * Next.X <= 0) { return false; }
+    }
+    for (const auto& Corner : Corners) { Bounds += Corner; }
+    return true;
+}
+
+TOptional<FLiveCoreDeploymentZones> ReadDeploymentZones(const TSharedPtr<FJsonObject>& Board,
+    const FString& SessionId, const FLiveCoreState& Candidate)
+{
+    const auto Rows = Object(Object(Board, TEXT("authoritative")), TEXT("deployment_zones_by_id"));
+    double MinZ = 0;
+    if (!Rows || Rows->Values.Num() != 2 || !KnownPlayer(Candidate.ViewerPlayerId) ||
+        !IsString(Board, TEXT("schema_version"), TEXT("battlefield-view-v5-rules-unit-membership")) ||
+        !IsString(Board, TEXT("coordinate_spec_version"), TEXT("battlefield-coordinate-v1")) ||
+        !Number(Object(Board, TEXT("bounds")), TEXT("min_z_inches"), MinZ) || MinZ != 0) { return {}; }
+
+    FLiveCoreDeploymentZones Zones;
+    for (const auto& Pair : Rows->Values)
+    {
+        const auto Row = Pair.Value.IsValid() && Pair.Value->Type == EJson::Object ? Pair.Value->AsObject() : nullptr;
+        FString Owner;
+        if (!Row || Row->Values.Num() != 4 || !IsString(Row, TEXT("entity_kind"), TEXT("deployment_zone")) ||
+            !String(Row, TEXT("owner_player_id"), Owner) || !KnownPlayer(Owner)) { return {}; }
+        auto& Zone = Exact(Owner, TEXT("player-a")) ? Zones.A : Zones.B;
+        if (!Zone.Id.IsEmpty() || !String(Row, TEXT("deployment_zone_id"), Zone.Id) ||
+            !SafeId(Zone.Id) || !FStringView(*Pair.Key, Pair.Key.Len()).Equals(Zone.Id, ESearchCase::CaseSensitive) ||
+            !ReadZoneRectangle(Object(Row, TEXT("shape")), Zone.BoundsInches)) { return {}; }
+        Zone.OwnerPlayerId = MoveTemp(Owner);
+    }
+    if (!Zones.CanOutlineOn(Candidate.BoardBoundsInches)) { return {}; }
+    Zones.SessionId = SessionId;
+    Zones.ViewerPlayerId = Candidate.ViewerPlayerId;
+    Zones.Revision = Candidate.ProjectionRevision;
+    Zones.ProjectionVersion = Candidate.ProjectionVersion;
+    return Zones;
+}
+
 // Read only the explicit public balances. Core may redact individual transactions.
 // A missing or ambiguous pair makes the optional display unavailable for this view.
 TOptional<FLiveCorePublicPoints> ReadPublicPoints(const TSharedPtr<FJsonObject>& Projection,
@@ -5896,6 +5960,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         for (auto& Item : Candidate.Models) { Item.PlacedUnitId.Reset(); }
     }
     if (!PublicRosters(P, Candidate, OutError)) { return false; }
+    Candidate.DeploymentZones = ReadDeploymentZones(Board, SessionId, Candidate);
     Candidate.PublicPoints = ReadPublicPoints(P, SessionId, Candidate);
     const TArray<TSharedPtr<FJsonValue>>* Choices = nullptr;
     if (!Array(P, TEXT("public_secondary_mission_choices"), Choices)) { OutError = TEXT("Missing scoped mission choices."); return false; }
@@ -6184,6 +6249,7 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
     InvalidateDecisionPresentation(State);
     State.bDisplayDeclineSnapshot = false;
     for (auto& Model : State.Models) { Model.PlacedUnitId.Reset(); }
+    State.DeploymentZones.Reset();
     State.PublicPoints.Reset();
     State.UnplacedModelCount = 0;
     State.bHasPublicArmyRosters = false;
@@ -7310,6 +7376,7 @@ void FLiveCoreSession::ReconcileUnknown()
 void FLiveCoreSession::Shutdown()
 {
     bStopped = true; ++Generation;
+    State.DeploymentZones.Reset();
     if (ActiveRequest.IsValid()) { ActiveRequest->OnProcessRequestComplete().Unbind(); ActiveRequest->CancelRequest(); ActiveRequest.Reset(); }
     State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset();
     if (State.FinalResult.IsSet()) { LiveCoreProtocol::InvalidateProjectionPresentation(State); }

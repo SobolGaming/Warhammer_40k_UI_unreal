@@ -7,6 +7,7 @@
 #include "LiveCore/LiveCoreDeploymentGround.h"
 #include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreGrid.h"
+#include "LiveCore/LiveCoreZones.h"
 #include "LiveCore/LiveCoreHudLayout.h"
 #include "LiveCore/SLiveHudMark.h"
 #include "Brushes/SlateColorBrush.h"
@@ -82,6 +83,14 @@ struct FLiveCoreScene
     TStrongObjectPtr<UMaterialInterface> Material;
     TArray<TWeakObjectPtr<AActor>> BoardActors;
     // Kept outside the camera fit and the model/preview collections.
+    AActor* DrawBoardStrips(const TArray<FTransform>& Strips, const FLinearColor& Colour);
+    TWeakObjectPtr<AActor> ZoneAActor;
+    TWeakObjectPtr<AActor> ZoneBActor;
+    bool bZonesUnavailable = false;
+    bool CanDrawZones() const;
+    bool ZonesVisible() const { return ZoneAActor.IsValid() && ZoneBActor.IsValid(); }
+    void ClearZones();
+    void ToggleZones();
     TWeakObjectPtr<AActor> GridActor;
     int32 GridSpacing = 0;
     bool bGridUnavailable = false;
@@ -236,6 +245,7 @@ struct FLiveCoreScene
     void ClearBoard()
     {
         ClearGrid();
+        ClearZones();
         ClearPreview();
         SelectedModel = FocusedOption = INDEX_NONE;
         FocusedModels.Reset();
@@ -295,6 +305,8 @@ const FLinearColor Brass(0.94f, 0.637f, 0.278f);
 const FLinearColor Ice(0.88f, 0.929f, 0.939f);
 const FLinearColor Muted(0.462f, 0.587f, 0.645f);
 const FLinearColor Mint(0.217f, 0.874f, 0.733f);
+const FLinearColor ZoneAColour(0.12f, 0.88f, 1.00f);
+const FLinearColor ZoneBColour(1.00f, 0.36f, 0.10f);
 const FLinearColor Warning(1.f, 0.461f, 0.255f);
 
 const FSlateBrush* White()
@@ -805,41 +817,70 @@ public:
             + SVerticalBox::Slot().AutoHeight()[SAssignNew(Options, SVerticalBox)];
     }
 
+    TSharedPtr<SHorizontalBox> ZoneChoices;
     TSharedPtr<SHorizontalBox> GridChoices;
-    uint64 GridVersion = 0;
+    uint64 BoardAidVersion = 0;
 
     FReply ChooseGrid(int32 Inches, uint64 Version)
     {
-        if (!Scene || Version != GridVersion || Page != EPage::Session || !Scene->CanDrawGrid())
+        if (!Scene || Version != BoardAidVersion || Page != EPage::Session || !Scene->CanDrawGrid())
         { return FReply::Handled(); }
         Scene->ChooseGrid(Inches);
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::Mouse);
     }
 
-    void RefreshGridChoices()
+    FReply ToggleZones(uint64 Version)
+    {
+        if (!Scene || Version != BoardAidVersion || Page != EPage::Session || !Scene->CanDrawZones())
+        { return FReply::Handled(); }
+        Scene->ToggleZones();
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::Mouse);
+    }
+
+    void RefreshBoardAids()
     {
         using namespace LiveHud;
-        ++GridVersion;
+        ++BoardAidVersion;
         GridChoices->ClearChildren();
+        ZoneChoices->ClearChildren();
         if (!CanInspect(State())) { return; }
         const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
+        ZoneChoices->AddSlot().FillWidth(1).Padding(3, 0)
+        [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
+            .OnClicked(this, &SLiveCorePanel::ToggleZones, BoardAidVersion)
+            .IsEnabled_Lambda([WeakPanel, Version = BoardAidVersion]()
+            {
+                const auto Pinned = WeakPanel.Pin();
+                return Pinned && Pinned->Scene && Pinned->BoardAidVersion == Version && Pinned->Scene->CanDrawZones();
+            })
+            [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ice)
+                .Text_Lambda([WeakPanel]()
+                {
+                    const auto Pinned = WeakPanel.Pin();
+                    return FText::FromString(Pinned && Pinned->Scene && Pinned->Scene->ZonesVisible()
+                        ? TEXT("Hide zones") : TEXT("Show zones"));
+                })]];
+        ZoneChoices->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0)
+            [Label(TEXT("Player A"), 11, ZoneAColour, true)];
+        ZoneChoices->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8, 0)
+            [Label(TEXT("Player B"), 11, ZoneBColour, true)];
         for (int32 Inches : {0, 1, 5})
         {
             GridChoices->AddSlot().FillWidth(1).Padding(3, 0)
             [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
-                .OnClicked(this, &SLiveCorePanel::ChooseGrid, Inches, GridVersion)
+                .OnClicked(this, &SLiveCorePanel::ChooseGrid, Inches, BoardAidVersion)
                 [SNew(STextBlock).Font(Font(11, true))
                     .Text(FText::FromString(Inches ? FString::Printf(TEXT("%d in"), Inches) : FString(TEXT("Off"))))
-                    .ColorAndOpacity_Lambda([WeakPanel, Inches, Version = GridVersion]()
+                    .ColorAndOpacity_Lambda([WeakPanel, Inches, Version = BoardAidVersion]()
                     {
                         const auto Pinned = WeakPanel.Pin();
-                        return FSlateColor(Pinned && Pinned->Scene && Pinned->GridVersion == Version &&
+                        return FSlateColor(Pinned && Pinned->Scene && Pinned->BoardAidVersion == Version &&
                             Pinned->Scene->GridSpacing == Inches ? Mint : Ice);
                     })]];
         }
     }
 
-    TSharedRef<SWidget> GridControls()
+    TSharedRef<SWidget> BoardAidControls()
     {
         using namespace LiveHud;
         const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
@@ -863,6 +904,21 @@ public:
                     if (View.GridActor.IsValid() && View.GridActor->IsHidden())
                     { return FText::FromString(TEXT("Grid hidden at this scale. Zoom in to show it.")); }
                     return FText::FromString(TEXT("No snapping. Resets when the session updates."));
+                })]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+            [Label(TEXT("DEPLOYMENT ZONES"), 10, Brass, true)]
+            + SVerticalBox::Slot().AutoHeight()[SAssignNew(ZoneChoices, SHorizontalBox)]
+            + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 12)
+            [SNew(STextBlock).Font(Font(10)).AutoWrapText(true).ColorAndOpacity(Muted)
+                .Text_Lambda([WeakPanel]()
+                {
+                    const auto Pinned = WeakPanel.Pin();
+                    if (!Pinned || !Pinned->Scene) { return FText::GetEmpty(); }
+                    if (!Pinned->Scene->CanDrawZones())
+                    { return FText::FromString(TEXT("Zone outlines unavailable for this board.")); }
+                    if (Pinned->Scene->bZonesUnavailable)
+                    { return FText::FromString(TEXT("Could not draw both outlines. Try again.")); }
+                    return FText::FromString(TEXT("Advisory only. Core checks placement."));
                 })];
     }
 
@@ -870,7 +926,7 @@ public:
     {
         using namespace LiveHud;
         return SNew(SVerticalBox)
-            + SVerticalBox::Slot().AutoHeight()[GridControls()]
+            + SVerticalBox::Slot().AutoHeight()[BoardAidControls()]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 6)[Label(TEXT("CORE CONNECTION"), 10, Brass, true)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
             [SNew(STextBlock).Font(Font(17, true)).ColorAndOpacity(Ice)
@@ -1195,7 +1251,7 @@ public:
                                 return FText::FromString(Verb + TEXT("   /   ") + LiveHud::Player(State().HandoffTargetPlayerId));
                             })]]]]]];
         RefreshPlacedUnits();
-        RefreshGridChoices();
+        RefreshBoardAids();
         RefreshOptions();
     }
 
@@ -1530,7 +1586,7 @@ public:
         if (State().Shooting && State().Shooting->EligibleCount == 1)
         { SelectedShots.Add(State().Shooting->EligibleIndex); }
         RefreshPlacedUnits();
-        RefreshGridChoices();
+        RefreshBoardAids();
         Draft.OnSessionChanged(State());
         RefreshOptions();
     }
@@ -1542,8 +1598,9 @@ public:
         // Slate can retain this widget after it leaves the viewport (for example, focus).
         // Its callbacks must outlive the scene without retaining or dereferencing it.
         Scene = nullptr;
-        ++GridVersion;
+        ++BoardAidVersion;
         if (GridChoices) { GridChoices->ClearChildren(); }
+        if (ZoneChoices) { ZoneChoices->ClearChildren(); }
         ++RosterVersion;
         PlacedRows.Reset();
         if (RosterUnits) { RosterUnits->ClearChildren(); }
@@ -2344,6 +2401,64 @@ void FLiveCoreScene::ClickAt(const FVector2D& Absolute, bool bAimingAtPress)
     SetSelectedModel(PickToken(Origin, Ray));
 }
 
+AActor* FLiveCoreScene::DrawBoardStrips(const TArray<FTransform>& Strips, const FLinearColor& Colour)
+{
+    if (Strips.IsEmpty() || !World() || !Cube.IsValid() || !Material.IsValid() ||
+        !Material->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes)) { return nullptr; }
+
+    AActor* Actor = World()->SpawnActor<AActor>();
+    if (!Actor) { return nullptr; }
+    Actor->SetFlags(RF_Transient);
+    auto* Batch = NewObject<UInstancedStaticMeshComponent>(Actor, NAME_None, RF_Transient);
+    Actor->SetRootComponent(Batch);
+    Batch->SetMobility(EComponentMobility::Movable);
+    Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Batch->SetGenerateOverlapEvents(false);
+    Batch->SetCanEverAffectNavigation(false);
+    Batch->SetCastShadow(false);
+    auto* Tint = UMaterialInstanceDynamic::Create(Material.Get(), Batch);
+    if (!Tint || !Batch->SetStaticMesh(Cube.Get())) { Actor->Destroy(); return nullptr; }
+    Tint->SetVectorParameterValue(TEXT("Color"), Colour);
+    Batch->SetMaterial(0, Tint);
+    Batch->AddInstances(Strips, false, false, false);
+    Batch->RegisterComponent();
+    if (!Batch->IsRegistered() || Batch->GetInstanceCount() != Strips.Num()) { Actor->Destroy(); return nullptr; }
+    return Actor;
+}
+
+bool FLiveCoreScene::CanDrawZones() const
+{
+    return Session && SceneError.IsEmpty() && Warhammer::LiveCore::CanShowDeploymentZones(
+        Session->GetState(), RenderedSession, RenderedViewer, RenderedProjectionVersion);
+}
+
+void FLiveCoreScene::ClearZones()
+{
+    if (ZoneAActor.IsValid()) { ZoneAActor->Destroy(); }
+    if (ZoneBActor.IsValid()) { ZoneBActor->Destroy(); }
+    ZoneAActor.Reset();
+    ZoneBActor.Reset();
+    bZonesUnavailable = false;
+}
+
+void FLiveCoreScene::ToggleZones()
+{
+    if (!CanDrawZones()) { return; }
+    const bool bHide = ZonesVisible();
+    ClearZones();
+    if (bHide) { return; }
+
+    using Warhammer::LiveCore::DeploymentZoneTransforms;
+    const auto& State = Session->GetState();
+    ZoneAActor = DrawBoardStrips(DeploymentZoneTransforms(State, TEXT("player-a")), LiveHud::ZoneAColour);
+    ZoneBActor = DrawBoardStrips(DeploymentZoneTransforms(State, TEXT("player-b")), LiveHud::ZoneBColour);
+    if (!ZonesVisible())
+    {
+        ClearZones();
+        bZonesUnavailable = true;
+    }
+}
+
 bool FLiveCoreScene::CanDrawGrid() const
 {
     return Session && SceneError.IsEmpty() && Warhammer::LiveCore::CanShowBoardGrid(
@@ -2366,27 +2481,8 @@ void FLiveCoreScene::ChooseGrid(int32 SpacingInches)
 
     bGridUnavailable = true;
     const auto Strips = Warhammer::LiveCore::BoardGridTransforms(Session->GetState(), SpacingInches);
-    if (Strips.IsEmpty() || !World() || !Cube.IsValid() || !Material.IsValid() ||
-        !Material->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes)) { return; }
-
-    AActor* Actor = World()->SpawnActor<AActor>();
-    if (!Actor) { return; }
-    Actor->SetFlags(RF_Transient);
-    auto* Batch = NewObject<UInstancedStaticMeshComponent>(Actor, NAME_None, RF_Transient);
-    Actor->SetRootComponent(Batch);
-    Batch->SetMobility(EComponentMobility::Movable);
-    Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Batch->SetGenerateOverlapEvents(false);
-    Batch->SetCanEverAffectNavigation(false);
-    Batch->SetCastShadow(false);
-    auto* Tint = UMaterialInstanceDynamic::Create(Material.Get(), Batch);
-    if (!Tint || !Batch->SetStaticMesh(Cube.Get())) { Actor->Destroy(); return; }
-    Tint->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.024f, 0.058f, 0.066f));
-    Batch->SetMaterial(0, Tint);
-    Batch->AddInstances(Strips, false, false, false);
-    Batch->RegisterComponent();
-    if (!Batch->IsRegistered() || Batch->GetInstanceCount() != Strips.Num()) { Actor->Destroy(); return; }
-    GridActor = Actor;
+    GridActor = DrawBoardStrips(Strips, FLinearColor(0.024f, 0.058f, 0.066f));
+    if (!GridActor.IsValid()) { return; }
     GridSpacing = SpacingInches;
     bGridUnavailable = false;
     UpdateGridVisibility();
@@ -2404,6 +2500,7 @@ void FLiveCoreScene::UpdateGridVisibility()
 void FLiveCoreScene::Changed()
 {
     ClearGrid();
+    ClearZones();
     // Never carry a click or a token index across a session notification, even
     // when a failed read or a same-revision refresh retains the previous version.
     if (CameraSurface.IsValid()) { CameraSurface->Cancel(false); }
@@ -2543,6 +2640,7 @@ bool FLiveCoreScene::UpdateCameraLayout(const FGeometry& G)
 void FLiveCoreScene::UpdateCamera()
 {
     UpdateGridVisibility();
+    if ((ZoneAActor.IsValid() || ZoneBActor.IsValid()) && (!ZonesVisible() || !CanDrawZones())) { ClearZones(); }
     if (Camera.IsValid() && CameraNavigation.IsReady())
     { Camera->SetActorLocationAndRotation(CameraNavigation.GetLocation(), CameraNavigation.GetRotation()); }
 }

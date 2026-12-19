@@ -1,6 +1,7 @@
 #include "LiveCore/LiveCoreGrid.h"
 #include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/LiveCoreZones.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/PlatformMisc.h"
@@ -44,6 +45,9 @@ public:
             Warhammer::LiveCore::BoardGridTransforms(State, 5).Num() != 19)
         { return Finish(TEXT("Each delivered view must support both grid spacings on the same board.")); }
 
+        if (!CheckZones(State))
+        { return Finish(TEXT("Both current deployment outlines must match the prepared board.")); }
+
         if (!CheckHover(State))
         { return Finish(TEXT("Expected transient inspection of the first model in this viewer's current delivery.")); }
 
@@ -68,6 +72,10 @@ public:
                     LastHover.Details(Current).IsEmpty() &&
                     !Warhammer::LiveCore::CanShowBoardGrid(Current, Id, Current.ViewerPlayerId, Current.ProjectionVersion) &&
                     Warhammer::LiveCore::BoardGridTransforms(Current, 1).IsEmpty() &&
+                    !Current.DeploymentZones.IsSet() &&
+                    !Warhammer::LiveCore::CanShowDeploymentZones(Current, Id, Current.ViewerPlayerId, Current.ProjectionVersion) &&
+                    Warhammer::LiveCore::DeploymentZoneTransforms(Current, TEXT("player-a")).IsEmpty() &&
+                    Warhammer::LiveCore::DeploymentZoneTransforms(Current, TEXT("player-b")).IsEmpty() &&
                     Warhammer::LiveCore::PlacedUnitRows(Current).IsEmpty() &&
                     Warhammer::LiveCore::InspectPlacedUnit(Current, LastRow, INDEX_NONE) == INDEX_NONE &&
                     NoFocus(Current);
@@ -79,7 +87,8 @@ public:
 
         case EStep::Refreshed:
             if (State.ProjectionVersion <= DeliveryA || !SameOffer(State) ||
-                Warhammer::LiveCore::CanShowBoardGrid(State, Id, State.ViewerPlayerId, DeliveryA))
+                Warhammer::LiveCore::CanShowBoardGrid(State, Id, State.ViewerPlayerId, DeliveryA) ||
+                Warhammer::LiveCore::CanShowDeploymentZones(State, Id, State.ViewerPlayerId, DeliveryA))
             { return Finish(TEXT("Expected fresh focus bindings for the same A request after refresh.")); }
             return Handoff(TEXT("player-b"), EStep::OtherViewer);
 
@@ -137,6 +146,28 @@ private:
                 { return Member.Equals(Model.Id, ESearchCase::CaseSensitive); })) { return false; }
         }
         return true;
+    }
+
+    bool CheckZones(const FLiveCoreState& State) const
+    {
+        using namespace Warhammer::LiveCore;
+        if (!State.DeploymentZones.IsSet() || !CanShowDeploymentZones(State, Id, State.ViewerPlayerId, State.ProjectionVersion) ||
+            State.BoardBoundsInches.Min != FVector2D(0, 0) || State.BoardBoundsInches.Max != FVector2D(44, 60))
+        { return false; }
+        const auto& Pair = State.DeploymentZones.GetValue();
+        // These assignments belong to the pinned disposable session fixture.
+        // Both views must independently deliver the same world rectangles.
+        return Pair.SessionId.Equals(Id, ESearchCase::CaseSensitive) &&
+            Pair.ViewerPlayerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) &&
+            Pair.Revision == State.ProjectionRevision && Pair.ProjectionVersion == State.ProjectionVersion &&
+            Pair.A.OwnerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+            Pair.A.Id.Equals(TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker"), ESearchCase::CaseSensitive) &&
+            Pair.A.BoundsInches.Min == FVector2D(0, 42) && Pair.A.BoundsInches.Max == FVector2D(44, 60) &&
+            Pair.B.OwnerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) &&
+            Pair.B.Id.Equals(TEXT("take-and-hold-vs-purge-the-foe-layout-3-defender"), ESearchCase::CaseSensitive) &&
+            Pair.B.BoundsInches.Min == FVector2D(0, 0) && Pair.B.BoundsInches.Max == FVector2D(44, 18) &&
+            DeploymentZoneTransforms(State, TEXT("player-a")).Num() == 4 &&
+            DeploymentZoneTransforms(State, TEXT("player-b")).Num() == 4;
     }
 
     Warhammer::LiveCore::FModelHover LastHover;
@@ -265,6 +296,8 @@ private:
     {
         if (Error) { Test->AddError(Error); }
         Session->Shutdown();
+        if (Session->GetState().DeploymentZones.IsSet())
+        { Test->AddError(TEXT("The closed session retained deployment zones.")); }
         return true;
     }
 

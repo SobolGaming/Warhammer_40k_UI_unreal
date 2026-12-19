@@ -60,6 +60,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 [Point at a model](docs/development/p3-board-hover.md) to see its ID, owner and position in inches. To compare it to a different model, click the first model and point to the second. The inspector keeps the selected model. Moving away closes the temporary readout.
 
+Use **Session → Show zones** to check [deployment boundaries](docs/development/p3-deployment-zones.md). The player key matches A’s cyan outline and B’s orange outline. Toggle them separately from the grid. This aid requires one non-overlapping, axis-aligned rectangle per side with no cutouts. It clears on session updates. Core checks placement.
+
 Use **Session → Advisory grid** for a [one-inch or five-inch grid](docs/development/p3-board-grid.md). It starts off and clears on refresh, submission or handoff. Zoom in if the lines are too close to display. The grid never snaps model positions or paths.
 
 **[Roster focus](docs/development/p3-roster-focus.md)** lists the visible placed units above the original army selections. Click a row to inspect a model. When Core offers the squad for Movement, its Action entry and models highlight together. Inspecting is local. Use **Submit now** to choose the unit. The same list appears beside the board in wide windows.

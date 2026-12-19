@@ -58,6 +58,23 @@ def unit_options(view, scouts):
     return options
 
 
+def check_zones(zones):
+    # The focus fixture uses the two ordinary full-width layout-3 zones.
+    require(type(zones) is dict and len(zones) == 2, "expected both deployment zones")
+    for owner, side, low, high in ((A, "attacker", 42, 60), (B, "defender", 0, 18)):
+        key = "take-and-hold-vs-purge-the-foe-layout-3-" + side
+        zone = zones.get(key)
+        require(isinstance(zone, dict) and zone.get("deployment_zone_id") == key
+                and zone.get("owner_player_id") == owner and zone.get("entity_kind") == "deployment_zone",
+                "wrong deployment zone identity")
+        shape = zone["shape"]
+        require(shape["circle_cutouts"] == shape["polygon_cutouts"] == []
+                and len(shape["polygons"]) == 1 and len(shape["polygons"][0]) == 4, "wrong deployment zone shape")
+        corners = [(point["x_inches"], point["y_inches"]) for point in shape["polygons"][0]]
+        require(all(type(v) in (int, float) for corner in corners for v in corner)
+                and corners == [(0, low), (44, low), (44, high), (0, high)], "wrong deployment zone vertices")
+
+
 def board_digest(view, scouts):
     require(view["stage"] == "battle" and type(view["battle_round"]) is int and view["battle_round"] == 1
             and view["current_setup_step"] is None and view["current_battle_phase"] == "movement"
@@ -90,9 +107,10 @@ def board_digest(view, scouts):
     if scouts is None:
         stationary = next(o for o in options if o["option_id"] == "remain_stationary")
         require(type(stationary["payload"]["movement_inches"]) is int, "invalid stationary distance")
-    # Match the complete model inventory to this same player's initial snapshot.
-    rows = view["battlefield_view"]["authoritative"]["models_by_id"]
-    return hashlib.sha256(json.dumps(rows, sort_keys=True, allow_nan=False).encode()).hexdigest()
+    board = view["battlefield_view"]["authoritative"]
+    check_zones(board.get("deployment_zones_by_id"))
+    inventory = {key: board[key] for key in ("models_by_id", "deployment_zones_by_id")}
+    return hashlib.sha256(json.dumps(inventory, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
 def snapshot(session, scouts=None):
@@ -126,8 +144,8 @@ def main():
                 and path.resolve() == local / path.name and path.is_file() and path.stat().st_size <= 4096,
                 "expected a private Movement focus receipt")
         saved = json.loads(path.read_bytes())
-        require(snapshot(saved["session_id"]) == saved["baseline"], "a projected model changed")
-        print("PASS — both views show all fourteen models unchanged and A's three movement actions")
+        require(snapshot(saved["session_id"]) == saved["baseline"], "a projected model changed or deployment zones drifted")
+        print("PASS — both views show the original zones, all fourteen models unchanged and A's three movement actions")
         return
     prepared = setup.prepare(prefix="p3focus-", steps=normal.STEPS)
     session = prepared["session_id"]
