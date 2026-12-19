@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 350, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 351, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P3-GRID1 — Add a toggleable world grid without snapping
 
-[PR #66](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/66) merged at 2026-12-19 13:21:12 UTC as `336e4f54fcc87813a080537a62ddacc1765eb1a3`. Branch `codex/p3-board-grid` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. This increment covers CAP18 on the existing board with local Session controls. Persistent preferences, custom colors and other measurements remain separate.
+[PR #66](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/66) merged at 2026-12-19 13:21:12 UTC as `336e4f54fcc87813a080537a62ddacc1765eb1a3`. [PR #67](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/67) starts there on `codex/p3-board-grid`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. This increment covers CAP18 on the existing board with local Session controls. Persistent preferences, custom colors and other measurements remain separate.
 
 ### Implementation
 
-- [ ] Start with the grid off. Allow 1-inch or 5-inch spacing in Session. Use the public board bounds, the live inches-to-centimeters transform and batched geometry.
-- [ ] Keep the grid advisory. It cannot alter model picking, movement coordinates, placement, camera controls or command submission. Hide it at unreadable scales and clear on refresh, handoff or teardown.
-- [ ] Keep the existing HUD and original game options accessible in compact and wide views.
+- [x] Start with the grid off. Allow 1-inch or 5-inch spacing in Session. Use the public board bounds, the live inches-to-centimeters transform and batched geometry.
+- [x] Keep the grid advisory. It cannot alter model picking, movement coordinates, placement, camera controls or command submission. Hide it at unreadable scales and clear on refresh, handoff or teardown.
+- [x] Keep the existing HUD and original game options accessible in compact and wide views.
 
 ### Verification
 
-- [ ] Run independent reviews, geometry and picking controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated first Movement game. Check both views and the unchanged board after one explicit selection.
+- [x] Run independent reviews, geometry and picking controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated first Movement game. Check both views and the unchanged board after one explicit selection.
 - [ ] **P3GRID-V1 — Compare grid spacing.** Open as A, check the off default, both spacings, camera zoom, model selection and the same displayed coordinates. Turn off and back on. Refresh. Expect no grid, no revision change and zero acceptances.
 - [ ] **P3GRID-V2 — Check isolation and submit once.** Hand off with the grid enabled. Verify a private transition, a clear board and B’s independent wide view. Return to A, enable the grid, submit only the placed unit and verify HTTP 200, one acceptance, reset and unchanged models. Close before moving and confirm both views and cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-board-grid.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `d2e94dd8593a9cd948fff4ccd1ad4d70a72b1810` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [668 checks and both source reviews](evidence/2026-12-19-p3grid-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. Grid geometry and model inspection passed on the first Movement board. One explicit selection opened A’s movement actions. Both player views confirmed all fourteen model records were unchanged. The dedicated host exited normally in 1.13 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Grid preferences, snapping and Linux verification are outside this check.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `d2e94dd` has 50 files (988,912,817 bytes). The nested executable SHA-256 is `31d84ec0933796ccb8759243b401b7d37509af4eb6d8997a8565d67e6c08d6f2`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-board-grid.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3grid\d2e94dd\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-SEL2 — Inspect placed units from the roster and the board
 

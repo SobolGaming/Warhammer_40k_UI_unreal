@@ -2,6 +2,14 @@
 
 Use the head of `codex/p3-board-grid` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Use the [first Movement game](../development/p3-movement-focus.md) on Core 49.3.0. Check the optional grid and model inspection across camera and viewer changes. Only one explicit submission should advance the decision.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `d2e94dd` has 50 files (988,912,817 bytes). The nested executable SHA-256 is `31d84ec0933796ccb8759243b401b7d37509af4eb6d8997a8565d67e6c08d6f2`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3grid\d2e94dd\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
@@ -72,7 +80,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p3grid-client-executable.txt' -Ra
 ## P3GRID-V1 — Compare grid spacing
 
 1. Open as A at compact size. Inspect one of the ten placed models. Note the revision, position and identity. Open Session and confirm the grid is off. Choose 5 in and then 1 in. Check that spacing changes, lines stay on the board and models and terrain remain visible.
-2. Zoom with the wheel, frame the board again and inspect the same model. Compare the inspector and selection with the ungridded view. Turn the grid off and back on. Confirm the revision and zero acceptances. Refresh and check the grid and selection clear.
+2. Click the board to focus it, zoom with the wheel, frame the board again and inspect the same model. Compare the inspector and selection with the ungridded view. Turn the grid off and back on. Confirm the revision and zero acceptances. Refresh and check the grid and selection clear.
 
 ## P3GRID-V2 — Check isolation and submit once
 
