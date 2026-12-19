@@ -1236,7 +1236,41 @@ bool FLiveCoreRangerScopeTest::RunTest(const FString& Parameters)
     Card->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
     TestTrue(TEXT("Restoring the supported request"), C.Read() && C.State.RangerReaction.IsSet());
     FString Error;
-    const FString Other = Serialize(C.Root.ToSharedRef()).Replace(*C.SourceId, TEXT("another-triggered-rule"));
+    const FString Valid = Serialize(C.Root.ToSharedRef());
+    for (const auto& Invalid : TArray<FString>{FString(), TEXT("   "), C.SourceId.ToUpper()})
+    {
+        const FString InvalidSource = Valid.Replace(*C.SourceId, *Invalid);
+        TestTrue(TEXT("Missing, blank or case-drifted source cannot expose untyped controls"),
+            LiveCoreProtocol::ReadProjection(InvalidSource, C.State.SessionId, C.State, Error, TEXT("player-b"), TEXT("game-1")) &&
+            C.State.DecisionPresentation == Presentation::UnsupportedRangerReaction && C.State.Options.IsEmpty() && !C.State.RangerReaction);
+    }
+    for (const TCHAR* Action : {TEXT("advance"), TEXT("fall_back")})
+    {
+        const FString Changed = Valid.Replace(TEXT("normal_move"), Action, ESearchCase::CaseSensitive);
+        TestTrue(TEXT("Other enemy move endings keep both choices"),
+            LiveCoreProtocol::ReadProjection(Changed, C.State.SessionId, C.State, Error, TEXT("player-b"), TEXT("game-1")) &&
+            C.State.DecisionPresentation == Presentation::FiniteOptions && C.State.Options.Num() == 2 && C.State.RangerReaction);
+    }
+    const auto Replay = Choose->GetObjectField(TEXT("eligible_unit"))->GetObjectField(TEXT("replay_payload"));
+    Replay->SetStringField(TEXT("movement_phase_action"), TEXT("advance"));
+    TestTrue(TEXT("Mismatched move endings hide the reaction"), Blocked());
+    Replay->SetStringField(TEXT("movement_phase_action"), TEXT("normal_move"));
+    const auto Models = C.Projection->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    for (const auto& Entry : Models->Values)
+    {
+        const auto Member = Entry.Value->AsObject();
+        if (Member->GetStringField(TEXT("owner_player_id")) == TEXT("player-a") && Member->GetStringField(TEXT("state")) == TEXT("placed"))
+        {
+            Member->SetStringField(TEXT("split_origin"), TEXT("unrelated-component"));
+            TestTrue(TEXT("A split outside the reacting unit does not remove the choice"),
+                C.Read() && C.State.Options.Num() == 2 && C.State.RangerReaction &&
+                C.State.Models[0].PlacedUnitId.IsEmpty());
+            Member->RemoveField(TEXT("split_origin"));
+            break;
+        }
+    }
+    const FString Other = Valid.Replace(*C.SourceId, TEXT("another-triggered-rule"));
     TestTrue(TEXT("An unrelated trigger retains generic finite labels"),
         LiveCoreProtocol::ReadProjection(Other, C.State.SessionId, C.State, Error, TEXT("player-b"), TEXT("game-1")) &&
         C.State.DecisionPresentation == Presentation::FiniteOptions && !C.State.RangerReaction.IsSet() &&

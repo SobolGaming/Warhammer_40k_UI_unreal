@@ -3638,7 +3638,9 @@ bool RangerDetails(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
         !Null(Unit, TEXT("decision_effect_payload")) || !Null(Unit, TEXT("distance_reroll_permission")) ||
         !Null(Unit, TEXT("distance_roll_state")) || !MatchesInteger(Unit, TEXT("distance_roll_bonus_inches"), 0) ||
         !IsString(Replay, TEXT("consumer_id"), RangerHook) || !IsString(Replay, TEXT("trigger_event_id"), *Event) ||
-        !IsString(Replay, TEXT("movement_phase_action"), TEXT("normal_move")) ||
+        !(IsString(Replay, TEXT("movement_phase_action"), TEXT("normal_move")) ||
+            IsString(Replay, TEXT("movement_phase_action"), TEXT("advance")) ||
+            IsString(Replay, TEXT("movement_phase_action"), TEXT("fall_back"))) ||
         !String(Replay, TEXT("triggering_unit_instance_id"), Enemy) || !SafeId(Enemy) || Exact(Enemy, Out.UnitId) ||
         !IsString(Replay, TEXT("source_component_unit_instance_id"), *Out.UnitId) ||
         !IsString(Replay, TEXT("source_rules_unit_instance_id"), *Out.UnitId) ||
@@ -3646,22 +3648,28 @@ bool RangerDetails(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
         !Null(Distance, TEXT("fixed_distance_inches")) || !MatchesInteger(Dice, TEXT("quantity"), 1) ||
         !MatchesInteger(Dice, TEXT("sides"), 6) || !MatchesInteger(Dice, TEXT("modifier"), 0)) { return false; }
 
-    // PlacedUnitId is supplied only after both visible membership maps agree.
+    // The roster deliberately suppresses all groups on an ambiguous board.
+    // Recheck the reacting squad itself so an unrelated split cannot hide a choice.
     const auto Card = Object(Object(Projection, TEXT("unit_display_by_id")), *Out.UnitId);
-    if (!IsString(Card, TEXT("datasheet_id"), TEXT("000000592"))) { return false; }
-    int32 Count = 0;
+    const auto Models = Object(Object(Object(Projection, TEXT("battlefield_view")), TEXT("authoritative")), TEXT("models_by_id"));
+    if (!Models || !IsString(Card, TEXT("datasheet_id"), TEXT("000000592"))) { return false; }
+    TArray<FLiveCoreModel> Squad;
     bool bMover = false;
     for (const auto& Model : State.Models)
     {
-        if (Exact(Model.PlacedUnitId, Out.UnitId))
+        const auto Row = Object(Models, *Model.Id);
+        if (IsString(Row, TEXT("unit_instance_id"), *Out.UnitId))
         {
-            if (!Exact(Model.OwnerPlayerId, State.ViewerPlayerId)) { return false; }
-            ++Count;
+            FString UnitId;
+            if (!Exact(Model.OwnerPlayerId, State.ViewerPlayerId) || !InspectorDetail(Projection, Row, Model, UnitId) ||
+                !Exact(UnitId, Out.UnitId) || !MatchesUnitLocation(Row, ELiveCoreUnitLocation::Battlefield, FString())) { return false; }
+            Squad.Add_GetRef(Model).PlacedUnitId = Out.UnitId;
         }
-        if (Exact(Model.PlacedUnitId, Enemy) && IsString(Projection, TEXT("active_player_id"), *Model.OwnerPlayerId)) { bMover = true; }
+        if (IsString(Row, TEXT("rules_unit_instance_id"), *Enemy) &&
+            IsString(Projection, TEXT("active_player_id"), *Model.OwnerPlayerId)) { bMover = true; }
     }
     Out.DistanceInches = static_cast<int32>(Limit);
-    return Count > 0 && bMover;
+    return bMover && !Squad.IsEmpty() && ConsistentPlacedMembership(Projection, Models, Squad);
 }
 
 bool RangerWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
@@ -5855,9 +5863,15 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     { OutError = TEXT("Invalid or duplicate offered option ID."); return false; }
                     Ids.Add(Item.Id); Candidate.Options.Add(MoveTemp(Item));
                 }
-                if (MentionsRangers(Object(Pending, TEXT("payload")), *Options))
+                const auto FinitePayload = Object(Pending, TEXT("payload"));
+                FString TriggerSource;
+                const bool bTriggered = Exact(Candidate.RequestType, TEXT("select_triggered_movement"));
+                const bool bMissingSource = bTriggered && (!String(FinitePayload, TEXT("source_rule_id"), TriggerSource) ||
+                    TriggerSource.TrimStartAndEnd().IsEmpty());
+                if (bMissingSource || TriggerSource.TrimStartAndEnd().Equals(RangerSource, ESearchCase::IgnoreCase) ||
+                    MentionsRangers(FinitePayload, *Options))
                 {
-                    if (Exact(Candidate.RequestType, TEXT("select_triggered_movement")))
+                    if (bTriggered)
                     { Candidate.RangerReaction = RangerOffer(P, Pending, *Options, ExpectedGameId, Candidate); }
                     if (!Candidate.RangerReaction.IsSet())
                     {
