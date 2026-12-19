@@ -839,6 +839,85 @@ public:
                 .Text(FText::FromString(TEXT("Terrain and tokens are advisory. Pink marks a draft. Click the board to focus. Use F to frame after zooming.")))];
     }
 
+    TSharedPtr<SVerticalBox> RosterUnits;
+    TSharedPtr<SVerticalBox> IntelUnits;
+    TArray<Warhammer::LiveCore::FPlacedUnitRow> PlacedRows;
+    uint64 RosterVersion = 0;
+
+    bool CurrentPlacedRow(int32 Index, uint64 Version) const
+    {
+        if (!Scene || !Scene->Session || RosterVersion != Version || !PlacedRows.IsValidIndex(Index)) { return false; }
+        const auto& Row = PlacedRows[Index];
+        const auto& View = State();
+        return Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
+            Row.ProjectionVersion == View.ProjectionVersion && Row.Revision == View.ProjectionRevision &&
+            Row.SessionId.Equals(View.SessionId, ESearchCase::CaseSensitive) &&
+            Row.ViewerPlayerId.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive) &&
+            Scene->RenderedProjectionVersion == View.ProjectionVersion &&
+            Scene->RenderedSession.Equals(View.SessionId, ESearchCase::CaseSensitive) &&
+            Scene->RenderedViewer.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive);
+    }
+
+    FReply InspectRosterRow(int32 Index, uint64 Version, bool bIntel)
+    {
+        if ((bIntel ? !HudSize.bWide : Page != EPage::Roster) || !CurrentPlacedRow(Index, Version))
+        { return FReply::Handled(); }
+        const auto& Row = PlacedRows[Index];
+        const int32 Model = Warhammer::LiveCore::InspectPlacedUnit(State(), Row, Scene->SelectedModel);
+        if (Model == INDEX_NONE) { return FReply::Handled(); }
+        for (int32 Member : Row.Members)
+        {
+            if (!Scene->ModelTokens.IsValidIndex(Member) || !Scene->ModelTokens[Member].IsValid())
+            { return FReply::Handled(); }
+        }
+        Scene->CancelAim();
+        Scene->SetSelectedModel(Model);
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
+    }
+
+    void RefreshPlacedUnits()
+    {
+        using namespace LiveHud;
+        // A projection counter can start over on a new session or return handoff.
+        // A retained button must also match this panel's own generation.
+        ++RosterVersion;
+        PlacedRows = Warhammer::LiveCore::PlacedUnitRows(State());
+        const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
+        for (bool bIntel : {false, true})
+        {
+            const auto& List = bIntel ? IntelUnits : RosterUnits;
+            List->ClearChildren();
+            if (PlacedRows.IsEmpty()) { continue; }
+            List->AddSlot().AutoHeight().Padding(0, 0, 0, 8)[Label(TEXT("PLACED UNITS"), 10, Mint, true)];
+            for (int32 Index = 0; Index < PlacedRows.Num(); ++Index)
+            {
+                List->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+                [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(9, 7)).HAlign(HAlign_Fill)
+                    .OnClicked(this, &SLiveCorePanel::InspectRosterRow, Index, RosterVersion, bIntel)
+                    [SNew(STextBlock).AutoWrapText(true).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+                        .Font(Font(10, true))
+                        .ColorAndOpacity_Lambda([WeakPanel, Index, Version = RosterVersion]()
+                        {
+                            const auto Pinned = WeakPanel.Pin();
+                            const bool bSelected = Pinned && Pinned->CurrentPlacedRow(Index, Version) &&
+                                Pinned->PlacedRows[Index].Members.Contains(Pinned->Scene->SelectedModel);
+                            return FSlateColor(bSelected ? Mint : Ice);
+                        })
+                        .Text_Lambda([WeakPanel, Index, Version = RosterVersion]()
+                        {
+                            const auto Pinned = WeakPanel.Pin();
+                            if (!Pinned || !Pinned->CurrentPlacedRow(Index, Version)) { return FText::GetEmpty(); }
+                            const auto& Row = Pinned->PlacedRows[Index];
+                            const bool bSelected = Row.Members.Contains(Pinned->Scene->SelectedModel);
+                            return FText::FromString(FString::Printf(TEXT("%s   /   %s   /   %d placed\n%s"),
+                                bSelected ? TEXT("Selected") : TEXT("Inspect"), *Player(Row.OwnerPlayerId),
+                                Row.Members.Num(), *Row.UnitId));
+                        })]];
+            }
+            List->AddSlot().AutoHeight().Padding(0, 10, 0, 6)[Label(TEXT("ORIGINAL SELECTIONS"), 10, Brass, true)];
+        }
+    }
+
     TSharedRef<SWidget> RosterText()
     {
         using namespace LiveHud;
@@ -883,6 +962,7 @@ public:
                     + SVerticalBox::Slot().AutoHeight().Padding(16, 20, 12, 8)[Label(TEXT("PUBLIC ROSTER"), 10, Brass, true)]
                     + SVerticalBox::Slot().FillHeight(1).Padding(16, 6, 8, 12)
                     [SAssignNew(IntelScroll, SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
+                        + SScrollBox::Slot().Padding(0, 0, 7, 0)[SAssignNew(IntelUnits, SVerticalBox)]
                         + SScrollBox::Slot().Padding(0, 0, 7, 0)[RosterText()]]]];
     }
 
@@ -931,6 +1011,7 @@ public:
                 [SAssignNew(RosterScroll, SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
                     .Visibility_Lambda([this]() { return Visible(State().bHasSession && Page == EPage::Roster); })
                     + SScrollBox::Slot().Padding(0, 0, 9, 12)[Label(TEXT("Public roster"), 16, Ice, true)]
+                    + SScrollBox::Slot().Padding(0, 0, 9, 0)[SAssignNew(RosterUnits, SVerticalBox)]
                     + SScrollBox::Slot().Padding(0, 0, 9, 0)[RosterText()]]
                 + SOverlay::Slot()
                 [SNew(SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
@@ -1009,6 +1090,7 @@ public:
                                 const FString Verb = State().Error.IsEmpty() || State().bBusy ? TEXT("Ready") : TEXT("Retry");
                                 return FText::FromString(Verb + TEXT("   /   ") + LiveHud::Player(State().HandoffTargetPlayerId));
                             })]]]]]];
+        RefreshPlacedUnits();
         RefreshOptions();
     }
 
@@ -1342,6 +1424,7 @@ public:
         SelectedShots.Reset();
         if (State().Shooting && State().Shooting->EligibleCount == 1)
         { SelectedShots.Add(State().Shooting->EligibleIndex); }
+        RefreshPlacedUnits();
         Draft.OnSessionChanged(State());
         RefreshOptions();
     }
@@ -1353,6 +1436,10 @@ public:
         // Slate can retain this widget after it leaves the viewport (for example, focus).
         // Its callbacks must outlive the scene without retaining or dereferencing it.
         Scene = nullptr;
+        ++RosterVersion;
+        PlacedRows.Reset();
+        if (RosterUnits) { RosterUnits->ClearChildren(); }
+        if (IntelUnits) { IntelUnits->ClearChildren(); }
         if (SessionIdBox.IsValid()) { SessionIdBox->SetText(FText::GetEmpty()); }
         if (Options.IsValid()) { Options->ClearChildren(); }
     }

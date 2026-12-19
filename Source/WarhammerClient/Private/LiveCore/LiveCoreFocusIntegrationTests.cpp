@@ -38,6 +38,9 @@ public:
         if (Step != EStep::Open && !BoardMatches(State))
         { return Finish(TEXT("A model changed before any movement action.")); }
 
+        if (!CheckRoster(State))
+        { return Finish(TEXT("Expected two inspectable placed squads and no stale selection.")); }
+
         switch (Step)
         {
         case EStep::Open:
@@ -53,6 +56,8 @@ public:
                 const auto& Current = Session->GetState();
                 bCleared = Current.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable &&
                     Current.RequestId.IsEmpty() && Current.Options.IsEmpty() && !Warhammer::LiveCore::CanInspect(Current) &&
+                    Warhammer::LiveCore::PlacedUnitRows(Current).IsEmpty() &&
+                    Warhammer::LiveCore::InspectPlacedUnit(Current, LastRow, INDEX_NONE) == INDEX_NONE &&
                     NoFocus(Current);
             });
             Step = EStep::Refreshed;
@@ -120,6 +125,41 @@ private:
         }
         return true;
     }
+
+    bool CheckRoster(const FLiveCoreState& State)
+    {
+        using namespace Warhammer::LiveCore;
+        if (Step != EStep::Open && InspectPlacedUnit(State, LastRow, INDEX_NONE) != INDEX_NONE) { return false; }
+        const auto Rows = PlacedUnitRows(State);
+        if (Rows.Num() != 2 || Rows[0].Members.Num() != 5 || Rows[1].Members.Num() != 5) { return false; }
+        TSet<int32> Seen;
+        for (int32 Side = 0; Side < Rows.Num(); ++Side)
+        {
+            const auto& Row = Rows[Side];
+            if (Row.Members.Num() != 5 || Row.ModelIds.Num() != 5 ||
+                !Row.OwnerPlayerId.Equals(Side == 0 ? TEXT("player-a") : TEXT("player-b"), ESearchCase::CaseSensitive) ||
+                InspectPlacedUnit(State, Row, INDEX_NONE) != Row.Members[0] ||
+                InspectPlacedUnit(State, Row, Rows[1 - Side].Members.Last()) != Row.Members[0]) { return false; }
+            for (int32 Member = 0; Member < Row.Members.Num(); ++Member)
+            {
+                const int32 Index = Row.Members[Member];
+                if (!State.Models.IsValidIndex(Index) || Seen.Contains(Index) ||
+                    InspectPlacedUnit(State, Row, Index) != Index) { return false; }
+                Seen.Add(Index);
+                const auto& Model = State.Models[Index];
+                if (!Model.Id.Equals(Row.ModelIds[Member], ESearchCase::CaseSensitive) ||
+                    !Model.OwnerPlayerId.Equals(Row.OwnerPlayerId, ESearchCase::CaseSensitive) ||
+                    !Model.PlacedUnitId.Equals(Row.UnitId, ESearchCase::CaseSensitive)) { return false; }
+                const bool bOffered = Side == 0 && Step != EStep::OtherViewer && Step != EStep::Actions;
+                if (FocusForModel(State, Index) != (bOffered ? Choice(State, TEXT("army-alpha:scout-redeploy-unit")) : INDEX_NONE))
+                { return false; }
+            }
+        }
+        LastRow = Rows[0];
+        return Seen.Num() == State.Models.Num();
+    }
+
+    Warhammer::LiveCore::FPlacedUnitRow LastRow;
 
     bool CheckUnitFocus(const FLiveCoreState& State)
     {

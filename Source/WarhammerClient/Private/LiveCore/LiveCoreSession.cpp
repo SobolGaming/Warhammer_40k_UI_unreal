@@ -317,10 +317,9 @@ bool CenteredCircle(const TSharedPtr<FJsonObject>& Model, double& Radius)
 // Battle only. The inspector reads placed models. Save receipts can also
 // confirm destroyed models. During setup a visible opponent datacard
 // can report starting wounds in place of the private formation's current value.
-TOptional<FLiveCoreWounds> InspectorWounds(const TSharedPtr<FJsonObject>& Projection,
-    const TSharedPtr<FJsonObject>& Model, const FLiveCoreModel& Token, bool bDestroyed = false)
+TSharedPtr<FJsonObject> InspectorDetail(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Model, const FLiveCoreModel& Token, FString& UnitId)
 {
-    FString UnitId;
     if (!IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
         !KnownPlayer(Token.OwnerPlayerId) || !SafeId(Token.Id) ||
         !String(Model, TEXT("unit_instance_id"), UnitId) || !SafeId(UnitId)) { return {}; }
@@ -335,12 +334,42 @@ TOptional<FLiveCoreWounds> InspectorWounds(const TSharedPtr<FJsonObject>& Projec
             !Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason"))) { return {}; }
     }
     TArray<FString> Members;
-    int64 Remaining = 0, Starting = 0;
     if (!IsString(Unit, TEXT("owner_player_id"), *Token.OwnerPlayerId) ||
         !StringIds(Unit, TEXT("model_instance_ids"), Members) ||
         !Members.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Token.Id); }) ||
-        !IsString(Detail, TEXT("model_instance_id"), *Token.Id) ||
-        !Revision(Detail, TEXT("starting_wounds"), Starting) || Starting < 1 || Starting > MAX_int32 ||
+        !IsString(Detail, TEXT("model_instance_id"), *Token.Id)) { return {}; }
+    return Detail;
+}
+
+// A visible unit cannot claim a model from another unit, even if each placed
+// model appears in its own display list. Keep the board usable on disagreement.
+bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const TArray<FLiveCoreModel>& Placed)
+{
+    TSet<FString> Checked;
+    const auto Units = Object(Projection, TEXT("unit_display_by_id"));
+    for (const auto& Item : Placed)
+    {
+        if (Item.PlacedUnitId.IsEmpty()) { return false; }
+        if (Checked.Contains(Item.PlacedUnitId)) { continue; }
+        const auto Unit = Object(Units, *Item.PlacedUnitId);
+        TArray<FString> Members;
+        if (!StringIds(Unit, TEXT("model_instance_ids"), Members)) { return false; }
+        for (const auto& Id : Members)
+        {
+            const auto Member = Object(Models, *Id);
+            if (!IsString(Member, TEXT("unit_instance_id"), *Item.PlacedUnitId) ||
+                !IsString(Member, TEXT("owner_player_id"), *Item.OwnerPlayerId)) { return false; }
+        }
+        Checked.Add(Item.PlacedUnitId);
+    }
+    return true;
+}
+
+TOptional<FLiveCoreWounds> InspectorWounds(const TSharedPtr<FJsonObject>& Detail, bool bDestroyed = false)
+{
+    int64 Remaining = 0, Starting = 0;
+    if (!Detail || !Revision(Detail, TEXT("starting_wounds"), Starting) || Starting < 1 || Starting > MAX_int32 ||
         !Revision(Detail, TEXT("wounds_remaining"), Remaining) || (Remaining == 0) != bDestroyed || Remaining > Starting) { return {}; }
     return FLiveCoreWounds{static_cast<int32>(Remaining), static_cast<int32>(Starting)};
 }
@@ -5178,7 +5207,8 @@ bool ConfirmSaveRemoval(const FObject& Projection, const FObject& Row)
     if (!IsString(Row, TEXT("state"), TEXT("destroyed")) || !IsString(Row, TEXT("owner_player_id"), TEXT("player-a")) ||
         !String(Row, TEXT("model_instance_id"), Defender.Id)) { return false; }
     Defender.OwnerPlayerId = TEXT("player-a");
-    const auto Wounds = InspectorWounds(Projection, Row, Defender, true);
+    FString DefenderUnit;
+    const auto Wounds = InspectorWounds(InspectorDetail(Projection, Row, Defender, DefenderUnit), true);
     return Wounds.IsSet() && Wounds->Starting == 24 && Wounds->Remaining == 0;
 }
 
@@ -5429,8 +5459,18 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         if (!Exact(ModelState, TEXT("placed"))) { OutError = TEXT("Unsupported Core model placement state."); return false; }
         if (!Pose.IsValid() || !DisplaySupport(Model, Item))
         { OutError = TEXT("Placed model lacks supported actual pose/support geometry."); return false; }
-        Item.Wounds = InspectorWounds(P, Model, Item);
+        FString CurrentUnit;
+        const auto Detail = InspectorDetail(P, Model, Item, CurrentUnit);
+        Item.Wounds = InspectorWounds(Detail);
+        const auto Placement = Object(Model, TEXT("state_context"));
+        if (Detail && IsString(Model, TEXT("rules_unit_instance_id"), *CurrentUnit) && !Field(Model, TEXT("split_origin")) &&
+            Null(Placement, TEXT("transport_unit_instance_id")) && Null(Placement, TEXT("reserve_kind")))
+        { Item.PlacedUnitId = MoveTemp(CurrentUnit); }
         Candidate.Models.Add(MoveTemp(Item));
+    }
+    if (!ConsistentPlacedMembership(P, Models, Candidate.Models))
+    {
+        for (auto& Item : Candidate.Models) { Item.PlacedUnitId.Reset(); }
     }
     if (!PublicRosters(P, Candidate, OutError)) { return false; }
     Candidate.PublicPoints = ReadPublicPoints(P, SessionId, Candidate);
@@ -5673,6 +5713,7 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
 {
     InvalidateDecisionPresentation(State);
     State.bDisplayDeclineSnapshot = false;
+    for (auto& Model : State.Models) { Model.PlacedUnitId.Reset(); }
     State.PublicPoints.Reset();
     State.UnplacedModelCount = 0;
     State.bHasPublicArmyRosters = false;

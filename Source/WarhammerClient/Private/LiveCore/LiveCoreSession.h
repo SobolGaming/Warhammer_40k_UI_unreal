@@ -69,6 +69,8 @@ struct FLiveCoreModel
     double FacingDegrees = 0.0;
     TOptional<FLiveCoreRectangle> Rectangle;
     TOptional<FLiveCoreWounds> Wounds = {};
+    // Current visible battlefield identity only. Never an original army selection or a command target.
+    FString PlacedUnitId = {};
 };
 
 // Original pre-session selection identities, not inferred current formation or

@@ -523,6 +523,156 @@ bool FLiveCoreInspectorWoundsTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePlacedUnitProjectionTest,
+    "Warhammer.LiveCore.Unit.Inspection.PlacedUnitProjection", LiveSessionTestFlags)
+bool FLiveCorePlacedUnitProjectionTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FString Text, Error;
+    if (!Load(*this, TEXT("wire/movement_before/playerA.json"), Text)) { return false; }
+    E01::FReadError ReadError;
+    TSharedPtr<FJsonObject> Root;
+    if (!E01::ParseObject(Text, Root, ReadError)) { AddError(TEXT("Invalid movement control.")); return false; }
+    const auto P = Root->GetObjectField(TEXT("projection"));
+    const FString Id(TEXT("army-beta:scout-redeploy-unit:core-intercessor-like:001"));
+    const auto Model = P->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"))->GetObjectField(Id);
+    const auto Detail = P->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Id);
+    const FString UnitId = Model->GetStringField(TEXT("unit_instance_id"));
+    const auto Unit = P->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(UnitId);
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    auto Read = [&]()
+    {
+        if (!LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error))
+        { AddError(Error); return TArray<FPlacedUnitRow>(); }
+        return PlacedUnitRows(State);
+    };
+    const auto Rows = Read();
+    if (!TestTrue(TEXT("Two placed units, no reserve rows"), Rows.Num() == 2 && Rows[0].Members.Num() == 5 &&
+        Rows[1].Members.Num() == 5 && State.UnplacedModelCount == 4)) { return false; }
+    TestEqualSensitive(TEXT("First owner"), Rows[0].OwnerPlayerId, FString(TEXT("player-a")));
+    TestEqualSensitive(TEXT("Other player's exact unit"), Rows[1].UnitId, UnitId);
+    TestEqualSensitive(TEXT("Exact first member"), Rows[1].ModelIds[0], Id);
+    auto Members = Unit->GetArrayField(TEXT("model_instance_ids"));
+    Members.Add(MakeShared<FJsonValueString>(Rows[0].ModelIds[0]));
+    Unit->SetArrayField(TEXT("model_instance_ids"), Members);
+    TestTrue(TEXT("A second unit claiming a visible model hides all rows"), Read().IsEmpty() && State.Models.Num() == 10);
+    Members.RemoveAt(Members.Num() - 1);
+    Unit->SetArrayField(TEXT("model_instance_ids"), Members);
+    TestTrue(TEXT("Same revision refresh drops the old indices"),
+        Read().Num() == 2 && InspectPlacedUnit(State, Rows[1], INDEX_NONE) == INDEX_NONE);
+
+    Model->SetStringField(TEXT("state"), TEXT("destroyed"));
+    const auto Reduced = Read();
+    TestTrue(TEXT("Destroyed member with retained pose is excluded"), Reduced.Num() == 2 &&
+        Reduced[1].Members.Num() == 4 && !Reduced[1].ModelIds.Contains(Id));
+    Model->SetStringField(TEXT("state"), TEXT("placed"));
+    for (const auto& Row : {Detail, Unit})
+    {
+        const auto Redaction = Row->GetObjectField(TEXT("redaction"));
+        Redaction->SetBoolField(TEXT("hidden"), true);
+        TestTrue(TEXT("Redaction prevents a partial unit list"), Read().IsEmpty() && State.Models.Num() == 10);
+        Redaction->SetBoolField(TEXT("hidden"), false);
+        Row->SetStringField(TEXT("visible_status"), TEXT("hidden"));
+        TestTrue(TEXT("Display must be visible"), Read().IsEmpty());
+        Row->SetStringField(TEXT("visible_status"), TEXT("visible"));
+    }
+    Unit->SetStringField(TEXT("owner_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("Conflicting owner"), Read().IsEmpty());
+    Unit->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
+    Model->SetStringField(TEXT("rules_unit_instance_id"), UnitId.ToUpper());
+    TestTrue(TEXT("No case, component or attached alias"), Read().IsEmpty());
+    Model->SetStringField(TEXT("rules_unit_instance_id"), UnitId);
+    Model->SetObjectField(TEXT("split_origin"), MakeShared<FJsonObject>());
+    TestTrue(TEXT("No split alias"), Read().IsEmpty());
+    Model->RemoveField(TEXT("split_origin"));
+    const auto Placement = Model->GetObjectField(TEXT("state_context"));
+    Placement->SetStringField(TEXT("transport_unit_instance_id"), TEXT("transport"));
+    TestTrue(TEXT("Contradictory transport identity"), Read().IsEmpty());
+    Placement->SetField(TEXT("transport_unit_instance_id"), MakeShared<FJsonValueNull>());
+    P->SetStringField(TEXT("stage"), TEXT("setup"));
+    TestTrue(TEXT("Masked setup is outside battle inspection"), Read().IsEmpty());
+    P->SetStringField(TEXT("stage"), TEXT("battle"));
+    TestEqual(TEXT("Restored disclosure restores both unit rows"), Read().Num(), 2);
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    TestTrue(TEXT("No list on invalidation"), PlacedUnitRows(State).IsEmpty() &&
+        !State.Models.ContainsByPredicate([](const FLiveCoreModel& Item) { return !Item.PlacedUnitId.IsEmpty(); }));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePlacedUnitFocusTest,
+    "Warhammer.LiveCore.Unit.Inspection.PlacedUnitFocus", LiveSessionTestFlags)
+bool FLiveCorePlacedUnitFocusTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = TEXT("session-A");
+    State.ViewerPlayerId = TEXT("player-a");
+    State.SessionRevision = State.ProjectionRevision = 3;
+    State.ProjectionVersion = 7;
+    State.BoardBoundsInches = FBox2D(FVector2D::ZeroVector, FVector2D(60.0, 44.0));
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
+    State.RequestType = TEXT("select_movement_unit");
+    State.RequestId = TEXT("choice");
+    auto Add = [&](const TCHAR* Owner, const TCHAR* UnitId, const TCHAR* ModelId)
+    {
+        auto& Model = State.Models.AddDefaulted_GetRef();
+        Model.OwnerPlayerId = Owner;
+        Model.PlacedUnitId = UnitId;
+        Model.Id = ModelId;
+        Model.RadiusInches = 0.5;
+    };
+    Add(TEXT("player-b"), TEXT("Enemy"), TEXT("m4"));
+    Add(TEXT("player-a"), TEXT("Unit"), TEXT("m2"));
+    Add(TEXT("player-a"), TEXT("unit"), TEXT("m3"));
+    Add(TEXT("player-a"), TEXT("Unit"), TEXT("m1"));
+    auto& Option = State.Options.AddDefaulted_GetRef();
+    Option.Id = TEXT("issued");
+    Option.OfferedUnit.Emplace();
+    Option.OfferedUnit->ModelIds = {TEXT("m1"), TEXT("m2")};
+    const auto Rows = PlacedUnitRows(State);
+    if (!TestTrue(TEXT("Stable exact groups"), Rows.Num() == 3 && Rows[0].Members == TArray<int32>{3, 1} &&
+        Rows[1].Members == TArray<int32>{2} && Rows[2].Members == TArray<int32>{0})) { return false; }
+    const auto& Row = Rows[0];
+    const int32 Pick = InspectPlacedUnit(State, Row, 0);
+    TestEqual(TEXT("Stable representative by ID"), Pick, 3);
+    TestEqual(TEXT("Retain existing inspection"), InspectPlacedUnit(State, Row, 1), 1);
+    TestEqual(TEXT("Same action row as a board pick"), FocusForModel(State, Pick), 0);
+    TestTrue(TEXT("Same action members"), FocusMembers(State, 0) == Row.Members);
+    TestEqual(TEXT("Other player can be inspected without offering a command"),
+        FocusForModel(State, InspectPlacedUnit(State, Rows[2], Pick)), INDEX_NONE);
+    TestEqual(TEXT("No local acceptance"), State.AcceptedActionCount, 0);
+    FLiveCoreState Other = State;
+    Other.DecisionPresentation = ELiveCoreDecisionPresentation::OtherActor;
+    Other.Options.Reset();
+    TestEqual(TEXT("Waiting viewer can inspect"), InspectPlacedUnit(Other, Row, INDEX_NONE), 3);
+    TestEqual(TEXT("No action focus while waiting"), FocusForModel(Other, Pick), INDEX_NONE);
+    auto Reject = [&](const TCHAR* Label)
+    {
+        TestEqual(Label, InspectPlacedUnit(Other, Row, Pick), INDEX_NONE);
+        Other = State;
+    };
+    Other.bBusy = true; Reject(TEXT("Busy"));
+    Other.bUnknown = true; Reject(TEXT("Unknown"));
+    Other.bCanReconcile = true; Reject(TEXT("Reconciliation"));
+    Other.bDisplayDeclineSnapshot = true; Reject(TEXT("Previous snapshot"));
+    Other.bHandoffPending = true; Reject(TEXT("Curtain"));
+    Other.ViewerPlayerId = TEXT("player-b"); Reject(TEXT("Changed viewer"));
+    Other.SessionId = TEXT("session-a"); Reject(TEXT("Changed session"));
+    ++Other.ProjectionVersion; Reject(TEXT("Changed delivery"));
+    ++Other.ProjectionRevision; ++Other.SessionRevision; Reject(TEXT("Changed revision"));
+    Other.Models.Swap(1, 3); Reject(TEXT("Cached index no longer valid"));
+    Other.Models[1].Id = TEXT("M2"); Reject(TEXT("Member identity changed"));
+    Other.Models[2].Id = TEXT("m1"); Reject(TEXT("Duplicate ID"));
+    Other.Models[2].PlacedUnitId = TEXT("Unit"); Reject(TEXT("Membership grew"));
+    Other.Models[3].OwnerPlayerId = TEXT("player-b"); Reject(TEXT("Owner changed"));
+    Other.Models[1].PlacedUnitId.Reset(); Reject(TEXT("Incomplete identity"));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreModelInventoryTest, "Warhammer.LiveCore.Unit.ModelInventory", LiveSessionTestFlags)
 bool FLiveCoreModelInventoryTest::RunTest(const FString& Parameters)
 {

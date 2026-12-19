@@ -37,5 +37,20 @@ int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVec
 // never borrows a placed model (including its transport) for focus.
 int32 FocusForModel(const FLiveCoreState& State, int32 ModelIndex);
 TArray<int32> FocusMembers(const FLiveCoreState& State, int32 OptionIndex);
+// Local indices and ordered model identities for one delivery of the visible board.
+// Physical model groups do not join to original public army selections.
+struct FPlacedUnitRow
+{
+    FString OwnerPlayerId;
+    FString UnitId;
+    FString SessionId;
+    FString ViewerPlayerId;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    TArray<int32> Members;
+    TArray<FString> ModelIds;
+};
+TArray<FPlacedUnitRow> PlacedUnitRows(const FLiveCoreState& State);
+int32 InspectPlacedUnit(const FLiveCoreState& State, const FPlacedUnitRow& Row, int32 SelectedModel);
 FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex);
 }
