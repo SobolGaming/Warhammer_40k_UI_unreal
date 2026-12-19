@@ -499,7 +499,10 @@ public:
                     if (V.AttackDice.IsSet()) { return FText::FromString(TEXT("Re-roll one attack die")); }
                     if (V.FightStart.IsSet()) { return FText::FromString(V.FightStart->Ability); }
                     if (V.FightStratagem.IsSet())
-                    { return FText::FromString(V.FightStratagem->bClarity ? TEXT("Apoplectic Clarity") : TEXT("Hack and Slash")); }
+                    {
+                        if (V.FightStratagem->bResilience) { return FText::FromString(TEXT("Frenzied Resilience")); }
+                        return FText::FromString(V.FightStratagem->bClarity ? TEXT("Apoplectic Clarity") : TEXT("Hack and Slash"));
+                    }
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
                     if (V.SaveRoll.IsSet()) { return FText::FromString(TEXT("Invulnerable save")); }
@@ -663,6 +666,13 @@ public:
                             if (Value.FightStratagem.IsSet())
                             {
                                 const auto& Offer = Value.FightStratagem.GetValue();
+                                if (Offer.bResilience)
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("After target selection    /    Base cost %d CP\nAttacker    %s\nFriendly target    %s\n")
+                                        TEXT("Reduce Damage by 1 for attacks allocated to models in this unit until the phase ends."),
+                                        Offer.Cost, *Offer.AttackerUnitId, *Offer.UnitId));
+                                }
                                 if (Offer.bClarity)
                                 {
                                     return FText::FromString(FString::Printf(

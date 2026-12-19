@@ -104,7 +104,7 @@ def prepare(*, decline_terror=False):
     return {"session_id": session, "baseline": {p: baseline_row(session, p, saved["baseline"][p]) for p in (A, B)}}
 
 
-def check_automatic(asked, record, auto, game, sequence, kind, strike):
+def check_automatic(asked, record, auto, game, sequence, kind, strike, *, attacks=7):
     scope = dict(game_id=game, phase="fight", battle_round=1, sequence_id=sequence, submission_kind=kind,
                  attacker_player_id=B, attacking_unit_instance_id=units[B])
     require(asked["actor_id"] == B and asked["decision_type"] == kind and len(asked["options"]) == 1
@@ -120,11 +120,11 @@ def check_automatic(asked, record, auto, game, sequence, kind, strike):
         payload.update(gathered_group=group)
         contribution = {k: strike[k] for k in ("attacker_model_instance_id", "weapon_instance_id",
                                               "weapon_profile_id", "wargear_id")}
-        contribution.update(pool_index=0, attacks=7, target_unit_instance_id=units[A],
+        contribution.update(pool_index=0, attacks=attacks, target_unit_instance_id=units[A],
                             firing_deck_source_model_instance_id=None, firing_deck_source_unit_instance_id=None)
         require(group["group_id"] == option["option_id"] and group["target_unit_instance_id"] == units[A]
                 and digest(group["pool_indices"]) == digest([0]) and type(group["total_attacks"]) is int
-                and group["total_attacks"] == 7
+                and group["total_attacks"] == attacks
                 and digest(group["contributions"]) == digest([contribution])
                 and signature["attacker_model_instance_id"] == pile.rect.MODELS[B]
                 and signature["targeting_rule_ids"] == ["fight_phase_melee"]
