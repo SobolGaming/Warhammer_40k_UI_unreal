@@ -116,6 +116,31 @@ def history():
     return events, original, dict(deepcopy(asked), is_parameterized=False, interaction=interaction)
 
 
+def defender_history():
+    events, original, _ = history()
+    turn = dict(TURN, active_player_id=B, player_id=A)
+    trigger = dict(attacking_player_id=B, attack_sequence_id="seq", attacking_unit_instance_id=units[B],
+                   selected_target_unit_instance_ids=[units[A]])
+    ctx = dict(turn, trigger_kind="after_unit_selected_as_target", trigger_payload=trigger, timing_window_id="react")
+    opened = dict(turn, **trigger, stratagem_context=deepcopy(ctx), request_id="defend",
+                  phase_body_status="unit_selected_as_target_stratagem_pending")
+    use = "use-stratagem:000008431004:target:" + units[A]
+    timing = dict(phase="fight", timing_window_id=None, trigger_kind=ctx["trigger_kind"])
+    rule = dict(name="Frenzied Resilience", stratagem_id="000008431004", command_point_cost=2, timing=timing)
+    binding = dict(target_kind="friendly_unit", target_player_id=A, target_unit_instance_id=units[A])
+    choice = dict(submission_kind=USE, effect_selection=None, context=deepcopy(ctx), target_binding=binding,
+                  catalog_record=dict(disabled=False, definition=rule))
+    options = [dict(option_id=DECLINE, label="Decline Stratagem Window", payload=dict(submission_kind=DECLINE)),
+               dict(option_id=use, label="Frenzied Resilience", payload=choice)]
+    asked = dict(actor_id=A, request_id="defend", decision_type=USE, options=options,
+                 payload=dict(finite=True, stratagem_context=ctx))
+    ui = dict(submission_kind="finite", interaction_kind="opportunity_window",
+              constraints=dict(candidate_option_ids=[DECLINE, use]))
+    after = events[:2] + [dict(events[2], payload=asked),
+                          dict(events[3], event_type="unit_selected_as_target_stratagem_window_opened", payload=opened)]
+    return after, original, dict(deepcopy(asked), is_parameterized=False, interaction=ui)
+
+
 class MeleeDeclarationTests(unittest.TestCase):
     def setUp(self):
         self.events, self.original, self.request = history()
@@ -253,6 +278,23 @@ class MeleeDeclarationTests(unittest.TestCase):
             verify.assert_called_once_with(saved)
             command.assert_called_once_with(SESSION, B, row["revision"],
                                             dict(submission_kind="finite_option", option_id=DECLINE), row["request"])
+
+    def test_defender_can_intervene_before_dice(self):
+        events, original, request = defender_history()
+        check.check_events(events, GAME, original, request)
+        opened = events[-1]["payload"]
+        use = events[2]["payload"]["options"][1]["payload"]
+        for field, key, value in [(opened, "player_id", B), (opened, "attack_sequence_id", "stale"),
+                                  (opened, "selected_target_unit_instance_ids", [units[B]]),
+                                  (request, "actor_id", B), (request, "is_parameterized", True),
+                                  (events[1]["payload"]["proposal"]["declarations"][0], "weapon_profile_id", "sweep")]:
+            with patch.dict(field, {key: value}), self.assertRaises(SystemExit):
+                check.check_events(events, GAME, original, request)
+        for obj, key, value in [(use["target_binding"], "target_player_id", B),
+                                (use["catalog_record"]["definition"], "command_point_cost", 1),
+                                (use["context"], "timing_window_id", "old")]:
+            with patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
+                check.check_events(events, GAME, original, {**request, **events[2]["payload"]})
 
     def test_both_viewer_cursors_boards_and_ledgers(self):
         row = dict(rows="a" * 64, ledgers="b" * 64)

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 304, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 305, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -12,17 +12,21 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 [PR #51](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/51) merged at 2026-12-19 06:19:09 UTC as `93730de034f952fd17669b44ad0ff0bc51e540e5`. Branch `codex/p5-melee-declaration` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [B’s decline for the selected fighter](../development/p5-selected-fighter.md) through one [melee declaration](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/contracts/schemas/proposal-payload.schema.json#L1474).
 
+### Observed variation
+
+A second disposable game on the pinned Core stopped before any dice at a defensive window for A. The first game went directly to B’s Command Re-roll. Preserve the original Strike check and the first hit verification for the direct route. Also verify the four-event alternative against the accepted declaration, attack sequence, A’s target and both viewer histories. Neither route authorizes a second command.
+
 ### Implementation
 
 - [ ] Support B’s first round melee offer with one placed fighter, one engaged enemy, two fixed profiles on one physical weapon and no selections for abilities or extra attacks. Verify the actor, projection, proposal copies, interaction, models, targets and issued profile bindings. Keep unsupported offers read-only.
 - [ ] Start with no choice. Let B review a single profile, edit the draft and confirm explicitly. Show the effective attack count from Core. Clear stale selection on refresh, handoff and dispatch. Do not calculate attacks or outcomes.
-- [ ] Confirm Strike once with all 7 attacks assigned to the offered enemy. Preserve the activation and proposal IDs. Stop at B’s Command Re-roll offer after the hit rolls. Exclude split allocations, multiple weapons, extra choices and all subsequent answers.
+- [ ] Confirm Strike once with all 7 attacks assigned to the offered enemy. Preserve the activation and proposal IDs. Stop at the first stratagem prompt. Core can give A a defensive choice before B’s Command Re-roll. Do not answer either prompt. Exclude split allocations, multiple weapons, extra choices and all subsequent answers.
 
 ### Verification
 
 - [ ] Run two independent source reviews, offline controls, Editor and Game builds, Unit and Camera tests, Resources, Managed, Attach and one live confirmation. Check both players’ histories, original activation, submitted allocation and resulting decision, and normal cleanup.
 - [ ] **P5MELEE-V1 — Choose a melee profile.** A waits. Hand off to B. Confirm the fighter and target. Check Strike has 7 and Sweep has 19 attacks. Review Sweep, edit the selection and refresh. Check no draft, no acceptance and no default selection.
-- [ ] **P5MELEE-V2 — Send the reviewed declaration.** Select Strike and review 7 attacks on A. Confirm once. Expect HTTP 200 and one acceptance. Verify the old controls clear and B’s Command Re-roll offer after the hit rolls follows. Close without another command and verify both histories and normal exits.
+- [ ] **P5MELEE-V2 — Send the reviewed declaration.** Select Strike and review 7 attacks on A. Confirm once. Expect HTTP 200 and one acceptance. Verify the old controls clear. Expect B’s Command Re-roll after the hit rolls or B waiting for A’s defensive choice. In the latter case hand off to A and verify Frenzied Resilience. Close without another command and verify both histories and normal exits.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-melee-declaration.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 

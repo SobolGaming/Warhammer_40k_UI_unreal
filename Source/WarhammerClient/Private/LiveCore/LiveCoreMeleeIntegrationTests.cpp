@@ -148,10 +148,17 @@ private:
         { return Finish(TEXT("Expected one accepted and committed HTTP 200 declaration.")); }
         if (State.ProjectionRevision <= Revision || State.RequestId.Equals(RequestId, ESearchCase::CaseSensitive) ||
             State.FightStratagem.IsSet() || !State.Phase.Equals(TEXT("battle / fight"), ESearchCase::CaseSensitive) ||
-            State.Melee || !State.RequestType.Equals(TEXT("use_stratagem"), ESearchCase::CaseSensitive) ||
-            State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || State.Options.Num() != 2 ||
-            !Offered(State, TEXT("Decline Stratagem Window")) || !Offered(State, TEXT("Command Re-roll")))
-        { return Finish(TEXT("Expected B's Command Re-roll prompt with the old melee offer cleared.")); }
+            State.Melee || !State.RequestType.Equals(TEXT("use_stratagem"), ESearchCase::CaseSensitive))
+        { return Finish(TEXT("Expected the next stratagem with the old melee offer cleared.")); }
+        // The independent verifier authenticates both histories and identifies the exact window.
+        // If A has a defensive choice, B must wait with no options or activation controls.
+        const bool bWaiting = State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+            State.Options.IsEmpty();
+        const bool bFirstHit = State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            State.Options.Num() == 2 && Offered(State, TEXT("Decline Stratagem Window")) &&
+            Offered(State, TEXT("Command Re-roll"));
+        if (!bWaiting && !bFirstHit) { return Finish(TEXT("Expected A's defense or B's first hit offer.")); }
+        Test->AddInfo(bWaiting ? TEXT("Waiting for A's defense.") : TEXT("B has a hit re-roll offer."));
         return Finish(nullptr);
     }
 

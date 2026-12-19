@@ -79,7 +79,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p5melee-client-executable.txt' -R
 
 ## P5MELEE-V2 — Send the reviewed declaration
 
-1. Choose Strike, review the target and the 7 attacks and click **Confirm melee** once. Expect HTTP 200, one acceptance, no old editor and B’s Command Re-roll offer after the hit rolls. Stop without answering it.
+1. Choose Strike, review the target and the 7 attacks and click **Confirm melee** once. Expect HTTP 200, one acceptance and no old editor. The direct route shows B’s Command Re-roll. If B is waiting, hand off to A and verify **Frenzied Resilience** and its decline choice. Do not answer either prompt.
 2. Close with Alt+F4. Verify both histories, the exact allocation, CP, vehicles and new decision. Check normal exits. End terminal 1 with Ctrl+C.
 
 ```powershell

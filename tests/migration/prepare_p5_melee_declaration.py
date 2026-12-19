@@ -1,4 +1,4 @@
-"""Prepare B's melee offer. Verify one Strike declaration through the first hit re-roll opportunity."""
+"""Prepare B's melee offer. Verify one Strike declaration through the first defender or hit re-roll opportunity."""
 
 import argparse
 import http.client
@@ -214,8 +214,49 @@ def check_offer(asked, game, request, first):
                 "wrong Command Re-roll action, target or cost")
 
 
+def snapshot(session, viewer):
+    return pile.snapshot(session, viewer, True, actors=(A, B))
+
+
+def check_defender(asked, opened, game, request, sequence):
+    # A can receive a defensive stratagem before Core starts the hit rolls.
+    trigger = dict(attack_sequence_id=sequence, attacking_player_id=B, attacking_unit_instance_id=units[B],
+                   selected_target_unit_instance_ids=[units[A]])
+    turn = dict(game_id=game, player_id=A, active_player_id=B, battle_round=1, phase="fight")
+    timing = dict(phase="fight", trigger_kind="after_unit_selected_as_target", timing_window_id=None)
+    window = asked["payload"]["stratagem_context"]["timing_window_id"]
+    ctx = dict(turn, trigger_kind=timing["trigger_kind"], trigger_payload=trigger, timing_window_id=window)
+    expected = dict(turn, **trigger, stratagem_context=ctx, request_id=asked["request_id"],
+                    phase_body_status="unit_selected_as_target_stratagem_pending")
+    options = asked["options"]
+    ids = [o["option_id"] for o in options]
+    ui = request["interaction"]
+    use_id = "use-stratagem:000008431004:target:" + units[A]
+    require(window.strip() and asked["actor_id"] == A and asked["decision_type"] == USE
+            and digest(asked) == digest(roll.decision_fields(request)) and request["is_parameterized"] is False
+            and ui["interaction_kind"] == "opportunity_window" and ui["submission_kind"] == "finite"
+            and ui["constraints"]["candidate_option_ids"] == ids and len(ids) == 2 and set(ids) == {DECLINE, use_id}
+            and digest(asked["payload"]) == digest(dict(finite=True, stratagem_context=ctx))
+            and digest(opened) == digest(expected), "wrong target window or attacking unit")
+    skip, = (o for o in options if o["option_id"] == DECLINE)
+    use, = (o for o in options if o["option_id"] == use_id)
+    choice = use["payload"]
+    catalog = choice["catalog_record"]
+    definition = catalog["definition"]
+    binding = dict(target_kind="friendly_unit", target_player_id=A, target_unit_instance_id=units[A])
+    require(skip["label"] == "Decline Stratagem Window" and skip["payload"] == dict(submission_kind=DECLINE)
+            and use["label"] == definition["name"] == "Frenzied Resilience" and catalog["disabled"] is False
+            and definition["stratagem_id"] == "000008431004" and definition["timing"] == timing
+            and type(definition["command_point_cost"]) is int and definition["command_point_cost"] == 2
+            and choice["submission_kind"] == USE and choice["target_binding"] == binding
+            and choice["effect_selection"] is None and digest(choice["context"]) == digest(ctx),
+            "wrong defender choices")
+
+
 def check_events(events, game, original, request):
-    payloads = pile.history(events, original, KINDS)
+    defender = request["actor_id"] == A
+    target = KINDS[:2] + ["decision_requested", "unit_selected_as_target_stratagem_window_opened"]
+    payloads = pile.history(events, original, target if defender else KINDS)
     record, accepted = payloads[:2]
     issued, result = record["request"], record["result"]
     answer = declaration(issued, game)
@@ -227,6 +268,11 @@ def check_events(events, game, original, request):
                       proposal=answer, proposal_request=issued["payload"]["proposal_request"], one_shot_weapon_use_records=[])
     require(digest(answer) == original["expected"] and digest(result) == digest(expected) and sequence.strip()
             and digest(accepted) == digest(acceptance), "wrong recorded or accepted Strike declaration")
+    if defender:
+        require(payloads[2]["request_id"].strip() and payloads[2]["request_id"] != original["request"]
+                and record["record_id"].strip() and result["result_id"].strip(), "invalid defender sequence")
+        check_defender(payloads[2], payloads[3], game, request, sequence)
+        return
     records = [record, payloads[3], payloads[6]]
     for ids in ([r["record_id"] for r in records], [r["result"]["result_id"] for r in records],
                 [r["request"]["request_id"] for r in records] + [payloads[-1]["request_id"]]):
@@ -242,15 +288,19 @@ def check_events(events, game, original, request):
 def verify(saved):
     session, before = saved["session_id"], saved["baseline"]
     require(re.fullmatch(r"session-p3rect-[a-f0-9]{32}", session) and set(before) == {A, B}, "invalid session")
+    actors = set()
     for viewer in (A, B):
         original = before[viewer]
         require(type(original["revision"]) is int and original["revision"] >= 0 and original["cursor"].strip()
                 and original["request"].strip() and all(re.fullmatch(r"[a-f0-9]{64}", original[k])
                 for k in ("rows", "ledgers", "decision", "expected")), "invalid receipt")
-        row, view, request = pile.snapshot(session, viewer, True)
+        row, view, request = snapshot(session, viewer)
+        actors.add(request["actor_id"])
         require(row["rows"] == original["rows"] and row["ledgers"] == original["ledgers"], "board or CP changed")
         events = pile.multi.viewer_events(session, viewer, original, row, view)
         check_events(events, view["game_id"], original, request)
+    require(len(actors) == 1, "players disagree on the pending actor")
+    return actors.pop()
 
 
 def main():
@@ -268,8 +318,9 @@ def main():
         require(0 < len(token) <= 256 and all(32 < ord(ch) < 127 for ch in token), "invalid credentials")
     if args.verify:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        verify(json.loads(path.read_bytes()))
-        print("PASS — B declared Strike once, both boards and CP ledgers unchanged, first hit re-roll pending")
+        actor = verify(json.loads(path.read_bytes()))
+        pending = "A's Frenzied Resilience" if actor == A else "B's first hit Command Re-roll"
+        print(f"PASS — B declared Strike once, both boards and CP ledgers unchanged, {pending} pending")
         return
     require(not path.exists(), "receipt already exists")
     saved = prepare()
