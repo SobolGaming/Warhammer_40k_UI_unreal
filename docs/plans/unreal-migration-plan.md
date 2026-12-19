@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 414, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 415, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH11 — Declare one Ranger long rifle
+
+[PR #87](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/87) merged at 2026-12-19 19:53:32 UTC as `79a615b245d73a432bd1c1c4288b92e7ce693641`. Branch `codex/p5-ranger-rifle` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` and the [Flitting Shadows](../development/p4-flitting-shadows.md) sequence in a fresh game. One Ranger now has a clear firing lane. A diagnostic on this placement returned Normal shooting in under nine seconds. The older 120-second timeout on a different board remains unresolved. This slice ends at the initial hit re-roll offer. Multiple eligible squad weapons, additional target units, resolving the attack and Surge remain separate.
+
+### Implementation
+
+- [ ] Present ten physical weapons for a five-Ranger unit when Core offers exactly one eligible long rifle against one Forgefiend. Distinguish the models and identify the nine unavailable weapons. Preserve the existing single-model declarations and holding fire.
+- [ ] Review the shooter, exact weapon copy, Normal mode and target. Invalidate stale reviews, including after Refresh or handoff. Submit one reviewed declaration using Core’s shooter, profile and target. Never calculate eligibility, hits or damage locally.
+- [ ] Check both player histories, the declaration and attack pool, unchanged model rows and CP, and A’s following unanswered Command Re-roll offer.
+
+### Verification
+
+- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live declaration test.
+- [ ] **P5RIFLE-V1 — Inspect the Ranger weapons.** Check the one eligible rifle, nine out-of-range weapons, the shooter and target. Cancel both the shot and hold-fire reviews without submitting. Refresh and hand off privately to B and back. B must have no declaration controls.
+- [ ] **P5RIFLE-V2 — Declare one rifle.** Review the same rifle again and confirm once. Check HTTP 200, one acceptance, a newer revision and the unanswered hit re-roll offer. Verify both histories, all six poses and CP.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p5-ranger-rifle.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-BF2 — Move five Rangers under Flitting Shadows
 
