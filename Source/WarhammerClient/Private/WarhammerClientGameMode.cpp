@@ -582,7 +582,7 @@ public:
                             if (Value.RequestType == TEXT("submit_melee_declaration"))
                             { return FText::FromString(TEXT("Unsupported melee offer. This editor needs one fighter with two fixed profiles on one weapon and one engaged target, without extra selections.")); }
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
-                            { return FText::FromString(TEXT("Unsupported declaration. This editor needs one or two Normal weapon choices between two single-model units without extra selections.")); }
+                            { return FText::FromString(TEXT("Unsupported declaration. This editor needs one to three Normal weapon choices between two single-model units without extra selections.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
@@ -1318,7 +1318,8 @@ public:
         { return FReply::Handled(); }
         if (Action == EShotAction::Toggle)
         {
-            if (Offer->EligibleCount != 2 || !Offer->Weapons.IsValidIndex(WeaponIndex) ||
+            if (Offer->EligibleCount < 2 || Offer->EligibleCount > FLiveCoreShootingOffer::MaxEligibleWeapons ||
+                !Offer->Weapons.IsValidIndex(WeaponIndex) ||
                 !Offer->Weapons[WeaponIndex].UnavailableReason.IsEmpty()) { return FReply::Handled(); }
             if (!SelectedShots.Remove(WeaponIndex)) { SelectedShots.Add(WeaponIndex); }
         }
@@ -1354,7 +1355,7 @@ public:
     {
         using namespace LiveHud;
         const auto& Offer = *State().Shooting;
-        const bool bMultiple = Offer.EligibleCount == 2;
+        const bool bMultiple = Offer.EligibleCount > 1;
         const bool bReview = ReviewingShot.Pin() == State().Shooting;
         const auto Line = [this](const FString& Text, FLinearColor Color, bool bBold = false)
         {
@@ -1390,11 +1391,15 @@ public:
         }
         if (!bReview)
         {
-            for (const auto& Other : Offer.Weapons)
+            for (int32 Index = 0; Index < Offer.Weapons.Num(); ++Index)
             {
+                const auto& Other = Offer.Weapons[Index];
                 if (!Other.UnavailableReason.IsEmpty())
                 {
-                    Line(Other.WeaponName + TEXT("   /   Unavailable — ") +
+                    const FString Name = bMultiple
+                        ? FString::Printf(TEXT("%d. %s"), Index + 1, *Other.WeaponName)
+                        : Other.WeaponName;
+                    Line(Name + TEXT("   /   Unavailable — ") +
                         Other.UnavailableReason.Replace(TEXT("_"), TEXT(" ")), Muted);
                 }
             }

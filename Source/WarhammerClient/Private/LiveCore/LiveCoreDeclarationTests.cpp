@@ -140,6 +140,24 @@ void OfferBothWeapons(const TSharedPtr<FJsonObject>& Proposal)
         Candidates[0], MakeShared<FJsonValueObject>(Second)});
 }
 
+// The last inventory row and first candidate describe the same long cannon.
+// Give each additional copy its own binding and keep the two orders reversed.
+void AppendLongCannon(const TSharedPtr<FJsonObject>& Proposal, const TCHAR* WeaponId)
+{
+    auto Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
+    auto Candidates = Proposal->GetArrayField(TEXT("target_candidates"));
+    const auto Weapon = MakeShared<FJsonObject>(*Weapons.Last()->AsObject());
+    const auto Candidate = MakeShared<FJsonObject>(*Candidates[0]->AsObject());
+    const auto Context = MakeShared<FJsonObject>(*Candidate->GetObjectField(TEXT("weapon_ability_selection_context")));
+    for (const auto& Part : {Weapon, Candidate, Context})
+    { Part->SetStringField(TEXT("weapon_instance_id"), WeaponId); }
+    Candidate->SetObjectField(TEXT("weapon_ability_selection_context"), Context);
+    Weapons.Add(MakeShared<FJsonValueObject>(Weapon));
+    Candidates.Insert(MakeShared<FJsonValueObject>(Candidate), 0);
+    Proposal->SetArrayField(TEXT("available_weapons"), MoveTemp(Weapons));
+    Proposal->SetArrayField(TEXT("target_candidates"), MoveTemp(Candidates));
+}
+
 FString DeclarationWire(const TSharedPtr<FJsonObject>& Root)
 {
     FString Wire;
@@ -315,17 +333,22 @@ bool FLiveCoreDeclarationOfferTest::RunTest(const FString& Parameters)
     Block(TEXT("Second profile drift"), Second, TEXT("weapon_profile_id"), Str(TEXT("Profile-L")));
     Block(TEXT("Second candidate missing its own visibility"), Second, TEXT("line_of_sight_witness"), nullptr);
     Block(TEXT("Second candidate requires a nested choice"), Second, TEXT("required_weapon_ability_selections"), List(TEXT("choice")));
-    const auto ExtraWeapon = MakeShared<FJsonObject>(*Weapon);
-    const auto ExtraCandidate = MakeShared<FJsonObject>(*Legal);
-    const auto ExtraContext = MakeShared<FJsonObject>(*Context);
-    for (const auto& Part : {ExtraWeapon, ExtraCandidate, ExtraContext})
-    { Part->SetStringField(TEXT("weapon_instance_id"), TEXT("Copy.24")); }
-    ExtraCandidate->SetObjectField(TEXT("weapon_ability_selection_context"), ExtraContext);
-    Proposal->SetArrayField(TEXT("available_weapons"), TArray<TSharedPtr<FJsonValue>>{
-        Weapons[0], Weapons[1], MakeShared<FJsonValueObject>(ExtraWeapon)});
-    Block(TEXT("A third legal weapon cannot be silently dropped"), Proposal, TEXT("target_candidates"),
-        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{
-            Candidates[0], MakeShared<FJsonValueObject>(Second), MakeShared<FJsonValueObject>(ExtraCandidate)}));
+    AppendLongCannon(Proposal, TEXT("Copy.24"));
+    if (!TestTrue(TEXT("Three eligible weapons including a repeated profile"), Read() && State.Shooting &&
+        State.Shooting->EligibleCount == 3 && State.Shooting->EligibleIndex == INDEX_NONE &&
+        State.Shooting->Weapons.Num() == 3 &&
+        State.Shooting->Weapons[2].WeaponId.Equals(TEXT("Copy.24"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Third = Proposal->GetArrayField(TEXT("target_candidates"))[0]->AsObject();
+    Block(TEXT("Repeated physical weapon"), Proposal->GetArrayField(TEXT("available_weapons"))[2]->AsObject(),
+        TEXT("weapon_instance_id"), Str(TEXT("Copy.23")));
+    Block(TEXT("Repeated candidate despite matching profile"), Third, TEXT("weapon_instance_id"), Str(TEXT("Copy.23")));
+    Block(TEXT("Third candidate bound to another copy"), Third->GetObjectField(TEXT("weapon_ability_selection_context")),
+        TEXT("weapon_instance_id"), Str(TEXT("Copy.23")));
+    Block(TEXT("Third candidate lacks its own visibility"), Third, TEXT("line_of_sight_witness"), nullptr);
+    Block(TEXT("Third candidate requires a nested choice"), Third, TEXT("required_weapon_ability_selections"), List(TEXT("choice")));
+    AppendLongCannon(Proposal, TEXT("Copy.25"));
+    TestTrue(TEXT("A fourth legal weapon cannot be silently dropped"), Read() &&
+        State.DecisionPresentation == Presentation::ParameterizedUnsupported && !State.Shooting && State.Options.IsEmpty());
     return true;
 }
 
@@ -434,11 +457,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreHoldFireTest,
 bool FLiveCoreHoldFireTest::RunTest(const FString& Parameters)
 {
     using namespace LiveCoreDeclarationTest;
-    for (const bool bBoth : {false, true})
+    for (const int32 Count : {1, 2, 3})
     {
         TSharedPtr<FJsonObject> Root;
         if (!TestTrue(TEXT("Normal shooting offer"), LoadDeclaration(Root))) { return false; }
-        if (bBoth) { OfferBothWeapons(Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"))); }
+        const auto Proposal = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));
+        if (Count > 1) { OfferBothWeapons(Proposal); }
+        if (Count == 3) { AppendLongCannon(Proposal, TEXT("Copy.24")); }
         const FString Wire = DeclarationWire(Root);
         const FString CommandId = TEXT("Hold-Fire.8");
         FLiveCoreState State;
@@ -446,7 +471,7 @@ bool FLiveCoreHoldFireTest::RunTest(const FString& Parameters)
         State.bHasSession = true;
         FString Error;
         auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Wire, State.SessionId, State, Error,
-            TEXT("player-a"), TEXT("game-Test")) && State.Shooting && State.Shooting->EligibleCount == (bBoth ? 2 : 1); };
+            TEXT("player-a"), TEXT("game-Test")) && State.Shooting && State.Shooting->EligibleCount == Count; };
         if (!TestTrue(TEXT("Eligible Normal shooter"), Read())) { return false; }
         const auto Offer = State.Shooting;
         auto Hold = [&]() { return LiveCoreProtocol::MakeShootingCommand(State, *Offer, CommandId, {},
@@ -454,7 +479,7 @@ bool FLiveCoreHoldFireTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Deselection alone never means hold fire"),
             LiveCoreProtocol::MakeShootingCommand(State, *Offer, CommandId, {}).IsEmpty());
         TestTrue(TEXT("Cannot combine a selected weapon and hold fire"),
-            LiveCoreProtocol::MakeShootingCommand(State, *Offer, CommandId, {bBoth ? 0 : Offer->EligibleIndex},
+            LiveCoreProtocol::MakeShootingCommand(State, *Offer, CommandId, {Count > 1 ? 0 : Offer->EligibleIndex},
                 ELiveCoreShootingChoice::HoldFire).IsEmpty());
         Boundary::FCommandEnvelope Envelope;
         Boundary::FReadError ReadError;
@@ -575,6 +600,92 @@ bool FLiveCoreWeaponSelectionTest::RunTest(const FString& Parameters)
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
     TestTrue(TEXT("Invalidation clears both selections"), !State.Shooting &&
         LiveCoreProtocol::MakeShootingCommand(State, *Refreshed, CommandId, {1, 0}).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePhysicalCopiesTest,
+    "Warhammer.LiveCore.Unit.Shooting.PhysicalCopies", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCorePhysicalCopiesTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic Normal declaration"), LoadDeclaration(Root))) { return false; }
+    const auto Proposal = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));
+    const auto Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
+    const auto Candidates = Proposal->GetArrayField(TEXT("target_candidates"));
+    Proposal->SetArrayField(TEXT("available_weapons"), TArray<TSharedPtr<FJsonValue>>{Weapons[1]});
+    Proposal->SetArrayField(TEXT("target_candidates"), TArray<TSharedPtr<FJsonValue>>{Candidates[0]});
+    // Neither candidate order nor sorting the IDs gives inventory order.
+    AppendLongCannon(Proposal, TEXT("Copy.71"));
+    AppendLongCannon(Proposal, TEXT("Copy.04"));
+    const TArray<FString> Ids{TEXT("Copy.23"), TEXT("Copy.71"), TEXT("Copy.04")};
+    FLiveCoreState State;
+    State.SessionId = TEXT("session-Test");
+    State.bHasSession = true;
+    FString Error;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(DeclarationWire(Root), State.SessionId, State, Error,
+        TEXT("player-a"), TEXT("game-Test")) && State.DecisionPresentation == ELiveCoreDecisionPresentation::Shooting &&
+        State.Shooting && State.Shooting->EligibleCount == 3 && State.Shooting->EligibleIndex == INDEX_NONE; };
+    if (!TestTrue(TEXT("Three physical copies with one target"), Read() && State.Shooting->Weapons.Num() == 3 &&
+        State.Shooting->TargetModelId.Equals(TEXT("Model-B"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Offer = State.Shooting;
+    for (int32 Index = 0; Index < Ids.Num(); ++Index)
+    {
+        const auto& Shot = Offer->Weapons[Index];
+        TestEqualSensitive(TEXT("Physical copy in inventory order"), Shot.WeaponId, Ids[Index]);
+        TestEqualSensitive(TEXT("Shared weapon name"), Shot.WeaponName, FString(TEXT("Long cannon")));
+        TestEqualSensitive(TEXT("Shared weapon profile"), Shot.ProfileId, FString(TEXT("Profile-L")));
+        TestTrue(TEXT("Individually eligible"), Shot.UnavailableReason.IsEmpty());
+    }
+
+    const FString CommandId = TEXT("Declare-Copies.9");
+    auto Command = [&](const TArray<int32>& Selected)
+    { return LiveCoreProtocol::MakeShootingCommand(State, *Offer, CommandId, Selected); };
+    TestTrue(TEXT("No implicit selection"), LiveCoreProtocol::MakeShootingCommand(State, *Offer, CommandId).IsEmpty());
+    TestTrue(TEXT("Duplicate invalidates the entire selection"), Command({2, 0, 2}).IsEmpty());
+    TestTrue(TEXT("Invalid index cannot produce a partial declaration"), Command({2, 3}).IsEmpty());
+    auto Check = [&](const TCHAR* Label, const TArray<int32>& Selected, const TArray<int32>& Expected)
+    {
+        Boundary::FCommandEnvelope Envelope;
+        Boundary::FReadError ReadError;
+        if (!TestTrue(Label, Boundary::ReadCommandEnvelope(Command(Selected), Envelope, ReadError,
+            Boundary::EWireProfile::Contract49) && Envelope.RequestId.IsSet())) { return; }
+        TestEqualSensitive(TEXT("Issued request"), Envelope.RequestId.GetValue(), FString(TEXT("viewer-A:Declare.7")));
+        const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+        const auto& Rows = Payload->GetArrayField(TEXT("declarations"));
+        if (!TestEqual(Label, Rows.Num(), Expected.Num())) { return; }
+        for (int32 Index = 0; Index < Rows.Num(); ++Index)
+        {
+            if (!TestTrue(Label, Rows[Index]->Type == EJson::Object)) { return; }
+            const auto Row = Rows[Index]->AsObject();
+            TestEqualSensitive(Label, Row->GetStringField(TEXT("weapon_instance_id")), Ids[Expected[Index]]);
+            TestEqualSensitive(TEXT("Wargear"), Row->GetStringField(TEXT("wargear_id")), FString(TEXT("Gear-L")));
+            TestEqualSensitive(TEXT("Profile"), Row->GetStringField(TEXT("weapon_profile_id")), FString(TEXT("Profile-L")));
+            TestEqualSensitive(TEXT("Shooter"), Row->GetStringField(TEXT("attacker_model_instance_id")), FString(TEXT("Model-A")));
+            TestEqualSensitive(TEXT("Target"), Row->GetStringField(TEXT("target_unit_instance_id")), FString(TEXT("Unit-B")));
+            TestEqualSensitive(TEXT("Normal shot"), Row->GetStringField(TEXT("shooting_type")), FString(TEXT("normal")));
+        }
+    };
+    Check(TEXT("Third then first sends only first and third"), {2, 0}, {0, 2});
+    Check(TEXT("Second copy alone"), {1}, {1});
+    Check(TEXT("All three in inventory order"), {1, 2, 0}, {0, 1, 2});
+    TestTrue(TEXT("Same-revision refresh invalidates the reviewed pair"), Read() &&
+        State.Shooting->Revision == Offer->Revision && State.Shooting->ProjectionVersion > Offer->ProjectionVersion &&
+        Command({2, 0}).IsEmpty());
+
+    // Restore the unavailable short cannon between two eligible copies.
+    auto MixedWeapons = Proposal->GetArrayField(TEXT("available_weapons"));
+    auto MixedCandidates = Proposal->GetArrayField(TEXT("target_candidates"));
+    MixedWeapons.Insert(Weapons[0], 1);
+    MixedCandidates.Insert(Candidates[1], 2);
+    Proposal->SetArrayField(TEXT("available_weapons"), MoveTemp(MixedWeapons));
+    Proposal->SetArrayField(TEXT("target_candidates"), MoveTemp(MixedCandidates));
+    if (!TestTrue(TEXT("Only eligible copies count toward the limit"), Read() && State.Shooting->Weapons.Num() == 4 &&
+        !State.Shooting->Weapons[1].UnavailableReason.IsEmpty())) { return false; }
+    TestTrue(TEXT("Unavailable copy invalidates the whole selection"),
+        LiveCoreProtocol::MakeShootingCommand(State, *State.Shooting, CommandId, {3, 1, 0}).IsEmpty());
+    TestFalse(TEXT("Third eligible copy can be selected past an unavailable row"),
+        LiveCoreProtocol::MakeShootingCommand(State, *State.Shooting, CommandId, {3, 0}).IsEmpty());
     return true;
 }
 

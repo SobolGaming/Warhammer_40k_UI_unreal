@@ -52,6 +52,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Weapon group order](docs/development/p5-weapon-order.md)** lets the shooter choose which weapon resolves first. When two supported groups are pending, check the target and select **Resolve Skullhurler** or **Resolve Ichor cannon**. The button submits immediately. Core rolls the attack count for that weapon and may offer a Command Re-roll.
 
+**[Three-weapon shooting](docs/development/p5-physical-weapons.md)** lets you choose any of three eligible weapons against one target. Check the number beside each weapon to distinguish identical copies. The review lists them in inventory order, even when you selected them in a different order.
+
 **[Two-weapon shooting](docs/development/p5-shooting-multiple.md)** lets you choose either or both legal Normal weapons against one target between two single-model units. Select at least one weapon in **Action**, choose **Review selected**, then **Confirm shooting**. **Cancel** returns to editing. **Refresh** or **Hand off** clears the draft. Core chooses the next decision.
 
 **[Normal shooting declaration](docs/development/p5-normal-declaration.md)** supports a single legal weapon and a single opposing target between two single-model units. Check the shooter, target and weapon under **Action**. Choose **Review**, then **Confirm shot** to send once. **Cancel**, **Refresh** and **Hand off** discard the review. Core determines which weapons are available and issues the next decision.

@@ -3330,7 +3330,7 @@ void BindWeaponGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
     for (int32 I = 0; I < 2; ++I) { State.Options[I].Label = TEXT("Resolve ") + Names[I]; }
 }
 
-// The declaration editor supports one opponent and one or two eligible Normal weapons.
+// The declaration editor supports one opponent and one to three eligible Normal weapons.
 bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonObject>& Models,
     FLiveCoreShootingOffer& Offer, const FString& Ruleset)
 {
@@ -3394,7 +3394,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
                 Shot.UnavailableReason.TrimStartAndEnd().IsEmpty()) { return false; }
             continue;
         }
-        if (++Offer.EligibleCount > 2 || !MatchesShotWitness(Candidate, Offer, Ruleset) ||
+        if (++Offer.EligibleCount > FLiveCoreShootingOffer::MaxEligibleWeapons || !MatchesShotWitness(Candidate, Offer, Ruleset) ||
             !Null(Candidate, TEXT("violation_code")) ||
             !ExactStrings(Candidate, TEXT("shooting_types"), {TEXT("normal")}) ||
             !IsString(Candidate, TEXT("observer_model_id"), *Offer.AttackerModelId) ||
@@ -6613,7 +6613,7 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
     // selected copy without a target and an automatic no-attacks result.
     if (Choice == ELiveCoreShootingChoice::HoldFire)
     {
-        if (!Selected.IsEmpty() || Offer.EligibleCount < 1 || Offer.EligibleCount > 2) { return {}; }
+        if (!Selected.IsEmpty() || Offer.EligibleCount < 1 || Offer.EligibleCount > FLiveCoreShootingOffer::MaxEligibleWeapons) { return {}; }
     }
     else if (Choice != ELiveCoreShootingChoice::Fire || Selected.IsEmpty()) { return {}; }
 

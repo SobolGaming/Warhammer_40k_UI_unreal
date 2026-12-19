@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "30fb1543f8a3d9dbaec1e1b7b7c0f3b08569ae30",
+  "criteria": "527c8dfb0a71c9e05a98272abde3107ee705594d",
+  "runtimeSource": "e66f5855eff4ca916f60a1c9dea7d3fee72b9ba9",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 991072433,
+    "executableSha256": "1dacb9f69294caf0cf962d3ae61a4c99efce8b6c494eff4210af241ac56a4f1a",
+    "inventory": {
+      "privatePath": ".local/development/p5physical-outside-copy.json",
+      "sha256": "83480054979c4fa3766265a82e63e51ade8a5c0682617d2c8298b1534ed43a29"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5physical-package-result.json",
+      "sha256": "ef7356d7ee5dca2f52990cbf416f207099fe5184b660e310aa1d59bc1b6e52ac"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "b280876854119021b7a3b59f41b31452cc193d02",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5physical-visible-20261219T172032Z-a370723c149c4c7a8095ae76f8ed86fb/result.json",
+    "sha256": "e98b4b617468423dd0a8e71cf798871083e436eeb49926a81dba279c28efb422"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T17:20:32.6299015Z",
+    "finishedUtc": "2026-12-19T17:23:53.8240234Z",
+    "gameLifetimeSeconds": 198.4929026,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 20,
+    "index": {
+      "privatePath": ".local/development/p5physical-visible-captures/index.json",
+      "sha256": "fe54c70e07a5c54eb3b7a45df53f3ec325928fb83447b43947b4799b32c0343f"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5physical-screen-verify.json",
+    "sha256": "64d04b237fd76284728941fb4528d15b6c1c5e59df831caa91cb5277fa6c959c"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5physical-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T17:23:55.5962304Z"
+  },
+  "P5PHYSICAL-V1": "At 1201×721 Player A saw three unchecked numbered Ectoplasma cannons, disabled Review selected (0) and a separate Hold fire route. Choosing 3 then 1 showed counts 1 and 2. Review identified A’s Forgefiend, B’s Khorne Lord of Skulls and only Normal 1 then 3. Cancel retained those two, Refresh cleared them. Private curtains protected both handoffs. B could only wait. A returned with none checked at revision 99, zero acceptances.",
+  "P5PHYSICAL-V2": "At 3840×2088 choosing 3 then 1 again showed only Normal 1 and 3 in review. One Confirm shooting returned HTTP 200, revision 110, one acceptance, both tokens still placed. Left A’s Command Re-roll window unanswered. Both histories confirmed the selected copies, two attack pools and one gathered group at the first D3 offer.",
+  "limits": "One shooter and one target, three identical weapons and a nonadjacent subset. The generic stratagem prompt names the options but does not show the die. No roll resolution, split fire, Linux or visual design sign-off.",
+  "log": {
+    "privatePath": ".local/development/p5physical-visible-20261219T172032Z-a370723c149c4c7a8095ae76f8ed86fb/native.log",
+    "sha256": "5ea21ecceebd62a3049332f553ca998375251c3949436471066de71f9f5caeb6"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "e66f5855eff4ca916f60a1c9dea7d3fee72b9ba9"
+}
