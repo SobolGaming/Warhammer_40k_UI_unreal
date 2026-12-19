@@ -210,6 +210,34 @@ bool FLiveCoreScoringScopeTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Other sequencing retains ordinary finite choices"), Read(Wire, State) && Read(Unrelated, State) &&
         !State.bEndTurnScoring && State.DecisionPresentation == Presentation::FiniteOptions &&
         State.Options.Num() == 1 && State.FiniteOptionLabel(0).Equals(TEXT("Other rule"), ESearchCase::CaseSensitive));
+    // The non-mission boundary shares both the end_turn trigger and the
+    // exception source with mission sequencing. It retains its own options.
+    const FString Turn = Prefix + TEXT(R"({"schema_version":"decision-request-view-v6-viewer-identities",
+        "request_id":"order-B","decision_type":"resolve_sequencing_order","actor_id":"player-b","is_parameterized":false,
+        "payload":{"participants":[{"participant_id":"faction:one","origin":"player","payload":{}},
+                                   {"participant_id":"faction:two","origin":"player","payload":{}}],
+            "sequencing_conflict":{"sequence_exception_source_id":"gw-11e-core-sequencing:end-turn-mission-order",
+            "timing_window":{"descriptor":{"trigger_kind":"end_turn","source_step":"player_turn",
+                "source_rule_id":"core-rules-lifecycle-timing"}}}},
+        "options":[{"option_id":"next:faction:one","label":"First rule","payload":{}},
+                   {"option_id":"next:faction:two","label":"Second rule","payload":{}}]}}})");
+    TestTrue(TEXT("Non-mission turn order stays playable"), Read(Wire, State) && Read(Turn, State) &&
+        !State.bEndTurnScoring && State.DecisionPresentation == Presentation::FiniteOptions &&
+        State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable &&
+        State.Options[0].Id.Equals(TEXT("next:faction:one"), ESearchCase::CaseSensitive) &&
+        State.FiniteOptionLabel(1).Equals(TEXT("Second rule"), ESearchCase::CaseSensitive));
+    const int32 BeginConflict = Wire.Find(TEXT(R"("sequencing_conflict":)"), ESearchCase::CaseSensitive);
+    const int32 EndConflict = Wire.Find(TEXT(R"("participants":)"), ESearchCase::CaseSensitive);
+    if (!TestTrue(TEXT("Conflict fixture"), BeginConflict >= 0 && EndConflict > BeginConflict)) { return false; }
+    const FString Mixed = Wire.Left(BeginConflict) +
+        TEXT(R"("sequencing_conflict":{"timing_window":{"descriptor":{"trigger_kind":"end_phase","source_step":"fight"}}},)") +
+        Wire.Mid(EndConflict);
+    TestTrue(TEXT("Mismatched mission and phase conflict"), Read(Mixed, State) &&
+        !State.bEndTurnScoring && State.Options.IsEmpty() && State.DecisionPresentation == Presentation::UnsupportedScoringOrder);
+    const FString Disguised = Wire.Replace(TEXT("mission_rules"), TEXT("player_turn")).Replace(
+        TEXT("gw-11e-core-sequencing:end-turn-mission-order"), TEXT("core-rules-lifecycle-timing"));
+    TestTrue(TEXT("Scoring options cannot bypass timing checks"), Read(Disguised, State) &&
+        !State.bEndTurnScoring && State.Options.IsEmpty() && State.DecisionPresentation == Presentation::UnsupportedScoringOrder);
     return true;
 }
 #endif

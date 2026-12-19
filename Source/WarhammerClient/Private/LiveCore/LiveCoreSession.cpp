@@ -2594,14 +2594,27 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
     const auto Descriptor = Object(Window, TEXT("descriptor"));
     const TCHAR* Boundary = TEXT("gw-11e-core-sequencing:end-turn-mission-order");
     const bool bFight = IsString(Projection, TEXT("current_battle_phase"), TEXT("fight"));
-    // Keep independent sequencing decisions on their existing finite path.
-    if (!IsString(Descriptor, TEXT("trigger_kind"), TEXT("end_turn")) &&
-        !IsString(Descriptor, TEXT("source_step"), TEXT("mission_rules")) &&
-        !IsString(Conflict, TEXT("sequence_exception_source_id"), Boundary) &&
-        !IsString(Descriptor, TEXT("source_rule_id"), Boundary) && (!bFight || Descriptor)) { return; }
+    // Core also emits end_turn and the mission exception on the ordinary
+    // player_turn boundary. Only mission-specific references identify scoring.
+    const bool bScoringOption = State.Options.ContainsByPredicate([](const FLiveCoreOption& Option)
+    {
+        return Option.Id.StartsWith(TEXT("next:primary-scoring:"), ESearchCase::CaseSensitive) ||
+            Option.Id.StartsWith(TEXT("next:secondary-scoring:"), ESearchCase::CaseSensitive);
+    });
+    const TArray<TSharedPtr<FJsonValue>>* Participants = nullptr;
+    const bool bMissionParticipant = Array(Context, TEXT("participants"), Participants) &&
+        Participants->ContainsByPredicate([](const TSharedPtr<FJsonValue>& Value)
+        {
+            if (Value->Type != EJson::Object) { return false; }
+            FString Id;
+            return String(Value->AsObject(), TEXT("participant_id"), Id) &&
+                (Id.StartsWith(TEXT("primary-scoring:"), ESearchCase::CaseSensitive) ||
+                 Id.StartsWith(TEXT("secondary-scoring:"), ESearchCase::CaseSensitive));
+        });
+    if (!bScoringOption && !bMissionParticipant && !IsString(Descriptor, TEXT("source_step"), TEXT("mission_rules")) &&
+        !IsString(Descriptor, TEXT("source_rule_id"), Boundary)) { return; }
 
     const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
-    const TArray<TSharedPtr<FJsonValue>>* Participants = nullptr;
     FString ConflictId, WindowId, DescriptorId;
     bool bSecret = true;
     auto Supported = [&]()
@@ -2619,7 +2632,7 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
             !IsString(Context, TEXT("sequencing_source_rule_id"), TEXT("gw-11e-core-sequencing:rules-sequencing")) ||
             !Boolean(Context, TEXT("secret"), bSecret) || bSecret || !MatchesInteger(Context, TEXT("eligible_tier"), 5) ||
             !ExactStrings(Context, TEXT("previously_selected_participant_ids"), {}) ||
-            !Array(Context, TEXT("participants"), Participants) || Participants->Num() != 2 ||
+            !bMissionParticipant || Participants->Num() != 2 ||
             !String(Conflict, TEXT("conflict_id"), ConflictId) || !SafeId(ConflictId) || Conflict->Values.Num() != 6 ||
             !IsString(Conflict, TEXT("game_id"), *Game) || !IsString(Conflict, TEXT("active_player_id"), TEXT("player-b")) ||
             !ExactStrings(Conflict, TEXT("player_ids"), {TEXT("player-a"), TEXT("player-b")}) ||
