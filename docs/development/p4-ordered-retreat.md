@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4retreat-client-executable.txt' 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p4retreat-native.json) and [P4RETREAT-V1 and V2](../plans/evidence/2026-12-19-p4retreat-visible.json) passed. Reproduction is optional.
+
 ## P4RETREAT-V1 — Review the issued retreat
 
 1. Open as A. Compare both vehicle poses and wounds with preparation. A starts at X 21.5, Y 57.46, facing 0°. B starts at X 29.25, Y 57.46, facing 180°. Check that Desperate Escape is disabled and Remain Stationary is available. Choose Fall Back - Ordered Retreat once. Check one acceptance and the new proposal. Do not choose another mode.
