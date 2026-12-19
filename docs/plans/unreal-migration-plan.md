@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 397, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 398, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-MV6 — Review and submit a Normal Move for one model on an ellipse
 
-[PR #81](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/81) merged at 2026-12-19 18:00:46 UTC as `ec91eb08dc0f093c0ff050842be071da4e99277a`. Branch `codex/p4-oval-normal-move` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Limit this extension to one placed, centered oval model on a direct ground path with an ordinary Normal Move. Leave oval Advance, multi-model hulls, special grants, arrivals, flight and waypoints separate.
+[PR #81](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/81) merged at 2026-12-19 18:00:46 UTC as `ec91eb08dc0f093c0ff050842be071da4e99277a`. [PR #82](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/82) starts there on `codex/p4-oval-normal-move`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Limit this extension to one placed, centered oval model on a direct ground path with an ordinary Normal Move. Leave oval Advance, multi-model hulls, special grants, arrivals, flight and waypoints separate.
 
 ### Implementation
 
-- [ ] Bind the issued path request, game and viewer, ordinary unit membership, oval support, current board and start pose. Keep unsupported forms read-only and reject stale drafts.
-- [ ] Show the dimensions and start, review the oval destination and path, and allow edits without submission. Keep existing circular and rectangular editors intact.
-- [ ] Confirm one witness with the original start and entered destination. Check Core’s authoritative move and stop at the next shooting unit selection.
+- [x] Bind the issued path request, game and viewer, ordinary unit membership, oval support, current board and start pose. Keep unsupported forms read-only and reject stale drafts.
+- [x] Show the dimensions and start, review the oval destination and path, and allow edits without submission. Keep existing circular and rectangular editors intact.
+- [x] Confirm one witness with the original start and entered destination. Check Core’s authoritative move and stop at the next shooting unit selection.
 
 ### Verification
 
-- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Check the accepted path and both projected vehicles in each player’s view.
+- [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Check the accepted path and both projected vehicles in each player’s view.
 - [ ] **P4OVALMV-V1 — Review the oval destination.** Open as A, refresh, verify private handoff and B’s waiting view, then return. Review X 17.5, Y 58, facing 0°, edit and review again. Check the pink ellipse, amber path and zero submissions.
 - [ ] **P4OVALMV-V2 — Submit the path once.** Confirm once. Check HTTP 200, one acceptance, newer revision, a cleared preview, A’s moved vehicle and unchanged B. Check the next decision, verify both players and close.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-oval-normal-move.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `59a7b8acd4bbfd2f315b19a8d6d2ff390621557b` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [786 checks and both source reviews](evidence/2026-12-19-p4ovalmv-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A moved a single oval vehicle along X by 6 inches with one Normal Move. Both players retained B’s original pose and saw the next shooting decision. The dedicated host exited normally in 1.38 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Other movement variants for oval models, multi-model oval moves, waypoints on oval models and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `59a7b8a` has 50 files (991,427,249 bytes). The nested executable SHA-256 is `a2827f9bfc1a7ef61ef44dd4e419791c2f68c50a41ec36790e6485c17d1bf3ba`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-oval-normal-move.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4ovalmv\59a7b8a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-SEL5 — Show the full model identifier in the inspector
 

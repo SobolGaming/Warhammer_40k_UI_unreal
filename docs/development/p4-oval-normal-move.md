@@ -2,6 +2,14 @@
 
 Use the head of `codex/p4-oval-normal-move` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Move a single oval model using a straight ground path in the first Movement phase. Stop at the shooting choice. Keep this host running until verification finishes. The development server has no persistent game store.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `59a7b8a` has 50 files (991,427,249 bytes). The nested executable SHA-256 is `a2827f9bfc1a7ef61ef44dd4e419791c2f68c50a41ec36790e6485c17d1bf3ba`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4ovalmv\59a7b8a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
@@ -96,7 +104,7 @@ python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
 if ($LASTEXITCODE -ne 0) { throw 'Verifier controls failed.' }
 ```
 
-Use the same terminal 1 setup and a new terminal 2 session. The native check checks both players and submits the oval movement proposal once.
+Use the same terminal 1 setup and a new terminal 2 session. The native test checks both players and submits the oval movement proposal once.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
