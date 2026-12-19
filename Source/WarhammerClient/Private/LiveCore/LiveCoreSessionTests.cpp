@@ -996,6 +996,13 @@ bool FLiveCoreChargeMoveProjectionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Additional charger member"), Unsupported());
     Models->RemoveField(TEXT("m2"));
     Block(TEXT("Reused roll identity"), Request, TEXT("request_id"), Str(TEXT("view-request-Targets")));
+    const auto Bounds = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("bounds"));
+    const auto OriginalMax = Bounds->TryGetField(TEXT("max_x_inches"));
+    Bounds->SetNumberField(TEXT("max_x_inches"), Bounds->GetNumberField(TEXT("max_x_inches")) + 1.0);
+    TestTrue(TEXT("Bounds drift expires the review with identical proposal and models"), Read() && State.Deployment.IsSet() &&
+        State.ProjectionRevision == Offer.Revision && !Offer.Matches(*State.Deployment));
+    Bounds->SetField(TEXT("max_x_inches"), OriginalMax);
+    TestTrue(TEXT("Original battlefield restores the offer"), Read() && State.Deployment.IsSet() && Offer.Matches(*State.Deployment));
     const auto EnemyPose = Enemy->GetObjectField(TEXT("pose"));
     EnemyPose->SetNumberField(TEXT("facing_degrees"), 180);
     TestTrue(TEXT("The target pose binds review even at the same revision"), Read() && State.Deployment.IsSet() &&

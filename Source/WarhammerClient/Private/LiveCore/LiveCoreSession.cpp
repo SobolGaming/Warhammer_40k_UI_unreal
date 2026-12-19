@@ -978,10 +978,7 @@ bool ChargeMoveContext(const TSharedPtr<FJsonObject>& Proposal, FLiveCoreDeploym
         !Number(Budget, TEXT("maximum_distance_inches"), Limit) || Limit <= 0.0 ||
         !Number(Context, TEXT("maximum_distance_inches"), Offer.ChargeLimitInches) || Limit != Offer.ChargeLimitInches) { return false; }
     Offer.ChargeTargetId = Targets[0];
-    if (!MatchingChargeUnits(Models, Offer.UnitId, Offer.ChargeTargetId, Offer.PlayerId)) { return false; }
-    // Keep even a same-revision draft tied to the exact board the player reviewed.
-    Offer.ChargeBoardDigest = OfferDigest(Models);
-    return !Offer.ChargeBoardDigest.IsEmpty();
+    return MatchingChargeUnits(Models, Offer.UnitId, Offer.ChargeTargetId, Offer.PlayerId);
 }
 
 // The spatial token is opaque. OfferDigest binds the entire request including source
@@ -1003,7 +1000,13 @@ bool BattleProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     {
         if (!(C >= TEXT('0') && C <= TEXT('9')) && !(C >= TEXT('a') && C <= TEXT('f'))) { return false; }
     }
-    if (Offer.IsChargeMove()) { return ChargeMoveContext(Proposal, Offer, BattleRound, Models); }
+    if (Offer.IsChargeMove())
+    {
+        if (!ChargeMoveContext(Proposal, Offer, BattleRound, Models)) { return false; }
+        // Same-revision recovery must also bind the displayed bounds, terrain and objectives.
+        Offer.ChargeBoardDigest = OfferDigest(Object(Projection, TEXT("battlefield_view")));
+        return !Offer.ChargeBoardDigest.IsEmpty();
+    }
     if (Offer.IsMovementPlacement())
     {
         if (!Null(Proposal, TEXT("movement_phase_action")) ||
