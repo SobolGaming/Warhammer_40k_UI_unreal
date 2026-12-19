@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "WarhammerClientGameMode.generated.h"
 
+struct FDelayedSpectatorScene;
 struct FLiveCoreScene;
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_E02_AUTOMATION_DRIVER
@@ -90,5 +91,6 @@ public:
 
 private:
     friend struct FLiveCoreScene;
+    TUniquePtr<FDelayedSpectatorScene> Spectator;
     TUniquePtr<FLiveCoreScene> Scene;
 };

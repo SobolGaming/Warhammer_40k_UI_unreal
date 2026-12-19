@@ -6,7 +6,8 @@ param(
     [uri]$Endpoint,
     [ValidateSet('49.3.0', '46.0.0', '44.5.0', '44.3.33')][string]$CoreVersion = '49.3.0',
     [string]$CoreRoot,
-    [ValidateRange(5, 120)][int]$ReadinessSeconds = 60
+    [ValidateRange(5, 120)][int]$ReadinessSeconds = 60,
+    [switch]$DelayedSpectator
 )
 
 Set-StrictMode -Version Latest
@@ -38,6 +39,22 @@ function Initialize-DevelopmentCredentials([string]$Registry) {
         $credentials[$entry[0]] = $value
     }
     foreach ($name in $credentials.Keys) { [Environment]::SetEnvironmentVariable($name, $credentials[$name], 'Process') }
+}
+
+function Initialize-DelayedSpectatorCredential([string]$Registry) {
+    # Every development role can read the catalog. Bind the sole allowed role
+    # before making that request, including when the caller supplied a token.
+    $declarations = [regex]::Matches($Registry, '(?m)^DEV_SPECTATOR_TOKEN = "([^"\\\r\n]+)"\r?$')
+    if ($declarations.Count -ne 1) { throw 'Expected one pinned delayed spectator credential declaration.' }
+    $pinned = $declarations[0].Groups[1].Value
+    if ($pinned.Length -gt 256 -or $pinned -cnotmatch '\A[A-Za-z0-9._~+/\-]+=*\z') {
+        throw 'The pinned delayed spectator credential is malformed.'
+    }
+    if ($null -ne $env:WH_CORE_SPECTATOR_TOKEN -and
+        ![string]::Equals($pinned, $env:WH_CORE_SPECTATOR_TOKEN, [StringComparison]::Ordinal)) {
+        throw 'WH_CORE_SPECTATOR_TOKEN differs from the selected development registry.'
+    }
+    $env:WH_CORE_SPECTATOR_TOKEN = $pinned
 }
 
 function Resolve-CoreEndpoint([uri]$Requested, [string]$RequestedMode, [int]$RequestedPort) {
@@ -165,14 +182,20 @@ function Read-StartupLog([string]$Path) {
         $utf8.GetString($buffer, 0, $count)
     } finally { $stream.Dispose() }
 }
-function Test-Catalog([uri]$Base, [double]$TimeoutSeconds) {
+function New-CatalogClient([double]$TimeoutSeconds) {
     $handler = [Net.Http.HttpClientHandler]::new()
     $handler.AllowAutoRedirect = $false
     $handler.UseProxy = $false
     $client = [Net.Http.HttpClient]::new($handler)
     $client.Timeout = [TimeSpan]::FromSeconds($TimeoutSeconds)
+    return $client
+}
+function Test-Catalog([uri]$Base, [double]$TimeoutSeconds, [switch]$DelayedSpectator) {
+    $token = if ($DelayedSpectator) { $env:WH_CORE_SPECTATOR_TOKEN } else { $env:WH_CORE_ADMIN_TOKEN }
+    if ([string]::IsNullOrWhiteSpace($token)) { throw 'Core catalog credential is missing.' }
+    $client = New-CatalogClient $TimeoutSeconds
     $request = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get, [uri]::new($Base, 'rules-catalog'))
-    $request.Headers.Authorization = [Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $env:WH_CORE_ADMIN_TOKEN)
+    $request.Headers.Authorization = [Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $token)
     $response = $null
     try {
         $response = $client.SendAsync($request, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
@@ -186,6 +209,12 @@ function Test-Catalog([uri]$Base, [double]$TimeoutSeconds) {
 }
 
 $Endpoint = Resolve-CoreEndpoint $Endpoint $Mode $Port
+if ($DelayedSpectator) {
+    if ($Mode -ne 'Attach' -or $CoreVersion -cne '49.3.0') { throw 'Delayed spectator requires Attach and Core 49.3.0.' }
+    foreach ($name in @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_LIVE_CORE_TEST_URL')) {
+        if ($null -ne [Environment]::GetEnvironmentVariable($name, 'Process')) { throw 'Use Start-Client.ps1 -DelayedSpectator to isolate the spectator environment.' }
+    }
+}
 $CoreRoot = [IO.Path]::GetFullPath($CoreRoot)
 Assert-PlainPath $CoreRoot
 Assert-PlainPath $hostRoot
@@ -198,17 +227,17 @@ if ($LASTEXITCODE -ne 0 -or $head.Count -ne 1 -or $head[0] -cne $expectedCommit)
 $changes = @(& $git @gitOptions status --porcelain=v1 --untracked-files=normal 2>&1)
 if ($LASTEXITCODE -ne 0 -or $changes.Count) { throw 'Core checkout must be clean; this helper never resets or changes it.' }
 
-# Read only the three named simple literals from this pinned development registry.
-# They stay in process environment/memory, never in a receipt or command line.
+# Resolve only the selected role set. Values never enter a receipt or command line.
 $registry = [IO.File]::ReadAllText((Join-Path $CoreRoot 'src/warhammer40k_core/adapters/access_control.py'))
-Initialize-DevelopmentCredentials $registry
+if ($DelayedSpectator) { Initialize-DelayedSpectatorCredential $registry }
+else { Initialize-DevelopmentCredentials $registry }
 $env:WH_CORE_BASE_URL = $Endpoint.AbsoluteUri.TrimEnd('/')
 [IO.Directory]::CreateDirectory($hostRoot) | Out-Null
 $controlLock = [IO.File]::Open((Join-Path $hostRoot 'control.lock'), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
 $receiptPath = $null; $receipt = $null; $launcher = $null; $server = $null; $shutdown = $null; $startupFailure = $null
 try {
     if ($Mode -eq 'Attach') {
-        $health = Test-Catalog $Endpoint 3
+        $health = Test-Catalog $Endpoint 3 -DelayedSpectator:$DelayedSpectator
         $attachRoot = Join-Path $hostRoot ('attach-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [guid]::NewGuid().ToString('N'))
         [IO.Directory]::CreateDirectory($attachRoot) | Out-Null
         $receiptPath = Join-Path $attachRoot 'receipt.json'

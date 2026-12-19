@@ -1,0 +1,85 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "6bdf4a6a1f0c7c0d084c7d3cb39989d95db0467f",
+  "criteria": "3cc36059d6ca6375dd0a807a7fa784b6c614f46e",
+  "runtimeSource": "487cade491210e88b1febe6f20db2d30facd0cb1",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 992161457,
+    "executableSha256": "c650fbb1490c4870dcd467a34d1e9f71aaaa9b16a55de99d1060cc8bd04bc674",
+    "inventory": {
+      "privatePath": ".local/development/p7watch-outside-copy.json",
+      "sha256": "9d0b981a18167fb46180e6ad923d6cb9a6c302d48592049fa8051af4c9674eab"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p7watch-package-result.json",
+      "sha256": "5cb16e8f97fde089a355227b77208825357016abb42b5469eea42c6eaec6cf11"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "3ba6c78eb4dccd4480d8c65a56a6ca3ef2bd1c49",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p7watch-visible-20261219T184720Z-a38f8dab6afe41aeb6c7f42f5e2be4ea/result.json",
+    "sha256": "15d98c912550c4f42d9f976f1734d664cd878eaba2560817b434602a50a721b3"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T18:47:20.0943792Z",
+    "finishedUtc": "2026-12-19T18:48:01.3822269Z",
+    "gameLifetimeSeconds": 38.5659551,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 7,
+    "index": {
+      "privatePath": ".local/development/p7watch-visible-captures/index.json",
+      "sha256": "67b54747ddcb6d77de5a9fd79ecd405cd87a2c4d1665555412add9fabd8e4e23"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p7watch-screen-verify.json",
+    "sha256": "896c65f90dda6e383164301ea7a3ce6ec9f10b42e5a743377bcc9a3f968baf1a"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p7watch-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T18:48:02.8611786Z"
+  },
+  "P7WATCH-V1": "At 1201 × 721 the observer labeled the view read-only and one visible boundary behind. Open was disabled until entry, which masked the ID. Opening showed active, setup and spectator revision 8 as expected. There were no player, board, order, handoff or mission details.",
+  "P7WATCH-V2": "Refresh preserved revision 8. The maximized view also showed only session status, stage and spectator revision with Refresh and Close. Clicking Close ended the client. Both delayed snapshots and player views were unchanged.",
+  "limits": "Trusted Windows loopback reference service and delayed metadata only. Small text at the compact size remains a layout follow-up. A full board, remote services and Linux are unverified.",
+  "log": {
+    "privatePath": ".local/development/p7watch-visible-20261219T184720Z-a38f8dab6afe41aeb6c7f42f5e2be4ea/native.log",
+    "sha256": "ade39367e27751856348ead80842453556d84969c67b0ed82a7c1ed83f48453a"
+  },
+  "closeMarkers": 1,
+  "checkedForDisposableIdInNativeAndVisibleLogs": true,
+  "helperRevision": "487cade491210e88b1febe6f20db2d30facd0cb1"
+}

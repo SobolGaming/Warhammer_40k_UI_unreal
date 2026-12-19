@@ -17,7 +17,7 @@ $PSNativeCommandUseErrorActionPreference = $false
 if (!$IsWindows) { throw 'This runner requires native Windows; Linux remains untested.' }
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
-$environmentNames = @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_CORE_BASE_URL', 'WH_LIVE_CORE_TEST_URL')
+$environmentNames = @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_CORE_SPECTATOR_TOKEN', 'WH_CORE_BASE_URL', 'WH_LIVE_CORE_TEST_URL')
 $savedEnvironment = @{}
 foreach ($name in $environmentNames) { $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 
@@ -143,6 +143,7 @@ else { @('Warhammer.LiveCore.Integration.RealSessionAction', 'Warhammer.LiveCore
 $hostInfo = $null; $native = $null; $started = $false; $outFile = $null; $errFile = $null; $outReader = $null; $errReader = $null
 $timer = $null; $stage = 'INPUTS'; $validated = $false
 try {
+    [Environment]::SetEnvironmentVariable('WH_CORE_SPECTATOR_TOKEN', [NullString]::Value, 'Process')
     $record.selectedExecutable = $ClientExecutable
     $binary = Assert-OutsideCheckoutPath $ClientExecutable $repo
     $record.selectedExecutable = $binary
@@ -180,7 +181,7 @@ try {
     $info.RedirectStandardOutput = $true; $info.RedirectStandardError = $true
     $info.Arguments = Unreal-Arguments $arguments
     $record.rawArguments = $info.Arguments
-    foreach ($name in @('GH_TOKEN', 'GITHUB_TOKEN')) { $null = $info.Environment.Remove($name) }
+    foreach ($name in @('GH_TOKEN', 'GITHUB_TOKEN', 'WH_CORE_SPECTATOR_TOKEN')) { $null = $info.Environment.Remove($name) }
     if ($Mode -eq 'Resources') {
         foreach ($name in $environmentNames) { $null = $info.Environment.Remove($name) }
     } else { $info.Environment['WH_LIVE_CORE_TEST_URL'] = $hostInfo.endpoint.TrimEnd('/') }
@@ -240,11 +241,11 @@ try {
         } elseif ($Mode -eq 'Core' -and $hostInfo -and $hostInfo.owned -is [bool] -and !$hostInfo.owned) { $record.hostStop = @{ status = 'ATTACHED_NOT_STOPPED'; owned = $false } }
     } catch { $record.cleanupErrors += 'CORE_STOP:' + $_.Exception.GetType().Name }
     foreach ($name in $environmentNames) {
-        try { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name], 'Process') } catch { $record.cleanupErrors += 'ENVIRONMENT_RESTORE:' + $_.Exception.GetType().Name }
+        try { [Environment]::SetEnvironmentVariable($name, ($savedEnvironment[$name] ?? [NullString]::Value), 'Process') } catch { $record.cleanupErrors += 'ENVIRONMENT_RESTORE:' + $_.Exception.GetType().Name }
     }
     try {
         $record.parentEnvironmentRestored = $true
-        foreach ($name in $environmentNames) { if (![string]::Equals([Environment]::GetEnvironmentVariable($name, 'Process'), $savedEnvironment[$name], [StringComparison]::Ordinal)) { $record.parentEnvironmentRestored = $false } }
+        foreach ($name in $environmentNames) { if (![object]::Equals([Environment]::GetEnvironmentVariable($name, 'Process'), $savedEnvironment[$name])) { $record.parentEnvironmentRestored = $false } }
         if (!$record.parentEnvironmentRestored) { throw 'Parent environment differs after restoration.' }
     } catch { $record.cleanupErrors += 'ENVIRONMENT_CHECK:' + $_.Exception.GetType().Name }
     try {

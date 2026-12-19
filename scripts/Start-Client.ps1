@@ -9,12 +9,16 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Packaged')][ValidateNotNullOrEmpty()][string]$ClientExecutable,
     [ValidateSet('49.3.0', '46.0.0', '44.5.0', '44.3.33')][string]$CoreVersion = '49.3.0',
     [string]$CoreRoot,
-    [ValidateRange(5, 120)][int]$ReadinessSeconds = 60
+    [ValidateRange(5, 120)][int]$ReadinessSeconds = 60,
+    [switch]$DelayedSpectator
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'This interactive launcher currently targets Windows. Linux is untested.' }
+if ($DelayedSpectator -and ($CoreMode -ne 'Attach' -or $CoreVersion -cne '49.3.0')) {
+    throw 'Delayed spectator requires -CoreMode Attach and Core 49.3.0.'
+}
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if ($PSCmdlet.ParameterSetName -eq 'Packaged') {
     $clientPath = [IO.Path]::GetFullPath($ClientExecutable)
@@ -32,13 +36,36 @@ if ($PSCmdlet.ParameterSetName -eq 'Packaged') {
 foreach ($path in $requiredFiles) { if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw ('Required client file is missing: ' + $path) } }
 $hostArguments = @{ Mode = $CoreMode; Port = $Port; CoreVersion = $CoreVersion; CoreRoot = $CoreRoot; ReadinessSeconds = $ReadinessSeconds }
 if ($Endpoint) { $hostArguments.Endpoint = $Endpoint }
-$environmentNames = @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_CORE_BASE_URL', 'WH_LIVE_CORE_TEST_URL')
+$playerEnvironment = @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_LIVE_CORE_TEST_URL')
+$environmentNames = $playerEnvironment + @('WH_CORE_BASE_URL', 'WH_CORE_SPECTATOR_TOKEN')
 $savedEnvironment = @{}
 foreach ($name in $environmentNames) { $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 $hostInfo = $null; $client = $null
 try {
+    if ($DelayedSpectator) {
+        $hostArguments.DelayedSpectator = $true
+        foreach ($name in $playerEnvironment + 'WH_CORE_BASE_URL') {
+            [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process')
+        }
+    } else {
+        [Environment]::SetEnvironmentVariable('WH_CORE_SPECTATOR_TOKEN', [NullString]::Value, 'Process')
+    }
     $hostInfo = & (Join-Path $PSScriptRoot 'Start-CoreDevelopmentServer.ps1') @hostArguments
     $arguments = $clientArguments + @('-windowed', ('-CoreUrl=' + $hostInfo.endpoint))
+    if ($DelayedSpectator) {
+        $expectedPort = if ($Endpoint) { $Endpoint.Port } else { $Port }
+        if ($hostInfo.mode -cne 'Attach' -or $hostInfo.owned -isnot [bool] -or $hostInfo.owned -or
+            $hostInfo.status -cne 'ATTACHED_HEALTHY' -or $hostInfo.endpoint -cne "http://127.0.0.1:$expectedPort/" -or
+            $env:WH_CORE_BASE_URL -cne "http://127.0.0.1:$expectedPort" -or [string]::IsNullOrWhiteSpace($env:WH_CORE_SPECTATOR_TOKEN)) {
+            throw 'Delayed spectator attachment or credential is missing or inconsistent.'
+        }
+        foreach ($name in $playerEnvironment) {
+            if ($null -ne [Environment]::GetEnvironmentVariable($name, 'Process')) { throw 'Delayed spectator requires an isolated environment.' }
+        }
+        $arguments += @('-DelayedSpectator', '-HttpNoProxy=127.0.0.1')
+    } elseif ($null -ne $env:WH_CORE_SPECTATOR_TOKEN) {
+        throw 'Player launch received a spectator credential.'
+    }
     $quoted = @($arguments | ForEach-Object { if ($_.Contains('"') -or $_.EndsWith('\')) { throw 'Unsupported quote/trailing separator in client argument.' }; '"' + $_ + '"' }) -join ' '
     Write-Host ('Opening client with ' + $CoreMode + ' Core at ' + $hostInfo.endpoint + '. Close the client window to finish.')
     # This is an explicitly interactive command, not a hidden build/test launch.
@@ -51,12 +78,13 @@ try {
         if ($client) { $client.Dispose() }
     } catch { $cleanupFailure = $_ }
     try {
-        if ($hostInfo -and $hostInfo.owned -eq $true) {
+        if (!$DelayedSpectator -and $hostInfo -and $hostInfo.owned -eq $true) {
             & (Join-Path $PSScriptRoot 'Stop-CoreDevelopmentServer.ps1') -ReceiptPath $hostInfo.receiptPath | Out-Null
         }
     } catch { if ($null -eq $cleanupFailure) { $cleanupFailure = $_ } }
     foreach ($name in $environmentNames) {
-        try { [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name], 'Process') }
+        # PowerShell can bind a null string argument as an empty environment entry.
+        try { [Environment]::SetEnvironmentVariable($name, ($savedEnvironment[$name] ?? [NullString]::Value), 'Process') }
         catch { if ($null -eq $cleanupFailure) { $cleanupFailure = $_ } }
     }
     if ($null -ne $cleanupFailure) { throw $cleanupFailure }
