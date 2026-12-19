@@ -6595,7 +6595,7 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
 }
 
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId,
-    const TArray<int32>& Selected)
+    const TArray<int32>& Selected, ELiveCoreShootingChoice Choice)
 {
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Shooting || State.Shooting.Get() != &Offer ||
         !State.bHasSession || State.bBusy || State.bUnknown || State.bHandoffPending || State.bCanReconcile ||
@@ -6604,8 +6604,15 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
         !Exact(State.ViewerPlayerId, Offer.ViewerId) || !Exact(State.RequestId, Offer.RequestId) ||
         State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
         State.SessionRevision != State.ProjectionRevision || State.ProjectionRevision != Offer.Revision ||
-        State.ProjectionVersion != Offer.ProjectionVersion || Selected.IsEmpty() || Selected.Num() > Offer.EligibleCount)
+        State.ProjectionVersion != Offer.ProjectionVersion || Selected.Num() > Offer.EligibleCount)
     { return {}; }
+    // Order 95 distinguishes an explicit empty declaration from both a
+    // selected copy without a target and an automatic no-attacks result.
+    if (Choice == ELiveCoreShootingChoice::HoldFire)
+    {
+        if (!Selected.IsEmpty() || Offer.EligibleCount < 1 || Offer.EligibleCount > 2) { return {}; }
+    }
+    else if (Choice != ELiveCoreShootingChoice::Fire || Selected.IsEmpty()) { return {}; }
 
     // Walk the projection, not the click order. Missing, repeated and invalid
     // indices must fail the whole submission, never silently drop a choice.
@@ -7185,7 +7192,8 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer)
     return SubmitShooting(Offer, {Offer.EligibleIndex});
 }
 
-bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected)
+bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected,
+    ELiveCoreShootingChoice Choice)
 {
     check(IsInGameThread());
     if (bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
@@ -7194,7 +7202,7 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const
     Command.Id = TEXT("unreal-shoot-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = State.SessionRevision;
     Command.Operation = TEXT("submit_parameterized_decision");
-    Command.Body = LiveCoreProtocol::MakeShootingCommand(State, Offer, Command.Id, Selected);
+    Command.Body = LiveCoreProtocol::MakeShootingCommand(State, Offer, Command.Id, Selected, Choice);
     if (Command.Body.IsEmpty()) { return false; }
     BeginPlayerCommand(MoveTemp(Command));
     return true;

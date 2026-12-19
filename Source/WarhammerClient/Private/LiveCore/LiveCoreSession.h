@@ -444,6 +444,9 @@ struct FLiveCoreMeleeOffer
     TArray<FLiveCoreMeleeProfile> Profiles;
 };
 
+// An empty selection alone is never a decision.
+enum class ELiveCoreShootingChoice : uint8 { Fire, HoldFire };
+
 struct FLiveCoreShootingOffer
 {
     FString SessionId;
@@ -689,7 +692,7 @@ FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId,
     int64 Revision, const FString& RequestId, const FString& OptionId);
 FString MakeMeleeCommand(const FLiveCoreState& State, const FLiveCoreMeleeOffer& Offer, const FString& CommandId, int32 Index);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId,
-    const TArray<int32>& Selected);
+    const TArray<int32>& Selected, ELiveCoreShootingChoice Choice = ELiveCoreShootingChoice::Fire);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
 FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId);
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
@@ -717,7 +720,8 @@ public:
     void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
     bool SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index);
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer);
-    bool SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected);
+    bool SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected,
+        ELiveCoreShootingChoice Choice = ELiveCoreShootingChoice::Fire);
     bool DeclineStratagem(const FLiveCoreDeclineOffer& Offer);
     // Only explicit confirmation of the complete reviewed offer may submit a placement.
     bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses,
