@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "ba9cff230204393021434d09fa53d156837edb1e",
+  "criteria": "09100882eb3a0a7e73103f1077563c57b414f1e5",
+  "runtimeSource": "660652e6c93867ce2bd8767148bf207692f1aea2",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 986465969,
+    "executableSha256": "6906b9b5b1b188b543cd6fa80556ac7b93126a7671eb8a4e8b9666967b4ad071",
+    "inventory": {
+      "privatePath": ".local/development/p5return-outside-copy.json",
+      "sha256": "3f05832a624b774522712fabc946b0e0d2f931015cfee8686ec83793da4b6b89"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5return-package-result.json",
+      "sha256": "6b366103162a75db3643339758ec2aa972b1eb5eb90d8f9896be8aa208385b4f"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "1f7f20aee2c28f5c62cbe622aa79433d4b3b8e00",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5return-visible-20261219T090608Z-5c755891fa714fcd8c30a3f2e2a2ddb2/result.json",
+    "sha256": "4be76a2e4c9af47b7aec202c312925ca31a3f1abf7539f49b104f7776b79d258"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T09:06:08.7000350Z",
+    "finishedUtc": "2026-12-19T09:09:21.7708795Z",
+    "gameLifetimeSeconds": 190.4328601,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 31,
+    "index": {
+      "privatePath": ".local/development/p5return-visible-captures/index.json",
+      "sha256": "899a8452059355c9e35f443ed7e68b90eba7145447bbb53167edbccfbb8e51ee"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5return-screen-verify.json",
+    "sha256": "064197014e4881f6ba9c0611f5f1ada6221f9b4e9f1133f3bbb58462ce438b9e"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5return-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T09:09:24.4431335Z"
+  },
+  "P5RETURN-V1": "The HUD named B’s turn and A’s Remaining Combats activation. A had 8 of 24 wounds and B had 24. Preview highlighted A and refresh cleared it without submitting. After one activation, A saw 7 Strike and 19 Sweep attacks targeting B. A reviewed and confirmed the seven Strike attacks. A then waited with two acceptances and both vehicles at 8 wounds.",
+  "P5RETURN-V2": "B reviewed and confirmed Stay during Ongoing Consolidation. After the second private handoff A did the same. Each fresh player view showed one acceptance with HTTP 200. The inspectors still showed A at (21.50, 57.46) and B at (29.25, 57.46). Round two opened in Command with A’s Blessings unanswered.",
+  "limits": "Single-model ground vehicles on Windows x64. No Sweep submission, consolidation path, additional attackers, next Command response or Linux proof.",
+  "log": {
+    "privatePath": ".local/development/p5return-visible-20261219T090608Z-5c755891fa714fcd8c30a3f2e2a2ddb2/native.log",
+    "sha256": "afc7d4232f6fc8d5499b6f66f6dd768fe6014f0fab734645b48a4ea395034078"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "660652e6c93867ce2bd8767148bf207692f1aea2"
+}

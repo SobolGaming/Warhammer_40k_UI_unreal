@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5return-client-executable.txt' -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5return-native.json) and [P5RETURN-V1 and V2](../plans/evidence/2026-12-19-p5return-visible.json) passed. Reproduction is optional.
+
 ## P5RETURN-V1 — Return the attack
 
 1. Open as A. Check the Remaining Combats label identifies B’s turn while A has the normal activation. Inspect the current wounds and preview A on the board. Refresh without submission, select the normal activation once and wait for one acceptance.
