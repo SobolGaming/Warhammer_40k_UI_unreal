@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5d3-client-executable.txt' -Raw 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5d3-native.json) and [P5D3-V1 and V2](../plans/evidence/2026-12-19-p5d3-visible.json) passed. Reproduction is optional.
+
 ## P5D3-V1 — Inspect the first attack count
 
 1. Open the prepared game as A. Check Shooting, Number of attacks, the Forgefiend, a single D3 face from 1 to 3, its matching total, the 1 CP cost and both options. Leave both options alone.

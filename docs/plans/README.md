@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-SH10** in [PR #83](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/83) covers [D3 attack count](../development/p5-d3-attack-count.md). [796 automated checks](evidence/2026-12-19-p5d3-native.json) passed.
+**P5-SH10** in [PR #83](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/83) covers [D3 attack count](../development/p5-d3-attack-count.md). [796 automated checks](evidence/2026-12-19-p5d3-native.json) and [both screen checks](evidence/2026-12-19-p5d3-visible.json) passed.
 
 **P4-MV6** in [PR #82](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/82) covers [Oval Normal Move](../development/p4-oval-normal-move.md). [786 automated checks](evidence/2026-12-19-p4ovalmv-native.json) and [both screen checks](evidence/2026-12-19-p4ovalmv-visible.json) passed.
 

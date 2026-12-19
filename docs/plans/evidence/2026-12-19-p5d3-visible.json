@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "9360a32c0f96411463b9a55f526438a4a89bebb1",
+  "criteria": "1094e3a3fde85438b2e07c88ad5ef49261edb082",
+  "runtimeSource": "7ced130bbd8b5be3be18428bce5e35ac7662a5dc",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 991531185,
+    "executableSha256": "4e54ae1f1747de4d2f65beeca7e48f1a9c47c29da9e2a852d6906447d813ab2d",
+    "inventory": {
+      "privatePath": ".local/development/p5d3-outside-copy.json",
+      "sha256": "444f7b33042a8b73268503bd936715900d61b75dbc6642c8c767a6a6fb9e306c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5d3-package-result.json",
+      "sha256": "e487bae63ce2fa787520eea99aabfc103a92ee4e38f3055151ba7ae99a24be50"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "57a56b518c3c759ddf2f9716c0a37bf007dd739a",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5d3-visible-20261219T182600Z-a025257f5fec4ae3b2e66a2aaa1a3412/result.json",
+    "sha256": "ab779a8a7c43c1c8fef5499732e9123570df9f79700598b9727717b89c1163e9"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T18:26:00.6490110Z",
+    "finishedUtc": "2026-12-19T18:27:38.0090693Z",
+    "gameLifetimeSeconds": 94.6308655,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 10,
+    "index": {
+      "privatePath": ".local/development/p5d3-visible-captures/index.json",
+      "sha256": "af771206827750adda0f6fade6f44332b311746a468a92fcded0b116620cce5d"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5d3-screen-verify.json",
+    "sha256": "5b14f59cc5958dac49222ad547ff71bf7e4e307c4438e46295e3c0608d7ef875"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5d3-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T18:27:39.8376566Z"
+  },
+  "P5D3-V1": "At 1201 × 721 A saw the Forgefiend’s D3 face 1, pending total 1, offered cost 1 CP and both original choices at revision 110. Refresh preserved those values and zero acceptances. The independent Core check confirmed the same die, total and price.",
+  "P5D3-V2": "Both handoff curtains hid the roll and board. B saw a waiting message with no roll controls. Returning to A restored the unanswered offer at revision 110. Both players still had 1 CP and 0 VP with no submissions.",
+  "limits": "First D3 display only. Spending and declining, later pools, other dice and Linux remain separate.",
+  "log": {
+    "privatePath": ".local/development/p5d3-visible-20261219T182600Z-a025257f5fec4ae3b2e66a2aaa1a3412/native.log",
+    "sha256": "66cee55ecb1d0d2762a45f15667b6e1d1d1b346a2d0bdb9a8c0eb1b5e0bdf986"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "7ced130bbd8b5be3be18428bce5e35ac7662a5dc"
+}
