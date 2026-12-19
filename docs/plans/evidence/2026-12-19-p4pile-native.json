@@ -1,0 +1,127 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "8587835b83e03f18d68d0be7810a29d23be66a4d",
+  "criteria": "f57fe0b07fdb117e90a0e23570dce40c555c7ea4",
+  "runtimeSource": "633c241dee7a16ba9f3f7772fd08b9704220072f",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 984279217,
+    "executableSha256": "ff232dfd10be835549b530a6b1bb54373c028eac913fa903d48e8354f7948c60",
+    "inventory": {
+      "privatePath": ".local/development/p4pile-outside-copy.json",
+      "sha256": "72977dda27f47876b484413d506987231afa5aa8923cb007827cc42fe8c8e65a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4pile-package-result.json",
+      "sha256": "428d9c3961530b2dbb7ff3b5b1022836a2fb735c79ef5a7403e73517e98a041a"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T053003Z-19683246/uat-stdout.log",
+      "sha256": "cdb98097bb4bd3ca33cb525db91eee163d81891b7e5bd8a9e47106365d2e52ae"
+    },
+    "startedUtc": "2026-12-19T05:30:03.8812106Z",
+    "finishedUtc": "2026-12-19T05:31:23.1404744Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4pile-offline.json",
+    "sha256": "fd313e231be1247a8e4126fba59e4add45edd66e89251826243dd3de419a21ce"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T053157Z-85491e61bdc04cd5ac7c31c0029cff75/result.json",
+        "sha256": "01d87309c83581f056689e08e1fa2bd5f3751168f4510a48dcdd653ffc6788f3"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T053204Z-9f9ad1be5df245a08221f7c6c12b1c11/result.json",
+        "sha256": "d46bf1b740765fc21c37d87d740155c27c8422eae1a57c1a34e6b835990d4af4"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 112,
+      "report": {
+        "privatePath": ".local/development/p4pile-unit-20261219T053126Z/result.json",
+        "sha256": "e993844dd20c2416b807a477f9be3b62e33a36443df40c42ad5002519e8482ff"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T053318Z-a19a1c397b7e4283b0ade6cbf5862ffb/result.json",
+        "sha256": "2a43b76b3a93030f22777e57fcd258d1ac72a162089f071045e5f80794dd3e9f"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4pile-attach-result.json",
+        "sha256": "6acde3b571b6de1ee0c87448c492567b93f3ec9e7616fae3ec999f4247383b87"
+      }
+    },
+    "PileInSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4pile-ingress-20261219T053557Z/result.json",
+        "sha256": "2663b33a1bf9b901a3cbbed434b5c12d15d75a8310cac3b27dbec16cccef473f"
+      },
+      "views": {
+        "privatePath": ".local/development/p4pile-ingress-verification.json",
+        "sha256": "90eaa726f83fddd5d2241b01bdb334cee95869b31b706735455f0c7546290cdc"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4pile-real-outer-stop.json",
+    "sha256": "1fe65b343c7d6da062067fbbd78a776612e37f057a3a4ce63a31ab4641ab61f4"
+  },
+  "testsFinishedUtc": "2026-12-19T05:36:30.7414850Z",
+  "helperRevision": "4efb85abf5869595e9366836e39d68100449e5a2",
+  "offlineVerifier": {
+    "passed": 177,
+    "report": {
+      "privatePath": ".local/development/p4pile-verifier.json",
+      "sha256": "2092e2e8fa1788b30d1fc40535ed1af435d4c213187b0b497502ac0a541767c2"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 450,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4pile-code.md",
+      "sha256": "b95348b70d57f854f37b0c37efec6ae2ed2df8b27156984b075d3ee0d341ce2b"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4pile-req.md",
+      "sha256": "546a3fdf855a798e3b41cfb70b5c9312f2db6750928726949680f7a5958a449d"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-fight-pile-in.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "B reviewed a quarter-inch Pile In, cancelled and refreshed before confirming one direct path. A reviewed staying in place, edited, reviewed again and confirmed. Both HTTP 200 results committed once. Both histories verified the path and target, the separate five-field Stay, unchanged A and CP, and B’s Hack and Slash window.",
+  "limits": "Two single-model units with the standard limit. Waypoints, additional members, other variants, Consolidate and Linux are unverified. The unsupported movement message still omits Pile In limits. Update the wording with the next Fight HUD change."
+}

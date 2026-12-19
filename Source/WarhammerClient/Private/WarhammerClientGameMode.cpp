@@ -182,9 +182,9 @@ struct FLiveCoreScene
             if (Draft.Offer->IsPathMove())
             {
                 FVector From = DisplayPoint(FVector(Member.StartInches, 0), Bounds.GetCenter());
-                // A short Charge can lie entirely inside both vehicle footprints.
+                // A short Charge or Pile In can lie entirely inside both vehicle footprints.
                 // Lift only the preview above the taller pink disc (top at 2.1 cm).
-                const double LiftCm = Draft.Offer->IsChargeMove() ? 2.2 : 0.0;
+                const double LiftCm = Draft.Offer->IsTargetedMove() ? 2.2 : 0.0;
                 auto Segment = [&](const FVector& To)
                 {
                     const FVector Delta = To - From;
@@ -525,6 +525,13 @@ public:
                             { return FText::FromString(TEXT("Strategic Reserves\nChoose a ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees. Core checks the edge distance.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsDeepStrike())
                             { return FText::FromString(TEXT("Deep Strike from reserves\nChoose each model's ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees.")); }
+                            if (Value.Deployment.IsSet() && Value.Deployment->IsPileIn())
+                            {
+                                const auto& Move = Value.Deployment.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Pile In    /    %.2f in limit\nUnit    %s\nEnemy    %s\nReview a direct path or stay in place. Cancel only clears your draft."),
+                                    Move.PileInLimitInches, *Move.UnitId, *Move.PileInTargetId));
+                            }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsChargeMove())
                             {
                                 const auto& Move = Value.Deployment.GetValue();
@@ -1184,7 +1191,7 @@ private:
 
     FReply ChangeWaypoints(int32 Index, int32 Remove, uint64 Version)
     {
-        if (!CurrentRow(Index, Version) || !State().Deployment->IsPathMove()) { return FReply::Handled(); }
+        if (!CurrentRow(Index, Version) || !State().Deployment->SupportsWaypoints()) { return FReply::Handled(); }
         auto Rows = ReadRows();
         auto& Points = Rows[Index].Waypoints;
         if (Remove == INDEX_NONE && Points.Num() < FLiveCoreDeploymentPose::MaxWaypoints)
@@ -1283,7 +1290,7 @@ private:
                 + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
                 [SNew(STextBlock).Text(FText::FromString(TEXT("Destination")))]
                 + SHorizontalBox::Slot().AutoWidth()
-                [SNew(SButton).Visibility(Controls).Text(FText::FromString(TEXT("+ Add waypoint")))
+                [SNew(SButton).Visibility(Offer.IsPileIn() ? EVisibility::Collapsed : Controls).Text(FText::FromString(TEXT("+ Add waypoint")))
                     .IsEnabled(Row.Waypoints.Num() < FLiveCoreDeploymentPose::MaxWaypoints)
                     .OnClicked(this, &SLiveCorePanel::ChangeWaypoints, Index, static_cast<int32>(INDEX_NONE), EditorVersion)]];
         }
@@ -1311,12 +1318,14 @@ private:
             State().bHandoffPending || Draft.Stage == FDeploymentDraft::EStage::Submitted) { return; }
         const auto& Offer = State().Deployment.GetValue();
         const bool bReviewing = Draft.Stage == FDeploymentDraft::EStage::Review;
+        const bool bStay = Draft.PlacementChoice() == ELiveCorePlacementChoice::Stay;
         const bool bCombat = Draft.PlacementChoice() == ELiveCorePlacementChoice::Combat;
         const TCHAR* Title = bCombat ? TEXT("Combat Disembark")
             : Offer.IsRapidDisembark() ? TEXT("Rapid Disembark")
             : Offer.IsTacticalDisembark() ? TEXT("Tactical Disembark")
             : Offer.IsStrategicReserves() ? TEXT("Strategic Reserves")
             : Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
+            : Offer.IsPileIn() ? TEXT("Pile In")
             : Offer.IsChargeMove() ? TEXT("Charge Move")
             : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
             : Offer.IsScoutReserveSetup() ? TEXT("Scout reserve setup")
@@ -1326,7 +1335,9 @@ private:
             : Offer.IsAdvance()
             ? FString::Printf(TEXT("Advance   /   Roll bonus +%d in"), Offer.AdvanceBonusInches)
             : FString(Title);
-        const FString ReviewTitle = Offer.IsPathMove()
+        const FString ReviewTitle = bStay
+            ? FString::Printf(TEXT("Stay in place   /   %s will finish Pile In without moving."), *Offer.UnitId)
+            : Offer.IsPathMove()
             ? FString::Printf(TEXT("%s   /   Pink destinations, amber paths. Core checks movement."), *Heading)
             : (Offer.IsMovementPlacement() || Offer.IsScoutReserveSetup()) ? FString::Printf(TEXT("%s   /   Pink markers are advisory. Core checks the arrival."), Title)
             : Offer.IsRedeployment() ? TEXT("Pink shows proposed replacements. Core checks placement.")
@@ -1343,6 +1354,14 @@ private:
                     .Text(FText::FromString(bReviewing ? ReviewTitle
                         : FString::Printf(TEXT("%s  /  %d %s"), *Heading, Offer.Members.Num(), Offer.Members.Num() == 1 ? TEXT("model") : TEXT("models"))))]
             ]];
+        if (Offer.IsPileIn())
+        {
+            // Reserve this slot through review so the same pointer press cannot confirm.
+            Content->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
+            [SNew(SButton).Visibility(bReviewing ? EVisibility::Hidden : EVisibility::Visible)
+                .HAlign(HAlign_Center).Text(FText::FromString(TEXT("Review staying in place")))
+                .OnClicked(this, &SLiveCorePanel::ReviewStay, EditorVersion)];
+        }
         if (Offer.AllowsCombatDisembark() && !bReviewing)
         {
             Content->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
@@ -1350,7 +1369,7 @@ private:
                 .OnClicked(this, &SLiveCorePanel::ToggleDisembark, EditorVersion)
                 [LiveHud::Label(bCombat ? TEXT("Switch to Tactical") : TEXT("Switch to Combat"), 10, LiveHud::Ice, true)]];
         }
-        for (int32 Index = 0; Index < Offer.Members.Num(); ++Index)
+        for (int32 Index = 0; !bStay && Index < Offer.Members.Num(); ++Index)
         {
             FDeploymentRow Row;
             Row.ModelId = Offer.Members[Index].ModelId;
@@ -1382,7 +1401,8 @@ private:
         {
             Content->AddSlot().AutoHeight().Padding(0, 10, 0, 0)
             [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(
-                Offer.IsPathMove() || Offer.IsMovementPlacement() || Offer.IsScoutReserveSetup() ? FString::Printf(TEXT("Confirm %s"), Title)
+                bStay ? FString(TEXT("Confirm stay in place"))
+                : Offer.IsPathMove() || Offer.IsMovementPlacement() || Offer.IsScoutReserveSetup() ? FString::Printf(TEXT("Confirm %s"), Title)
                 : Offer.IsRedeployment() ? FString(TEXT("Confirm unit redeployment"))
                 : Offer.Members.Num() == 1 ? FString(TEXT("Confirm deployment"))
                     : FString::Printf(TEXT("Confirm all %d placements"), Offer.Members.Num())))
@@ -1395,6 +1415,14 @@ private:
         return Scene && Version == EditorVersion && EditorProjection == State().ProjectionVersion &&
             State().Deployment.IsSet() && !State().bBusy && !State().bUnknown &&
             !State().bHandoffPending && Draft.Stage != FDeploymentDraft::EStage::Submitted;
+    }
+
+    FReply ReviewStay(uint64 Version)
+    {
+        if (!IsCurrentDraft(Version) || !Draft.ReviewStay(*State().Deployment, ReadRows())) { return FReply::Handled(); }
+        Scene->ClearPreview();
+        RebuildDeployment();
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
 
     FReply ToggleReview(uint64 Version)
@@ -1428,8 +1456,11 @@ private:
 
     FReply ConfirmDeployment(uint64 Version)
     {
-        if (!IsCurrentDraft(Version) || !Scene->Session || !Scene->HasFullPreview(Draft.Poses.Num()) ||
-            Draft.Stage != FDeploymentDraft::EStage::Review || !Draft.Offer.IsSet()) { return FReply::Handled(); }
+        if (!IsCurrentDraft(Version) || !Scene->Session || Draft.Stage != FDeploymentDraft::EStage::Review ||
+            !Draft.Offer.IsSet() || !Draft.Offer->Matches(*State().Deployment)) { return FReply::Handled(); }
+        const bool bStay = Draft.PlacementChoice() == ELiveCorePlacementChoice::Stay;
+        if (bStay ? (!Draft.Offer->IsPileIn() || !Draft.Poses.IsEmpty()) : !Scene->HasFullPreview(Draft.Poses.Num()))
+        { return FReply::Handled(); }
         // Dispatch can synchronously invalidate the widgets and session offer.
         const auto Offer = *Draft.Offer;
         const auto Poses = Draft.Poses;

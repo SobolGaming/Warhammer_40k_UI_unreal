@@ -32,6 +32,7 @@ struct FDeploymentDraft
     TOptional<FLiveCoreDeploymentRequest> Offer;
 
     ELiveCorePlacementChoice PlacementChoice() const { return Choice; }
+    bool ReviewStay(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows);
     bool ToggleDisembark(const FLiveCoreDeploymentRequest& Current);
     bool Review(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows);
     void Edit();
