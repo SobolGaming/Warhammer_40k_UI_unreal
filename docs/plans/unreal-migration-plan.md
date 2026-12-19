@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 394, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 395, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,20 +10,32 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P3-SEL5 — Show the full model identifier in the inspector
 
-[PR #80](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/80) merged at 2026-12-19 17:46:01 UTC as `3f432ededc1dfd42b58940ef89b0c8171a102d94`. Branch `codex/p3-inspector-id` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Resolve the clipped model ID observed in [P3-OVAL1](evidence/2026-12-19-p3oval-visible.json). Limit this change to the inspector text. Preserve the approved HUD.
+[PR #80](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/80) merged at 2026-12-19 17:46:01 UTC as `3f432ededc1dfd42b58940ef89b0c8171a102d94`. [PR #81](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/81) starts there on `codex/p3-inspector-id`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Resolve the clipped model ID observed in [P3-OVAL1](evidence/2026-12-19-p3oval-visible.json). Limit this change to the inspector text. Preserve the approved HUD.
 
 ### Implementation
 
-- [ ] Allow long unbroken identifiers to wrap within the available inspector width. Preserve the exact model ID, owner, pose, support and wounds.
-- [ ] Keep roster and board selection, scroll access, refresh and handoff intact. Leave A’s Movement choice unanswered.
+- [x] Allow long unbroken identifiers to wrap within the available inspector width. Preserve the exact model ID, owner, pose, support and wounds.
+- [x] Keep roster and board selection, scroll access, refresh and handoff intact. Leave A’s Movement choice unanswered.
 
 ### Verification
 
-- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live oval inspection test. Check both public views for unchanged models and decisions.
+- [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live oval inspection test. Check both public views for unchanged models and decisions.
 - [ ] **P3INSPECTOR-V1 — Read both model IDs.** Check both complete identifiers in the compact inspector. Compare with the issued IDs. Confirm zero accepted commands.
 - [ ] **P3INSPECTOR-V2 — Read the same IDs in the sidebar.** Hand off to B privately. Maximize and read both full identifiers, details and poses. Verify refresh, handback and the unchanged choice.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-inspector-id.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `e663f7a03c499811803bc29cdc8ae65d6b1c58d4` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [773 checks and both source reviews](evidence/2026-12-19-p3inspector-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. Both players inspected the two placed vehicles. The original Movement request and public poses stayed unchanged. The dedicated host exited normally in 1.12 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. The live fixture covers two issued identifiers. Native Linux remains untested.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `e663f7a` has 50 files (991,419,569 bytes). The nested executable SHA-256 is `f122541cfdce412fa5c26a7c4da646e3261356b525877e177659dbba898a5fbc`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-inspector-id.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3inspector\e663f7a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P2-OPENB — Open an existing local session directly as Player B
 
