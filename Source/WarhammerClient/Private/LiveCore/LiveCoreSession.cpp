@@ -2539,8 +2539,8 @@ bool ScoringMissions(const TSharedPtr<FJsonObject>& Projection)
         if (bPrimary || !IsString(Row, TEXT("primary_mission_id"), TEXT("primary-outmaneuver"))) { return false; }
         bPrimary = true;
     }
-    // The setup inventory retains the underscored choice. The active card
-    // and the mission participant both use the catalog ID with hyphens.
+    // Setup preserves the submitted spelling. Count each catalog ID once,
+    // even when the caller mixes underscores and hyphens.
     for (const auto& Value : *Choices)
     {
         if (Value->Type != EJson::Object) { return false; }
@@ -2550,7 +2550,10 @@ bool ScoringMissions(const TSharedPtr<FJsonObject>& Projection)
         TArray<FString> Ids;
         if (bFixed || !Boolean(Row, TEXT("selected"), bSelected) || !bSelected || !Boolean(Row, TEXT("hidden"), bHidden) ||
             bHidden || !IsString(Row, TEXT("mode"), TEXT("fixed")) || !StringIds(Row, TEXT("fixed_mission_ids"), Ids) ||
-            Ids.Num() != 2 || (!Exact(Ids[0], TEXT("bring_it_down")) && !Exact(Ids[1], TEXT("bring_it_down")))) { return false; }
+            Ids.Num() != 2) { return false; }
+        for (FString& Id : Ids) { Id.ReplaceInline(TEXT("_"), TEXT("-")); }
+        if (Exact(Ids[0], Ids[1]) || (!Exact(Ids[0], TEXT("bring-it-down")) && !Exact(Ids[1], TEXT("bring-it-down"))))
+        { return false; }
         bFixed = true;
     }
     for (const auto& Value : *Cards)
@@ -2613,7 +2616,19 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
             return Value->Type == EJson::Object && IsString(Value->AsObject(), TEXT("participant_id"), Id);
         }));
     };
-    if (!References(Primary) || !References(Secondary)) { return; }
+    bool bPrimaryId = References(Primary), bSecondaryId = References(Secondary);
+    if (bInventory && (bPrimaryId || bSecondaryId ||
+        (MatchesInteger(Projection, TEXT("battle_round"), 1) && IsString(Projection, TEXT("active_player_id"), TEXT("player-b")))))
+    {
+        for (const auto& Value : *Participants)
+        {
+            if (Value->Type != EJson::Object) { continue; }
+            const auto Data = Object(Value->AsObject(), TEXT("payload"));
+            bPrimaryId |= IsString(Data, TEXT("primary_mission_id"), TEXT("primary-outmaneuver"));
+            bSecondaryId |= IsString(Data, TEXT("secondary_mission_id"), TEXT("bring-it-down"));
+        }
+    }
+    if (!bPrimaryId || !bSecondaryId) { return; }
     // Primary participant IDs omit the mission name. A different, consistently
     // assigned primary can therefore share both IDs with this pair.
     const auto Setup = Object(Projection, TEXT("mission_setup"));
@@ -2643,6 +2658,8 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
     const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
     FString ConflictId, WindowId, DescriptorId;
     bool bSecret = true;
+    TArray<FString> Previous;
+    const TCHAR* PreviousKey = TEXT("previously_selected_participant_ids");
     auto Supported = [&]()
     {
         if (!bFight || !Exact(State.ViewerPlayerId, TEXT("player-b")) || !SafeId(Game) ||
@@ -2657,7 +2674,11 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
         if (!IsString(Context, TEXT("sequencing_model"), TEXT("select_next_participant")) || Context->Values.Num() != 7 ||
             !IsString(Context, TEXT("sequencing_source_rule_id"), TEXT("gw-11e-core-sequencing:rules-sequencing")) ||
             !Boolean(Context, TEXT("secret"), bSecret) || bSecret || !MatchesInteger(Context, TEXT("eligible_tier"), 5) ||
-            !ExactStrings(Context, TEXT("previously_selected_participant_ids"), {}) ||
+            !StringIds(Context, PreviousKey, Previous) ||
+            Previous.ContainsByPredicate([&](const FString& Id)
+            {
+                return Id.TrimStartAndEnd().IsEmpty() || Exact(Id, Primary) || Exact(Id, Secondary);
+            }) ||
             !bInventory || Participants->Num() != 2 ||
             !String(Conflict, TEXT("conflict_id"), ConflictId) || !SafeId(ConflictId) || Conflict->Values.Num() != 6 ||
             !IsString(Conflict, TEXT("game_id"), *Game) || !IsString(Conflict, TEXT("active_player_id"), TEXT("player-b")) ||
@@ -2684,6 +2705,7 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
             const auto Option = Options[I]->AsObject();
             const auto Choice = Object(Option, TEXT("payload"));
             const auto& Offered = State.Options[I];
+            TArray<FString> Prior;
             FString Id;
             if (Participant->Values.Num() != 8 || !Null(Participant, TEXT("label")) ||
                 !String(Participant, TEXT("participant_id"), Id) || !SafeId(Id) ||
@@ -2694,9 +2716,13 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
                 !Exact(Offered.Id.Mid(5), Id) || Option->Values.Num() != 3 || !Choice || Choice->Values.Num() != 6 ||
                 !IsString(Choice, TEXT("selected_participant_id"), *Id) || !IsString(Choice, TEXT("deciding_player_id"), TEXT("player-b")) ||
                 !IsString(Choice, TEXT("sequencing_conflict_id"), *ConflictId) ||
-                !ExactStrings(Choice, TEXT("previously_selected_participant_ids"), {}) ||
+                !StringIds(Choice, PreviousKey, Prior) || Prior.Num() != Previous.Num() ||
                 !ExactStrings(Choice, TEXT("remaining_participant_ids"), {*State.Options[0].Label, *State.Options[1].Label}) ||
                 !Exact(OfferDigest(Object(Choice, TEXT("timing_window"))), WindowDigest)) { return false; }
+            for (int32 Index = 0; Index < Prior.Num(); ++Index)
+            {
+                if (!Exact(Prior[Index], Previous[Index])) { return false; }
+            }
             if (I == 0)
             {
                 if (!Exact(Id, Primary) ||
@@ -2711,7 +2737,9 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
         }
         return true;
     };
-    if (Supported()) { State.bEndTurnScoring = true; }
+    // A continuation after another mandatory participant keeps its issued
+    // generic labels. The opening pair alone gets the "first" wording.
+    if (Supported()) { State.bEndTurnScoring = Previous.IsEmpty(); }
     else
     {
         State.Options.Reset();

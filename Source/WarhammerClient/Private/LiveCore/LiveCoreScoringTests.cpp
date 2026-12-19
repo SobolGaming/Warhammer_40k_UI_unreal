@@ -167,6 +167,25 @@ bool FLiveCoreScoringIntegrityTest::RunTest(const FString& Parameters)
     Reject(TEXT("Wrong input"), TEXT("ordered_options"), TEXT("selected_option"));
     Reject(TEXT("Wrong variant"), TEXT("finite_option"), TEXT("another"));
     Reject(TEXT("Wrong constraints"), TEXT(R"("candidate_option_ids":["next:)"), TEXT(R"("candidate_option_ids":["x:)"));
+    TestTrue(TEXT("Canonical fixed mission spelling"), Read(Wire.Replace(TEXT("bring_it_down"), TEXT("bring-it-down")), State) &&
+        State.bEndTurnScoring && State.FiniteOptionLabel(1).Equals(TEXT("Bring It Down first"), ESearchCase::CaseSensitive));
+    TestTrue(TEXT("Duplicate setup aliases"), Read(Wire.Replace(TEXT("assassination"), TEXT("bring-it-down")), State) && Blocked());
+    const FString WrongRound = FString(Secondary).Replace(TEXT("round-01"), TEXT("round-02"));
+    TestTrue(TEXT("All secondary identity copies disagree with primary and timing"),
+        Read(Wire.Replace(Secondary, *WrongRound), State) && Blocked());
+    auto Continued = [&](const FString& Entries)
+    {
+        const FString Replacement = FString(TEXT(R"("previously_selected_participant_ids":[)")) + Entries + TEXT("]");
+        return Wire.Replace(TEXT(R"("previously_selected_participant_ids":[])"), *Replacement);
+    };
+    const FString Earlier = TEXT(R"("secondary-scoring:player-b:assassination:objective-control:round-01:player-b:fight:turn_end")");
+    TestTrue(TEXT("Consistent continuation retains both issued controls"), Read(Continued(Earlier), State) &&
+        !State.bEndTurnScoring && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+        State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable &&
+        State.FiniteOptionLabel(1).Equals(Secondary, ESearchCase::CaseSensitive));
+    TestTrue(TEXT("Duplicate completed participant"), Read(Continued(Earlier + TEXT(",") + Earlier), State) && Blocked());
+    TestTrue(TEXT("Completed participant still offered"),
+        Read(Continued(FString::Printf(TEXT(R"("%s")"), Primary)), State) && Blocked());
     TestTrue(TEXT("No authenticated game"), Read(Wire, State, TEXT("player-b"), TEXT("")) && Blocked());
     TestTrue(TEXT("Malformed alias in both copies"), Read(Wire.Replace(TEXT("view-record-"), TEXT("view-window-")), State) && Blocked());
     TestTrue(TEXT("All references from another game"),
