@@ -1,12 +1,29 @@
 # Unreal client migration and development plan
 
-**Revision 393, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 394, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL5 — Show the full model identifier in the inspector
+
+[PR #80](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/80) merged at 2026-12-19 17:46:01 UTC as `3f432ededc1dfd42b58940ef89b0c8171a102d94`. Branch `codex/p3-inspector-id` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Resolve the clipped model ID observed in [P3-OVAL1](evidence/2026-12-19-p3oval-visible.json). Limit this change to the inspector text. Preserve the approved HUD.
+
+### Implementation
+
+- [ ] Allow long unbroken identifiers to wrap within the available inspector width. Preserve the exact model ID, owner, pose, support and wounds.
+- [ ] Keep roster and board selection, scroll access, refresh and handoff intact. Leave A’s Movement choice unanswered.
+
+### Verification
+
+- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live oval inspection test. Check both public views for unchanged models and decisions.
+- [ ] **P3INSPECTOR-V1 — Read both model IDs.** Check both complete identifiers in the compact inspector. Compare with the issued IDs. Confirm zero accepted commands.
+- [ ] **P3INSPECTOR-V2 — Read the same IDs in the sidebar.** Hand off to B privately. Maximize and read both full identifiers, details and poses. Verify refresh, handback and the unchanged choice.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-inspector-id.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P2-OPENB — Open an existing local session directly as Player B
 
