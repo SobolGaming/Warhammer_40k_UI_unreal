@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 276, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 277, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-CH1 — Make a ground Charge Move
+
+[PR #42](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/42) merged at 2026-12-19 03:58:23 UTC as `ec98f8fc034cf44c773f69be2de8847254924c6a`. Branch `codex/p4-charge-move` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [Phase 15B contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3180) and [proposal flow](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/charge_proposal_flow.py#L192).
+
+### Implementation
+
+- [ ] Use the existing path editor for one placed model, one already committed enemy and a standard ground Charge in the actor’s Charge phase. Show the target and issued limit. Preview the vehicle using its rectangular support and edited facing. Bind the current proposal, roll, unit, player and board. Keep unsupported proposals explicit.
+- [ ] Keep review and local cancellation separate from submission. Send only the current committed target and public path with the exact issued identifiers. Leave legality, movement and subsequent decisions to Core.
+- [ ] Prepare a two-vehicle game using public commands. Confirm a single path as B and stop at the next decision. No-move submissions, mandatory or multiple targets, reactive charges, multi-model movement and Fight remain separate.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Charge Move. Check both histories, poses and cleanup.
+- [ ] **P4CHMOVE-V1 — Review the path.** Open as A, check waiting and hand off privately to B. Verify the target, limit and start. Review (29.5, 57.46) at 180 degrees. Cancel and refresh. Expect the same offer and no submission.
+- [ ] **P4CHMOVE-V2 — Complete the move.** Review again. Confirm once. Check HTTP 200, one acceptance and a new request. Close and verify both histories, the recorded path, authoritative poses and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-charge-move.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-CH3 — Select a Charge target
 
