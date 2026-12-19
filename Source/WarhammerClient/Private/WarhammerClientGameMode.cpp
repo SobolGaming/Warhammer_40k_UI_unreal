@@ -590,7 +590,7 @@ public:
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
                             { return FText::FromString(TEXT("Unsupported redeployment. This editor requires a standard offer for up to five placed circular models in one unattached, unsplit unit on the ground.")); }
                             if (Value.RequestType == TEXT("submit_deployment_placement"))
-                            { return FText::FromString(TEXT("This editor supports ordinary deployment for one unattached, unsplit unit with up to five circular models or one rectangular model.")); }
+                            { return FText::FromString(TEXT("This editor supports ordinary deployment for one unattached, unsplit unit with up to five circular models or one rectangular model. Rectangular deployment requires matching polygonal zones without cutouts.")); }
                             return FText::FromString(TEXT("This visible decision needs an editor that this preview does not yet support.\nDecision: ") + Value.RequestType);
                         case ELiveCoreDecisionPresentation::OtherActor:
                             return FText::FromString(TEXT("This visible decision belongs to a different actor. This preview cannot submit it."));

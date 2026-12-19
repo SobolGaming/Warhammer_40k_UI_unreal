@@ -671,32 +671,89 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
         Boolean(Constraints, TEXT("must_preserve_coherency"), bCoherency) && bCoherency;
 }
 
-// SetupProposal already checked the component, membership, mission and player.
-bool OrdinaryDeployment(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonObject>& Pending,
-    const TSharedPtr<FJsonObject>& Option, const FLiveCoreDeploymentRequest& Offer)
+// Core exposes mission vertices as x/y and board vertices as x_inches/y_inches.
+// Compare the issued order directly. Do not replace stepped zones with bounds.
+bool SameDeploymentShape(const TSharedPtr<FJsonObject>& Mission, const TSharedPtr<FJsonObject>& Board)
 {
-    const TArray<TSharedPtr<FJsonValue>>* Legal = nullptr;
-    const TArray<TSharedPtr<FJsonValue>>* Zones = nullptr;
+    using FValues = TArray<TSharedPtr<FJsonValue>>;
+    const FValues* Polygons = nullptr;
+    const FValues* Outlines = nullptr;
+    if (!Mission || Mission->Values.Num() != 2 || !Board || Board->Values.Num() != 3 ||
+        !ExactStrings(Mission, TEXT("cutouts"), {}) || !ExactStrings(Board, TEXT("circle_cutouts"), {}) ||
+        !ExactStrings(Board, TEXT("polygon_cutouts"), {}) ||
+        !Array(Mission, TEXT("polygons"), Polygons) || Polygons->IsEmpty() ||
+        !Array(Board, TEXT("polygons"), Outlines) || Polygons->Num() != Outlines->Num()) { return false; }
+    for (int32 I = 0; I < Polygons->Num(); ++I)
+    {
+        const FValues* Vertices = nullptr;
+        const FValues* Points = nullptr;
+        if ((*Polygons)[I]->Type != EJson::Object ||
+            !Array((*Polygons)[I]->AsObject(), TEXT("vertices"), Vertices) || Vertices->Num() < 3 ||
+            !(*Outlines)[I]->TryGetArray(Points) || Points->Num() != Vertices->Num()) { return false; }
+        for (int32 J = 0; J < Vertices->Num(); ++J)
+        {
+            if ((*Vertices)[J]->Type != EJson::Object || (*Points)[J]->Type != EJson::Object) { return false; }
+            const auto Vertex = (*Vertices)[J]->AsObject();
+            const auto Point = (*Points)[J]->AsObject();
+            double X, Y, BoardX, BoardY;
+            if (!Number(Vertex, TEXT("x"), X) || !Number(Vertex, TEXT("y"), Y) ||
+                !Number(Point, TEXT("x_inches"), BoardX) || !Number(Point, TEXT("y_inches"), BoardY) ||
+                X != BoardX || Y != BoardY) { return false; }
+        }
+    }
+    return true;
+}
+
+// SetupProposal already checked the component, membership, mission and player.
+bool OrdinaryDeployment(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Proposal,
+    const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Option, const FLiveCoreDeploymentRequest& Offer)
+{
+    const auto Board = Object(Projection, TEXT("battlefield_view"));
+    const auto State = Object(Projection, TEXT("battlefield_state"));
+    const auto Mission = Object(Proposal, TEXT("mission_setup"));
+    const auto Bounds = Object(Board, TEXT("bounds"));
+    FString BoardId;
+    double MinX, MinY, MinZ, Width, Depth, StateWidth, StateDepth, MissionWidth, MissionDepth;
     if (Proposal->Values.Num() != 22 || Pending->Values.Num() != 8 ||
         !GroundInteraction(Pending, Option, Offer, 1) ||
-        !Array(Proposal, TEXT("legal_deployment_zones"), Legal) || Legal->IsEmpty() ||
-        !Array(Object(Proposal, TEXT("mission_setup")), TEXT("deployment_zones"), Zones)) { return false; }
+        !String(Board, TEXT("battlefield_id"), BoardId) || !SafeId(BoardId) ||
+        !IsString(State, TEXT("battlefield_id"), *BoardId) ||
+        !IsString(Board, TEXT("schema_version"), TEXT("battlefield-view-v5-rules-unit-membership")) ||
+        !IsString(Board, TEXT("coordinate_spec_version"), TEXT("battlefield-coordinate-v1")) ||
+        !Number(Bounds, TEXT("min_x_inches"), MinX) || MinX != 0 ||
+        !Number(Bounds, TEXT("min_y_inches"), MinY) || MinY != 0 ||
+        !Number(Bounds, TEXT("min_z_inches"), MinZ) || MinZ != 0 ||
+        !Number(Bounds, TEXT("max_x_inches"), Width) || !Number(Bounds, TEXT("max_y_inches"), Depth) ||
+        !Number(State, TEXT("battlefield_width_inches"), StateWidth) || Width != StateWidth ||
+        !Number(State, TEXT("battlefield_depth_inches"), StateDepth) || Depth != StateDepth ||
+        !Number(Mission, TEXT("battlefield_width_inches"), MissionWidth) || Width != MissionWidth ||
+        !Number(Mission, TEXT("battlefield_depth_inches"), MissionDepth) || Depth != MissionDepth) { return false; }
 
-    // Each legal shape must be the exact public zone with that identity.
+    const auto Rows = Object(Object(Board, TEXT("authoritative")), TEXT("deployment_zones_by_id"));
+    const TArray<TSharedPtr<FJsonValue>>* Legal = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Zones = nullptr;
+    if (!Rows || !Array(Proposal, TEXT("legal_deployment_zones"), Legal) || Legal->IsEmpty() ||
+        !Array(Mission, TEXT("deployment_zones"), Zones) || Zones->Num() != Rows->Values.Num()) { return false; }
+    TMap<FString, FString> Shapes;
+    for (const auto& Value : *Zones)
+    {
+        if (Value->Type != EJson::Object) { return false; }
+        const auto Zone = Value->AsObject();
+        FString Id, Player;
+        if (!String(Zone, TEXT("deployment_zone_id"), Id) || !SafeId(Id) || Shapes.Contains(Id) ||
+            !String(Zone, TEXT("player_id"), Player) || !KnownPlayer(Player)) { return false; }
+        const auto Row = Object(Rows, *Id);
+        if (!IsString(Row, TEXT("entity_kind"), TEXT("deployment_zone")) ||
+            !IsString(Row, TEXT("owner_player_id"), *Player) || !IsString(Row, TEXT("deployment_zone_id"), *Id) ||
+            !SameDeploymentShape(Object(Zone, TEXT("shape")), Object(Row, TEXT("shape")))) { return false; }
+        Shapes.Add(Id, OfferDigest(Zone));
+    }
     for (const auto& Entry : *Legal)
     {
-        const auto Shape = Entry->AsObject();
         FString Id;
-        if (!String(Shape, TEXT("deployment_zone_id"), Id)) { return false; }
-        bool bFound = false;
-        for (const auto& Zone : *Zones)
-        {
-            if (Zone->Type != EJson::Object) { return false; }
-            if (!IsString(Zone->AsObject(), TEXT("deployment_zone_id"), *Id)) { continue; }
-            if (bFound || !Exact(OfferDigest(Shape), OfferDigest(Zone->AsObject()))) { return false; }
-            bFound = true;
-        }
-        if (!bFound) { return false; }
+        if (!String(Entry->AsObject(), TEXT("deployment_zone_id"), Id)) { return false; }
+        const auto* Shape = Shapes.Find(Id);
+        if (!Shape || !Exact(*Shape, OfferDigest(Entry->AsObject()))) { return false; }
     }
     return true;
 }
@@ -4064,7 +4121,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
                 if (!ExactStrings(Context, TEXT("selected_movement_action_grant_hook_ids"), {}) ||
                     !ExactStrings(Context, TEXT("selected_movement_action_grants"), {})) { return {}; }
             }
-            else if (!OrdinaryDeployment(Proposal, Pending, (*Options)[0]->AsObject(), Offer) ||
+            else if (!OrdinaryDeployment(Projection, Proposal, Pending, (*Options)[0]->AsObject(), Offer) ||
                      !SafeId(SourceRequest) || !SafeId(SourceResult) || Exact(SourceRequest, Offer.RequestId))
             { return {}; }
             Offer.RectangularBoardDigest = OfferDigest(Board);

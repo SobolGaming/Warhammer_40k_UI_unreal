@@ -90,7 +90,7 @@ Use **Session → Advisory grid** for a [one-inch or five-inch grid](docs/develo
 
 **P4-MV2 adds [Advance](docs/development/p4-advance.md).** Choose an eligible placed unit and **Advance**. The header shows the bonus rolled by Core. Pick or type each destination, review the paths and choose **Confirm Advance**. An invalid path can require a fresh draft with the same roll. This preview handles an ordinary Advance with no reroll, special grant, override or modifier.
 
-For [ordinary deployment of one rectangular model](docs/development/p4-rectangular-deployment.md), enter its center in inches and facing in degrees. Review the pink rectangle before confirming. Core checks the placement and supplies the next decision.
+For [ordinary deployment of one rectangular model](docs/development/p4-rectangular-deployment.md) in a mission with polygonal zones without cutouts, enter its center in inches and facing in degrees. Review the pink rectangle before confirming. Core checks the placement and supplies the next decision.
 
 For [one rectangular model](docs/development/p4-rectangular-normal-move.md), **Normal Move** shows the size of its base in inches. Set a single destination and facing, check the rectangular preview, then confirm once. Waypoints remain available for circular bases.
 

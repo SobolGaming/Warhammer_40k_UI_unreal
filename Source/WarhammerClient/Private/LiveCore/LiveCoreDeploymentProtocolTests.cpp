@@ -1705,6 +1705,18 @@ namespace LiveCoreDeploymentTest
 FString RectangleDeployment(int32 Count = 1)
 {
     FString Body = Projection(Count);
+    Body.ReplaceInline(TEXT(R"("battlefield_view":{)"), TEXT(R"(
+        "battlefield_state":{"battlefield_id":"field-1","battlefield_width_inches":44,"battlefield_depth_inches":60},
+        "battlefield_view":{"battlefield_id":"field-1","schema_version":"battlefield-view-v5-rules-unit-membership",
+        "coordinate_spec_version":"battlefield-coordinate-v1",)"));
+    Body.ReplaceInline(TEXT(R"("bounds":{)"), TEXT(R"("bounds":{"min_z_inches":0,)"));
+    Body.ReplaceInline(TEXT(R"("deployment_zones":)"), TEXT(R"("battlefield_width_inches":44,"battlefield_depth_inches":60,
+        "deployment_zones":)"));
+    Body.ReplaceInline(TEXT(R"({"x":1.0000000000000002,"y":2})"), TEXT(R"({"x":0,"y":0},{"x":8,"y":0},{"x":8,"y":60},{"x":0,"y":60})"));
+    Body.ReplaceInline(TEXT(R"("authoritative":{)"), TEXT(R"("authoritative":{"deployment_zones_by_id":{
+        "zone-1":{"entity_kind":"deployment_zone","deployment_zone_id":"zone-1","owner_player_id":"player-a",
+        "shape":{"circle_cutouts":[],"polygon_cutouts":[],"polygons":[[{"x_inches":0,"y_inches":0},
+        {"x_inches":8,"y_inches":0},{"x_inches":8,"y_inches":60},{"x_inches":0,"y_inches":60}]]}}},)"));
     Body.ReplaceInline(TEXT(R"("session_id":"session-test")"), TEXT(R"("session_id":"session-test","game_id":"game-1")"));
     Body.ReplaceInline(TEXT(R"("coordinate_space":)"), TEXT(R"("interaction":{"request_id":"request-1",
         "selected_or_acting_entity_ids":["unit-1"],"legal_candidate_refs":[]},"coordinate_space":)"));
@@ -1779,8 +1791,20 @@ bool FLiveCoreRectDeployOfferTest::RunTest(const FString& Parameters)
     Reject(TEXT(R"("state":"undeployed")"), TEXT(R"("state":"removed")"));
     Reject(TEXT(R"("center":{"x_inches":0)"), TEXT(R"("center":{"x_inches":1)"));
     Reject(TEXT(R"("length_inches":7.5)"), TEXT(R"("length_inches":0)"));
-    TestTrue(TEXT("A board change retires the reviewed offer"),
-        Read(Original.Replace(TEXT("max_x_inches\":44"), TEXT("max_x_inches\":45"))) &&
+    Reject(TEXT(R"("battlefield_view":{"battlefield_id":"field-1",)"), TEXT(R"("battlefield_view":{)"));
+    Reject(TEXT(R"("battlefield_state":{"battlefield_id":"field-1")"), TEXT(R"("battlefield_state":{"battlefield_id":"other")"));
+    Reject(TEXT(R"("max_x_inches":44)"), TEXT(R"("max_x_inches":45)"));
+    Reject(TEXT(R"("min_z_inches":0)"), TEXT(R"("min_z_inches":1)"));
+    Reject(TEXT(R"("battlefield_depth_inches":60})"), TEXT(R"("battlefield_depth_inches":59})"));
+    Reject(TEXT(R"("battlefield_width_inches":44,"battlefield_depth_inches":60,)"),
+        TEXT(R"("battlefield_width_inches":43,"battlefield_depth_inches":60,)"));
+    Reject(TEXT(R"("x_inches":8)"), TEXT(R"("x_inches":9)"));
+    Reject(TEXT(R"("zone-1":{"entity_kind")"), TEXT(R"("other":{"entity_kind")"));
+    Reject(TEXT(R"("deployment_zone_id":"zone-1","owner_player_id":"player-a")"),
+        TEXT(R"("deployment_zone_id":"zone-1","owner_player_id":"player-b")"));
+    Reject(TEXT(R"("circle_cutouts":[])"), TEXT(R"("circle_cutouts":[{}])"));
+    TestTrue(TEXT("A consistent new board retires the reviewed offer"),
+        Read(Original.Replace(TEXT("field-1"), TEXT("field-2"))) &&
         State.Deployment && !Offer.Matches(*State.Deployment));
     TestTrue(TEXT("Local rotation belongs to the support"),
         Read(Original.Replace(TEXT("rotation_degrees\":0"), TEXT("rotation_degrees\":90"))) &&
