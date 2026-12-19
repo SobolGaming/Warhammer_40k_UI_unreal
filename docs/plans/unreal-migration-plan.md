@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 341, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 342, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-END2 — Show both players’ public command and victory points
 
-[PR #63](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/63) merged at 2026-12-19 11:49:24 UTC as `3eb4179aff74ec81c02f030cf0399a4dcabfb4aa`. Branch `codex/p5-public-points` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use the [mission order](../development/p5-score-order.md) game for a live score change. This PR covers the two public balances per player. Detailed transactions, scoring rules, history and HUD redesign remain separate.
+[PR #63](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/63) merged at 2026-12-19 11:49:24 UTC as `3eb4179aff74ec81c02f030cf0399a4dcabfb4aa`. [PR #64](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/64) starts there on `codex/p5-public-points`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use the [mission order](../development/p5-score-order.md) game for a live score change. This PR covers the two public balances per player. Detailed transactions, scoring rules, history and HUD redesign remain separate.
 
 ### Implementation
 
-- [ ] Read the two players’ CP and VP from the current viewer’s public ledgers. Accept genuine zero values. Leave missing, ambiguous or malformed balances unavailable. Never reconstruct totals from choices, transaction history or private information.
-- [ ] Show both players’ totals on the live HUD without obscuring the phase, mission or action controls. Clear stale information during refresh, failed reads and handoff. Do not change scoring commands or gameplay rules.
-- [ ] Extend the existing scoring workflow to check both views before and after an award and to report the public amounts for comparison.
+- [x] Read the two players’ CP and VP from the current viewer’s public ledgers. Accept genuine zero values. Leave missing, ambiguous or malformed balances unavailable. Never reconstruct totals from choices, transaction history or private information.
+- [x] Show both players’ totals on the live HUD without obscuring the phase, mission or action controls. Clear stale information during refresh, failed reads and handoff. Do not change scoring commands or gameplay rules.
+- [x] Extend the existing scoring workflow to check both views before and after an award and to report the public amounts for comparison.
 
 ### Verification
 
-- [ ] Run independent source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Check invalid balances, visibility, refresh, CP and VP consistency across players, award timing and cleanup.
+- [x] Run independent source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Check invalid balances, visibility, refresh, CP and VP consistency across players, award timing and cleanup.
 - [ ] **P5POINTS-V1 — Compare public balances.** Open as A in a compact window. Compare A and B CP and VP with preparation. Check privacy, hand off to B and refresh. Confirm the same four values and both ordering choices.
 - [ ] **P5POINTS-V2 — Check the awarded points.** Choose Bring It Down first once. Check HTTP 200, one acceptance, B’s VP change, unchanged CP and A’s VP, and the new decision. Hand off to A, check the hidden transition and compare both players’ totals in the wide HUD. Leave Blessings unanswered, close, check both public histories and confirm cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-public-points.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Both initial source reviews passed and flagged a standalone verification gap. A new regression reproduced a zero-point award being accepted. The corrected verifier at `3fff833` requires B’s VP to increase. Only Python checks changed after the Windows build.
+
+Codex verified runtime `2a007d87679ff2dbd01b331ec5556ecabc76cd16` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [654 checks and both source reviews](evidence/2026-12-19-p5points-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. B chose Bring It Down first. Both public histories confirmed B went from 0 to 8 VP, including 4 for Bring It Down. A remained at 4 VP. A had 2 CP and B had 1 CP throughout. Round two Blessings was left unanswered. The dedicated host exited normally in 4.72 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. One earlier preparation stopped before the live test. A survived the attack. This route did not reach the required scoring choice. Each owned server stopped normally. Other mission pairs, transaction history and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `2a007d8` has 50 files (987,993,777 bytes). The nested executable SHA-256 is `8f31525782cc2ef91f867e2d7bf0d2514ab6935c4ce7ef581798c1b92f683905`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-public-points.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5points\2a007d8\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-MV4 — Review one Desperate Escape and inspect the outcome
 

@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-END2** covers [Public CP and VP](../development/p5-public-points.md).
+**P5-END2** in [PR #64](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/64) covers [Public CP and VP](../development/p5-public-points.md). [654 automated checks](evidence/2026-12-19-p5points-native.json) passed.
 
 **P4-MV4** in [PR #63](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/63) covers [Desperate Escape](../development/p4-desperate-escape.md). [650 automated checks](evidence/2026-12-19-p4escape-native.json) and [both screen checks](evidence/2026-12-19-p4escape-visible.json) passed.
 
