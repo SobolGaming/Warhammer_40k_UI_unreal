@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "8587835b83e03f18d68d0be7810a29d23be66a4d",
+  "criteria": "f57fe0b07fdb117e90a0e23570dce40c555c7ea4",
+  "runtimeSource": "633c241dee7a16ba9f3f7772fd08b9704220072f",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 984279217,
+    "executableSha256": "ff232dfd10be835549b530a6b1bb54373c028eac913fa903d48e8354f7948c60",
+    "inventory": {
+      "privatePath": ".local/development/p4pile-outside-copy.json",
+      "sha256": "72977dda27f47876b484413d506987231afa5aa8923cb007827cc42fe8c8e65a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4pile-package-result.json",
+      "sha256": "428d9c3961530b2dbb7ff3b5b1022836a2fb735c79ef5a7403e73517e98a041a"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "fd85299ed098882e5d7c9f053a63ff922859e9c6",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4pile-visible-20261219T053916Z-2751ee37e9e94047b84d62c68ab86dc6/result.json",
+    "sha256": "3a6e5caf12a720d7a11e617288695ef33216bbd7128f5b9bf7723ab2a1dbf163"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T05:39:16.4283914Z",
+    "finishedUtc": "2026-12-19T05:41:14.5305642Z",
+    "gameLifetimeSeconds": 115.3472157,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 29,
+    "index": {
+      "privatePath": ".local/development/p4pile-visible-captures/index.json",
+      "sha256": "9a77ce78bd7e57cd1d56f550175bed30337e43354f0431560f5cd731fc583fba"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4pile-screen-verify.json",
+    "sha256": "021a8d0da4e2e58a3c77d39376f14ea476baa69b530f119e0f5984d1ee180e4f"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4pile-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T05:41:16.9772499Z"
+  },
+  "P4PILE-V1": "A waited behind a separate viewer boundary. B saw the 3-inch limit, A as enemy, and a start at (29.5, 57.46) facing 180°. The pink preview and destination (29.25, 57.46) cleared on Cancel. Refresh kept revision 219 with zero acceptances. After a new review B confirmed once. HTTP 200 and one acceptance at revision 223 left B waiting.",
+  "P4PILE-V2": "After private handoff, A saw B as enemy and reviewed staying with no preview. Cancel returned to editing at revision 224 with zero acceptances. A reviewed again and confirmed once. HTTP 200 and one acceptance at revision 229 left A waiting for B.",
+  "limits": "Two vehicles on Windows x64. At 1201 × 721 the quarter-inch segment was hard to distinguish inside the pink vehicle. Both poses were legible in review. No visual quality signoff, other variants or Linux run.",
+  "log": {
+    "privatePath": ".local/development/p4pile-visible-20261219T053916Z-2751ee37e9e94047b84d62c68ab86dc6/native.log",
+    "sha256": "c11038b7c3317278b53ebb24fc203caeb518db8aa107b444c1a92f0a3e999ba3"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "4efb85abf5869595e9366836e39d68100449e5a2"
+}

@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4pile-client-executable.txt' -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p4pile-native.json) and [P4PILE-V1 and V2](../plans/evidence/2026-12-19-p4pile-visible.json) passed. Reproduction is optional.
+
 ## P4PILE-V1 — Review B’s Pile In
 
 1. Open as A. Expect to wait. Hand off privately to B. Check that B sees a Pile In with A as enemy, a 3-inch limit and the opportunity to stay.
