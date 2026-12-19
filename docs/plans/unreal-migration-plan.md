@@ -1,12 +1,29 @@
 # Unreal client migration and development plan
 
-**Revision 373, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 374, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL4 — Keep model identifiers readable in placement and path rows
+
+[PR #74](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/74) merged at 2026-12-19 16:06:52 UTC as `6dcc55471f38f047bb5216c299638d71fb9edf6b`. Branch `codex/p3-ground-model-ids` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. P4-TR2 needed row numbers and start poses because the end of long model IDs could disappear in the action panel. Address this identification problem in the shared ground editor. Keep existing game behavior, camera and HUD layout elsewhere.
+
+### Implementation
+
+- [ ] Show the entire issued model ID in each editing and review row, including unbroken text and the numeric suffix. Keep row numbers and pick controls easy to distinguish.
+- [ ] Preserve the model order, start pose, editable fields, draft lifetime, wire identities and viewer isolation. Leave Core authority and the other panels unchanged.
+
+### Verification
+
+- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated Ranger path check including recovery from an invalid move.
+- [ ] **P3ROWID-V1 — Read five full model IDs.** Open as A, hand off privately to B and refresh. In the compact editor check the full IDs, suffixes and row numbers of all five Rangers. Match starts and enter the five destinations in the linked procedure.
+- [ ] **P3ROWID-V2 — Check the reviewed identities and submit.** Check the full IDs and destinations in review and wide view. Edit and verify retention. Review again and confirm once. Check HTTP 200, one acceptance, cleared review and A’s next selection after private handoff. Verify both histories and close.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-ground-model-ids.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-DEP4 — Deploy one rectangular vehicle during setup
 
