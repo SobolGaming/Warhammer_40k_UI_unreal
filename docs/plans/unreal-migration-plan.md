@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 379, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 380, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-SH8 — Let a selected shooter declare no attacks
 
-[PR #75](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/75) merged at 2026-12-19 16:40:17 UTC as `da34c1ac18bab4403511ea4c0c0f02b2ef470461`. Branch `codex/p5-hold-fire` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Cover the explicit empty declaration for the existing Normal shooting editor. Keep targetless selected weapons, automatic completion, different shooting types and multiple targets separate.
+[PR #75](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/75) merged at 2026-12-19 16:40:17 UTC as `da34c1ac18bab4403511ea4c0c0f02b2ef470461`. [PR #76](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/76) starts there on `codex/p5-hold-fire`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Cover the explicit empty declaration for the existing Normal shooting editor. Keep targetless selected weapons, automatic completion, different shooting types and multiple targets separate.
 
 ### Implementation
 
-- [ ] Give the acting player a separate review and confirmation for holding fire. Show the selected shooter and explain that no weapon will fire. Cancelling restores the player’s choices.
-- [ ] Keep normal review disabled for an empty selection. Invalidate the hold review on refresh, handoff and submission. Reject mixed or stale submissions.
-- [ ] Submit the issued Normal declaration with an empty list exactly once. Preserve the source references, player and visibility data. Leave the first new choice unanswered.
+- [x] Give the acting player a separate review and confirmation for holding fire. Show the selected shooter and explain that no weapon will fire. Cancelling restores the player’s choices.
+- [x] Keep normal review disabled for an empty selection. Invalidate the hold review on refresh, handoff and submission. Reject mixed or stale submissions.
+- [x] Submit the issued Normal declaration with an empty list exactly once. Preserve the source references, player and visibility data. Leave the first new choice unanswered.
 
 ### Verification
 
-- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live game. Verify both histories, the exact empty declaration, no attacks and the new choice.
+- [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live game. Verify both histories, the exact empty declaration, no attacks and the new choice.
 - [ ] **P5EMPTY-V1 — Review a choice to hold fire.** Verify the ordinary empty selection is disabled, cancel back to a selected weapon, refresh a new hold review, check B cannot act and return as A. Check zero acceptances.
 - [ ] **P5EMPTY-V2 — Confirm once.** Check HTTP 200, one acceptance, a newer revision, unchanged models and no dice. Verify both players and stop at the next decision.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p5-hold-fire.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `0df93810a0afff8a8ab48fca631f2c6ee9a18c12` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [740 checks and both source reviews](evidence/2026-12-19-p5empty-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A chose to hold fire. Both players saw the empty declaration, unchanged vehicles and B’s next Movement choice. The dedicated host exited normally in 2.15 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. This game covered one shooter with two available weapons and a single target. Selected copies without targets, additional shooting types and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `0df9381` has 50 files (990,652,081 bytes). The nested executable SHA-256 is `02ebfbc8baef68a18b70eb7fd1d2f8deb2e4791d1152392255737845cd32280d`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-hold-fire.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5empty\0df9381\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-SEL4 — Keep model identifiers readable in placement and path rows
 

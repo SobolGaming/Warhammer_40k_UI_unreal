@@ -1,0 +1,137 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "da34c1ac18bab4403511ea4c0c0f02b2ef470461",
+  "criteria": "42aad29ca0d65b43a16627b7280146749ff8d1e9",
+  "runtimeSource": "0df93810a0afff8a8ab48fca631f2c6ee9a18c12",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990652081,
+    "executableSha256": "02ebfbc8baef68a18b70eb7fd1d2f8deb2e4791d1152392255737845cd32280d",
+    "inventory": {
+      "privatePath": ".local/development/p5empty-outside-copy.json",
+      "sha256": "09505a13f7897b9c2010868e6793e468a44a6ca0c6d9735b9b739d18f55d00bd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5empty-package-result.json",
+      "sha256": "c48497df696e7ed35a34b8317730e0a7a44a0006b06864e113ece4dfc12a932d"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T164445Z-f0427cf6/uat-stdout.log",
+      "sha256": "b42ca89ed39c32dca65e6fdcd30f57fa15967559976a88b950c9ab42179b4eba"
+    },
+    "startedUtc": "2026-12-19T16:44:45.8918163Z",
+    "finishedUtc": "2026-12-19T16:46:25.7120469Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5empty-offline.json",
+    "sha256": "cfae16207209809afd3b69c704dd92fac57b7afe9ffe870a632ad4a940765f71"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T164710Z-a7f8b067654344a287587d1cb028f196/result.json",
+        "sha256": "32a87fd12b79f2887422c01055cd16d39b51362cf67dfacc3518b710c4b0b52d"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T164717Z-cccbfc24414c46c795f40ffa4fb0e97d/result.json",
+        "sha256": "7fb5029ddac5244f20b162b3accbb0c374cbf9f5e38c79428238e7ea4eefdce5"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 167,
+      "report": {
+        "privatePath": ".local/development/p5empty-unit-20261219T164629Z/result.json",
+        "sha256": "b52c3630198f530b97eb3fcdba5951ec2c8c410ebdce04ca6865cb917d1c8c53"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T164805Z-62ec6844cc7a4fefae892b708a1f941b/result.json",
+        "sha256": "d8683d660e40430c24f62af594ffdb2d663cdaf4303f9ed39b7a07525a4d1d43"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5empty-attach-result.json",
+        "sha256": "8715e3a51d1d07afc97165f55faf1e7c2017c68f7b019a843041e1b6b8039242"
+      }
+    },
+    "HoldFireSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5empty-ingress-20261219T164945Z/result.json",
+        "sha256": "f70d103142dbcd6e4b54387b2a9cccb74fdf5e4a2727476b33cff068b3bf44bf"
+      },
+      "views": {
+        "privatePath": ".local/development/p5empty-ingress-verification.json",
+        "sha256": "35d92304f64d34bb650ce81887f5af02b5ac75b8d400fb1cd0a4c87cbab8345a"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T164827Z-4ea2100665c14cd1b616308da1857cb1/receipt.json",
+      "sha256": "3930f1cbc79ba715b1eea21dfd21ddd7aca07f54ed4a8364a093334979ceeb95"
+    },
+    "normalExitSeconds": 2.153513,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5empty-real-outer-stop.json",
+    "sha256": "60c8643b6593d8f0775a3ab128fd4f3ce07936ba9d76601d08ab3fbae291107a"
+  },
+  "testsFinishedUtc": "2026-12-19T16:50:13.6458619Z",
+  "helperRevision": "0df93810a0afff8a8ab48fca631f2c6ee9a18c12",
+  "offlineVerifier": {
+    "passed": 411,
+    "report": {
+      "privatePath": ".local/development/p5empty-verifier.json",
+      "sha256": "b0a44916d07c63900019652295f270d2ec5fe06a495202397da6d47cbe511c13"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 740,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5empty-code.md",
+      "sha256": "c2c5802aff593f7995f731f9ccc7300389607e66a23b796a9980a109805a24d5"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5empty-req.md",
+      "sha256": "993c232b78b45d12eeb2eb9da5634f9424fe50e15c7ea7d3a54ca25eb0c15fd7"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-hold-fire.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "A chose to hold fire. Both players saw the empty declaration, unchanged vehicles and B’s next Movement choice. The dedicated host exited normally in 2.15 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "This game covered one shooter with two available weapons and a single target. Selected copies without targets, additional shooting types and Linux remain unverified."
+}
