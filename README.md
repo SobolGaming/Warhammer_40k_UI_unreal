@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Melee declaration](docs/development/p5-melee-declaration.md)** lets B choose one profile on a single weapon against one engaged enemy, edit the draft and confirm all its attacks. The live check uses Strike and stops at A’s defensive choice or B’s first hit re-roll offer.
+
 **[Apoplectic Clarity](docs/development/p5-selected-fighter.md)** shows the selected friendly fighter, the base cost and the modifiers Core allows the attacker to ignore this phase. Decline to continue to the melee declaration. This check ends before assigning attacks.
 
 **[Fight activation](docs/development/p5-fight-activation.md)** lets B preview the first normal fighter using **Show on board** or by clicking the vehicle. Only **Submit now** selects it. Expect another stratagem prompt before melee attacks.

@@ -142,7 +142,7 @@ private:
         if (State.ProjectionRevision <= Revision || State.RequestId.Equals(RequestId, ESearchCase::CaseSensitive) ||
             State.FightStratagem.IsSet() || !State.Phase.Equals(TEXT("battle / fight"), ESearchCase::CaseSensitive) ||
             !State.RequestType.Equals(TEXT("submit_melee_declaration"), ESearchCase::CaseSensitive) ||
-            State.DecisionPresentation != ELiveCoreDecisionPresentation::ParameterizedUnsupported || !State.Options.IsEmpty())
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::Melee || !State.Melee || !State.Options.IsEmpty())
         { return Finish(TEXT("Expected B's pending melee declaration with no remaining Apoplectic Clarity offer.")); }
         return Finish(nullptr);
     }

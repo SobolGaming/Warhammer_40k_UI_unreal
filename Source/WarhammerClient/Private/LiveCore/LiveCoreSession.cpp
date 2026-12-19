@@ -1484,7 +1484,7 @@ TOptional<FLiveCoreAttackDice> AttackDieOffer(const TSharedPtr<FJsonObject>& Pro
     return Dice;
 }
 
-bool ShotInteraction(const TSharedPtr<FJsonObject>& Pending, const FString& UnitId)
+bool DeclarationInteraction(const TSharedPtr<FJsonObject>& Pending, const FString& UnitId, bool bMelee)
 {
     const auto Interaction = Object(Pending, TEXT("interaction"));
     const auto Constraints = Object(Interaction, TEXT("constraints"));
@@ -1496,7 +1496,9 @@ bool ShotInteraction(const TSharedPtr<FJsonObject>& Pending, const FString& Unit
     const auto Option = (*Options)[0]->AsObject();
     const auto Payload = Object(Option, TEXT("payload"));
     const auto Variant = (*Variants)[0]->AsObject();
-    const TCHAR* Schema = TEXT("proposal-payload.schema.json#/$defs/shooting_declaration");
+    const TCHAR* Kind = bMelee ? TEXT("melee_declaration") : TEXT("shooting_declaration");
+    const TCHAR* Schema = bMelee ? TEXT("proposal-payload.schema.json#/$defs/melee_declaration") :
+        TEXT("proposal-payload.schema.json#/$defs/shooting_declaration");
     const auto Matrix = [](const TSharedPtr<FJsonObject>& Shape)
     {
         return IsString(Shape, TEXT("interaction_kind"), TEXT("weapon_allocation_matrix")) &&
@@ -1511,10 +1513,10 @@ bool ShotInteraction(const TSharedPtr<FJsonObject>& Pending, const FString& Unit
         IsString(Payload, TEXT("submission_kind"), TEXT("parameterized")) && Payload->Values.Num() == 1 &&
         IsString(Interaction, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) &&
         IsString(Interaction, TEXT("submission_kind"), TEXT("parameterized")) &&
-        IsString(Interaction, TEXT("proposal_kind"), TEXT("shooting_declaration")) &&
+        IsString(Interaction, TEXT("proposal_kind"), Kind) &&
         Matrix(Interaction) && ExactStrings(Interaction, TEXT("selected_entity_ids"), {*UnitId}) &&
         Interaction->Values.Num() == 9 && Matrix(Variant) && Variant->Values.Num() == 5 &&
-        IsString(Variant, TEXT("variant_id"), TEXT("shooting_declaration")) &&
+        IsString(Variant, TEXT("variant_id"), Kind) &&
         IsString(Variant, TEXT("display_label"), TEXT("Submit Allocations")) &&
         IsString(Variant, TEXT("proposal_schema_ref"), Schema) &&
         IsString(Hints, TEXT("confirm_label"), TEXT("Submit Allocations")) &&
@@ -1522,7 +1524,8 @@ bool ShotInteraction(const TSharedPtr<FJsonObject>& Pending, const FString& Unit
         IsString(Constraints, TEXT("proposal_schema_ref"), Schema) && Constraints->Values.Num() == 12 &&
         IsString(Constraints, TEXT("submission_schema_ref"), TEXT("parameterized-submission.schema.json")) &&
         ExactStrings(Constraints, TEXT("candidate_option_ids"), {TEXT("submit_parameterized_payload")}) &&
-        ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("attacking_model"), TEXT("weapon_instance"), TEXT("target_unit")}) &&
+        (bMelee ? ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("attacking_model"), TEXT("target_unit")}) :
+            ExactStrings(Constraints, TEXT("entity_kinds"), {TEXT("attacking_model"), TEXT("weapon_instance"), TEXT("target_unit")})) &&
         ExactStrings(Constraints, TEXT("placement_kinds"), {});
 }
 
@@ -2478,8 +2481,138 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
         !String(Proposal, TEXT("source_decision_result_id"), Offer.SourceResultId) || Offer.SourceResultId.TrimStartAndEnd().IsEmpty() ||
         !String(Proposal, TEXT("visibility_cache_key"), Offer.VisibilityKey) || Offer.VisibilityKey.TrimStartAndEnd().IsEmpty() ||
         !String(Proposal, TEXT("ruleset_descriptor_hash"), Ruleset) || Ruleset.TrimStartAndEnd().IsEmpty() ||
-        !ShotInteraction(Pending, Offer.UnitId) || !ReadShots(Proposal, Models, Offer, Ruleset)) { return {}; }
+        !DeclarationInteraction(Pending, Offer.UnitId, false) || !ReadShots(Proposal, Models, Offer, Ruleset)) { return {}; }
     return MakeShared<FLiveCoreShootingOffer>(MoveTemp(Offer));
+}
+
+// The issued target profile can include attack modifiers. Never derive the
+// allocation from the unmodified weapon, or recompute any modifier here.
+bool ReadMeleeProfile(const TSharedPtr<FJsonObject>& Weapon, const FLiveCoreMeleeOffer& Offer,
+    const FString& SelectionSource, FLiveCoreMeleeProfile& Profile)
+{
+    const auto Base = Object(Weapon, TEXT("weapon_profile"));
+    const auto Context = Object(Weapon, TEXT("weapon_ability_selection_context"));
+    const TArray<TSharedPtr<FJsonValue>>* Targets = nullptr;
+    bool bExtra = true;
+    int64 Effective = 0;
+    if (!Weapon || Weapon->Values.Num() != 11 ||
+        !IsString(Weapon, TEXT("model_instance_id"), *Offer.AttackerModelId) ||
+        !IsString(Weapon, TEXT("wargear_id"), *Offer.WargearId) ||
+        !IsString(Weapon, TEXT("weapon_instance_id"), *Offer.WeaponId) ||
+        !String(Weapon, TEXT("weapon_profile_id"), Profile.ProfileId) || !SafeId(Profile.ProfileId) ||
+        !String(Base, TEXT("name"), Profile.WeaponName) || Profile.WeaponName.TrimStartAndEnd().IsEmpty() ||
+        !Boolean(Weapon, TEXT("is_extra_attacks"), bExtra) || bExtra ||
+        !ExactStrings(Weapon, TEXT("engaged_target_unit_instance_ids"), {*Offer.TargetUnitId}) ||
+        !ExactStrings(Weapon, TEXT("required_weapon_ability_selections"), {}) ||
+        !Revision(Weapon, TEXT("fixed_attacks"), Effective) || Effective < 1 || Effective > MAX_int32 ||
+        !MatchesInteger(Weapon, TEXT("maximum_declared_targets"), Effective) ||
+        !IsString(Context, TEXT("weapon_instance_id"), *Offer.WeaponId) || Context->Values.Num() != 3 ||
+        !IsString(Context, TEXT("source_request_id"), *SelectionSource) ||
+        !Array(Context, TEXT("target_profiles"), Targets) || Targets->Num() != 1 ||
+        (*Targets)[0]->Type != EJson::Object) { return false; }
+
+    const auto Target = (*Targets)[0]->AsObject();
+    if (Target->Values.Num() != 2 || !IsString(Target, TEXT("target_unit_instance_id"), *Offer.TargetUnitId))
+    { return false; }
+    const auto Applied = Object(Target, TEXT("weapon_profile"));
+    for (const auto& Detail : {Base, Applied})
+    {
+        const auto Range = Object(Detail, TEXT("range_profile"));
+        if (!IsString(Detail, TEXT("profile_id"), *Profile.ProfileId) ||
+            !IsString(Detail, TEXT("name"), *Profile.WeaponName) ||
+            !IsString(Range, TEXT("kind"), TEXT("melee")) || !Null(Range, TEXT("distance_inches")) ||
+            !ExactStrings(Detail, TEXT("abilities"), {}) || !ExactStrings(Detail, TEXT("keywords"), {}))
+        { return false; }
+    }
+
+    const auto RawCount = Object(Base, TEXT("attack_profile"));
+    const auto Count = Object(Applied, TEXT("attack_profile"));
+    int64 Original = 0;
+    if (!Null(RawCount, TEXT("dice_expression")) || !Revision(RawCount, TEXT("fixed_attacks"), Original) ||
+        Original < 1 || !Null(Count, TEXT("dice_expression")) || !MatchesInteger(Count, TEXT("fixed_attacks"), Effective))
+    { return false; }
+    if (Field(Count, TEXT("source_fixed_value")).IsValid())
+    {
+        if (!MatchesInteger(Count, TEXT("source_fixed_value"), Original)) { return false; }
+    }
+    else if (Effective != Original) { return false; }
+    Profile.Attacks = static_cast<int32>(Effective);
+    return true;
+}
+
+bool ReadMeleeWeapon(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonObject>& Models,
+    FLiveCoreMeleeOffer& Offer)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Weapons = nullptr;
+    TArray<FString> Targets;
+    if (!Models || Models->Values.Num() != 2 ||
+        !StringIds(Proposal, TEXT("target_unit_instance_ids"), Targets) || Targets.Num() != 1 ||
+        !SafeId(Targets[0]) || Exact(Targets[0], Offer.UnitId) ||
+        !SinglePlacedModel(Models, Offer.UnitId, Offer.ViewerId, Offer.AttackerModelId) || !SafeId(Offer.AttackerModelId) ||
+        !SinglePlacedModel(Models, Targets[0], TEXT("player-a"), Offer.TargetModelId) || !SafeId(Offer.TargetModelId) ||
+        !Array(Proposal, TEXT("available_weapons"), Weapons) || Weapons->Num() != 2 ||
+        (*Weapons)[0]->Type != EJson::Object || (*Weapons)[1]->Type != EJson::Object) { return false; }
+
+    Offer.TargetUnitId = Targets[0];
+    const auto First = (*Weapons)[0]->AsObject();
+    // Core presents the activation result under separate viewer namespaces
+    // for source_request_id and source_decision_result_id. Bind both rows
+    // to the same context, retaining the original proposal IDs for submission.
+    FString SelectionSource;
+    if (!String(First, TEXT("weapon_instance_id"), Offer.WeaponId) || !SafeId(Offer.WeaponId) ||
+        !String(First, TEXT("wargear_id"), Offer.WargearId) || !SafeId(Offer.WargearId) ||
+        !String(Object(First, TEXT("weapon_ability_selection_context")), TEXT("source_request_id"), SelectionSource) ||
+        !SafeId(SelectionSource) || Exact(SelectionSource, Offer.RequestId) ||
+        Exact(SelectionSource, Offer.SourceRequestId) || Exact(SelectionSource, Offer.SourceResultId)) { return false; }
+
+    for (const auto& Weapon : *Weapons)
+    {
+        FLiveCoreMeleeProfile Profile;
+        if (!ReadMeleeProfile(Weapon->AsObject(), Offer, SelectionSource, Profile)) { return false; }
+        Offer.Profiles.Add(MoveTemp(Profile));
+    }
+    return !Exact(Offer.Profiles[0].ProfileId, Offer.Profiles[1].ProfileId) &&
+        !Exact(Offer.Profiles[0].WeaponName, Offer.Profiles[1].WeaponName);
+}
+
+TSharedPtr<const FLiveCoreMeleeOffer> MeleeOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Models, const FString& GameId,
+    const FString& SessionId, const FLiveCoreState& State)
+{
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Proposal = Object(Payload, TEXT("proposal_request"));
+    FLiveCoreMeleeOffer Offer;
+    Offer.SessionId = SessionId;
+    Offer.ViewerId = State.ViewerPlayerId;
+    Offer.RequestId = State.RequestId;
+    Offer.Revision = State.ProjectionRevision;
+    Offer.ProjectionVersion = State.ProjectionVersion;
+    if (GameId.IsEmpty() || !SafeId(Offer.RequestId) || !Exact(Offer.ViewerId, TEXT("player-b")) ||
+        !IsString(Projection, TEXT("game_id"), *GameId) || !IsString(Projection, TEXT("viewer_player_id"), *Offer.ViewerId) ||
+        !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
+        !IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) ||
+        !IsString(Projection, TEXT("active_player_id"), *Offer.ViewerId) ||
+        !Revision(Projection, TEXT("battle_round"), Offer.Round) || Offer.Round != 1 ||
+        !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+        !ExactStrings(Payload, TEXT("nested_interaction_requests"), {}) || Payload->Values.Num() != 2 ||
+        !Proposal || Proposal->Values.Num() != 14 ||
+        !Exact(OfferDigest(Proposal), OfferDigest(Object(Projection, TEXT("pending_proposal"))))) { return {}; }
+
+    FString Ruleset;
+    if (!IsString(Proposal, TEXT("request_id"), *Offer.RequestId) ||
+        !IsString(Proposal, TEXT("decision_type"), TEXT("submit_melee_declaration")) ||
+        !IsString(Proposal, TEXT("proposal_kind"), TEXT("melee_declaration")) ||
+        !IsString(Proposal, TEXT("phase"), TEXT("fight")) || !MatchesInteger(Proposal, TEXT("battle_round"), Offer.Round) ||
+        !IsString(Proposal, TEXT("game_id"), *GameId) || !IsString(Proposal, TEXT("actor_id"), *Offer.ViewerId) ||
+        !IsString(Proposal, TEXT("active_player_id"), *Offer.ViewerId) ||
+        !String(Proposal, TEXT("unit_instance_id"), Offer.UnitId) || !SafeId(Offer.UnitId) ||
+        !String(Proposal, TEXT("source_decision_request_id"), Offer.SourceRequestId) || !SafeId(Offer.SourceRequestId) ||
+        !String(Proposal, TEXT("source_decision_result_id"), Offer.SourceResultId) || !SafeId(Offer.SourceResultId) ||
+        Exact(Offer.SourceRequestId, Offer.RequestId) || Exact(Offer.SourceResultId, Offer.RequestId) ||
+        Exact(Offer.SourceRequestId, Offer.SourceResultId) ||
+        !String(Proposal, TEXT("ruleset_descriptor_hash"), Ruleset) || !SafeId(Ruleset) ||
+        !DeclarationInteraction(Pending, Offer.UnitId, true) || !ReadMeleeWeapon(Proposal, Models, Offer)) { return {}; }
+    return MakeShared<FLiveCoreMeleeOffer>(MoveTemp(Offer));
 }
 
 // This one reaction is addressed to the opponent, not the player whose turn it is.
@@ -3497,7 +3630,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -3639,6 +3772,13 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 Candidate.DecisionPresentation = Candidate.Shooting.IsValid() ? ELiveCoreDecisionPresentation::Shooting :
                     ELiveCoreDecisionPresentation::ParameterizedUnsupported;
             }
+            else if (Exact(Candidate.RequestType, TEXT("submit_melee_declaration")))
+            {
+                if (Parameterized && !ExpectedGameId.IsEmpty())
+                { Candidate.Melee = MeleeOffer(P, Pending, Models, ExpectedGameId, SessionId, Candidate); }
+                Candidate.DecisionPresentation = Candidate.Melee.IsValid() ? ELiveCoreDecisionPresentation::Melee :
+                    ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+            }
             else if (Exact(Candidate.RequestType, TEXT("submit_stratagem_target_proposal")))
             {
                 Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
@@ -3746,7 +3886,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 
@@ -3902,6 +4042,46 @@ FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId, in
     Submission->SetStringField(TEXT("option_id"), OptionId);
     return Command(SessionId, CommandId, RevisionValue, &RequestId, Submission);
 }
+FString MakeMeleeCommand(const FLiveCoreState& State, const FLiveCoreMeleeOffer& Offer, const FString& CommandId, int32 Index)
+{
+    if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Melee || State.Melee.Get() != &Offer ||
+        !State.bHasSession || State.bBusy || State.bUnknown || State.bHandoffPending || State.bCanReconcile ||
+        !SafeId(CommandId) || !SafeId(State.SessionId) || !Exact(State.ViewerPlayerId, TEXT("player-b")) ||
+        !Exact(State.RequestType, TEXT("submit_melee_declaration")) || !Exact(State.SessionId, Offer.SessionId) ||
+        !Exact(State.ViewerPlayerId, Offer.ViewerId) || !Exact(State.RequestId, Offer.RequestId) ||
+        State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
+        State.SessionRevision != State.ProjectionRevision || State.ProjectionRevision != Offer.Revision ||
+        State.ProjectionVersion != Offer.ProjectionVersion || Offer.Profiles.Num() != 2 ||
+        !Offer.Profiles.IsValidIndex(Index) || Offer.Profiles[Index].Attacks <= 0) { return {}; }
+
+    const auto& Profile = Offer.Profiles[Index];
+    auto Allocation = MakeShared<FJsonObject>();
+    Allocation->SetStringField(TEXT("target_unit_instance_id"), Offer.TargetUnitId);
+    Allocation->SetNumberField(TEXT("attacks"), Profile.Attacks);
+
+    auto Row = MakeShared<FJsonObject>();
+    Row->SetStringField(TEXT("attacker_model_instance_id"), Offer.AttackerModelId);
+    Row->SetStringField(TEXT("weapon_instance_id"), Offer.WeaponId);
+    Row->SetStringField(TEXT("wargear_id"), Offer.WargearId);
+    Row->SetStringField(TEXT("weapon_profile_id"), Profile.ProfileId);
+    Row->SetArrayField(TEXT("selected_weapon_ability_ids"), TArray<TSharedPtr<FJsonValue>>{});
+    Row->SetArrayField(TEXT("target_allocations"), TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(Allocation)});
+
+    auto Payload = MakeShared<FJsonObject>();
+    Payload->SetStringField(TEXT("proposal_kind"), TEXT("melee_declaration"));
+    Payload->SetStringField(TEXT("proposal_request_id"), Offer.RequestId);
+    Payload->SetStringField(TEXT("player_id"), Offer.ViewerId);
+    Payload->SetNumberField(TEXT("battle_round"), static_cast<double>(Offer.Round));
+    Payload->SetStringField(TEXT("unit_instance_id"), Offer.UnitId);
+    Payload->SetStringField(TEXT("source_decision_request_id"), Offer.SourceRequestId);
+    Payload->SetStringField(TEXT("source_decision_result_id"), Offer.SourceResultId);
+    Payload->SetArrayField(TEXT("declarations"), TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(Row)});
+    auto Submission = MakeShared<FJsonObject>();
+    Submission->SetStringField(TEXT("submission_kind"), TEXT("parameterized_payload"));
+    Submission->SetObjectField(TEXT("payload"), Payload);
+    return Command(State.SessionId, CommandId, State.SessionRevision, &State.RequestId, Submission);
+}
+
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId)
 {
     if (Offer.EligibleCount != 1) { return {}; }
@@ -4454,6 +4634,21 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const
     Command.ExpectedRevision = State.SessionRevision;
     Command.Operation = TEXT("submit_parameterized_decision");
     Command.Body = LiveCoreProtocol::MakeShootingCommand(State, Offer, Command.Id, Selected);
+    if (Command.Body.IsEmpty()) { return false; }
+    BeginPlayerCommand(MoveTemp(Command));
+    return true;
+}
+
+bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index)
+{
+    check(IsInGameThread());
+    if (bStopped || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
+        !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
+    FPendingCommand Command;
+    Command.Id = TEXT("unreal-melee-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Command.ExpectedRevision = State.SessionRevision;
+    Command.Operation = TEXT("submit_parameterized_decision");
+    Command.Body = LiveCoreProtocol::MakeMeleeCommand(State, Offer, Command.Id, Index);
     if (Command.Body.IsEmpty()) { return false; }
     BeginPlayerCommand(MoveTemp(Command));
     return true;

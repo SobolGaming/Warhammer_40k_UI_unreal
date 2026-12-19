@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "93730de034f952fd17669b44ad0ff0bc51e540e5",
+  "criteria": "2752a699491864f7ee7d46bb8e24889a1f7b7c91",
+  "runtimeSource": "3ad8a1272411cc494cc9b6baf3c1e8a33845c0c4",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 985160369,
+    "executableSha256": "1d318ed5984d75659493f915c88de3aa75b896161f25fb132c3e5b27ec1e8643",
+    "inventory": {
+      "privatePath": ".local/development/p5melee-outside-copy.json",
+      "sha256": "01243bce2d50819dacd95897b52d89bb0045710db5b5dfa863bf7b923e6ae63e"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5melee-package-result.json",
+      "sha256": "d7a8313f756898f72752824a843aecfeb51b82497be6e56f33b781a143b8a017"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "0d8311a8bc75d64ecfbcc845c6d3a41e63363109",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5melee-visible-20261219T063547Z-7c631449b143439d8e4650194792ae80/result.json",
+    "sha256": "ff35dbdde19c58c091a238c4501dafc8c9eda9ecc2498ee87fcc324c5a2fc3a7"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T06:35:47.0924870Z",
+    "finishedUtc": "2026-12-19T06:38:34.2841311Z",
+    "gameLifetimeSeconds": 164.4123334,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 22,
+    "index": {
+      "privatePath": ".local/development/p5melee-visible-captures/index.json",
+      "sha256": "9506390d38b0eb47ce2cafd9cca078f6058b6adef66210ee504b23a0dad54047"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5melee-screen-verify.json",
+    "sha256": "4c815ddd05141491dd287211d5f2add8663968f929b4f78db034953baa08af05"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5melee-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T06:38:36.8246521Z"
+  },
+  "P5MELEE-V1": "At 1201×721, A waited. After the privacy screen B saw its fighter, A as the target, Strike with seven attacks and Sweep with 19. Review was disabled until selection. Review showed Sweep alone against A. Edit kept the selection, switching to Strike changed review to seven and Refresh cleared the review and selection at revision 240 with zero submissions.",
+  "P5MELEE-V2": "B chose and reviewed Strike again. One Confirm melee click removed both choices during the update. Core accepted once at HTTP 200 and B waited at revision 244. The private handoff to A showed Decline and Frenzied Resilience at revision 245. Neither was submitted.",
+  "limits": "One local two-vehicle game on Windows. Sweep was reviewed only. No direct hit-roll route, paid ability, split targets, damage, remote participants or Linux testing in this run.",
+  "log": {
+    "privatePath": ".local/development/p5melee-visible-20261219T063547Z-7c631449b143439d8e4650194792ae80/native.log",
+    "sha256": "0f768faffc6890c27266c3b45e158fa4999f71fed86361b40876e11c26e600a6"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "3ad8a1272411cc494cc9b6baf3c1e8a33845c0c4"
+}
