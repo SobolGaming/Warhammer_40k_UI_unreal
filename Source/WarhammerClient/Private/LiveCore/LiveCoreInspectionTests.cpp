@@ -268,6 +268,92 @@ bool FLiveCoreInspectionDisclosureTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreHoverHitTest,
+    "Warhammer.LiveCore.Unit.Inspection.HoverHit", InspectionFlags)
+bool FLiveCoreHoverHitTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    FLiveCoreModel Hull = State.Models[0];
+    Hull.Id = TEXT("model:a/ISSUED");
+    Hull.OwnerPlayerId = State.ViewerPlayerId;
+    Hull.PositionInches.X += 10;
+    Hull.Rectangle = FLiveCoreRectangle{7.5, 5.0, 0};
+    Hull.RadiusInches = 0;
+    State.Models.Add(Hull);
+    const FString Selection = ModelSummary(State, 0);
+    FModelHover Hover;
+    auto Move = [&](double X)
+    {
+        return Hover.Update(State, PickModel(State, FVector(X, 8.89, 100), FVector(0, 0, -1)));
+    };
+    FLiveCoreState Invalid = State;
+    Invalid.Models[0].Id = TEXT("first\nsecond");
+    TestFalse(TEXT("No multiline identity"), Hover.Update(Invalid, 0));
+    Invalid.Models[0] = State.Models[0];
+    Invalid.Models[0].OwnerPlayerId = TEXT("PLAYER-B");
+    TestFalse(TEXT("Unknown owner"), Hover.Update(Invalid, 0));
+    TestTrue(TEXT("No hit initially"), Hover.Details(State).IsEmpty());
+    TestTrue(TEXT("Visible opponent under hidden decision"), Move(10.795));
+    const FString First = Hover.Details(State);
+    TestTrue(TEXT("Exact board ID, owner and Core inches only"),
+        First.Contains(TEXT("model:a/Issued"), ESearchCase::CaseSensitive) &&
+        First.Contains(TEXT("player-b")) && First.Contains(TEXT("Position (in)   X 29.250   Y 31.500   Z 2.750")) &&
+        !First.Contains(State.SessionId) && !First.Contains(State.ViewerPlayerId));
+    TestFalse(TEXT("Moving on the same token needs no text update"), Move(11.0));
+    TestTrue(TEXT("Move directly to the rectangular support"), Move(36.195));
+    const FString Second = Hover.Details(State);
+    TestTrue(TEXT("Only the exact new model is shown"),
+        Second.Contains(Hull.Id, ESearchCase::CaseSensitive) && Second.Contains(Hull.OwnerPlayerId) &&
+        !Second.Contains(State.Models[0].Id, ESearchCase::CaseSensitive));
+    TestTrue(TEXT("Empty space clears the readout"), Move(0.0) && Hover.Details(State).IsEmpty());
+    TestFalse(TEXT("Empty space stays idle"), Move(0.0));
+    TestTrue(TEXT("Explicit cancellation discards the hit"),
+        Move(10.795) && Hover.Clear() && Hover.Details(State).IsEmpty() && !Hover.Clear());
+    TestEqual(TEXT("Previous inspection still resolves"), ModelSummary(State, 0), Selection);
+    TestEqual(TEXT("No action accepted"), State.AcceptedActionCount, 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreHoverInvalidationTest,
+    "Warhammer.LiveCore.Unit.Inspection.HoverInvalidation", InspectionFlags)
+bool FLiveCoreHoverInvalidationTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    const FLiveCoreState State = InspectionState();
+    auto Check = [&](const TCHAR* Reason, auto Change)
+    {
+        FModelHover Hover;
+        Hover.Update(State, 0);
+        FLiveCoreState Next = State;
+        Change(Next);
+        TestTrue(Reason, Hover.IsCurrent(State) && !Hover.IsCurrent(Next) && Hover.Details(Next).IsEmpty());
+    };
+    Check(TEXT("Busy before any new delivery"), [](auto& S) { S.bBusy = true; });
+    Check(TEXT("Handoff curtain"), [](auto& S) { S.bHandoffPending = true; });
+    Check(TEXT("Unknown outcome"), [](auto& S) { S.bUnknown = true; });
+    Check(TEXT("Reconciliation"), [](auto& S) { S.bCanReconcile = true; });
+    Check(TEXT("Last visible snapshot"), [](auto& S) { S.bDisplayDeclineSnapshot = true; });
+    Check(TEXT("Viewer changed"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Check(TEXT("Session case changed"), [](auto& S) { S.SessionId = S.SessionId.ToUpper(); });
+    Check(TEXT("Same-revision refresh"), [](auto& S) { ++S.ProjectionVersion; });
+    Check(TEXT("New revision"), [](auto& S) { ++S.ProjectionRevision; ++S.SessionRevision; });
+    Check(TEXT("Stale receipt"), [](auto& S) { ++S.SessionRevision; });
+    Check(TEXT("Failed read"), [](auto& S) { LiveCoreProtocol::InvalidateProjectionPresentation(S); });
+    Check(TEXT("Index reused"), [](auto& S) { S.Models[0].Id = TEXT("model:a/ISSUED"); });
+    Check(TEXT("Owner missing"), [](auto& S) { S.Models[0].OwnerPlayerId.Reset(); });
+    Check(TEXT("Position changed"), [](auto& S) { S.Models[0].PositionInches.Z += 1; });
+    Check(TEXT("Placed token removed"), [](auto& S) { S.Models.Reset(); });
+    FModelHover Hover;
+    Hover.Update(State, 0);
+    FLiveCoreState Busy = State;
+    Busy.bBusy = true;
+    TestTrue(TEXT("Invalid delivery clears even with the same index"),
+        Hover.Update(Busy, 0) && !Hover.IsCurrent(State) && Hover.Details(State).IsEmpty());
+    TestFalse(TEXT("No invalid index fallback"), Hover.Update(State, State.Models.Num()));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInspectionGestureTest,
     "Warhammer.LiveCore.Unit.Inspection.PrimaryClickOwnership", InspectionFlags)
 bool FLiveCoreInspectionGestureTest::RunTest(const FString& Parameters)

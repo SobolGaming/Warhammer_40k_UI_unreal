@@ -119,7 +119,7 @@ struct FLiveCoreScene
     void Changed();
     void RebuildBoard();
     void Shutdown();
-    void UpdateCameraLayout(const FGeometry& Geometry);
+    bool UpdateCameraLayout(const FGeometry& Geometry);
     void UpdateCamera();
     void FrameBoard();
 
@@ -128,6 +128,8 @@ struct FLiveCoreScene
     int32 AimingRow() const { return Aim.ActiveRow(Session->GetState()); }
     FReply BeginAim(int32 Index, int32 Via);
     void CancelAim();
+    bool BoardRay(const FVector2D& Absolute, FVector& Origin, FVector& Ray) const;
+    int32 PickToken(const FVector& Origin, const FVector& Ray) const;
     void ClickAt(const FVector2D& Absolute, bool bAimingAtPress);
     void SetSelectedModel(int32 Index)
     {
@@ -1891,7 +1893,38 @@ public:
     void Construct(const FArguments&, FLiveCoreScene* InScene) { Scene = InScene; SetCanTick(true); }
     virtual bool SupportsKeyboardFocus() const override { return true; }
     virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(100, 100); }
-    virtual void Tick(const FGeometry& G, double, float) override { if (Scene) { Scene->UpdateCameraLayout(G); } }
+    // The card is a sibling over the board, outside both scrolling inspectors.
+    // It never intercepts pointer input or changes the arranged camera area.
+    TSharedRef<SWidget> MakeHoverLayer()
+    {
+        using namespace LiveHud;
+        return SAssignNew(HoverLayer, SBox).Visibility(EVisibility::Collapsed)
+            .HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(12, CameraHelpHeight + 8, 12, 8))
+            .Clipping(EWidgetClipping::ClipToBounds)
+            [SNew(SBorder).BorderImage(White()).BorderBackgroundColor(Layer).Padding(14, 9)
+                [SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)[Label(TEXT("HOVER"), 10, Brass, true)]
+                    + SVerticalBox::Slot().AutoHeight()
+                    [SAssignNew(HoverText, STextBlock).Font(Font(11)).ColorAndOpacity(Ice)
+                        .WrapTextAt(480).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)]]];
+    }
+    void ClearHover()
+    {
+        if (!Hover.Clear()) { return; }
+        HoverLayer->SetVisibility(EVisibility::Collapsed);
+        HoverText->SetText(FText::GetEmpty());
+    }
+    virtual void Tick(const FGeometry& G, double, float) override
+    {
+        if (!Scene) { return; }
+        if (!Scene->UpdateCameraLayout(G) || !IsHovered() || !Hover.IsCurrent(Scene->Session->GetState()))
+        { ClearHover(); }
+    }
+    virtual void OnMouseLeave(const FPointerEvent& E) override
+    {
+        ClearHover();
+        SLeafWidget::OnMouseLeave(E);
+    }
     virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&,
         FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
     {
@@ -1912,6 +1945,7 @@ public:
     }
     void Cancel(bool bDeactivate = true)
     {
+        ClearHover();
         if (Scene) { Scene->CancelAim(); }
         if (bDeactivate) { Policy.FocusChanged(false); } else { Policy.CaptureLost(); }
         if (FSlateApplication::IsInitialized() && HasMouseCaptureByUser(CaptureUser, CapturePointer))
@@ -1928,6 +1962,7 @@ public:
     void Detach() { Cancel(); Scene = nullptr; }
     virtual FReply OnMouseButtonDown(const FGeometry& G, const FPointerEvent& E) override
     {
+        ClearHover();
         using namespace Warhammer::Migration::E02;
         const FKey Button = E.GetEffectingButton();
         if (Button != EKeys::LeftMouseButton && Button != EKeys::RightMouseButton && Button != EKeys::MiddleMouseButton)
@@ -1956,7 +1991,34 @@ public:
     }
     virtual FReply OnMouseMove(const FGeometry& G, const FPointerEvent& E) override
     {
-        if (!Scene || !Policy.Snapshot().Capture.IsSet()) { return FReply::Unhandled(); }
+        if (!Scene) { return FReply::Unhandled(); }
+        if (!Policy.Snapshot().Capture.IsSet())
+        {
+            const auto Cursor = Sample(G, E);
+            if (!Cursor.bInsideViewport || E.IsTouchEvent() || !E.GetPressedButtons().IsEmpty() ||
+                !FSlateApplication::Get().IsActive() || Scene->AimingRow() != INDEX_NONE)
+            { ClearHover(); }
+            // A stationary synthetic move after refresh or cancellation must not repopulate the card.
+            else if (!E.GetCursorDelta().IsZero())
+            {
+                FVector Origin, Ray;
+                const int32 Hit = Scene->BoardRay(Cursor.ScreenPhysical, Origin, Ray)
+                    ? Scene->PickToken(Origin, Ray) : INDEX_NONE;
+                const auto& State = Scene->Session->GetState();
+                if (Hover.Update(State, Hit))
+                {
+                    const FString Details = Hover.Details(State);
+                    HoverText->SetText(FText::FromString(Details));
+                    HoverLayer->SetVisibility(Details.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
+                }
+                if (Hit != INDEX_NONE)
+                {
+                    HoverLayer->SetVAlign(Cursor.Logical.Y * 2 > G.GetLocalSize().Y + CameraHelpHeight
+                        ? VAlign_Top : VAlign_Bottom);
+                }
+            }
+            return FReply::Unhandled();
+        }
         if (!MatchesCapture(E)) { return FReply::Unhandled(); }
         if (!HasMouseCaptureByUser(CaptureUser, CapturePointer)) { Policy.FocusChanged(false); return FReply::Handled(); }
         Apply(Policy.Move(Sample(G, E)));
@@ -1983,6 +2045,7 @@ public:
         // Editing the endpoint does not silently hand keyboard ownership to the board.
         if (!Scene || !HasKeyboardFocus()) { return FReply::Unhandled(); }
         if (Policy.Snapshot().Capture.IsSet() && !MatchesCapture(E)) { return FReply::Unhandled(); }
+        ClearHover();
         Apply(Policy.Wheel(Sample(G, E), {}, E.GetWheelDelta()));
         return FReply::Handled();
     }
@@ -1991,6 +2054,7 @@ public:
         using namespace Warhammer::Migration::E02;
         if (E.GetKey() == EKeys::Escape)
         {
+            ClearHover();
             if (Scene) { Scene->CancelAim(); }
             const auto Effect = Policy.Escape(); FReply Reply = FReply::Handled();
             if (Effect.bReleaseCapture) { Reply.ReleaseMouseCapture(); }
@@ -2009,7 +2073,10 @@ public:
     { Policy.FocusChanged(true); Invalidate(EInvalidateWidgetReason::Paint); return FReply::Handled(); }
     virtual void OnFocusLost(const FFocusEvent&) override { Cancel(); Invalidate(EInvalidateWidgetReason::Paint); }
     virtual void OnMouseCaptureLost(const FCaptureLostEvent&) override
-    { if (Policy.Snapshot().Capture.IsSet()) { Policy.FocusChanged(false); } }
+    {
+        ClearHover();
+        if (Policy.Snapshot().Capture.IsSet()) { Policy.FocusChanged(false); }
+    }
 #if WITH_DEV_AUTOMATION_TESTS && WITH_E02_AUTOMATION_DRIVER
     void BeginInputProof() { PolicyBeforeInputProof = Policy; }
     void EndInputProof()
@@ -2029,6 +2096,9 @@ public:
     }
 #endif
 private:
+    Warhammer::LiveCore::FModelHover Hover;
+    TSharedPtr<SBox> HoverLayer;
+    TSharedPtr<STextBlock> HoverText;
     bool bAimingAtPress = false;
     bool MatchesCapture(const FPointerEvent& E) const
     { return CaptureUser == static_cast<int32>(E.GetUserIndex()) && CapturePointer == static_cast<int32>(E.GetPointerIndex()); }
@@ -2144,7 +2214,10 @@ void FLiveCoreScene::Attach()
             const auto Current = WeakSession.Pin();
             return Current.IsValid() && !Current->GetState().bHandoffPending ? EVisibility::Visible : EVisibility::Hidden;
         });
-    Panel = SNew(SLiveCorePanel, this, StaticCastSharedRef<SWidget>(CameraSurface.ToSharedRef()));
+    const auto Board = SNew(SOverlay).Visibility(EVisibility::SelfHitTestInvisible)
+        + SOverlay::Slot()[CameraSurface.ToSharedRef()]
+        + SOverlay::Slot()[CameraSurface->MakeHoverLayer()];
+    Panel = SNew(SLiveCorePanel, this, StaticCastSharedRef<SWidget>(Board));
     Overlay = Panel;
     Viewport()->AddViewportWidgetContent(Overlay.ToSharedRef(), 10);
     // UE 5.8 Slate draws can pin the scene viewport on the render thread.
@@ -2173,6 +2246,7 @@ FReply FLiveCoreScene::BeginAim(int32 Index, int32 Via)
     CancelAim();
     if (!CameraSurface.IsValid() || !CameraNavigation.IsReady() || !CameraError.IsEmpty() ||
         !Aim.Arm(Session->GetState(), Index, Via)) { return FReply::Handled(); }
+    CameraSurface->ClearHover();
     // The next board click is a coordinate even when there are no placed tokens.
     return FReply::Handled().SetUserFocus(CameraSurface.ToSharedRef(), EFocusCause::SetDirectly);
 }
@@ -2184,22 +2258,42 @@ void FLiveCoreScene::CancelAim()
     if (CameraSurface.IsValid()) { CameraSurface->Invalidate(EInvalidateWidgetReason::Paint); }
 }
 
-void FLiveCoreScene::ClickAt(const FVector2D& Absolute, bool bAimingAtPress)
+bool FLiveCoreScene::BoardRay(const FVector2D& Absolute, FVector& Origin, FVector& Ray) const
 {
     const auto& State = Session->GetState();
-    if (!Warhammer::LiveCore::CanInspect(State) || !CameraNavigation.IsReady() || !CameraError.IsEmpty()
-        || RenderedProjectionVersion != State.ProjectionVersion || RenderedSession != State.SessionId
-        || !Viewport() || !Viewport()->Viewport) { return; }
+    if (!Warhammer::LiveCore::CanInspect(State) || !CameraNavigation.IsReady() || !CameraError.IsEmpty() ||
+        RenderedProjectionVersion != State.ProjectionVersion ||
+        !RenderedSession.Equals(State.SessionId, ESearchCase::CaseSensitive) ||
+        !RenderedViewer.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
+        !Viewport() || !Viewport()->Viewport) { return false; }
     const auto Widget = Viewport()->GetGameViewportWidget();
     APlayerController* Controller = World()->GetFirstPlayerController();
-    if (!Widget.IsValid() || !Controller) { return; }
+    if (!Widget.IsValid() || !Controller) { return false; }
     const auto& Root = Widget->GetCachedGeometry();
     const FVector2D Size = Root.GetLocalSize();
-    if (Size.X <= 0 || Size.Y <= 0) { return; }
-    // Use the whole viewport's pixel space, including the panel offset and DPI.
-    const FVector2D Pixel = Root.AbsoluteToLocal(Absolute) * FVector2D(Viewport()->Viewport->GetSizeXY()) / Size;
+    const FVector2D Pixels(Viewport()->Viewport->GetSizeXY());
+    if (Size.X <= 0 || Size.Y <= 0 || !Pixels.Equals(CameraNavigation.GetLayout().ViewportPixels, 0.1))
+    { return false; }
+    // The event is in desktop Slate space. Deprojection expects full viewport pixels,
+    // including the HUD offset and DPI. The surface's logical coordinates are only for input bounds.
+    const FVector2D Pixel = Root.AbsoluteToLocal(Absolute) * Pixels / Size;
+    if (Pixel.ContainsNaN() || Pixel.X < 0 || Pixel.Y < 0 || Pixel.X >= Pixels.X || Pixel.Y >= Pixels.Y)
+    { return false; }
+    return Controller->DeprojectScreenPositionToWorld(Pixel.X, Pixel.Y, Origin, Ray);
+}
+
+int32 FLiveCoreScene::PickToken(const FVector& Origin, const FVector& Ray) const
+{
+    const int32 Hit = Warhammer::LiveCore::PickModel(Session->GetState(), Origin, Ray);
+    return ModelTokens.IsValidIndex(Hit) && ModelTokens[Hit].IsValid() && ModelTokens[Hit]->IsVisible()
+        ? Hit : INDEX_NONE;
+}
+
+void FLiveCoreScene::ClickAt(const FVector2D& Absolute, bool bAimingAtPress)
+{
     FVector Origin, Ray;
-    if (!Controller->DeprojectScreenPositionToWorld(Pixel.X, Pixel.Y, Origin, Ray)) { return; }
+    if (!BoardRay(Absolute, Origin, Ray)) { return; }
+    const auto& State = Session->GetState();
     const bool bAiming = AimingRow() != INDEX_NONE;
     if (bAimingAtPress != bAiming) { return; }
     if (bAiming)
@@ -2215,8 +2309,7 @@ void FLiveCoreScene::ClickAt(const FVector2D& Absolute, bool bAimingAtPress)
         CancelAim();
         return;
     }
-    const int32 Hit = Warhammer::LiveCore::PickModel(State, Origin, Ray);
-    SetSelectedModel(ModelTokens.IsValidIndex(Hit) && ModelTokens[Hit].IsValid() ? Hit : INDEX_NONE);
+    SetSelectedModel(PickToken(Origin, Ray));
 }
 
 bool FLiveCoreScene::CanDrawGrid() const
@@ -2382,24 +2475,24 @@ void FLiveCoreScene::Shutdown()
     if (Light.IsValid()) { Light->Destroy(); }
 }
 
-void FLiveCoreScene::UpdateCameraLayout(const FGeometry& G)
+bool FLiveCoreScene::UpdateCameraLayout(const FGeometry& G)
 {
-    if (Session->GetState().bHandoffPending) { return; }
-    if (!Viewport() || !Viewport()->Viewport || !Camera.IsValid() || !World()->GetFirstPlayerController()) { return; }
+    if (Session->GetState().bHandoffPending) { return false; }
+    if (!Viewport() || !Viewport()->Viewport || !Camera.IsValid() || !World()->GetFirstPlayerController()) { return false; }
     const auto ViewportWidget = Viewport()->GetGameViewportWidget();
-    if (!ViewportWidget.IsValid()) { return; }
+    if (!ViewportWidget.IsValid()) { return false; }
     const FGeometry& Root = ViewportWidget->GetCachedGeometry();
     const FVector2D Logical = Root.GetLocalSize();
     const FIntPoint Pixels = Viewport()->Viewport->GetSizeXY();
-    if (Logical.X <= 0 || Logical.Y <= 0 || Pixels.X <= 0 || Pixels.Y <= 0) { return; }
+    if (Logical.X <= 0 || Logical.Y <= 0 || Pixels.X <= 0 || Pixels.Y <= 0) { return false; }
     const FVector2D Scale(Pixels.X / Logical.X, Pixels.Y / Logical.Y);
     const FVector2D Min = Root.AbsoluteToLocal(G.LocalToAbsolute(FVector2D(0, CameraHelpHeight)));
     const FVector2D Max = Root.AbsoluteToLocal(G.LocalToAbsolute(G.GetLocalSize()));
     FSceneViewProjectionData Data;
     ULocalPlayer* Player = World()->GetFirstPlayerController()->GetLocalPlayer();
-    if (!Player || !Player->GetProjectionData(Viewport()->Viewport, Data) || !Data.IsValidViewRectangle()) { return; }
+    if (!Player || !Player->GetProjectionData(Viewport()->Viewport, Data) || !Data.IsValidViewRectangle()) { return false; }
     if (!Data.IsPerspectiveProjection() || Data.GetConstrainedViewRect().Min != FIntPoint::ZeroValue || Data.GetConstrainedViewRect().Size() != Pixels)
-    { CameraError = TEXT("Camera: a full single-player perspective viewport is required."); return; }
+    { CameraError = TEXT("Camera: a full single-player perspective viewport is required."); return false; }
     Warhammer::LiveCore::FCameraLayout Layout;
     Layout.ViewportPixels = FVector2D(Pixels); Layout.PixelsPerLogicalUnit = Scale.Y *
         G.GetAccumulatedLayoutTransform().GetScale() / Root.GetAccumulatedLayoutTransform().GetScale();
@@ -2412,6 +2505,7 @@ void FLiveCoreScene::UpdateCameraLayout(const FGeometry& G)
     { CameraSurface->Cancel(false); }
     CameraNavigation.SetLayout(Layout);
     CameraError = CameraNavigation.GetError(); UpdateCamera();
+    return CameraNavigation.IsReady();
 }
 
 void FLiveCoreScene::UpdateCamera()
@@ -2423,6 +2517,7 @@ void FLiveCoreScene::UpdateCamera()
 
 void FLiveCoreScene::FrameBoard()
 {
+    if (CameraSurface.IsValid()) { CameraSurface->ClearHover(); }
     if (CameraNavigation.FrameBoard()) { UpdateCamera(); }
     CameraError = CameraNavigation.GetError();
 }

@@ -56,6 +56,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Normal shooting declaration](docs/development/p5-normal-declaration.md)** supports a single legal weapon and a single opposing target between two single-model units. Check the shooter, target and weapon under **Action**. Choose **Review**, then **Confirm shot** to send once. **Cancel**, **Refresh** and **Hand off** discard the review. Core determines which weapons are available and issues the next decision.
 
+[Point at a model](docs/development/p3-board-hover.md) to see its ID, owner and position in inches. To compare it to a different model, click the first model and point to the second. The inspector keeps the selected model. Moving away closes the temporary readout.
+
 Use **Session → Advisory grid** for a [one-inch or five-inch grid](docs/development/p3-board-grid.md). It starts off and clears on refresh, submission or handoff. Zoom in if the lines are too close to display. The grid never snaps model positions or paths.
 
 **[Roster focus](docs/development/p3-roster-focus.md)** lists the visible placed units above the original army selections. Click a row to inspect a model. When Core offers the squad for Movement, its Action entry and models highlight together. Inspecting is local. Use **Submit now** to choose the unit. The same list appears beside the board in wide windows.

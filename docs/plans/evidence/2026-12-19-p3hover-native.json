@@ -1,0 +1,137 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "95032361550522f096c2f186ae80e18b6386e6f9",
+  "criteria": "c8da76499cc523e3335c45ca5a4cbe30a77c2802",
+  "runtimeSource": "7fa82113520c7dbbd5e872c8e872a1fa126c807b",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 989235377,
+    "executableSha256": "fa764d25810429899350a42bcdb8a31fa33d900c137c67de0dd050c8ce78de73",
+    "inventory": {
+      "privatePath": ".local/development/p3hover-outside-copy.json",
+      "sha256": "8dd5d2a2c7e17ee2789616a025667d96017dd2d8183c284fc06a310870bebe6e"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3hover-package-result.json",
+      "sha256": "0ff580528c79a7e1046cf5ba8f2007cd58f295269027c91fc943b789f6f06fb6"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T133357Z-b34c0c5d/uat-stdout.log",
+      "sha256": "777defc9217de93480c853f38bec859bb207648b012c81900cdfd98430721fd3"
+    },
+    "startedUtc": "2026-12-19T13:33:57.3770632Z",
+    "finishedUtc": "2026-12-19T13:35:21.2745848Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3hover-offline.json",
+    "sha256": "2c6abb483c3b47e3337993186771bc9cabac317fd21e83c4cac4d47165b4871f"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T133605Z-aeeb9a2b1c014694859d182c7fe3b575/result.json",
+        "sha256": "b8172b19e2bdae1a67c63bce54b093aa98a9eed52b47003ab2fc276a0a9809d4"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T133612Z-9a66843ac6e1472fb10122f88a7599ea/result.json",
+        "sha256": "f785a52d76c3b21ddd99af9112c229c03d7f67bd55137a6e2aa30934d7ebff7c"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 152,
+      "report": {
+        "privatePath": ".local/development/p3hover-unit-20261219T133525Z/result.json",
+        "sha256": "ddcc36cec920c7028a92144c4b0dd95e4c2203d7e815a3f8b314ec6e65064df6"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T133700Z-2821ac73edfc4f28b21124927a155668/result.json",
+        "sha256": "68d9b878b8c69b07325f7fec0609afda475b1a9702e5fd5b364ab0e46ec03151"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3hover-attach-result.json",
+        "sha256": "632594d914851f00c7e3b756f8284125fbbd9efd5995b09023d1022fc6fef5c9"
+      }
+    },
+    "FocusSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3hover-ingress-20261219T133802Z/result.json",
+        "sha256": "f817146c378b8f1a0029c9898f129c529129b21673b3a10f5b179be91683bb2e"
+      },
+      "views": {
+        "privatePath": ".local/development/p3hover-ingress-verification.json",
+        "sha256": "7360c8318fe96fc8f83911de5a648ba28c56bda11e690ad2a3da3e94a8e24f8e"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T133722Z-1d8f98657d314b39bd2c890b17cec762/receipt.json",
+      "sha256": "32109524a0a6f56632ff24524efed021fc7bd43dec018cb550e84e72ac9efcfc"
+    },
+    "normalExitSeconds": 1.120634,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p3hover-real-outer-stop.json",
+    "sha256": "25a8f980c5e07b4f69d67ccea2ede0a8121e0f699953786c13f6488304f167e0"
+  },
+  "testsFinishedUtc": "2026-12-19T13:38:24.9175600Z",
+  "helperRevision": "7fa82113520c7dbbd5e872c8e872a1fa126c807b",
+  "offlineVerifier": {
+    "passed": 356,
+    "report": {
+      "privatePath": ".local/development/p3hover-verifier.json",
+      "sha256": "1e5d19c73a91e3d3a1cf1fe293bb688aae4f45c5316d35884d2435ad139c1e3c"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 670,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3hover-code.md",
+      "sha256": "a3ba323232c600db3b5f69953c17c5679e460e0a56891c6c635bb37423e5e5ce"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3hover-req.md",
+      "sha256": "88547194d62bb456ad22a98733189de47ff2395625d1222c3f36d40631fa7607"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-board-hover.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "Transient inspection and picking controls passed on the first Movement board. One explicit selection opened A’s movement actions. Both player views confirmed all fourteen model records were unchanged. The dedicated host exited normally in 1.12 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Hover omits IDs longer than 256 characters although projection accepts up to 4096. Attachments, split units and Linux remain unverified."
+}
