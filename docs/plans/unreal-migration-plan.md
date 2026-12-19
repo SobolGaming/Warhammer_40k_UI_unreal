@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 395, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 396, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -20,10 +20,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live oval inspection test. Check both public views for unchanged models and decisions.
-- [ ] **P3INSPECTOR-V1 — Read both model IDs.** Check both complete identifiers in the compact inspector. Compare with the issued IDs. Confirm zero accepted commands.
-- [ ] **P3INSPECTOR-V2 — Read the same IDs in the sidebar.** Hand off to B privately. Maximize and read both full identifiers, details and poses. Verify refresh, handback and the unchanged choice.
+- [x] **P3INSPECTOR-V1 — Read both model IDs.** Check both complete identifiers in the compact inspector. Compare with the issued IDs. Confirm zero accepted commands.
+- [x] **P3INSPECTOR-V2 — Read the same IDs in the sidebar.** Hand off to B privately. Maximize and read both full identifiers, details and poses. Verify refresh, handback and the unchanged choice.
 
-Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-inspector-id.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-inspector-id.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -36,6 +36,10 @@ The tested Windows x64 Development Game at `e663f7a` has 50 files (991,419,569 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3inspector\e663f7a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P3INSPECTOR-V1 and P3INSPECTOR-V2 passed](evidence/2026-12-19-p3inspector-visible.json) using Computer Use from 17:53:19 to 18:00:07 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `e663f7a` at checkpoint `d3e807b` with a separate Core 49.3.0 host. In the compact 1201 × 721 window A could read both IDs through the final 001. Both matched hover. Scrolling showed the owners, poses, supports and wounds. Neither selection submitted a command. B saw no action for A. At 3840 × 2088 the board pick and roster pick showed the same full IDs wrapped in the sidebar with positions (11.5, 58, 0) and (40, 57.4, 0) facing 0° and 180°. Refresh cleared the selection. A returned through the privacy screen to the original Forgefiend choice at revision 71. A second game checked scrolling in the maximized sidebar for both models. The game and launcher exited normally on both runs. Both views confirmed the original revision, unchanged decision and both poses. The host survived the client and stopped normally. The linked evidence indexes the private reports and 34 screenshots. No owner retest is required.
 
 ## P2-OPENB — Open an existing local session directly as Player B
 
@@ -3041,7 +3045,7 @@ Verification:
 
 ### P3 — Complete battlefield presentation, picking and selection
 
-[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-SEL4](#p3-sel4--keep-model-identifiers-readable-in-placement-and-path-rows) verified the full issued IDs in the ground editor. [P3-OVAL1](#p3-oval1--inspect-placed-elliptical-supports-on-the-board) verified viewing and selecting a placed ellipse. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-SEL4](#p3-sel4--keep-model-identifiers-readable-in-placement-and-path-rows) verified the full issued IDs in the ground editor. [P3-OVAL1](#p3-oval1--inspect-placed-elliptical-supports-on-the-board) verified viewing and selecting a placed ellipse. [P3-SEL5](#p3-sel5--show-the-full-model-identifier-in-the-inspector) verified the long model IDs on the oval and rectangular vehicles in both layouts. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
 
 Implementation:
 

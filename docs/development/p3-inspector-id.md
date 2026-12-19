@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p3inspector-client-executable.txt
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p3inspector-native.json) and [P3INSPECTOR-V1 and V2](../plans/evidence/2026-12-19-p3inspector-visible.json) passed. Reproduction is optional.
+
 ## P3INSPECTOR-V1 — Read both model IDs
 
 1. Open as A in a compact window. Select the Forgefiend. Compare the inspector with the full hover ID `vehicles-a:forgefiend-1:000002638:forgefiend:001`.

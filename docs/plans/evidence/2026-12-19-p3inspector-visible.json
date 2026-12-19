@@ -1,0 +1,124 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "3f432ededc1dfd42b58940ef89b0c8171a102d94",
+  "criteria": "709c316525d55143e70ddb57c4fa86bc899e5b37",
+  "runtimeSource": "e663f7a03c499811803bc29cdc8ae65d6b1c58d4",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 991419569,
+    "executableSha256": "f122541cfdce412fa5c26a7c4da646e3261356b525877e177659dbba898a5fbc",
+    "inventory": {
+      "privatePath": ".local/development/p3inspector-outside-copy.json",
+      "sha256": "d77f60d2bcaed002f0d1e8b8c1cfef01a265c36c30c5d726d84d252f007ef581"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3inspector-package-result.json",
+      "sha256": "d10ef9cf78f59db7c03720a0cfe2a363bbc1191aef6d6fac7c78553821f4f782"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "d3e807bc40dce2799e37e62afeb7abe9a817ea4b",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3inspector-visible-20261219T175847Z-c040f34c93424f16af12609ba42a7289/result.json",
+    "sha256": "1f3f8554c8bf1f651afd90d49c8f98b49298ac604532f082729b1c4153a5631c"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T17:58:47.9813234Z",
+    "finishedUtc": "2026-12-19T18:00:07.9589867Z",
+    "gameLifetimeSeconds": 77.1634014,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 34,
+    "index": {
+      "privatePath": ".local/development/p3inspector-visible-captures/index.json",
+      "sha256": "6b1f6dad23b3c7e5ca1760e97313e613a87b56fbc7e927059e45ce57711fbe04"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "firstRunCount": 24,
+    "resized": [
+      2882,
+      1668
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3inspector-screen-verify.json",
+    "sha256": "8062dbc1f1d85cb6991612e1746a73c96a96995fc71fbcfddf07661cade6f3cb"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3inspector-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T18:00:09.1366406Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p3inspector-visible-20261219T175847Z-c040f34c93424f16af12609ba42a7289/native.log",
+    "sha256": "2e6dde5cfb7a68954f5bc263129d0487bfa8ffd11e9dc314f8c3eb6e47d57f79"
+  },
+  "closeMarkers": 1,
+  "earlierRun": {
+    "launch": {
+      "privatePath": ".local/development/p3inspector-visible-20261219T175319Z-f4513863e8c04d4c803fe3bfefe01426/result.json",
+      "sha256": "b882e38b76fd78b511dd449ef5f27635676f5742dc23caa16eba3f785912290f"
+    },
+    "observation": {
+      "startedUtc": "2026-12-19T17:53:19.0358265Z",
+      "finishedUtc": "2026-12-19T17:57:31.2442549Z",
+      "gameLifetimeSeconds": 249.4925377,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "verification": {
+      "privatePath": ".local/development/p3inspector-first-verify.json",
+      "sha256": "818ae17f99f56248dd927db0147fc38af8a6afd6dcc92826dd5d25cd87cd46ba"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p3inspector-first-stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "screenResult": {
+      "status": "PASS",
+      "confirmedViews": 2,
+      "health": "ATTACHED_HEALTHY",
+      "verifiedUtc": "2026-12-19T17:57:32.3915437Z"
+    },
+    "log": {
+      "privatePath": ".local/development/p3inspector-visible-20261219T175319Z-f4513863e8c04d4c803fe3bfefe01426/native.log",
+      "sha256": "4baac0405368726558fc231b9ed405818f35ce4b8e8b7fda5d79c1b64686f074"
+    },
+    "closeMarkers": 1
+  },
+  "P3INSPECTOR-V1": "In the compact 1201 × 721 window A could read both IDs through the final 001. Both matched hover. Scrolling showed the owners, poses, supports and wounds. Neither selection submitted a command.",
+  "P3INSPECTOR-V2": "B saw no action for A. At 3840 × 2088 the board pick and roster pick showed the same full IDs wrapped in the sidebar with positions (11.5, 58, 0) and (40, 57.4, 0) facing 0° and 180°. Refresh cleared the selection. A returned through the privacy screen to the original Forgefiend choice at revision 71. A second game checked scrolling in the maximized sidebar for both models.",
+  "limits": "Two issued IDs in two layouts. The first run used the compact scroll box. The second checked the sidebar scroll box separately.",
+  "helperRevision": "e663f7a03c499811803bc29cdc8ae65d6b1c58d4"
+}
