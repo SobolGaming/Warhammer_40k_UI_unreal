@@ -434,6 +434,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     OtherActor,
     UnsupportedActor,
     FiniteOptions,
+    UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
     Shooting,
@@ -505,6 +506,8 @@ struct FLiveCoreState
     TOptional<LiveCoreAttackOutcome::FChargeResult> ChargeOutcome;
     TOptional<LiveCoreAttackOutcome::FShockResult> ShockOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
+    bool bEndTurnScoring = false;
+    FString FiniteOptionLabel(int32 Index) const;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;
     TArray<FLiveCoreTerrain> Terrain;

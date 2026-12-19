@@ -487,6 +487,7 @@ public:
                     if (V.RequestType.Equals(TEXT("select_shooting_type"), ESearchCase::CaseSensitive))
                     { return FText::FromString(TEXT("Choose a shooting type")); }
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
+                    if (V.bEndTurnScoring) { return FText::FromString(TEXT("End of turn scoring")); }
                     if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
                     if (V.AttackDice.IsSet()) { return FText::FromString(TEXT("Re-roll one attack die")); }
                     if (V.FightStart.IsSet()) { return FText::FromString(V.FightStart->Ability); }
@@ -604,7 +605,14 @@ public:
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRedeployment())
                             { return FText::FromString(TEXT("Redeploy on the ground (Z 0). Blue tokens show current positions. Type new X/Y in inches or use Pick X/Y, then set facing in degrees.")); }
                             return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
+                        case ELiveCoreDecisionPresentation::UnsupportedScoringOrder:
+                            return FText::FromString(TEXT("This end of turn order is unsupported or incomplete. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::FiniteOptions:
+                            if (Value.bEndTurnScoring)
+                            {
+                                return FText::FromString(TEXT("Primary    /    Outmanoeuvre\nFixed secondary    /    Bring It Down\n")
+                                    TEXT("Choose which mission resolves first. Core handles scoring."));
+                            }
                             if (Value.WeaponGroups.IsSet())
                             {
                                 const auto& Groups = Value.WeaponGroups.GetValue();
@@ -1233,7 +1241,7 @@ public:
             [SNew(SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
                 .IsEnabled_Lambda([this, bAvailable]() { return bAvailable && !State().bBusy && !State().bUnknown; })
                 .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion)
-                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice).Text(FText::FromString(TEXT("Submit now: ") + Option.Label))]];
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice).Text(FText::FromString(TEXT("Submit now: ") + State().FiniteOptionLabel(Index)))]];
         }
     }
 
