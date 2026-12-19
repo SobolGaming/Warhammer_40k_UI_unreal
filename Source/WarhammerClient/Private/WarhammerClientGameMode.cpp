@@ -939,6 +939,21 @@ public:
                 })];
     }
 
+    TSharedRef<SWidget> OpenSessionButton(const TCHAR* Caption, const FString& ViewerPlayerId)
+    {
+        using namespace LiveHud;
+        return SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(12,10)).HAlign(HAlign_Center)
+            .Text(FText::FromString(Caption))
+            .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })
+            .OnClicked_Lambda([this, ViewerPlayerId]()
+            {
+                if (!Scene || !Scene->Session || !EndpointBox || !SessionIdBox) { return FReply::Handled(); }
+                Scene->Endpoint = EndpointBox->GetText().ToString();
+                Scene->Session->OpenExistingSession(Scene->Endpoint, SessionIdBox->GetText().ToString(), ViewerPlayerId);
+                return FReply::Handled();
+            });
+    }
+
     TSharedRef<SWidget> SessionForm()
     {
         using namespace LiveHud;
@@ -950,7 +965,7 @@ public:
                 .Text_Lambda([this]() { return FText::FromString(State().bHasSession ? TEXT("Session details") : TEXT("Start a game")); })]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 14)
             [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Muted).AutoWrapText(true)
-                .Text(FText::FromString(TEXT("Start as Player A or open a game on this server. Use Attach to keep the session available between launches.")))]
+                .Text(FText::FromString(TEXT("Create or reopen as Player A, or choose Open as B. Use Attach to keep the game between launches.")))]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[Label(TEXT("Server address"), 11, Ice, true)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SAssignNew(EndpointBox, SEditableTextBox).Padding(FMargin(9,9)).Text(FText::FromString(Scene->Endpoint))
@@ -972,15 +987,9 @@ public:
                     .HintText(FText::FromString(TEXT("Paste an active or completed session ID")))
                     .IsReadOnly_Lambda([this]() { return State().bBusy || State().bHasSession || State().bUnknown || State().bHandoffPending; })]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(12,10)).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Open existing session")))
-                    .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bHasSession && !State().bUnknown && !State().bHandoffPending; })
-                    .OnClicked_Lambda([this]()
-                    {
-                        if (!Scene || !Scene->Session.IsValid() || !SessionIdBox.IsValid()) { return FReply::Handled(); }
-                        Scene->Endpoint = EndpointBox->GetText().ToString();
-                        Scene->Session->OpenExistingSession(Scene->Endpoint, SessionIdBox->GetText().ToString());
-                        return FReply::Handled();
-                    })]
+                [OpenSessionButton(TEXT("Open existing session"), TEXT("player-a"))]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [OpenSessionButton(TEXT("Open as B"), TEXT("player-b"))]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 6)
             [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Muted)
                 .Text_Lambda([this]() { return FText::FromString(State().Status); })]

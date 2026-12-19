@@ -6841,6 +6841,12 @@ void FLiveCoreSession::Fail(const FString& Message)
         State.bHandoffPending = true; State.HandoffTargetPlayerId = Target; State.LastHttpStatus = Status;
         PlayerToken.Reset(); AdministratorToken.Reset();
     }
+    else if (!State.bHasSession && !State.bUnknown && !PendingCommand.IsSet())
+    {
+        // A failed initial read leaves no authenticated viewer or credential for another attempt.
+        State.ViewerPlayerId.Reset(); ExpectedViewerPlayerId.Reset();
+        PlayerToken.Reset(); AdministratorToken.Reset();
+    }
     State.bBusy = false; State.Error = Message; State.Status = TEXT("Core operation stopped."); Changed();
 }
 void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool bInvalidDeployment, bool bDeclineSchemaError)
@@ -6878,15 +6884,18 @@ void FLiveCoreSession::CreateAndStart(const FString& Endpoint)
     if (!LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error)) { Fail(Error); return; }
     InitializeEndpoint(Valid); NewSession();
 }
-void FLiveCoreSession::OpenExistingSession(const FString& Endpoint, const FString& SessionId)
+void FLiveCoreSession::OpenExistingSession(const FString& Endpoint, const FString& SessionId,
+    const FString& ViewerPlayerId)
 {
     check(IsInGameThread());
-    if (bStopped || State.bBusy || State.bUnknown || State.bHasSession || State.bHandoffPending || PendingCommand.IsSet()) { return; }
+    if (bStopped || State.bBusy || State.bUnknown || State.bHasSession || State.bHandoffPending ||
+        PendingCommand.IsSet() || ActiveRequest.IsValid()) { return; }
+    State.LastHttpStatus = 0;
     FString Valid, Error;
     // Validate both inputs before reading credentials or touching the prior endpoint.
     if (!LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error) || !LiveCoreProtocol::ValidateSessionId(SessionId, Error))
     { Fail(Error); return; }
-    OpenPlayerSession(Valid, SessionId, TEXT("player-a"));
+    OpenPlayerSession(Valid, SessionId, ViewerPlayerId);
 }
 bool FLiveCoreSession::CanBeginPlayerHandoff() const
 {
@@ -6923,7 +6932,7 @@ void FLiveCoreSession::ContinuePlayerHandoff()
 }
 void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString& SessionId, const FString& ViewerPlayerId)
 {
-    if (!KnownPlayer(ViewerPlayerId)) { Fail(TEXT("Unsupported handoff player identity.")); return; }
+    if (!KnownPlayer(ViewerPlayerId)) { Fail(TEXT("Unsupported player identity for a session read.")); return; }
     const TCHAR* Variable = Exact(ViewerPlayerId, TEXT("player-a")) ? TEXT("WH_CORE_PLAYER_TOKEN") : TEXT("WH_CORE_PLAYER_B_TOKEN");
     const FString Player = FPlatformMisc::GetEnvironmentVariable(Variable);
     if (!CredentialValid(Player))
@@ -6931,9 +6940,14 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
     // No administrator credential or catalog/start operation is needed for these reads.
     const bool bHandoff = State.bHandoffPending;
     PlayerToken = Player; AdministratorToken.Reset(); ExpectedViewerPlayerId = ViewerPlayerId;
-    if (!bHandoff) { State = FLiveCoreState(); State.Endpoint = Endpoint; HandoffMinimumRevision = -1; VerifiedGameId.Reset(); }
+    if (!bHandoff)
+    {
+        // FLiveCoreState defaults to A for creation. Reopen identifies the viewer only after metadata checks.
+        State = FLiveCoreState(); State.ViewerPlayerId.Reset(); State.Endpoint = Endpoint;
+        HandoffMinimumRevision = -1; VerifiedGameId.Reset();
+    }
     PendingCommand.Reset(); CreatingGameId.Reset();
-    State.Status = TEXT("Reading the existing session as ") + ViewerPlayerId + TEXT("…");
+    State.Status = TEXT("Reading the existing session as ") + ExpectedViewerPlayerId + TEXT("…");
     FetchPlayerMetadata(SessionId);
 }
 void FLiveCoreSession::FetchPlayerMetadata(const FString& SessionId)
@@ -6952,7 +6966,8 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     if (Status != 200)
     {
         LiveCoreProtocol::FOutcome Received; FString Error;
-        if (LiveCoreProtocol::ReadOutcome(Response, Status, FString(), FString(), 0, false, FString(), Received, Error) && Received.bError)
+        if (LiveCoreProtocol::ReadOutcome(Response, Status, FString(), FString(), 0, false, FString(), Received, Error,
+            ExpectedViewerPlayerId) && Received.bError)
         { Fail(ErrorText(Status, Received.Code, Received.Message)); }
         else { Fail(ErrorText(Status, TEXT("session_read_failed"), TEXT("No usable authenticated session metadata was supplied."))); }
         return;
@@ -6982,11 +6997,14 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
         if (State.bHasSession && (!Exact(State.SessionId, Metadata.SessionId) || Metadata.Revision < State.SessionRevision))
         { Fail(TEXT("Player metadata changed the session or regressed this viewer's revision.")); return; }
         State.SessionId = Metadata.SessionId; State.SessionRevision = Metadata.Revision; State.bHasSession = true;
+        State.ViewerPlayerId = ExpectedViewerPlayerId;
     }
     PendingFinalResult = MoveTemp(Metadata.FinalResult);
     bCompletedSession = PendingFinalResult.IsSet();
     VerifiedGameId = Metadata.GameId;
     State.Status = TEXT("Existing session verified. Reading the expected player's current projection…");
+    // The projection attempt has no HTTP status of its own yet.
+    State.LastHttpStatus = 0;
     // An active view can advance. A final view must match its exact checkpoint.
     FetchProjection();
 }
@@ -7347,7 +7365,8 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     if (Status != 200)
     {
         LiveCoreProtocol::FOutcome Error; FString ParseError;
-        if (LiveCoreProtocol::ReadOutcome(Text, Status, FString(), FString(), 0, false, FString(), Error, ParseError) && Error.bError)
+        if (LiveCoreProtocol::ReadOutcome(Text, Status, FString(), FString(), 0, false, FString(), Error, ParseError,
+            ExpectedViewerPlayerId) && Error.bError)
         { Fail(ErrorText(Status, Error.Code, Error.Message)); }
         else { Fail(ErrorText(Status, TEXT("projection_failed"), TEXT("No usable authenticated projection was supplied."))); }
         return;

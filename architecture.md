@@ -79,7 +79,7 @@ flowchart LR
     Camera --> Scene
 ```
 
-The live client creates/opens as **player-a** and P2b adds explicit local handoff to the existing **player-b** principal, and a loopback `http://127.0.0.1:<port>` endpoint. Admin credentials are used for catalog/create/start operations; displayed state, placements and finite choices come from the player projection. Remote participants, spectators, general session selection and complete gameplay are planned product work, not capabilities implied by the diagram.
+The live client creates as **player-a** and opens an existing session as A by default. [Open as B](docs/development/p2-open-as-b.md) starts with **player-b**. Both support local handoff over a loopback `http://127.0.0.1:<port>` endpoint. Admin credentials are used for catalog/create/start operations; displayed state, placements and finite choices come from the player projection. Remote participants, spectators, general session selection and complete gameplay are planned product work, not capabilities implied by the diagram.
 
 ### Session, HTTP and protocol
 
@@ -167,7 +167,7 @@ An uncertain command retains its exact envelope, ID and credential/viewer scope 
 
 ### Open an existing active session
 
-`OpenExistingSession(endpoint, sessionId)` is a separate read path. It validates the loopback endpoint and bounded path-token ID before credential access/HTTP, retains only the existing player-a credential, reads player-scoped metadata at `GET /sessions/{id}`, then reads that player's projection. `ReadExistingSession` binds exact selected Core/schema, requested ID, supported lifecycle, nonnegative revision and the complete current player visibility policy. Creation's administrator/revision0 parser remains strict and separate. Projection revision may advance concurrently but cannot precede the metadata minimum from that same player read. Administrator start and other-player revisions are not that minimum.
+`OpenExistingSession(endpoint, sessionId, playerId)` is a separate read path. Only the two local player identities are supported. The default is A. An explicit B open starts with B’s credentials. The launcher separately checks the catalog with administrator credentials before starting the client. It validates the loopback endpoint and bounded path-token ID before credential access/HTTP, uses the chosen player credential, reads player-scoped metadata at `GET /sessions/{id}`, then reads that player's projection. `ReadExistingSession` binds exact selected Core/schema, requested ID, supported lifecycle, nonnegative revision and the complete current player visibility policy. Creation's administrator/revision0 parser remains strict and separate. Projection revision may advance concurrently but cannot precede the metadata minimum from that same player read. Administrator start and other-player revisions are not that minimum.
 
 The method rejects busy, stopped, already attached or UNKNOWN/pending-command state and never discards uncertain commands. A fresh open clears derived state; an invalid read cannot publish invented scene/options. No POST/start/reset/gameplay request is sent by opening. Core may touch read-side activity timestamps, so this is gameplay/revision invariance rather than byte-identical server metadata. The Slate ID field is editable before attachment and remains read-only/selectable afterward for ordinary copying; Open uses the same guarded session method. Local accepted-action count begins at0 in a fresh client.
 
