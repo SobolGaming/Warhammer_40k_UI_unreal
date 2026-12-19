@@ -1018,6 +1018,254 @@ bool LoadUnitSelectionControl(FAutomationTestBase& Test, const FString& Decision
 }
 }
 
+namespace
+{
+// Synthetic Core 49.3 decisions over the committed Movement board. Reuse its
+// two visible five-model squads to exercise both directions of membership.
+// No local eligibility test, roll or path is performed here.
+struct FRangerReactionControl
+{
+    const FString Unit = TEXT("army-beta:scout-redeploy-unit");
+    const FString SourceId = TEXT("data-package:core-v2:court-of-slaughter-anvanth-bridge:2026-08:Datasheets_abilities:000000592:4");
+    const FString Selection = TEXT("view-request-") + FString::ChrN(64, TEXT('a'));
+    const FString PathRequest = TEXT("view-request-") + FString::ChrN(64, TEXT('b'));
+    TSharedPtr<FJsonObject> Root, Projection, Pending, BoardUI;
+    FLiveCoreState State;
+
+    bool Build(FAutomationTestBase& Test)
+    {
+        FString Text;
+        E01::FReadError Error;
+        if (!Load(Test, TEXT("wire/movement_before/playerA.json"), Text) ||
+            !Test.TestTrue(TEXT("Synthetic movement board"), E01::ParseObject(Text, Root, Error))) { return false; }
+        Projection = Root->GetObjectField(TEXT("projection"));
+        Projection->SetStringField(TEXT("game_id"), TEXT("game-1"));
+        Projection->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+        Projection->SetArrayField(TEXT("nested_interaction_requests"), {});
+        Projection->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Unit)->SetStringField(TEXT("datasheet_id"), TEXT("000000592"));
+        BoardUI = Projection->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+        BoardUI->SetArrayField(TEXT("legal_candidate_refs"), {});
+        State.SessionId = Root->GetStringField(TEXT("session_id"));
+        State.bHasSession = true;
+        return Install(Test, false);
+    }
+
+    bool Install(FAutomationTestBase& Test, bool bPath)
+    {
+        FString Decision;
+        if (bPath)
+        {
+            Decision = TEXT(R"({
+                "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-b","request_id":"@path",
+                "decision_type":"submit_movement_proposal","is_parameterized":true,
+                "options":[{"option_id":"submit_parameterized_payload","label":"Submit Parameterized Payload",
+                    "payload":{"submission_kind":"parameterized"}}],
+                "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"path_editor",
+                    "submission_kind":"parameterized","proposal_kind":"surge_move","selected_entity_ids":["@unit"],
+                    "required_inputs":["model_paths","final_poses"],"display_hints":{"confirm_label":"Submit Paths","decline_label":null},
+                    "submission_variants":[{"variant_id":"surge_move","interaction_kind":"path_editor","display_label":"Submit Paths",
+                        "required_inputs":["model_paths","final_poses"],"proposal_schema_ref":"proposal-payload.schema.json#/$defs/movement"}],
+                    "constraints":{"candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
+                        "minimum_selections":null,"maximum_selections":null,"exact_model_count":null,
+                        "maximum_distance_in":null,"minimum_enemy_distance_in":null,"placement_kinds":[],
+                        "must_preserve_coherency":true,"may_enter_engagement_range":false,
+                        "submission_schema_ref":"parameterized-submission.schema.json",
+                        "proposal_schema_ref":"proposal-payload.schema.json#/$defs/movement"}},
+                "payload":{"proposal_request":{
+                    "request_id":"@path","decision_type":"submit_movement_proposal","actor_id":"player-b",
+                    "game_id":"game-1","battle_round":1,"phase":"movement","unit_instance_id":"@unit",
+                    "proposal_kind":"surge_move","movement_phase_action":"surge_move","placement_kinds":[],
+                    "source_decision_request_id":"@selection","source_decision_result_id":"@result",
+                    "spatial_context_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                    "context":{"context_kind":"triggered_movement","selection_request_id":"@selection","selection_result_id":"@result",
+                        "selection_option_id":"triggered:@unit","take_to_the_skies":false,"descriptor":@descriptor,"selected_unit":@eligible}
+                }}})");
+        }
+        else
+        {
+            Decision = TEXT(R"({
+                "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-b","request_id":"@selection",
+                "decision_type":"select_triggered_movement","is_parameterized":false,
+                "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"opportunity_window",
+                    "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_option"],
+                    "display_hints":{"confirm_label":"Resolve Opportunity","decline_label":"Decline"},
+                    "submission_variants":[{"variant_id":"finite_option","interaction_kind":"opportunity_window",
+                        "required_inputs":["selected_option"],"proposal_schema_ref":null,"display_label":"Resolve Opportunity"}],
+                    "constraints":{"candidate_option_ids":["decline_triggered_movement","triggered:@unit"],"entity_kinds":[],"placement_kinds":[],
+                        "minimum_selections":1,"maximum_selections":1,"submission_schema_ref":"finite-submission.schema.json",
+                        "maximum_distance_in":null,"minimum_enemy_distance_in":null,"exact_model_count":null,
+                        "must_preserve_coherency":null,"may_enter_engagement_range":null,"proposal_schema_ref":null}},
+                "payload":{"game_id":"game-1","battle_round":1,"active_player_id":"player-a","current_phase":"movement",
+                    "player_id":"player-b","descriptor":@descriptor,"triggered_movement_kind":"triggered","source_rule_id":"@source",
+                    "trigger_timing":@timing,"requires_movement_proposal":true,"movement_phase_action":"surge_move","eligible_units":[@eligible]},
+                "options":[
+                    {"option_id":"decline_triggered_movement","label":"Decline Triggered Movement","payload":{
+                        "triggered_movement_kind":"triggered","displacement_kind":"triggered_move","descriptor":@descriptor,
+                        "source_rule_id":"@source","trigger_timing":@timing,"requires_movement_proposal":false,
+                        "movement_phase_action":null,"declined":true}},
+                    {"option_id":"triggered:@unit","label":"Triggered @unit","payload":{
+                        "triggered_movement_kind":"triggered","displacement_kind":"triggered_move","descriptor":@descriptor,
+                        "source_rule_id":"@source","trigger_timing":@timing,"requires_movement_proposal":true,
+                        "movement_phase_action":"surge_move","unit_instance_id":"@unit","eligible_unit":@eligible,
+                        "take_to_the_skies":false,"flight_penalty_inches":0.0,"flying_model_instance_ids":[]}}]
+            })");
+        }
+        Decision.ReplaceInline(TEXT("@descriptor"), TEXT(R"({
+            "movement_kind":"triggered","source_rule_id":"@source","trigger_timing":@timing,"max_distance_inches":4,
+            "movement_mode":"normal","allow_battle_shocked":true,"allow_within_engagement_range":false,
+            "one_per_phase":false,"optional":true})"));
+        Decision.ReplaceInline(TEXT("@eligible"), TEXT(R"({
+            "unit_instance_id":"@unit","hook_id":"@hook","source_id":"@source","decision_effect_payload":null,
+            "distance_reroll_permission":null,"distance_roll_state":null,"distance_roll_bonus_inches":0,
+            "replay_payload":{"consumer_id":"@hook","trigger_event_id":"@event","movement_phase_action":"normal_move",
+                "triggering_unit_instance_id":"army-alpha:scout-redeploy-unit","source_component_unit_instance_id":"@unit",
+                "source_rules_unit_instance_id":"@unit","distance_bonus_inches":0,"trigger_distance_inches":8,
+                "distance_spec":{"kind":"dice","fixed_distance_inches":null,"dice_expression":{"quantity":1,"sides":6,"modifier":0}}}})"));
+        Decision.ReplaceInline(TEXT("@timing"), TEXT(R"({"phase":"movement","source_step":"after_enemy_unit_ends_move",
+            "window_kind":"rule_trigger","source_event_id":"@event"})"));
+        Decision.ReplaceInline(TEXT("@hook"), TEXT("catalog-ir:movement-end-reactive-normal-move"));
+        Decision.ReplaceInline(TEXT("@source"), *SourceId);
+        Decision.ReplaceInline(TEXT("@unit"), *Unit);
+        Decision.ReplaceInline(TEXT("@selection"), *Selection);
+        Decision.ReplaceInline(TEXT("@path"), *PathRequest);
+        Decision.ReplaceInline(TEXT("@event"), *(TEXT("view-event-") + FString::ChrN(64, TEXT('c'))));
+        Decision.ReplaceInline(TEXT("@result"), *(TEXT("view-result-") + FString::ChrN(64, TEXT('d'))));
+        E01::FReadError Error;
+        if (!Test.TestTrue(TEXT("Synthetic Ranger request"), E01::ParseObject(Decision, Pending, Error))) { return false; }
+        Root->SetNumberField(TEXT("session_revision"), bPath ? 94 : 91);
+        Projection->SetObjectField(TEXT("pending_decision"), Pending);
+        BoardUI->SetStringField(TEXT("request_id"), bPath ? PathRequest : Selection);
+        BoardUI->SetField(TEXT("selected_or_acting_entity_ids"), Pending->GetObjectField(TEXT("interaction"))->TryGetField(TEXT("selected_entity_ids")));
+        if (bPath)
+        { Projection->SetObjectField(TEXT("pending_proposal"), Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"))); }
+        else { Projection->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>()); }
+        return true;
+    }
+
+    bool Read()
+    {
+        FString Error;
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error, TEXT("player-b"), TEXT("game-1"));
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRangerOfferTest, "Warhammer.LiveCore.Unit.Movement.RangerOffer", LiveSessionTestFlags)
+bool FLiveCoreRangerOfferTest::RunTest(const FString& Parameters)
+{
+    FRangerReactionControl C;
+    if (!C.Build(*this)) { return false; }
+    const auto& State = C.State;
+    if (!TestTrue(TEXT("B has both issued choices during A's Movement"), C.Read() && State.RangerReaction.IsSet() &&
+        !State.RangerReaction->bPathPending && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+        State.Options.Num() == 2 && !State.Deployment.IsSet())) { return false; }
+    TestEqualSensitive(TEXT("Visible reacting unit"), State.RangerReaction->UnitId, C.Unit);
+    TestEqual(TEXT("Core supplied allowance"), State.RangerReaction->DistanceInches, 4);
+    TestEqualSensitive(TEXT("Issued selection request"), State.RequestId, C.Selection);
+    TestEqualSensitive(TEXT("First option declines"), State.Options[0].Id, FString(TEXT("decline_triggered_movement")));
+    TestEqualSensitive(TEXT("Second option selects"), State.Options[1].Id, TEXT("triggered:") + C.Unit);
+    TestEqualSensitive(TEXT("Readable decline"), State.FiniteOptionLabel(0), FString(TEXT("Decline reaction")));
+    TestEqualSensitive(TEXT("Readable selection"), State.FiniteOptionLabel(1), FString(TEXT("Choose Rangers")));
+    for (const auto& Option : State.Options)
+    {
+        TestTrue(TEXT("Enabled issued option"), Option.bAvailable);
+        const FString Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, TEXT("choice-test"), State.SessionRevision, State.RequestId, Option.Id);
+        E01::FCommandEnvelope Envelope;
+        E01::FReadError Error;
+        if (!TestTrue(TEXT("Finite submission"), E01::ReadCommandEnvelope(Body, Envelope, Error, E01::EWireProfile::Contract49) &&
+            Envelope.SubmissionKind == TEXT("finite_option") && Envelope.RequestId.IsSet())) { return false; }
+        TestEqualSensitive(TEXT("Current viewer alias"), Envelope.RequestId.GetValue(), C.Selection);
+        TestEqual(TEXT("Exact revision"), Envelope.ExpectedSessionRevision, int64(91));
+        TestEqualSensitive(TEXT("No rewritten option"),
+            Envelope.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")), Option.Id);
+    }
+    LiveCoreProtocol::InvalidateDecisionPresentation(C.State);
+    TestTrue(TEXT("Dispatch or refresh clears the reaction and both buttons"),
+        !State.RangerReaction.IsSet() && State.Options.IsEmpty() && State.RequestId.IsEmpty());
+    C.Root->SetNumberField(TEXT("session_revision"), 90);
+    TestFalse(TEXT("Older delivery cannot restore the reaction"), C.Read());
+    TestTrue(TEXT("No stale submission"), !State.RangerReaction.IsSet() && State.Options.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRangerScopeTest, "Warhammer.LiveCore.Unit.Movement.RangerScope", LiveSessionTestFlags)
+bool FLiveCoreRangerScopeTest::RunTest(const FString& Parameters)
+{
+    using Presentation = ELiveCoreDecisionPresentation;
+    FRangerReactionControl C;
+    if (!C.Build(*this) || !TestTrue(TEXT("Initial offer"), C.Read() && C.State.RangerReaction.IsSet())) { return false; }
+    auto Blocked = [&](Presentation Expected = Presentation::UnsupportedRangerReaction)
+    {
+        return C.Read() && C.State.DecisionPresentation == Expected && C.State.Options.IsEmpty() &&
+            !C.State.RangerReaction.IsSet() && !C.State.Deployment.IsSet();
+    };
+    C.Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    TestTrue(TEXT("Another actor owns this delivery"), Blocked(Presentation::OtherActor));
+    C.Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    C.BoardUI->SetStringField(TEXT("request_id"), C.PathRequest);
+    TestTrue(TEXT("Different viewer request alias on board"), Blocked());
+    C.BoardUI->SetStringField(TEXT("request_id"), C.Selection);
+    const auto Request = C.Pending->GetObjectField(TEXT("payload"));
+    const auto Options = C.Pending->GetArrayField(TEXT("options"));
+    const auto Decline = Options[0]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Choose = Options[1]->AsObject()->GetObjectField(TEXT("payload"));
+    Request->SetStringField(TEXT("source_rule_id"), TEXT("different"));
+    TestTrue(TEXT("Inconsistent ability never falls back to generic options"), Blocked());
+    Request->SetStringField(TEXT("source_rule_id"), C.SourceId);
+    Decline->SetBoolField(TEXT("declined"), false);
+    TestTrue(TEXT("Malformed decline blocks both controls"), Blocked());
+    Decline->SetBoolField(TEXT("declined"), true);
+    Choose->SetStringField(TEXT("unit_instance_id"), C.Unit.ToUpper());
+    TestTrue(TEXT("Selected unit is case sensitive"), Blocked());
+    Choose->SetStringField(TEXT("unit_instance_id"), C.Unit);
+    Choose->SetBoolField(TEXT("take_to_the_skies"), true);
+    TestTrue(TEXT("Flight choice is outside this reaction"), Blocked());
+    Choose->SetBoolField(TEXT("take_to_the_skies"), false);
+    const auto Descriptor = Choose->GetObjectField(TEXT("descriptor"));
+    Descriptor->SetNumberField(TEXT("max_distance_inches"), 5);
+    TestTrue(TEXT("Conflicting distance in one option"), Blocked());
+    Descriptor->SetNumberField(TEXT("max_distance_inches"), 4);
+    const auto Card = C.Projection->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(C.Unit);
+    Card->SetStringField(TEXT("owner_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("Contradictory membership"), Blocked());
+    Card->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("Restoring the supported request"), C.Read() && C.State.RangerReaction.IsSet());
+    FString Error;
+    const FString Other = Serialize(C.Root.ToSharedRef()).Replace(*C.SourceId, TEXT("another-triggered-rule"));
+    TestTrue(TEXT("An unrelated trigger retains generic finite labels"),
+        LiveCoreProtocol::ReadProjection(Other, C.State.SessionId, C.State, Error, TEXT("player-b"), TEXT("game-1")) &&
+        C.State.DecisionPresentation == Presentation::FiniteOptions && !C.State.RangerReaction.IsSet() &&
+        C.State.Options.Num() == 2 && C.State.FiniteOptionLabel(1).Equals(TEXT("Triggered ") + C.Unit, ESearchCase::CaseSensitive));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRangerPathPendingTest, "Warhammer.LiveCore.Unit.Movement.RangerPathPending", LiveSessionTestFlags)
+bool FLiveCoreRangerPathPendingTest::RunTest(const FString& Parameters)
+{
+    FRangerReactionControl C;
+    if (!C.Build(*this) || !TestTrue(TEXT("Finite reaction first"), C.Read() && C.State.Options.Num() == 2) ||
+        !C.Install(*this, true)) { return false; }
+    const auto& State = C.State;
+    auto ReadOnly = [&]()
+    {
+        return C.Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+            !State.Deployment.IsSet() && State.Options.IsEmpty();
+    };
+    TestTrue(TEXT("Fresh proposal supersedes selection with a read-only Normal Move"),
+        ReadOnly() && State.RangerReaction.IsSet() && State.RangerReaction->bPathPending &&
+        State.RangerReaction->UnitId.Equals(C.Unit, ESearchCase::CaseSensitive) && State.RangerReaction->DistanceInches == 4 &&
+        State.RequestId.Equals(C.PathRequest, ESearchCase::CaseSensitive) && State.Models.Num() == 10);
+    const auto Proposal = C.Projection->GetObjectField(TEXT("pending_proposal"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    Context->SetStringField(TEXT("selection_request_id"), C.PathRequest);
+    TestTrue(TEXT("Proposal cannot be its own source"), ReadOnly() && !State.RangerReaction.IsSet());
+    Context->SetStringField(TEXT("selection_request_id"), C.Selection);
+    TestTrue(TEXT("Recovery requires a new valid snapshot"), ReadOnly() && State.RangerReaction.IsSet());
+    C.Projection->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("Missing proposal copy removes old preview"), ReadOnly() && !State.RangerReaction.IsSet());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreMovementUnitProjectionTest, "Warhammer.LiveCore.Unit.Movement.UnitProjection", LiveSessionTestFlags)
 bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
 {

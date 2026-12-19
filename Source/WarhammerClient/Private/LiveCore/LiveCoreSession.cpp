@@ -3580,6 +3580,206 @@ TSharedPtr<const FLiveCoreCounterOffer> CounterOffer(const TSharedPtr<FJsonObjec
         Eligible[0], static_cast<int32>(Cost)});
 }
 
+constexpr const TCHAR* RangerSource = TEXT("data-package:core-v2:court-of-slaughter-anvanth-bridge:2026-08:Datasheets_abilities:000000592:4");
+constexpr const TCHAR* RangerHook = TEXT("catalog-ir:movement-end-reactive-normal-move");
+constexpr const TCHAR* RangerDecline = TEXT("decline_triggered_movement");
+
+// Other abilities use the same decision family. Keep their existing finite UI.
+// Recognize any copy so a conflicting source cannot fall back to generic buttons.
+bool MentionsRangers(const TSharedPtr<FJsonObject>& Request, const TArray<TSharedPtr<FJsonValue>>& Options)
+{
+    auto Matches = [](const TSharedPtr<FJsonObject>& Row)
+    {
+        return IsString(Row, TEXT("source_rule_id"), RangerSource) ||
+            IsString(Object(Row, TEXT("descriptor")), TEXT("source_rule_id"), RangerSource) ||
+            IsString(Object(Row, TEXT("eligible_unit")), TEXT("source_id"), RangerSource);
+    };
+    if (Matches(Request)) { return true; }
+    const TArray<TSharedPtr<FJsonValue>>* Units = nullptr;
+    if (Array(Request, TEXT("eligible_units"), Units))
+    {
+        for (const auto& Value : *Units)
+        {
+            if (Value->Type == EJson::Object && IsString(Value->AsObject(), TEXT("source_id"), RangerSource)) { return true; }
+        }
+    }
+    for (const auto& Value : Options)
+    {
+        if (Matches(Object(Value->AsObject(), TEXT("payload")))) { return true; }
+    }
+    return false;
+}
+
+// Path of the Outcast is an optional triggered Normal Move. Core supplies
+// the allowance in the descriptor even though the proposal is named surge_move.
+bool RangerDetails(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Descriptor,
+    const TSharedPtr<FJsonObject>& Unit, const FLiveCoreState& State, FLiveCoreRangerReaction& Out)
+{
+    const auto Timing = Object(Descriptor, TEXT("trigger_timing"));
+    const auto Replay = Object(Unit, TEXT("replay_payload"));
+    const auto Distance = Object(Replay, TEXT("distance_spec"));
+    const auto Dice = Object(Distance, TEXT("dice_expression"));
+    FString Event, Enemy;
+    double Limit = 0.0;
+    bool bOptional = false, bShock = false, bEngaged = true, bOnce = true;
+    if (!IsString(Descriptor, TEXT("source_rule_id"), RangerSource) || Descriptor->Values.Num() != 9 ||
+        !IsString(Descriptor, TEXT("movement_kind"), TEXT("triggered")) || !IsString(Descriptor, TEXT("movement_mode"), TEXT("normal")) ||
+        !Boolean(Descriptor, TEXT("optional"), bOptional) || !bOptional ||
+        !Boolean(Descriptor, TEXT("allow_battle_shocked"), bShock) || !bShock ||
+        !Boolean(Descriptor, TEXT("allow_within_engagement_range"), bEngaged) || bEngaged ||
+        !Boolean(Descriptor, TEXT("one_per_phase"), bOnce) || bOnce ||
+        !Number(Descriptor, TEXT("max_distance_inches"), Limit) || Limit < 1.0 || Limit > 6.0 || Limit != static_cast<int32>(Limit) ||
+        !IsString(Timing, TEXT("phase"), TEXT("movement")) || Timing->Values.Num() != 4 ||
+        !IsString(Timing, TEXT("source_step"), TEXT("after_enemy_unit_ends_move")) ||
+        !IsString(Timing, TEXT("window_kind"), TEXT("rule_trigger")) ||
+        !String(Timing, TEXT("source_event_id"), Event) || !ScoringAlias(Event, TEXT("view-event-")) ||
+        !String(Unit, TEXT("unit_instance_id"), Out.UnitId) || !SafeId(Out.UnitId) || Unit->Values.Num() != 8 ||
+        !IsString(Unit, TEXT("source_id"), RangerSource) || !IsString(Unit, TEXT("hook_id"), RangerHook) ||
+        !Null(Unit, TEXT("decision_effect_payload")) || !Null(Unit, TEXT("distance_reroll_permission")) ||
+        !Null(Unit, TEXT("distance_roll_state")) || !MatchesInteger(Unit, TEXT("distance_roll_bonus_inches"), 0) ||
+        !IsString(Replay, TEXT("consumer_id"), RangerHook) || !IsString(Replay, TEXT("trigger_event_id"), *Event) ||
+        !IsString(Replay, TEXT("movement_phase_action"), TEXT("normal_move")) ||
+        !String(Replay, TEXT("triggering_unit_instance_id"), Enemy) || !SafeId(Enemy) || Exact(Enemy, Out.UnitId) ||
+        !IsString(Replay, TEXT("source_component_unit_instance_id"), *Out.UnitId) ||
+        !IsString(Replay, TEXT("source_rules_unit_instance_id"), *Out.UnitId) ||
+        !MatchesInteger(Replay, TEXT("distance_bonus_inches"), 0) || !IsString(Distance, TEXT("kind"), TEXT("dice")) ||
+        !Null(Distance, TEXT("fixed_distance_inches")) || !MatchesInteger(Dice, TEXT("quantity"), 1) ||
+        !MatchesInteger(Dice, TEXT("sides"), 6) || !MatchesInteger(Dice, TEXT("modifier"), 0)) { return false; }
+
+    // PlacedUnitId is supplied only after both visible membership maps agree.
+    const auto Card = Object(Object(Projection, TEXT("unit_display_by_id")), *Out.UnitId);
+    if (!IsString(Card, TEXT("datasheet_id"), TEXT("000000592"))) { return false; }
+    int32 Count = 0;
+    bool bMover = false;
+    for (const auto& Model : State.Models)
+    {
+        if (Exact(Model.PlacedUnitId, Out.UnitId))
+        {
+            if (!Exact(Model.OwnerPlayerId, State.ViewerPlayerId)) { return false; }
+            ++Count;
+        }
+        if (Exact(Model.PlacedUnitId, Enemy) && IsString(Projection, TEXT("active_player_id"), *Model.OwnerPlayerId)) { bMover = true; }
+    }
+    Out.DistanceInches = static_cast<int32>(Limit);
+    return Count == 5 && bMover;
+}
+
+bool RangerWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const TSharedPtr<FJsonObject>& Request, const FString& Game, const FLiveCoreState& State)
+{
+    const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+    int64 Round = 0;
+    FString Active;
+    return String(Projection, TEXT("active_player_id"), Active) && KnownPlayer(Active) && !Exact(Active, State.ViewerPlayerId) &&
+        IsString(Pending, TEXT("actor_id"), *State.ViewerPlayerId) &&
+        Pending->Values.Num() == 8 && ScoringAlias(State.RequestId, TEXT("view-request-")) &&
+        IsString(BoardUI, TEXT("request_id"), *State.RequestId) && ExactStrings(BoardUI, TEXT("legal_candidate_refs"), {}) &&
+        ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) &&
+        IsString(Projection, TEXT("stage"), TEXT("battle")) && Null(Projection, TEXT("current_setup_step")) &&
+        IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) &&
+        Revision(Projection, TEXT("battle_round"), Round) && Round > 0 &&
+        SafeId(Game) && IsString(Request, TEXT("game_id"), *Game) && MatchesInteger(Request, TEXT("battle_round"), Round) &&
+        IsString(Request, TEXT("movement_phase_action"), TEXT("surge_move"));
+}
+
+TOptional<FLiveCoreRangerReaction> RangerOffer(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, const FLiveCoreState& State)
+{
+    const auto Request = Object(Pending, TEXT("payload"));
+    const auto Descriptor = Object(Request, TEXT("descriptor"));
+    const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+    const TArray<TSharedPtr<FJsonValue>>* Units = nullptr;
+    FString Active;
+    bool bRequires = false;
+    if (!RangerWindow(Projection, Pending, Request, Game, State) || !PairOpportunity(Pending, Options) ||
+        !Null(Projection, TEXT("pending_proposal")) || !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {}) ||
+        !String(Projection, TEXT("active_player_id"), Active) || !IsString(Request, TEXT("active_player_id"), *Active) ||
+        !IsString(Request, TEXT("current_phase"), TEXT("movement")) || !IsString(Request, TEXT("player_id"), *State.ViewerPlayerId) ||
+        !IsString(Request, TEXT("source_rule_id"), RangerSource) ||
+        !IsString(Request, TEXT("triggered_movement_kind"), TEXT("triggered")) || Request->Values.Num() != 12 ||
+        !Boolean(Request, TEXT("requires_movement_proposal"), bRequires) || !bRequires ||
+        !Array(Request, TEXT("eligible_units"), Units) || Units->Num() != 1 || (*Units)[0]->Type != EJson::Object) { return {}; }
+
+    const auto Unit = (*Units)[0]->AsObject();
+    FLiveCoreRangerReaction Reaction;
+    if (!RangerDetails(Projection, Descriptor, Unit, State, Reaction)) { return {}; }
+    const FString Timing = OfferDigest(Object(Descriptor, TEXT("trigger_timing")));
+    if (!Exact(Timing, OfferDigest(Object(Request, TEXT("trigger_timing"))))) { return {}; }
+    const FString Digest = OfferDigest(Descriptor);
+    for (const auto& Value : Options)
+    {
+        const auto Option = Value->AsObject();
+        const auto Choice = Object(Option, TEXT("payload"));
+        if (Option->Values.Num() != 3 || !IsString(Choice, TEXT("source_rule_id"), RangerSource) ||
+            !IsString(Choice, TEXT("triggered_movement_kind"), TEXT("triggered")) ||
+            !IsString(Choice, TEXT("displacement_kind"), TEXT("triggered_move")) ||
+            !Exact(Digest, OfferDigest(Object(Choice, TEXT("descriptor")))) ||
+            !Exact(Timing, OfferDigest(Object(Choice, TEXT("trigger_timing")))) ||
+            !Boolean(Choice, TEXT("requires_movement_proposal"), bRequires)) { return {}; }
+
+        bool bFlight = true;
+        double Penalty = 0;
+        // Check both ID/payload associations. Submission always uses the actual
+        // option ID in this delivery, never a reconstructed unit reference.
+        if (IsString(Option, TEXT("option_id"), RangerDecline))
+        {
+            bool bDecline = false;
+            if (!IsString(Option, TEXT("label"), TEXT("Decline Triggered Movement")) || bRequires || Choice->Values.Num() != 8 ||
+                !Null(Choice, TEXT("movement_phase_action")) || !Boolean(Choice, TEXT("declined"), bDecline) || !bDecline) { return {}; }
+        }
+        else if (!IsString(Option, TEXT("option_id"), *(TEXT("triggered:") + Reaction.UnitId)) ||
+            !IsString(Option, TEXT("label"), *(TEXT("Triggered ") + Reaction.UnitId)) || !bRequires || Choice->Values.Num() != 12 ||
+            !Boolean(Choice, TEXT("take_to_the_skies"), bFlight) || bFlight || !ExactStrings(Choice, TEXT("flying_model_instance_ids"), {}) ||
+            !Number(Choice, TEXT("flight_penalty_inches"), Penalty) || Penalty != 0.0 ||
+            !IsString(Choice, TEXT("movement_phase_action"), TEXT("surge_move")) ||
+            !IsString(Choice, TEXT("unit_instance_id"), *Reaction.UnitId) ||
+            !Exact(OfferDigest(Unit), OfferDigest(Object(Choice, TEXT("eligible_unit"))))) { return {}; }
+    }
+    return Reaction;
+}
+
+// Describe the next *current* request, independently of whether this client
+// sent the choice. Keep this separate from any editable deployment action.
+TOptional<FLiveCoreRangerReaction> RangerPath(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const FString& Game, const FLiveCoreState& State)
+{
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Request = Object(Payload, TEXT("proposal_request"));
+    const auto Context = Object(Request, TEXT("context"));
+    const auto UI = Object(Pending, TEXT("interaction"));
+    const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+    const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+    FLiveCoreRangerReaction Reaction;
+    FString Selection, Result, Hash;
+    bool bFlight = true;
+    if (!IsString(Request, TEXT("proposal_kind"), TEXT("surge_move")) || Request->Values.Num() != 14 ||
+        Payload->Values.Num() != 1 || !RangerWindow(Projection, Pending, Request, Game, State) ||
+        !IsString(Request, TEXT("request_id"), *State.RequestId) || !IsString(Request, TEXT("actor_id"), *State.ViewerPlayerId) ||
+        !IsString(Request, TEXT("decision_type"), *State.RequestType) || !IsString(Request, TEXT("phase"), TEXT("movement")) ||
+        !String(Request, TEXT("spatial_context_hash"), Hash) || !FightHexId(Hash) || !ExactStrings(Request, TEXT("placement_kinds"), {}) ||
+        !Exact(OfferDigest(Object(Projection, TEXT("pending_proposal"))), OfferDigest(Request)) ||
+        !String(Request, TEXT("source_decision_request_id"), Selection) || !ScoringAlias(Selection, TEXT("view-request-")) ||
+        Exact(Selection, State.RequestId) || !String(Request, TEXT("source_decision_result_id"), Result) ||
+        !ScoringAlias(Result, TEXT("view-result-")) ||
+        !IsString(Context, TEXT("context_kind"), TEXT("triggered_movement")) || Context->Values.Num() != 7 ||
+        !IsString(Context, TEXT("selection_request_id"), *Selection) || !IsString(Context, TEXT("selection_result_id"), *Result) ||
+        !Boolean(Context, TEXT("take_to_the_skies"), bFlight) || bFlight ||
+        !RangerDetails(Projection, Object(Context, TEXT("descriptor")), Object(Context, TEXT("selected_unit")), State, Reaction) ||
+        !IsString(Request, TEXT("unit_instance_id"), *Reaction.UnitId) ||
+        !IsString(Context, TEXT("selection_option_id"), *(TEXT("triggered:") + Reaction.UnitId)) ||
+        !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {*Reaction.UnitId}) ||
+        !IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) ||
+        !IsString(UI, TEXT("interaction_kind"), TEXT("path_editor")) || !IsString(UI, TEXT("proposal_kind"), TEXT("surge_move")) ||
+        !IsString(UI, TEXT("submission_kind"), TEXT("parameterized")) ||
+        !ExactStrings(UI, TEXT("selected_entity_ids"), {*Reaction.UnitId}) ||
+        !ExactStrings(UI, TEXT("required_inputs"), {TEXT("model_paths"), TEXT("final_poses")}) ||
+        !Array(Pending, TEXT("options"), Options) || Options->Num() != 1 || (*Options)[0]->Type != EJson::Object ||
+        !IsString((*Options)[0]->AsObject(), TEXT("option_id"), TEXT("submit_parameterized_payload")) ||
+        !IsString(Object((*Options)[0]->AsObject(), TEXT("payload")), TEXT("submission_kind"), TEXT("parameterized"))) { return {}; }
+    Reaction.bPathPending = true;
+    return Reaction;
+}
+
 TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Models,
     const FString& SessionId, const FLiveCoreState& State)
@@ -5457,6 +5657,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
+    Candidate.RangerReaction.Reset();
     Candidate.bEndTurnScoring = false;
     Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Counteroffensive.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
@@ -5597,6 +5798,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             {
                 if (Parameterized && (!Exact(Candidate.RequestType, TEXT("submit_placement_proposal")) || !ExpectedGameId.IsEmpty()))
                 {
+                    if (Exact(Candidate.RequestType, TEXT("submit_movement_proposal")))
+                    { Candidate.RangerReaction = RangerPath(P, Pending, ExpectedGameId, Candidate); }
                     Candidate.Deployment = DeploymentOffer(P, Pending, Models, SessionId, Candidate);
                     if (Candidate.Deployment.IsSet() && Candidate.Deployment->RequiresSingleMover() && ExpectedGameId.IsEmpty())
                     { Candidate.Deployment.Reset(); }
@@ -5652,7 +5855,17 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     { OutError = TEXT("Invalid or duplicate offered option ID."); return false; }
                     Ids.Add(Item.Id); Candidate.Options.Add(MoveTemp(Item));
                 }
-                if (Exact(Candidate.RequestType, TEXT("select_movement_action")))
+                if (Exact(Candidate.RequestType, TEXT("select_triggered_movement")) &&
+                    MentionsRangers(Object(Pending, TEXT("payload")), *Options))
+                {
+                    Candidate.RangerReaction = RangerOffer(P, Pending, *Options, ExpectedGameId, Candidate);
+                    if (!Candidate.RangerReaction.IsSet())
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedRangerReaction;
+                    }
+                }
+                else if (Exact(Candidate.RequestType, TEXT("select_movement_action")))
                 {
                     // Keep Core's order and labels. Do not commit a Fall Back variant without a supported editor.
                     for (int32 Index = 0; Index < Candidate.Options.Num(); ++Index)
@@ -5782,6 +5995,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
+    State.RangerReaction.Reset();
     State.bEndTurnScoring = false;
     State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Counteroffensive.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.SaveRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
@@ -6489,6 +6703,8 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
+    if (RangerReaction.IsSet() && !RangerReaction->bPathPending)
+    { return Exact(Options[Index].Id, RangerDecline) ? TEXT("Decline reaction") : TEXT("Choose Rangers"); }
     if (bEndTurnScoring && Options.Num() == 2)
     { return Index == 0 ? TEXT("Outmanoeuvre first") : TEXT("Bring It Down first"); }
     return Options[Index].Label;

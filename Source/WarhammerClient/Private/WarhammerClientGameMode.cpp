@@ -507,6 +507,7 @@ public:
                     if (V.RequestType.Equals(TEXT("select_shooting_type"), ESearchCase::CaseSensitive))
                     { return FText::FromString(TEXT("Choose a shooting type")); }
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
+                    if (V.RangerReaction.IsSet()) { return FText::FromString(TEXT("Path of the Outcast")); }
                     if (V.bEndTurnScoring) { return FText::FromString(TEXT("End of turn scoring")); }
                     if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
                     if (V.AttackDice.IsSet()) { return FText::FromString(TEXT("Re-roll one attack die")); }
@@ -552,6 +553,13 @@ public:
                                     ? TEXT("Select one or both weapons. Review your choices before sending.")
                                     : TEXT("Review the available shot before sending.")));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
+                            if (Value.RangerReaction.IsSet() && Value.RangerReaction->bPathPending)
+                            {
+                                const auto& Reaction = Value.RangerReaction.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("%s    /    Normal Move up to %d in\nCore awaits a path (surge_move). Path editing is unavailable in this build."),
+                                    *Reaction.UnitId, Reaction.DistanceInches));
+                            }
                             if (Value.RequestType == TEXT("submit_melee_declaration"))
                             { return FText::FromString(TEXT("Unsupported melee offer. This editor needs one fighter with two fixed profiles on one weapon and one engaged target, without extra selections.")); }
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
@@ -636,9 +644,18 @@ public:
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRedeployment())
                             { return FText::FromString(TEXT("Redeploy on the ground (Z 0). Blue tokens show current positions. Type new X/Y in inches or use Pick X/Y, then set facing in degrees.")); }
                             return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
+                        case ELiveCoreDecisionPresentation::UnsupportedRangerReaction:
+                            return FText::FromString(TEXT("Unsupported or incomplete Ranger reaction. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedScoringOrder:
                             return FText::FromString(TEXT("This end of turn order is unsupported or incomplete. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::FiniteOptions:
+                            if (Value.RangerReaction.IsSet())
+                            {
+                                const auto& Reaction = Value.RangerReaction.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("React during the opposing turn\n%s    /    Normal Move up to %d in\nChoose the unit or decline. Choosing opens a path request. This build cannot submit the path."),
+                                    *Reaction.UnitId, Reaction.DistanceInches));
+                            }
                             if (Value.bEndTurnScoring)
                             {
                                 return FText::FromString(TEXT("Primary    /    Outmanoeuvre\nFixed secondary    /    Bring It Down\n")
