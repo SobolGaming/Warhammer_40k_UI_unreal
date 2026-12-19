@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 381, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 382, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-OVAL1 — Inspect placed elliptical supports on the board
+
+[PR #76](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/76) merged at 2026-12-19 16:54:44 UTC as `a0ef50f339255036aa12c31acedc17dc42d9af56`. Branch `codex/p3-oval-inspection` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Inspect a placed Forgefiend with an elliptical support alongside a Lord of Skulls with a rectangular support. Defer placement and movement editing for elliptical models.
+
+### Implementation
+
+- [ ] Read a centered ellipse from the public model row with validated dimensions and rotation. Keep invalid or unsupported shapes out of editing. Preserve circles and rectangles.
+- [ ] Show the scaled and oriented support. Use the rotated ellipse for pointer inspection and selection. Show its dimensions in inches.
+- [ ] Preserve viewer isolation. Leave the first Movement choice and all other commands unanswered.
+
+### Verification
+
+- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and dedicated live inspection. Verify the unchanged decision, revision and both player views.
+- [ ] **P3OVAL-V1 — Inspect the Forgefiend.** Open as A in a compact window. Inspect both models and their supports. Zoom in. Check the long axis and a point just outside the ellipse within its enclosing rectangle. Refresh and confirm zero acceptances.
+- [ ] **P3OVAL-V2 — Check both views without submitting.** Verify private handoff, maximize as B, inspect the same model and verify B cannot act for A. Return to A and check the original Movement choice is still pending. Close.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-oval-inspection.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-SH8 — Let a selected shooter declare no attacks
 
