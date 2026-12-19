@@ -574,6 +574,11 @@ bool FLiveCorePlacedUnitProjectionTest::RunTest(const FString& Parameters)
     ReserveCard->SetStringField(TEXT("unit_instance_id"), UnitId);
     TestTrue(TEXT("Reserve card claiming a placed unit"), Read().IsEmpty() && State.Models.Num() == 10);
     ReserveCard->SetStringField(TEXT("unit_instance_id"), ReserveUnitId);
+    const auto ReserveToken = P->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"))->GetObjectField(ReserveId);
+    ReserveToken->SetStringField(TEXT("unit_instance_id"), UnitId);
+    TestTrue(TEXT("Unplaced battlefield member claiming a placed unit"), Read().IsEmpty() && State.Models.Num() == 10);
+    ReserveToken->SetStringField(TEXT("unit_instance_id"), ReserveUnitId);
     ReserveMembers.Add(MakeShared<FJsonValueString>(Rows[0].ModelIds[0]));
     Reserve->SetArrayField(TEXT("model_instance_ids"), ReserveMembers);
     TestTrue(TEXT("Reserve claim on a placed member also hides all rows"), Read().IsEmpty() && State.Models.Num() == 10);
@@ -586,7 +591,16 @@ bool FLiveCorePlacedUnitProjectionTest::RunTest(const FString& Parameters)
     const auto Reduced = Read();
     TestTrue(TEXT("Destroyed member with retained pose is excluded"), Reduced.Num() == 2 &&
         Reduced[1].Members.Num() == 4 && !Reduced[1].ModelIds.Contains(Id));
+    Detail->SetStringField(TEXT("unit_instance_id"), ReserveUnitId);
+    TestTrue(TEXT("Destroyed member now claims another unit on its card"), Read().IsEmpty() && State.Models.Num() == 9);
+    Detail->SetStringField(TEXT("unit_instance_id"), UnitId);
+    Members.RemoveAll([&](const auto& Entry) { return Entry->AsString() == Id; });
+    Unit->SetArrayField(TEXT("model_instance_ids"), Members);
+    TestTrue(TEXT("Destroyed member missing from its unit"), Read().IsEmpty() && State.Models.Num() == 9);
+    Members.Add(MakeShared<FJsonValueString>(Id));
+    Unit->SetArrayField(TEXT("model_instance_ids"), Members);
     Model->SetStringField(TEXT("state"), TEXT("placed"));
+    TestTrue(TEXT("Restoring both directions restores the list"), Read().Num() == 2);
     for (const auto& Row : {Detail, Unit})
     {
         const auto Redaction = Row->GetObjectField(TEXT("redaction"));

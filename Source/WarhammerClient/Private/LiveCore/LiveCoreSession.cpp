@@ -357,6 +357,7 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
     }
     const auto Cards = Object(Projection, TEXT("model_display_by_id"));
     if (!Cards) { return false; }
+    TSet<FString> VisibleMembers;
     for (const auto& Pair : Cards->Values)
     {
         const auto Card = Object(Cards, *Pair.Key);
@@ -369,9 +370,13 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
             !FStringView(*Pair.Key, Pair.Key.Len()).Equals(CardId, ESearchCase::CaseSensitive) ||
             !String(Card, TEXT("unit_instance_id"), UnitId) || !SafeId(UnitId)) { return false; }
         const auto Member = Object(Models, *CardId);
-        if ((OnBoard.Contains(UnitId) || IsString(Member, TEXT("state"), TEXT("placed"))) &&
-            !IsString(Member, TEXT("unit_instance_id"), *UnitId)) { return false; }
+        if (OnBoard.Contains(UnitId))
+        {
+            if (!IsString(Member, TEXT("unit_instance_id"), *UnitId)) { return false; }
+            VisibleMembers.Add(CardId);
+        }
     }
+    TSet<FString> ListedMembers;
     // Core discloses reserve datacards too. A second visible claim on a
     // placed model is ambiguous even if that other unit has no board token.
     for (const auto& Pair : Units->Values)
@@ -390,10 +395,23 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
         for (const auto& Id : Members)
         {
             const auto Member = Object(Models, *Id);
-            if (!bOnBoard && !IsString(Member, TEXT("state"), TEXT("placed"))) { continue; }
+            FString MemberUnit;
+            if (!bOnBoard && (!String(Member, TEXT("unit_instance_id"), MemberUnit) ||
+                !OnBoard.Contains(MemberUnit))) { continue; }
             if (!IsString(Member, TEXT("unit_instance_id"), *Pair.Key) ||
                 !IsString(Member, TEXT("owner_player_id"), *Owner)) { return false; }
+            ListedMembers.Add(Id);
         }
+    }
+    // Check the reverse join too. A model without a token can still claim
+    // a placed unit. Both public displays must agree before grouping it.
+    for (const auto& Pair : Models->Values)
+    {
+        const auto Member = Object(Models, *Pair.Key);
+        FString UnitId;
+        if (!String(Member, TEXT("unit_instance_id"), UnitId) || !OnBoard.Contains(UnitId)) { continue; }
+        const FString Id(Pair.Key.Len(), *Pair.Key);
+        if (!ListedMembers.Contains(Id) || !VisibleMembers.Contains(Id)) { return false; }
     }
     return true;
 }
