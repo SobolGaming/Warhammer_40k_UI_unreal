@@ -1023,6 +1023,158 @@ bool FLiveCoreChargeMoveProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreImpactOfferTest, "Warhammer.LiveCore.Unit.Charge.ImpactOffer", LiveSessionTestFlags)
+bool FLiveCoreImpactOfferTest::RunTest(const FString& Parameters)
+{
+    // Synthetic finite offer. The option ID is deliberately opaque to the client.
+    const FString Decision = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","request_id":"view-request-Impact",
+        "actor_id":"player-a","decision_type":"use_stratagem","is_parameterized":false,
+        "payload":{"finite":true,"timing_participant_id":"participant-A","stratagem_context":{
+            "game_id":"game-1","battle_round":1,"phase":"charge","player_id":"player-a","active_player_id":"player-a",
+            "timing_window_id":"window-A","trigger_kind":"after_unit_ends_charge_move",
+            "trigger_payload":{"trigger_event_id":"event-A","triggering_unit_instance_id":"Alpha"}}},
+        )")
+        TEXT(R"("interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"opportunity_window",
+            "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_option"],
+            "display_hints":{"confirm_label":"Resolve Opportunity","decline_label":"Decline"},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"opportunity_window",
+                "required_inputs":["selected_option"],"proposal_schema_ref":null,"display_label":"Resolve Opportunity"}],
+            "constraints":{"candidate_option_ids":["view-option-A","decline_stratagem_window"],"entity_kinds":[],
+                "maximum_distance_in":null,"minimum_enemy_distance_in":null,"exact_model_count":null,
+                "must_preserve_coherency":null,"may_enter_engagement_range":null,"placement_kinds":[],"proposal_schema_ref":null,
+                "minimum_selections":1,"maximum_selections":1,"submission_schema_ref":"finite-submission.schema.json"}},
+        )")
+        TEXT(R"("options":[
+            {"option_id":"view-option-A","label":"Crushing Impact","payload":{"submission_kind":"use_stratagem",
+                "target_binding":{"target_kind":"friendly_unit","target_player_id":"player-a","target_unit_instance_id":"Alpha"},
+                "effect_selection":{"model_instance_id":"m1","enemy_target_unit_instance_id":"carrier"},
+                "catalog_record":{"record_id":"record-A","availability_kind":"core","disabled":false,"detachment_id":null,
+                    "definition":{"stratagem_id":"crushing-impact","handler_id":"core:crushing-impact","name":"Crushing Impact",
+                        "source_id":"gw-11e-core-stratagems:core:crushing-impact","effect_payload":null,"command_point_cost":1,
+                        "timing":{"trigger_kind":"after_unit_ends_charge_move","phase":"charge","timing_window_id":null},
+                        "target_spec":{"target_kind":"friendly_unit","target_policy_id":"crushing_impact_unit","enumerable":true}}}}},
+            {"option_id":"decline_stratagem_window","label":"Decline Stratagem Window",
+                "payload":{"submission_kind":"decline_stratagem_window"}}]})");
+    TSharedPtr<FJsonObject> Root, Pending;
+    if (!LoadUnitSelectionControl(*this, Decision, TEXT("charge"), Root, Pending)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"));
+    const auto Models = Board->GetObjectField(TEXT("models_by_id"));
+    for (const TCHAR* Id : {TEXT("m2"), TEXT("m3"), TEXT("m4"), TEXT("m6")}) { Models->RemoveField(Id); }
+    const auto Source = Models->GetObjectField(TEXT("m1"));
+    const auto Enemy = Models->GetObjectField(TEXT("m5"));
+    Enemy->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
+    Enemy->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), 4.25);
+
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Context = Payload->GetObjectField(TEXT("stratagem_context"));
+    const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+    const auto Constraints = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Ids = Constraints->GetArrayField(TEXT("candidate_option_ids"));
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Use = Options[0]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Decline = Options[1]->AsObject()->GetObjectField(TEXT("payload"));
+    // Keep both context copies equal across mutations unless testing a stale option.
+    Use->SetObjectField(TEXT("context"), Context);
+    const auto Binding = Use->GetObjectField(TEXT("target_binding"));
+    const auto Selection = Use->GetObjectField(TEXT("effect_selection"));
+    const auto Catalog = Use->GetObjectField(TEXT("catalog_record"));
+    const auto Definition = Catalog->GetObjectField(TEXT("definition"));
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    using Presentation = ELiveCoreDecisionPresentation;
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&]()
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a"), TEXT("game-1"));
+    };
+    auto Finite = [&]()
+    {
+        return Read() && State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
+            State.RequestId.Equals(TEXT("view-request-Impact"), ESearchCase::CaseSensitive) &&
+            State.Options[0].Id.Equals(TEXT("view-option-A"), ESearchCase::CaseSensitive) && State.Options[0].bAvailable &&
+            State.Options[1].Id.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) && State.Options[1].bAvailable;
+    };
+    if (!TestTrue(TEXT("One current impact offer with both choices"), Finite() && State.Impact.IsSet() &&
+        !State.ChargeRoll.IsSet() && !State.ChargeTarget.IsSet() && !State.AttackCount.IsSet())) { return false; }
+    TestEqualSensitive(TEXT("Charging unit"), State.Impact->UnitId, FString(TEXT("Alpha")));
+    TestEqualSensitive(TEXT("Selected source model"), State.Impact->ModelId, FString(TEXT("m1")));
+    TestEqualSensitive(TEXT("Selected enemy"), State.Impact->TargetId, FString(TEXT("carrier")));
+    TestEqual(TEXT("Catalog CP cost"), State.Impact->Cost, 1);
+    TestEqualSensitive(TEXT("Issued use label"), State.Options[0].Label, FString(TEXT("Crushing Impact")));
+    TestEqualSensitive(TEXT("Issued decline label"), State.Options[1].Label, FString(TEXT("Decline Stratagem Window")));
+
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Object->TryGetField(Key);
+        Object->SetField(Key, Value);
+        TestTrue(Label, Finite() && !State.Impact.IsSet());
+        Object->SetField(Key, Saved);
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    Block(TEXT("Other active player"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Outside Charge"), View, TEXT("current_battle_phase"), Str(TEXT("fight")));
+    Block(TEXT("Stale round"), Context, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Other game"), Context, TEXT("game_id"), Str(TEXT("game-2")));
+    Block(TEXT("Other participant"), Context, TEXT("player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Other turn"), Context, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Missing participant"), Payload, TEXT("timing_participant_id"), Str(TEXT(" ")));
+    Block(TEXT("Wrong trigger"), Context, TEXT("trigger_kind"), Str(TEXT("after_dice_roll")));
+    Block(TEXT("Blank event"), Trigger, TEXT("trigger_event_id"), Str(TEXT(" ")));
+    Block(TEXT("Mismatched charger"), Trigger, TEXT("triggering_unit_instance_id"), Str(TEXT("alpha")));
+    const auto Stale = MakeShared<FJsonObject>(*Context);
+    Stale->SetStringField(TEXT("timing_window_id"), TEXT("window-B"));
+    Block(TEXT("Use option from another window"), Use, TEXT("context"), MakeShared<FJsonValueObject>(Stale));
+    Block(TEXT("Mismatched candidate order"), Constraints, TEXT("candidate_option_ids"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Ids[1], Ids[0]}));
+    Block(TEXT("Different decline"), Decline, TEXT("submission_kind"), Str(TEXT("pass")));
+    Block(TEXT("Disabled record"), Catalog, TEXT("disabled"), MakeShared<FJsonValueBoolean>(true));
+    Block(TEXT("Other handler"), Definition, TEXT("handler_id"), Str(TEXT("core:command-reroll")));
+    Block(TEXT("Wrong source"), Definition, TEXT("source_id"), Str(TEXT("other")));
+    Block(TEXT("Other timing"), Definition->GetObjectField(TEXT("timing")), TEXT("phase"), Str(TEXT("fight")));
+    Block(TEXT("Other target policy"), Definition->GetObjectField(TEXT("target_spec")), TEXT("target_policy_id"), Str(TEXT("other")));
+    Block(TEXT("Negative cost"), Definition, TEXT("command_point_cost"), MakeShared<FJsonValueNumber>(-1));
+    Block(TEXT("Boolean cost"), Definition, TEXT("command_point_cost"), MakeShared<FJsonValueBoolean>(true));
+    Block(TEXT("Other bound unit"), Binding, TEXT("target_unit_instance_id"), Str(TEXT("carrier")));
+    Block(TEXT("Other bound player"), Binding, TEXT("target_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Wrong model case"), Selection, TEXT("model_instance_id"), Str(TEXT("M1")));
+    Block(TEXT("Unbound enemy"), Selection, TEXT("enemy_target_unit_instance_id"), Str(TEXT("Carrier")));
+    Block(TEXT("Self target"), Selection, TEXT("enemy_target_unit_instance_id"), Str(TEXT("Alpha")));
+    const auto Expanded = MakeShared<FJsonObject>(*Selection);
+    Expanded->SetStringField(TEXT("extra"), TEXT("unsupported"));
+    Block(TEXT("Unknown effect field"), Use, TEXT("effect_selection"), MakeShared<FJsonValueObject>(Expanded));
+    Block(TEXT("Source no longer placed"), Source, TEXT("state"), Str(TEXT("destroyed")));
+    Block(TEXT("Enemy no longer placed"), Enemy, TEXT("state"), Str(TEXT("removed")));
+    Block(TEXT("Source rules unit changed"), Source, TEXT("rules_unit_instance_id"), Str(TEXT("other")));
+    Block(TEXT("Friendly enemy"), Enemy, TEXT("owner_player_id"), Str(TEXT("player-a")));
+
+    Trigger->SetArrayField(TEXT("engaged_enemy_unit_instance_ids"), {Str(TEXT("other"))});
+    TestTrue(TEXT("Different engaged enemy keeps generic choices"), Finite() && !State.Impact.IsSet());
+    Trigger->SetArrayField(TEXT("engaged_enemy_unit_instance_ids"), {Str(TEXT("carrier"))});
+    Definition->SetNumberField(TEXT("command_point_cost"), 0);
+    TestTrue(TEXT("Fresh projection uses the offered cost"), Finite() && State.Impact.IsSet() && State.Impact->Cost == 0);
+    Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
+    TestTrue(TEXT("Decline first preserves the issued order"), Read() && State.Impact.IsSet() && State.Options.Num() == 2 &&
+        State.Options[0].Id.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) &&
+        State.Options[1].Id.Equals(TEXT("view-option-A"), ESearchCase::CaseSensitive));
+    View->SetField(TEXT("pending_decision"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("New projection drops the offer"), Read() && State.DecisionPresentation == Presentation::NoPending &&
+        !State.Impact.IsSet() && State.Options.IsEmpty());
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    if (!TestTrue(TEXT("Fresh offer restores the summary"), Read() && State.Impact.IsSet())) { return false; }
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Invalidation clears details and controls"), !State.Impact.IsSet() && State.Options.IsEmpty() &&
+        State.DecisionPresentation == Presentation::Unavailable);
+    FLiveCoreState Other;
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("Other viewer has no impact summary or controls"), LiveCoreProtocol::ReadProjection(
+        Serialize(Root.ToSharedRef()), Session, Other, Error, TEXT("player-b"), TEXT("game-1")) &&
+        Other.DecisionPresentation == Presentation::OtherActor && !Other.Impact.IsSet() && Other.Options.IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeTargetProjectionTest, "Warhammer.LiveCore.Unit.Charge.TargetProjection", LiveSessionTestFlags)
 bool FLiveCoreChargeTargetProjectionTest::RunTest(const FString& Parameters)
 {
