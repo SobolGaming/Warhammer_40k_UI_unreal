@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5clarity-client-executable.txt' 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5clarity-native.json) and [P5CLARITY-V1 and V2](../plans/evidence/2026-12-19-p5clarity-visible.json) passed. Reproduction is optional.
+
 ## P5CLARITY-V1 — Inspect Apoplectic Clarity
 
 1. Open as A and check that A waits. Hand off privately to B. Check the selected friendly vehicle, the 1 CP base cost and the optional effect on attack modifiers this phase.
