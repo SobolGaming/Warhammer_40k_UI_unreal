@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "6dcc55471f38f047bb5216c299638d71fb9edf6b",
+  "criteria": "7619d1ef19acce8284c38a0804d3b837b9f7d918",
+  "runtimeSource": "912938815536e9084fcc9c0b4a8f60e194f6c44f",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990487729,
+    "executableSha256": "88af4fdda9825471c114bc4cb15dd479ff6fc2a4bf0c55effd12cbea19622f00",
+    "inventory": {
+      "privatePath": ".local/development/p3rowid-outside-copy.json",
+      "sha256": "50dbbf5c319727ff54885f921fcf5d5c66b14a3d916269f58eb84593a1cd1a95"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3rowid-package-result.json",
+      "sha256": "776f6b3eb51b11a6bb296cff65ab2742d912ed8adfbd4bf8c8f080ebd8a62712"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f1af2f38e3f47d9895e16286a992ab3d9bc8d0e7",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3rowid-repaired-visible-20261219T163527Z-6f56b5f8cab64583bdf8507d5300255d/result.json",
+    "sha256": "51bf031b3a155420ef4b8a6c250ca339564d06c2f9fc155d21a0933a6eea80ee"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T16:35:27.9344047Z",
+    "finishedUtc": "2026-12-19T16:39:24.3167214Z",
+    "gameLifetimeSeconds": 233.5517349,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 46,
+    "index": {
+      "privatePath": ".local/development/p3rowid-repaired-visible-captures/index.json",
+      "sha256": "56a48dca189e62e6349ed581351e5633cab9c90a3d7aaefe8c14513ef24b90a3"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3rowid-screen-verify.json",
+    "sha256": "b46add4d05a8f5f54e04daf5376d1913023a68b35712ee87f77bc04090608341"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3rowid-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T16:39:26.7065502Z"
+  },
+  "P3ROWID-V1": "A saw 15 models and waited. After private handoff and refresh B had a 4-inch allowance. The compact editor showed the full IDs with suffixes 001 to 005 below the row numbers and Pick end buttons. Each destination increased X by 0.25 inches with Y unchanged and facing 180°.",
+  "P3ROWID-V2": "Double-clicking Review left the preview open at revision 88 with zero acceptances. Confirm was on the right and fully readable after scrolling. All five IDs and destinations matched in compact and maximized review. Five short amber paths appeared on the pink markers. Edit preserved all five rows. After review a single separate confirmation returned HTTP 200 and one acceptance at revision 91. B waited. Private handoff to A showed only the untouched second Ranger squad, highlighted without submission.",
+  "limits": "One five-model reaction path on Windows x64. Larger squads, every other editor layout and Linux were not exercised.",
+  "log": {
+    "privatePath": ".local/development/p3rowid-repaired-visible-20261219T163527Z-6f56b5f8cab64583bdf8507d5300255d/native.log",
+    "sha256": "160e31102e268e9e08aaa37577c24fb369ff8c8ffbec50cc31bcf1efb6f0b73c"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "912938815536e9084fcc9c0b4a8f60e194f6c44f"
+}

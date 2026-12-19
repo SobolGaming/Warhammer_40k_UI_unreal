@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p3rowid-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p3rowid-fixed-native.json) and [P3ROWID-V1 and V2](../plans/evidence/2026-12-19-p3rowid-visible.json) passed. Reproduction is optional.
+
 ## P3ROWID-V1 — Read five full model IDs
 
 1. Open as A. Confirm all 15 models are placed and A cannot act. Hand off privately to B. Verify the Path of the Outcast distance and the five members. Refresh with zero acceptances.
@@ -95,7 +97,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p3rowid-client-executable.txt' -R
 
 ## P3ROWID-V2 — Check the reviewed identities and submit
 
-1. Choose **Confirm Path of the Outcast** once. Expect HTTP 200, one acceptance and a newer revision. The path controls and preview disappear. B waits for A.
+1. Scroll down a little farther in the compact panel if needed to read the two-line button on the right. Choose **Confirm Path of the Outcast** once. Expect HTTP 200, one acceptance and a newer revision. The path controls and preview disappear. B waits for A.
 2. Hand back privately to A. Check that only A’s untouched squad can be selected. Leave that decision unanswered. Close with Alt+F4, verify both histories below and stop terminal 1 with Ctrl+C.
 
 ```powershell

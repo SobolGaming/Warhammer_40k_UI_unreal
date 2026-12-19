@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 377, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 378, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -20,14 +20,14 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated Ranger path check including recovery from an invalid move.
-- [ ] **P3ROWID-V1 — Read five full model IDs.** Open as A, hand off privately to B and refresh. In the compact editor check the full IDs, suffixes and row numbers of all five Rangers. Match starts and enter the five destinations in the linked procedure.
-- [ ] **P3ROWID-V2 — Check the reviewed identities and submit.** Double-click Review and check that nothing was sent. Check the full IDs and destinations in review and wide view. Edit and verify retention. Review again and confirm once. Check HTTP 200, one acceptance, cleared review and A’s next selection after private handoff. Verify both histories and close.
+- [x] **P3ROWID-V1 — Read five full model IDs.** Open as A, hand off privately to B and refresh. In the compact editor check the full IDs, suffixes and row numbers of all five Rangers. Match starts and enter the five destinations in the linked procedure.
+- [x] **P3ROWID-V2 — Check the reviewed identities and submit.** Double-click Review and check that nothing was sent. Check the full IDs and destinations in review and wide view. Edit and verify retention. Review again and confirm once. Check HTTP 200, one acceptance, cleared review and A’s next selection after private handoff. Verify both histories and close.
 
-Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-ground-model-ids.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-ground-model-ids.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Failed first screen check on 2026-12-19
 
-[731 automated checks](evidence/2026-12-19-p3rowid-native.json) passed on `7f56b3a`. [P3ROWID-V2 failed](evidence/2026-12-19-p3rowid-failed.json) on that package. Double-clicking Review at the bottom of the compact five-row editor submitted the move. Both views confirmed the one accepted change from revision 88 to 91. No second command was issued. The earlier spacing change alone was insufficient. The repair separates the buttons horizontally and consumes double clicks on the rebuilt Edit and Confirm controls. Repeat all checks with a fresh game.
+[731 automated checks](evidence/2026-12-19-p3rowid-native.json) passed on `7f56b3a`. [P3ROWID-V2 failed](evidence/2026-12-19-p3rowid-failed.json) on that package. Double-clicking Review at the bottom of the compact five-row editor submitted the move. Both views confirmed the one accepted change from revision 88 to 91. No second command was issued. The earlier spacing change alone was insufficient. The repair separates the buttons horizontally and consumes double clicks on the rebuilt Edit and Confirm controls. The results below use a new build and a fresh game.
 
 ### Windows checks on 2026-12-19
 
@@ -40,6 +40,10 @@ The tested Windows x64 Development Game at `9129388` has 50 files (990,487,729 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3rowid\9129388\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P3ROWID-V1 and P3ROWID-V2 passed](evidence/2026-12-19-p3rowid-visible.json) using Computer Use from 16:35:27 to 16:39:24 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `9129388` at checkpoint `f1af2f3` with a separate Core 49.3.0 host. A saw 15 models and waited. After private handoff and refresh B had a 4-inch allowance. The compact editor showed the full IDs with suffixes 001 to 005 below the row numbers and Pick end buttons. Each destination increased X by 0.25 inches with Y unchanged and facing 180°. Double-clicking Review left the preview open at revision 88 with zero acceptances. Confirm was on the right and fully readable after scrolling. All five IDs and destinations matched in compact and maximized review. Five short amber paths appeared on the pink markers. Edit preserved all five rows. After review a single separate confirmation returned HTTP 200 and one acceptance at revision 91. B waited. Private handoff to A showed only the untouched second Ranger squad, highlighted without submission. The game and launcher exited normally. Both player histories confirmed the five moves, ten unchanged poses and A’s next unit selection. The host survived the client and stopped normally. The linked evidence indexes the private reports and 46 screenshots. No owner retest is required.
 
 ## P4-DEP4 — Deploy one rectangular vehicle during setup
 
@@ -2836,7 +2840,7 @@ Verification:
 
 ### P3 — Complete battlefield presentation, picking and selection
 
-[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-SEL4](#p3-sel4--keep-model-identifiers-readable-in-placement-and-path-rows) verified the full issued IDs in the ground editor. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
 
 Implementation:
 
