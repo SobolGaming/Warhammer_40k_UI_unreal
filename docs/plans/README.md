@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-FI3** covers [Fight stratagem](../development/p5-fight-stratagem.md).
+**P5-FI3** in [PR #49](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/49) covers [Fight stratagem](../development/p5-fight-stratagem.md). [459 automated checks](evidence/2026-12-19-p5hack-native.json) passed.
 
 **P4-FI1** in [PR #48](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/48) covers [Fight Pile In](../development/p4-fight-pile-in.md). [450 automated checks](evidence/2026-12-19-p4pile-native.json) and [both screen checks](evidence/2026-12-19-p4pile-visible.json) passed.
 
