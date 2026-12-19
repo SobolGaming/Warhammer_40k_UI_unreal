@@ -211,7 +211,7 @@ struct FLiveCoreDeploymentPose
     TArray<FLiveCoreWaypoint> Waypoints = {}; // Ordered intermediate poses only.
 };
 
-enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup, ChargeMove, PileIn, Consolidate, OrderedRetreat, DesperateEscape, RangerMove };
+enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup, ChargeMove, PileIn, Consolidate, OrderedRetreat, DesperateEscape, RangerMove, FlittingShadows };
 // A reviewed selection never changes the action or mode that Core originally issued.
 // Stay is an explicit Fight movement answer with no destination. Cancel remains local.
 enum class ELiveCorePlacementChoice : uint8 { Offered, Combat, Stay };
@@ -244,6 +244,9 @@ struct FLiveCoreDeploymentRequest
     FString RetreatBoardDigest;
     // Single centered rectangle or ellipse in ordinary deployment or Normal Move.
     FString OrdinaryBoardDigest;
+    // Local review identity only. The issued proposal retains the grant.
+    FString FlittingGrantDigest;
+    FString FlittingBoardDigest;
     FString RangerBoardDigest;
     int32 RangerLimitInches = 0;
     FString ChargeTargetId;
@@ -263,7 +266,8 @@ struct FLiveCoreDeploymentRequest
     bool IsScoutReserveSetup() const { return Action == ELiveCoreGroundAction::ScoutReserveSetup; }
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
     bool IsRangerMove() const { return Action == ELiveCoreGroundAction::RangerMove; }
-    bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove; }
+    bool IsFlittingShadows() const { return Action == ELiveCoreGroundAction::FlittingShadows; }
+    bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove || IsFlittingShadows(); }
     bool HasEllipticalMember() const
     {
         return Members.ContainsByPredicate([](const auto& Member) { return Member.Ellipse.IsSet(); });
@@ -329,7 +333,7 @@ struct FLiveCoreDeploymentRequest
     bool IsPathMove() const { return IsScoutMove() || (IsBattleMove() && !IsConsolidate()); }
     bool SupportsWaypoints() const
     {
-        return IsPathMove() && !IsPileIn() && !IsFallBack() && !IsRangerMove() &&
+        return IsPathMove() && !IsPileIn() && !IsFallBack() && !IsRangerMove() && !IsFlittingShadows() &&
             !IsRectangularNormalMove() && !IsEllipticalNormalMove();
     }
     const TCHAR* MovementMode() const

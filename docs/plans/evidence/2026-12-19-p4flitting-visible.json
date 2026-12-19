@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "bb6d597a15d3c618d18071698f69bcf54b0aec4d",
+  "criteria": "f2feb6b288f0fac1813c0d00e52556df90ee0f1e",
+  "runtimeSource": "537c426e077d7e99f12019f707862c3fe86598a6",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 992912561,
+    "executableSha256": "6cf24ef2ef73d93349dac8af6ea04ed8600e95f608e3d206543c52abb4d7e25b",
+    "inventory": {
+      "privatePath": ".local/development/p4flitting-outside-copy.json",
+      "sha256": "fa6397d050cb614a55797df3d5a87fe7acd51bee5dbff6fa284bf1796ec86c0b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4flitting-package-result.json",
+      "sha256": "802c50f70fc2a58a5a84d89f862710006828c46e2d5e22dcd63b320a03273e0d"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "0c1e8c4b497c9b50c7e0652a7610a7ff70f8154b",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4flitting-visible-20261219T194928Z-da15319e9c1c4275a863db094a9562eb/result.json",
+    "sha256": "7c56f73e25e1f70612345fed0df2930b07cee33b3dbf343959e9f60d1be286a4"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T19:49:28.0522482Z",
+    "finishedUtc": "2026-12-19T19:52:32.3468138Z",
+    "gameLifetimeSeconds": 181.4825294,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 42,
+    "index": {
+      "privatePath": ".local/development/p4flitting-visible-captures/index.json",
+      "sha256": "82e2f081d0d27ec1983c2593729560b40b3165330572f43bee567d33d73295f3"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4flitting-screen-verify.json",
+    "sha256": "a20395421cc7cd24a44099c477c035924071bbda4461bf794d62140a292f65f9"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4flitting-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T19:52:34.2459969Z"
+  },
+  "P4FLITTING-V1": "At revision 78 A saw the five-model Flitting Shadows editor with zero acceptances after Refresh. Both handoffs hid the board and B had no path controls.",
+  "P4FLITTING-V2": "I entered the five destinations at X +0.25 inches with Y and facing unchanged, reviewed each row and saw five pink previews. One confirmation cleared the draft and showed HTTP 200 at revision 90 with one acceptance and Outcast Ambush available. I declined that window once. HTTP 200 at revision 93 showed two total acceptances and A’s unanswered choice of the Rangers or completing Shooting. Both players kept 1 CP and 0 VP.",
+  "limits": "Windows x64 only. Tested direct Flitting Shadows paths. Swift as the Wind and shooting resolution remain separate.",
+  "log": {
+    "privatePath": ".local/development/p4flitting-visible-20261219T194928Z-da15319e9c1c4275a863db094a9562eb/native.log",
+    "sha256": "fc63bd9a57c4cc06e8dd858f6a1d9954448e2def8e42416cc52df47631a10398"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "537c426e077d7e99f12019f707862c3fe86598a6"
+}

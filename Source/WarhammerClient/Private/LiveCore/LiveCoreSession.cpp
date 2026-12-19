@@ -651,7 +651,7 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
         !ExactStrings(Constraints, TEXT("placement_kinds"), {bSetup ? Offer.SetupPlacementKind() : Offer.MovementPlacementKind()}) ||
         !Null(Constraints, TEXT("may_enter_engagement_range")))) { return false; }
     if (Offer.IsFallBack() && Pending->Values.Num() != 8) { return false; }
-    if ((Offer.IsFightMovement() || Offer.IsFallBack() || Offer.IsRangerMove()) && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
+    if ((Offer.IsFightMovement() || Offer.IsFallBack() || Offer.IsRangerMove() || Offer.IsFlittingShadows()) && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
         !IsString(Hints, TEXT("confirm_label"), TEXT("Submit Paths")) ||
         !IsString(Variant, TEXT("display_label"), TEXT("Submit Paths")))) { return false; }
     if (!bArrival && (!ExactStrings(Constraints, TEXT("placement_kinds"), {}) ||
@@ -1660,6 +1660,14 @@ bool BattleProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
         return !Offer.RetreatBoardDigest.IsEmpty();
     }
     if (!IsString(Context, TEXT("source_selected_option_id"), Offer.ProposalKind())) { return false; }
+    if (Offer.IsFlittingShadows())
+    {
+        // BattleFocusPath already checked both copies, the request and result
+        // aliases, five visible Rangers, and the exact replay, spend and effect.
+        // Bind the rest of the board as well for same-revision recovery.
+        Offer.FlittingBoardDigest = OfferDigest(Object(Projection, TEXT("battlefield_view")));
+        return !Offer.FlittingBoardDigest.IsEmpty() && !Offer.FlittingGrantDigest.IsEmpty();
+    }
     int32 Fields = 2;
     if (Offer.IsAdvance())
     {
@@ -4055,8 +4063,8 @@ TOptional<FLiveCoreBattleFocus> BattleFocusOffer(const TSharedPtr<FJsonObject>& 
     return Out;
 }
 
-// Read an issued Normal Move after either grant. This path has no editor here.
-// Never reuse a prior player's grant or authorize the plain ground editor.
+// Read either grant from this viewer's current request. Only a validated
+// Flitting Shadows path can use the five-model editor below.
 TOptional<FLiveCoreBattleFocus> BattleFocusPath(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const FString& Game, const FLiveCoreState& State)
 {
@@ -4328,7 +4336,18 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     }
     else if (Exact(State.RequestType, TEXT("submit_movement_proposal")))
     {
-        if (IsString(Proposal, TEXT("proposal_kind"), TEXT("normal_move"))) { Offer.Action = ELiveCoreGroundAction::NormalMove; }
+        if (IsString(Proposal, TEXT("proposal_kind"), TEXT("normal_move")))
+        {
+            Offer.Action = ELiveCoreGroundAction::NormalMove;
+            if (State.BattleFocus)
+            {
+                const auto& Focus = State.BattleFocus.GetValue();
+                if (!Focus.bPathPending || Focus.ShadowsDigest.IsEmpty() || !Focus.SwiftDigest.IsEmpty() ||
+                    !IsString(Proposal, TEXT("unit_instance_id"), *Focus.UnitId)) { return {}; }
+                Offer.Action = ELiveCoreGroundAction::FlittingShadows;
+                Offer.FlittingGrantDigest = Focus.ShadowsDigest;
+            }
+        }
         else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("surge_move")))
         {
             if (!State.RangerReaction || !State.RangerReaction->bPathPending ||
@@ -4554,6 +4573,14 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
         if (Members.Num() != 1 || !Members[0].HasSupport() || Members[0].ModelId.TrimStartAndEnd().IsEmpty()) { return false; }
     }
     else if (Members.ContainsByPredicate([](const auto& Member) { return Member.Rectangle.IsSet(); })) { return false; }
+    if (IsFlittingShadows())
+    {
+        if (!KnownPlayer(PlayerId) || !SafeId(UnitId) || Members.Num() != 5 ||
+            FlittingGrantDigest.IsEmpty() || FlittingBoardDigest.IsEmpty() ||
+            Members.ContainsByPredicate([](const auto& Member)
+            { return !SafeId(Member.ModelId) || !Member.HasSupport(); })) { return false; }
+    }
+    else if (!FlittingGrantDigest.IsEmpty() || !FlittingBoardDigest.IsEmpty()) { return false; }
     if (IsRangerMove())
     {
         if (!KnownPlayer(PlayerId) || !SafeId(UnitId) || RangerBoardDigest.IsEmpty() ||
@@ -4627,6 +4654,7 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
     return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
         Exact(OrdinaryBoardDigest, Other.OrdinaryBoardDigest) &&
+        Exact(FlittingBoardDigest, Other.FlittingBoardDigest) && Exact(FlittingGrantDigest, Other.FlittingGrantDigest) &&
         RangerLimitInches == Other.RangerLimitInches && Exact(RangerBoardDigest, Other.RangerBoardDigest) &&
         Exact(FallBackMode, Other.FallBackMode) && Exact(RetreatBoardDigest, Other.RetreatBoardDigest) &&
         Exact(ChargeBoardDigest, Other.ChargeBoardDigest) &&
