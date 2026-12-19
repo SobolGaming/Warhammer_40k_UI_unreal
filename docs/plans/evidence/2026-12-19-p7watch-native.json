@@ -1,0 +1,214 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "6bdf4a6a1f0c7c0d084c7d3cb39989d95db0467f",
+  "criteria": "3cc36059d6ca6375dd0a807a7fa784b6c614f46e",
+  "runtimeSource": "487cade491210e88b1febe6f20db2d30facd0cb1",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 992161457,
+    "executableSha256": "c650fbb1490c4870dcd467a34d1e9f71aaaa9b16a55de99d1060cc8bd04bc674",
+    "inventory": {
+      "privatePath": ".local/development/p7watch-outside-copy.json",
+      "sha256": "9d0b981a18167fb46180e6ad923d6cb9a6c302d48592049fa8051af4c9674eab"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p7watch-package-result.json",
+      "sha256": "5cb16e8f97fde089a355227b77208825357016abb42b5469eea42c6eaec6cf11"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T184232Z-01511064/uat-stdout.log",
+      "sha256": "c2dcee8fee8b0ad49580166af770347b69ccd59ee58cf8c7647a45ce4f356347"
+    },
+    "startedUtc": "2026-12-19T18:42:32.5322893Z",
+    "finishedUtc": "2026-12-19T18:43:23.7665861Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 33,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 29,
+    "test_start_client.py": 26
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p7watch-offline.json",
+    "sha256": "1e7a0573dd7b093953e13d125785202971fcd38a6055c7a2048e3bb006a02282"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T184408Z-0fa72335c7854caeb0f77c752d84bf1a/result.json",
+        "sha256": "5578be5acc677ed019351a4c6f70bd11e19bc9097b2fb9f92343c05743aaa39c"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T184415Z-fed3f0ee718c41ab97ae0f3981dec67e/result.json",
+        "sha256": "25cac2bfab2f0a17434a1db552602d1729749fe84f85c3dadf70373d88a3ba86"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 185,
+      "report": {
+        "privatePath": ".local/development/p7watch-unit-20261219T184327Z/result.json",
+        "sha256": "6f98282af995eee14d342334e127a484cb6021924a4257f6c4f42a8d5858c777"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T184519Z-af5efb68687d45ee98f9150540404552/result.json",
+        "sha256": "de566d3616117130d797303744e8e3fd233539a47aa852789aece43fbddb7eac"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p7watch-attach-result.json",
+        "sha256": "b4ee8b838f4a3e15600677ebc5f4ca36b890b0ab8091fe2234e0a1039fc280b3"
+      }
+    },
+    "DelayedWatchSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p7watch-ingress-20261219T184600Z/result.json",
+        "sha256": "ca2098ca11207ae89793ef5054991ce78849ca86ce59bc3ab07d33e5828ae060"
+      },
+      "views": {
+        "privatePath": ".local/development/p7watch-ingress-verification.json",
+        "sha256": "3753b33deb4da5894096084c86a1f3731c0ca4e3551109f21f80f13ee1189f11"
+      }
+    },
+    "TransportFailure": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/watch-transport-e80b4dc882164bd09118588009feb4b8/report/index.json",
+        "sha256": "a330bb9a73b6ed51de018b36bd56f4b0be5182c1d0d14dde742e33f3072ef735"
+      },
+      "log": {
+        "privatePath": ".local/watch-transport-e80b4dc882164bd09118588009feb4b8/native.log",
+        "sha256": "d3fd59987b10d282437d6397ce38f847f0f908d2afa808ffbc9067e6e7cc6171"
+      },
+      "command": "./tests/migration/Test-DelayedSpectatorTransport.ps1"
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T184540Z-bfdc427a3a39401489394c9855f075a9/receipt.json",
+      "sha256": "e7f45e9202eb0c2347c03a1f8dc917bad69196788ce429bca71c79ac8c5e82ee"
+    },
+    "normalExitSeconds": 0.699815,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p7watch-real-outer-stop.json",
+    "sha256": "1b4296b24c5a2567c6398ad12344ad0a700de9545e7fe778682fe94821d3c9a8"
+  },
+  "testsFinishedUtc": "2026-12-19T18:46:18.1754805Z",
+  "helperRevision": "487cade491210e88b1febe6f20db2d30facd0cb1",
+  "offlineVerifier": {
+    "passed": 461,
+    "report": {
+      "privatePath": ".local/development/p7watch-verifier.json",
+      "sha256": "6a87680c3a0a504f7f03427bb1dde8e46528f77845c0f5c0ee994663fd8a5957"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The first build emitted existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The incremental builds passed without those warnings.",
+  "superseded": {
+    "source": "32bd9248c3c01bfc6fb0590f0e67e8fa1f2d8185",
+    "code": {
+      "privatePath": ".local/development/p7watch-initial-32bd924/p7watch-code.md",
+      "sha256": "5b70f78574b7ed91ea4f37c5a29417880920e78a03d24e59354e58ba128e145d"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p7watch-initial-32bd924/p7watch-req.md",
+      "sha256": "dfe311f2efb96467972ec2182a8544b9e86eda324acb8998d9e3ab5165341b75"
+    },
+    "unit": {
+      "privatePath": ".local/development/p7watch-initial-32bd924/p7watch-unit-summary.json",
+      "sha256": "9d17cd5c41d5bd99f2734733cf1c35f377883b9e51df5f3818c727a3995d60c6"
+    },
+    "resources": {
+      "privatePath": ".local/development/p7watch-initial-32bd924/p7watch-resource-result.json",
+      "sha256": "57e057cc4a64e68090e41f8854eb1fa972eb518da5259026bbf50187fe4d2a4f"
+    },
+    "status": "Review identified a risk of logging session URLs on connection loss. Superseded before any live observer test."
+  },
+  "secondReview": {
+    "source": "1bc0cd1cbeb33a5be1b7b3f42038e09b16d67d06",
+    "code": {
+      "privatePath": ".local/development/p7watch-initial-1bc0cd1/p7watch-code.md",
+      "sha256": "5477cff842d358d7ba7f152813478bbf796a75073ea5a1e4347481aaa71ccba7"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p7watch-initial-1bc0cd1/p7watch-req.md",
+      "sha256": "8f47dd893c4f9fa8608a591c59f0182f685b9d85d364ac6a2bce63ccd5a34053"
+    },
+    "unit": {
+      "privatePath": ".local/development/p7watch-initial-1bc0cd1/p7watch-unit-summary.json",
+      "sha256": "524b63b530ff8757e7acdf9e2e52bd58bf60f8c548723a5981dcff0c8890a123"
+    },
+    "resources": {
+      "privatePath": ".local/development/p7watch-initial-1bc0cd1/p7watch-resource-result.json",
+      "sha256": "fd7ea7fcb45bf70eec032b634bf12e8505e407c0f780a0e2d2cb9432b19cbda4"
+    },
+    "status": "Review identified a missing direct connection requirement for Windows systems with a configured proxy. Superseded before any live observer test."
+  },
+  "thirdReview": {
+    "source": "b1b21632fcf699eaf7af9b9f36819f9cda2d2d65",
+    "code": {
+      "privatePath": ".local/development/p7watch-initial-b1b2163/p7watch-code.md",
+      "sha256": "71d917846fa9725534e9c6806969cc6a9e696293eceacc9e2331a7e4b87d0ba2"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p7watch-initial-b1b2163/p7watch-req.md",
+      "sha256": "e8cd63ff22dd8fda2dd659ca01aa96653354529cba252472a110eb315a21dff0"
+    },
+    "unit": {
+      "privatePath": ".local/development/p7watch-initial-b1b2163/p7watch-unit-summary.json",
+      "sha256": "035b0bdd16fd7de166c1248304ab14440c7240e845e261705a3dbf8b35cbd5f5"
+    },
+    "transport": {
+      "privatePath": ".local/development/p7watch-initial-b1b2163/p7watch-transport.json",
+      "sha256": "7d15660e333845606a3c85da6be04d8255d7eed02711e02767acd35168e5e94f"
+    },
+    "live": {
+      "privatePath": ".local/development/p7watch-initial-b1b2163/p7watch-ingress-summary.json",
+      "sha256": "ce591eca532b97e3de103632c04adefb2448b2d1ded589a8979a5c550fa6f665"
+    },
+    "status": "The original created and active setup cases passed. Code review found a separate valid active status edge case before screen checks."
+  },
+  "automatedPassed": 855,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p7watch-code.md",
+      "sha256": "d0669ebf55a9608b40debd62525c60c3837b2e40eb6f50a64f9006da401a47eb"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p7watch-req.md",
+      "sha256": "bae509a02d415cd195d1f5b10e211a7174d44875b82455fee805839a0f81817b"
+    }
+  },
+  "commands": [
+    "See docs/development/p7-delayed-status.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "The observer read delayed created and active setup states in separate games and refreshed both. Each viewer kept its original revision. The dedicated host exited normally in 0.70 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Local development Attach only. No spectator board, remote host, persistence or Linux verification."
+}

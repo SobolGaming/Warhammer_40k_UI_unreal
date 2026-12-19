@@ -2,6 +2,14 @@
 
 Use the head of `codex/p7-delayed-status` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Open delayed status on the trusted local reference server. The observer reads session metadata only. One launch observes one known session. If the ID was wrong, close the observer and launch it again. This is a separate mode for the new executable. Keep older executables on their original launcher and verification instructions. Keep this host running until verification finishes. The development server has no persistent game store.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `487cade` has 50 files (992,161,457 bytes). The nested executable SHA-256 is `c650fbb1490c4870dcd467a34d1e9f71aaaa9b16a55de99d1060cc8bd04bc674`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -DelayedSpectator -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p7watch\487cade\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.

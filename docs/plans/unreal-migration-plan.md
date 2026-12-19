@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 403, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 404, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P7-WATCH1 — Watch delayed session status without player controls
 
-[PR #83](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/83) merged at 2026-12-19 18:28:19 UTC as `6bdf4a6a1f0c7c0d084c7d3cb39989d95db0467f`. Branch `codex/p7-delayed-status` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Only watch delayed metadata for a known ID on the trusted local reference server. [Core #870](https://github.com/SobolGaming/Warhammer_40k_AI/issues/870) tracks secondary mission visibility for a full spectator view. Source review raised a question about handling unbound viewers. No live disclosure is claimed. Leave board access, networking, player reconnect and persistence separate.
+[PR #83](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/83) merged at 2026-12-19 18:28:19 UTC as `6bdf4a6a1f0c7c0d084c7d3cb39989d95db0467f`. [PR #84](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/84) starts there on `codex/p7-delayed-status`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Only watch delayed metadata for a known ID on the trusted local reference server. [Core #870](https://github.com/SobolGaming/Warhammer_40k_AI/issues/870) tracks secondary mission visibility for a full spectator view. Source review raised a question about handling unbound viewers. No live disclosure is claimed. Leave board access, networking, player reconnect and persistence separate.
 
 ### Implementation
 
-- [ ] Add a Windows Attach launch mode for Core 49.3.0. Probe the catalog using the registered spectator role, isolate the child from player and administrator credentials and restore the parent environment. Preserve ordinary launch behavior.
-- [ ] Open only a known session as a delayed spectator. Request metadata alone. Check the session, game, build, scope, permission flags, delay, status and viewer revision. Keep all player HUD, command and handoff paths out of the observer.
-- [ ] Display delayed session state, stage and viewer revision. Clear stale details on refresh, failure and shutdown. Reject stale responses and mismatched roles. Leave private data and arbitrary server text out of the display.
+- [x] Add a Windows Attach launch mode for Core 49.3.0. Probe the catalog using the registered spectator role, isolate the child from player and administrator credentials and restore the parent environment. Preserve ordinary launch behavior.
+- [x] Open only a known session as a delayed spectator. Request metadata alone. Check the session, game, build, scope, permission flags, delay, status and viewer revision. Keep all player HUD, command and handoff paths out of the observer.
+- [x] Display delayed session state, stage and viewer revision. Clear stale details on refresh, failure and shutdown. Reject stale responses and mismatched roles. Leave private data and arbitrary server text out of the display.
 
 ### Verification
 
-- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated native check for delayed created and active states in setup. Check both player views and delayed metadata remain unchanged.
+- [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated native check for delayed created and active states in setup. Check both player views and delayed metadata remain unchanged.
 - [ ] **P7WATCH-V1 — Open delayed status.** Check the compact packaged client, delay label, masked entry, active setup and the spectator revision. Check no player or gameplay controls.
 - [ ] **P7WATCH-V2 — Refresh and close.** Check the original revision after Refresh and continued absence of gameplay controls. Close, verify both sessions and check that the attached host survived.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p7-delayed-status.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Both reviewers of `32bd924` found that UE can log full session URLs during connection failures. Follow-up review of `1bc0cd1` found a potential proxy route despite using a local endpoint. Both spectator launch paths enforce Unreal’s direct loopback setting before dispatch. No live disclosure was observed. Code review of `b1b2163` prompted regression checks for active snapshots after invalid and unsupported actions. The observer accepts those public states without displaying messages or payloads. The dedicated observer now caps HTTP logs at errors through shutdown. A real refused connection with synthetic values left neither identifier nor credential in the log or test report. Codex verified runtime `487cade491210e88b1febe6f20db2d30facd0cb1` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [855 checks and both source reviews](evidence/2026-12-19-p7watch-native.json) passed. The first build emitted existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The incremental builds passed without those warnings. The observer read delayed created and active setup states in separate games and refreshed both. Each viewer kept its original revision. The dedicated host exited normally in 0.70 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Local development Attach only. No spectator board, remote host, persistence or Linux verification.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `487cade` has 50 files (992,161,457 bytes). The nested executable SHA-256 is `c650fbb1490c4870dcd467a34d1e9f71aaaa9b16a55de99d1060cc8bd04bc674`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p7-delayed-status.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -DelayedSpectator -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p7watch\487cade\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SH10 — Read the first D3 attack count at the re-roll window
 
