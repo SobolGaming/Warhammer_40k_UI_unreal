@@ -66,6 +66,8 @@ To skip all attacks from a selected Normal shooter, choose **[Review holding fir
 
 [Point at a model](docs/development/p3-board-hover.md) to see its ID, owner and position in inches. To compare it to a different model, click the first model and point to the second. The inspector keeps the selected model. Moving away closes the temporary readout. [Hover over a gold objective](docs/development/p3-objective-hover.md) to read its ID, role, position and diameter. A model in the same spot takes priority. The marker role does not indicate which player controls it.
 
+[Battle Focus](docs/development/p4-battle-focus.md) shows the Rangers’ two Normal Move grants and the option to decline. Check the token cost before selecting a grant. The verified route spends one Battle Focus token on Flitting Shadows and stops before moving.
+
 Use **Session → Show zones** to check [deployment boundaries](docs/development/p3-deployment-zones.md). The player key matches A’s cyan outline and B’s orange outline. Toggle them separately from the grid. This aid requires one non-overlapping, axis-aligned rectangle per side with no cutouts. It clears on session updates. Core checks placement.
 
 Use **Session → Advisory grid** for a [one-inch or five-inch grid](docs/development/p3-board-grid.md). It starts off and clears on refresh, submission or handoff. Zoom in if the lines are too close to display. The grid never snaps model positions or paths.

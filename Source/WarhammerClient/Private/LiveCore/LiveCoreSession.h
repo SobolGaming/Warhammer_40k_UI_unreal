@@ -406,6 +406,15 @@ struct FLiveCoreRangerReaction
     bool bPathPending = false;
 };
 
+// The selected grant is descriptive. A path still requires a supported editor.
+struct FLiveCoreBattleFocus
+{
+    FString UnitId;
+    FString ActionRequest, ActionResult;
+    FString ShadowsDigest, SwiftDigest;
+    bool bPathPending = false;
+};
+
 struct FLiveCoreFightStart
 {
     FString Ability, UnitId, TargetId;
@@ -544,6 +553,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     OtherActor,
     UnsupportedActor,
     FiniteOptions,
+    UnsupportedBattleFocus,
     UnsupportedRangerReaction,
     UnsupportedScoringOrder,
     Overwatch,
@@ -653,6 +663,7 @@ struct FLiveCoreState
     TOptional<LiveCoreAttackOutcome::FHitResult> HitOutcome;
     TOptional<FLiveCoreChargeTarget> ChargeTarget;
     TOptional<FLiveCoreImpact> Impact;
+    TOptional<FLiveCoreBattleFocus> BattleFocus;
     TOptional<FLiveCoreRangerReaction> RangerReaction;
     TOptional<FLiveCoreFightStart> FightStart;
     TOptional<FLiveCoreFightStratagem> FightStratagem;

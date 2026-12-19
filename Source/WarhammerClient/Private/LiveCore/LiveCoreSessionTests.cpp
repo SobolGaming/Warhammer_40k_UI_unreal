@@ -1616,6 +1616,339 @@ struct FRangerReactionControl
 };
 }
 
+namespace
+{
+// Reuse the two-sided board and the common finite and path descriptors.
+// Here the five Rangers are the turn owner's squad, without a reaction.
+struct FBattleFocusControl : FRangerReactionControl
+{
+    const FString Shadows = TEXT("warhammer_40000_11th:aeldari:army_rule:flitting_shadows");
+    const FString Swift = TEXT("warhammer_40000_11th:aeldari:army_rule:swift_as_the_wind");
+    const FString Decline = TEXT("decline_movement_action_grant");
+    const FString Action = TEXT("view-request-") + FString::ChrN(64, TEXT('e'));
+    const FString Result = TEXT("view-result-") + FString::ChrN(64, TEXT('f'));
+
+    FString Grant(bool bShadows) const
+    {
+        FString Json = TEXT(R"({
+            "hook_id":"@hook","label":"Battle Focus: @name","source_id":"phase17f:phase17e:aeldari:army-rule",
+            "granted_ranged_weapon_keywords":[],"movement_bonus_inches":@bonus,"movement_bonus_dice_expression":null,
+            "fixed_advance_inches":null,"ignores_vertical_distance":false,"automatic":false,"rule_frequency_usage":null,
+            "unit_effect_expiration":"@expiration",
+            "replay_payload":{"effect_kind":"aeldari_agile_manoeuvre",@identity,"movement_phase_action":"normal_move"},
+            "decision_effect_payload":{"effect_kind":"aeldari_battle_focus_token_spent",@identity,
+                "turn_player_id":"player-b","battle_focus_token_cost":1},
+            "unit_effect_payload":{"effect_kind":"aeldari_agile_manoeuvre",@identity,@effect}
+        })");
+        Json.ReplaceInline(TEXT("@hook"), bShadows ? *Shadows : *Swift);
+        Json.ReplaceInline(TEXT("@name"), bShadows ? TEXT("Flitting Shadows") : TEXT("Swift as the Wind"));
+        Json.ReplaceInline(TEXT("@bonus"), bShadows ? TEXT("0") : TEXT("2"));
+        Json.ReplaceInline(TEXT("@expiration"), bShadows ? TEXT("end_turn") : TEXT("end_phase"));
+        Json.ReplaceInline(TEXT("@identity"), TEXT(R"("maneuver":"@maneuver","unit_instance_id":"@unit",
+            "movement_action_request_id":"@request","movement_action_result_id":"@result")"));
+        Json.ReplaceInline(TEXT("@maneuver"), bShadows ? TEXT("flitting_shadows") : TEXT("swift_as_the_wind"));
+        Json.ReplaceInline(TEXT("@effect"), bShadows ? TEXT("\"fire_overwatch_forbidden\":true") : TEXT("\"movement_bonus_inches\":2"));
+        return Json;
+    }
+
+    bool Setup(FAutomationTestBase& Test, bool bPath = false)
+    {
+        if (!Build(Test) || (bPath && !Install(Test, true))) { return false; }
+        Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
+        Projection->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+        FString Json = TEXT(R"({
+            "payload":{"game_id":"game-1","battle_round":1,"phase":"movement","active_player_id":"player-b",@fields,
+                "available_grants":[@first,@second],"timing_participant_id":"@timing"},
+            "options":[
+                {"option_id":"decline_movement_action_grant","label":"Decline Movement Action Grant",
+                    "payload":{@choice,"selected_movement_action_grants":[]}},
+                {"option_id":"@shadows","label":"Battle Focus: Flitting Shadows",
+                    "payload":{@choice,"selected_movement_action_grants":[@first]}},
+                {"option_id":"@swift","label":"Battle Focus: Swift as the Wind",
+                    "payload":{@choice,"selected_movement_action_grants":[@second]}}],
+            "context":{"source_selected_option_id":"normal_move","movement_mode":"normal",
+                "selected_movement_action_grant_hook_ids":["@shadows"],"selected_movement_action_grants":[@first]}
+        })");
+        Json.ReplaceInline(TEXT("@choice"), TEXT(R"("submission_kind":"select_movement_action_grant",@fields)"));
+        Json.ReplaceInline(TEXT("@fields"), TEXT(R"("unit_instance_id":"@unit","movement_phase_action":"normal_move",
+            "movement_mode":"normal","source_decision_request_id":"@request","source_decision_result_id":"@result")"));
+        Json.ReplaceInline(TEXT("@first"), *Grant(true));
+        Json.ReplaceInline(TEXT("@second"), *Grant(false));
+        Json.ReplaceInline(TEXT("@shadows"), *Shadows);
+        Json.ReplaceInline(TEXT("@swift"), *Swift);
+        Json.ReplaceInline(TEXT("@request"), *Action);
+        Json.ReplaceInline(TEXT("@result"), *Result);
+        Json.ReplaceInline(TEXT("@unit"), *Unit);
+        Json.ReplaceInline(TEXT("@timing"), *(TEXT("movement-grant:") + FString::ChrN(64, TEXT('6'))));
+        TSharedPtr<FJsonObject> Data;
+        E01::FReadError Error;
+        if (!Test.TestTrue(TEXT("Synthetic grant"), E01::ParseObject(Json, Data, Error))) { return false; }
+        const auto UI = Pending->GetObjectField(TEXT("interaction"));
+        if (bPath)
+        {
+            const auto Proposal = Projection->GetObjectField(TEXT("pending_proposal"));
+            Proposal->SetStringField(TEXT("proposal_kind"), TEXT("normal_move"));
+            Proposal->SetStringField(TEXT("movement_phase_action"), TEXT("normal_move"));
+            Proposal->SetStringField(TEXT("source_decision_request_id"), Action);
+            Proposal->SetStringField(TEXT("source_decision_result_id"), Result);
+            Proposal->SetObjectField(TEXT("context"), Data->GetObjectField(TEXT("context")));
+            UI->SetStringField(TEXT("proposal_kind"), TEXT("normal_move"));
+            UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject()->SetStringField(TEXT("variant_id"), TEXT("normal_move"));
+        }
+        else
+        {
+            Pending->SetStringField(TEXT("decision_type"), TEXT("select_movement_action_grant"));
+            Pending->SetObjectField(TEXT("payload"), Data->GetObjectField(TEXT("payload")));
+            Pending->SetField(TEXT("options"), Data->TryGetField(TEXT("options")));
+            UI->SetArrayField(TEXT("selected_entity_ids"), {MakeShared<FJsonValueString>(Unit)});
+            BoardUI->SetField(TEXT("selected_or_acting_entity_ids"), UI->TryGetField(TEXT("selected_entity_ids")));
+            UI->GetObjectField(TEXT("constraints"))->SetArrayField(TEXT("candidate_option_ids"), {
+                MakeShared<FJsonValueString>(Decline), MakeShared<FJsonValueString>(Shadows), MakeShared<FJsonValueString>(Swift)});
+        }
+        return true;
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreBattleFocusOfferTest, "Warhammer.LiveCore.Unit.Movement.BattleFocusOffer", LiveSessionTestFlags)
+bool FLiveCoreBattleFocusOfferTest::RunTest(const FString& Parameters)
+{
+    FBattleFocusControl C;
+    const auto& S = C.State;
+    if (!C.Setup(*this) || !TestTrue(TEXT("Three issued options"), C.Read() && S.BattleFocus.IsSet() &&
+        !S.BattleFocus->bPathPending && S.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+        S.Options.Num() == 3 && !S.Deployment)) { return false; }
+    TestEqualSensitive(TEXT("Target unit"), S.BattleFocus->UnitId, C.Unit);
+    const TArray<FString> Keys = {C.Decline, C.Shadows, C.Swift};
+    const TArray<FString> Labels = {TEXT("Decline Battle Focus"), TEXT("Flitting Shadows"), TEXT("Swift as the Wind")};
+    for (int32 Index = 0; Index < S.Options.Num(); ++Index)
+    {
+        TestTrue(TEXT("Available"), S.Options[Index].bAvailable);
+        TestEqualSensitive(TEXT("Offered order"), S.Options[Index].Id, Keys[Index]);
+        TestEqualSensitive(TEXT("Readable button"), S.FiniteOptionLabel(Index), Labels[Index]);
+        const FString Body = LiveCoreProtocol::MakeFiniteCommand(S.SessionId, TEXT("choice-test"), S.SessionRevision, S.RequestId, S.Options[Index].Id);
+        E01::FCommandEnvelope Envelope;
+        E01::FReadError Error;
+        if (!TestTrue(TEXT("Issued finite command"), E01::ReadCommandEnvelope(Body, Envelope, Error, E01::EWireProfile::Contract49) &&
+            Envelope.SubmissionKind == TEXT("finite_option") && Envelope.RequestId.IsSet())) { return false; }
+        TestEqualSensitive(TEXT("Same request"), Envelope.RequestId.GetValue(), C.Selection);
+        TestEqual(TEXT("Same revision"), Envelope.ExpectedSessionRevision, int64(91));
+        TestEqualSensitive(TEXT("Issued ID"), Envelope.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")), Keys[Index]);
+    }
+    LiveCoreProtocol::InvalidateDecisionPresentation(C.State);
+    TestTrue(TEXT("Refresh clears offer"), !S.BattleFocus && S.Options.IsEmpty() && S.RequestId.IsEmpty());
+    C.Root->SetNumberField(TEXT("session_revision"), 90);
+    TestFalse(TEXT("A stale offer cannot return"), C.Read());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreBattleFocusScopeTest, "Warhammer.LiveCore.Unit.Movement.BattleFocusScope", LiveSessionTestFlags)
+bool FLiveCoreBattleFocusScopeTest::RunTest(const FString& Parameters)
+{
+    FBattleFocusControl C;
+    const auto& S = C.State;
+    if (!C.Setup(*this) || !C.Read() || !S.BattleFocus) { return false; }
+    auto Blocked = [&](ELiveCoreDecisionPresentation Expected = ELiveCoreDecisionPresentation::UnsupportedBattleFocus)
+    {
+        return C.Read() && S.DecisionPresentation == Expected && S.Options.IsEmpty() && !S.BattleFocus && !S.Deployment;
+    };
+    C.Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    TestTrue(TEXT("Other player has no controls"), Blocked(ELiveCoreDecisionPresentation::OtherActor));
+    C.Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    C.Pending->SetStringField(TEXT("decision_type"), TEXT("select_movement_action"));
+    TestTrue(TEXT("Wrong type cannot expose raw option IDs"), Blocked());
+    C.Pending->SetStringField(TEXT("decision_type"), TEXT("select_movement_action_grant"));
+    C.Projection->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("Wrong turn"), Blocked());
+    C.Projection->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    const auto Payload = C.Pending->GetObjectField(TEXT("payload"));
+    const auto& Grants = Payload->GetArrayField(TEXT("available_grants"));
+    const auto Unit = C.Projection->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(C.Unit);
+    const auto& Choices = C.Pending->GetArrayField(TEXT("options"));
+    auto Generic = [&]()
+    {
+        return C.Read() && !S.BattleFocus && S.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            S.Options.Num() == 3 && S.Options[0].Id == C.Decline && S.Options[1].Id == C.Shadows && S.Options[2].Id == C.Swift &&
+            S.Options[0].bAvailable && S.Options[1].bAvailable && S.Options[2].bAvailable;
+    };
+    Unit->SetStringField(TEXT("datasheet_id"), TEXT("other-aeldari-unit"));
+    TestTrue(TEXT("Non-Ranger unit keeps all issued controls"), Generic());
+    Payload->SetStringField(TEXT("unit_instance_id"), TEXT("other-unit"));
+    TestTrue(TEXT("An inconsistent unit cannot escape through the generic route"), Blocked());
+    Payload->SetStringField(TEXT("unit_instance_id"), C.Unit);
+    Unit->SetStringField(TEXT("datasheet_id"), TEXT("000000592"));
+    auto SetAction = [&](const TCHAR* Action, const TCHAR* Mode, bool bUpdateCopies)
+    {
+        auto SetFields = [&](const TSharedPtr<FJsonObject>& Row)
+        {
+            Row->SetStringField(TEXT("movement_phase_action"), Action);
+            Row->SetStringField(TEXT("movement_mode"), Mode);
+        };
+        SetFields(Payload);
+        if (!bUpdateCopies) { return; }
+        auto SetReplay = [&](const TSharedPtr<FJsonValue>& Row)
+        {
+            Row->AsObject()->GetObjectField(TEXT("replay_payload"))->SetStringField(TEXT("movement_phase_action"), Action);
+        };
+        for (const auto& Grant : Grants) { SetReplay(Grant); }
+        for (const auto& Choice : Choices)
+        {
+            const auto Fields = Choice->AsObject()->GetObjectField(TEXT("payload"));
+            SetFields(Fields);
+            for (const auto& Grant : Fields->GetArrayField(TEXT("selected_movement_action_grants"))) { SetReplay(Grant); }
+        }
+    };
+    for (const TCHAR* Mode : {TEXT("advance"), TEXT("fall_back")})
+    {
+        SetAction(Mode, Mode, false);
+        TestTrue(TEXT("Outer action disagrees with choices"), Blocked());
+        SetAction(Mode, Mode, true);
+        TestTrue(TEXT("Matching other movement keeps all issued controls"), Generic());
+        Grants[0]->AsObject()->GetObjectField(TEXT("replay_payload"))->SetStringField(TEXT("movement_phase_action"), TEXT("normal_move"));
+        TestTrue(TEXT("Stale replay cannot restore generic controls"), Blocked());
+        SetAction(TEXT("normal_move"), TEXT("normal"), true);
+    }
+    Unit->SetStringField(TEXT("datasheet_id"), TEXT("000000600"));
+    for (const TCHAR* Action : {TEXT("normal_move"), TEXT("advance"), TEXT("fall_back")})
+    {
+        SetAction(Action, TEXT("fly_take_to_skies"), false);
+        TestTrue(TEXT("Flight disagrees with ground or previous action"), Blocked());
+        SetAction(Action, TEXT("fly_take_to_skies"), true);
+        TestTrue(TEXT("Flying unit keeps matching choices"), Generic());
+    }
+    const auto SpendOffer = Grants[0]->AsObject()->GetObjectField(TEXT("decision_effect_payload"));
+    const auto SpendCopy = Choices[1]->AsObject()->GetObjectField(TEXT("payload"))
+        ->GetArrayField(TEXT("selected_movement_action_grants"))[0]->AsObject()->GetObjectField(TEXT("decision_effect_payload"));
+    TSharedPtr<FJsonObject> Refund;
+    E01::FReadError Error;
+    if (!E01::ParseObject(TEXT(R"({"amount":1,"operation":"gain","resource_kind":"battle_focus_token",
+        "roll_expression":"D6","success_threshold":3,"descriptor_id":"catalog-ir:faction-resource-refund-roll",
+        "source_effect_id":"leader-effect","source_rule_id":"leader-rule"})"), Refund, Error)) { return false; }
+    SpendOffer->SetObjectField(TEXT("faction_resource_refund_roll"), Refund);
+    TestTrue(TEXT("A missing refund copy blocks the response"), Blocked());
+    SpendCopy->SetObjectField(TEXT("faction_resource_refund_roll"), Refund);
+    TestTrue(TEXT("Matching refund keeps the original finite controls"), Generic());
+    {
+        // The Wayleaper and its five-model bodyguard have individual cards.
+        // The issued grant and both interactions name the combined rules unit.
+        FBattleFocusControl Group;
+        if (!Group.Setup(*this)) { return false; }
+        const FString Joined = TEXT("attached-unit:army-beta:hawks");
+        const FString Leader = TEXT("army-beta:wayleaper");
+        const FString LeaderModel = Leader + TEXT(":model-1");
+        const FString Decision = Serialize(C.Pending.ToSharedRef()).Replace(*C.Unit, *Joined);
+        if (!E01::ParseObject(Decision, Group.Pending, Error)) { return false; }
+        Group.Projection->SetObjectField(TEXT("pending_decision"), Group.Pending);
+        Group.BoardUI->SetArrayField(TEXT("selected_or_acting_entity_ids"), {MakeShared<FJsonValueString>(Joined)});
+        const auto FormedUnits = Group.Projection->GetObjectField(TEXT("unit_display_by_id"));
+        const auto FormedCards = Group.Projection->GetObjectField(TEXT("model_display_by_id"));
+        const auto FormedRows = Group.Projection->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+            ->GetObjectField(TEXT("models_by_id"));
+        const auto Bodyguard = FormedUnits->GetObjectField(Group.Unit);
+        Bodyguard->SetStringField(TEXT("datasheet_id"), TEXT("000000600"));
+        const auto& BodyguardIds = Bodyguard->GetArrayField(TEXT("model_instance_ids"));
+        for (const auto& Member : BodyguardIds)
+        { FormedRows->GetObjectField(Member->AsString())->SetStringField(TEXT("rules_unit_instance_id"), Joined); }
+        const auto LeaderUnit = MakeShared<FJsonObject>(*Bodyguard);
+        LeaderUnit->SetStringField(TEXT("unit_instance_id"), Leader);
+        LeaderUnit->SetStringField(TEXT("datasheet_id"), TEXT("000002759"));
+        LeaderUnit->SetArrayField(TEXT("model_instance_ids"), {MakeShared<FJsonValueString>(LeaderModel)});
+        FormedUnits->SetObjectField(Leader, LeaderUnit);
+        for (const auto& Rows : {FormedCards, FormedRows})
+        {
+            const auto Extra = MakeShared<FJsonObject>(*Rows->GetObjectField(BodyguardIds[0]->AsString()));
+            Extra->SetStringField(TEXT("model_instance_id"), LeaderModel);
+            Extra->SetStringField(TEXT("unit_instance_id"), Leader);
+            Rows->SetObjectField(LeaderModel, Extra);
+        }
+        const auto& State = Group.State;
+        TestTrue(TEXT("Attached flight and refund retain all choices including decline"),
+            Group.Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            !State.BattleFocus && !State.Deployment && State.Options.Num() == 3 &&
+            State.Options[0].Id == Group.Decline && State.Options[0].bAvailable && State.Options[1].bAvailable && State.Options[2].bAvailable);
+        const auto LeaderRow = FormedRows->GetObjectField(LeaderModel);
+        LeaderRow->SetStringField(TEXT("rules_unit_instance_id"), Leader);
+        TestTrue(TEXT("A stale leader link cannot authorize a combined grant"), Group.Read() && State.Options.IsEmpty() && !State.BattleFocus);
+        LeaderRow->SetStringField(TEXT("rules_unit_instance_id"), Joined);
+        FormedRows->GetObjectField(BodyguardIds[0]->AsString())->SetStringField(TEXT("rules_unit_instance_id"), Group.Unit);
+        TestTrue(TEXT("A stale bodyguard link also blocks the grant"), Group.Read() && State.Options.IsEmpty() && !State.BattleFocus);
+    }
+    SpendCopy->RemoveField(TEXT("faction_resource_refund_roll"));
+    SpendOffer->RemoveField(TEXT("faction_resource_refund_roll"));
+    SetAction(TEXT("normal_move"), TEXT("normal"), true);
+    Unit->SetStringField(TEXT("datasheet_id"), TEXT("000000592"));
+
+    const auto Models = C.Projection->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Cards = C.Projection->GetObjectField(TEXT("model_display_by_id"));
+    const auto Members = Unit->GetArrayField(TEXT("model_instance_ids"));
+    auto Larger = Members;
+    for (const auto& Member : Members)
+    {
+        const FString Id = Member->AsString() + TEXT("-extra");
+        for (const auto& Rows : {Models, Cards})
+        {
+            auto Copy = MakeShared<FJsonObject>(*Rows->GetObjectField(Member->AsString()));
+            Copy->SetStringField(TEXT("model_instance_id"), Id);
+            Rows->SetObjectField(Id, Copy);
+        }
+        Larger.Add(MakeShared<FJsonValueString>(Id));
+    }
+    Unit->SetArrayField(TEXT("model_instance_ids"), Larger);
+    TestTrue(TEXT("Ten Rangers retain finite controls"), Generic());
+    Unit->SetArrayField(TEXT("model_instance_ids"), Members);
+    TestTrue(TEXT("Undeclared models cannot give a five-model offer"), Blocked());
+    for (const auto& Member : Members)
+    {
+        Models->RemoveField(Member->AsString() + TEXT("-extra"));
+        Cards->RemoveField(Member->AsString() + TEXT("-extra"));
+    }
+    TestTrue(TEXT("Restored Normal Move"), C.Read() && S.BattleFocus.IsSet());
+    const auto Spend = Grants[0]->AsObject()->GetObjectField(TEXT("decision_effect_payload"));
+    Spend->SetNumberField(TEXT("battle_focus_token_cost"), 2);
+    TestTrue(TEXT("Invalid spend"), Blocked());
+    Spend->SetNumberField(TEXT("battle_focus_token_cost"), 1);
+    const auto Bonus = Grants[1]->AsObject()->GetObjectField(TEXT("unit_effect_payload"));
+    Bonus->SetNumberField(TEXT("movement_bonus_inches"), 3);
+    TestTrue(TEXT("Unsupported bonus"), Blocked());
+    Bonus->SetNumberField(TEXT("movement_bonus_inches"), 2);
+    Payload->SetStringField(TEXT("source_decision_request_id"), C.PathRequest);
+    TestTrue(TEXT("Movement request disagrees"), Blocked());
+    Payload->SetStringField(TEXT("source_decision_request_id"), C.Action);
+    TestTrue(TEXT("Original costs and effects restored"), C.Read() && S.BattleFocus.IsSet());
+    const auto Copied = C.Pending->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"))
+        ->GetArrayField(TEXT("selected_movement_action_grants"))[0]->AsObject();
+    Copied->GetObjectField(TEXT("unit_effect_payload"))->SetBoolField(TEXT("fire_overwatch_forbidden"), false);
+    TestTrue(TEXT("Option disagrees with the offer"), Blocked());
+    Copied->GetObjectField(TEXT("unit_effect_payload"))->SetBoolField(TEXT("fire_overwatch_forbidden"), true);
+    C.Projection->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(C.Unit)->SetArrayField(TEXT("model_instance_ids"), {});
+    TestTrue(TEXT("Missing unit membership"), Blocked());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreBattleFocusPathTest, "Warhammer.LiveCore.Unit.Movement.BattleFocusPath", LiveSessionTestFlags)
+bool FLiveCoreBattleFocusPathTest::RunTest(const FString& Parameters)
+{
+    FBattleFocusControl C;
+    const auto& S = C.State;
+    if (!C.Setup(*this) || !C.Read() || !S.BattleFocus) { return false; }
+    const FString Digest = S.BattleFocus->ShadowsDigest;
+    if (!C.Setup(*this, true) || !TestTrue(TEXT("Granted Normal Move has no editor"), C.Read() && S.BattleFocus &&
+        S.BattleFocus->bPathPending && !S.Deployment && S.Options.IsEmpty() &&
+        S.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported)) { return false; }
+    TestEqualSensitive(TEXT("Original movement request"), S.BattleFocus->ActionRequest, C.Action);
+    TestEqualSensitive(TEXT("Original movement result"), S.BattleFocus->ActionResult, C.Result);
+    TestEqualSensitive(TEXT("Exact chosen effect"), S.BattleFocus->ShadowsDigest, Digest);
+    const auto Proposal = C.Projection->GetObjectField(TEXT("pending_proposal"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    Context->SetArrayField(TEXT("selected_movement_action_grant_hook_ids"), {MakeShared<FJsonValueString>(C.Swift)});
+    TestTrue(TEXT("Conflicting grant has no editor or label"), C.Read() && !S.BattleFocus && !S.Deployment && S.Options.IsEmpty());
+    Context->SetArrayField(TEXT("selected_movement_action_grant_hook_ids"), {MakeShared<FJsonValueString>(C.Shadows)});
+    Proposal->SetStringField(TEXT("source_decision_request_id"), C.Selection);
+    TestTrue(TEXT("Conflicting request has no editor or label"), C.Read() && !S.BattleFocus && !S.Deployment && S.Options.IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRangerOfferTest, "Warhammer.LiveCore.Unit.Movement.RangerOffer", LiveSessionTestFlags)
 bool FLiveCoreRangerOfferTest::RunTest(const FString& Parameters)
 {
