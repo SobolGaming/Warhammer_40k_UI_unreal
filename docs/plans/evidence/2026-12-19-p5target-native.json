@@ -1,0 +1,155 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "3b41728dd90dc86f35fdd7ceffa6ea157214bbf7",
+  "criteria": "af05637edef59d50e74e05a407533e3e80d20bc3",
+  "runtimeSource": "c855047c61705858e0f596d450550aeb053caa8f",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 982847665,
+    "executableSha256": "3cb204ddfc910fd11d936b72442353186aa91369804a4a58fcde31a6c68ad084",
+    "inventory": {
+      "privatePath": ".local/development/p5target-outside-copy.json",
+      "sha256": "e76d65f1fbf925c0346bf99f27b6619a8ce8ae964fe91fec895b62b28b9eaca6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5target-package-result.json",
+      "sha256": "0cca2c273f897293cc8b87c65fb5e4019fb3a9f206d3ca7e06b1ba4e70b0d2b9"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T034951Z-fe5b71bf/uat-stdout.log",
+      "sha256": "23e0fe42b0bc2b5c9d95c7d1dca565c66aeba1e2f5eec49505e725f70e027761"
+    },
+    "startedUtc": "2026-12-19T03:49:51.0522605Z",
+    "finishedUtc": "2026-12-19T03:50:44.4357967Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 10,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5target-offline.json",
+    "sha256": "42df28373e65096f36d929b1b217cc52ba87e866b3069039577ea91a22ebbf72"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T035113Z-037daf28beee4cdf960120b0739ad8e9/result.json",
+        "sha256": "3a9db6b61b240fe840a1ae7e1c810b97e820e6ef932dd9572ab286e42b1dfb3e"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T035120Z-21363f727e7a4cd381d54dbe3a778aca/result.json",
+        "sha256": "f53b2c0e4a8b19fabfb099cb2b6e3e726f03bcd99a70b9bb622b485b34ca015e"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 98,
+      "report": {
+        "privatePath": ".local/development/p5target-unit-20261219T035048Z/result.json",
+        "sha256": "d7dd47494c2b0d0b21de15daf709e29796274705d0fcefd8dcd36c3380a7716d"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T035206Z-78c9edefaa5846009d07c806f5290fe6/result.json",
+        "sha256": "486da14791c636303655ee77f5e637bdb27ee6e44e838ddf8a1396bc1749d90e"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5target-attach-result.json",
+        "sha256": "297493047e45ba6252552153422f3bedcee95a82460dab8dae3972a898dd1e99"
+      }
+    },
+    "ChargeTargetSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5target-ingress-20261219T035407Z/result.json",
+        "sha256": "61b02639af516ac6b98c42f3e2c6af07de9a97bd0c20d4890c6487b233cff5e9"
+      },
+      "views": {
+        "privatePath": ".local/development/p5target-ingress-verification.json",
+        "sha256": "06cc57b1b81c7862d88cbd7c4afa68d5a6f3585d7c9782b615bec7d942c4f28e"
+      }
+    }
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5target-real-outer-stop.json",
+    "sha256": "04487e0647056dc3fa121fbe2e0130fd06448188840e91d6b4aa137716fa925e"
+  },
+  "testsFinishedUtc": "2026-12-19T03:54:31.1258542Z",
+  "helperRevision": "c855047c61705858e0f596d450550aeb053caa8f",
+  "offlineVerifier": {
+    "passed": 131,
+    "report": {
+      "privatePath": ".local/development/p5target-verifier.json",
+      "sha256": "6d9612b2c966a3f2db062b26aa2a93cb66d3a3ec14b4a8e7738d5b03c387a15d"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing C4701 warning for Origin in E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 390,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5target-code.md",
+      "sha256": "057d7bb9bbdde72951a564099dc34ddb51fcd52141bb61587e125b6bfe688040"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5target-req.md",
+      "sha256": "967523fb5e97a15c9706c6c660c1d2f9cb8ef15f20af8e0725e016392b4579fe"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-charge-target.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py."
+  ],
+  "observations": "In Disruption layout 3 B received one target 2.25 inches away and a separate decline. B’s summary survived refresh and a round trip through A, who had no target controls. One HTTP 200 accepted and committed choice led to the Charge Move request. Both viewer histories confirmed the target and movement authority with no pose or CP changes.",
+  "limits": "One ordinary ground Charge with an available target. Earlier setup experiments received HTTP 409 with an unavailable disposition and HTTP 422 for B’s Normal Move. The Disruption diagnostic confirmed enemy_engagement_range_transit_forbidden for the 1.3-inch gap. This test uses a larger gap. Multiple targets, mandatory or replaced targets, path editing, reactions, Fight and Linux execution remain unverified.",
+  "superseded": {
+    "source": "6b62066cd897ecc5545ec1ef0d74ca31af1e23f6",
+    "code": {
+      "privatePath": ".local/development/p5target-initial-6b62066/p5target-code.md",
+      "sha256": "7f46042b02a8a0ebaddc872bc8c6f1f152d9bcd0af53b3df3c298009c2406b21"
+    },
+    "requirementsFinding": {
+      "privatePath": ".local/development/p5target-initial-6b62066/p5target-req.md",
+      "sha256": "ad0e94df0f5f0c4781ae0684e5fbe219e6e5f873dee12431ff2617e4e7cbe030"
+    },
+    "status": "Changes requested for missing or inconsistent dice evidence. The requirements review was interrupted after reporting the finding. No graphical run. Fresh independent reviews and checks on the repair.",
+    "priorUnitReport": {
+      "privatePath": ".local/development/p5target-initial-6b62066/p5target-unit-summary.json",
+      "sha256": "9c8fc0d16535e07c9cd9795c87a8caa9e0e95258308bbec0f68355fe218330ba"
+    }
+  },
+  "secondReview": {
+    "source": "9198eec3c7ee99251e46749e32fe984c4667f57a",
+    "code": {
+      "privatePath": ".local/development/p5target-initial-9198eec/p5target-code.md",
+      "sha256": "bbd466514d4fc439ff0cdad49a6b8fe71a583809d39bbe110d3e9da588a4fdab"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5target-initial-9198eec/p5target-req.md",
+      "sha256": "16355e8801fe904f92706a48c10a2760540e5dec958c470ee53909bd4573d5da"
+    },
+    "status": "CODE passed. Requirements requested modifier and Charge action identity checks. No graphical run. Fresh independent reviews and checks on the repair."
+  }
+}
