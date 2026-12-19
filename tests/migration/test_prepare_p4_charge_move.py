@@ -143,6 +143,14 @@ class ChargeMoveChecks(unittest.TestCase):
                     (start["position"], "x", 31.0), (end["position"], "x", 29.25), (end["position"], "z", 1.0),
                     (end["position"], "y", 57.45), (end["facing"], "degrees", 0.0))
 
+    def test_boolean_is_not_a_coordinate_in_any_recorded_pose(self):
+        move = self.completed["model_movements"][0]
+        change = self.displacement
+        for positions in (self.path["poses"], change["path_witness"]["model_paths"][0]["poses"],
+                          [move["start_pose"], move["end_pose"]], [change["start_pose"], change["end_pose"]]):
+            for point in positions:
+                self.reject((point["position"], "z", False))
+
     def test_completed_move_matches_source_and_result(self):
         done = self.completed
         self.reject((done, "game_id", "other"), (done, "battle_round", 2), (done, "active_player_id", A),

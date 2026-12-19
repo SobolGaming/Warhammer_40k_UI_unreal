@@ -73,6 +73,19 @@ def verify(saved):
 KINDS = ["decision_recorded", "charge_move_completed", "decision_requested", "move_completed_stratagem_window_opened"]
 
 
+def matches_path(actual, expected):
+    # JSON booleans compare equal to 0 or 1 in Python, but cannot represent coordinates.
+    if isinstance(expected, dict):
+        return (isinstance(actual, dict) and actual.keys() == expected.keys()
+                and all(matches_path(actual[key], value) for key, value in expected.items()))
+    if isinstance(expected, list):
+        return (isinstance(actual, list) and len(actual) == len(expected)
+                and all(matches_path(value, goal) for value, goal in zip(actual, expected)))
+    if type(expected) in (int, float):
+        return type(actual) in (int, float) and actual == expected
+    return actual == expected
+
+
 def check_events(events, game, original, request):
     require([e["event_type"] for e in events] == KINDS and len({e["event_id"] for e in events}) == len(events)
             and all(e["event_id"].strip() and type(e["sequence_number"]) is int and e["sequence_number"] == i
@@ -93,7 +106,7 @@ def check_events(events, game, original, request):
     expected = dict(proposal_kind="charge_move", movement_phase_action="charge_move", movement_mode="charge",
                     proposal_request_id=original["request"], unit_instance_id=units[B],
                     charge_target_unit_instance_ids=[units[A]], witness=witness)
-    require(result["payload"] == expected, "wrong recorded path or committed target")
+    require(matches_path(result["payload"], expected), "wrong recorded path or committed target")
     completed, asked, opened = [event["payload"] for event in events[1:]]
     for item in (completed, opened):
         require(item["game_id"] == game and item["phase"] == "charge" and item["active_player_id"] == B
@@ -115,10 +128,10 @@ def check_events(events, game, original, request):
     movements = completed["model_movements"]
     require(len(movements) == 1 and movements[0]["model_instance_id"] == rect.MODELS[B]
             and movements[0]["movement_mode"] == "charge" and movements[0]["maximum_distance_inches"] == original["summary"]["limit"]
-            and movements[0]["start_pose"] == poses[0] and movements[0]["end_pose"] == poses[1], "wrong model movement")
+            and matches_path(movements[0]["start_pose"], poses[0]) and matches_path(movements[0]["end_pose"], poses[1]), "wrong model movement")
     require(moved["source_phase"] == "charge" and moved["source_step"] == moved["displacement_kind"] == "charge_move"
-            and moved["model_instance_id"] == rect.MODELS[B] and moved["start_pose"] == poses[0]
-            and moved["end_pose"] == poses[1] and moved["path_witness"] == witness, "wrong vehicle displacement")
+            and moved["model_instance_id"] == rect.MODELS[B] and matches_path(moved["start_pose"], poses[0])
+            and matches_path(moved["end_pose"], poses[1]) and matches_path(moved["path_witness"], witness), "wrong vehicle displacement")
     effect = completed["persisting_effect"]
     detail = effect["effect_payload"]
     require(effect["owner_player_id"] == B and effect["target_unit_instance_ids"] == [units[B]]

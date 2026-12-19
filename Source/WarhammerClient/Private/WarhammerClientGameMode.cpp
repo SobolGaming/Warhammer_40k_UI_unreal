@@ -182,18 +182,21 @@ struct FLiveCoreScene
             if (Draft.Offer->IsPathMove())
             {
                 FVector From = DisplayPoint(FVector(Member.StartInches, 0), Bounds.GetCenter());
+                // A short Charge can lie entirely inside both vehicle footprints.
+                // Lift only the preview above the taller pink disc (top at 2.1 cm).
+                const double LiftCm = Draft.Offer->IsChargeMove() ? 2.2 : 0.0;
                 auto Segment = [&](const FVector& To)
                 {
                     const FVector Delta = To - From;
                     // A stationary segment still goes to Core. It has no line to draw.
                     if (Delta.IsNearlyZero()) { return true; }
-                    return Record(Mesh(Cube.Get(), (From + To) * 0.5 + FVector(0, 0, 0.14),
+                    return Record(Mesh(Cube.Get(), (From + To) * 0.5 + FVector(0, 0, LiftCm + 0.14),
                         FVector(Delta.Size(), 0.29, 0.16) / 100.0, Delta.Rotation(), Amber));
                 };
                 for (const auto& Via : End.Waypoints)
                 {
                     const FVector Point = DisplayPoint(FVector(Via.PositionInches, 0), Bounds.GetCenter());
-                    if (!Segment(Point) || !Record(Disc(Point + FVector(0, 0, 0.4), 0.23, 0.65, Amber)))
+                    if (!Segment(Point) || !Record(Disc(Point + FVector(0, 0, LiftCm + 0.4), 0.23, 0.65, Amber)))
                     {
                         ClearPreview();
                         return false;
