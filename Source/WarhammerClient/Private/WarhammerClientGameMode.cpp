@@ -418,9 +418,16 @@ public:
         return SNew(SVerticalBox)
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(STextBlock).Font(Font(11, true)).AutoWrapText(true).ColorAndOpacity(Brass)
-                .Visibility_Lambda([this]() { return Visible(State().AttackOutcome.IsSet() || State().ChargeOutcome.IsSet() || State().ShockOutcome.IsSet() || State().HitOutcome.IsSet() || State().WoundOutcome.IsSet()); })
+                .Visibility_Lambda([this]() { return Visible(State().AttackOutcome.IsSet() || State().ChargeOutcome.IsSet() || State().ShockOutcome.IsSet() || State().HitOutcome.IsSet() || State().WoundOutcome.IsSet() || State().SaveOutcome.IsSet()); })
                 .Text_Lambda([this]()
                 {
+                    if (State().SaveOutcome.IsSet())
+                    {
+                        const auto& Save = State().SaveOutcome.GetValue();
+                        return FText::FromString(FString::Printf(
+                            TEXT("Save re-roll   /   %d to %d   /   %s   /   %d CP spent"),
+                            Save.Original, Save.Replacement, Save.bSuccessful ? TEXT("Saved") : TEXT("Failed save"), Save.Cost));
+                    }
                     if (State().WoundOutcome.IsSet())
                     {
                         const auto& Wound = State().WoundOutcome.GetValue();

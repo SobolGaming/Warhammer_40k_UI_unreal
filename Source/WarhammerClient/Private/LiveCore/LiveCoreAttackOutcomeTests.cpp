@@ -642,6 +642,334 @@ struct FWoundTrace
 };
 }
 
+namespace LiveCoreAttackOutcomeTest
+{
+// Reuse only the six paid events from the synthetic Wound fixture. The active player stays B,
+// but A owns the offer, debit, automatic single-die selection and replacement.
+struct FSaveTrace
+{
+    Outcome::FRange Range;
+    Outcome::FChoice Choice;
+    FString Delta, NextDigest;
+
+    bool Load(bool bSaved, bool bDestroyed = false, bool bLowerFirst = false, bool bCollateral = false)
+    {
+        FWoundTrace Paid;
+        if (!Paid.Load(true, bSaved)) { return false; }
+        FString Wire = Paid.Delta;
+        Wire.ReplaceInline(TEXT("player-b"), TEXT("player-a"));
+        Wire.ReplaceInline(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+        Wire.ReplaceInline(TEXT(R"("acting_player_id":"player-a")"), TEXT(R"("acting_player_id":"player-b")"));
+        Wire.ReplaceInline(TEXT("Unit-A"), TEXT("Defender"));
+        Wire.ReplaceInline(TEXT("attack_sequence.wound"), TEXT("attack_sequence.save.invulnerable"));
+        Wire.ReplaceInline(TEXT("wound_roll"), TEXT("save_roll"));
+        Wire.ReplaceInline(TEXT("Wound roll for Strike attack "), TEXT("invulnerable save for DefenderModel from "));
+        Boundary::FReadError Error;
+        TSharedPtr<FJsonObject> Envelope;
+        if (!Boundary::ParseObject(Wire, Envelope, Error)) { return false; }
+        auto Rows = Envelope->GetArrayField(TEXT("events"));
+        if (Rows.Num() < 6) { return false; }
+        Rows.SetNum(6);
+        const auto Record = Rows[0]->AsObject()->GetObjectField(TEXT("payload"));
+        const auto Issued = Record->GetObjectField(TEXT("request"));
+        Choice.RequestDigest = Outcome::DecisionDigest(Issued);
+        Choice.OptionId = Record->GetObjectField(TEXT("result"))->GetStringField(TEXT("selected_option_id"));
+        Choice.bSaveUse = true;
+        Range = Paid.Range;
+        Range.Viewer = TEXT("player-a");
+
+        bool bParsed = true;
+        const auto Add = [&](const TCHAR* Type, const TCHAR* Id, const FString& Payload)
+        {
+            TSharedPtr<FJsonObject> Data;
+            if (!Boundary::ParseObject(Payload, Data, Error)) { bParsed = false; return; }
+            const auto Event = MakeShared<FJsonObject>();
+            Event->SetNumberField(TEXT("sequence_number"), static_cast<double>(Range.FromRevision + Rows.Num() + 1));
+            Event->SetStringField(TEXT("event_type"), Type);
+            Event->SetStringField(TEXT("event_id"), Id);
+            Event->SetObjectField(TEXT("payload"), Data);
+            Rows.Add(MakeShared<FJsonValueObject>(Event));
+        };
+        const auto Pair = [&](bool bPaid, const FString& State, bool bSuccess)
+        {
+            const int32 Face = bPaid && bSaved ? 6 : 5;
+            const FString Action = FString::Printf(TEXT(R"("sequence_id":"Sequence","pool_index":0,"attack_index":%d,
+                "attack_context_id":"Sequence:pool-001:attack-%03d")"), bPaid ? 0 : 2, bPaid ? 1 : 3);
+            const FString Throw = FString::Printf(TEXT(R"("roll_state":%s,"unmodified_roll":%d,"final_roll":%d,
+                "target_number":5,"successful":%s,"save_kind":"armour","option":{"save_kind":"armour","target_number":3},
+                "resolution_rule":"selected")"), *State, Face, Face - 1, bSuccess ? TEXT("true") : TEXT("false"));
+            const FString Save = FString::Printf(TEXT(R"({%s,"step":"save","payload":{%s,"allocated_model_id":"DefenderModel",
+                "weapon_profile_id":"weapon:strike","allocation_group_id":"Group",
+                "save_options":[{"save_kind":"armour","target_number":3}]}})"), *Action, *Throw);
+            FString Effect = TEXT(R"("damage_application":null,"feel_no_pain":null)");
+            if (!bSuccess)
+            {
+                const int32 Amount = bDestroyed ? 24 : 8;
+                Effect = FString::Printf(TEXT(R"("damage_application":{"damage_kind":"normal","model_instance_id":"DefenderModel",
+                    "target_unit_instance_id":"Defender","starting_wounds_remaining":24,"requested_damage":%d,
+                    "wounds_lost":%d,"excess_damage_lost":0,"final_wounds_remaining":%d,"destroyed":%s},
+                    "feel_no_pain":{"requested_wounds":%d,"ignored_wounds":0,"remaining_wounds":%d,"rolls":[],"source":null})"),
+                    Amount, Amount, 24 - Amount, bDestroyed ? TEXT("true") : TEXT("false"), Amount, Amount);
+            }
+            const FString Damage = FString::Printf(TEXT(R"({%s,"step":"damage","payload":{"saving_throw":{%s},
+                "weapon_profile_id":"weapon:strike",%s}})"), *Action, *Throw, *Effect);
+            Add(TEXT("attack_sequence_step"), bPaid ? TEXT("PaidSave") : TEXT("LowerSave"), Save);
+            Add(TEXT("attack_sequence_step"), bPaid ? TEXT("PaidDamage") : TEXT("LowerDamage"), Damage);
+        };
+        if (bLowerFirst)
+        {
+            const auto Original = Issued->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"))
+                ->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"));
+            Pair(false, Encode(Original).Replace(TEXT("Roll-B"), TEXT("OtherRoll"))
+                .Replace(TEXT("attack-001"), TEXT("attack-003")), false);
+        }
+        const bool bEarlierLethal = bDestroyed && bLowerFirst;
+        if (!bEarlierLethal) { Pair(true, Encode(Rows[4]->AsObject()->GetObjectField(TEXT("payload"))), bSaved); }
+
+        FString Death = TEXT(R"("sequence_id":"Sequence","attack_context_id":"Sequence:pool-001:attack-001",
+            "model_instance_id":"DefenderModel","target_unit_instance_id":"Defender")");
+        if (bEarlierLethal) { Death.ReplaceInline(TEXT("attack-001"), TEXT("attack-003")); }
+        const FString Phase = TEXT(R"("game_id":"game-Test","battle_round":1,"phase":"fight")");
+        const FString Turn = Phase + TEXT(R"(,"active_player_id":"player-b")");
+        if (bDestroyed)
+        {
+            Add(TEXT("attack_model_destruction_deferred"), TEXT("Deferred"),
+                TEXT("{") + Death + TEXT(R"(,"damage_event_id":"PaidDamage"})"));
+        }
+        Add(TEXT("attack_sequence_models_attacked"), TEXT("Attacked"), TEXT("{") + Turn + TEXT(R"(,
+            "attack_phase":"fight","attacking_unit_instance_id":"Fighter","model_instance_ids":["FighterModel"],
+            "sequence_id":"Sequence"})"));
+        if (bDestroyed)
+        {
+            Add(TEXT("attack_sequence_attacks_resolved"), TEXT("Resolved"), TEXT(R"({
+                "sequence_id":"Sequence","attacker_player_id":"player-b","attacking_unit_instance_id":"Fighter",
+                "pending_destruction_count":1,"timing_rule_id":"Timing"})"));
+            const FString Descriptor = TEXT(R"({"mortal_wounds":{"kind":"d6","modifier":2},
+                "range_inches":6,"trigger_roll_threshold":6})");
+            const FString Source = TEXT(R"({"source_id":"Demise","source_rule_id":"DemiseRule",
+                "reaction_kind":"deadly_demise","payload":)") + Descriptor + TEXT("}");
+            const int32 TriggerFace = bCollateral ? 6 : 2;
+            const FString Trigger = FString::Printf(TEXT(R"({"roll_id":"Trigger","source":"rng","total":%d,"values":[%d],
+                "spec":{"actor_id":"player-a","roll_type":"destruction_reaction.deadly_demise.trigger",
+                "reason":"Deadly Demise trigger for Demise on DefenderModel","reroll_forbidden_rule_ids":[],
+                "expression":{"quantity":1,"sides":6,"modifier":0}}})"), TriggerFace, TriggerFace);
+            Add(TEXT("dice_rolled"), TEXT("ReactionDie"), Trigger);
+            if (bCollateral)
+            {
+                const FString Mortal = TEXT(R"({"roll_id":"Collateral","source":"rng","total":5,"values":[3],
+                    "spec":{"actor_id":"player-a","roll_type":"destruction_reaction.deadly_demise.mortal_wounds",
+                    "reason":"Deadly Demise mortal wounds for Demise into Fighter","reroll_forbidden_rule_ids":[],
+                    "expression":{"quantity":1,"sides":6,"modifier":2}}})");
+                Add(TEXT("dice_rolled"), TEXT("MortalDie"), Mortal);
+                TArray<FString> Losses;
+                for (int32 Before = 24; Before > 19; --Before)
+                {
+                    Losses.Add(FString::Printf(TEXT(R"({"damage_kind":"mortal","model_instance_id":"FighterModel",
+                        "target_unit_instance_id":"Fighter","starting_wounds_remaining":%d,"requested_damage":1,
+                        "wounds_lost":1,"excess_damage_lost":0,"final_wounds_remaining":%d,"destroyed":false})"),
+                        Before, Before - 1));
+                }
+                Add(TEXT("deadly_demise_mortal_wounds_applied"), TEXT("MortalDamage"),
+                    TEXT(R"({"sequence_id":"Sequence","attack_context_id":"Sequence:pool-001:attack-001",
+                    "source_rule_id":"DemiseRule","target_unit_instance_id":"Fighter","mortal_wounds":5,
+                    "source":)") + Source + TEXT(R"(,"mortal_wound_roll":{"current_total":5,"current_values":[3],
+                    "rerolls":[],"result_override":null,"original_result":)") + Mortal + TEXT(R"(},
+                    "mortal_wound_application":{"target_unit_instance_id":"Fighter","mortal_wounds":5,
+                    "ignored_mortal_wounds":0,"remaining_mortal_wounds_lost":0,"applications":[)") +
+                    FString::Join(Losses, TEXT(",")) + TEXT("]}}"));
+            }
+            Add(TEXT("destruction_reaction_resolved"), TEXT("Reaction"), FString::Printf(TEXT(R"({%s,
+                "selected_reaction_kind":"deadly_demise","execution_status":"%s","selected_source":%s,
+                "deadly_demise":{"triggered":%s,"affected_target_unit_ids":[%s],"descriptor":%s,
+                "trigger_roll":{"current_total":%d,"current_values":[%d],"rerolls":[],"result_override":null,
+                "original_result":%s}}})"), *Death, bCollateral ? TEXT("resolved") : TEXT("resolved_no_effect"),
+                *Source, bCollateral ? TEXT("true") : TEXT("false"), bCollateral ? TEXT("\"Fighter\"") : TEXT(""),
+                *Descriptor, TriggerFace, TriggerFace, *Trigger));
+            Add(TEXT("model_destroyed"), TEXT("Removed"), TEXT("{") + Turn + TEXT(",") + Death + TEXT(R"(,
+                "damage_event_id":"PaidDamage","attacking_unit_instance_id":"Fighter","attacking_model_instance_id":"FighterModel",
+                "destroying_player_id":"player-b","damage_kind":"normal","removal_record":{"source_event_id":"PaidDamage",
+                "source_phase":"fight","source_step":"damage","removal_kind":"destroyed","model_instance_id":"DefenderModel"}})"));
+        }
+        Add(TEXT("attack_sequence_completed"), TEXT("Complete"), TEXT(R"({"sequence_id":"Sequence",
+            "attacker_player_id":"player-b","attacking_unit_instance_id":"Fighter"})"));
+        if (bDestroyed)
+        {
+            Add(TEXT("primary_battlefield_departure_recorded"), TEXT("Departure"), TEXT("{") + Turn + TEXT(R"(,
+                "primary_battlefield_departure_state":{"owner_player_id":"player-a","rules_unit_instance_id":"Defender",
+                "removed_model_instance_ids":["DefenderModel"]}})"));
+            Add(TEXT("primary_unit_destruction_recorded"), TEXT("Destroyed"), TEXT("{") + Turn + TEXT(R"(,
+                "source_model_destroyed_event_id":"Removed","primary_unit_destruction_state":{"destroyed_unit_instance_id":"Defender",
+                "destroyed_player_id":"player-a","destroying_player_id":"player-b"}})"));
+        }
+
+        const FString Activation = TEXT(R"({"request_id":"Activation","result_id":"Selection","battle_round":1,
+            "player_id":"player-b","unit_instance_id":"Fighter","ordering_band":"fights_first",
+            "eligibility_reasons":["charged_this_turn","engaged_at_fight_step_start","currently_engaged"],
+            "fight_type":"normal","interrupt_id":null})");
+        const FString End = TEXT("{") + Phase + TEXT(R"(,"activation_selection":)") + Activation;
+        Add(TEXT("melee_attack_sequence_completed"), TEXT("Melee"), End +
+            TEXT(R"(,"phase_body_status":"melee_attack_sequence_completed"})"));
+        Add(TEXT("fight_selection_completed"), TEXT("SelectionDone"), End +
+            TEXT(R"(,"phase_body_status":"fight_selection_completed","has_fought":true,"attack_sequence_id":"Sequence"})"));
+        Add(TEXT("unit_has_fought"), TEXT("Fought"), End +
+            TEXT(R"(,"phase_body_status":"unit_fought","attack_sequence_id":"Sequence"})"));
+        Add(TEXT("fight_activation_completed"), TEXT("ActivationDone"), Activation);
+
+        if (bDestroyed)
+        {
+            Add(TEXT("fight_step_completed"), TEXT("StepDone"), TEXT("{") + Turn +
+                TEXT(R"(,"phase_body_status":"fight_step_completed","fight_phase_state":{"current_step":"consolidate"}})"));
+            TArray<FString> Markers;
+            for (int32 Index = 0; Index < 5; ++Index)
+            {
+                Markers.Add(FString::Printf(TEXT(R"({"objective_marker_id":"marker-%d","source_id":"source-%d",
+                    "name":"Marker-%d","x_inches":%d,"y_inches":20,"z_inches":0,"is_flat":true,"blocks_movement":false,
+                    "blocks_placement":false,"measurement_anchor":"center","marker_diameter_mm":40,
+                    "control_horizontal_inches":3,"control_vertical_inches":5})"), Index, Index, Index, 5 + Index));
+            }
+            const FString Context = TEXT(R"("eligible_unit_ids":["Fighter"],"fight_movement_step":"consolidate",
+                "movement_mode":"consolidate","legal_consolidation_modes":["objective"],"maximum_distance_inches":3,
+                "objective_markers":[)") + FString::Join(Markers, TEXT(",")) + TEXT("]");
+            const FString Base = Phase + TEXT(R"(,"request_id":"Move","proposal_kind":"consolidate","unit_instance_id":"Fighter")");
+            Add(TEXT("decision_requested"), TEXT("Next"), TEXT(R"({"request_id":"Move","actor_id":"player-b",
+                "decision_type":"submit_movement_proposal","options":[{"option_id":"submit_parameterized_payload",
+                "label":"Submit Parameterized Payload","payload":{"submission_kind":"parameterized"}}],
+                "payload":{"proposal_request":{)") + Base + TEXT(R"(,"actor_id":"player-b","placement_kinds":[],
+                "decision_type":"submit_movement_proposal","movement_phase_action":"consolidate",
+                "source_decision_request_id":"Origin","source_decision_result_id":"OriginResult",
+                "spatial_context_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                "context":{"active_player_id":"player-b",)") + Context + TEXT("}}}}"));
+            Add(TEXT("fight_movement_requested"), TEXT("Opened"), TEXT("{") + Base +
+                TEXT(R"(,"phase_body_status":"fight_consolidate_required","player_id":"player-b","context":{)") +
+                Context + TEXT("}}"));
+        }
+        else
+        {
+            const FString NextTurn = Turn + TEXT(R"(,"player_id":"player-a","ordering_band":"remaining_combats")");
+            const FString Eligibility = TEXT(R"({"unit_instance_id":"Defender","player_id":"player-a","battle_round":1,
+                "ordering_band":"remaining_combats","closest_enemy_distance_inches":0.25,
+                "eligibility_reasons":["engaged_at_fight_step_start","currently_engaged"],
+                "more_than_pass_distance_from_all_enemies":false})");
+            Add(TEXT("decision_requested"), TEXT("Next"), TEXT(R"({"request_id":"Return","actor_id":"player-a",
+                "decision_type":"select_fight_activation","payload":{)") + NextTurn +
+                TEXT(R"(,"eligible_pass_available":false,"eligible_contexts":[)") + Eligibility +
+                TEXT(R"(],"step_states":[{"step":"start","status":"complete"},{"step":"pile_in","status":"complete"},
+                {"step":"fight","status":"active"},{"step":"consolidate","status":"pending"},{"step":"end","status":"pending"}]},
+                "options":[{"option_id":"Pick","label":"Defender normal","payload":{)") + NextTurn +
+                TEXT(R"(,"submission_kind":"select_fight_activation","fight_type":"normal","unit_instance_id":"Defender",
+                "eligibility_context":)") + Eligibility + TEXT("}}]}"));
+            Add(TEXT("fight_activation_selection_requested"), TEXT("Opened"), TEXT("{") + NextTurn +
+                TEXT(R"(,"request_id":"Return","phase_body_status":"fight_activation_required",
+                "eligible_unit_ids":["Defender"],"eligible_pass_available":false})"));
+        }
+        if (!bParsed) { return false; }
+        NextDigest = Outcome::DecisionDigest(Rows[Rows.Num() - 2]->AsObject()->GetObjectField(TEXT("payload")));
+        Range.ToRevision = Range.FromRevision + Rows.Num();
+        Envelope->SetNumberField(TEXT("to_revision"), static_cast<double>(Range.ToRevision));
+        Envelope->SetArrayField(TEXT("events"), Rows);
+        Delta = Encode(Envelope);
+        if (bEarlierLethal) { Delta.ReplaceInline(TEXT("PaidDamage"), TEXT("LowerDamage")); }
+        return !Choice.RequestDigest.IsEmpty() && !NextDigest.IsEmpty();
+    }
+
+    TOptional<Outcome::FSaveResult> Read(const FString& Text) const
+    {
+        return Outcome::ReadSave(Text, Range, Choice, NextDigest);
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightSaveOutcomeTest,
+    "Warhammer.LiveCore.Unit.Fight.SaveOutcome", LiveCoreAttackOutcomeTest::Flags)
+bool FLiveCoreFightSaveOutcomeTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackOutcomeTest;
+    FSaveTrace Trace;
+    if (!TestTrue(TEXT("Grouped defender saves"), Trace.Load(true, false, true))) { return false; }
+    const auto Saved = Trace.Read(Trace.Delta);
+    TestTrue(TEXT("Paid die resolves after a different lower die"), Saved.IsSet() && Saved->Original == 5 &&
+        Saved->Replacement == 6 && Saved->bSuccessful && Saved->Cost == 1);
+    Outcome::FSaveView Board{TEXT("Defender"), TEXT("DefenderModel"), TEXT("Fighter"), TEXT("FighterModel"), 16, 24};
+    const auto WithBoard = [&]()
+    {
+        return Outcome::ReadSave(Trace.Delta, Trace.Range, Trace.Choice, Trace.NextDigest, &Board).IsSet();
+    };
+    TestTrue(TEXT("Matches public wounds for both vehicles"), WithBoard());
+    Board.Remaining = 24;
+    TestFalse(TEXT("Stale defender wounds"), WithBoard());
+    Board.Remaining = 16;
+    Board.AttackingModel = TEXT("Other");
+    TestFalse(TEXT("Foreign attacking model"), WithBoard());
+    if (!TestTrue(TEXT("A second roll may repeat the original face"), Trace.Load(false))) { return false; }
+    const auto Failed = Trace.Read(Trace.Delta);
+    TestTrue(TEXT("An unchanged face is a new roll with Core's recorded failure"), Failed.IsSet() &&
+        Failed->Original == 5 && Failed->Replacement == 5 && !Failed->bSuccessful && Failed->Cost == 1);
+    if (!TestTrue(TEXT("Lethal save history"), Trace.Load(false, true))) { return false; }
+    const auto Removed = Trace.Read(Trace.Delta);
+    TestTrue(TEXT("A's paid failure before B's Consolidate"), Removed.IsSet() &&
+        Removed->Original == 5 && Removed->Replacement == 5 && !Removed->bSuccessful && Removed->Cost == 1);
+    TestFalse(TEXT("Different damage source"), Trace.Read(Trace.Delta.Replace(
+        TEXT(R"("damage_event_id":"PaidDamage")"), TEXT(R"("damage_event_id":"OtherDamage")"))).IsSet());
+    TestFalse(TEXT("Unrelated destroyed model"), Trace.Read(Trace.Delta.Replace(
+        TEXT(R"("removed_model_instance_ids":["DefenderModel"])"), TEXT(R"("removed_model_instance_ids":["Other"])"))).IsSet());
+    if (!TestTrue(TEXT("Earlier lethal save"), Trace.Load(true, true, true))) { return false; }
+    TestFalse(TEXT("No result when damage removed A before the paid die resolved"), Trace.Read(Trace.Delta).IsSet());
+    if (!TestTrue(TEXT("Paid save followed by a Deadly Demise D6+2"), Trace.Load(false, true, false, true))) { return false; }
+    Board.AttackingModel = TEXT("FighterModel");
+    Board.Remaining = 0;
+    Board.EnemyRemaining = 19;
+    TestTrue(TEXT("B's collateral loss matches the independent reaction"), WithBoard());
+    const int32 Die = Trace.Delta.Find(TEXT("Collateral"), ESearchCase::CaseSensitive);
+    if (!TestTrue(TEXT("Collateral die present"), Die != INDEX_NONE)) { return false; }
+    Trace.Delta[Die] = TEXT('X');
+    TestFalse(TEXT("Mortal wound echo differs from the recorded die"), WithBoard());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightSaveScopeTest,
+    "Warhammer.LiveCore.Unit.Fight.SaveScope", LiveCoreAttackOutcomeTest::Flags)
+bool FLiveCoreFightSaveScopeTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackOutcomeTest;
+    FSaveTrace Trace;
+    if (!TestTrue(TEXT("Paid save before A's activation"), Trace.Load(true) && Trace.Read(Trace.Delta).IsSet()))
+    { return false; }
+    auto Other = Trace.Range;
+    Other.Viewer = TEXT("player-b");
+    TestFalse(TEXT("Wrong viewer"), Outcome::ReadSave(Trace.Delta, Other, Trace.Choice, Trace.NextDigest).IsSet());
+    Other = Trace.Range;
+    Other.ToCursor = Other.FromCursor;
+    TestFalse(TEXT("Stale cursor"), Outcome::ReadSave(Trace.Delta, Other, Trace.Choice, Trace.NextDigest).IsSet());
+    TestFalse(TEXT("Stale continuation"),
+        Outcome::ReadSave(Trace.Delta, Trace.Range, Trace.Choice, Trace.Choice.RequestDigest).IsSet());
+    const auto Paid = Trace.Choice;
+    Trace.Choice.bWoundUse = true;
+    TestFalse(TEXT("Ambiguous paid command"), Trace.Read(Trace.Delta).IsSet());
+    Trace.Choice = Paid;
+    Trace.Choice.bSaveUse = false;
+    TestFalse(TEXT("Wrong command kind"), Trace.Read(Trace.Delta).IsSet());
+    Trace.Choice = Paid;
+    Trace.Choice.OptionId = TEXT("decline_stratagem_window");
+    TestFalse(TEXT("Decline cannot pay"), Trace.Read(Trace.Delta).IsSet());
+    Trace.Choice = Paid;
+    const auto Reject = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To)
+    {
+        const int32 At = Trace.Delta.Find(From, ESearchCase::CaseSensitive);
+        if (!TestTrue(Label, At != INDEX_NONE)) { return; }
+        TestFalse(Label, Trace.Read(Trace.Delta.Left(At) + To + Trace.Delta.Mid(At + FCString::Strlen(From))).IsSet());
+    };
+    Reject(TEXT("Wrong CP debit"), TEXT(R"("amount":-1)"), TEXT(R"("amount":-2)"));
+    Reject(TEXT("Wrong selection"), TEXT(R"("selected_indices":[0])"), TEXT(R"("selected_indices":[1])"));
+    Reject(TEXT("Different die"), TEXT("Roll-New"), TEXT("OtherRoll"));
+    Reject(TEXT("Foreign allocation"), TEXT(R"("allocated_model_id":"DefenderModel")"), TEXT(R"("allocated_model_id":"Other")"));
+    Reject(TEXT("Wrong profile"), TEXT("weapon:strike"), TEXT("weapon:sweep"));
+    Reject(TEXT("Wrong status type"), TEXT(R"("successful":true)"), TEXT(R"("successful":1)"));
+    Reject(TEXT("Save and damage disagree"), TEXT(R"("successful":true)"), TEXT(R"("successful":false)"));
+    Reject(TEXT("Extra command"), TEXT("fight_selection_completed"), TEXT("decision_recorded"));
+    Reject(TEXT("Partial page"), TEXT(R"("has_more":false)"), TEXT(R"("has_more":true)"));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightWoundOutcomeTest,
     "Warhammer.LiveCore.Unit.Fight.WoundOutcome", LiveCoreAttackOutcomeTest::Flags)
 bool FLiveCoreFightWoundOutcomeTest::RunTest(const FString& Parameters)

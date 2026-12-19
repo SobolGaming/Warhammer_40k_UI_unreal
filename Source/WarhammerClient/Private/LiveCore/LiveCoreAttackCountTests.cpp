@@ -711,6 +711,13 @@ bool FLiveCoreFightSaveDetailsTest::RunTest(const FString& Parameters)
         State.SaveRoll.IsSet() && !State.WoundRoll.IsSet() && !State.HitRoll.IsSet())) { return false; }
     TestTrue(TEXT("Defender, price and die"), State.SaveRoll->UnitId == TEXT("Unit-A") &&
         State.SaveRoll->First == 5 && State.SaveRoll->Cost == 1 && State.SaveRoll->Second == 0);
+    const FString Binding = State.SaveRoll->RequestDigest;
+    const FString Replaced = Wire.Replace(TEXT("Roll-A"), TEXT("DifferentDie"));
+    State.SaveOutcome.Emplace();
+    TestTrue(TEXT("A new die with the same face clears the result and has a fresh binding"),
+        !Binding.IsEmpty() && ReadCount(Replaced, State, TEXT("player-a")) && State.SaveRoll.IsSet() &&
+        !State.SaveRoll->RequestDigest.IsEmpty() && !State.SaveRoll->RequestDigest.Equals(Binding, ESearchCase::CaseSensitive) &&
+        State.SaveRoll->First == 5 && !State.SaveOutcome.IsSet());
     FLiveCoreState Other;
     const FString Attacker = Wire.Replace(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
     TestTrue(TEXT("B waits without seeing save controls"), ReadCount(Attacker, Other, TEXT("player-b")) &&
@@ -728,8 +735,10 @@ bool FLiveCoreFightSaveDetailsTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Wrong catalog"), Generic(TEXT("save_roll"), TEXT("wound_roll")));
     TestTrue(TEXT("No-save allocation is not a saving throw"), Generic(TEXT("attack_sequence.save.invulnerable"), TEXT("attack_sequence.allocation_order.no_save")));
     State.WoundOutcome.Emplace();
+    State.SaveOutcome.Emplace();
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
-    TestFalse(TEXT("No previous outcome on refresh"), State.WoundOutcome.IsSet());
+    TestTrue(TEXT("Refresh invalidates both results and the prior offer"),
+        !State.WoundOutcome.IsSet() && !State.SaveOutcome.IsSet() && !State.SaveRoll.IsSet());
     return true;
 }
 #endif

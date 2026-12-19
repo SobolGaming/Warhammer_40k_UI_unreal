@@ -85,6 +85,7 @@ struct FLiveCoreSessionCreationTestAccess
         State.Error = TEXT("old-private-error"); State.RecordedCommandError = State.Error;
         State.bLastCommandHasOutcome = true; State.bLastCommandAccepted = true; State.bLastCommandCommitted = true;
         State.LastOutcomeCode = TEXT("old-private-outcome"); State.AcceptedActionCount = 9;
+        State.SaveOutcome.Emplace(); State.SaveOutcome->Replacement = 6;
         State.LastHttpStatus = 200; State.BoardBoundsInches = FBox2D(FVector2D(0, 0), FVector2D(44, 60));
         State.Terrain.AddDefaulted(); State.Objectives.AddDefaulted(); State.Models.AddDefaulted(); State.Options.AddDefaulted();
         State.bHasPublicArmyRosters = true; State.PublicArmyRosters.AddDefaulted();
@@ -135,6 +136,7 @@ private:
 bool DisplayClearedForHandoff(const FLiveCoreState& Value)
 {
     return Value.bHandoffPending && !Value.bHasSession && Value.SessionId.IsEmpty() && Value.ViewerPlayerId.IsEmpty() &&
+        !Value.SaveOutcome.IsSet() && !Value.SaveRoll.IsSet() &&
         Value.Endpoint.IsEmpty() && Value.Phase.IsEmpty() && Value.RequestId.IsEmpty() && Value.RequestType.IsEmpty() &&
         Value.MissionSummary.IsEmpty() && Value.RecordedCommandError.IsEmpty() && Value.LastOutcomeCode.IsEmpty() &&
         !Value.bLastCommandHasOutcome && !Value.bLastCommandAccepted && !Value.bLastCommandCommitted && Value.AcceptedActionCount == 0 &&
