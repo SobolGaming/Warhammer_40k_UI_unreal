@@ -3829,12 +3829,10 @@ bool BattleFocusContext(const TSharedPtr<FJsonObject>& Projection, const TShared
         !ExactStrings(Interaction, TEXT("selected_or_acting_entity_ids"), {*Out.UnitId}) ||
         !ExactStrings(Interaction, TEXT("legal_candidate_refs"), {})) { return false; }
 
+    // A generic offer already passed the rules-unit membership check. It
+    // never enables the ordinary five-Ranger presentation or a path editor.
+    if (bGeneric) { return true; }
     const auto Unit = Object(Object(Projection, TEXT("unit_display_by_id")), *Out.UnitId);
-    if (bGeneric)
-    {
-        return IsString(Unit, TEXT("unit_instance_id"), *Out.UnitId) &&
-            IsString(Unit, TEXT("owner_player_id"), *State.ViewerPlayerId);
-    }
     TArray<FString> Members;
     if (!IsString(Unit, TEXT("datasheet_id"), TEXT("000000592")) ||
         !StringIds(Unit, TEXT("model_instance_ids"), Members) || Members.Num() != 5) { return false; }
@@ -3933,6 +3931,60 @@ bool BattleFocusInteraction(const TSharedPtr<FJsonObject>& UI, const FString& Un
         ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")});
 }
 
+// Movement names a rules unit. A formation has one such ID across multiple
+// physical cards. Only use the links disclosed by the current viewer.
+bool BattleFocusMembers(const TSharedPtr<FJsonObject>& Projection, const FString& Unit,
+    const FString& Player, bool& bFiveRangers)
+{
+    const auto Models = Object(Object(Object(Projection, TEXT("battlefield_view")), TEXT("authoritative")), TEXT("models_by_id"));
+    const auto Units = Object(Projection, TEXT("unit_display_by_id"));
+    if (!Models || !Units) { return false; }
+    TMap<FString, int32> Components;
+    int32 Placed = 0;
+    for (const auto& Pair : Models->Values)
+    {
+        const auto Row = Pair.Value->Type == EJson::Object ? Pair.Value->AsObject() : nullptr;
+        if (!IsString(Row, TEXT("rules_unit_instance_id"), *Unit))
+        {
+            if (IsString(Row, TEXT("unit_instance_id"), *Unit)) { return false; }
+            continue;
+        }
+        FString Physical, Model;
+        if (!String(Row, TEXT("unit_instance_id"), Physical) || !SafeId(Physical) ||
+            !String(Row, TEXT("model_instance_id"), Model) || !SafeId(Model) ||
+            !FStringView(*Pair.Key, Pair.Key.Len()).Equals(Model, ESearchCase::CaseSensitive) ||
+            !IsString(Row, TEXT("owner_player_id"), *Player)) { return false; }
+        ++Components.FindOrAdd(Physical);
+        if (IsString(Row, TEXT("state"), TEXT("placed"))) { ++Placed; }
+        else if (!IsString(Row, TEXT("state"), TEXT("destroyed")) && !IsString(Row, TEXT("state"), TEXT("removed"))) { return false; }
+    }
+    const bool bSingle = Components.Num() == 1;
+    if (!Placed || bSingle != Components.Contains(Unit) || (!bSingle && Field(Units, *Unit))) { return false; }
+
+    for (const auto& Part : Components)
+    {
+        if (bSingle && !Exact(Part.Key, Unit)) { return false; }
+        const auto Card = Object(Units, *Part.Key);
+        TArray<FString> Members;
+        FString Sheet;
+        bool bHidden = true;
+        if (!IsString(Card, TEXT("unit_instance_id"), *Part.Key) || !IsString(Card, TEXT("owner_player_id"), *Player) ||
+            !IsString(Card, TEXT("visible_status"), TEXT("visible")) ||
+            !Boolean(Object(Card, TEXT("redaction")), TEXT("hidden"), bHidden) || bHidden ||
+            !String(Card, TEXT("datasheet_id"), Sheet) || !SafeId(Sheet) ||
+            !StringIds(Card, TEXT("model_instance_ids"), Members) || Members.Num() != Part.Value) { return false; }
+        for (const auto& Member : Members)
+        {
+            const auto Row = Object(Models, *Member);
+            if (!SafeId(Member) || !IsString(Row, TEXT("model_instance_id"), *Member) ||
+                !IsString(Row, TEXT("unit_instance_id"), *Part.Key) || !IsString(Row, TEXT("rules_unit_instance_id"), *Unit))
+            { return false; }
+        }
+        bFiveRangers = bSingle && Exact(Unit, Part.Key) && Exact(Sheet, TEXT("000000592")) && Members.Num() == 5 && Placed == 5;
+    }
+    return true;
+}
+
 TOptional<FLiveCoreBattleFocus> BattleFocusOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
     const FString& Game, const FLiveCoreState& State, bool& bGeneric)
@@ -3940,38 +3992,17 @@ TOptional<FLiveCoreBattleFocus> BattleFocusOffer(const TSharedPtr<FJsonObject>& 
     FLiveCoreBattleFocus Out;
     const auto Request = Object(Pending, TEXT("payload"));
     const TArray<TSharedPtr<FJsonValue>>* Grants = nullptr;
-    FString Timing, Unit, Sheet, Action, Mode;
+    FString Timing, Unit, Action, Mode;
     if (!String(Request, TEXT("unit_instance_id"), Unit) || !SafeId(Unit) ||
-        !String(Object(Object(Projection, TEXT("unit_display_by_id")), *Unit), TEXT("datasheet_id"), Sheet) || !SafeId(Sheet) ||
         !String(Request, TEXT("movement_phase_action"), Action) || !String(Request, TEXT("movement_mode"), Mode)) { return {}; }
     const bool bNormal = Exact(Action, TEXT("normal_move"));
     const bool bFlight = Exact(Mode, TEXT("fly_take_to_skies"));
     if (!(bNormal || Exact(Action, TEXT("advance")) || Exact(Action, TEXT("fall_back"))) ||
         (!bFlight && !Exact(Mode, bNormal ? FString(TEXT("normal")) : Action))) { return {}; }
 
-    // Keep all other issued moves on the finite route. Match membership in
-    // both directions before using a different size or casualties to do so.
-    const auto Models = Object(Object(Object(Projection, TEXT("battlefield_view")), TEXT("authoritative")), TEXT("models_by_id"));
-    const auto Card = Object(Object(Projection, TEXT("unit_display_by_id")), *Unit);
-    TArray<FString> Members;
-    if (!Models || !StringIds(Card, TEXT("model_instance_ids"), Members) || Members.IsEmpty()) { return {}; }
-    int32 Placed = 0;
-    for (const auto& Member : Members)
-    {
-        const auto Row = Object(Models, *Member);
-        if (!SafeId(Member) || !IsString(Row, TEXT("model_instance_id"), *Member) ||
-            !IsString(Row, TEXT("unit_instance_id"), *Unit) || !IsString(Row, TEXT("owner_player_id"), *State.ViewerPlayerId))
-        { return {}; }
-        if (IsString(Row, TEXT("state"), TEXT("placed"))) { ++Placed; }
-        else if (!IsString(Row, TEXT("state"), TEXT("destroyed")) && !IsString(Row, TEXT("state"), TEXT("removed"))) { return {}; }
-    }
-    int32 PublicCount = 0;
-    for (const auto& Pair : Models->Values)
-    {
-        if (Pair.Value->Type == EJson::Object && IsString(Pair.Value->AsObject(), TEXT("unit_instance_id"), *Unit)) { ++PublicCount; }
-    }
-    if (!Placed || PublicCount != Members.Num()) { return {}; }
-    bGeneric = !bNormal || bFlight || !Exact(Sheet, TEXT("000000592")) || Members.Num() != 5 || Placed != 5;
+    bool bFiveRangers = false;
+    if (!BattleFocusMembers(Projection, Unit, State.ViewerPlayerId, bFiveRangers)) { return {}; }
+    bGeneric = !bNormal || bFlight || !bFiveRangers;
     if (!BattleFocusContext(Projection, Pending, Request, Game, State, Out, *Action, bGeneric) || Request->Values.Num() != 11 ||
         !Null(Projection, TEXT("pending_proposal")) || !IsString(Request, TEXT("active_player_id"), *State.ViewerPlayerId) ||
         !String(Request, TEXT("timing_participant_id"), Timing) ||

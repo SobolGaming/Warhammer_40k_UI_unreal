@@ -1828,6 +1828,51 @@ bool FLiveCoreBattleFocusScopeTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("A missing refund copy blocks the response"), Blocked());
     SpendCopy->SetObjectField(TEXT("faction_resource_refund_roll"), Refund);
     TestTrue(TEXT("Matching refund keeps the original finite controls"), Generic());
+    {
+        // The Wayleaper and its five-model bodyguard have individual cards.
+        // The issued grant and both interactions name the combined rules unit.
+        FBattleFocusControl Group;
+        if (!Group.Setup(*this)) { return false; }
+        const FString Joined = TEXT("attached-unit:army-beta:hawks");
+        const FString Leader = TEXT("army-beta:wayleaper");
+        const FString LeaderModel = Leader + TEXT(":model-1");
+        const FString Decision = Serialize(C.Pending.ToSharedRef()).Replace(*C.Unit, *Joined);
+        if (!E01::ParseObject(Decision, Group.Pending, Error)) { return false; }
+        Group.Projection->SetObjectField(TEXT("pending_decision"), Group.Pending);
+        Group.BoardUI->SetArrayField(TEXT("selected_or_acting_entity_ids"), {MakeShared<FJsonValueString>(Joined)});
+        const auto FormedUnits = Group.Projection->GetObjectField(TEXT("unit_display_by_id"));
+        const auto FormedCards = Group.Projection->GetObjectField(TEXT("model_display_by_id"));
+        const auto FormedRows = Group.Projection->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+            ->GetObjectField(TEXT("models_by_id"));
+        const auto Bodyguard = FormedUnits->GetObjectField(Group.Unit);
+        Bodyguard->SetStringField(TEXT("datasheet_id"), TEXT("000000600"));
+        const auto& BodyguardIds = Bodyguard->GetArrayField(TEXT("model_instance_ids"));
+        for (const auto& Member : BodyguardIds)
+        { FormedRows->GetObjectField(Member->AsString())->SetStringField(TEXT("rules_unit_instance_id"), Joined); }
+        const auto LeaderUnit = MakeShared<FJsonObject>(*Bodyguard);
+        LeaderUnit->SetStringField(TEXT("unit_instance_id"), Leader);
+        LeaderUnit->SetStringField(TEXT("datasheet_id"), TEXT("000002759"));
+        LeaderUnit->SetArrayField(TEXT("model_instance_ids"), {MakeShared<FJsonValueString>(LeaderModel)});
+        FormedUnits->SetObjectField(Leader, LeaderUnit);
+        for (const auto& Rows : {FormedCards, FormedRows})
+        {
+            const auto Extra = MakeShared<FJsonObject>(*Rows->GetObjectField(BodyguardIds[0]->AsString()));
+            Extra->SetStringField(TEXT("model_instance_id"), LeaderModel);
+            Extra->SetStringField(TEXT("unit_instance_id"), Leader);
+            Rows->SetObjectField(LeaderModel, Extra);
+        }
+        const auto& State = Group.State;
+        TestTrue(TEXT("Attached flight and refund retain all choices including decline"),
+            Group.Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            !State.BattleFocus && !State.Deployment && State.Options.Num() == 3 &&
+            State.Options[0].Id == Group.Decline && State.Options[0].bAvailable && State.Options[1].bAvailable && State.Options[2].bAvailable);
+        const auto LeaderRow = FormedRows->GetObjectField(LeaderModel);
+        LeaderRow->SetStringField(TEXT("rules_unit_instance_id"), Leader);
+        TestTrue(TEXT("A stale leader link cannot authorize a combined grant"), Group.Read() && State.Options.IsEmpty() && !State.BattleFocus);
+        LeaderRow->SetStringField(TEXT("rules_unit_instance_id"), Joined);
+        FormedRows->GetObjectField(BodyguardIds[0]->AsString())->SetStringField(TEXT("rules_unit_instance_id"), Group.Unit);
+        TestTrue(TEXT("A stale bodyguard link also blocks the grant"), Group.Read() && State.Options.IsEmpty() && !State.BattleFocus);
+    }
     SpendCopy->RemoveField(TEXT("faction_resource_refund_roll"));
     SpendOffer->RemoveField(TEXT("faction_resource_refund_roll"));
     SetAction(TEXT("normal_move"), TEXT("normal"), true);
