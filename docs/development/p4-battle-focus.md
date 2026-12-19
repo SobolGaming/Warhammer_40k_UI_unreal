@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4focus-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p4focus-native.json) and [P4FOCUS-V1 and V2](../plans/evidence/2026-12-19-p4focus-visible.json) passed. Reproduction is optional.
+
 ## P4FOCUS-V1 — Inspect the Battle Focus choices
 
 1. Open the prepared game as A. Check Movement, the five Rangers, Flitting Shadows and Swift as the Wind for one token apiece and the option to decline. Confirm the offered effects.

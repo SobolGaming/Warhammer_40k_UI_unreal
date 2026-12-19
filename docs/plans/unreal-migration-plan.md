@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 410, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 411, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated grant check. Verify the selected grant in the successor request.
-- [ ] **P4FOCUS-V1 — Inspect the Battle Focus choices.** Check both named grants, token cost and effects and the decline option as A. Refresh and hand off privately to B and back. Check B cannot respond.
-- [ ] **P4FOCUS-V2 — Choose Flitting Shadows.** Confirm one acceptance, HTTP 200 and a newer revision leading to a path for the same five Rangers. Verify unchanged positions. Leave the path unanswered.
+- [x] **P4FOCUS-V1 — Inspect the Battle Focus choices.** Check both named grants, token cost and effects and the decline option as A. Refresh and hand off privately to B and back. Check B cannot respond.
+- [x] **P4FOCUS-V2 — Choose Flitting Shadows.** Confirm one acceptance, HTTP 200 and a newer revision leading to a path for the same five Rangers. Verify unchanged positions. Leave the path unanswered.
 
-Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-battle-focus.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-battle-focus.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `98a7210` has 50 files (992,691,889 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4focus\98a7210\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4FOCUS-V1 and P4FOCUS-V2 passed](evidence/2026-12-19-p4focus-visible.json) using Computer Use from 19:29:28 to 19:30:36 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `98a7210` at checkpoint `897a318` with a separate Core 49.3.0 host. At 1201×721 A saw the Rangers’ Normal Move, one token for either grant, the Fire Overwatch restriction through turn end, two extra inches through phase end for Swift as the Wind and the decline option. The roster confirmed five Rangers and one opposing Forgefiend. Refresh retained revision 74 and zero acceptances. The curtain concealed both handoffs and B saw no response controls. Returning to A restored all three choices. One click on Flitting Shadows cleared the controls while syncing. A’s revision advanced from 74 to 78, HTTP 200 with one acceptance. Core requested the matching Ranger paths. Both histories confirmed one token spent and all six positions unchanged. The paths remained unanswered. The game and launcher exited normally. Both histories verified a single grant and no movement. The host survived the client and stopped normally. The linked evidence indexes the private reports and 14 screenshots. No owner retest is required.
 
 ## P3-OBJ1 — Inspect objective markers on hover
 
@@ -3233,7 +3237,7 @@ Verification:
 Implementation:
 
 - [ ] Migrate supported setup/prebattle choices and all ten supported model-placement kinds: deployment, redeploy, reinforcement, deep strike, strategic reserves, disembark, scout-reserve setup, materialization, healing revival and return on death.
-- [ ] Migrate all eight movement kinds: normal move, advance, fall back, surge, charge, pile in, consolidate and Scout. Preserve emitted physical membership, subset/group assignments, no-move/committed-target and setup envelopes.
+- [ ] Migrate all eight movement kinds: normal move, advance, fall back, surge, charge, pile in, consolidate and Scout. [P4-BF1](#p4-bf1--choose-a-battle-focus-grant-for-the-rangers) verified choosing Flitting Shadows before a Normal Move. Preserve emitted physical membership, subset/group assignments, no-move/committed-target and setup envelopes.
 - [ ] Provide usable entity/pose/path editors with endpoints, waypoints, readiness, review, explicit confirmation and cancellation; submit public `PathWitness`/proposal forms and preserve request/context/variant identity.
 - [ ] Add actual Core-offered coherency casualty selection and source-reposition choices when the adopted contract emits them; refresh authoritative casualties/placement rather than choosing casualties, resolving drift or imposing legality locally.
 
