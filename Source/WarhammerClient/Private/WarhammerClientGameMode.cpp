@@ -202,8 +202,15 @@ struct FLiveCoreScene
                 }
                 if (!Segment(Location)) { break; }
             }
-            if (!Record(Disc(Location + FVector(0, 0, 1.1), Member.RadiusInches,
-                2.0, FLinearColor(0.97f, 0.12f, 0.72f)))) { break; }
+            const FLinearColor Pink(0.97f, 0.12f, 0.72f);
+            if (Member.Rectangle.IsSet())
+            {
+                const auto& Support = Member.Rectangle.GetValue();
+                const auto Size = Warhammer::LiveCore::SupportSizeCm(Support.LengthInches, Support.WidthInches);
+                const auto Rotation = Warhammer::LiveCore::SupportRotation(End.FacingDegrees, Support.RotationDegrees);
+                if (!Record(Box(Location + FVector(0, 0, 1.1), Size, Pink, Rotation))) { break; }
+            }
+            else if (!Record(Disc(Location + FVector(0, 0, 1.1), Member.RadiusInches, 2.0, Pink))) { break; }
             ++PreviewDestinations;
         }
         if (HasFullPreview(Draft.Poses.Num())) { return true; }
@@ -469,7 +476,7 @@ public:
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported movement offer. This editor needs an ordinary Normal Move or unmodified Advance. Use one unsplit unit of up to five placed circular models on the ground without attachments or special grants.")); }
+                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Charge Move supports one ground model with one committed target. Special grants and attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -498,6 +505,13 @@ public:
                             { return FText::FromString(TEXT("Strategic Reserves\nChoose a ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees. Core checks the edge distance.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsDeepStrike())
                             { return FText::FromString(TEXT("Deep Strike from reserves\nChoose each model's ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees.")); }
+                            if (Value.Deployment.IsSet() && Value.Deployment->IsChargeMove())
+                            {
+                                const auto& Move = Value.Deployment.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Charge Move   /   %s\nTarget   /   %s\nLimit   /   %.2f in\nEnter the destination and facing. Core checks the path. Cancel only discards the draft."),
+                                    *Move.UnitId, *Move.ChargeTargetId, Move.ChargeLimitInches));
+                            }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsAdvance())
                             { return FText::FromString(TEXT("Advance\nCore rolled the bonus shown below. Pick or type each destination in inches and facing in degrees. Add up to 8 waypoints per model on the ground (Z 0). Core checks the paths.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsNormalMove())
@@ -1269,10 +1283,13 @@ private:
             : Offer.IsTacticalDisembark() ? TEXT("Tactical Disembark")
             : Offer.IsStrategicReserves() ? TEXT("Strategic Reserves")
             : Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
+            : Offer.IsChargeMove() ? TEXT("Charge Move")
             : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
             : Offer.IsScoutReserveSetup() ? TEXT("Scout reserve setup")
             : Offer.IsRedeployment() ? TEXT("Redeployment") : TEXT("Deployment");
-        const FString Heading = Offer.IsAdvance()
+        const FString Heading = Offer.IsChargeMove()
+            ? FString::Printf(TEXT("Charge Move   /   %.2f in limit   /   %s"), Offer.ChargeLimitInches, *Offer.ChargeTargetId)
+            : Offer.IsAdvance()
             ? FString::Printf(TEXT("Advance   /   Roll bonus +%d in"), Offer.AdvanceBonusInches)
             : FString(Title);
         const FString ReviewTitle = Offer.IsPathMove()

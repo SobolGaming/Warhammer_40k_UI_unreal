@@ -43,6 +43,12 @@ struct FLiveCoreRectangle
     double LengthInches = 0.0;
     double WidthInches = 0.0;
     double RotationDegrees = 0.0;
+
+    bool operator==(const FLiveCoreRectangle& Other) const
+    {
+        return LengthInches == Other.LengthInches && WidthInches == Other.WidthInches &&
+            RotationDegrees == Other.RotationDegrees;
+    }
 };
 
 struct FLiveCoreModel
@@ -114,9 +120,18 @@ struct FLiveCoreDeploymentMember
     FVector2D StartInches = FVector2D::ZeroVector;
     double StartFacingDegrees = 0.0;
 
+    TOptional<FLiveCoreRectangle> Rectangle = {};
+
+    bool HasSupport() const
+    {
+        if (!Rectangle.IsSet()) { return FMath::IsFinite(RadiusInches) && RadiusInches > 0.0; }
+        return RadiusInches == 0.0 && FMath::IsFinite(Rectangle->LengthInches) && Rectangle->LengthInches > 0.0 &&
+            FMath::IsFinite(Rectangle->WidthInches) && Rectangle->WidthInches > 0.0 && FMath::IsFinite(Rectangle->RotationDegrees);
+    }
+
     bool operator==(const FLiveCoreDeploymentMember& Other) const
     {
-        return ModelId.Equals(Other.ModelId, ESearchCase::CaseSensitive) && RadiusInches == Other.RadiusInches &&
+        return ModelId.Equals(Other.ModelId, ESearchCase::CaseSensitive) && RadiusInches == Other.RadiusInches && Rectangle == Other.Rectangle &&
             StartInches == Other.StartInches && StartFacingDegrees == Other.StartFacingDegrees &&
             PlacedPoseDigest.Equals(Other.PlacedPoseDigest, ESearchCase::CaseSensitive);
     }
@@ -137,7 +152,7 @@ struct FLiveCoreDeploymentPose
     TArray<FLiveCoreWaypoint> Waypoints = {}; // Ordered intermediate poses only.
 };
 
-enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup };
+enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup, ChargeMove };
 // A reviewed selection never changes the action or mode that Core originally issued.
 enum class ELiveCorePlacementChoice : uint8 { Offered, Combat };
 
@@ -164,6 +179,9 @@ struct FLiveCoreDeploymentRequest
     // Only for a settled ordinary Advance. This is the issued bonus, not a movement budget.
     int32 AdvanceBonusInches = 0;
     FString AdvanceRollDigest;
+    FString ChargeTargetId;
+    FString ChargeBoardDigest;
+    double ChargeLimitInches = 0.0;
     // Bind the same-viewer carrier, including its authoritative pose, to the reviewed draft.
     FString TransportUnitId;
     FString TransportDigest;
@@ -172,6 +190,7 @@ struct FLiveCoreDeploymentRequest
     bool IsScoutReserveSetup() const { return Action == ELiveCoreGroundAction::ScoutReserveSetup; }
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
     bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove; }
+    bool IsChargeMove() const { return Action == ELiveCoreGroundAction::ChargeMove; }
     bool IsAdvance() const { return Action == ELiveCoreGroundAction::Advance; }
     bool IsDeepStrike() const { return Action == ELiveCoreGroundAction::DeepStrike; }
     bool IsStrategicReserves() const { return Action == ELiveCoreGroundAction::StrategicReserves; }
@@ -197,11 +216,12 @@ struct FLiveCoreDeploymentRequest
     }
     bool IsMovementPlacement() const { return IsReserveArrival() || IsDisembark(); }
     const TCHAR* MovementPlacementKind() const { return IsDisembark() ? TEXT("disembark") : ReserveKind(); }
-    bool IsBattleMove() const { return IsNormalMove() || IsAdvance(); }
+    bool IsBattleMove() const { return IsNormalMove() || IsAdvance() || IsChargeMove(); }
     bool IsPathMove() const { return IsScoutMove() || IsBattleMove(); }
     const TCHAR* MovementMode() const
     {
         if (IsAdvance()) { return TEXT("advance"); }
+        if (IsChargeMove()) { return TEXT("charge"); }
         return IsNormalMove() ? TEXT("normal") : TEXT("");
     }
     bool IsRedeployment() const { return Action == ELiveCoreGroundAction::Redeployment; }
@@ -228,6 +248,7 @@ struct FLiveCoreDeploymentRequest
         if (IsDisembark()) { return TEXT("disembark_placement"); }
         if (IsDeepStrike()) { return TEXT("deep_strike_placement"); }
         if (IsStrategicReserves()) { return TEXT("strategic_reserves_placement"); }
+        if (IsChargeMove()) { return TEXT("charge_move"); }
         if (IsNormalMove()) { return TEXT("normal_move"); }
         if (IsAdvance()) { return TEXT("advance"); }
         if (IsScoutMove() || IsScoutReserveSetup()) { return PrebattleActionKind(); }
