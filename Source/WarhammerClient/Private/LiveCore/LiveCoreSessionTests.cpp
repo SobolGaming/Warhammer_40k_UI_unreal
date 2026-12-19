@@ -1278,6 +1278,7 @@ bool FLiveCoreEllipticalSupportTest::RunTest(const FString& Parameters)
     Reject(TEXT("length_inches"), MakeShared<FJsonValueNumber>(0));
     Reject(TEXT("width_inches"), MakeShared<FJsonValueNumber>(-1));
     Reject(TEXT("width_inches"), MakeShared<FJsonValueString>(TEXT("3.625")));
+    Reject(TEXT("length_inches"), MakeShared<FJsonValueNumber>(3.0));
     Reject(TEXT("rotation_degrees"), nullptr);
     Reject(TEXT("rotation_degrees"), MakeShared<FJsonValueNumber>(360));
     Reject(TEXT("radius_inches"), nullptr);
@@ -1289,6 +1290,13 @@ bool FLiveCoreEllipticalSupportTest::RunTest(const FString& Parameters)
     Center->SetNumberField(TEXT("x_inches"), 0.125);
     TestTrue(TEXT("An offset ellipse cannot replace the current projection"), !Read() && State.ProjectionVersion == Version);
     Center->SetNumberField(TEXT("x_inches"), 0);
+    Shape->SetNumberField(TEXT("length_inches"), 3.625);
+    TestTrue(TEXT("Equal elliptical axes are valid"), Read() && Find() && Find()->Ellipse.IsSet());
+    Shape->SetStringField(TEXT("kind"), TEXT("rectangle"));
+    Shape->SetNumberField(TEXT("length_inches"), 3.0);
+    TestTrue(TEXT("A rectangle may be wider than its length"), Read() && Find() && Find()->Rectangle.IsSet());
+    Shape->SetStringField(TEXT("kind"), TEXT("ellipse"));
+    Shape->SetNumberField(TEXT("length_inches"), 4.75);
     Model->SetStringField(TEXT("state"), TEXT("destroyed"));
     TestTrue(TEXT("A historical ellipse pose stays off the board"),
         Read() && !Find() && State.Models.Num() == 9 && State.UnplacedModelCount == 5);

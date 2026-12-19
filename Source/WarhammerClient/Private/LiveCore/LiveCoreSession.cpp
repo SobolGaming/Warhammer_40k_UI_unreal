@@ -527,7 +527,7 @@ bool DisplaySupport(const TSharedPtr<FJsonObject>& Model, FLiveCoreModel& Item)
     if ((!bEllipse && !IsString(Shape, TEXT("kind"), TEXT("rectangle"))) ||
         !CenteredSupport(Shape, Rotation) || !Null(Shape, TEXT("radius_inches")) ||
         !Number(Shape, TEXT("length_inches"), Length) || Length <= 0.0 ||
-        !Number(Shape, TEXT("width_inches"), Width) || Width <= 0.0)
+        !Number(Shape, TEXT("width_inches"), Width) || Width <= 0.0 || (bEllipse && Length < Width))
     { return false; }
     if (bEllipse) { Item.Ellipse = FLiveCoreEllipse{Length, Width, Rotation}; }
     else { Item.Rectangle = FLiveCoreRectangle{Length, Width, Rotation}; }
