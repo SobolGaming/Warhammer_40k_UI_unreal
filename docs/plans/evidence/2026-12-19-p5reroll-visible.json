@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "a8ab4f5da99739a04e47c11540f97d629bbbd315",
+  "criteria": "4b3ee1745b0b2ee841b04091952a31705c8cd83a",
+  "runtimeSource": "f22fdac8c7bb7a53fdb2208e3527d92ed2ed9f46",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 985957553,
+    "executableSha256": "9a1033ef5e500cccde04e6b5aae914824778b8da5d654cd36a45d5bbe9bef899",
+    "inventory": {
+      "privatePath": ".local/development/p5reroll-outside-copy.json",
+      "sha256": "dd9b5683e672666be537cc3ee24b9a973a4e9ab824da624c79f09b06048a50c1"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5reroll-package-result.json",
+      "sha256": "74b58b3f837c6bef3e43ae7c33cc540bbec947da42bcf239f12bf96a2ad5f642"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "bee759abe81de6302f2d9d8c6ae6880e3e8e61c7",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5reroll-visible-20261219T073405Z-6508967f68584dc5b80bf0356c21b2a9/result.json",
+    "sha256": "203d87287bb040ffc36b6d0b8a571fbe095af90f3ea6ed29f5b87a5bb8d4fd4c"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T07:34:05.7535592Z",
+    "finishedUtc": "2026-12-19T07:35:37.6417747Z",
+    "gameLifetimeSeconds": 89.3046567,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 14,
+    "index": {
+      "privatePath": ".local/development/p5reroll-visible-captures/index.json",
+      "sha256": "b6e600365986c0e14dd43cdee1e7535b02fcfc0ed4e8b3f48970125a8f72ad68"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5reroll-screen-verify.json",
+    "sha256": "8027e206e671650c62f8bfeafc5e50154023256b4182c2e4c8f55932c27e7795"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5reroll-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T07:35:39.8203751Z"
+  },
+  "P5REROLL-V1": "A waited. After a private handoff B saw the wound die of 2 and offered price of 1 CP. Refresh kept the same offer and zero acceptances. One Command Re-roll submission cleared the controls while pending. B advanced from revision 290 to 301 with one HTTP 200 acceptance and saw the 2 replaced by 1, failed wound and 1 CP spent above the wait.",
+  "P5REROLL-V2": "The private handoff cleared B’s result. A saw its defender and the first invulnerable save die of 1 with both choices at a quoted 1 CP. Refresh restored that same pending offer at A’s revision 302 with zero acceptances. No save was submitted.",
+  "limits": "Windows x64. Paid wound re-roll with failed replacement, then one save offer for the attack group. Other outcomes and Linux remain unverified on screen.",
+  "log": {
+    "privatePath": ".local/development/p5reroll-visible-20261219T073405Z-6508967f68584dc5b80bf0356c21b2a9/native.log",
+    "sha256": "1e78704cc1a5d52c572bc01f538910c13adc482cb2daaffc2d3897f35cce362d"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "f22fdac8c7bb7a53fdb2208e3527d92ed2ed9f46"
+}
