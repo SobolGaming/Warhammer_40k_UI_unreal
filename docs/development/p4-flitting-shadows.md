@@ -2,6 +2,14 @@
 
 Use the head of `codex/p4-flitting-shadows` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Move the Rangers under Flitting Shadows. Stop before choosing a shooting unit. Keep this host running until verification finishes. The development server has no persistent game store.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `537c426` has 50 files (992,912,561 bytes). The nested executable SHA-256 is `6cf24ef2ef73d93349dac8af6ea04ed8600e95f608e3d206543c52abb4d7e25b`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4flitting\537c426\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
@@ -79,7 +87,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p4flitting-client-executable.txt'
 
 1. Use the action panel scrollbar to inspect all five rows. Match by starting position. Change X from 7 to 7.25, 9 to 9.25 or 11 to 11.25 inches on each row. Enter the original Y on each row, 58 for three Rangers and 56 for two. Leave facing at 0 degrees throughout. Choose **Review draft**, verify all five endpoints and the preview, then choose **Confirm Flitting Shadows** once.
 2. Check HTTP 200, one acceptance, a newer revision, no retained draft and A’s Shooting offer for Outcast Ambush on the Rangers.
-3. Choose **Decline** once for this separate stratagem window. Check HTTP 200 again, two total acceptances, another newer revision and A’s choice to shoot with the Rangers or complete Shooting. Leave that choice unanswered.
+3. Choose **Decline Stratagem Window** once for this separate stratagem window. Check HTTP 200 again, two total acceptances, another newer revision and A’s choice to shoot with the Rangers or complete Shooting. Leave that choice unanswered.
 4. Close with Alt+F4. With terminal 1 still running, check both histories and all six models with the command below. Stop terminal 1 with Ctrl+C after verification.
 
 ```powershell

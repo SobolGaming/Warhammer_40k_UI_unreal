@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 412, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 413, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-BF2 — Move five Rangers under Flitting Shadows
 
-[PR #86](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/86) merged at 2026-12-19 19:31:41 UTC as `bb6d597a15d3c618d18071698f69bcf54b0aec4d`. Branch `codex/p4-flitting-shadows` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue from the [Battle Focus choice](../development/p4-battle-focus.md). End at the shooting unit choice. A separate diagnostic reached that choice and selected A’s Rangers, then timed out waiting 120 seconds for the Normal shooting command. Its outcome is unknown. Do not retry that command. Further shooting, other grants and Surge need separate evidence.
+[PR #86](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/86) merged at 2026-12-19 19:31:41 UTC as `bb6d597a15d3c618d18071698f69bcf54b0aec4d`. [PR #87](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/87) starts there on `codex/p4-flitting-shadows`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue from the [Battle Focus choice](../development/p4-battle-focus.md). End at the shooting unit choice. A separate diagnostic reached that choice and selected A’s Rangers, then timed out waiting 120 seconds for the Normal shooting command. Its outcome is unknown. Do not retry that command. Further shooting, other grants and Surge need separate evidence.
 
 ### Implementation
 
-- [ ] Open the existing path editor for a matching Flitting Shadows Normal Move for five Rangers. Bind it to the original action and current request, player, grant, unit and board. Keep Swift as the Wind and mismatched grants unavailable for path editing.
-- [ ] Edit five individual direct paths and review them together. Discard stale drafts. Send only Core’s required path fields without copying any grant into the submission.
-- [ ] Check each player’s history, the new Ranger positions, the unchanged opposing model and the next shooting unit choice. Core owns legality, ordering and spend.
+- [x] Open the existing path editor for a matching Flitting Shadows Normal Move for five Rangers. Bind it to the original action and current request, player, grant, unit and board. Keep Swift as the Wind and mismatched grants unavailable for path editing.
+- [x] Edit five individual direct paths and review them together. Discard stale drafts. Send only Core’s required path fields without copying any grant into the submission.
+- [x] Check each player’s history, the new Ranger positions, the unchanged opposing model and the next shooting unit choice. Core owns legality, ordering and spend.
 
 ### Verification
 
-- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live path test.
+- [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live path test.
 - [ ] **P4FLITTING-V1 — Review granted movement.** Confirm Flitting Shadows, five models, Refresh and the private handoff to B and back. B must have no path controls.
 - [ ] **P4FLITTING-V2 — Move all five Rangers.** Move each Ranger 0.25 inches along positive X. Review all paths, submit once and check HTTP 200, one acceptance, a newer revision and A’s Outcast Ambush offer. Decline that separate offer once. Check HTTP 200, two total acceptances and a further revision. Leave A’s shooting unit choice unanswered. Verify both histories and all six poses.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-flitting-shadows.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+The recovery control in `f62894b` chose an unplaced reserve, leaving its board unchanged. The repaired test explicitly rotates a placed opponent and checks that the board digest changes before exercising recovery. Codex verified runtime `537c426e077d7e99f12019f707862c3fe86598a6` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [887 checks and both source reviews](evidence/2026-12-19-p4flitting-native.json) passed. No C4701 warnings in this incremental build. The earlier full build warned in unchanged E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. Both histories confirmed one move with five paths, a separate Outcast Ambush decline, the unchanged opposing model and A’s pending shooting choice. The dedicated host exited normally in 2.31 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Swift as the Wind paths, other grants, further shooting and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `537c426` has 50 files (992,912,561 bytes). The nested executable SHA-256 is `6cf24ef2ef73d93349dac8af6ea04ed8600e95f608e3d206543c52abb4d7e25b`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-flitting-shadows.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4flitting\537c426\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-BF1 — Choose a Battle Focus grant for the Rangers
 

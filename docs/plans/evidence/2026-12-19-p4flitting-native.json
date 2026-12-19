@@ -1,0 +1,162 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "bb6d597a15d3c618d18071698f69bcf54b0aec4d",
+  "criteria": "f2feb6b288f0fac1813c0d00e52556df90ee0f1e",
+  "runtimeSource": "537c426e077d7e99f12019f707862c3fe86598a6",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 992912561,
+    "executableSha256": "6cf24ef2ef73d93349dac8af6ea04ed8600e95f608e3d206543c52abb4d7e25b",
+    "inventory": {
+      "privatePath": ".local/development/p4flitting-outside-copy.json",
+      "sha256": "fa6397d050cb614a55797df3d5a87fe7acd51bee5dbff6fa284bf1796ec86c0b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4flitting-package-result.json",
+      "sha256": "802c50f70fc2a58a5a84d89f862710006828c46e2d5e22dcd63b320a03273e0d"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T194246Z-4a0bfd36/uat-stdout.log",
+      "sha256": "96a0cff0488dd07f7b1177837770b3bcca4150832692d8c74572380f208cd7dc"
+    },
+    "startedUtc": "2026-12-19T19:42:47.0065068Z",
+    "finishedUtc": "2026-12-19T19:43:35.6723640Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 33,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 29,
+    "test_start_client.py": 26
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4flitting-offline.json",
+    "sha256": "3d9553a7cece3ad09e7d61f2cf1c8de0e00ebc9a709509d1531ae3b7ac13ea3f"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T194420Z-e47bd93db9d5434ba214c481097ffaa6/result.json",
+        "sha256": "f2fcdc4988678b00e0b4bb7e2dcd13cdac906f6a9b04b43f50ac4ccbf9d46bd3"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T194427Z-a7f1cd4042df4881a31ba9c35b762b11/result.json",
+        "sha256": "8afc77ce752eb2bf3abbcd66848482a33244e9870ea744de1467bd92fbb417ad"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 194,
+      "report": {
+        "privatePath": ".local/development/p4flitting-unit-20261219T194339Z/result.json",
+        "sha256": "5b83f6c134fdc2cff0a21cd388bf64f1200a43efb26a2c3e4de08b5ef8d14177"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T194515Z-a8d50ad18a324693986ec7814ea06b80/result.json",
+        "sha256": "7c8dda8e22eb42f0a1eee767b8350cd2b7e5e3e70a9ecf6b8b5e86e1fd3fc419"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4flitting-attach-result.json",
+        "sha256": "c18989f57c159022582ee0e9affaadc93e61902fb23098c6525899082b8d73a0"
+      }
+    },
+    "FlittingShadowsSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4flitting-ingress-20261219T194701Z/result.json",
+        "sha256": "be096ad1b6f766988a6421f3217a11a48f974a583b2cb8701191a3f739de67ed"
+      },
+      "views": {
+        "privatePath": ".local/development/p4flitting-ingress-verification.json",
+        "sha256": "b63d4533cccb9e0ffb98b95e2780099cfef15aaabcc3c5ade8d56bc4c63e897c"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T194537Z-44c228a3f45047258d03bb81d4161262/receipt.json",
+      "sha256": "77fe034e19382372f29bfcca6a0f2e8a57b7140cfe287eee162abead66e1dc98"
+    },
+    "normalExitSeconds": 2.313846,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4flitting-real-outer-stop.json",
+    "sha256": "304309c84d060517151b83e165d2a923d98926bff7179e1b41215d0d4bfae45d"
+  },
+  "testsFinishedUtc": "2026-12-19T19:47:33.9416883Z",
+  "helperRevision": "537c426e077d7e99f12019f707862c3fe86598a6",
+  "offlineVerifier": {
+    "passed": 485,
+    "report": {
+      "privatePath": ".local/development/p4flitting-verifier.json",
+      "sha256": "93b491f840a1ed54a6915dbf7ce9e9c648631c839580247deb3f3a7c5df817ba"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "No C4701 warnings in this incremental build. The earlier full build warned in unchanged E02WorldInputTests.cpp and E02WorldProofGameMode.cpp.",
+  "automatedPassed": 887,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4flitting-code.md",
+      "sha256": "5bdd807017ea8fc5899fa58ff8c4bd2e690acb9a939ca1c76c57f900ecb0a7c5"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4flitting-req.md",
+      "sha256": "24dc27b048203b94e668befebfb904c63e8027ad6df29c33b8da1813573eedce"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-flitting-shadows.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "Both histories confirmed one move with five paths, a separate Outcast Ambush decline, the unchanged opposing model and A’s pending shooting choice. The dedicated host exited normally in 2.31 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Swift as the Wind paths, other grants, further shooting and Linux remain unverified.",
+  "superseded": {
+    "source": "f62894bfe1ac8dd562e404aa208387b2d9abfc8d",
+    "code": {
+      "privatePath": ".local/development/p4flitting-initial-f62894b/p4flitting-code.md",
+      "sha256": "99cb437e8c8193d5ffe91f5518cce65bb30d1fac8148de0d1e517261ab751455"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4flitting-initial-f62894b/p4flitting-req.md",
+      "sha256": "a69982552d195290eb947fc2658c35b11643bc04830763be1312a20db00779b5"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4flitting-unit-20261219T193457Z/result.json",
+      "sha256": "78d8b9331efbcd8c08b1890ac733906f76a490d78bb246a8a099af52757f2af5"
+    },
+    "report": {
+      "privatePath": ".local/development/p4flitting-unit-20261219T193457Z/report/index.json",
+      "sha256": "4e9502e753c66c475020e7b8786f8c052be99cb1a07a2f677edce392f260f52b"
+    },
+    "log": {
+      "privatePath": ".local/development/p4flitting-unit-20261219T193457Z/native.log",
+      "sha256": "da72c207780b809061440625b97ea121db877644feeeb38ac1d1fda570032f3b"
+    },
+    "status": "193 passed, 1 failed. The recovery test tried to change the facing of an unplaced reserve with no pose. Replaced before native live and graphical tests."
+  }
+}
