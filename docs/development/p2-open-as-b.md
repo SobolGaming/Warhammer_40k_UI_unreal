@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p2openb-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p2openb-native.json) and [P2OPENB-V1 and V2](../plans/evidence/2026-12-19-p2openb-visible.json) passed. Reproduction is optional.
+
 ## P2OPENB-V1 — Open as B
 
 1. Start in a compact window. Check the existing creation and open controls for A. Check B’s open control with an empty ID. Enter the prepared session ID and choose **Open as B** once.

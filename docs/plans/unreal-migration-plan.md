@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 392, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 393, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the direct B test. Check the client’s initial reads, fresh B projection, private handoffs, original per-viewer revisions and zero accepted commands. Test invalid identities and credentials.
-- [ ] **P2OPENB-V1 — Open as B.** Check the controls with an empty ID, enter the prepared ID and open directly as B. Check the waiting state, two models, refresh, unchanged revision and zero acceptances.
-- [ ] **P2OPENB-V2 — Hand off and return.** Verify private handoff to A, A’s sole Forgefiend Movement choice, private return to B and unchanged waiting state. Leave the choice unanswered.
+- [x] **P2OPENB-V1 — Open as B.** Check the controls with an empty ID, enter the prepared ID and open directly as B. Check the waiting state, two models, refresh, unchanged revision and zero acceptances.
+- [x] **P2OPENB-V2 — Hand off and return.** Verify private handoff to A, A’s sole Forgefiend Movement choice, private return to B and unchanged waiting state. Leave the choice unanswered.
 
-Codex runs the packaged Windows x64 checks using [the full procedure](../development/p2-open-as-b.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p2-open-as-b.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `f817a33` has 50 files (991,419,057 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2openb\f817a33\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P2OPENB-V1 and P2OPENB-V2 passed](evidence/2026-12-19-p2openb-visible.json) using Computer Use from 17:43:54 to 17:45:15 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `f817a33` at checkpoint `c2e27df` with a separate Core 49.3.0 host. At 1201×721 the form presented Create a game, Open existing session and Open as B. Opening as B with an empty ID kept the client offline and displayed the ID requirements. Entering the prepared ID opened directly as B. Both models were visible with a waiting message, HTTP 200, revision 71 and zero accepted commands before and after Refresh. Both privacy curtains hid the board and controls. A saw only the Forgefiend Movement choice. It was left unanswered. B returned to the waiting screen without A’s controls at revision 71 with zero accepted commands. Both original views and the decision were unchanged. The game and launcher exited normally. Both views confirmed the original revision, unchanged decision and both poses. The host survived the client and stopped normally. The linked evidence indexes the private reports and 11 screenshots. No owner retest is required.
 
 ## P4-DEP5 — Deploy one vehicle on an elliptical support
 
@@ -2990,6 +2994,8 @@ Verification:
 - [x] Independently review affected changes, publish exact source/runtime/input identities and actual limits, and commit/push checkpoints. Full latest-Core coverage remains P2–P10 work.
 
 ### P2 — General public session and decision application shell
+
+[P2-OPENB](#p2-openb--open-an-existing-local-session-directly-as-player-b) verified opening a known local session as B without first opening as A.
 
 Implementation:
 
