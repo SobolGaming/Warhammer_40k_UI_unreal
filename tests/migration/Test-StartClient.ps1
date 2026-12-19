@@ -134,7 +134,7 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
     Assert-True ($probe.WaitCalls -eq 1 -and $probe.DisposeCalls -eq 1 -and $probe.StopCalls -eq 1 -and $probe.StoppedReceipt -ceq 'synthetic-owned-receipt') 'Owned Editor lifecycle changed'
 
     $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreMode = 'Attach'; DelayedSpectator = $true }
-    Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator"')) 'Unexpected spectator Editor arguments'
+    Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1"')) 'Unexpected spectator Editor arguments'
     Assert-True ($probe.DelayedSpectator -and $probe.Mode -eq 'Attach' -and $probe.StopCalls -eq 0) 'Spectator Editor attachment changed'
 
     # Packaged selection works without either Editor or project files.
@@ -156,7 +156,7 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
 
     $watch = @{ ClientExecutable = $nested; CoreMode = 'Attach'; CoreVersion = '49.3.0'; DelayedSpectator = $true; Endpoint = [uri]'http://127.0.0.1:8765/' }
     $probe = Invoke-LauncherCase $watch @{} '' @{}
-    Assert-True ($probe.Arguments -ceq '"-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator"') 'Unexpected spectator Game arguments'
+    Assert-True ($probe.Arguments -ceq '"-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1"') 'Unexpected spectator Game arguments'
     Assert-True ($probe.DelayedSpectator -and $probe.CoreVersion -ceq '49.3.0' -and $probe.StopCalls -eq 0 -and $probe.DisposeCalls -eq 1) 'Spectator Game lifecycle changed'
     $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; DelayedSpectator = $true } @{} 'requires -CoreMode Attach'
     Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'Managed spectator launch started a helper or client'

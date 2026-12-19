@@ -16,7 +16,7 @@ $info.WorkingDirectory = $root
 $info.UseShellExecute = $false
 $info.CreateNoWindow = $true
 $info.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
-foreach ($arg in @((Join-Path $root 'WarhammerClient.uproject'),'-NullRHI','-RenderOffScreen','-unattended',
+foreach ($arg in @((Join-Path $root 'WarhammerClient.uproject'),'-HttpNoProxy=127.0.0.1','-NullRHI','-RenderOffScreen','-unattended',
                    '-nosplash','-nosound','-NoCrashDialog','-NoLiveCoding',"-abslog=$log","-ReportExportPath=$report",
                    "-ExecCmds=Automation RunTests $test",'-TestExit=Automation Test Queue Empty')) {
     $info.ArgumentList.Add($arg)
@@ -26,7 +26,7 @@ foreach ($name in @($info.Environment.Keys)) {
         $null = $info.Environment.Remove($name)
     }
 }
-$info.Environment['NO_PROXY'] = '127.0.0.1'
+$null = $info.Environment.Remove('NO_PROXY')
 $info.Environment['WH_CORE_SPECTATOR_TOKEN'] = 'synthetic-watch-transport-credential'
 # Reserve the port without listening. Nothing else can accept the connection.
 $socket = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::InterNetwork,

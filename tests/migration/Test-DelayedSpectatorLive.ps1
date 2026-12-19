@@ -37,7 +37,7 @@ try {
     $env:WH_P7WATCH_CREATED_SESSION = $receipt.created_session_id
     $report = Join-Path $root ('.local/watch-' + [guid]::NewGuid().ToString('N'))
     $test = 'Warhammer.LiveCore.Session.DelayedWatchSession'
-    & (Join-Path $EngineRoot 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe') (Join-Path $root 'WarhammerClient.uproject') -NullRHI -RenderOffScreen -unattended -nosplash -nosound -NoCrashDialog -NoLiveCoding "-ReportExportPath=$report" "-ExecCmds=Automation RunTests $test" '-TestExit=Automation Test Queue Empty'
+    & (Join-Path $EngineRoot 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe') (Join-Path $root 'WarhammerClient.uproject') '-HttpNoProxy=127.0.0.1' -NullRHI -RenderOffScreen -unattended -nosplash -nosound -NoCrashDialog -NoLiveCoding "-ReportExportPath=$report" "-ExecCmds=Automation RunTests $test" '-TestExit=Automation Test Queue Empty'
     if ($LASTEXITCODE -ne 0) { throw 'Delayed spectator test process failed.' }
     $result = Get-Content -LiteralPath (Join-Path $report 'index.json') -Raw | ConvertFrom-Json
     if ($result.succeeded -ne 1 -or $result.tests.Count -ne 1 -or

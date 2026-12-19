@@ -62,7 +62,7 @@ try {
         foreach ($name in $playerEnvironment) {
             if ($null -ne [Environment]::GetEnvironmentVariable($name, 'Process')) { throw 'Delayed spectator requires an isolated environment.' }
         }
-        $arguments += '-DelayedSpectator'
+        $arguments += @('-DelayedSpectator', '-HttpNoProxy=127.0.0.1')
     } elseif ($null -ne $env:WH_CORE_SPECTATOR_TOKEN) {
         throw 'Player launch received a spectator credential.'
     }

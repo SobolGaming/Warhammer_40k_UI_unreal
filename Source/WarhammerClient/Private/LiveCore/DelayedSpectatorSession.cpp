@@ -67,11 +67,17 @@ void FDelayedSpectatorSession::Refresh()
     // The dedicated observer and its native test each run in a separate process.
     // UE logs full URLs on transport failure, timeout and HTTP shutdown. Keep
     // the cap through teardown, including callbacks after this session dies.
-#if !NO_LOGGING
 #if WITH_DEV_AUTOMATION_TESTS
     if (!SyntheticCredential.IsSet())
 #endif
     {
+        // Windows UE uses the system proxy even when the URL is loopback.
+        if (!FHttpModule::Get().GetHttpNoProxy().Equals(TEXT("127.0.0.1"), ESearchCase::CaseSensitive))
+        {
+            State.Error = TEXT("Use the delayed spectator launcher for a direct local connection.");
+            return;
+        }
+#if !NO_LOGGING
         if (!LogHttp.IsSuppressed(ELogVerbosity::Warning))
         {
             LogHttp.SetVerbosity(ELogVerbosity::Error);
@@ -81,8 +87,8 @@ void FDelayedSpectatorSession::Refresh()
             State.Error = TEXT("Cannot protect the session ID in HTTP logs.");
             return;
         }
-    }
 #endif
+    }
     const auto Request = FHttpModule::Get().CreateRequest();
     Request->SetURL(MetadataURL);
     Request->SetVerb(TEXT("GET"));
