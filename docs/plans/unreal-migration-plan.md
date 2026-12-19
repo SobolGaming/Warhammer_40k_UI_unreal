@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 405, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 406, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-OBJ1 — Inspect objective markers on hover
+
+[PR #84](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/84) merged at 2026-12-19 18:49:01 UTC as `9e3df379a1be77571052f5a763e4073f0b18b50f`. Branch `codex/p3-objective-hover` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Extend the public marker layer with the role already used by Arcade. Reuse the hover card. Leave objective control, range overlays, scoring, placement and terrain queries separate.
+
+### Implementation
+
+- [ ] Preserve the public objective identity, role, position and diameter. Validate the data. Avoid inferring control or scoring.
+- [ ] Identify a visible gold marker under the cursor. Preserve model priority, selection and board input. Keep the card local and clear stale details across refresh, handoff and HUD entry.
+- [ ] Check distinct central markers on both views of the oval fixture and leave the pending Movement choice unanswered.
+
+### Verification
+
+- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live oval inspection test. Check both public views for unchanged models and decisions.
+- [ ] **P3OBJECTIVE-V1 — Inspect two markers.** Compare both central IDs, roles, coordinates and diameters with the public layout. Keep the Forgefiend highlighted and verify that the card clears on HUD entry.
+- [ ] **P3OBJECTIVE-V2 — Verify viewer isolation.** Refresh, hand off privately to B and inspect an objective and a model. Return to A with the same choice, same revision and zero accepted commands.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-objective-hover.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P7-WATCH1 — Watch delayed session status without player controls
 
