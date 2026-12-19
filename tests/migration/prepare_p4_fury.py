@@ -195,7 +195,11 @@ def offer(request, game):
     require(payload["finite"] is True and ctx["player_id"] == B and ctx["trigger_kind"] == STEP
             and ctx["timing_window_id"].strip() and trigger["shot_unit_instance_id"] == UNITS[A]
             and trigger["shooting_player_id"] == A and trigger["targeted_unit_instance_ids"] == [UNITS[B]]
-            and trigger["attack_sequence_id"].strip() and trigger["attack_sequence_completed_event_id"].strip(),
+            and trigger["attack_sequence_id"].strip()
+            and ("attack_sequence_completed_event_id" not in trigger
+                 or re.fullmatch(r"view-event-[a-f0-9]{64}", trigger["attack_sequence_completed_event_id"]))
+            and trigger["hit_target_unit_instance_ids"] in ([], [UNITS[B]])
+            and trigger["destroyed_target_unit_instance_ids"] == trigger["destroyed_enemy_unit_instance_ids"] == [],
             "wrong shooter or target")
     by_id = {o["option_id"]: o for o in request["options"]}
     require(len(request["options"]) == 2 and set(by_id) == {USE, decl.DECLINE}
@@ -269,7 +273,8 @@ def payment(view, before, record, spend, use, effect):
     trigger = effect["context"]["trigger_payload"]
     require(effect["source_id"] == SOURCE and effect["clause_id"] == "targeted-vehicle-surge"
             and effect["target_unit_instance_ids"] == [UNITS[B]] and trigger["stratagem_use_id"] == use["use_id"]
-            and digest(trigger["stratagem_context"]) == digest(ctx)
+            and digest(trigger) == digest(dict(ctx["trigger_payload"], stratagem_id=FURY, stratagem_use_id=use["use_id"],
+                                               stratagem_context=ctx, effect_selection=None))
             and effect["rule_ir_hash"] == rule["effect_payload"]["rule_ir"]["ir_hash"]
             and digest(effect["effect"]) == digest(rule["effect_payload"]["rule_ir"]["clauses"][0]["effects"][0]),
             "wrong Surge grant")

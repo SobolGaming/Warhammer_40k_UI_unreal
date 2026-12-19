@@ -4220,20 +4220,31 @@ bool Mentions(const FObject& Request, const FArray& Options)
     return false;
 }
 
-// This increment covers two ordinary units only. Do not replace the existing
-// finite presentation for other armies, multiple defenders or tied enemies.
-bool MixedBoard(const FObject& Projection, const FObject& Models)
+// A missing card or battlefield row cannot turn a priced reaction into
+// unvalidated generic buttons. Only a positively different roster opts out.
+bool NeedsValidation(const FObject& Projection)
 {
     const auto Units = Object(Projection, TEXT("unit_display_by_id"));
-    if (!Models || Models->Values.Num() != 6 || !Units || Units->Values.Num() != 2) { return false; }
+    if (!Units || Units->Values.Num() < 2) { return true; }
     bool bRangers = false, bForgefiend = false;
+    int32 RangerCount = 0;
     for (const auto& Entry : Units->Values)
     {
-        if (Entry.Value->Type != EJson::Object) { return false; }
-        bRangers |= IsString(Entry.Value->AsObject(), TEXT("datasheet_id"), TEXT("000000592"));
-        bForgefiend |= IsString(Entry.Value->AsObject(), TEXT("datasheet_id"), TEXT("000002638"));
+        const auto Card = Entry.Value->Type == EJson::Object ? Entry.Value->AsObject() : nullptr;
+        FString Sheet;
+        TArray<FString> Members;
+        if (!String(Card, TEXT("datasheet_id"), Sheet) || !SafeId(Sheet) ||
+            !IsString(Card, TEXT("unit_instance_id"), *Entry.Key) ||
+            !IsString(Card, TEXT("visible_status"), TEXT("visible")) ||
+            !StringIds(Card, TEXT("model_instance_ids"), Members) || Members.IsEmpty()) { return true; }
+        if (Exact(Sheet, TEXT("000000592"))) { bRangers = true; RangerCount = Members.Num(); }
+        if (Exact(Sheet, TEXT("000002638"))) { bForgefiend = true; }
     }
-    return bRangers && bForgefiend;
+    if (Units->Values.Num() > 2 || !bRangers || !bForgefiend) { return false; }
+    // A full ten-Ranger unit is a distinct supported generic case.
+    const auto Cards = Object(Projection, TEXT("model_display_by_id"));
+    const auto Models = Object(Object(Object(Projection, TEXT("battlefield_view")), TEXT("authoritative")), TEXT("models_by_id"));
+    return !(RangerCount == 10 && Cards && Cards->Values.Num() == 11 && Models && Models->Values.Num() == 11);
 }
 
 // PlacedUnitId includes the public card, model, owner and rules-unit joins.
@@ -4242,7 +4253,9 @@ bool MatchesUnits(const FObject& Projection, const FLiveCoreState& State, const 
     const FString& Actor, const FString& Active)
 {
     const auto Units = Object(Projection, TEXT("unit_display_by_id"));
-    if (!SafeId(Reaction.UnitId) || !SafeId(Reaction.OpponentId) || State.Models.Num() != 6 ||
+    const auto Cards = Object(Projection, TEXT("model_display_by_id"));
+    if (!Units || Units->Values.Num() != 2 || !Cards || Cards->Values.Num() != 6 ||
+        !SafeId(Reaction.UnitId) || !SafeId(Reaction.OpponentId) || State.Models.Num() != 6 ||
         State.UnplacedModelCount != 0 || !IsString(Object(Units, *Reaction.UnitId), TEXT("datasheet_id"), TEXT("000002638")) ||
         !IsString(Object(Units, *Reaction.OpponentId), TEXT("datasheet_id"), TEXT("000000592"))) { return false; }
     int32 Rangers = 0;
@@ -4310,6 +4323,34 @@ bool Catalog(const FObject& Record)
     return GrantParameters(Params);
 }
 
+// The public viewer can omit the internal completion event. If present,
+// it must be the issued event alias. Targeting alone permits a reaction.
+bool ShootingTrigger(const FObject& Shot, const FString& Active, const FString& Unit, FString& Shooter)
+{
+    FString Sequence, Completion;
+    return IsString(Shot, TEXT("shooting_player_id"), *Active) &&
+        String(Shot, TEXT("attack_sequence_id"), Sequence) && SafeId(Sequence) &&
+        (!Field(Shot, TEXT("attack_sequence_completed_event_id")) ||
+            (String(Shot, TEXT("attack_sequence_completed_event_id"), Completion) && ScoringAlias(Completion, TEXT("view-event-")))) &&
+        String(Shot, TEXT("shot_unit_instance_id"), Shooter) && SafeId(Shooter) &&
+        ExactStrings(Shot, TEXT("targeted_unit_instance_ids"), {*Unit}) &&
+        (ExactStrings(Shot, TEXT("hit_target_unit_instance_ids"), {}) ||
+            ExactStrings(Shot, TEXT("hit_target_unit_instance_ids"), {*Unit})) &&
+        ExactStrings(Shot, TEXT("destroyed_target_unit_instance_ids"), {}) &&
+        ExactStrings(Shot, TEXT("destroyed_enemy_unit_instance_ids"), {});
+}
+
+bool EchoesShot(const FObject& Payload, const FObject& Shot)
+{
+    if (!Payload || !Shot || !Null(Payload, TEXT("effect_selection"))) { return false; }
+    // Core copies the shooting payload into the grant and adds four fields.
+    const auto Echo = MakeShared<FJsonObject>();
+    Echo->Values = Payload->Values;
+    for (const TCHAR* Key : {TEXT("stratagem_id"), TEXT("stratagem_use_id"), TEXT("effect_selection"), TEXT("stratagem_context")})
+    { Echo->RemoveField(Key); }
+    return Exact(OfferDigest(Echo), OfferDigest(Shot));
+}
+
 bool Payment(const FObject& Request, const FObject& Use, const FObject& Pass,
     const FString& Game, const FString& Actor, const FString& Active, int64 Round, FLiveCoreFuryReaction& Out)
 {
@@ -4318,18 +4359,13 @@ bool Payment(const FObject& Request, const FObject& Use, const FObject& Pass,
     const auto Choice = Object(Use, TEXT("payload"));
     const auto Binding = Object(Choice, TEXT("target_binding"));
     const auto Decline = Object(Pass, TEXT("payload"));
-    FString Window, Sequence, Participant, Completion;
+    FString Window, Participant;
     if (!Flag(Request, TEXT("finite"), true) || Request->Values.Num() != 3 ||
         !String(Request, TEXT("timing_participant_id"), Participant) || !ScoringAlias(Participant, TEXT("view-derived-")) ||
         !IsString(Context, TEXT("game_id"), *Game) || !MatchesInteger(Context, TEXT("battle_round"), Round) ||
         !IsString(Context, TEXT("phase"), TEXT("shooting")) || !IsString(Context, TEXT("player_id"), *Actor) ||
         !IsString(Context, TEXT("active_player_id"), *Active) || !IsString(Context, TEXT("trigger_kind"), Trigger) ||
         !String(Context, TEXT("timing_window_id"), Window) || !ScoringAlias(Window, TEXT("view-window-")) || Context->Values.Num() != 8 ||
-        !IsString(Shot, TEXT("shooting_player_id"), *Active) || !String(Shot, TEXT("attack_sequence_id"), Sequence) || !SafeId(Sequence) ||
-        !String(Shot, TEXT("attack_sequence_completed_event_id"), Completion) || !ScoringAlias(Completion, TEXT("view-event-")) ||
-        !String(Shot, TEXT("shot_unit_instance_id"), Out.OpponentId) ||
-        !ExactStrings(Shot, TEXT("destroyed_target_unit_instance_ids"), {}) ||
-        !ExactStrings(Shot, TEXT("destroyed_enemy_unit_instance_ids"), {}) ||
         !IsString(Pass, TEXT("option_id"), TEXT("decline_stratagem_window")) ||
         !IsString(Pass, TEXT("label"), TEXT("Decline Stratagem Window")) ||
         !IsString(Decline, TEXT("submission_kind"), TEXT("decline_stratagem_window")) || Decline->Values.Num() != 1 ||
@@ -4338,9 +4374,7 @@ bool Payment(const FObject& Request, const FObject& Use, const FObject& Pass,
         !Exact(OfferDigest(Context), OfferDigest(Object(Choice, TEXT("context")))) ||
         !IsString(Binding, TEXT("target_kind"), TEXT("friendly_unit")) || !IsString(Binding, TEXT("target_player_id"), *Actor) ||
         !String(Binding, TEXT("target_unit_instance_id"), Out.UnitId) || Binding->Values.Num() != 3 ||
-        !ExactStrings(Shot, TEXT("targeted_unit_instance_ids"), {*Out.UnitId}) ||
-        (!ExactStrings(Shot, TEXT("hit_target_unit_instance_ids"), {}) &&
-            !ExactStrings(Shot, TEXT("hit_target_unit_instance_ids"), {*Out.UnitId})) ||
+        !ShootingTrigger(Shot, Active, Out.UnitId, Out.OpponentId) ||
         !IsString(Use, TEXT("option_id"), *(Pay + Out.UnitId)) || !Catalog(Object(Choice, TEXT("catalog_record")))) { return false; }
 
     // Targeted and hit are different. A miss can still leave the targeted defender a reaction.
@@ -4376,10 +4410,8 @@ bool GrantMatches(const FObject& Replay, const FString& Unit, const FString& Gam
         IsString(Window, TEXT("game_id"), *Game) && IsString(Window, TEXT("player_id"), *Actor) &&
         IsString(Window, TEXT("active_player_id"), *Active) && MatchesInteger(Window, TEXT("battle_round"), Round) &&
         IsString(Window, TEXT("phase"), TEXT("shooting")) && IsString(Window, TEXT("trigger_kind"), Trigger) &&
-        IsString(Window, TEXT("timing_window_id"), *Timing) && IsString(Shot, TEXT("shooting_player_id"), *Active) &&
-        ExactStrings(Shot, TEXT("targeted_unit_instance_ids"), {*Unit}) &&
-        String(Shot, TEXT("shot_unit_instance_id"), Shooter) && SafeId(Shooter) &&
-        IsString(Payload, TEXT("shot_unit_instance_id"), *Shooter) && ExactStrings(Payload, TEXT("targeted_unit_instance_ids"), {*Unit});
+        IsString(Window, TEXT("timing_window_id"), *Timing) &&
+        ShootingTrigger(Shot, Active, Unit, Shooter) && EchoesShot(Payload, Shot);
 }
 
 bool Distance(const FObject& Replay, int32 Inches, const FString& Actor)
@@ -7066,7 +7098,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     }
                     else if (bGeneric) { Candidate.BattleFocus.Reset(); }
                 }
-                else if (Fury::MixedBoard(P, Models) && Fury::Mentions(FinitePayload, *Options))
+                else if (Fury::Mentions(FinitePayload, *Options) && Fury::NeedsValidation(P))
                 {
                     if (IsString(O, TEXT("game_id"), *ExpectedGameId))
                     { Candidate.FuryReaction = Fury::Read(P, Pending, *Options, ExpectedGameId, Candidate); }

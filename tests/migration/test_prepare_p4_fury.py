@@ -80,7 +80,7 @@ def offer(player):
     view = scene(player)
     trigger = dict(shot_unit_instance_id=SHOOTER, targeted_unit_instance_ids=[TARGET], shooting_player_id=A,
                    hit_target_unit_instance_ids=[TARGET], attack_sequence_id="seq-" + player,
-                   attack_sequence_completed_event_id="done-" + player)
+                   destroyed_target_unit_instance_ids=[], destroyed_enemy_unit_instance_ids=[])
     context = dict(game_id=GAME, player_id=B, active_player_id=A, phase="shooting", battle_round=1, trigger_kind=STEP,
                    timing_window_id="window-" + player, trigger_payload=trigger)
     definition = dict(name="Goaded to Fury", handler_id="generic:rule-ir", stratagem_id="goaded-to-fury",
@@ -118,8 +118,9 @@ def history(player, face=4):
                effect_payload=deepcopy(body["catalog_record"]["definition"]["effect_payload"]))
     effect = dict(source_id=SOURCE, clause_id="targeted-vehicle-surge", target_unit_instance_ids=[TARGET],
                   rule_ir_hash="e" * 64, effect=rule_ir()["clauses"][0]["effects"][0],
-                  context=dict(trigger_payload=dict(stratagem_use_id=use["use_id"],
-                                                                         stratagem_context=deepcopy(ctx))))
+                  context=dict(trigger_payload=dict(deepcopy(ctx["trigger_payload"]), stratagem_id="goaded-to-fury",
+                                                    stratagem_use_id=use["use_id"], effect_selection=None,
+                                                    stratagem_context=deepcopy(ctx))))
     die = dict(roll_id="die-" + player, spec=dict(actor_id=B, roll_type=ROLL, expression=dict(quantity=1, sides=6, modifier=0)),
                values=[face], total=face, source="rng")
     roll = dict(original_result=deepcopy(die), current_values=[face], current_total=face, rerolls=[], result_override=None)
@@ -362,6 +363,8 @@ class PaidSurge(unittest.TestCase):
         for row, drift in ((body["catalog_record"]["definition"], dict(command_point_cost=True)),
                            (body["target_binding"], dict(target_unit_instance_id=SHOOTER)),
                            (req["payload"]["stratagem_context"]["trigger_payload"], dict(targeted_unit_instance_ids=[])),
+                           (req["payload"]["stratagem_context"]["trigger_payload"], dict(attack_sequence_completed_event_id="wrong")),
+                           (req["payload"]["stratagem_context"]["trigger_payload"], dict(destroyed_target_unit_instance_ids=[TARGET])),
                            (req, dict(request_id="replaced")), (req, dict(actor_id=A))):
             self.command.reset_mock()
             with self.subTest(drift=drift), patch.dict(row, drift), self.assertRaises(SystemExit):
@@ -411,6 +414,7 @@ class PaidSurge(unittest.TestCase):
             for row, drift in ((events[0], dict(event_type="decision_requested")), (events[-1], dict(event_type="decision_recorded")),
                                (record["result"], dict(selected_option_id=DECLINE)), (spend["transaction"], dict(amount=-2)),
                                (use, dict(command_point_cost=True)), (use, dict(player_id=A)), (use, dict(result_id="wrong")),
+                               (effect["context"]["trigger_payload"], dict(attack_sequence_id="other")),
                                (effect, dict(target_unit_instance_ids=[SHOOTER])), (die, dict(total=True)),
                                (die["spec"]["expression"], dict(sides=3)), (grant, dict(max_distance_inches=1)),
                                (grant, dict(request_id="old")), (grant["stratagem_use"], dict(use_id="wrong"))):

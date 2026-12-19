@@ -13,7 +13,7 @@ constexpr const TCHAR* Stay = TEXT("decline_triggered_movement");
 
 // Synthetic public projection with the fields consumed for this reaction.
 // Neither the wire fixtures nor the command tests depend on a saved game.
-FString Wire(bool bSelection, bool bReverse = false)
+FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false)
 {
     FString Result = TEXT(R"({
         "schema_version":"session-projection-v10-viewer-identities","game_id":"Game","session_id":"session-Game",
@@ -67,6 +67,7 @@ FString Wire(bool bSelection, bool bReverse = false)
         Cards += FString::Printf(TEXT(R"("A%d":{"model_instance_id":"A%d","unit_instance_id":"Shooter-A",@visible})"),
             Index, Index);
     }
+    if (bMissingRow) { Rangers.LeftInline(Rangers.Find(TEXT(R"(,"A5":)"))); }
     Result.ReplaceInline(TEXT("@rangers"), *Rangers);
     Result.ReplaceInline(TEXT("@rangerCards"), *Cards);
     Result.ReplaceInline(TEXT("@visible"), TEXT(R"("visible_status":"visible","redaction":{"hidden":false,"reason":null})"));
@@ -131,16 +132,16 @@ FString Wire(bool bSelection, bool bReverse = false)
         "context":{"game_id":"Game","player_id":"player-b","active_player_id":"player-a","battle_round":1,
             "phase":"shooting","source_unit_instance_id":"Defender-B","timing_window_id":"view-window-@hex",
             "trigger_payload":{"stratagem_use_id":"Use-B","stratagem_id":"goaded-to-fury",
-                "shot_unit_instance_id":"Shooter-A","targeted_unit_instance_ids":["Defender-B"],"stratagem_context":@context}}})"));
+                "effect_selection":null,@shot,"stratagem_context":@context}}})"));
     Result.ReplaceInline(TEXT("@parameters"), TEXT(R"({"key":"ability","value":"triggered_normal_move"},
         {"key":"movement_kind","value":"surge"},{"key":"one_per_phase","value":true},{"key":"roll_sides","value":6},
         {"key":"source_step","value":"just_after_enemy_unit_has_shot"})"));
     Result.ReplaceInline(TEXT("@context"), TEXT(R"({"game_id":"Game","phase":"shooting","battle_round":1,
             "player_id":"player-b","active_player_id":"player-a","trigger_kind":"just_after_enemy_unit_has_shot",
-            "timing_window_id":"view-window-@hex","trigger_payload":{"shooting_player_id":"player-a",
-                "attack_sequence_id":"Attack","attack_sequence_completed_event_id":"view-event-@hex",
-                "shot_unit_instance_id":"Shooter-A","targeted_unit_instance_ids":["Defender-B"],
-                "hit_target_unit_instance_ids":[],"destroyed_target_unit_instance_ids":[],"destroyed_enemy_unit_instance_ids":[]}})"));
+            "timing_window_id":"view-window-@hex","trigger_payload":{@shot}})"));
+    Result.ReplaceInline(TEXT("@shot"), TEXT(R"("shooting_player_id":"player-a","attack_sequence_id":"Attack",
+        "shot_unit_instance_id":"Shooter-A","targeted_unit_instance_ids":["Defender-B"],
+        "hit_target_unit_instance_ids":[],"destroyed_target_unit_instance_ids":[],"destroyed_enemy_unit_instance_ids":[])"));
     Result.ReplaceInline(TEXT("@request"), bSelection ? TEXT("view-request-@hex") : TEXT("view-request-@other"));
     Result.ReplaceInline(TEXT("@hex"), *FString::ChrN(64, TEXT('a')));
     Result.ReplaceInline(TEXT("@other"), *FString::ChrN(64, TEXT('b')));
@@ -243,6 +244,15 @@ bool FLiveCoreFuryScopeTest::RunTest(const FString& Parameters)
             TestTrue(Label, Read(State, Changed) && State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedFuryReaction &&
                 !State.FuryReaction && State.Options.IsEmpty() && !State.Deployment);
         };
+        TestTrue(TEXT("Incomplete public board cannot grant generic actions"), Read(State, Wire(bSelection, false, true)) &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedFuryReaction &&
+            State.Options.IsEmpty() && !State.FuryReaction);
+        Block(TEXT("Missing defender datasheet"), TEXT(R"("datasheet_id":"000002638",)"), TEXT(""));
+        Block(TEXT("Missing attacker datasheet"), TEXT(R"("datasheet_id":"000000592",)"), TEXT(""));
+        Block(TEXT("Wrong event type"), TEXT(R"("attack_sequence_id":"Attack")"),
+            TEXT(R"("attack_sequence_id":"Attack","attack_sequence_completed_event_id":"view-request-invalid")"));
+        Block(TEXT("Destroyed defender"), TEXT(R"("destroyed_target_unit_instance_ids":[])"), TEXT(R"("destroyed_target_unit_instance_ids":["Defender-B"])"));
+        Block(TEXT("Inconsistent casualties"), TEXT(R"("destroyed_enemy_unit_instance_ids":[])"), TEXT(R"("destroyed_enemy_unit_instance_ids":["Defender-B"])"));
         Block(TEXT("Envelope game"), TEXT(R"("game_id":"Game")"), TEXT(R"("game_id":"game")"), true);
         Block(TEXT("Nested interaction"), TEXT(R"("nested_interaction_requests":[])"), TEXT(R"("nested_interaction_requests":[{}])"));
         Block(TEXT("Different active player"), TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
@@ -259,6 +269,8 @@ bool FLiveCoreFuryScopeTest::RunTest(const FString& Parameters)
         Block(TEXT("Conflicting source"), TEXT("v1.3:p2:goaded-to-fury"), TEXT("v1.3:p2:other"), true);
         if (bSelection)
         {
+            Block(TEXT("All outer echoes disagree with the nested trigger"), TEXT(R"("effect_selection":null,"shooting_player_id":"player-a","attack_sequence_id":"Attack")"),
+                TEXT(R"("effect_selection":null,"shooting_player_id":"player-a","attack_sequence_id":"Other")"));
             Block(TEXT("Changed payment reference"), TEXT(R"("stratagem_use_id":"Use-B")"), TEXT(R"("stratagem_use_id":"Other")"), true);
             Block(TEXT("Wrong replay target"), TEXT(R"("target_unit_instance_ids":["Defender-B"])"), TEXT(R"("target_unit_instance_ids":["Other"])"));
             Block(TEXT("Conflicting execution"), TEXT(R"("status":"applied")"), TEXT(R"("status":"unavailable")"));
@@ -273,8 +285,6 @@ bool FLiveCoreFuryScopeTest::RunTest(const FString& Parameters)
         }
         else
         {
-            Block(TEXT("Wrong event type"), TEXT(R"("attack_sequence_completed_event_id":"view-event-)"), TEXT(R"("attack_sequence_completed_event_id":"view-request-)"));
-            Block(TEXT("Destroyed defender"), TEXT(R"("destroyed_target_unit_instance_ids":[])"), TEXT(R"("destroyed_target_unit_instance_ids":["Defender-B"])"));
             Block(TEXT("Missing timing participant"), TEXT("view-derived-"), TEXT("other-"));
             Block(TEXT("Spoofed price"), TEXT(R"("command_point_cost":1)"), TEXT(R"("command_point_cost":2)"));
             Block(TEXT("Disabled"), TEXT(R"("disabled":false)"), TEXT(R"("disabled":true)"));
