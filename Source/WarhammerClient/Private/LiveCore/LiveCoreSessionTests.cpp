@@ -1625,6 +1625,335 @@ bool FLiveCoreConsolidateStayTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace
+{
+// Synthetic round-two control, reusing the two placed vehicles and public roster.
+bool BuildRetreatControl(FAutomationTestBase& Test, FPileInControl& C)
+{
+    if (!C.Build(Test, false)) { return false; }
+    C.State.bHasSession = true;
+    C.State.SessionId = C.Root->GetStringField(TEXT("session_id"));
+    C.View->SetStringField(TEXT("active_player_id"), C.Actor);
+    C.View->SetStringField(TEXT("current_battle_phase"), TEXT("movement"));
+    C.View->SetNumberField(TEXT("battle_round"), 2);
+    C.Request = TEXT("view-A:Retreat.02");
+    C.Pending->SetStringField(TEXT("request_id"), C.Request);
+    C.Proposal->SetStringField(TEXT("request_id"), C.Request);
+    C.Proposal->SetStringField(TEXT("source_decision_request_id"), TEXT("view-A:Move.01"));
+    C.Proposal->SetStringField(TEXT("source_decision_result_id"), TEXT("view-A:Move.Result"));
+    C.Proposal->SetNumberField(TEXT("battle_round"), 2);
+    C.Proposal->SetStringField(TEXT("phase"), TEXT("movement"));
+    C.Proposal->SetStringField(TEXT("movement_phase_action"), TEXT("fall_back"));
+    C.Proposal->SetStringField(TEXT("proposal_kind"), TEXT("fall_back"));
+    const auto Context = MakeShared<FJsonObject>();
+    Context->SetStringField(TEXT("source_selected_option_id"), TEXT("fall_back:ordered_retreat"));
+    Context->SetStringField(TEXT("movement_mode"), TEXT("fall_back"));
+    Context->SetStringField(TEXT("fall_back_mode"), TEXT("ordered_retreat"));
+    C.Proposal->SetObjectField(TEXT("context"), Context);
+
+    const auto Interaction = C.Pending->GetObjectField(TEXT("interaction"));
+    const auto Variant = Interaction->GetArrayField(TEXT("submission_variants"))[0]->AsObject();
+    const auto Constraints = Interaction->GetObjectField(TEXT("constraints"));
+    Interaction->SetStringField(TEXT("proposal_kind"), TEXT("fall_back"));
+    Variant->SetStringField(TEXT("variant_id"), TEXT("fall_back"));
+    for (const auto& Row : {Variant, Constraints})
+    { Row->SetStringField(TEXT("proposal_schema_ref"), TEXT("proposal-payload.schema.json#/$defs/movement")); }
+    Constraints->SetBoolField(TEXT("may_enter_engagement_range"), false);
+    return Test.TestTrue(TEXT("A can edit the issued Ordered Retreat"), C.Read() &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && C.State.Options.IsEmpty() &&
+        C.State.Deployment.IsSet() && C.State.Deployment->IsOrderedRetreat() && C.State.Deployment->Members.Num() == 1);
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRetreatSelectionTest,
+    "Warhammer.LiveCore.Unit.Movement.OrderedRetreat.Selection", LiveSessionTestFlags)
+bool FLiveCoreRetreatSelectionTest::RunTest(const FString& Parameters)
+{
+    FPileInControl C;
+    if (!BuildRetreatControl(*this, C)) { return false; }
+    const FString Decision = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
+        "request_id":"view-A:Move.01","decision_type":"select_movement_action","is_parameterized":false,
+        "payload":{"game_id":"game-1","battle_round":2,"phase":"movement","active_player_id":"player-a",
+            "unit_instance_id":"Alpha","source_rule_id":"gw-11e-core-rules:movement-phase:move-units-step"},
+        "options":[
+            {"option_id":"fall_back:desperate_escape","label":"Fall Back - Desperate Escape",
+             "payload":{"movement_phase_action":"fall_back","unit_instance_id":"Alpha","movement_mode":"fall_back",
+                        "fall_back_mode":"desperate_escape"}},
+            {"option_id":"fall_back:ordered_retreat","label":"Fall Back - Ordered Retreat",
+             "payload":{"movement_phase_action":"fall_back","unit_instance_id":"Alpha","movement_mode":"fall_back",
+                        "fall_back_mode":"ordered_retreat"}},
+            {"option_id":"remain_stationary","label":"Remain Stationary",
+             "payload":{"movement_phase_action":"remain_stationary","unit_instance_id":"Alpha","movement_inches":0,
+                        "witness":null,"model_movements":[]}}],
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"finite_option_list",
+            "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":["Alpha"],"required_inputs":["selected_option"],
+            "display_hints":{"confirm_label":"Confirm Option","decline_label":null},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"finite_option_list",
+                "display_label":"Confirm Option","required_inputs":["selected_option"],"proposal_schema_ref":null}],
+            "constraints":{"candidate_option_ids":["fall_back:desperate_escape","fall_back:ordered_retreat","remain_stationary"],
+                "entity_kinds":[],"minimum_selections":1,"maximum_selections":1,"exact_model_count":null,
+                "maximum_distance_in":null,"minimum_enemy_distance_in":null,"placement_kinds":[],
+                "must_preserve_coherency":null,"may_enter_engagement_range":null,
+                "submission_schema_ref":"finite-submission.schema.json","proposal_schema_ref":null}}})");
+    E01::FReadError Error;
+    if (!TestTrue(TEXT("Read synthetic selection"), E01::ParseObject(Decision, C.Pending, Error))) { return false; }
+    C.View->SetObjectField(TEXT("pending_decision"), C.Pending);
+    C.View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
+    auto Offered = [&](bool bExpected)
+    {
+        return C.Read() && C.State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            !C.State.Deployment.IsSet() && C.State.Options.Num() == 3 && !C.State.Options[0].bAvailable &&
+            C.State.Options[1].bAvailable == bExpected && C.State.Options[2].bAvailable;
+    };
+    if (!TestTrue(TEXT("Preserve order and Remain Stationary without enabling Desperate Escape"), Offered(true) &&
+        C.State.Options[1].Id.Equals(TEXT("fall_back:ordered_retreat"), ESearchCase::CaseSensitive))) { return false; }
+    const FString Wire = LiveCoreProtocol::MakeFiniteCommand(C.State.SessionId, TEXT("cmd-action"),
+        C.State.SessionRevision, C.State.RequestId, C.State.Options[1].Id);
+    E01::FCommandEnvelope Envelope;
+    if (!TestTrue(TEXT("Current issued finite action"), E01::ReadCommandEnvelope(Wire, Envelope, Error, E01::EWireProfile::Contract49) &&
+        Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(TEXT("view-A:Move.01"), ESearchCase::CaseSensitive) &&
+        Envelope.ExpectedSessionRevision == 79 && Envelope.SubmissionKind.Equals(TEXT("finite_option"), ESearchCase::CaseSensitive)))
+    { return false; }
+    const auto Submission = Envelope.Json->GetObjectField(TEXT("submission"));
+    TestTrue(TEXT("Submit the unchanged ID alone"), Submission->Values.Num() == 2 &&
+        Submission->GetStringField(TEXT("option_id")).Equals(TEXT("fall_back:ordered_retreat"), ESearchCase::CaseSensitive));
+    const auto Option = C.Pending->GetArrayField(TEXT("options"))[1]->AsObject();
+    const auto Payload = Option->GetObjectField(TEXT("payload"));
+    Option->SetStringField(TEXT("label"), TEXT("Fall Back - Desperate Escape"));
+    TestTrue(TEXT("No misleading action label"), Offered(false));
+    Option->SetStringField(TEXT("label"), TEXT("Fall Back - Ordered Retreat"));
+    Payload->RemoveField(TEXT("fall_back_mode"));
+    TestTrue(TEXT("Missing finite mode"), Offered(false));
+    Payload->SetStringField(TEXT("fall_back_mode"), TEXT("desperate_escape"));
+    TestTrue(TEXT("ID disagrees with the selected mode"), Offered(false));
+    Payload->SetStringField(TEXT("fall_back_mode"), TEXT("ordered_retreat"));
+    Payload->SetStringField(TEXT("movement_mode"), TEXT("fly_take_to_skies"));
+    TestTrue(TEXT("No flight selection"), Offered(false));
+    Payload->SetStringField(TEXT("movement_mode"), TEXT("fall_back"));
+    Payload->SetField(TEXT("move_keyword_choice"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("No extra keyword grant"), Offered(false));
+    Payload->RemoveField(TEXT("move_keyword_choice"));
+    Payload->SetStringField(TEXT("unit_instance_id"), TEXT("alpha"));
+    TestTrue(TEXT("No substituted mover"), Offered(false));
+    Payload->SetStringField(TEXT("unit_instance_id"), TEXT("Alpha"));
+    Option->SetStringField(TEXT("option_id"), TEXT("fall_back:ordered_retreat:fly_take_to_skies"));
+    TestTrue(TEXT("No suffixed option ID"), Offered(false));
+    Option->SetStringField(TEXT("option_id"), TEXT("fall_back:ordered_retreat"));
+    TestTrue(TEXT("Restored offer"), Offered(true));
+    C.Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))
+        ->SetArrayField(TEXT("candidate_option_ids"), {});
+    TestTrue(TEXT("No conflicting candidate list"), Offered(false));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRetreatProjectionTest,
+    "Warhammer.LiveCore.Unit.Movement.OrderedRetreat.Projection", LiveSessionTestFlags)
+bool FLiveCoreRetreatProjectionTest::RunTest(const FString& Parameters)
+{
+    FPileInControl C;
+    if (!BuildRetreatControl(*this, C)) { return false; }
+    const auto Original = *C.State.Deployment;
+    TestTrue(TEXT("Only one direct ground path"), Original.IsPathMove() && Original.RequiresSingleMover() &&
+        !Original.SupportsWaypoints() && !Original.AllowsStay() && !Original.IsTargetedMove() &&
+        Original.Members[0].Rectangle.IsSet() && Original.Members[0].ModelId.Equals(TEXT("m1"), ESearchCase::CaseSensitive) &&
+        Original.Members[0].StartInches == FVector2D(12.25, 12.5) && !Original.RetreatBoardDigest.IsEmpty() &&
+        Original.FallBackMode.Equals(TEXT("ordered_retreat"), ESearchCase::CaseSensitive));
+    auto Withheld = [&]()
+    {
+        return !C.State.Deployment.IsSet() && C.State.Options.IsEmpty() &&
+            C.State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+    };
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Previous = Object->TryGetField(Key);
+        if (Value) { Object->SetField(Key, Value); } else { Object->RemoveField(Key); }
+        TestTrue(Label, C.Read() && Withheld());
+        if (Previous) { Object->SetField(Key, Previous); } else { Object->RemoveField(Key); }
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    const auto Context = C.Proposal->GetObjectField(TEXT("context"));
+    const auto Constraints = C.Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Mover = C.Models->GetObjectField(TEXT("m1"));
+    const auto Enemy = C.Models->GetObjectField(TEXT("m5"));
+    TestTrue(TEXT("No unauthenticated game"), C.Read(TEXT("")) && Withheld());
+    Block(TEXT("Not the active player"), C.View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Phase drift"), C.View, TEXT("current_battle_phase"), Str(TEXT("charge")));
+    C.View->SetNumberField(TEXT("battle_round"), 1);
+    Block(TEXT("Both copies agree but wrong round"), C.Proposal, TEXT("battle_round"), MakeShared<FJsonValueNumber>(1));
+    C.View->SetNumberField(TEXT("battle_round"), 2);
+    Block(TEXT("Wrong action"), C.Proposal, TEXT("movement_phase_action"), Str(TEXT("advance")));
+    Block(TEXT("Wrong unit"), C.Proposal, TEXT("unit_instance_id"), Str(TEXT("carrier")));
+    Block(TEXT("Same source and proposal request"), C.Proposal, TEXT("source_decision_request_id"), Str(*C.Request));
+    Block(TEXT("Missing source result"), C.Proposal, TEXT("source_decision_result_id"), nullptr);
+    Block(TEXT("Wrong movement schema"), Constraints, TEXT("proposal_schema_ref"), Str(TEXT("proposal-payload.schema.json#/$defs/charge_move")));
+    Block(TEXT("No engagement grant"), Constraints, TEXT("may_enter_engagement_range"), MakeShared<FJsonValueBoolean>(true));
+    Block(TEXT("No other source option"), Context, TEXT("source_selected_option_id"), Str(TEXT("fall_back:desperate_escape")));
+    Block(TEXT("Movement mode is required"), Context, TEXT("movement_mode"), nullptr);
+    Block(TEXT("No flight"), Context, TEXT("movement_mode"), Str(TEXT("fly_take_to_skies")));
+    Block(TEXT("Explicit Fall Back mode is required"), Context, TEXT("fall_back_mode"), nullptr);
+    Context->SetStringField(TEXT("movement_mode"), TEXT("ordered_retreat"));
+    Block(TEXT("The old illustrative single-mode payload cannot authorize a move"), Context, TEXT("fall_back_mode"), nullptr);
+    Context->SetStringField(TEXT("movement_mode"), TEXT("fall_back"));
+    Block(TEXT("Only Ordered Retreat"), Context, TEXT("fall_back_mode"), Str(TEXT("desperate_escape")));
+    Block(TEXT("Exact case"), Context, TEXT("fall_back_mode"), Str(TEXT("Ordered_Retreat")));
+    for (const TCHAR* Extra : {TEXT("forced_desperate_escape_sources"), TEXT("declared_fall_back_mode"),
+        TEXT("selected_movement_action_grants"), TEXT("selected_movement_action_grant_hook_ids"),
+        TEXT("move_keyword_choice"), TEXT("witness"), TEXT("model_movements")})
+    { Block(Extra, Context, Extra, MakeShared<FJsonValueNull>()); }
+    Block(TEXT("Extra path on proposal"), C.Proposal, TEXT("witness"), MakeShared<FJsonValueObject>(MakeShared<FJsonObject>()));
+    Block(TEXT("Extra path on pending decision"), C.Pending, TEXT("witness"), MakeShared<FJsonValueObject>(MakeShared<FJsonObject>()));
+    Block(TEXT("Split mover"), Mover, TEXT("split_origin"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Attached mover"), Mover, TEXT("rules_unit_instance_id"), Str(TEXT("attached")));
+    Block(TEXT("No reserve arrival"), Mover->GetObjectField(TEXT("state_context")), TEXT("reserve_kind"), Str(TEXT("deep_strike")));
+    Block(TEXT("Enemy no longer deployed"), Enemy, TEXT("state"), Str(TEXT("destroyed")));
+    Block(TEXT("Other vehicle is friendly"), Enemy, TEXT("owner_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Elevated ground model"), Enemy->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position")),
+        TEXT("z_inches"), MakeShared<FJsonValueNumber>(1));
+    const auto ExtraModel = MakeShared<FJsonObject>(*Mover);
+    ExtraModel->SetStringField(TEXT("model_instance_id"), TEXT("m7"));
+    Block(TEXT("Additional model"), C.Models, TEXT("m7"), MakeShared<FJsonValueObject>(ExtraModel));
+    const auto Other = MakeShared<FJsonObject>(*C.Proposal);
+    Other->SetStringField(TEXT("source_decision_result_id"), TEXT("different"));
+    Block(TEXT("Conflicting proposal copies"), C.View, TEXT("pending_proposal"), MakeShared<FJsonValueObject>(Other));
+    TestTrue(TEXT("Same offer restored"), C.Read() && C.State.Deployment.IsSet() && Original.Matches(*C.State.Deployment));
+    const auto Pose = Enemy->GetObjectField(TEXT("pose"));
+    Pose->SetNumberField(TEXT("facing_degrees"), 179);
+    TestTrue(TEXT("Changed opponent at same revision invalidates the review"), C.Read() && C.State.Deployment.IsSet() &&
+        !Original.Matches(*C.State.Deployment));
+    Pose->SetNumberField(TEXT("facing_degrees"), 180);
+    C.Proposal->SetStringField(TEXT("source_decision_result_id"), TEXT("different"));
+    TestTrue(TEXT("Source result stays bound"), C.Read() && C.State.Deployment.IsSet() && !Original.Matches(*C.State.Deployment));
+    C.Actor = TEXT("player-b");
+    C.View->SetStringField(TEXT("viewer_player_id"), C.Actor);
+    TestTrue(TEXT("No other-viewer controls"), C.Read() && !C.State.Deployment.IsSet() && C.State.Options.IsEmpty() &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRetreatCommandTest,
+    "Warhammer.LiveCore.Unit.Movement.OrderedRetreat.Command", LiveSessionTestFlags)
+bool FLiveCoreRetreatCommandTest::RunTest(const FString& Parameters)
+{
+    using Choice = ELiveCorePlacementChoice;
+    FPileInControl C;
+    if (!BuildRetreatControl(*this, C)) { return false; }
+    const auto Offer = *C.State.Deployment;
+    const TArray<FLiveCoreDeploymentPose> End = {{TEXT("m1"), FVector2D(8.0, 12.5), 2.5}};
+    const FString CommandId(TEXT("cmd-retreat"));
+    const FString Wire = LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, End);
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError Error;
+    if (!TestTrue(TEXT("Current player command"), E01::ReadCommandEnvelope(Wire, Envelope, Error, E01::EWireProfile::Contract49) &&
+        Envelope.ExpectedSessionRevision == 79 && Envelope.CommandId.Equals(CommandId, ESearchCase::CaseSensitive) &&
+        Envelope.SessionId.Equals(C.State.SessionId, ESearchCase::CaseSensitive) && Envelope.RequestId.IsSet() &&
+        Envelope.RequestId->Equals(C.Request, ESearchCase::CaseSensitive) && Envelope.ResultId.IsSet() &&
+        Envelope.ResultId->Equals(CommandId + TEXT("-result"), ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    if (!TestTrue(TEXT("Only the issued identities, two modes and witness"), Body->Values.Num() == 7 &&
+        Body->GetStringField(TEXT("proposal_request_id")).Equals(C.Request, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("unit_instance_id")).Equals(C.Unit, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("proposal_kind")).Equals(TEXT("fall_back"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_phase_action")).Equals(TEXT("fall_back"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_mode")).Equals(TEXT("fall_back"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("fall_back_mode")).Equals(TEXT("ordered_retreat"), ESearchCase::CaseSensitive) &&
+        Body->HasTypedField<EJson::Object>(TEXT("witness")))) { return false; }
+    const auto Witness = Body->GetObjectField(TEXT("witness"));
+    const auto& Paths = Witness->GetArrayField(TEXT("model_paths"));
+    if (!TestTrue(TEXT("One model path"), Witness->Values.Num() == 1 && Paths.Num() == 1 && Paths[0]->Type == EJson::Object))
+    { return false; }
+    const auto Path = Paths[0]->AsObject();
+    const auto& Poses = Path->GetArrayField(TEXT("poses"));
+    if (!TestTrue(TEXT("Only start and end"), Path->Values.Num() == 2 && Poses.Num() == 2 &&
+        Path->GetStringField(TEXT("model_id")).Equals(TEXT("m1"), ESearchCase::CaseSensitive))) { return false; }
+    auto At = [&](int32 Index, double X, double Facing)
+    {
+        if (Poses[Index]->Type != EJson::Object) { return false; }
+        const auto Pose = Poses[Index]->AsObject();
+        const auto Position = Pose->GetObjectField(TEXT("position"));
+        const auto Angle = Pose->GetObjectField(TEXT("facing"));
+        return Pose->Values.Num() == 2 && Position->Values.Num() == 3 && Angle->Values.Num() == 1 &&
+            Position->GetNumberField(TEXT("x")) == X && Position->GetNumberField(TEXT("y")) == 12.5 &&
+            Position->GetNumberField(TEXT("z")) == 0.0 && Angle->GetNumberField(TEXT("degrees")) == Facing;
+    };
+    TestTrue(TEXT("Exact projected start and edited facing"), At(0, 12.25, 0.0) && At(1, 8.0, 2.5));
+    auto Via = End;
+    Via[0].Waypoints.Add(FLiveCoreWaypoint{FVector2D(10.0, 12.5), 0.0});
+    TestTrue(TEXT("No Stay, Combat, missing, substituted, extra or indirect path"),
+        LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, {}, Choice::Stay).IsEmpty() &&
+        LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, End, Choice::Combat).IsEmpty() &&
+        LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, {}).IsEmpty() &&
+        LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, {{TEXT("M1"), FVector2D(8, 12), 0.0}}).IsEmpty() &&
+        LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, {End[0], End[0]}).IsEmpty() &&
+        LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, Via).IsEmpty());
+    for (const TCHAR* Mode : {TEXT(""), TEXT("Ordered_Retreat"), TEXT("desperate_escape")})
+    {
+        auto Changed = Offer;
+        Changed.FallBackMode = Mode;
+        TestTrue(TEXT("Missing or substituted mode invalidates review and encoding"), !Offer.Matches(Changed) &&
+            LiveCoreProtocol::MakeDeploymentCommand(Changed, CommandId, End).IsEmpty());
+    }
+    auto Changed = Offer;
+    Changed.RetreatBoardDigest.Reset();
+    TestTrue(TEXT("Board binding is mandatory"), !Offer.Matches(Changed) &&
+        LiveCoreProtocol::MakeDeploymentCommand(Changed, CommandId, End).IsEmpty());
+    Changed = Offer;
+    Changed.PileInTargetId = TEXT("carrier");
+    TestTrue(TEXT("No injected target"), LiveCoreProtocol::MakeDeploymentCommand(Changed, CommandId, End).IsEmpty());
+    Changed = Offer;
+    Changed.Action = ELiveCoreGroundAction::NormalMove;
+    Changed.Members[0].Rectangle.Reset();
+    Changed.Members[0].RadiusInches = 1.0;
+    Changed.RetreatBoardDigest.Reset();
+    TestTrue(TEXT("Fall Back mode cannot leak into Normal Move"),
+        LiveCoreProtocol::MakeDeploymentCommand(Changed, CommandId, End).IsEmpty());
+    Changed.FallBackMode.Reset();
+    TestFalse(TEXT("Normal Move still works without retreat fields"),
+        LiveCoreProtocol::MakeDeploymentCommand(Changed, CommandId, End).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRetreatDraftTest,
+    "Warhammer.LiveCore.Unit.Movement.OrderedRetreat.Draft", LiveSessionTestFlags)
+bool FLiveCoreRetreatDraftTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FPileInControl C;
+    if (!BuildRetreatControl(*this, C)) { return false; }
+    const auto Offer = *C.State.Deployment;
+    FDeploymentDraft Draft;
+    FDeploymentAim Aim;
+    TArray<FDeploymentRow> Rows = {{TEXT("m1"), {}, {}, TEXT("3.5")}};
+    TestFalse(TEXT("No waypoint pick"), Aim.Arm(C.State, 0, 0));
+    TestFalse(TEXT("No Stay"), Draft.ReviewStay(Offer, Rows));
+    TestFalse(TEXT("No unstated endpoint"), Draft.Review(Offer, Rows));
+    TestFalse(TEXT("No injected draft waypoint"), Draft.Review(Offer, {{TEXT("m1"), TEXT("8"), TEXT("12.5"), TEXT("0"),
+        {{TEXT("10"), TEXT("12.5"), TEXT("0")}}}}));
+    if (!TestTrue(TEXT("One destination pick preserves facing"), Aim.Arm(C.State, 0) &&
+        Aim.Apply(C.State, FVector2D(8.0, 12.5), Rows) && Aim.ActiveRow(C.State) == INDEX_NONE &&
+        Draft.Review(Offer, Rows) && Draft.Poses.Num() == 1 && Draft.Poses[0].PositionInches == FVector2D(8.0, 12.5) &&
+        Draft.Poses[0].FacingDegrees == 3.5 && Draft.Offer.IsSet() && Draft.Offer->Matches(Offer))) { return false; }
+    Draft.Edit();
+    auto Changed = Offer;
+    Changed.FallBackMode.Reset();
+    TestTrue(TEXT("Edit requires a fresh, complete review"), Draft.Poses.IsEmpty() && !Draft.Offer.IsSet() &&
+        !Draft.Review(Changed, Rows) && Draft.Review(Offer, Rows));
+    TestTrue(TEXT("Refresh disarms a fresh board pick"), Aim.Arm(C.State, 0) && C.Read() && Aim.ActiveRow(C.State) == INDEX_NONE);
+    Draft.OnSessionChanged(C.State);
+    TestTrue(TEXT("Even an identical refresh clears the local review"), !Draft.Offer.IsSet() && Draft.Rows.IsEmpty() &&
+        Draft.Poses.IsEmpty() && Draft.Stage == FDeploymentDraft::EStage::Editing);
+    Rows[0].X = TEXT("12.25");
+    Rows[0].Y = TEXT("12.5");
+    Rows[0].Facing = TEXT("0");
+    TestTrue(TEXT("Only Core adjudicates an unchanged endpoint"), Draft.Review(Offer, Rows) &&
+        !LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd-unchanged"), Draft.Poses).IsEmpty());
+    C.State.bHandoffPending = true;
+    Draft.OnSessionChanged(C.State);
+    TestTrue(TEXT("No review crosses a handoff"), Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty() && !Draft.Offer.IsSet());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightStratagemTest, "Warhammer.LiveCore.Unit.Fight.StratagemOffer", LiveSessionTestFlags)
 bool FLiveCoreFightStratagemTest::RunTest(const FString& Parameters)
 {
