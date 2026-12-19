@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 334, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 335, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-MV3 — Review and submit one Ordered Retreat after the return Fight
+
+[PR #61](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/61) merged at 2026-12-19 10:54:09 UTC as `59be34a7b3f9cb244632349a905a4f891fd14837`. Branch `codex/p4-ordered-retreat` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue the [return Fight](../development/p5-return-fight.md) route with both vehicles alive into A’s next Movement phase. This route uses Sweep for both vehicles. A spends 2 CP on Frenzied Resilience before the blocked Counteroffensive can arise.
+
+### Implementation
+
+- [ ] Keep Core’s labels and order for A’s offered actions. Enable Ordered Retreat only for the supported single-vehicle context. Preserve existing movement actions. Leave other Fall Back modes unavailable.
+- [ ] Bind the path to the new proposal, selected mode, actor, single model and refreshed public board. Support numeric entry, explicit review, editing and confirmation. Clear a stale review on refresh or handoff. Keep previews advisory and preserve the issued movement and Fall Back modes separately.
+- [ ] Submit the reviewed path once. Show the returned board and next request. Stop there. Leave Desperate Escape, multi-model movement, waypoints and follow-up decisions outside this PR.
+
+### Verification
+
+- [ ] Run independent source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Verify both public histories, start and end poses, unchanged wounds, both CP gains during B’s Command phase, B’s Movement unit offer and exit.
+- [ ] **P4RETREAT-V1 — Review the issued retreat.** Open as A, check both posed vehicles, select Ordered Retreat and verify one acceptance. Review the first destination, edit it and refresh. Check the old confirmation disappears without moving either vehicle.
+- [ ] **P4RETREAT-V2 — Confirm once.** Review the two-inch path and confirm it once. Check HTTP 200, two acceptances including selection, updated poses and A waiting for B in Movement. Hand off to B and compare the board and unit selection. Leave it unanswered, close, verify both histories and check cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-ordered-retreat.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-END1 — Choose the end of turn mission order
 
