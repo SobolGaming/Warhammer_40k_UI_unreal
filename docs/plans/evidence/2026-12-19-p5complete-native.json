@@ -1,0 +1,158 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "1f9944da6547b85facf51f74c12d5c9d43bfec5d",
+  "criteria": "3ed01bf7b7ca89b11331f3296f67d510b7a96a8c",
+  "runtimeSource": "9581078910fb4721d3b6efe0ff98bd14901761d4",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 989973169,
+    "executableSha256": "9f44d326d70341c2bc8edc639aa01dd5ab4acd35cea768ca435a42c11758dc45",
+    "inventory": {
+      "privatePath": ".local/development/p5complete-outside-copy.json",
+      "sha256": "80a3f912bc96ce35184a499212679d814b53ba392f034df128610adab2f452a3"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5complete-package-result.json",
+      "sha256": "423057a2901088e398eb1afc5f2e0df274b04e69c70d6a109bd55bce8eb22f66"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T144703Z-c21105e0/uat-stdout.log",
+      "sha256": "f501dbb0e52a6ef89a456e710c47826301c57df26e2b17379f1a266149a1499f"
+    },
+    "startedUtc": "2026-12-19T14:47:03.9772213Z",
+    "finishedUtc": "2026-12-19T14:48:39.9013529Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5complete-offline.json",
+    "sha256": "11c95092725bc82ec614a6cb29e523600af4506a394e4dff77ad643c406de4cb"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T144924Z-cdc8b2ecbed3499d911e887a240adec9/result.json",
+        "sha256": "b41c4232f21c03462d714bda08e446d8f6afb2091cce50ceb22d2b4544ec8c56"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T144931Z-5de7537a17a046c49098e04592c3a03d/result.json",
+        "sha256": "4574b7535f4c012da5f8eb08df8928eedc62cffbc00a16a78a318b7fd9db1cff"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 159,
+      "report": {
+        "privatePath": ".local/development/p5complete-unit-20261219T144843Z/result.json",
+        "sha256": "191ae3313ac9727aba0ca7e121366278b4bf669466bd0f93fb36a63881772c42"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T145017Z-fd2571fa592a458a853ce0e579ebed3a/result.json",
+        "sha256": "754ad11c581597a9651128025eb816bb27f4954e5fd69b89f28f85ba600bd466"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5complete-attach-result.json",
+        "sha256": "a6b3e633e7b0beb4b7123d6593cd6e7e21e5af6a756e32a71adde79e0d3acd18"
+      }
+    },
+    "GameCompleteSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5complete-ingress-20261219T150005Z/result.json",
+        "sha256": "370583c95653d8ae9202dab7c32b0e3f1c19137725a734f9159b602e013c541d"
+      },
+      "views": {
+        "privatePath": ".local/development/p5complete-ingress-verification.json",
+        "sha256": "592ad4d0f18a85a518b26d13d3332ac5ffd9f1a280cc543a407b0f4c8b8d6a36"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T145038Z-6ae999387d92480d8797d00b953a9ad3/receipt.json",
+      "sha256": "65acdff7e3df16ffff0140d8aeb66c27c1f71ae205367708b8600792d1cf9551"
+    },
+    "normalExitSeconds": 5.476929,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveResult": "A 0 VP, B 0 VP. Draw.",
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5complete-real-outer-stop.json",
+    "sha256": "b145cb9ad04e913d1517b5f221da40ced1c99c45add756c5e955591d84b271f5"
+  },
+  "testsFinishedUtc": "2026-12-19T15:00:28.8293413Z",
+  "helperRevision": "9581078910fb4721d3b6efe0ff98bd14901761d4",
+  "offlineVerifier": {
+    "passed": 382,
+    "report": {
+      "privatePath": ".local/development/p5complete-verifier.json",
+      "sha256": "f9249b72e6d8f2b3cad7296b3ed011e720cb55151d4f5eb8cafd2b1acea19e74"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 703,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5complete-code.md",
+      "sha256": "ee2caba338968316396cd0841dff95a3e7e8f6e636f6260bc3c423de8a177e08"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5complete-req.md",
+      "sha256": "78db564b761f822b9a6f1621e525e6e04631c5d8a8bdf68907c3e5ab01067607"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-game-complete.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "Both authenticated players received the same completed battle result after five rounds. Opening, refreshing and handing off left the revision, event cursors and player views unchanged. The dedicated host exited normally in 5.48 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Completion between reads, failed metadata immediately after a final command, other terminal reasons, persistence, remote services and Linux remain unverified.",
+  "superseded": {
+    "source": "345ef3fd17241baef918aac161d9d263e2e9254e",
+    "code": {
+      "privatePath": ".local/development/p5complete-initial-345ef3f/p5complete-code.md",
+      "sha256": "807226c2cef47d23178d65cab05ddff1d33d97004b763509c7d83bb4122243f9"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5complete-initial-345ef3f/p5complete-req.md",
+      "sha256": "983ae28fc03810e91b14165931f5c8f9721a8cc321f7ccc11044d91bca7f3c4e"
+    },
+    "unit": {
+      "privatePath": ".local/development/p5complete-initial-345ef3f/p5complete-unit-summary.json",
+      "sha256": "34c70a4846c4d1e0b7209c3657032ddf884eff7449d5ce376ee22128e8f597af"
+    },
+    "resources": {
+      "privatePath": ".local/development/p5complete-initial-345ef3f/p5complete-resource-result.json",
+      "sha256": "225d1cbe9741fd47bbe01677d9a6984a5abdf2c2a57edfa664c87cb252cf63f2"
+    },
+    "status": "The initial client did not cross-check final VP against the public score audit. Superseded before the live client and graphical checks."
+  }
+}

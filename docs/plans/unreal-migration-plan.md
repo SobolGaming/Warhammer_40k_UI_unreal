@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 362, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 363, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-END3 — Show Core’s final scores and reopen a completed battle
 
-[PR #70](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/70) merged at 2026-12-19 14:36:38 UTC as `1f9944da6547b85facf51f74c12d5c9d43bfec5d`. Branch `codex/p5-game-complete` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Limit this slice to viewing a two-player game that reaches `game_complete` through normal play on a running server. Leave other terminal reasons, service restarts and score breakdowns separate.
+[PR #70](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/70) merged at 2026-12-19 14:36:38 UTC as `1f9944da6547b85facf51f74c12d5c9d43bfec5d`. [PR #71](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/71) starts there on `codex/p5-game-complete`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Limit this slice to viewing a two-player game that reaches `game_complete` through normal play on a running server. Leave other terminal reasons, service restarts and score breakdowns separate.
 
 ### Implementation
 
-- [ ] Bind Core’s terminal metadata to the correct player projection, game, revision and round. Reject incomplete or inconsistent pairs and clear old results during transitions.
-- [ ] Show the supplied final VP and winner or draw in the basic HUD. Keep the final outcome distinct from running balances. Never calculate a result locally.
-- [ ] Open the completed session, refresh it and hand off privately without offering gameplay commands.
+- [x] Bind Core’s terminal metadata to the correct player projection, game, revision and round. Reject incomplete or inconsistent pairs and clear old results during transitions.
+- [x] Show the supplied final VP and winner or draw in the basic HUD. Keep the final outcome distinct from running balances. Never calculate a result locally.
+- [x] Open the completed session, refresh it and hand off privately without offering gameplay commands.
 
 ### Verification
 
-- [ ] Run both source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live check. Verify completed metadata and projections for both players before and after read-only access.
+- [x] Run both source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live check. Verify completed metadata and projections for both players before and after read-only access.
 - [ ] **P5COMPLETE-V1 — Read final scores.** Open as A, compare the outcome and scores with Core, then refresh at the same revision. Check zero local acceptances and no action controls.
 - [ ] **P5COMPLETE-V2 — Check the other player’s result.** Check handoff privacy and B’s matching read-only result. Close and verify both views and shutdown.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p5-game-complete.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Review of `345ef3f` found that final scores could disagree with the audit at the same projection hash. Added checks against each player’s audited final VP and raw ledger balance. Tests cover mismatched values, missing records and valid scoring caps. Codex verified runtime `9581078910fb4721d3b6efe0ff98bd14901761d4` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [703 checks and both source reviews](evidence/2026-12-19-p5complete-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. Both authenticated players received the same completed battle result after five rounds. Opening, refreshing and handing off left the revision, event cursors and player views unchanged. The dedicated host exited normally in 5.48 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. A 0 VP, B 0 VP. Draw. Completion between reads, failed metadata immediately after a final command, other terminal reasons, persistence, remote services and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `9581078` has 50 files (989,973,169 bytes). The nested executable SHA-256 is `9f44d326d70341c2bc8edc639aa01dd5ab4acd35cea768ca435a42c11758dc45`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-game-complete.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5complete\9581078\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-TR2 — Review and submit the Rangers’ triggered ground move
 
