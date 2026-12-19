@@ -460,6 +460,8 @@ struct FLiveCoreState
     TOptional<FLiveCoreRollOffer> ChargeRoll;
     TOptional<FLiveCoreRollOffer> HitRoll;
     TOptional<FLiveCoreRollOffer> WoundRoll;
+    TOptional<FLiveCoreRollOffer> SaveRoll;
+    TOptional<LiveCoreAttackOutcome::FWoundResult> WoundOutcome;
     TOptional<LiveCoreAttackOutcome::FHitResult> HitOutcome;
     TOptional<FLiveCoreChargeTarget> ChargeTarget;
     TOptional<FLiveCoreImpact> Impact;

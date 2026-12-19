@@ -149,17 +149,17 @@ def check_hits(hits, sequence, profile):
                 and digest(hit["values"]) == digest([hit["total"]]), "wrong hit roll or attack context")
 
 
-def check_offer(asked, game, request, first, *, roll_type=HIT):
+def check_offer(asked, game, request, first, *, roll_type=HIT, actor=B):
     payload = asked["payload"]
     ctx = payload["stratagem_context"]
     window = payload["opportunity_window"]
     timing = window["timing_window"]
     options = asked["options"]
     ids = [o["option_id"] for o in options]
-    reroll = "use-stratagem:command-reroll:target:" + units[B]
+    reroll = "use-stratagem:command-reroll:target:" + units[actor]
     interaction = request["interaction"]
     require(request["is_parameterized"] is False and digest(asked) == digest(roll.decision_fields(request))
-            and asked["actor_id"] == B and asked["decision_type"] == USE and payload["finite"] is True
+            and asked["actor_id"] == actor and asked["decision_type"] == USE and payload["finite"] is True
             and len(ids) == 2 and set(ids) == {DECLINE, reroll} and interaction["interaction_kind"] == "opportunity_window"
             and interaction["submission_kind"] == "finite" and interaction["constraints"]["candidate_option_ids"] == ids,
             "wrong pending Command Re-roll")
@@ -168,17 +168,17 @@ def check_offer(asked, game, request, first, *, roll_type=HIT):
     hit = first["payload"]
     state = dict(original_result=hit, current_values=hit["values"], current_total=hit["total"],
                  rerolls=[], result_override=None)
-    target = dict(affected_unit_instance_id=units[B], roll_type=roll_type, roll_id=hit["roll_id"])
+    target = dict(affected_unit_instance_id=units[actor], roll_type=roll_type, roll_id=hit["roll_id"])
     descriptor = timing["descriptor"]
-    require(ctx["player_id"] == B and ctx["trigger_kind"] == descriptor["trigger_kind"] == "after_dice_roll"
+    require(ctx["player_id"] == actor and ctx["trigger_kind"] == descriptor["trigger_kind"] == "after_dice_roll"
             and descriptor["phase"] == "fight" and descriptor["metadata"] == target
             and digest(ctx["trigger_payload"]) == digest(dict(target, source_phase="fight", dice_roll_state=state))
             and timing["trigger_event_id"] == first["event_id"] and window["anchor_event_ids"] == [first["event_id"]]
             and window["window_id"].strip() and payload["opportunity_window_id"] == window["window_id"]
             == timing["window_id"] == ctx["timing_window_id"] and window["default_action_id"] == DECLINE
-            and window["acting_player_id"] == B and window["priority_order"] == window["eligible_player_ids"] == [B]
+            and window["acting_player_id"] == B and window["priority_order"] == window["eligible_player_ids"] == [actor]
             and window["metadata"] == dict(phase="fight", roll_id=hit["roll_id"], roll_type=roll_type),
-            "wrong Fight hit, actor or timing")
+            "wrong Fight roll, actor or timing")
     actions = window["legal_actions"]
     require(len(actions) == 2 and {a["action_id"] for a in actions} == set(ids)
             and type(window["revision"]) is int and window["revision"] == 1
@@ -199,7 +199,7 @@ def check_offer(asked, game, request, first, *, roll_type=HIT):
             continue
         catalog = value["catalog_record"]
         definition = catalog["definition"]
-        binding = dict(target_kind="friendly_unit", target_player_id=B, target_unit_instance_id=units[B])
+        binding = dict(target_kind="friendly_unit", target_player_id=actor, target_unit_instance_id=units[actor])
         expected = dict(option_id=reroll, stratagem_id="command-reroll", roll_state=state)
         require(value["submission_kind"] == USE and value["effect_selection"] is None
                 and option["label"] == definition["name"] == action["label"] == "Command Re-roll"
@@ -208,7 +208,7 @@ def check_offer(asked, game, request, first, *, roll_type=HIT):
                 and type(definition["command_point_cost"]) is int and definition["command_point_cost"] == 1
                 and definition["timing"] == dict(phase=None, timing_window_id=None, trigger_kind="after_dice_roll")
                 and digest(value["context"]) == digest(ctx) and action["action_kind"] == "reroll"
-                and action["controller_id"] == B and action["target_ids"] == [units[B]] and action["target_spec"] == target
+                and action["controller_id"] == actor and action["target_ids"] == [units[actor]] and action["target_spec"] == target
                 and digest(action["cost"]) == digest([dict(amount=1, resource="cp")])
                 and digest(action["payload"]) == digest(expected),
                 "wrong Command Re-roll action, target or cost")

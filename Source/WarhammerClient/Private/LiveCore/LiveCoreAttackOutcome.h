@@ -15,6 +15,7 @@ struct FChoice
     bool bChargeDecline = false;
     bool bFightUse = false;
     bool bHitDecline = false;
+    bool bWoundUse = false;
 };
 
 // Transport only. Never copy the cursors or event records into HUD state.
@@ -47,6 +48,18 @@ struct FResult
     int32 RollTotal = 0;
     int32 Attacks = 0;
 };
+
+struct FWoundResult
+{
+    int32 Original = 0;
+    int32 Replacement = 0;
+    int32 Cost = 0;
+    bool bSuccessful = false;
+    bool bCritical = false;
+};
+
+TOptional<FWoundResult> ReadWound(const FString& Text, const FRange& Range, const FChoice& Choice,
+    const FString& NextDigest);
 
 struct FHitResult
 {

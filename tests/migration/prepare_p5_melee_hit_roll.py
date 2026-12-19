@@ -97,7 +97,7 @@ def prepare(*, capture=None):
         profile = accepted["proposal"]["declarations"][0]["weapon_profile_id"]
         actions = request["payload"]["opportunity_window"]["legal_actions"]
         action, = (a for a in actions if a["action_kind"] == "reroll")
-        row.update(summary=saved["baseline"][viewer]["summary"], face=first["payload"]["total"],
+        row.update(defender_offered=actor == A, summary=saved["baseline"][viewer]["summary"], face=first["payload"]["total"],
                    cost=action["cost"][0]["amount"],
                    strike=digest([sequence, profile]), second=digest([second["event_id"], second["payload"]]))
         baseline[viewer] = row

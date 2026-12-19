@@ -65,11 +65,13 @@ def check_following(asked, request, ctx, before):
             and request["request_id"] == asked["request_id"], "stale roll opportunity")
 
 
-def prepare():
+def prepare(*, need_defense=False):
     captured = {}
     saved = hit.prepare(capture=captured)
     session, baseline = saved["session_id"], saved["baseline"]
     game = session.removeprefix("session-")
+    if need_defense and all(baseline[p]["defender_offered"] is False for p in (A, B)):
+        raise SystemExit("UNTESTED — no prior A defensive opportunity, stopping before the first hit choice")
     for viewer in (A, B):
         request, dice = captured[viewer]
         row = baseline[viewer]
@@ -102,7 +104,7 @@ def prepare():
                 successes.append(step["attack_index"])
             actions = asked["payload"]["opportunity_window"]["legal_actions"]
             use, = (a for a in actions if a["action_kind"] == "reroll")
-            row.update(summary=before["summary"], strike=before["strike"], successes=successes, rolls=before["rolls"],
+            row.update(defender_offered=before["defender_offered"], summary=before["summary"], strike=before["strike"], successes=successes, rolls=before["rolls"],
                        requests=[*before["requests"], digest(asked["request_id"])],
                        windows=[*before["windows"], digest(asked["payload"]["stratagem_context"]["timing_window_id"])],
                        face=dice[index + 1]["payload"]["total"], cost=use["cost"][0]["amount"])
