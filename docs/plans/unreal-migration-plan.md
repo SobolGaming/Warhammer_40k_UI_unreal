@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 390, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 391, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-OPENB — Open an existing local session directly as Player B
+
+[PR #79](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/79) merged at 2026-12-19 17:35:54 UTC as `ac65853554d1475f8fe3c4c7f576c566a46ee4ed`. Branch `codex/p2-open-as-b` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use the two existing local player identities. Core’s development host uses known session IDs. It does not offer discovery, seat claims, new principal registration or durable recovery. Defer the delayed spectator role, remote networking and persistence.
+
+### Implementation
+
+- [ ] Allow an explicit open as Player B using a known session ID. Preserve creation and existing open behavior as A. A missing ID must not trigger an open.
+- [ ] Limit the client’s initial session reads to B. Keep authentication, viewer checks and pending-command guards. Do not display A’s private state or fall back to A after a failed B open.
+- [ ] Keep refresh and the privacy curtain working for both players. Leave A’s first Movement choice unanswered. Keep the launcher’s separate administrator catalog check unchanged.
+
+### Verification
+
+- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the direct B test. Check the client’s initial reads, fresh B projection, private handoffs, original per-viewer revisions and zero accepted commands. Test invalid identities and credentials.
+- [ ] **P2OPENB-V1 — Open as B.** Check the controls with an empty ID, enter the prepared ID and open directly as B. Check the waiting state, two models, refresh, unchanged revision and zero acceptances.
+- [ ] **P2OPENB-V2 — Hand off and return.** Verify private handoff to A, A’s sole Forgefiend Movement choice, private return to B and unchanged waiting state. Leave the choice unanswered.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p2-open-as-b.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-DEP5 — Deploy one vehicle on an elliptical support
 
