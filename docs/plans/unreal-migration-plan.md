@@ -1,12 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 285, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 286, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI1 — Show a Fight start ability for both players
+
+[PR #45](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/45) merged at 2026-12-19 04:54:44 UTC as `975918c5b9c13ce1c9c7acca9419e2a619370143`. Branch `codex/p5-fight-start` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [Crushing Impact decline](../development/p5-crushing-impact.md) sets up this choice. See Core’s [catalog options](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/catalog_selected_target_decisions.py) and [Battle-shock resolution](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/catalog_selected_target_battle_shock.py).
+
+A separate diagnostic reached A’s reciprocal offer after B’s selection. An exploratory attempt to continue past that boundary returned HTTP 409. The helper sent B’s revision for A’s command. In this game A’s starting revision was 205 and B’s was 204. Any follow-up must read A’s current request and revision together. This attempt supplies no evidence for a subsequent Fight action.
+
+### Implementation
+
+- [ ] Explain the optional Terror of Khorne choice for the acting viewer at Fight start. Show the source unit, one offered enemy and the forced Battle-shock test with its -1 modifier. Respect the decision actor even when the active player differs.
+- [ ] Require a consistent turn, catalog, model-free unit binding, offered selection and effect. Keep both original immediate actions and fall back to the original buttons on unfamiliar finite offers. Clear the summary on submit, refresh and handoff.
+- [ ] Let B select A’s vehicle once in the two-vehicle game. Leave the roll and outcome to Core. Stop at A’s reciprocal choice. Result presentation, further actions and additional abilities need separate evidence.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live selection. Check both histories for the issued selection, Battle-shock roll and outcome, unchanged poses and CP, A’s pending choice and cleanup.
+- [ ] **P5TERROR-V1 — Inspect the Fight ability.** Check that A waits without B’s details. Hand off to B. Check the ability, source, enemy, -1 modifier and both choices. Refresh with zero acceptances.
+- [ ] **P5TERROR-V2 — Select A and hand off.** B selects A once. Check HTTP 200, one acceptance and a wait without the old offer. Hand off to A and confirm A’s own offer targeting B. Leave it untouched. Close and verify both histories and normal exits.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-fight-start.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-CH5 — Inspect Crushing Impact after a Charge
 
