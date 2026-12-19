@@ -369,7 +369,7 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
             !Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason")) ||
             !String(Unit, TEXT("owner_player_id"), Owner) || !KnownPlayer(Owner) ||
             !StringIds(Unit, TEXT("model_instance_ids"), Members)) { return false; }
-        const bool bOnBoard = OnBoard.Contains(Pair.Key);
+        const bool bOnBoard = OnBoard.Contains(FString(Pair.Key.Len(), *Pair.Key));
         for (const auto& Id : Members)
         {
             const auto Member = Object(Models, *Id);
