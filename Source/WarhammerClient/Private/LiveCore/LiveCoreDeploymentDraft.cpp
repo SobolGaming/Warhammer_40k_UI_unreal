@@ -42,6 +42,20 @@ bool RowsMatch(const FLiveCoreDeploymentRequest& Current, const TArray<FDeployme
 }
 }
 
+bool FDeploymentDraft::ReviewStay(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows)
+{
+    if (Stage != EStage::Editing || !Current.IsPileIn() || !Current.HasPlacementContext() ||
+        Choice != ELiveCorePlacementChoice::Offered || !RowsMatch(Current, InRows)) { return false; }
+    // Preserve the player's unsubmitted fields for Edit. No destination participates in Stay.
+    Rows = MoveTemp(InRows);
+    Poses.Reset();
+    Offer = Current;
+    Error.Reset();
+    Choice = ELiveCorePlacementChoice::Stay;
+    Stage = EStage::Review;
+    return true;
+}
+
 bool FDeploymentDraft::ToggleDisembark(const FLiveCoreDeploymentRequest& Current)
 {
     if (Stage != EStage::Editing || !Current.AllowsCombatDisembark()) { return false; }
@@ -75,7 +89,7 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
         FLiveCoreDeploymentPose& Pose = Parsed.AddDefaulted_GetRef();
         Pose.ModelId = Row.ModelId;
         if (Row.Waypoints.Num() > FLiveCoreDeploymentPose::MaxWaypoints ||
-            (!Current.IsPathMove() && !Row.Waypoints.IsEmpty()))
+            (!Current.SupportsWaypoints() && !Row.Waypoints.IsEmpty()))
         {
             Error = FString::Printf(TEXT("Unsupported waypoint list on row %d."), Index + 1);
             return false;
@@ -121,6 +135,7 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
 void FDeploymentDraft::Edit()
 {
     Stage = EStage::Editing;
+    if (Choice == ELiveCorePlacementChoice::Stay) { Choice = ELiveCorePlacementChoice::Offered; }
     Offer.Reset();
     Poses.Reset();
     Error.Reset();

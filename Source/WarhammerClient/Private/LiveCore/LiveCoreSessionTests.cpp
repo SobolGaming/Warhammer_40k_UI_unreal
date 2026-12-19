@@ -1,5 +1,6 @@
 #include "LiveCore/LiveCoreSession.h"
 #include "LiveCore/LiveCoreInspection.h"
+#include "LiveCore/LiveCoreDeploymentDraft.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -1020,6 +1021,308 @@ bool FLiveCoreChargeMoveProjectionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The other viewer waits"), LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, Other,
         Error, TEXT("player-b"), TEXT("game-1")) && Other.DecisionPresentation == Presentation::OtherActor &&
         !Other.Deployment.IsSet() && Other.Options.IsEmpty());
+    return true;
+}
+
+namespace
+{
+// Synthetic 49.3 Fight movement. B owns the turn, but either player can own the request.
+struct FPileInControl
+{
+    TSharedPtr<FJsonObject> Root, View, Pending, Proposal, Models;
+    FLiveCoreState State;
+    FString Actor, Unit, Target, Request;
+
+    bool Build(FAutomationTestBase& Test, bool bActorB)
+    {
+        Actor = bActorB ? TEXT("player-b") : TEXT("player-a");
+        Unit = bActorB ? TEXT("carrier") : TEXT("Alpha");
+        Target = bActorB ? TEXT("Alpha") : TEXT("carrier");
+        Request = bActorB ? TEXT("view-B:Pile.02") : TEXT("view-A:Pile.07");
+        FString Decision = TEXT(R"({
+            "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"@actor",
+            "request_id":"@request","decision_type":"submit_movement_proposal","is_parameterized":true,
+            "options":[{"option_id":"submit_parameterized_payload","label":"Submit Parameterized Payload",
+                "payload":{"submission_kind":"parameterized"}}],
+            "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"path_editor",
+                "submission_kind":"parameterized","proposal_kind":"pile_in","selected_entity_ids":["@unit"],
+                "required_inputs":["model_paths","final_poses"],"display_hints":{"confirm_label":"Submit Paths","decline_label":null},
+                "submission_variants":[{"variant_id":"pile_in","interaction_kind":"path_editor","display_label":"Submit Paths",
+                    "required_inputs":["model_paths","final_poses"],"proposal_schema_ref":"proposal-payload.schema.json#/$defs/fight_movement"}],
+                "constraints":{"candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
+                    "minimum_selections":null,"maximum_selections":null,"exact_model_count":null,
+                    "maximum_distance_in":null,"minimum_enemy_distance_in":null,"placement_kinds":[],
+                    "must_preserve_coherency":true,"may_enter_engagement_range":true,
+                    "submission_schema_ref":"parameterized-submission.schema.json",
+                    "proposal_schema_ref":"proposal-payload.schema.json#/$defs/fight_movement"}},
+            "payload":{"proposal_request":{
+                "request_id":"@request","decision_type":"submit_movement_proposal","actor_id":"@actor",
+                "game_id":"game-1","battle_round":1,"phase":"fight","unit_instance_id":"@unit",
+                "proposal_kind":"pile_in","movement_phase_action":"pile_in","placement_kinds":[],
+                "source_decision_request_id":"@actor:Step.R","source_decision_result_id":"@actor:Step.S",
+                "spatial_context_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                "context":{"active_player_id":"player-b","eligible_unit_ids":["@unit"],"fight_movement_step":"pile_in",
+                    "legal_target_unit_instance_ids":["@target"],"maximum_distance_inches":3.0,"movement_mode":"pile_in"}
+            }}})");
+        Decision.ReplaceInline(TEXT("@actor"), *Actor);
+        Decision.ReplaceInline(TEXT("@request"), *Request);
+        Decision.ReplaceInline(TEXT("@unit"), *Unit);
+        Decision.ReplaceInline(TEXT("@target"), *Target);
+        FString RosterText;
+        E01::FReadError ParseError;
+        TSharedPtr<FJsonObject> Example;
+        if (!LoadUnitSelectionControl(Test, Decision, TEXT("fight"), Root, Pending) ||
+            !LoadSelected(Test, TEXT("contracts/examples/projections/initial_setup_view_player1.json"), RosterText) ||
+            !Test.TestTrue(TEXT("Public roster example"), E01::ParseObject(RosterText, Example, ParseError))) { return false; }
+        Root->SetNumberField(TEXT("session_revision"), bActorB ? 72 : 79);
+        View = Root->GetObjectField(TEXT("projection"));
+        View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+        View->SetStringField(TEXT("viewer_player_id"), Actor);
+        View->SetField(TEXT("public_army_rosters"), Example->TryGetField(TEXT("public_army_rosters")));
+        Proposal = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+        View->SetObjectField(TEXT("pending_proposal"), Proposal);
+        Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+        for (const TCHAR* Id : {TEXT("m2"), TEXT("m3"), TEXT("m4"), TEXT("m6")}) { Models->RemoveField(Id); }
+        const auto A = Models->GetObjectField(TEXT("m1"));
+        const auto B = Models->GetObjectField(TEXT("m5"));
+        B->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
+        for (const auto& Model : {A, B})
+        {
+            const auto Shape = Model->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
+            Shape->SetStringField(TEXT("kind"), TEXT("rectangle"));
+            Shape->SetField(TEXT("radius_inches"), MakeShared<FJsonValueNull>());
+            Shape->SetNumberField(TEXT("length_inches"), 7.5);
+            Shape->SetNumberField(TEXT("width_inches"), 5.0);
+            const auto Pose = Model->GetObjectField(TEXT("pose"));
+            Pose->SetNumberField(TEXT("facing_degrees"), Model == B ? 180.0 : 0.0);
+            const auto Position = Pose->GetObjectField(TEXT("position"));
+            Position->SetNumberField(TEXT("x_inches"), Model == B ? 20.25 : 12.25);
+            Position->SetNumberField(TEXT("y_inches"), 12.5);
+        }
+        return true;
+    }
+
+    bool Read(const FString& GameId = TEXT("game-1"))
+    {
+        FString Error;
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Root->GetStringField(TEXT("session_id")),
+            State, Error, Actor, GameId);
+    }
+
+    bool Offered()
+    {
+        return Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty() &&
+            State.Deployment.IsSet() && State.Deployment->IsPileIn() && State.Deployment->Members.Num() == 1;
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePileInProjectionTest, "Warhammer.LiveCore.Unit.Fight.PileInProjection", LiveSessionTestFlags)
+bool FLiveCorePileInProjectionTest::RunTest(const FString& Parameters)
+{
+    for (const bool bActorB : {true, false})
+    {
+        FPileInControl C;
+        if (!C.Build(*this, bActorB) || !TestTrue(TEXT("Pile In belongs to the decision actor"), C.Offered())) { return false; }
+        const auto& Offer = *C.State.Deployment;
+        const auto& Member = Offer.Members[0];
+        TestTrue(TEXT("Exact actor, request, target and ordinary limit"), Offer.HasPlacementContext() &&
+            Offer.IsPathMove() && !Offer.IsChargeMove() && !Offer.SupportsWaypoints() && !Offer.PileInBoardDigest.IsEmpty() &&
+            Offer.Revision == (bActorB ? 72 : 79) && Offer.PlayerId.Equals(C.Actor, ESearchCase::CaseSensitive) &&
+            Offer.RequestId.Equals(C.Request, ESearchCase::CaseSensitive) && Offer.UnitId.Equals(C.Unit, ESearchCase::CaseSensitive) &&
+            Offer.PileInTargetId.Equals(C.Target, ESearchCase::CaseSensitive) && Offer.PileInLimitInches == 3.0);
+        TestTrue(TEXT("Only the actor's placed vehicle supplies the start"), Member.Rectangle.IsSet() &&
+            Member.Rectangle->LengthInches == 7.5 && Member.Rectangle->WidthInches == 5.0 &&
+            Member.ModelId.Equals(bActorB ? TEXT("m5") : TEXT("m1"), ESearchCase::CaseSensitive) &&
+            Member.StartInches == FVector2D(bActorB ? 20.25 : 12.25, 12.5) && Member.StartFacingDegrees == (bActorB ? 180.0 : 0.0));
+        LiveCoreProtocol::InvalidateDecisionPresentation(C.State);
+        TestTrue(TEXT("Refresh discards the Pile In editor"), !C.State.Deployment.IsSet() && C.State.RequestId.IsEmpty());
+        C.Actor = bActorB ? TEXT("player-a") : TEXT("player-b");
+        C.View->SetStringField(TEXT("viewer_player_id"), C.Actor);
+        TestTrue(TEXT("Other viewer has no controls"), C.Read() &&
+            C.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+            !C.State.Deployment.IsSet() && C.State.Options.IsEmpty());
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePileInScopeTest, "Warhammer.LiveCore.Unit.Fight.PileInScope", LiveSessionTestFlags)
+bool FLiveCorePileInScopeTest::RunTest(const FString& Parameters)
+{
+    FPileInControl C;
+    if (!C.Build(*this, true) || !TestTrue(TEXT("Valid Pile In before mutations"), C.Offered())) { return false; }
+    const auto Original = *C.State.Deployment;
+    auto Unsupported = [&]() { return C.State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+        !C.State.Deployment.IsSet() && C.State.Options.IsEmpty(); };
+    TestTrue(TEXT("Unbound game"), C.Read(TEXT("")) && Unsupported());
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Object->TryGetField(Key);
+        Object->SetField(Key, Value);
+        TestTrue(Label, C.Read() && Unsupported());
+        if (Saved) { Object->SetField(Key, Saved); }
+        else { Object->RemoveField(Key); }
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    auto List = [](TArray<TSharedPtr<FJsonValue>> Items) { return MakeShared<FJsonValueArray>(MoveTemp(Items)); };
+    const auto Context = C.Proposal->GetObjectField(TEXT("context"));
+    const auto Enemy = C.Models->GetObjectField(TEXT("m1"));
+    const auto Constraints = C.Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    Block(TEXT("Wrong public schema"), Constraints, TEXT("proposal_schema_ref"), Str(TEXT("proposal-payload.schema.json#/$defs/charge_move")));
+    Block(TEXT("Wrong engagement flag"), Constraints, TEXT("may_enter_engagement_range"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Different phase"), C.View, TEXT("current_battle_phase"), Str(TEXT("charge")));
+    Block(TEXT("Actor drift"), C.Proposal, TEXT("actor_id"), Str(TEXT("player-a")));
+    Block(TEXT("Round drift"), C.Proposal, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Absent source request"), C.Proposal, TEXT("source_decision_request_id"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Blank source result"), C.Proposal, TEXT("source_decision_result_id"), Str(TEXT(" ")));
+    Block(TEXT("Wrong action"), C.Proposal, TEXT("movement_phase_action"), Str(TEXT("normal_move")));
+    Block(TEXT("Placement mixed into path"), C.Proposal, TEXT("placement_kinds"), List({Str(TEXT("deployment"))}));
+    Block(TEXT("Turn disagrees with projection"), Context, TEXT("active_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Different eligible unit"), Context, TEXT("eligible_unit_ids"), List({Str(TEXT("Carrier"))}));
+    Block(TEXT("Wrong step"), Context, TEXT("fight_movement_step"), Str(TEXT("fight")));
+    Block(TEXT("Wrong mode"), Context, TEXT("movement_mode"), Str(TEXT("consolidate")));
+    Block(TEXT("Additional Overrun Pile In"), Context, TEXT("fight_movement_timing"), Str(TEXT("overrun")));
+    Block(TEXT("Modified movement limit"), Context, TEXT("maximum_distance_inches"), MakeShared<FJsonValueNumber>(6.0));
+    Block(TEXT("Missing target"), Context, TEXT("legal_target_unit_instance_ids"), List({}));
+    Block(TEXT("Multiple targets"), Context, TEXT("legal_target_unit_instance_ids"), List({Str(TEXT("Alpha")), Str(TEXT("Other"))}));
+    Block(TEXT("Wrong target case"), Context, TEXT("legal_target_unit_instance_ids"), List({Str(TEXT("alpha"))}));
+    Block(TEXT("Friendly target"), Enemy, TEXT("owner_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Target component alias"), Enemy, TEXT("rules_unit_instance_id"), Str(TEXT("attached")));
+    Block(TEXT("Elevated enemy"), Enemy->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position")),
+        TEXT("z_inches"), MakeShared<FJsonValueNumber>(1.0));
+    const auto Extra = MakeShared<FJsonObject>(*C.Models->GetObjectField(TEXT("m5")));
+    Extra->SetStringField(TEXT("model_instance_id"), TEXT("m7"));
+    Block(TEXT("Additional moving model"), C.Models, TEXT("m7"), MakeShared<FJsonValueObject>(Extra));
+    const auto Stale = MakeShared<FJsonObject>(*C.Proposal);
+    Stale->SetStringField(TEXT("source_decision_result_id"), TEXT("previous-result"));
+    Block(TEXT("Conflicting proposal copies"), C.View, TEXT("pending_proposal"), MakeShared<FJsonValueObject>(Stale));
+    TestTrue(TEXT("Valid offer restored"), C.Offered() && Original.Matches(*C.State.Deployment));
+    const auto Pose = Enemy->GetObjectField(TEXT("pose"));
+    Pose->SetNumberField(TEXT("facing_degrees"), 1.0);
+    TestTrue(TEXT("Enemy pose expires review at the same revision"), C.Offered() &&
+        C.State.ProjectionRevision == Original.Revision && !Original.Matches(*C.State.Deployment));
+    Pose->SetNumberField(TEXT("facing_degrees"), 0.0);
+    C.Proposal->SetStringField(TEXT("source_decision_result_id"), TEXT("new-result"));
+    TestTrue(TEXT("Reissued source expires review"), C.Offered() && !Original.Matches(*C.State.Deployment));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePileInCommandTest, "Warhammer.LiveCore.Unit.Fight.PileInCommand", LiveSessionTestFlags)
+bool FLiveCorePileInCommandTest::RunTest(const FString& Parameters)
+{
+    using Choice = ELiveCorePlacementChoice;
+    for (const bool bActorB : {true, false})
+    {
+        FPileInControl C;
+        if (!C.Build(*this, bActorB) || !TestTrue(TEXT("Pile In command control"), C.Offered())) { return false; }
+        const auto& Offer = *C.State.Deployment;
+        const auto& Member = Offer.Members[0];
+        const TArray<FLiveCoreDeploymentPose> End = {{Member.ModelId, FVector2D(bActorB ? 20.0 : 12.5, 12.5), bActorB ? 178.0 : 2.0}};
+        for (const bool bStay : {false, true})
+        {
+            const FString Id = bStay ? TEXT("cmd-stay") : TEXT("cmd-pile");
+            const FString Wire = bStay ? LiveCoreProtocol::MakeDeploymentCommand(Offer, Id, {}, Choice::Stay) :
+                LiveCoreProtocol::MakeDeploymentCommand(Offer, Id, End);
+            E01::FCommandEnvelope Envelope;
+            E01::FReadError Error;
+            if (!TestTrue(TEXT("Actor-scoped parameterized envelope"),
+                E01::ReadCommandEnvelope(Wire, Envelope, Error, E01::EWireProfile::Contract49) &&
+                Envelope.SessionId.Equals(C.Root->GetStringField(TEXT("session_id")), ESearchCase::CaseSensitive) &&
+                Envelope.ExpectedSessionRevision == (bActorB ? 72 : 79) && Envelope.CommandId.Equals(Id, ESearchCase::CaseSensitive) &&
+                Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(C.Request, ESearchCase::CaseSensitive) &&
+                Envelope.ResultId.IsSet() && Envelope.ResultId->Equals(Id + TEXT("-result"), ESearchCase::CaseSensitive) &&
+                Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+            const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+            TestTrue(TEXT("Exact five common Fight fields"), Body->Values.Num() == (bStay ? 5 : 7) &&
+                Body->GetStringField(TEXT("proposal_request_id")).Equals(C.Request, ESearchCase::CaseSensitive) &&
+                Body->GetStringField(TEXT("unit_instance_id")).Equals(C.Unit, ESearchCase::CaseSensitive) &&
+                Body->GetStringField(TEXT("proposal_kind")).Equals(TEXT("pile_in"), ESearchCase::CaseSensitive) &&
+                Body->GetStringField(TEXT("movement_phase_action")).Equals(TEXT("pile_in"), ESearchCase::CaseSensitive) &&
+                Body->GetStringField(TEXT("movement_mode")).Equals(TEXT("pile_in"), ESearchCase::CaseSensitive));
+            if (bStay)
+            {
+                TestTrue(TEXT("Stay omits target and witness entirely"), !Body->HasField(TEXT("pile_in_target_unit_instance_ids")) &&
+                    !Body->HasField(TEXT("witness")));
+                continue;
+            }
+            if (!TestTrue(TEXT("Movement requires both target and witness"),
+                Body->HasTypedField<EJson::Array>(TEXT("pile_in_target_unit_instance_ids")) &&
+                Body->HasTypedField<EJson::Object>(TEXT("witness")))) { return false; }
+            const auto& Targets = Body->GetArrayField(TEXT("pile_in_target_unit_instance_ids"));
+            const auto Witness = Body->GetObjectField(TEXT("witness"));
+            const auto& Paths = Witness->GetArrayField(TEXT("model_paths"));
+            if (!TestTrue(TEXT("Only the issued enemy and one model path"), Targets.Num() == 1 && Targets[0]->Type == EJson::String &&
+                Targets[0]->AsString().Equals(C.Target, ESearchCase::CaseSensitive) && Witness->Values.Num() == 1 &&
+                Paths.Num() == 1 && Paths[0]->Type == EJson::Object)) { return false; }
+            const auto Path = Paths[0]->AsObject();
+            const auto& Poses = Path->GetArrayField(TEXT("poses"));
+            if (!TestTrue(TEXT("Exact model with two poses"), Path->Values.Num() == 2 && Poses.Num() == 2 &&
+                Path->GetStringField(TEXT("model_id")).Equals(Member.ModelId, ESearchCase::CaseSensitive))) { return false; }
+            auto PoseMatches = [&](int32 Index, FVector2D Point, double Facing)
+            {
+                if (Poses[Index]->Type != EJson::Object) { return false; }
+                const auto Pose = Poses[Index]->AsObject();
+                if (!Pose->HasTypedField<EJson::Object>(TEXT("position")) || !Pose->HasTypedField<EJson::Object>(TEXT("facing")))
+                { return false; }
+                const auto Position = Pose->GetObjectField(TEXT("position"));
+                const auto Angle = Pose->GetObjectField(TEXT("facing"));
+                return Pose->Values.Num() == 2 && Position->Values.Num() == 3 && Angle->Values.Num() == 1 &&
+                    Position->HasTypedField<EJson::Number>(TEXT("x")) && Position->HasTypedField<EJson::Number>(TEXT("y")) &&
+                    Position->HasTypedField<EJson::Number>(TEXT("z")) && Angle->HasTypedField<EJson::Number>(TEXT("degrees")) &&
+                    Position->GetNumberField(TEXT("x")) == Point.X && Position->GetNumberField(TEXT("y")) == Point.Y &&
+                    Position->GetNumberField(TEXT("z")) == 0.0 && Angle->GetNumberField(TEXT("degrees")) == Facing;
+            };
+            TestTrue(TEXT("Projected start then edited destination and facing"), PoseMatches(0, Member.StartInches, Member.StartFacingDegrees) &&
+                PoseMatches(1, End[0].PositionInches, End[0].FacingDegrees));
+        }
+        auto Via = End;
+        Via[0].Waypoints.Add(FLiveCoreWaypoint{FVector2D(18.0, 12.5), 0.0});
+        auto Changed = Offer;
+        Changed.PileInTargetId = bActorB ? TEXT("alpha") : TEXT("Carrier");
+        TestFalse(TEXT("A change in target case expires review"), Changed.Matches(Offer));
+        Changed.PileInTargetId.Reset();
+        TestTrue(TEXT("Missing target prevents both answers"),
+            LiveCoreProtocol::MakeDeploymentCommand(Changed, TEXT("cmd"), End).IsEmpty() &&
+            LiveCoreProtocol::MakeDeploymentCommand(Changed, TEXT("cmd"), {}, Choice::Stay).IsEmpty());
+        TestTrue(TEXT("No implicit Stay, mixed Stay, Combat or waypoints"),
+            LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), {}).IsEmpty() &&
+            LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), End, Choice::Stay).IsEmpty() &&
+            LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), End, Choice::Combat).IsEmpty() &&
+            LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Via).IsEmpty());
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePileInDraftTest, "Warhammer.LiveCore.Unit.Fight.PileInDraft", LiveSessionTestFlags)
+bool FLiveCorePileInDraftTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FPileInControl C;
+    if (!C.Build(*this, false) || !TestTrue(TEXT("A can review Pile In"), C.Offered())) { return false; }
+    const auto Offer = *C.State.Deployment;
+    const auto& Id = Offer.Members[0].ModelId;
+    FDeploymentDraft Draft;
+    TestFalse(TEXT("Stay requires this actor's member"), Draft.ReviewStay(Offer, {{TEXT("m5"), {}, {}, {}}}));
+    TestFalse(TEXT("An empty path does not choose Stay"), Draft.Review(Offer, {{Id, {}, {}, {}}}));
+    TestFalse(TEXT("Only a direct path"), Draft.Review(Offer, {{Id, TEXT("12.5"), TEXT("12.5"), TEXT("0"),
+        {{TEXT("12.4"), TEXT("12.5"), TEXT("0")}}}}));
+    TestTrue(TEXT("Stay ignores unfinished edits and commits no path"),
+        Draft.ReviewStay(Offer, {{Id, TEXT("-"), {}, {}}}) && Draft.Poses.IsEmpty() &&
+        Draft.PlacementChoice() == ELiveCorePlacementChoice::Stay && Draft.Offer.IsSet() && Draft.Error.IsEmpty());
+    TestFalse(TEXT("A reviewed stay cannot switch silently"), Draft.Review(Offer, {{Id, TEXT("12.5"), TEXT("12.5")}}));
+    Draft.Edit();
+    TestTrue(TEXT("Edit keeps the text and requires fresh review"), Draft.Rows.Num() == 1 && Draft.Rows[0].X == TEXT("-") &&
+        !Draft.Offer.IsSet() && Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered &&
+        !Draft.Review(Offer, Draft.Rows) && Draft.Poses.IsEmpty());
+    TestTrue(TEXT("Fresh review restores the move choice"),
+        Draft.Review(Offer, {{Id, TEXT("12.5"), TEXT("12.5")}}) && Draft.Poses.Num() == 1 &&
+        Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered);
+    Draft.Edit();
+    TestTrue(TEXT("Stay supersedes a previous path"), Draft.ReviewStay(Offer, Draft.Rows) && Draft.Poses.IsEmpty());
+    C.State.bHandoffPending = true;
+    Draft.OnSessionChanged(C.State);
+    TestTrue(TEXT("Handoff discards the choice and input"), Draft.Rows.IsEmpty() && !Draft.Offer.IsSet() &&
+        Draft.Stage == FDeploymentDraft::EStage::Editing && Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered);
     return true;
 }
 
