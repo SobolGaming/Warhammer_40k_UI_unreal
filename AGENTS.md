@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P4-MV6** on `codex/p4-oval-normal-move` from PR #81 merge `ec91eb0`. Follow [Oval Normal Move](docs/development/p4-oval-normal-move.md) with Core 49.3.0. Stop at the shooting unit selection after A’s oval move.
+
 Completed **[P3-SEL5 / PR #81](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/81)** on `codex/p3-inspector-id` from PR #80 merge `3f432ed`. Follow [Model inspector ID](docs/development/p3-inspector-id.md) with Core 49.3.0. Acceptance ends at the original Movement choice after inspection. [773 checks](docs/plans/evidence/2026-12-19-p3inspector-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p3inspector-visible.json) passed. No owner retest is required.
 
 Completed **[P2-OPENB / PR #80](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/80)** on `codex/p2-open-as-b` from PR #79 merge `ac65853`. Follow [Open as B](docs/development/p2-open-as-b.md) with Core 49.3.0. Acceptance ends at the original Movement choice after returning to B. [773 checks](docs/plans/evidence/2026-12-19-p2openb-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p2openb-visible.json) passed. No owner retest is required.
