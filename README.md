@@ -181,7 +181,17 @@ Use the two existing development players on the same session. The [P3b verificat
 
 Handoff is unavailable while busy or a command outcome is UNKNOWN; use the retained same-command reconciliation first. A failed target read leaves the private display hidden and reports the actual error; Ready can retry a read. There is no automatic create/start, role selection or command submission during handoff. Closing a Managed client still stops its in-memory Core; use a separately kept-alive host with Attach to retain a session across launches.
 
-The launchers preserve `WH_CORE_PLAYER_TOKEN` for player-a and add separate `WH_CORE_PLAYER_B_TOKEN` for player-b, supplying missing values silently from the exact Core development registry. Explicit environment overrides are validated and respected. Never put credentials in command-line flags, screenshots, PRs or reports. This privacy screen helps local turn-taking on a trusted workstation; it does not authenticate a human or secure a process from its operator. Remote/spectator modes, general editors and durable recovery remain later work.
+The launchers preserve `WH_CORE_PLAYER_TOKEN` for player-a and add separate `WH_CORE_PLAYER_B_TOKEN` for player-b, supplying missing values silently from the exact Core development registry. Explicit environment overrides are validated and respected. Never put credentials in command-line flags, screenshots, PRs or reports. This privacy screen helps local turn-taking on a trusted workstation; it does not authenticate a human or secure a process from its operator. Remote play, a spectator board, general editors and durable recovery remain later work.
+
+### Watch delayed session status
+
+On Windows, keep your trusted local Core 49.3.0 host running. Use the [setup and packaged example](docs/development/p7-delayed-status.md) or launch from the built Editor using PowerShell 7 from the project root. Match the port to the running host.
+
+```powershell
+& ./scripts/Start-Client.ps1 -CoreMode Attach -DelayedSpectator -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:8765/'
+```
+
+Enter the existing session ID from the game owner and open its status. Use Refresh to check for a new delayed revision. This view shows session status and stage only. It has no board or play controls. Closing the window leaves the attached server running.
 
 ### In the window
 

@@ -79,7 +79,11 @@ flowchart LR
     Camera --> Scene
 ```
 
-The live client creates as **player-a** and opens an existing session as A by default. [Open as B](docs/development/p2-open-as-b.md) starts with **player-b**. Both support local handoff over a loopback `http://127.0.0.1:<port>` endpoint. Admin credentials are used for catalog/create/start operations; displayed state, placements and finite choices come from the player projection. Remote participants, spectators, general session selection and complete gameplay are planned product work, not capabilities implied by the diagram.
+The live client creates as **player-a** and opens an existing session as A by default. [Open as B](docs/development/p2-open-as-b.md) starts with **player-b**. Both support local handoff over a loopback `http://127.0.0.1:<port>` endpoint. Admin credentials are used for catalog/create/start operations; displayed state, placements and finite choices come from the player projection. Remote participants, a full spectator view, general session selection and complete gameplay remain open.
+
+### Delayed session status
+
+[P7-WATCH1](docs/development/p7-delayed-status.md) uses a distinct Windows Attach mode and the development registry’s delayed spectator principal. The launcher probes the trusted Core 49.3.0 catalog, isolates the child from administrator and player credentials and restores the parent environment. The observer requests metadata for a known session ID and displays a limited set of validated fields. It does not request a player projection or issue game commands. The HTTP stack can follow redirects automatically. The client checks the effective URL before displaying results. Use only the trusted local development service. [Core #870](https://github.com/SobolGaming/Warhammer_40k_AI/issues/870) tracks the visibility contract for a future board view.
 
 ### Session, HTTP and protocol
 

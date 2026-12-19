@@ -72,6 +72,7 @@ def verify_installed_core(version: str = "49.3.0") -> None:
 
 def development_environment(endpoint: str, source: dict[str, str] | None = None) -> dict[str, str]:
     environment = dict(os.environ if source is None else source)
+    environment.pop("WH_CORE_SPECTATOR_TOKEN", None)
     names = ("WH_CORE_ADMIN_TOKEN", "WH_CORE_PLAYER_TOKEN", "WH_CORE_PLAYER_B_TOKEN")
     if any(not environment.get(name, "").strip() for name in names):
         try:

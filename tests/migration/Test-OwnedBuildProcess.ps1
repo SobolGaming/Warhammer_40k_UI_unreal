@@ -16,7 +16,7 @@ function New-Info([string]$Code, [string[]]$Arguments = @()) {
     $info = [Diagnostics.ProcessStartInfo]::new($Python)
     $info.WorkingDirectory = $root; $info.UseShellExecute = $false
     foreach ($argument in @('-I', '-B', '-c', $Code) + $Arguments) { $info.ArgumentList.Add($argument) }
-    foreach ($name in @('GH_TOKEN','GITHUB_TOKEN','WH_CORE_ADMIN_TOKEN','WH_CORE_PLAYER_TOKEN','WH_CORE_BASE_URL','WH_LIVE_CORE_TEST_URL')) { $null = $info.Environment.Remove($name) }
+    foreach ($name in @('GH_TOKEN','GITHUB_TOKEN','WH_CORE_ADMIN_TOKEN','WH_CORE_PLAYER_TOKEN','WH_CORE_PLAYER_B_TOKEN','WH_CORE_SPECTATOR_TOKEN','WH_CORE_BASE_URL','WH_LIVE_CORE_TEST_URL')) { $null = $info.Environment.Remove($name) }
     return $info
 }
 $cases = [Collections.Generic.List[object]]::new()
@@ -28,6 +28,7 @@ try {
 import os, sys
 assert sys.argv[1:] == ['', 'two words', 'a"b', 'tail\\', 'slash\\"quote', 'snowman-\u2603']
 assert os.environ['OWNED_BUILD_TEST_VALUE'] == 'unicode-\u2603'
+assert 'WH_CORE_SPECTATOR_TOKEN' not in os.environ
 print('argument-environment-ok', flush=True)
 print('stderr-ok', file=sys.stderr, flush=True)
 '@

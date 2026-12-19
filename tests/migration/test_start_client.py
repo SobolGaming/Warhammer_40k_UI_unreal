@@ -69,6 +69,14 @@ class ManualClientTests(unittest.TestCase):
         self.assertEqual(result["WH_CORE_BASE_URL"], "http://127.0.0.1:8765")
         self.assertNotIn("WH_CORE_BASE_URL", original)
 
+    def test_player_launch_does_not_inherit_a_spectator_credential(self):
+        original = {name: "synthetic" for name in (
+            "WH_CORE_ADMIN_TOKEN", "WH_CORE_PLAYER_TOKEN", "WH_CORE_PLAYER_B_TOKEN", "WH_CORE_SPECTATOR_TOKEN"
+        )}
+        result = launcher.development_environment("http://127.0.0.1:8765", original)
+        self.assertNotIn("WH_CORE_SPECTATOR_TOKEN", result)
+        self.assertIn("WH_CORE_SPECTATOR_TOKEN", original)
+
     def test_missing_environment_uses_only_named_stubbed_constants_silently(self):
         registry = types.ModuleType("warhammer40k_core.adapters.access_control")
         registry.DEV_ADMIN_TOKEN = "synthetic_default_admin"

@@ -1,4 +1,5 @@
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/DelayedSpectatorSession.h"
 #include "LiveCore/LiveCoreRuntimeData.h"
 
 #include "Migration/CoreBoundaryEvidence.h"
@@ -5927,6 +5928,54 @@ static bool ReadFinalResult(const TSharedPtr<FJsonObject>& Metadata, const FStri
     Result.ViewerPlayerId = Viewer;
     Result.Revision = Candidate.Revision;
     Candidate.FinalResult = MoveTemp(Result);
+    return true;
+}
+
+bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSessionId,
+    int64 MinimumRevision, FDelayedSpectatorDetails& Out)
+{
+    FString Text, Error, GameId;
+    TSharedPtr<FJsonObject> Root;
+    FDelayedSpectatorDetails Candidate;
+    if (!ValidateSessionId(ExpectedSessionId, Error) || !DecodeUtf8(Body, Text) || !Parse(Text, Root, Error) ||
+        !Identity(Root) || !IsString(Root, TEXT("session_id"), *ExpectedSessionId) ||
+        !String(Root, TEXT("game_id"), GameId) || !Exact(TEXT("session-") + GameId, ExpectedSessionId) ||
+        !Revision(Root, TEXT("session_revision"), Candidate.Revision) || Candidate.Revision < MinimumRevision ||
+        !Null(Root, TEXT("last_activity_at"))) { return false; }
+
+    const auto Policy = Object(Root, TEXT("visibility"));
+    int64 Delay;
+    bool bMutate, bSubmit, bOmniscient;
+    if (!IsString(Policy, TEXT("role"), TEXT("delayed_spectator")) || Policy->Values.Num() != 6 ||
+        !Null(Policy, TEXT("player_id")) || !Revision(Policy, TEXT("delay_revisions"), Delay) || Delay != 1 ||
+        !Boolean(Policy, TEXT("may_mutate_lifecycle"), bMutate) || bMutate ||
+        !Boolean(Policy, TEXT("may_submit_decision"), bSubmit) || bSubmit ||
+        !Boolean(Policy, TEXT("omniscient"), bOmniscient) || bOmniscient) { return false; }
+
+    // Core chooses the delayed snapshot. Just after start it can still be "created".
+    // Never retain a message, pending identity, result payload, hash or cursor.
+    const auto Status = Object(Root, TEXT("lifecycle_status"));
+    if (!String(Root, TEXT("session_state"), Candidate.Lifecycle) ||
+        !String(Status, TEXT("stage"), Candidate.Stage)) { return false; }
+    const bool bSetup = Exact(Candidate.Stage, TEXT("setup"));
+    const bool bAdvanced = IsString(Status, TEXT("status_kind"), TEXT("advanced"));
+    if (Exact(Candidate.Lifecycle, TEXT("created")))
+    {
+        if (!bSetup || !bAdvanced || !Null(Root, TEXT("terminal_reason"))) { return false; }
+    }
+    else if (Exact(Candidate.Lifecycle, TEXT("active")))
+    {
+        if ((!bSetup && !Exact(Candidate.Stage, TEXT("battle"))) ||
+            (!bAdvanced && !IsString(Status, TEXT("status_kind"), TEXT("waiting_for_decision"))) ||
+            !Null(Root, TEXT("terminal_reason"))) { return false; }
+    }
+    else if (Exact(Candidate.Lifecycle, TEXT("terminal")))
+    {
+        if (!Exact(Candidate.Stage, TEXT("complete")) || !IsString(Status, TEXT("status_kind"), TEXT("terminal")) ||
+            !IsString(Object(Root, TEXT("terminal_reason")), TEXT("code"), TEXT("game_complete"))) { return false; }
+    }
+    else { return false; }
+    Out = MoveTemp(Candidate);
     return true;
 }
 

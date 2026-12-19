@@ -539,6 +539,8 @@ bool FLiveCoreCameraRenderedInputTest::RunTest(const FString&)
         !FParse::Value(FCommandLine::Get(), TEXT("TestExit="), TestExit) ||
         !TestExit.Equals(TEXT("Automation Test Queue Empty"), ESearchCase::CaseSensitive) ||
         FParse::Value(FCommandLine::Get(), TEXT("CoreUrl="), CoreUrl) ||
+        FParse::Param(FCommandLine::Get(), TEXT("DelayedSpectator")) ||
+        !FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_SPECTATOR_TOKEN")).IsEmpty() ||
         !FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_ADMIN_TOKEN")).IsEmpty() ||
         !FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_PLAYER_TOKEN")).IsEmpty() ||
         !FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_PLAYER_B_TOKEN")).IsEmpty())

@@ -11,7 +11,7 @@ $scratchParent = [IO.Path]::GetFullPath((Join-Path $repo '.local/tests/start-cli
 $fixtureRoot = Join-Path $scratchParent ([guid]::NewGuid().ToString('N'))
 $previousProbe = Get-Variable -Name WarhammerStartClientTestProbe -Scope Global -ErrorAction SilentlyContinue
 $caseCount = 0
-$environmentNames = @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_CORE_BASE_URL', 'WH_LIVE_CORE_TEST_URL')
+$environmentNames = @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_CORE_SPECTATOR_TOKEN', 'WH_CORE_BASE_URL', 'WH_LIVE_CORE_TEST_URL')
 $originalEnvironment = @{}
 foreach ($name in $environmentNames) { $originalEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 
@@ -20,7 +20,16 @@ function Start-Process {
     param([string]$FilePath, [string]$ArgumentList, [string]$WorkingDirectory, [string]$WindowStyle, [switch]$PassThru)
     $probe = $global:WarhammerStartClientTestProbe
     $probe.LaunchCalls++
-    if ($env:WH_CORE_PLAYER_B_TOKEN -cne 'stub-helper-WH_CORE_PLAYER_B_TOKEN') { throw 'Player-b child credential environment was not supplied' }
+    if ($probe.DelayedSpectator) {
+        foreach ($name in @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_LIVE_CORE_TEST_URL')) {
+            if ($null -ne [Environment]::GetEnvironmentVariable($name, 'Process')) { throw 'Spectator child inherited player state' }
+        }
+        if ($env:WH_CORE_SPECTATOR_TOKEN -cne 'stub-spectator' -or $env:WH_CORE_BASE_URL -cne 'http://127.0.0.1:8765') {
+            throw 'Missing spectator child environment'
+        }
+    } elseif ($env:WH_CORE_PLAYER_B_TOKEN -cne 'stub-helper-WH_CORE_PLAYER_B_TOKEN' -or $null -ne $env:WH_CORE_SPECTATOR_TOKEN) {
+        throw 'Player child credential environment was not isolated'
+    }
     $probe.FilePath = $FilePath; $probe.Arguments = $ArgumentList
     $probe.WorkingDirectory = $WorkingDirectory; $probe.WindowStyle = $WindowStyle
     if ($probe.LaunchFails) { throw 'Synthetic client launch failure' }
@@ -36,23 +45,24 @@ function Start-Process {
     return $client
 }
 function Invoke-LauncherCase([hashtable]$Arguments, [hashtable]$Faults = @{}, [string]$ExpectedError = '',
-    [hashtable]$InitialEnvironment = @{ WH_CORE_ADMIN_TOKEN = 'stub-parent-admin'; WH_CORE_PLAYER_TOKEN = 'stub-parent-player'; WH_CORE_PLAYER_B_TOKEN = 'stub-parent-player-b'; WH_CORE_BASE_URL = 'http://stub.invalid/'; WH_LIVE_CORE_TEST_URL = 'http://stub.invalid/test' }) {
+    [hashtable]$InitialEnvironment = @{ WH_CORE_ADMIN_TOKEN = 'stub-parent-admin'; WH_CORE_PLAYER_TOKEN = 'stub-parent-player'; WH_CORE_PLAYER_B_TOKEN = 'stub-parent-player-b'; WH_CORE_SPECTATOR_TOKEN = 'stub-spectator'; WH_CORE_BASE_URL = 'http://stub.invalid/'; WH_LIVE_CORE_TEST_URL = 'http://stub.invalid/test' }) {
     $expectedEnvironment = @{}
     foreach ($name in $environmentNames) {
-        [Environment]::SetEnvironmentVariable($name, $InitialEnvironment[$name], 'Process')
+        [Environment]::SetEnvironmentVariable($name, ($InitialEnvironment[$name] ?? [NullString]::Value), 'Process')
         $expectedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
     }
     $global:WarhammerStartClientTestProbe = [pscustomobject]@{
         HostCalls = 0; StopCalls = 0; LaunchCalls = 0; WaitCalls = 0; DisposeCalls = 0
         HostFails = $false; LaunchFails = $false; WaitFails = $false; DisposeFails = $false; StopFails = $false; ExitCode = 0
         Mode = ''; Port = 0; Endpoint = ''; CoreRoot = ''; CoreVersion = ''; ReadinessSeconds = 0
+        DelayedSpectator = $false; MixedCredential = ''; MissingSpectator = $false; WrongAttachment = $false
         FilePath = ''; Arguments = ''; WorkingDirectory = ''; WindowStyle = ''; StoppedReceipt = ''
     }
     foreach ($name in $Faults.Keys) { $global:WarhammerStartClientTestProbe.$name = $Faults[$name] }
     $failure = $null
     try { & $script:fixtureLauncher @Arguments 6>$null } catch { $failure = $_ }
     foreach ($name in $environmentNames) {
-        Assert-True ([string]::Equals([Environment]::GetEnvironmentVariable($name, 'Process'), $expectedEnvironment[$name], [StringComparison]::Ordinal)) 'Launcher changed the parent Core environment'
+        Assert-True ([object]::Equals([Environment]::GetEnvironmentVariable($name, 'Process'), $expectedEnvironment[$name])) 'Launcher changed the parent Core environment'
     }
     if ($ExpectedError) {
         Assert-True ($null -ne $failure) 'Expected synthetic launcher failure did not occur'
@@ -74,16 +84,25 @@ try {
     $launchCommands = @($ast.FindAll({ param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Start-Process' }, $true))
     Assert-True ($parseErrors.Count -eq 0 -and $launchCommands.Count -eq 1) 'Unexpected launcher process seam'
     $startStub = @'
-param($Mode, $Port, $Endpoint, $CoreRoot, $CoreVersion, $ReadinessSeconds)
+param($Mode, $Port, $Endpoint, $CoreRoot, $CoreVersion, $ReadinessSeconds, [switch]$DelayedSpectator)
 $probe = $global:WarhammerStartClientTestProbe
 $probe.HostCalls++; $probe.Mode = $Mode; $probe.Port = $Port
 $probe.Endpoint = $Endpoint; $probe.CoreRoot = $CoreRoot; $probe.CoreVersion = $CoreVersion; $probe.ReadinessSeconds = $ReadinessSeconds
-# The actual helper can initialize credentials before either success or failure.
-foreach ($name in @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_CORE_BASE_URL', 'WH_LIVE_CORE_TEST_URL')) {
-    [Environment]::SetEnvironmentVariable($name, ('stub-helper-' + $name), 'Process')
+$probe.DelayedSpectator = $DelayedSpectator.IsPresent
+$playerNames = @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_CORE_BASE_URL', 'WH_LIVE_CORE_TEST_URL')
+if ($DelayedSpectator) {
+    foreach ($name in $playerNames) {
+        if ($null -ne [Environment]::GetEnvironmentVariable($name, 'Process')) { throw 'Spectator readiness inherited player state' }
+    }
+    if (!$probe.MissingSpectator) { $env:WH_CORE_SPECTATOR_TOKEN = 'stub-spectator' }
+    $env:WH_CORE_BASE_URL = 'http://127.0.0.1:8765'
+} else {
+    if ($null -ne $env:WH_CORE_SPECTATOR_TOKEN) { throw 'Player readiness inherited a spectator credential' }
+    foreach ($name in $playerNames) { [Environment]::SetEnvironmentVariable($name, ('stub-helper-' + $name), 'Process') }
 }
+if ($probe.MixedCredential) { [Environment]::SetEnvironmentVariable($probe.MixedCredential, 'stub-leak', 'Process') }
 if ($probe.HostFails) { throw 'Synthetic Core startup failure' }
-[pscustomobject]@{ owned = ($Mode -eq 'Managed'); endpoint = 'http://127.0.0.1:8765/'; receiptPath = 'synthetic-owned-receipt' }
+[pscustomobject]@{ mode = $Mode; status = 'ATTACHED_HEALTHY'; owned = ($Mode -eq 'Managed' -or $probe.WrongAttachment); endpoint = 'http://127.0.0.1:8765/'; receiptPath = 'synthetic-owned-receipt' }
 '@
     $stopStub = @'
 param($ReceiptPath)
@@ -114,6 +133,10 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
     Assert-True ($probe.CoreVersion -ceq '49.3.0') 'Default launcher must explicitly select the new Core profile'
     Assert-True ($probe.WaitCalls -eq 1 -and $probe.DisposeCalls -eq 1 -and $probe.StopCalls -eq 1 -and $probe.StoppedReceipt -ceq 'synthetic-owned-receipt') 'Owned Editor lifecycle changed'
 
+    $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreMode = 'Attach'; DelayedSpectator = $true }
+    Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator"')) 'Unexpected spectator Editor arguments'
+    Assert-True ($probe.DelayedSpectator -and $probe.Mode -eq 'Attach' -and $probe.StopCalls -eq 0) 'Spectator Editor attachment changed'
+
     # Packaged selection works without either Editor or project files.
     Remove-Item -LiteralPath $project
     Remove-Item -LiteralPath $editor
@@ -130,6 +153,34 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
     $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; CoreMode = 'Attach'; Endpoint = [uri]'http://127.0.0.1:8765/' }
     Assert-True ($probe.FilePath -ceq $nested -and $probe.WorkingDirectory -ceq (Split-Path $nested -Parent)) 'Nested packaged binary path or CWD is wrong'
     Assert-True ($probe.Mode -eq 'Attach' -and $probe.StopCalls -eq 0 -and $probe.DisposeCalls -eq 1) 'Attached Core must remain running'
+
+    $watch = @{ ClientExecutable = $nested; CoreMode = 'Attach'; CoreVersion = '49.3.0'; DelayedSpectator = $true; Endpoint = [uri]'http://127.0.0.1:8765/' }
+    $probe = Invoke-LauncherCase $watch @{} '' @{}
+    Assert-True ($probe.Arguments -ceq '"-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator"') 'Unexpected spectator Game arguments'
+    Assert-True ($probe.DelayedSpectator -and $probe.CoreVersion -ceq '49.3.0' -and $probe.StopCalls -eq 0 -and $probe.DisposeCalls -eq 1) 'Spectator Game lifecycle changed'
+    $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; DelayedSpectator = $true } @{} 'requires -CoreMode Attach'
+    Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'Managed spectator launch started a helper or client'
+    foreach ($version in @('46.0.0', '44.5.0', '44.3.33')) {
+        $arguments = $watch.Clone(); $arguments.CoreVersion = $version
+        $probe = Invoke-LauncherCase $arguments @{} 'requires -CoreMode Attach'
+        Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'An old spectator profile reached a helper or client'
+    }
+    foreach ($name in @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_LIVE_CORE_TEST_URL')) {
+        $probe = Invoke-LauncherCase $watch @{ MixedCredential = $name } 'isolated environment'
+        Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Mixed spectator credentials reached a client or stopped Core'
+    }
+    $probe = Invoke-LauncherCase @{ ClientExecutable = $nested } @{ MixedCredential = 'WH_CORE_SPECTATOR_TOKEN' } 'received a spectator credential'
+    Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 1) 'Mixed player credentials reached a client or skipped owned cleanup'
+    $probe = Invoke-LauncherCase $watch @{ MissingSpectator = $true } 'missing or inconsistent' @{}
+    Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Missing spectator credential allowed fallback'
+    $probe = Invoke-LauncherCase $watch @{ WrongAttachment = $true } 'missing or inconsistent'
+    Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Spectator launch trusted an inconsistent ownership claim'
+    $probe = Invoke-LauncherCase $watch @{ HostFails = $true } 'Synthetic Core startup failure'
+    Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Spectator readiness failure allowed fallback'
+    $probe = Invoke-LauncherCase $watch @{ LaunchFails = $true } 'Synthetic client launch failure' @{}
+    Assert-True ($probe.LaunchCalls -eq 1 -and $probe.StopCalls -eq 0) 'Spectator spawn failure retried or stopped Core'
+    $probe = Invoke-LauncherCase $watch @{ DisposeFails = $true } 'Synthetic client dispose failure'
+    Assert-True ($probe.DisposeCalls -eq 1 -and $probe.StopCalls -eq 0) 'Spectator disposal failure stopped Core'
 
     $probe = Invoke-LauncherCase @{ ClientExecutable = (Join-Path $fixtureRoot 'absent.exe') } @{} 'Required client file is missing'
     Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'Missing client must fail before Core startup'
@@ -157,7 +208,7 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
 
     [pscustomobject]@{ status = 'PASS_STUB_ONLY'; cases = $caseCount; nativeProcessesLaunched = 0; coreProcessesLaunched = 0; guiLaunched = $false; linuxRuntimeEstablished = $false } | ConvertTo-Json
 } finally {
-    foreach ($name in $environmentNames) { [Environment]::SetEnvironmentVariable($name, $originalEnvironment[$name], 'Process') }
+    foreach ($name in $environmentNames) { [Environment]::SetEnvironmentVariable($name, ($originalEnvironment[$name] ?? [NullString]::Value), 'Process') }
     if ($previousProbe) { Set-Variable -Name WarhammerStartClientTestProbe -Scope Global -Value $previousProbe.Value }
     else { Remove-Variable -Name WarhammerStartClientTestProbe -Scope Global -ErrorAction SilentlyContinue }
     # One shell performs cleanup, after checking the resolved target remains in

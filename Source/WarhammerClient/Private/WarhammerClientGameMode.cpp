@@ -1,5 +1,7 @@
 #include "WarhammerClientGameMode.h"
 
+#include "LiveCore/DelayedSpectatorScene.h"
+#include "LiveCore/LiveCoreViewport.h"
 #include "LiveCore/LiveCoreSession.h"
 #include "LiveCore/LiveCoreCamera.h"
 #include "LiveCore/LiveCoreDeploymentAim.h"
@@ -35,7 +37,6 @@
 #include "Misc/Parse.h"
 #include "Styling/CoreStyle.h"
 #include "Rendering/DrawElementTypes.h"
-#include "Rendering/SlateRenderer.h"
 #include "SceneView.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/Input/SButton.h"
@@ -2412,18 +2413,8 @@ void FLiveCoreScene::Attach()
     Panel = SNew(SLiveCorePanel, this, StaticCastSharedRef<SWidget>(Board));
     Overlay = Panel;
     Viewport()->AddViewportWidgetContent(Overlay.ToSharedRef(), 10);
-    // UE 5.8 Slate draws can pin the scene viewport on the render thread.
-    // Finish those draws while UGameEngine still owns it on the game thread.
     CloseSource = Viewport();
-    CloseHandle = CloseSource->OnCloseRequested().AddLambda([](FViewport*)
-    {
-        if (!IsInGameThread() || !FSlateApplication::IsInitialized()) { return; }
-        if (FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer())
-        {
-            Renderer->FlushCommands();
-            UE_LOG(LogTemp, Display, TEXT("Slate draw queue drained before game viewport release"));
-        }
-    });
+    CloseHandle = CloseSource->OnCloseRequested().AddStatic(&Warhammer::LiveCore::FlushSlateBeforeClose);
     FInputModeUIOnly Input;
     Input.SetWidgetToFocus(Panel);
     Controller->SetInputMode(Input);
@@ -2770,6 +2761,8 @@ bool AWarhammerClientGameMode::BeginCameraInputProofForTests(FString& OutError)
         !FParse::Value(FCommandLine::Get(), TEXT("TestExit="), TestExit) ||
         !TestExit.Equals(TEXT("Automation Test Queue Empty"), ESearchCase::CaseSensitive) ||
         FParse::Value(FCommandLine::Get(), TEXT("CoreUrl="), SuppliedCoreUrl) ||
+        FParse::Param(FCommandLine::Get(), TEXT("DelayedSpectator")) ||
+        !FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_SPECTATOR_TOKEN")).IsEmpty() ||
         !FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_ADMIN_TOKEN")).IsEmpty() ||
         !FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_PLAYER_TOKEN")).IsEmpty() ||
         !FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_PLAYER_B_TOKEN")).IsEmpty())
@@ -2869,6 +2862,12 @@ AWarhammerClientGameMode::~AWarhammerClientGameMode() = default;
 void AWarhammerClientGameMode::BeginPlay()
 {
     Super::BeginPlay();
+    if (FParse::Param(FCommandLine::Get(), TEXT("DelayedSpectator")))
+    {
+        Spectator = MakeUnique<FDelayedSpectatorScene>();
+        Spectator->Attach(GetWorld());
+        return;
+    }
     Scene = MakeUnique<FLiveCoreScene>(this);
     Scene->Initialize();
 }
@@ -2876,6 +2875,7 @@ void AWarhammerClientGameMode::BeginPlay()
 void AWarhammerClientGameMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (Spectator) { Spectator->Attach(GetWorld()); return; }
     if (Scene)
     {
         Scene->Attach();
@@ -2884,6 +2884,7 @@ void AWarhammerClientGameMode::Tick(float DeltaSeconds)
 
 void AWarhammerClientGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    if (Spectator) { Spectator->Shutdown(); Spectator.Reset(); }
     if (Scene) { Scene->Shutdown(); Scene.Reset(); }
     Super::EndPlay(EndPlayReason);
 }
