@@ -1,0 +1,138 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "9e3df379a1be77571052f5a763e4073f0b18b50f",
+  "criteria": "2915033800a46496fdf2d9d9bd98362af32a585c",
+  "runtimeSource": "2d7067ad5839a896cdb833895cdb043164eb5e22",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 992267441,
+    "executableSha256": "19b4a6f76f5c7117c3f6ed8882fb0512c7550f8a7559834d41d2498383276b64",
+    "inventory": {
+      "privatePath": ".local/development/p3objective-outside-copy.json",
+      "sha256": "430bc516f23b7d1b3355da6578e4337f71e7a87639822cd2fc137e459c7cf226"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3objective-package-result.json",
+      "sha256": "e9960c8678e287bf6a68b09b18c25ccc055ab8f0f03b988a32c3e45375e1f23c"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T185045Z-f007a978/uat-stdout.log",
+      "sha256": "f32c2ac539ddebb4610a8b5820b15cce26ceb5c33ef8348e2d492c91026054cb"
+    },
+    "startedUtc": "2026-12-19T18:50:45.7159742Z",
+    "finishedUtc": "2026-12-19T18:52:38.1530834Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 33,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 29,
+    "test_start_client.py": 26
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3objective-offline.json",
+    "sha256": "f9c717a265b93be5dd5760627affacd0090f1e553457f9e8d1a67c497fbf6a14"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T185322Z-46a7a7208ec64ca8ad362fcdf762ebe2/result.json",
+        "sha256": "811fedfe90480061ffa2f869b024e50e5126fcbd048899f7d3c92846bfa69a19"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T185329Z-ece0ea052829485882c5719fc6cd4eb3/result.json",
+        "sha256": "44cf706d1b1836591374bc501065859d0e48419a32780c21e6d2729856a211a2"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 188,
+      "report": {
+        "privatePath": ".local/development/p3objective-unit-20261219T185242Z/result.json",
+        "sha256": "6409cd1d692063d4b5ce15cab9af278be94088d398120ab5ea8796e6c8b367ba"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T185417Z-e42fc03e2e644882b3226aaffe6e0d73/result.json",
+        "sha256": "7d7ec089e89ad90e6ec808d0b8843efa21b35f1085578d0a33a5eb901f5f9b8b"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3objective-attach-result.json",
+        "sha256": "2ef0dfd5e4574d572dd536ce042a695f474fba094405a71ae36bdab5804e5b6b"
+      }
+    },
+    "OvalSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3objective-ingress-20261219T185533Z/result.json",
+        "sha256": "5879914931bcdde14c7185775e3985fc17768d49a57140cffb1c91e308ff45a6"
+      },
+      "views": {
+        "privatePath": ".local/development/p3objective-ingress-verification.json",
+        "sha256": "aad0b4ff960de70d549dce3d8bf8ec8a9ac4b77610ca4d2f8fbf0cc3fefeaf09"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T185439Z-e977a50ae53a48ac9683cbc6ef2e20ee/receipt.json",
+      "sha256": "7d4a1acafc7731dd8ae63a08d17efc6221fb0bea279b27c4d22ae3a8680a3c05"
+    },
+    "normalExitSeconds": 1.087171,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p3objective-real-outer-stop.json",
+    "sha256": "9c4a68ab38562d6b4e1b08f672c16856ba0b768f2dcf4355153775593aae5b4f"
+  },
+  "testsFinishedUtc": "2026-12-19T18:55:52.3704903Z",
+  "helperRevision": "2d7067ad5839a896cdb833895cdb043164eb5e22",
+  "offlineVerifier": {
+    "passed": 461,
+    "report": {
+      "privatePath": ".local/development/p3objective-verifier.json",
+      "sha256": "ddd0912c4513956da85de836d36ffe062cdb5a69ab4e2a097ece532f37403846"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 857,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3objective-code.md",
+      "sha256": "8675883e6af68543fc68e486b759ef8d0456d450aa4d2cbdd4e6b28b0d030d36"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3objective-req.md",
+      "sha256": "8a58cb66d98cd15f30a9926a5721393e4ee77a341f30b04845a31b7900fc67fe"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-objective-hover.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "Both players inspected the central objective markers. The original Movement request and public poses stayed unchanged. The dedicated host exited normally in 1.09 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "The live fixture covers one tournament layout. Native Linux remains untested."
+}

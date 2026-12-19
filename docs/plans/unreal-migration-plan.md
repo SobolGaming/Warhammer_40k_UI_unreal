@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 406, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 407, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P3-OBJ1 — Inspect objective markers on hover
 
-[PR #84](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/84) merged at 2026-12-19 18:49:01 UTC as `9e3df379a1be77571052f5a763e4073f0b18b50f`. Branch `codex/p3-objective-hover` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Extend the public marker layer with the role already used by Arcade. Reuse the hover card. Leave objective control, range overlays, scoring, placement and terrain queries separate.
+[PR #84](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/84) merged at 2026-12-19 18:49:01 UTC as `9e3df379a1be77571052f5a763e4073f0b18b50f`. [PR #85](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/85) starts there on `codex/p3-objective-hover`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Extend the public marker layer with the role already used by Arcade. Reuse the hover card. Leave objective control, range overlays, scoring, placement and terrain queries separate.
 
 ### Implementation
 
-- [ ] Preserve the public objective identity, role, position and diameter. Validate the data. Avoid inferring control or scoring.
-- [ ] Identify a visible gold marker under the cursor. Preserve model priority, selection and board input. Keep the card local and clear stale details across refresh, handoff and HUD entry.
-- [ ] Check distinct central markers on both views of the oval fixture and leave the pending Movement choice unanswered.
+- [x] Preserve the public objective identity, role, position and diameter. Validate the data. Avoid inferring control or scoring.
+- [x] Identify a visible gold marker under the cursor. Preserve model priority, selection and board input. Keep the card local and clear stale details across refresh, handoff and HUD entry.
+- [x] Check distinct central markers on both views of the oval fixture and leave the pending Movement choice unanswered.
 
 ### Verification
 
-- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live oval inspection test. Check both public views for unchanged models and decisions.
+- [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live oval inspection test. Check both public views for unchanged models and decisions.
 - [ ] **P3OBJECTIVE-V1 — Inspect two markers.** Compare both central IDs, roles, coordinates and diameters with the public layout. Keep the Forgefiend highlighted and verify that the card clears on HUD entry.
 - [ ] **P3OBJECTIVE-V2 — Verify viewer isolation.** Refresh, hand off privately to B and inspect an objective and a model. Return to A with the same choice, same revision and zero accepted commands.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-objective-hover.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `2d7067ad5839a896cdb833895cdb043164eb5e22` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [857 checks and both source reviews](evidence/2026-12-19-p3objective-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. Both players inspected the central objective markers. The original Movement request and public poses stayed unchanged. The dedicated host exited normally in 1.09 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. The live fixture covers one tournament layout. Native Linux remains untested.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `2d7067a` has 50 files (992,267,441 bytes). The nested executable SHA-256 is `19b4a6f76f5c7117c3f6ed8882fb0512c7550f8a7559834d41d2498383276b64`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-objective-hover.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3objective\2d7067a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P7-WATCH1 — Watch delayed session status without player controls
 
