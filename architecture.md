@@ -165,11 +165,17 @@ An uncertain command retains its exact envelope, ID and credential/viewer scope 
 
 ### Open an existing active session
 
-`OpenExistingSession(endpoint, sessionId)` is a separate read path. It validates the loopback endpoint and bounded path-token ID before credential access/HTTP, retains only the existing player-a credential, reads player-scoped metadata at `GET /sessions/{id}`, then reads that player's projection. `ReadExistingSession` binds exact selected Core/schema, requested ID, active lifecycle, nonnegative revision and the complete current player visibility policy. Creation's administrator/revision0 parser remains strict and separate. Projection revision may advance concurrently but cannot precede the metadata minimum from that same player read. Administrator start and other-player revisions are not that minimum.
+`OpenExistingSession(endpoint, sessionId)` is a separate read path. It validates the loopback endpoint and bounded path-token ID before credential access/HTTP, retains only the existing player-a credential, reads player-scoped metadata at `GET /sessions/{id}`, then reads that player's projection. `ReadExistingSession` binds exact selected Core/schema, requested ID, supported lifecycle, nonnegative revision and the complete current player visibility policy. Creation's administrator/revision0 parser remains strict and separate. Projection revision may advance concurrently but cannot precede the metadata minimum from that same player read. Administrator start and other-player revisions are not that minimum.
 
 The method rejects busy, stopped, already attached or UNKNOWN/pending-command state and never discards uncertain commands. A fresh open clears derived state; an invalid read cannot publish invented scene/options. No POST/start/reset/gameplay request is sent by opening. Core may touch read-side activity timestamps, so this is gameplay/revision invariance rather than byte-identical server metadata. The Slate ID field is editable before attachment and remains read-only/selectable afterward for ordinary copying; Open uses the same guarded session method. Local accepted-action count begins at0 in a fresh client.
 
 Cross-client reopen requires a separately kept-alive Core with client Attach mode. A Managed client stops its in-memory host on exit. Reopening does not restore a lost uncertain-command envelope, provide durable persistence or add session listing/new-principal joining. Those remain later slices. The canonical plan's P2A-V1/V2 passed [actual visible control/input/error checks](docs/plans/evidence/2026-10-24-p2a-visible.md) at source20600a5; native protocol checks separately establish the two player GETs and unchanged gameplay revision.
+
+### Completed games
+
+[P5-END3](docs/development/p5-game-complete.md) pairs terminal metadata with a completed player projection. Core must supply a `game_complete` result for the same game, session, viewer, round, visible revision and projection hash. Only a valid pair can publish `GameComplete`. Core’s final VP rows and declared outcome replace the running balances on the HUD. The client does not calculate scoring caps. A completed board cannot dispatch gameplay commands.
+
+When a projection first reports completion after an active read, hold it privately until the same viewer’s metadata confirms it. Refresh on a completed game re-reads both responses. Handoff clears the result and fetches an independent pair after Ready. Each player has a separate revision sequence. A failed read never authorizes a stale action.
 
 ### Local two-player handoff
 

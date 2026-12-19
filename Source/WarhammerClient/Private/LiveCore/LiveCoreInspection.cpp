@@ -15,8 +15,29 @@ bool CanInspect(const FLiveCoreState& State)
         && State.DecisionPresentation != ELiveCoreDecisionPresentation::Unavailable;
 }
 
+FString FinalResultSummary(const FLiveCoreState& State)
+{
+    if (!CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot ||
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::GameComplete || !State.FinalResult.IsSet())
+    { return {}; }
+    const auto& Result = State.FinalResult.GetValue();
+    if (!Result.ViewerPlayerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
+        !Result.SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) ||
+        Result.Revision != State.ProjectionRevision || Result.ProjectionVersion != State.ProjectionVersion ||
+        !Result.HasPublicOutcome())
+    { return {}; }
+    const TCHAR* Outcome = TEXT("Draw");
+    if (!Result.bDraw)
+    {
+        Outcome = Result.WinnerPlayerIds[0].Equals(TEXT("player-a"), ESearchCase::CaseSensitive)
+            ? TEXT("Player A wins") : TEXT("Player B wins");
+    }
+    return FString::Printf(TEXT("%s    /    Final VP    A %d    B %d"), Outcome, Result.VictoryA, Result.VictoryB);
+}
+
 FString PublicPointsSummary(const FLiveCoreState& State)
 {
+    if (State.DecisionPresentation == ELiveCoreDecisionPresentation::GameComplete) { return FinalResultSummary(State); }
     if (!CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot || !State.PublicPoints.IsSet())
     { return {}; }
     const auto& Points = State.PublicPoints.GetValue();

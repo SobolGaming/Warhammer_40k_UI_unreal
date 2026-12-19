@@ -78,7 +78,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p5complete-client-executable.txt'
 ## P5COMPLETE-V2 — Check the other player’s result
 
 1. Hand off to B. Confirm that the board and result disappear until B is ready.
-2. Confirm B receives the same public result at the same revision, with no stale action or local acceptance. Close with Alt+F4, verify both views below and stop terminal 1 with Ctrl+C.
+2. Confirm B receives the same public result with no stale action or local acceptance. Refresh as B and check that B’s own revision stays unchanged. Each player has a separate event count. Close with Alt+F4, verify both views below and stop terminal 1 with Ctrl+C.
 
 ```powershell
 & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status

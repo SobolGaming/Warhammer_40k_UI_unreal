@@ -395,7 +395,7 @@ public:
             [SNew(SVerticalBox).Clipping(EWidgetClipping::ClipToBounds)
                 + SVerticalBox::Slot().AutoHeight()
                 [SNew(STextBlock).ColorAndOpacity(Brass).Font(Font(10, true))
-                    .Visibility_Lambda([this]() { return Visible(State().PublicPoints.IsSet()); })
+                    .Visibility_Lambda([this]() { return Visible(State().PublicPoints.IsSet() || State().FinalResult.IsSet()); })
                     .OverflowPolicy(ETextOverflowPolicy::Ellipsis)
                     .Text_Lambda([this]() { return FText::FromString(Warhammer::LiveCore::PublicPointsSummary(State())); })]
                 + SVerticalBox::Slot().AutoHeight()
@@ -494,6 +494,8 @@ public:
                     const auto& V = State();
                     if (V.bBusy) { return FText::FromString(TEXT("Updating…")); }
                     if (V.bUnknown) { return FText::FromString(TEXT("Command unresolved")); }
+                    if (V.DecisionPresentation == ELiveCoreDecisionPresentation::GameComplete && V.FinalResult)
+                    { return FText::FromString(FString::Printf(TEXT("Game complete   /   Round %lld"), static_cast<long long>(V.FinalResult->BattleRound))); }
                     if (V.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor ||
                         V.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden)
                     { return FText::FromString(TEXT("Waiting for a decision")); }
@@ -538,6 +540,9 @@ public:
                     const auto& Value = State();
                         switch (Value.DecisionPresentation)
                         {
+                        case ELiveCoreDecisionPresentation::GameComplete:
+                            return FText::FromString(Warhammer::LiveCore::FinalResultSummary(Value) +
+                                TEXT("\nRead-only. Inspect the final board or hand off to the other player."));
                         case ELiveCoreDecisionPresentation::NoPending:
                             return FText::FromString(TEXT("Core reports no pending decision."));
                         case ELiveCoreDecisionPresentation::Hidden:
@@ -891,7 +896,7 @@ public:
                 [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Session ID")))]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SAssignNew(SessionIdBox, SEditableTextBox).Padding(FMargin(9,9))
-                    .HintText(FText::FromString(TEXT("Paste a known active session ID")))
+                    .HintText(FText::FromString(TEXT("Paste an active or completed session ID")))
                     .IsReadOnly_Lambda([this]() { return State().bBusy || State().bHasSession || State().bUnknown || State().bHandoffPending; })]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(12,10)).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Open existing session")))
@@ -1125,7 +1130,8 @@ public:
             + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
             [SNew(STextBlock).ColorAndOpacity(Mint).Font(Font(10, true))
                 .Text_Lambda([this]() { return FText::FromString(State().bBusy ? TEXT("SYNCING") :
-                    State().bUnknown ? TEXT("UNRESOLVED") : State().bHasSession ? TEXT("LIVE") : TEXT("OFFLINE")); })]
+                    State().bUnknown ? TEXT("UNRESOLVED") : State().FinalResult.IsSet() ? TEXT("FINAL") :
+                    State().bHasSession ? TEXT("LIVE") : TEXT("OFFLINE")); })]
             + SHorizontalBox::Slot().FillWidth(1).Padding(16, 0).VAlign(VAlign_Center)
             [SNew(STextBlock).ColorAndOpacity(Muted).Font(Font(10)).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
                 .Text_Lambda([this]() { return FText::FromString(State().Status); })]

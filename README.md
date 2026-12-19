@@ -1,6 +1,6 @@
 # Warhammer 40k Unreal client
 
-This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
+This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active or completed game on a running service.
 
 **[Frenzied Resilience](docs/development/p5-frenzied-resilience.md)** shows A the attacker, defending unit and 2 CP base cost after B selects the vehicle as a target. Choose the paid defense or decline. Core handles payment and damage. Hand off to B to inspect the first hit roll.
 
@@ -143,14 +143,16 @@ Current client endpoints must be **`http://127.0.0.1:<port>`**, optionally with 
 
 ### Reopen a known active session (P2a)
 
+The same steps open a [completed battle](docs/development/p5-game-complete.md). For a completed game the HUD shows the final round, Core’s winner or draw and each player’s final VP. The board stays available for inspection. Refresh and handoff are read-only. Final scoring caps can make these scores differ from the earlier running balances.
+
 Keep the same selected Core process alive and use the client in **Attach** mode. Managed stops its owned in-memory Core when the client closes, so it cannot preserve sessions between launches. To reopen:
 
 1. Create/start a session, select and copy its current ID from the session-ID field, then close the client normally with no uncertain command outstanding.
 2. Launch a fresh matching client against the same host. Use the ordinary [foreground Core and Attach commands](docs/development/core-startup.md#windows-foreground-core-and-attach). The [P3b verification guide](docs/development/p3b-manual-testing.md) also includes a deliberate authentication failure for testing.
 3. Paste the ID and press **Open existing session**. The client reads player-a metadata/projection with the player credential; it sends no create/start/gameplay command. The current ID remains selectable/copyable after opening.
-4. Check the same session, authoritative revision and offered state. **Accepted actions in this client** starts at 0 because it is a local counter, not the session's historical total. Submit an offered option and Refresh normally.
+4. Check the same session, authoritative revision and offered state. **Accepted actions in this client** starts at 0 because it is a local counter, not the session's historical total. During active play you can submit an offered option and refresh normally.
 
-Only known active sessions on the exact selected Core 49.3.0 build are supported by the current candidate. IDs must be bounded ASCII path tokens; invalid paths/escaped IDs are rejected before HTTP. A missing ID shows the actual HTTP 404 error without invented scene/options or automatic creation. Created/terminal/closed sessions get an explicit unsupported-lifecycle message. Player revisions are visible-event counts, and `last_activity_at` is null. Copy Core's current revision for that viewer; do not assume one increment per command or compare revisions across players. This is not session listing, new-user joining or durable/unknown-command restart recovery. Do not close a client with an UNKNOWN outcome to bypass its same-command reconciliation.
+Use a known session on the exact selected Core 49.3.0 build. IDs must be bounded ASCII path tokens; invalid paths/escaped IDs are rejected before HTTP. A missing ID shows the actual HTTP 404 error without invented scene/options or automatic creation. Unstarted, closed and unrecognized terminal sessions display a lifecycle error. Player revisions are visible-event counts, and `last_activity_at` is null. Copy Core's current revision for that viewer; do not assume one increment per command or compare revisions across players. This is not session listing, new-user joining or durable/unknown-command restart recovery. Do not close a client with an UNKNOWN outcome to bypass its same-command reconciliation.
 
 The [P2a visible check](docs/plans/evidence/2026-10-24-p2a-visible.md) used three sequential packaged Attach clients against one retained 44.5 Core. Copy/paste reopened the same session at revision1 with a fresh local action count0; one offered mission choice committed at revision2 and Refresh showed the hidden opposing decision. A separate client displayed local path-ID rejection and actual HTTP 404 `session_not_found` / “Session was not found.”, then reopened the known session at revision2 with its own mission state and local count0. All three clients closed normally and left Core healthy until its owner stopped it. Native instrumentation separately verifies that reopening uses only two player GETs.
 
