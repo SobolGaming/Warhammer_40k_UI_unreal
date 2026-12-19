@@ -1,0 +1,137 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "451690112c38fc029195e32ce55a9599a7d3d494",
+  "criteria": "399066db8721d3d8df1332b99fedbcecb85d538c",
+  "runtimeSource": "272d75ff17b847569d1fa9acd3bac990c158122a",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990198961,
+    "executableSha256": "168e67596af38b0955809f7b72afdae46e8b9c85f6b7977ba17ebf9830f053f7",
+    "inventory": {
+      "privatePath": ".local/development/p3zone-outside-copy.json",
+      "sha256": "34fb8733256ede476d37fdbd2e2bcc56d0343bddef4ddef161ce140310b60f37"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3zone-package-result.json",
+      "sha256": "a08de45609cac2f30b5973bfdaa656c53281d1ce2bd80ded848f7b47b1484047"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T151351Z-e58b7e3f/uat-stdout.log",
+      "sha256": "b3213a5b2d708e267d85f301a2a8cce420b1ffa22b778887d8d6dd760a55f4fc"
+    },
+    "startedUtc": "2026-12-19T15:13:51.2029881Z",
+    "finishedUtc": "2026-12-19T15:15:29.6691991Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3zone-offline.json",
+    "sha256": "df04f090d777e1c659ec72d35fa7824050db168913ad9e446571369aaf23621c"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T151613Z-136a977529504110955b66cd30f7269f/result.json",
+        "sha256": "fd5a61c87a09344dbabd376f5499f74f3759f5d7965ffccfad175756ed7d2a52"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T151620Z-2e2498cf901f4cf0b22591e466f80129/result.json",
+        "sha256": "63def4034216bd33015c55da4dbee8b82cb4344b2148d3ac691ba571ecea827b"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 162,
+      "report": {
+        "privatePath": ".local/development/p3zone-unit-20261219T151533Z/result.json",
+        "sha256": "8a453d16f6b4afb55ffc9279eb2269c1ee3aafa158ca7c21e8fb4ce2bbd018c5"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T151708Z-64d75b7168454733afd94e277ba7add1/result.json",
+        "sha256": "1d15e9ee4bdf447ff4c6ceec204d71adf53ec7f3a72df5e2fef16920d4963259"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3zone-attach-result.json",
+        "sha256": "a346f0a2431480fb76c4d5ffd4d659b5efb3eb9b1e86b8cd8815cce025dba2ec"
+      }
+    },
+    "FocusSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3zone-ingress-20261219T151810Z/result.json",
+        "sha256": "c297ff2bb978de81f6df856fb6f1826fa7685796fe174aa848a7c2ff592e52db"
+      },
+      "views": {
+        "privatePath": ".local/development/p3zone-ingress-verification.json",
+        "sha256": "3a7e35170be26ed6edbc08415e70ec9f53aaf842d649ca0da6b4e9c7f674f891"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T151729Z-70b2653c21b34c50aaa6965b1c06e2c4/receipt.json",
+      "sha256": "4db2ae4ed13e67d64f48116db16a5c77ec6c569275d3e51a837a964326ef7ceb"
+    },
+    "normalExitSeconds": 1.220301,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p3zone-real-outer-stop.json",
+    "sha256": "8a5262b9c47795fc5709c66fa3184fcd0c1850e22529cf1205e460577da2e83d"
+  },
+  "testsFinishedUtc": "2026-12-19T15:18:32.3358226Z",
+  "helperRevision": "272d75ff17b847569d1fa9acd3bac990c158122a",
+  "offlineVerifier": {
+    "passed": 383,
+    "report": {
+      "privatePath": ".local/development/p3zone-verifier.json",
+      "sha256": "b4d2fc6d09f2da37ca8d36323aaa2cfa7bc1b3aacd942ac1eb179f7cf227056b"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 707,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3zone-code.md",
+      "sha256": "4223a1b0ada0224b046eefaa8043606c5a227f376728b3465d4a51cfbf6798ea"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3zone-req.md",
+      "sha256": "271bcca6be6cb2657e5e1bb28cb83dd098329b34b74a4c5c4b7a27a13870fa24"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-deployment-zones.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "Both public deployment zones and model inspection passed on the first Movement board. One explicit selection opened A’s movement actions. Both player views confirmed all fourteen model records were unchanged. The dedicated host exited normally in 1.22 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Cutouts, complex zones and Linux remain unverified."
+}

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 365, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 366, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P3-ZONE1 — Show rectangular deployment zones on the board
 
-[PR #71](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/71) merged at 2026-12-19 15:12:28 UTC as `451690112c38fc029195e32ce55a9599a7d3d494`. Branch `codex/p3-deployment-zones` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. This slice adds optional player outlines for a single axis-aligned rectangle per side. Leave cutouts, multi-part and rotated zones, deployment legality and saved preferences separate.
+[PR #71](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/71) merged at 2026-12-19 15:12:28 UTC as `451690112c38fc029195e32ce55a9599a7d3d494`. [PR #72](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/72) starts there on `codex/p3-deployment-zones`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. This slice adds optional player outlines for a single axis-aligned rectangle per side. Leave cutouts, multi-part and rotated zones, deployment legality and saved preferences separate.
 
 ### Implementation
 
-- [ ] Read both owners and their public zone polygons from the current player’s board. Reject malformed or unsupported geometry as a pair without blocking ordinary play.
-- [ ] Add an independent Session toggle and player key. Draw non-colliding outlines in world coordinates. Preserve the grid, camera, model selection and supplied commands.
-- [ ] Default to off and clear stale outlines on refresh, handoff, new state or teardown.
+- [x] Read both owners and their public zone polygons from the current player’s board. Reject malformed or unsupported geometry as a pair without blocking ordinary play.
+- [x] Add an independent Session toggle and player key. Draw non-colliding outlines in world coordinates. Preserve the grid, camera, model selection and supplied commands.
+- [x] Default to off and clear stale outlines on refresh, handoff, new state or teardown.
 
 ### Verification
 
-- [ ] Run both source reviews, offline and geometry controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated Movement game. Check both players’ zone shapes and unchanged models before and after one explicit selection.
+- [x] Run both source reviews, offline and geometry controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated Movement game. Check both players’ zone shapes and unchanged models before and after one explicit selection.
 - [ ] **P3ZONE-V1 — Inspect both boundaries.** Check off by default, ownership, footprint, grid coexistence, unchanged picking and coordinates, then refresh. Expect no outlines, no revision change and zero acceptances.
 - [ ] **P3ZONE-V2 — Check privacy and submit once.** Verify a private handoff and B’s independent wide view, then hand back to A. Submit only the placed squad. Verify HTTP 200, one acceptance, reset and unchanged models. Stop before choosing movement, verify both views and close.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-deployment-zones.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `272d75ff17b847569d1fa9acd3bac990c158122a` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [707 checks and both source reviews](evidence/2026-12-19-p3zone-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. Both public deployment zones and model inspection passed on the first Movement board. One explicit selection opened A’s movement actions. Both player views confirmed all fourteen model records were unchanged. The dedicated host exited normally in 1.22 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Cutouts, complex zones and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `272d75f` has 50 files (990,198,961 bytes). The nested executable SHA-256 is `168e67596af38b0955809f7b72afdae46e8b9c85f6b7977ba17ebf9830f053f7`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-deployment-zones.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3zone\272d75f\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-END3 — Show Core’s final scores and reopen a completed battle
 
