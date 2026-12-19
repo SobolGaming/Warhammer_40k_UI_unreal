@@ -399,9 +399,12 @@ bool FLiveCoreNormalOfferTest::RunTest(const FString& Parameters)
 
 namespace LiveCoreDeploymentTest
 {
-FString RectangleNormalProjection()
+FString RectangleNormalProjection(int32 Count = 1)
 {
-    return NormalProjection(1)
+    return NormalProjection(Count)
+        .Replace(TEXT(R"("session_id":"session-test")"), TEXT(R"("session_id":"session-test","game_id":"game-1")"))
+        .Replace(TEXT(R"("battlefield_view":{)"), TEXT(R"("battlefield_view":{
+            "interaction":{"request_id":"move-1","selected_or_acting_entity_ids":["unit-1"],"legal_candidate_refs":[]},)"))
         .Replace(TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":1.125})"),
             RectangleSupport, ESearchCase::CaseSensitive)
         .Replace(TEXT(R"("state":"placed")"), TEXT(R"("state":"placed","state_context":{"reserve_kind":null,"transport_unit_instance_id":null})"));
@@ -421,6 +424,16 @@ bool FLiveCoreRectangularNormalTest::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("Single centered rectangle"), Read(Original) && State.Deployment.IsSet() &&
         State.Deployment->IsRectangularNormalMove() && State.Deployment->HasPlacementContext())) { return false; }
     const auto Offer = *State.Deployment;
+    const FString Mixed = LiveCoreDeploymentTest::RectangleNormalProjection(2);
+    const FString Both = Mixed.Replace(
+        TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":2.125})"),
+        LiveCoreDeploymentTest::RectangleSupport, ESearchCase::CaseSensitive);
+    TestTrue(TEXT("A mixed group stays read-only with valid board and game"),
+        Read(Mixed) && !State.Deployment && State.Options.IsEmpty() && State.Models.Num() == 2 &&
+        State.Models[0].Rectangle.IsSet() != State.Models[1].Rectangle.IsSet());
+    TestTrue(TEXT("No group of rectangular movers"),
+        Read(Both) && !State.Deployment && State.Options.IsEmpty() && State.Models.Num() == 2 &&
+        State.Models[0].Rectangle.IsSet() && State.Models[1].Rectangle.IsSet());
     const auto& Member = Offer.Members[0];
     TestTrue(TEXT("Ordinary direct ground movement with an issued start and support"),
         Offer.IsPathMove() && !Offer.SupportsWaypoints() && !Offer.AllowsStay() && !Offer.RectangularMoveBoardDigest.IsEmpty() &&
@@ -432,6 +445,15 @@ bool FLiveCoreRectangularNormalTest::RunTest(const FString& Parameters)
         TestTrue(Before, !Wire.Equals(Original, ESearchCase::CaseSensitive) &&
             (!Read(Wire) || (!State.Deployment.IsSet() && State.Options.IsEmpty())));
     };
+    Reject(TEXT(R"("session_id":"session-test","game_id":"game-1")"), TEXT(R"("session_id":"session-test")"));
+    Reject(TEXT(R"("session_id":"session-test","game_id":"game-1")"), TEXT(R"("session_id":"session-test","game_id":"other")"));
+    Reject(TEXT(R"("interaction":{"request_id":"move-1",)"), TEXT(R"("interaction":{)"));
+    Reject(TEXT(R"("interaction":{"request_id":"move-1")"), TEXT(R"("interaction":{"request_id":"other")"));
+    Reject(TEXT(R"("selected_or_acting_entity_ids":["unit-1"],)"), TEXT(""));
+    Reject(TEXT(R"("selected_or_acting_entity_ids":["unit-1"])"), TEXT(R"("selected_or_acting_entity_ids":["other"])"));
+    Reject(TEXT(R"("legal_candidate_refs":[])"), TEXT(R"("legal_candidate_refs":["other"])"));
+    Reject(TEXT(R"("selected_movement_action_grant_hook_ids":[],)"), TEXT(""));
+    Reject(TEXT(R"(,"selected_movement_action_grants":[])"), TEXT(""));
     Reject(TEXT("result-1"), TEXT("source-1"));
     Reject(TEXT("result-1"), TEXT("move-1"));
     Reject(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"other")"));
