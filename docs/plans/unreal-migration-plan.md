@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 300, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 301, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI5 — Inspect Apoplectic Clarity for the selected fighter
+
+[PR #50](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/50) merged at 2026-12-19 06:06:00 UTC as `2ab05ec327ee2998612983845aeb21988c6a866b`. Branch `codex/p5-selected-fighter` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [B’s normal Fight activation](../development/p5-fight-activation.md) through the [selected fighter’s optional stratagem window](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/fight.py).
+
+### Implementation
+
+- [ ] Show the selected unit, base cost of 1 CP and permission to ignore any or all BS, WS, Hit and Wound modifiers when attacking this phase. Bind the summary to the activation, visible target, current viewer, trigger and catalog effect in the round-one game.
+- [ ] Preserve the issued choices and keep unfamiliar offers generic. Clear stale details. Leave modifier choices and application to Core.
+- [ ] Decline once. Stop at B’s melee declaration. Spending CP, applying modifiers and subsequent answers remain outside this check.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live decline. Check both viewer histories, the earlier activation, CP, next decision and normal cleanup.
+- [ ] **P5CLARITY-V1 — Inspect Apoplectic Clarity.** A waits. Hand off to B. Check the friendly unit, 1 CP cost, optional modifier effect and two choices. Refresh and verify the unchanged offer with zero acceptances.
+- [ ] **P5CLARITY-V2 — Decline for the selected fighter.** Decline once. Expect HTTP 200, one acceptance, unchanged CP and vehicles and B’s new melee declaration request with no old summary. Close without another submission and check both histories and normal exits.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-selected-fighter.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-FI4 — Focus and select the first fighter
 

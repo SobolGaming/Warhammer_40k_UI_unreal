@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P5-FI5** on `codex/p5-selected-fighter` from PR #50 merge `2ab05ec`. Follow [Selected fighter stratagem](docs/development/p5-selected-fighter.md) with Core 49.3.0. Stop at B’s melee declaration.
+
 Completed **[P5-FI4 / PR #50](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/50)** on `codex/p5-fight-activation` from PR #49 merge `4426696`. Follow [Fight activation](docs/development/p5-fight-activation.md) with Core 49.3.0. Acceptance ends at B’s Apoplectic Clarity window. [471 checks](docs/plans/evidence/2026-12-19-p5fighter-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5fighter-visible.json) passed. No owner retest is required.
 
 Completed **[P5-FI3 / PR #49](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/49)** on `codex/p5-fight-stratagem` from PR #48 merge `375304e`. Follow [Fight stratagem](docs/development/p5-fight-stratagem.md) with Core 49.3.0. Acceptance ends at B’s pending normal Fight activation. [459 checks](docs/plans/evidence/2026-12-19-p5hack-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5hack-visible.json) passed. No owner retest is required.
