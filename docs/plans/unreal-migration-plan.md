@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 360, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 361, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run both source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live path. Check both player histories, all five paths, unchanged other poses and CP, and the next action.
-- [ ] **P4RPATH-V1 — Prepare five ground paths.** Check A waiting, handoff privacy, B’s allowance and refresh. Translate each model 0.25 inches along X. Review, edit and review again. Check preview and zero acceptances.
-- [ ] **P4RPATH-V2 — Confirm the reaction move.** Confirm once. Check HTTP 200, one acceptance, newer revision and no remaining preview. Hand back to A and verify only the untouched squad is offered. Close and verify both views and shutdown.
+- [x] **P4RPATH-V1 — Prepare five ground paths.** Check A waiting, handoff privacy, B’s allowance and refresh. Translate each model 0.25 inches along X. Review, edit and review again. Check preview and zero acceptances.
+- [x] **P4RPATH-V2 — Confirm the reaction move.** Confirm once. Check HTTP 200, one acceptance, newer revision and no remaining preview. Hand back to A and verify only the untouched squad is offered. Close and verify both views and shutdown.
 
-Codex runs the packaged Windows x64 checks using [the full procedure and coordinates](../development/p4-ranger-path.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs the packaged Windows x64 checks using [the full procedure and coordinates](../development/p4-ranger-path.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `f327757` has 50 files (989,692,593 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4rpath\f327757\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4RPATH-V1 and P4RPATH-V2 passed](evidence/2026-12-19-p4rpath-visible.json) using Computer Use from 14:31:37 to 14:35:45 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `f327757` at checkpoint `9b5d259` with a separate Core 49.3.0 host. A waited with 15 placed models. A private handoff revealed B’s five Rangers and their six-inch allowance. Refresh stayed at revision 88 with zero acceptances. I entered five quarter-inch X moves without changing facing. At full size I saw five amber segments above the pink endpoints. Edit removed the preview and retained all coordinates. A second review restored the preview without submitting. One confirmation returned HTTP 200 and advanced B to revision 91 with one acceptance. The preview cleared and B waited. After private handoff, Show on board identified only A’s untouched Rangers squad 2. I left that choice open. Both players retained 1 CP and 0 VP. The game and launcher exited normally. Both player histories confirmed the five moves, ten unchanged poses and A’s next unit selection. The host survived the client and stopped normally. The linked evidence indexes the private reports and 49 screenshots. No owner retest is required.
 
 ## P4-TR1 — Choose the Ranger reaction during the opposing Movement phase
 

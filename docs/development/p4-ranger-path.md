@@ -78,10 +78,12 @@ $taskExe = (Get-Content -LiteralPath './.local/p4rpath-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p4rpath-native.json) and [P4RPATH-V1 and V2](../plans/evidence/2026-12-19-p4rpath-visible.json) passed. Reproduction is optional.
+
 ## P4RPATH-V1 — Prepare five ground paths
 
 1. Open as A. Confirm all 15 models are placed and A cannot act. Hand off privately to B. Verify the Path of the Outcast distance and the five members. Refresh with zero acceptances.
-2. Type the destinations in inches by model ID suffix. Leave each facing at 180 degrees. Use the action panel scrollbar if needed. No waypoints or Stay should appear.
+2. Use the numbered rows in order. Long IDs can clip on the cards. Match the row number to the suffix below and check that each starting X is 0.25 inches less than its destination. Type the destinations in inches. Leave each facing at 180 degrees. Use the action panel scrollbar if needed. No waypoints or Stay should appear.
 
 | Model | X | Y |
 | --- | --- | --- |
@@ -91,7 +93,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p4rpath-client-executable.txt' -R
 | 004 | 28.25 | 58.75 |
 | 005 | 30.75 | 58.75 |
 
-3. Choose **Review draft**. Verify all five endpoints, the preview and unchanged revision. Choose **Edit draft**, verify retention and review again. No command should have been accepted.
+3. Choose **Review draft**. Verify all five endpoints, the preview and unchanged revision. Maximize the window to see the short amber lines above the pink destinations. Choose **Edit draft**, verify retention and review again. No command should have been accepted.
 
 ## P4RPATH-V2 — Confirm the reaction move
 

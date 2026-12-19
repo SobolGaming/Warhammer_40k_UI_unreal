@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "7c4085f95f539007d6ef582368cf3f45031afd2d",
+  "criteria": "2119a0e27ea9cdf6a74faceb3c0f3afef047b0e1",
+  "runtimeSource": "f3277575866ac9188af87a71f60656c4802efb83",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 989692593,
+    "executableSha256": "cecddbeeda94f5e73264d9c4c65ee29b392164b4422328d3ca7b79740a607669",
+    "inventory": {
+      "privatePath": ".local/development/p4rpath-outside-copy.json",
+      "sha256": "ce70abef1e461c76432523fa465929dd8ead14e441eaa939cca9702fb9247092"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4rpath-package-result.json",
+      "sha256": "ab82c6bbd6c0357bd40b4555e2bc661e19097ee0e7289d4d65574f3c3fbda6c0"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "9b5d25973ca29e29fc2fb35fdd3dec4983b6f42e",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4rpath-visible-20261219T143137Z-7e99c1ad40874255b63d898d6e55ecde/result.json",
+    "sha256": "18596926ba89ef018b6fe3863d2fd490bc760723e6ccf86393436a3302d3b6c7"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T14:31:37.1028621Z",
+    "finishedUtc": "2026-12-19T14:35:45.3792126Z",
+    "gameLifetimeSeconds": 245.5240215,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 49,
+    "index": {
+      "privatePath": ".local/development/p4rpath-visible-captures/index.json",
+      "sha256": "b51476c18f5128e4c2534b72859ad9d0d237b061db2924ab59a11c73a47a0514"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1210,
+      726
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4rpath-screen-verify.json",
+    "sha256": "c959e1a33cd3ddee735193f2e9be5c3e8ba79f630af8718b368430a49228eef9"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4rpath-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T14:35:47.7309897Z"
+  },
+  "P4RPATH-V1": "A waited with 15 placed models. A private handoff revealed B’s five Rangers and their six-inch allowance. Refresh stayed at revision 88 with zero acceptances. I entered five quarter-inch X moves without changing facing. At full size I saw five amber segments above the pink endpoints. Edit removed the preview and retained all coordinates. A second review restored the preview without submitting.",
+  "P4RPATH-V2": "One confirmation returned HTTP 200 and advanced B to revision 91 with one acceptance. The preview cleared and B waited. After private handoff, Show on board identified only A’s untouched Rangers squad 2. I left that choice open. Both players retained 1 CP and 0 VP.",
+  "limits": "Long model IDs clip in the action cards. Row numbers and start coordinates distinguish the five models. The short segments are easier to see in the maximized view. Windows only.",
+  "log": {
+    "privatePath": ".local/development/p4rpath-visible-20261219T143137Z-7e99c1ad40874255b63d898d6e55ecde/native.log",
+    "sha256": "f669dc04c89e8e45fdffc6ffa7184f45b13f27283c36d0d6af702cd3e7ce9170"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "f3277575866ac9188af87a71f60656c4802efb83"
+}
