@@ -496,6 +496,7 @@ public:
                     { return FText::FromString(ReviewingMelee.Pin() == V.Melee ? TEXT("Review melee") : TEXT("Declare melee")); }
                     if (V.Shooting)
                     { return FText::FromString(ReviewingShot.Pin() == V.Shooting ? TEXT("Review shooting") : TEXT("Declare shooting")); }
+                    if (V.Deployment.IsSet() && V.Deployment->IsConsolidate()) { return FText::FromString(TEXT("Consolidate")); }
                     if (V.Deployment.IsSet()) { return FText::FromString(V.Deployment->IsPathMove() ? TEXT("Plan a path") : TEXT("Place models")); }
                     return FText::FromString(V.Options.IsEmpty() ? TEXT("Decision status") : TEXT("Choose an option"));
                 })]
@@ -527,7 +528,7 @@ public:
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Special grants and attachments are unsupported.")); }
+                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for the surviving vehicle on B's side after A loses its vehicle. Special grants and attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -556,6 +557,13 @@ public:
                             { return FText::FromString(TEXT("Strategic Reserves\nChoose a ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees. Core checks the edge distance.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsDeepStrike())
                             { return FText::FromString(TEXT("Deep Strike from reserves\nChoose each model's ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees.")); }
+                            if (Value.Deployment.IsSet() && Value.Deployment->IsConsolidate())
+                            {
+                                const auto& Move = Value.Deployment.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Unit    %s\nObjective Consolidation    /    %.2f in limit\nOnly staying in place is supported here. Cancel clears the draft without submitting."),
+                                    *Move.UnitId, Move.ConsolidateLimitInches));
+                            }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsPileIn())
                             {
                                 const auto& Move = Value.Deployment.GetValue();
@@ -1475,6 +1483,7 @@ private:
             : Offer.IsTacticalDisembark() ? TEXT("Tactical Disembark")
             : Offer.IsStrategicReserves() ? TEXT("Strategic Reserves")
             : Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
+            : Offer.IsConsolidate() ? TEXT("Consolidate")
             : Offer.IsPileIn() ? TEXT("Pile In")
             : Offer.IsChargeMove() ? TEXT("Charge Move")
             : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
@@ -1486,7 +1495,7 @@ private:
             ? FString::Printf(TEXT("Advance   /   Roll bonus +%d in"), Offer.AdvanceBonusInches)
             : FString(Title);
         const FString ReviewTitle = bStay
-            ? FString::Printf(TEXT("Stay in place   /   %s will finish Pile In without moving."), *Offer.UnitId)
+            ? FString::Printf(TEXT("Stay in place   /   %s will finish %s without moving."), *Offer.UnitId, Title)
             : Offer.IsPathMove()
             ? FString::Printf(TEXT("%s   /   Pink destinations, amber paths. Core checks movement."), *Heading)
             : (Offer.IsMovementPlacement() || Offer.IsScoutReserveSetup()) ? FString::Printf(TEXT("%s   /   Pink markers are advisory. Core checks the arrival."), Title)
@@ -1504,7 +1513,7 @@ private:
                     .Text(FText::FromString(bReviewing ? ReviewTitle
                         : FString::Printf(TEXT("%s  /  %d %s"), *Heading, Offer.Members.Num(), Offer.Members.Num() == 1 ? TEXT("model") : TEXT("models"))))]
             ]];
-        if (Offer.IsPileIn())
+        if (Offer.AllowsStay())
         {
             // Reserve this slot through review so the same pointer press cannot confirm.
             Content->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
@@ -1519,7 +1528,7 @@ private:
                 .OnClicked(this, &SLiveCorePanel::ToggleDisembark, EditorVersion)
                 [LiveHud::Label(bCombat ? TEXT("Switch to Tactical") : TEXT("Switch to Combat"), 10, LiveHud::Ice, true)]];
         }
-        for (int32 Index = 0; !bStay && Index < Offer.Members.Num(); ++Index)
+        for (int32 Index = 0; !Offer.IsConsolidate() && !bStay && Index < Offer.Members.Num(); ++Index)
         {
             FDeploymentRow Row;
             Row.ModelId = Offer.Members[Index].ModelId;
@@ -1529,9 +1538,10 @@ private:
             { Row = Draft.Rows[Index]; }
             AddDeploymentRow(*Content, Row, Index, bReviewing);
         }
-        // Confirm is a separate action below Edit and Cancel.
+        // Consolidate offers only Review staying in place until a draft exists.
         Content->AddSlot().AutoHeight()
         [SNew(SHorizontalBox)
+            .Visibility(Offer.IsConsolidate() && !bReviewing ? EVisibility::Collapsed : EVisibility::Visible)
             + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)
             [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(bReviewing ? TEXT("Edit draft") : TEXT("Review draft")))
                 .OnClicked(this, &SLiveCorePanel::ToggleReview, EditorVersion)]
@@ -1609,7 +1619,8 @@ private:
         if (!IsCurrentDraft(Version) || !Scene->Session || Draft.Stage != FDeploymentDraft::EStage::Review ||
             !Draft.Offer.IsSet() || !Draft.Offer->Matches(*State().Deployment)) { return FReply::Handled(); }
         const bool bStay = Draft.PlacementChoice() == ELiveCorePlacementChoice::Stay;
-        if (bStay ? (!Draft.Offer->IsPileIn() || !Draft.Poses.IsEmpty()) : !Scene->HasFullPreview(Draft.Poses.Num()))
+        if (bStay ? (!Draft.Offer->AllowsStay() || !Draft.Poses.IsEmpty())
+                  : (Draft.Offer->IsConsolidate() || !Scene->HasFullPreview(Draft.Poses.Num())))
         { return FReply::Handled(); }
         // Dispatch can synchronously invalidate the widgets and session offer.
         const auto Offer = *Draft.Offer;

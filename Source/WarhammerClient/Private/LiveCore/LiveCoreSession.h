@@ -159,9 +159,9 @@ struct FLiveCoreDeploymentPose
     TArray<FLiveCoreWaypoint> Waypoints = {}; // Ordered intermediate poses only.
 };
 
-enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup, ChargeMove, PileIn };
+enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup, ChargeMove, PileIn, Consolidate };
 // A reviewed selection never changes the action or mode that Core originally issued.
-// Stay is an explicit Pile In answer with no destination. Cancel remains local.
+// Stay is an explicit Fight movement answer with no destination. Cancel remains local.
 enum class ELiveCorePlacementChoice : uint8 { Offered, Combat, Stay };
 
 // A single-component ground offer from the current player projection.
@@ -193,6 +193,8 @@ struct FLiveCoreDeploymentRequest
     FString PileInTargetId;
     FString PileInBoardDigest;
     double PileInLimitInches = 0.0;
+    FString ConsolidateBoardDigest;
+    double ConsolidateLimitInches = 0.0;
     // Bind the same-viewer carrier, including its authoritative pose, to the reviewed draft.
     FString TransportUnitId;
     FString TransportDigest;
@@ -203,7 +205,11 @@ struct FLiveCoreDeploymentRequest
     bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove; }
     bool IsChargeMove() const { return Action == ELiveCoreGroundAction::ChargeMove; }
     bool IsPileIn() const { return Action == ELiveCoreGroundAction::PileIn; }
+    bool IsConsolidate() const { return Action == ELiveCoreGroundAction::Consolidate; }
+    bool IsFightMovement() const { return IsPileIn() || IsConsolidate(); }
+    bool AllowsStay() const { return IsFightMovement(); }
     bool IsTargetedMove() const { return IsChargeMove() || IsPileIn(); }
+    bool RequiresSingleMover() const { return IsTargetedMove() || IsConsolidate(); }
     bool IsAdvance() const { return Action == ELiveCoreGroundAction::Advance; }
     bool IsDeepStrike() const { return Action == ELiveCoreGroundAction::DeepStrike; }
     bool IsStrategicReserves() const { return Action == ELiveCoreGroundAction::StrategicReserves; }
@@ -229,19 +235,21 @@ struct FLiveCoreDeploymentRequest
     }
     bool IsMovementPlacement() const { return IsReserveArrival() || IsDisembark(); }
     const TCHAR* MovementPlacementKind() const { return IsDisembark() ? TEXT("disembark") : ReserveKind(); }
-    bool IsBattleMove() const { return IsNormalMove() || IsAdvance() || IsTargetedMove(); }
-    bool IsPathMove() const { return IsScoutMove() || IsBattleMove(); }
+    bool IsBattleMove() const { return IsNormalMove() || IsAdvance() || RequiresSingleMover(); }
+    // Core issues a path descriptor for Consolidate. This client only offers Stay.
+    bool IsPathMove() const { return IsScoutMove() || (IsBattleMove() && !IsConsolidate()); }
     bool SupportsWaypoints() const { return IsPathMove() && !IsPileIn(); }
     const TCHAR* MovementMode() const
     {
         if (IsAdvance()) { return TEXT("advance"); }
         if (IsChargeMove()) { return TEXT("charge"); }
+        if (IsConsolidate()) { return TEXT("consolidate"); }
         if (IsPileIn()) { return TEXT("pile_in"); }
         return IsNormalMove() ? TEXT("normal") : TEXT("");
     }
     bool IsRedeployment() const { return Action == ELiveCoreGroundAction::Redeployment; }
     bool IsPrebattle() const { return IsRedeployment() || IsScoutMove() || IsScoutReserveSetup(); }
-    bool RequiresPlacedStart() const { return IsRedeployment() || IsPathMove(); }
+    bool RequiresPlacedStart() const { return IsRedeployment() || IsPathMove() || IsConsolidate(); }
     const TCHAR* PrebattleActionKind() const
     {
         if (IsScoutReserveSetup()) { return TEXT("scout_reserve_setup"); }
@@ -264,6 +272,7 @@ struct FLiveCoreDeploymentRequest
         if (IsDeepStrike()) { return TEXT("deep_strike_placement"); }
         if (IsStrategicReserves()) { return TEXT("strategic_reserves_placement"); }
         if (IsChargeMove()) { return TEXT("charge_move"); }
+        if (IsConsolidate()) { return TEXT("consolidate"); }
         if (IsPileIn()) { return TEXT("pile_in"); }
         if (IsNormalMove()) { return TEXT("normal_move"); }
         if (IsAdvance()) { return TEXT("advance"); }

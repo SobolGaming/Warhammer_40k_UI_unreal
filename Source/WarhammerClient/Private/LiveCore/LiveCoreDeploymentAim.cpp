@@ -53,7 +53,7 @@ FString ClickCoordinate(double Inches)
 bool FDeploymentAim::Arm(const FLiveCoreState& State, int32 Index, int32 Via)
 {
     Reset();
-    if (!CurrentDeployment(State) || !State.Deployment->Members.IsValidIndex(Index) ||
+    if (!CurrentDeployment(State) || State.Deployment->IsConsolidate() || !State.Deployment->Members.IsValidIndex(Index) ||
         !CompleteOffer(*State.Deployment) || (Via != INDEX_NONE &&
         (!State.Deployment->IsPathMove() || Via < 0 || Via >= FLiveCoreDeploymentPose::MaxWaypoints))) { return false; }
 
