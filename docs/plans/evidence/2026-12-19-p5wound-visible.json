@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "efeeeaff55b1f2ee3671258a0b179f0a316211a7",
+  "criteria": "b3cdede0e2fa77ca0f6a62565a8d7dba5ef34f20",
+  "runtimeSource": "aa5b72d9b338de42cede2f0c19e2e882ebc34d01",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 985659057,
+    "executableSha256": "731096aff5c58606978536ed6e6e544a65ec31ab620869fa2d81df5a24aab3ca",
+    "inventory": {
+      "privatePath": ".local/development/p5wound-outside-copy.json",
+      "sha256": "f94054fb0d7223165ea6d505d04986e92b492df7c5cd9ca2badf20a130c7a931"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5wound-package-result.json",
+      "sha256": "9a305c7e553ba9ecfcad328c490f7d2cf95a5999f38a5039c215b1be34bbbbcb"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "6e31208637920c330b80b27bdd060f3a375968e1",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5wound-visible-20261219T070857Z-42b6aacb4dc346bfa7a555487db6c7d1/result.json",
+    "sha256": "2f506d6373eb9eee887bc953cc79e8034baed991cca5e924f9bc818ace277549"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T07:08:57.2155461Z",
+    "finishedUtc": "2026-12-19T07:10:44.2110397Z",
+    "gameLifetimeSeconds": 104.3257045,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 11,
+    "index": {
+      "privatePath": ".local/development/p5wound-visible-captures/index.json",
+      "sha256": "befa97fbb7707d1d790a57f5adc87c65ae75c913beb47c8b9faedc896a71d236"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5wound-screen-verify.json",
+    "sha256": "0a4b7e0695d7df0c5ed62ddb99452996dca9a7c23c0a50b13be35dcdf4d0dc56"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5wound-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T07:10:46.4323839Z"
+  },
+  "P5WOUND-V1": "At 1201×721 A waited. The privacy screen handed control to B. B saw hit die 2 and the prepared price of 1 CP. Refresh kept that offer at revision 281 with no acceptance. One decline cleared the controls while updating. Core accepted once at HTTP 200, revision 289. The HUD showed the previous die 2 as a miss.",
+  "P5WOUND-V2": "Below the previous hit, the new melee wound offer showed B’s fighter, die 4, 1 CP and both choices. Refresh cleared the previous result and kept the wound offer with one acceptance. Both viewer histories matched the miss and the first wound die. No wound choice was submitted.",
+  "limits": "One round-one Strike group in a Windows x64 game. The native run recorded a critical hit. The screen run recorded a miss. No paid replacement, save or damage in this check.",
+  "log": {
+    "privatePath": ".local/development/p5wound-visible-20261219T070857Z-42b6aacb4dc346bfa7a555487db6c7d1/native.log",
+    "sha256": "2b0fed17b9d9e1ca9a29e79dd37eac87f42e54c11ae2079a703b26aa2176c159"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "aa5b72d9b338de42cede2f0c19e2e882ebc34d01"
+}
