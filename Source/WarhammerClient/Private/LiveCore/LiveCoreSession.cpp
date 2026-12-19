@@ -3764,7 +3764,7 @@ TOptional<FLiveCoreRangerReaction> RangerPath(const TSharedPtr<FJsonObject>& Pro
     const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
     const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
     FLiveCoreRangerReaction Reaction;
-    FString Selection, Result, Hash;
+    FString Selection, Result, OriginalResult, Hash;
     bool bFlight = true;
     if (!IsString(Request, TEXT("proposal_kind"), TEXT("surge_move")) || Request->Values.Num() != 14 ||
         Payload->Values.Num() != 1 || !RangerWindow(Projection, Pending, Request, Game, State) ||
@@ -3776,7 +3776,10 @@ TOptional<FLiveCoreRangerReaction> RangerPath(const TSharedPtr<FJsonObject>& Pro
         Exact(Selection, State.RequestId) || !String(Request, TEXT("source_decision_result_id"), Result) ||
         !ScoringAlias(Result, TEXT("view-result-")) ||
         !IsString(Context, TEXT("context_kind"), TEXT("triggered_movement")) || Context->Values.Num() != 7 ||
-        !IsString(Context, TEXT("selection_request_id"), *Selection) || !IsString(Context, TEXT("selection_result_id"), *Result) ||
+        // A recorded invalid path keeps the original selection but the proposal
+        // source becomes the rejected result. Both aliases are bound by OfferDigest.
+        !IsString(Context, TEXT("selection_request_id"), *Selection) ||
+        !String(Context, TEXT("selection_result_id"), OriginalResult) || !ScoringAlias(OriginalResult, TEXT("view-result-")) ||
         !Boolean(Context, TEXT("take_to_the_skies"), bFlight) || bFlight ||
         !RangerDetails(Projection, Object(Context, TEXT("descriptor")), Object(Context, TEXT("selected_unit")), State, Reaction) ||
         !IsString(Request, TEXT("unit_instance_id"), *Reaction.UnitId) ||

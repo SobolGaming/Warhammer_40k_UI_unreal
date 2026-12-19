@@ -1415,6 +1415,50 @@ bool FLiveCoreRangerPathCommandTest::RunTest(const FString& Parameters)
     Bad = Draft.Poses;
     Bad[0].ModelId = Bad[1].ModelId;
     TestTrue(TEXT("Reject duplicate member"), LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, Bad).IsEmpty());
+    // Core keeps the selection on a recorded invalid path and issues a different
+    // request with the rejected result as its source. No stale UI can resubmit.
+    {
+        FRangerReactionControl Retry;
+        if (!Retry.Build(*this) || !Retry.Install(*this, true)) { return false; }
+        Retry.Projection->SetField(TEXT("public_army_rosters"), Example->TryGetField(TEXT("public_army_rosters")));
+        if (!TestTrue(TEXT("Initial editable path"), Retry.Read() && Retry.State.Deployment.IsSet())) { return false; }
+        const auto Previous = *Retry.State.Deployment;
+        FDeploymentDraft Submitted;
+        auto TooFar = Rows;
+        TooFar[0].X = TEXT("21");
+        if (!TestTrue(TEXT("Reviewed an implausible destination"), Submitted.Review(Previous, TooFar))) { return false; }
+        Submitted.Stage = FDeploymentDraft::EStage::Submitted;
+        LiveCoreProtocol::FOutcome Rejection;
+        Rejection.Code = TEXT("proposal_invalid");
+        Rejection.bCommitted = true;
+        Rejection.Revision = 97;
+        TestTrue(TEXT("Recorded 422"), LiveCoreProtocol::ApplyKnownCommandOutcome(Rejection, 422, true, Retry.State));
+        const FString Fresh = TEXT("view-request-") + FString::ChrN(64, TEXT('e'));
+        const FString Failed = TEXT("view-result-") + FString::ChrN(64, TEXT('f'));
+        auto Reissued = Retry.Projection->GetObjectField(TEXT("pending_proposal"));
+        Retry.Root->SetNumberField(TEXT("session_revision"), 97);
+        Retry.Pending->SetStringField(TEXT("request_id"), Fresh);
+        Retry.BoardUI->SetStringField(TEXT("request_id"), Fresh);
+        Reissued->SetStringField(TEXT("request_id"), Fresh);
+        Reissued->SetStringField(TEXT("source_decision_result_id"), Failed);
+        if (!TestTrue(TEXT("New editor, original context and no acceptance"), Retry.Read() && Retry.State.Deployment &&
+            Retry.State.Error.Contains(TEXT("HTTP 422")) && !Retry.State.AcceptedActionCount &&
+            !Previous.Matches(*Retry.State.Deployment))) { return false; }
+        Submitted.OnSessionChanged(Retry.State);
+        TestTrue(TEXT("No retained submission"), !Submitted.Offer && Submitted.Rows.IsEmpty() && Submitted.Poses.IsEmpty());
+        TestTrue(TEXT("Review correction separately"), Submitted.Review(*Retry.State.Deployment, Rows));
+        const auto Corrected = LiveCoreProtocol::MakeDeploymentCommand(*Retry.State.Deployment, TEXT("correction"), Submitted.Poses);
+        E01::FCommandEnvelope NewEnvelope;
+        TestTrue(TEXT("Only the new path reference is submitted"), E01::ReadCommandEnvelope(Corrected, NewEnvelope, Error,
+            E01::EWireProfile::Contract49) && NewEnvelope.RequestId.IsSet() && NewEnvelope.ExpectedSessionRevision == 97 &&
+            NewEnvelope.RequestId->Equals(Fresh, ESearchCase::CaseSensitive) && !Corrected.Contains(Retry.PathRequest));
+        const auto Rebound = *Retry.State.Deployment;
+        Reissued->SetStringField(TEXT("source_decision_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('1')));
+        TestTrue(TEXT("Source-only drift also invalidates review"), Retry.Read() && Retry.State.Deployment &&
+            !Rebound.Matches(*Retry.State.Deployment));
+        Reissued->GetObjectField(TEXT("context"))->SetStringField(TEXT("selection_result_id"), TEXT("invalid"));
+        TestTrue(TEXT("Both result aliases are still required"), Retry.Read() && !Retry.State.Deployment);
+    }
     auto Changed = Offer;
     Changed.RangerBoardDigest.Reset();
     TestTrue(TEXT("No unbound board"), !Changed.Matches(Offer) &&

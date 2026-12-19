@@ -1,6 +1,7 @@
 """Path of the Outcast on a dedicated Core 49.3.0 host at 127.0.0.1:19159.
 
 --prepare selects B's Rangers and stops at their path request.
+--prepare-recovery also records one invalid path and verifies the new request.
 --verify checks both histories after one +0.25 inch X translation in the client.
 Never resume setup, retry a mutation or answer A's next unit selection.
 """
@@ -11,6 +12,7 @@ import json
 import os
 import re
 import runpy
+import secrets
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -194,13 +196,58 @@ def verify(saved):
         check_events(events, baseline[viewer], request)
 
 
+def recovery_game():
+    """Record one well-formed but overlong path before opening the editor."""
+    saved = prepare()
+    session = saved["session_id"]
+    before = saved["baseline"][B]
+    cid = "ranger-invalid-" + secrets.token_hex(16)
+    payload = dict(proposal_request_id=before["request"], proposal_kind="surge_move",
+                   movement_phase_action="surge_move", unit_instance_id=RANGERS, witness=witness(before["models"]))
+    for path in payload["witness"]["model_paths"]:
+        path["poses"][1]["position"]["x"] = path["poses"][0]["position"]["x"] - 7
+    result = core.request(B, f"/sessions/{session}/commands", dict(
+        schema_version="session-command-envelope-v3-viewer-identities", session_id=session, command_id=cid,
+        expected_session_revision=before["revision"], request_id=before["request"], result_id=cid + "-result",
+        submission=dict(submission_kind="parameterized_payload", payload=payload)), expected=422)
+    core.check_metadata(result["session"], session, B)
+    require(result["schema_version"] == "session-command-outcome-v47-contract" and result["command_id"] == cid
+            and result["committed"] is True and result["accepted"] is False, "expected one recorded rejection")
+    for viewer in (B, A):
+        old = saved["baseline"][viewer]
+        row, view, request = surge.snapshot(session, viewer, surge.MOVE)
+        events = surge.multi.viewer_events(session, viewer, old, row, view)
+        require(row["rows"] == old["rows"] and row["ledgers"] == old["ledgers"]
+                and row["request"] != old["request"] and [e["event_type"] for e in events] == [
+                    "decision_recorded", "triggered_movement_invalid", "decision_requested",
+                ], "changed board or unexpected rejection history")
+        record, invalid, issued = (e["payload"] for e in events)
+        previous = record["request"]["payload"]["proposal_request"]
+        replacement = view["pending_proposal"]
+        failed = record["result"]
+        require(digest(record["request"]) == old["decision"] and digest(issued) == digest(surge.decision(request))
+                and failed["actor_id"] == B and failed["request_id"] == invalid["request_id"] == old["request"]
+                and failed["result_id"] == invalid["result_id"] == replacement["source_decision_result_id"]
+                and invalid["unit_instance_id"] == RANGERS and invalid["violation_code"].strip()
+                and replacement == request["payload"]["proposal_request"] and replacement["request_id"] == row["request"]
+                and replacement["source_decision_result_id"] != previous["source_decision_result_id"]
+                and replacement["context"]["selection_result_id"] == previous["source_decision_result_id"]
+                and replacement == dict(previous, request_id=row["request"], source_decision_result_id=failed["result_id"],
+                                        spatial_context_hash=replacement["spatial_context_hash"]),
+                "incorrect rejection or replacement links")
+        row.update(expected=old["expected"], limit=old["limit"], models=old["models"])
+        saved["baseline"][viewer] = row
+    return saved
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--prepare", type=Path)
+    mode.add_argument("--prepare-recovery", type=Path)
     mode.add_argument("--verify", type=Path)
     args = parser.parse_args()
-    path = args.verify or args.prepare
+    path = args.verify or args.prepare or args.prepare_recovery
     prefix = "p4rpath-"
     require(path.is_absolute() and re.fullmatch(prefix + r"[0-9a-f]{32}\.json", path.name)
             and core.LOCAL.resolve() == core.LOCAL and path.resolve() == core.LOCAL / path.name,
@@ -214,7 +261,9 @@ def main():
         print("PASS — both views confirm five Ranger paths, ten unchanged models and A's next unit selection.")
         return
     require(not path.exists(), "receipt already exists")
-    saved = prepare()
+    saved = recovery_game() if args.prepare_recovery else prepare()
+    if args.prepare_recovery:
+        print("Verified one recorded HTTP 422 and both replacement aliases.")
     private = json.dumps(saved, allow_nan=False)
     require(len(private.encode()) <= 8192, "oversized receipt")
     with path.open("x", encoding="utf-8") as stream:

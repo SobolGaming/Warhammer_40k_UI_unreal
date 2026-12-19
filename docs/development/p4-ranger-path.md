@@ -105,14 +105,14 @@ python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
 if ($LASTEXITCODE -ne 0) { throw 'Verifier controls failed.' }
 ```
 
-Use the same terminal 1 setup and a new terminal 2 session. The native check exercises the path, refresh, handoff and one accepted move. Stop before the next command.
+Use the same terminal 1 setup and a new terminal 2 session. In this disposable game only, the helper first submits a seven-inch path beyond any possible allowance. It requires one recorded HTTP 422, unchanged models and CP and a fresh request linking the original selection to the rejected result in both views. The native check opens that new request and exercises the path, refresh, handoff and one accepted move. Stop before the next command.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
 & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
 $receiptPath = Join-Path (Get-Location).Path ('.local/p4rpath-' + [guid]::NewGuid().ToString('N') + '.json')
-& ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_ranger_path.py --prepare $receiptPath
+& ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_ranger_path.py --prepare-recovery $receiptPath
 if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
 $report = Join-Path (Get-Location).Path ('.local/ranger-' + [guid]::NewGuid().ToString('N'))
 try {
