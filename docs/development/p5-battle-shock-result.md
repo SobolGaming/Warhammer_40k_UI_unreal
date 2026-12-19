@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5shock-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5shock-native.json) and [P5SHOCK-V1 and V2](../plans/evidence/2026-12-19-p5shock-visible.json) passed. Reproduction is optional.
+
 ## P5SHOCK-V1 — Read the recorded test
 
 1. Open as A and check there is no earlier result. Hand off to B and check B’s Terror of Khorne offer against A.

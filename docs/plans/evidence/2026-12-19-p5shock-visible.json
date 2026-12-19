@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "cb085ccd8088480677365d952e7795f1af438856",
+  "criteria": "6879ac1471ae643256477ba7ac11f26a03fefba5",
+  "runtimeSource": "afefbcadc8c395ff085c5e9bf1f465848c238fb3",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 983971505,
+    "executableSha256": "c6ce56b24b2a990c2bc36690fbe1452f8a9252e405092337095204e5757389f7",
+    "inventory": {
+      "privatePath": ".local/development/p5shock-outside-copy.json",
+      "sha256": "3154942de525fd86dd8f4c52ef6ca5ee4718538321907e77e0ecd44f161d226b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5shock-package-result.json",
+      "sha256": "f37a89f2c5a982ab11c89d34284bfcfc9ad0ead8ef99897f3a4f26d9c55883bb"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "b48da3ac541739a2e80dc571b8d9295efa850744",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5shock-visible-20261219T052259Z-a9030aa80f524080a3b1b6c75ad8bf4d/result.json",
+    "sha256": "e02e4f00750fe6b310e714a3848c3e4eac631529a488848d091c1cc11dbf9527"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T05:22:59.9560523Z",
+    "finishedUtc": "2026-12-19T05:23:59.9560398Z",
+    "gameLifetimeSeconds": 57.3399348,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 12,
+    "index": {
+      "privatePath": ".local/development/p5shock-visible-captures/index.json",
+      "sha256": "4adc90799ab5241c7dcfb643d0080721c47f3bf298789db281276a8f7f0f18b0"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5shock-screen-verify.json",
+    "sha256": "73b7846bbb00c680e7efdde056ae33e3a8dcca836c817bb750c3cddce93f0cce"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5shock-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T05:24:02.2779559Z"
+  },
+  "P5SHOCK-V1": "A saw no previous result. After a private handoff B selected A’s vehicle once at revision 204. Above the wait, the HUD showed a failed Battle-shock test on A’s unit with 2 + 1 - 1 = 2 against Leadership 6. One acceptance and HTTP 200 were visible at revision 213. Both histories confirmed every value.",
+  "P5SHOCK-V2": "The result disappeared during refresh and stayed cleared when B returned to revision 213 with one acceptance. After handoff A saw the reciprocal choice against B at revision 214, with no prior result and no commands issued by A.",
+  "limits": "Both live tests showed failures against Leadership 6. Pass and fail outcomes were checked synthetically. Other sources, further Fight actions, history transport failure and Linux remain unverified.",
+  "log": {
+    "privatePath": ".local/development/p5shock-visible-20261219T052259Z-a9030aa80f524080a3b1b6c75ad8bf4d/native.log",
+    "sha256": "abfebfd23c6a9fbc4ea8c84e9f260d329f9ecbd370dc0d7629118ef4bbb24eb0"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "afefbcadc8c395ff085c5e9bf1f465848c238fb3"
+}
