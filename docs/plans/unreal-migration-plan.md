@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 332, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 333, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,37 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-END1 — Choose the end of turn mission order
 
-[PR #60](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/60) merged at 2026-12-19 10:11:37 UTC as `9747344a535fd39da2823e9141abec1b60641190`. Branch `codex/p5-score-order` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue from [the Consolidate check](../development/p4-fight-consolidate.md) after A’s vehicle is destroyed. Core still reports Fight while it asks B for mission order.
+[PR #60](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/60) merged at 2026-12-19 10:11:37 UTC as `9747344a535fd39da2823e9141abec1b60641190`. [PR #61](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/61) starts there on `codex/p5-score-order`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue from [the Consolidate check](../development/p4-fight-consolidate.md) after A’s vehicle is destroyed. Core still reports Fight while it asks B for mission order.
 
 ### Implementation
 
-- [ ] Show readable names for the two public mandatory choices, Outmanoeuvre and fixed Bring It Down. Keep the issued order, exact viewer identities and original finite option IDs. Distinguish choosing the next mission from awarding points.
-- [ ] Only B can act on this offer. Reject inconsistent timing, owner, participants and options. Invalidate old controls on refresh and handoff. Preserve unrelated sequencing.
-- [ ] Choose Bring It Down first, read the resulting board and stop at the next decision. Leave other mission pairs, scoring summaries, further commands and local score calculations outside this change.
+- [x] Show readable names for the two public mandatory choices, Outmanoeuvre and fixed Bring It Down. Keep the issued order, exact viewer identities and original finite option IDs. Distinguish choosing the next mission from awarding points.
+- [x] Only B can act on this offer. Reject inconsistent timing, owner, participants and options. Invalidate old controls on refresh and handoff. Preserve unrelated sequencing.
+- [x] Choose Bring It Down first, read the resulting board and stop at the next decision. Leave other mission pairs, scoring summaries, further commands and local score calculations outside this change.
 
 ### Verification
 
-- [ ] Run independent reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Check the selected order against both public histories, mission events, next request, surviving vehicle and normal shutdown.
+- [x] Run independent reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Check the selected order against both public histories, mission events, next request, surviving vehicle and normal shutdown.
 - [ ] **P5ORDER-V1 — Check the mission choices.** Open as A and verify the wait, hand off privately to B, inspect the two named choices and refresh. Verify the board and zero acceptances.
 - [ ] **P5ORDER-V2 — Choose Bring It Down first.** Submit once. Check HTTP 200, one acceptance, the new decision and no stale scoring options. Hand off to A, inspect the corresponding view, close and compare with both histories. Leave the next decision unanswered.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-score-order.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Both initial reviewers found a shared timing signal could block ordinary end-of-turn choices. At `a8e4aac` scoring options could also survive an unrelated timing context. The replacement checks mission references and adds regression cases for both. A separate exploratory script queried an earlier revision after the choice and failed its history check. The tracked verifier collects that evidence before the selection.
+
+At `fb57673` both fresh reviewers still found a conflict with delayed mission Actions such as Cleanse. At `57ecc32` review caught a valid continuation, two accepted setup spellings and a mismatched participant round. At `2d69f6f` the requirements review passed, but CODE found a missing July pack and a partial option list could still cause problems. The replacement checks pack consistency and the published inventories. July coverage is synthetic. Live runs use December.
+
+Codex verified runtime `814855cd979274e1fb8b58a26400e4cc1ff8d766` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [622 checks and both source reviews](evidence/2026-12-19-p5order-native.json) passed. The initial build emitted existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No such warnings appeared in the incremental rebuild. E02 is unchanged. B chose Bring It Down first. Both public histories confirmed the order and the new decision. Core recorded 4 VP for Bring It Down and 8 total for B. B’s round-two Blessings remained unanswered. Neither vehicle state nor command points changed during ordering. The dedicated host exited normally in 4.82 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. The larger-menu fallback has no direct regression test. Other mission pairs, scoring summaries and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `814855c` has 50 files (987,520,689 bytes). The nested executable SHA-256 is `276da11f16d367029b1026987b56751b0aa3a85c3b6803d902cc87b54d0ed613`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-score-order.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5order\814855c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-FI13 — Show the Counteroffensive offer and its blocked decline
 
