@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 355, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 356, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-TR1 — Choose the Ranger reaction during the opposing Movement phase
+
+[PR #68](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/68) merged at 2026-12-19 13:42:46 UTC as `0c56ebbce9e379c54ba61570919a1a8d98be2d3e`. Branch `codex/p4-ranger-reaction` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Cover Path of the Outcast after a Normal Move with one eligible Ranger unit. Core calls the following proposal `surge_move` and specifies normal movement in the nested descriptor. Leave editing and sending the path for P4-TR2. Other triggers and a full tournament roster remain separate.
+
+### Implementation
+
+- [ ] Read the current viewer’s optional Ranger reaction, including source, timing, eligible squad, supplied allowance and the two exact options. Keep the turn owner distinct from the reacting player.
+- [ ] Show B the offered choice and decline actions. Send only the chosen option once. Preserve ordinary finite decisions and reject stale or malformed Ranger requests.
+- [ ] Show the pending path, unit and Core distance read-only. Do not fabricate a path, assume a roll, decide eligibility or give A controls for B.
+
+### Verification
+
+- [ ] Run both source reviews, controls for wrong viewers and malformed payloads, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live reaction. Verify the recorded option, requested path and selected unit in both viewer histories. Core omits the internal scope event from that feed.
+- [ ] **P4SURGE-V1 — Check the reaction.** Open as A and check the 15 Rangers with no action for A. Hand off privately to B. Verify B’s unit, distance, choose and decline actions. Refresh without changing the revision or submitting.
+- [ ] **P4SURGE-V2 — Select once and stop at the path.** Choose the Rangers once. Check HTTP 200, one acceptance, newer revision and the same unit and allowance with no path controls. Verify A cannot act, all positions and CP remain unchanged and both processes exit normally.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-ranger-reaction.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P3-SEL3 — Inspect a placed model by pointing at it without changing selection
 
