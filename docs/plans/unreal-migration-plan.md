@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 305, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 306, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,7 +10,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-FI6 — Choose and review one melee profile against one engaged enemy
 
-[PR #51](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/51) merged at 2026-12-19 06:19:09 UTC as `93730de034f952fd17669b44ad0ff0bc51e540e5`. Branch `codex/p5-melee-declaration` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [B’s decline for the selected fighter](../development/p5-selected-fighter.md) through one [melee declaration](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/contracts/schemas/proposal-payload.schema.json#L1474).
+[PR #51](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/51) merged at 2026-12-19 06:19:09 UTC as `93730de034f952fd17669b44ad0ff0bc51e540e5`. [PR #52](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/52) starts there on `codex/p5-melee-declaration`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [B’s decline for the selected fighter](../development/p5-selected-fighter.md) through one [melee declaration](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/contracts/schemas/proposal-payload.schema.json#L1474).
 
 ### Observed variation
 
@@ -18,17 +18,33 @@ A second disposable game on the pinned Core stopped before any dice at a defensi
 
 ### Implementation
 
-- [ ] Support B’s first round melee offer with one placed fighter, one engaged enemy, two fixed profiles on one physical weapon and no selections for abilities or extra attacks. Verify the actor, projection, proposal copies, interaction, models, targets and issued profile bindings. Keep unsupported offers read-only.
-- [ ] Start with no choice. Let B review a single profile, edit the draft and confirm explicitly. Show the effective attack count from Core. Clear stale selection on refresh, handoff and dispatch. Do not calculate attacks or outcomes.
-- [ ] Confirm Strike once with all 7 attacks assigned to the offered enemy. Preserve the activation and proposal IDs. Stop at the first stratagem prompt. Core can give A a defensive choice before B’s Command Re-roll. Do not answer either prompt. Exclude split allocations, multiple weapons, extra choices and all subsequent answers.
+- [x] Support B’s first round melee offer with one placed fighter, one engaged enemy, two fixed profiles on one physical weapon and no selections for abilities or extra attacks. Verify the actor, projection, proposal copies, interaction, models, targets and issued profile bindings. Keep unsupported offers read-only.
+- [x] Start with no choice. Let B review a single profile, edit the draft and confirm explicitly. Show the effective attack count from Core. Clear stale selection on refresh, handoff and dispatch. Do not calculate attacks or outcomes.
+- [x] Confirm Strike once with all 7 attacks assigned to the offered enemy. Preserve the activation and proposal IDs. Stop at the first stratagem prompt. Core can give A a defensive choice before B’s Command Re-roll. Do not answer either prompt. Exclude split allocations, multiple weapons, extra choices and all subsequent answers.
 
 ### Verification
 
-- [ ] Run two independent source reviews, offline controls, Editor and Game builds, Unit and Camera tests, Resources, Managed, Attach and one live confirmation. Check both players’ histories, original activation, submitted allocation and resulting decision, and normal cleanup.
+- [x] Run two independent source reviews, offline controls, Editor and Game builds, Unit and Camera tests, Resources, Managed, Attach and one live confirmation. Check both players’ histories, original activation, submitted allocation and resulting decision, and normal cleanup.
 - [ ] **P5MELEE-V1 — Choose a melee profile.** A waits. Hand off to B. Confirm the fighter and target. Check Strike has 7 and Sweep has 19 attacks. Review Sweep, edit the selection and refresh. Check no draft, no acceptance and no default selection.
 - [ ] **P5MELEE-V2 — Send the reviewed declaration.** Select Strike and review 7 attacks on A. Confirm once. Expect HTTP 200 and one acceptance. Verify the old controls clear. Expect B’s Command Re-roll after the hit rolls or B waiting for A’s defensive choice. In the latter case hand off to A and verify Frenzied Resilience. Close without another command and verify both histories and normal exits.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-melee-declaration.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+The initial build of `085244a` passed through Managed. The updated verifier replayed both players’ recorded histories on each route, including the defender prompt. Both independent reviews and all checks ran again on the expanded candidate.
+
+The first Managed attempt on the updated source stopped at CORE_START before client launch while the diagnostic still owned a server. It passed on the same verified copy after the diagnostic stopped normally. The failed run is retained separately.
+
+Codex verified runtime `3ad8a1272411cc494cc9b6baf3c1e8a33845c0c4` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [497 checks and both source reviews](evidence/2026-12-19-p5melee-native.json) passed. The first build showed the existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. E02 was unchanged. A waited. B inspected Strike and Sweep. A refreshed offer rejected the previous review and an empty profile selection. One committed HTTP 200 declared Strike. Both histories confirmed one physical weapon, all 7 attacks allocated to A, unchanged models and CP and A’s Frenzied Resilience opportunity. B waited without the ability to submit for A. One placed model per side, one physical weapon, two fixed profiles and one engaged target. Multiple weapons, split allocations, additional attack/ability choices, subsequent answers and Linux are unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `3ad8a12` has 50 files (985,160,369 bytes). The nested executable SHA-256 is `1d318ed5984d75659493f915c88de3aa75b896161f25fb132c3e5b27ec1e8643`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-melee-declaration.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5melee\3ad8a12\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-FI5 — Inspect Apoplectic Clarity for the selected fighter
 
