@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "9e85b808bef129b73d430d7d3ca136a147d2c0a8",
+  "criteria": "af226d1225d02935fc7c13a304d8ad4b64e1e20d",
+  "runtimeSource": "929eef5aa8d45d0736bd40d4b85e620ee8902dba",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 986986161,
+    "executableSha256": "0bcc3a2784e7f4c7e85f8d3a4a0cbc1d8b89cc5e040bed3aebbc53fd6fc8697b",
+    "inventory": {
+      "privatePath": ".local/development/p5save-outside-copy.json",
+      "sha256": "056f52ad8cf6a977c960ac3f63a1e2dd6bcf80a9d05bf8aff62d61bb1c069143"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5save-package-result.json",
+      "sha256": "07dd5658d600c78ca58b1517723cfe1c2837354625e583fc6a0bc2d3da3bbfe4"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "a35e1c68b9cbf11a88207d9f321e04c1004aebed",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5save-visible-20261219T093744Z-1a8d56c8f39749219b6f7458452fc00e/result.json",
+    "sha256": "325e40b36e35af916b18dff956f8edd5fc30893449170b6c94fcbec0be3a3f3e"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T09:37:44.5754518Z",
+    "finishedUtc": "2026-12-19T09:40:02.5711273Z",
+    "gameLifetimeSeconds": 135.3933865,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 20,
+    "index": {
+      "privatePath": ".local/development/p5save-visible-captures/index.json",
+      "sha256": "b48c8f3359dbad40213f1d030260c4959f9966cfe4af2d7c3f185b284c873438"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5save-screen-verify.json",
+    "sha256": "44cf391310694355cd94d7a4e4900e0580392681b609563297f4ed98f4cd9d6f"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5save-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T09:40:05.1050347Z"
+  },
+  "P5SAVE-V1": "Player A saw the defender, B’s turn, the first invulnerable save of 4 and the 1 CP price. Both vehicles started at 24 wounds. Refresh kept the offer with zero acceptances. One Command Re-roll produced HTTP 200, one acceptance and a failed save from 4 to 3 for 1 CP.",
+  "P5SAVE-V2": "A could choose a fighter in Remaining Combats. A’s vehicle had 8 of 24 wounds and B’s had 24. Refresh cleared the result and retained the decision. The handoff hid the board. B saw a wait, zero local acceptances, no save result and the same wounds. No further action was submitted.",
+  "limits": "This game covered survival and a failed re-roll. The native session covered destruction. Successful saves and earlier lethal suppression have synthetic coverage only. Linux remains untested.",
+  "log": {
+    "privatePath": ".local/development/p5save-visible-20261219T093744Z-1a8d56c8f39749219b6f7458452fc00e/native.log",
+    "sha256": "9e6521c990985472fa8ab16b1a41d79517dff66e6758be536b9bd732d8255900"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "929eef5aa8d45d0736bd40d4b85e620ee8902dba"
+}

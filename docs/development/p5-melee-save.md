@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5save-client-executable.txt' -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5save-native.json) and [P5SAVE-V1 and V2](../plans/evidence/2026-12-19-p5save-visible.json) passed. Reproduction is optional.
+
 ## P5SAVE-V1 — Pay for the first save
 
 1. Open as A. Confirm an invulnerable save for A’s vehicle while B remains active. Check the face against the preparation output and the 1 CP price against the issued offer. Refresh without submitting.
@@ -94,7 +96,6 @@ $taskExe = (Get-Content -LiteralPath './.local/p5save-client-executable.txt' -Ra
 & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' | Select-Object status
 & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p5_melee_save.py --verify $receiptPath
 if ($LASTEXITCODE -ne 0) { throw 'Check both player views.' }
-(Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).baseline.'player-b'.summary
 ```
 
 ## Automated live checks
@@ -125,7 +126,6 @@ try {
 } finally { $env:WH_P5SAVE_DISPOSABLE_SESSION = $null }
 & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p5_melee_save.py --verify $receiptPath
 if ($LASTEXITCODE -ne 0) { throw 'Check both player views.' }
-(Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).baseline.'player-b'.summary
 ```
 
 Stop terminal 1 with Ctrl+C after testing. For graphical verification start again at **Dedicated game** with a fresh server and receipt.
