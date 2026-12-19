@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 323, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 324, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-FI11 — Return the attack and finish the Fight with both vehicles in play
 
-[PR #57](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/57) merged at 2026-12-19 08:52:40 UTC as `ba9cff230204393021434d09fa53d156837edb1e`. Branch `codex/p5-return-fight` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue from the alternative [defender survival](../development/p5-melee-damage.md) outcome. Reuse [melee review](../development/p5-melee-declaration.md) and [Consolidate in place](../development/p4-fight-consolidate.md).
+[PR #57](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/57) merged at 2026-12-19 08:52:40 UTC as `ba9cff230204393021434d09fa53d156837edb1e`. [PR #58](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/58) starts there on `codex/p5-return-fight`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue from the alternative [defender survival](../development/p5-melee-damage.md) outcome. Reuse [melee review](../development/p5-melee-declaration.md) and [Consolidate in place](../development/p4-fight-consolidate.md).
 
 ### Implementation
 
-- [ ] Allow A’s normal Remaining Combats activation while B remains active. Bind the engaged pair and issued fighter to the current player. Keep the board preview separate from submission. A’s attack must target B and use the actual effective attacks from the chosen Strike or Sweep profile.
-- [ ] Support a reviewed Stay during ongoing Consolidation for B and then A when both vehicles survive. Reject stale or mixed requests, prior actors and movement payload additions. Core owns damage, round progression and the next choice.
-- [ ] Cover one return Strike with both vehicles surviving through the next Command phase. Leave more fighters, a consolidation path, extra attacks and the next Command answer out of scope.
+- [x] Allow A’s normal Remaining Combats activation while B remains active. Bind the engaged pair and issued fighter to the current player. Keep the board preview separate from submission. A’s attack must target B and use the actual effective attacks from the chosen Strike or Sweep profile.
+- [x] Support a reviewed Stay during ongoing Consolidation for B and then A when both vehicles survive. Reject stale or mixed requests, prior actors and movement payload additions. Core owns damage, round progression and the next choice.
+- [x] Cover one return Strike with both vehicles surviving through the next Command phase. Leave more fighters, a consolidation path, extra attacks and the next Command answer out of scope.
 
 ### Verification
 
-- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Prepare the paid hit and save route. Check both histories, four accepted commands, model health, CP ledgers and normal exits.
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Prepare the paid hit and save route. Check both histories, four accepted commands, model health, CP ledgers and normal exits.
 - [ ] **P5RETURN-V1 — Return the attack.** Verify A’s activation in B’s turn. Preview, refresh and select once. Inspect the effective profiles and target, review and confirm Strike once. Verify A waits and both models remain.
 - [ ] **P5RETURN-V2 — Stay with both vehicles.** Hand off to B and confirm Stay. Hand back to A and confirm Stay. Check unchanged poses and four acceptances across both histories. Leave the new Command request unanswered, close and verify both histories and cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-return-fight.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `660652e6c93867ce2bd8767148bf207692f1aea2` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [585 checks and both source reviews](evidence/2026-12-19-p5return-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. In B’s turn A activated and declared Strike into B. A had 16 of 24 wounds. B fell from 24 to 8. Core offered 7 Strike or 19 Sweep attacks and accepted all 7 Strike attacks. B then A stayed in place. Both histories verified the four commands and the next round. The dedicated host exited normally in 3.81 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Two single-model vehicles. No paid user save action, objective path or Linux coverage.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `660652e` has 50 files (986,465,969 bytes). The nested executable SHA-256 is `6906b9b5b1b188b543cd6fa80556ac7b93126a7671eb8a4e8b9666967b4ad071`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-return-fight.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5return\660652e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-FI2 — Review staying in place during Consolidate after destroying the defender
 
