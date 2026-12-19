@@ -464,6 +464,7 @@ enum class ELiveCoreShootingChoice : uint8 { Fire, HoldFire };
 
 struct FLiveCoreShootingOffer
 {
+    static constexpr int32 MaxEligibleWeapons = 3;
     FString SessionId;
     FString ViewerId;
     FString RequestId;
