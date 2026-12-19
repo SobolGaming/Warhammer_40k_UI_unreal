@@ -469,6 +469,21 @@ class SubmittedRetreatTests(unittest.TestCase):
         self.assertEqual((result["actor"], result["phase"], result["decision"]), (B, "movement", "select_movement_unit"))
         self.command.assert_not_called()
 
+    def test_cp_credits_must_precede_step_and_command_completion_for_each_viewer(self):
+        for viewer in (A, B):
+            events = self.events[viewer]
+            second = [e for e in events if e["event_type"] == "command_points_gained"][-1]
+            step = next(e for e in events if e["event_type"] == "command_step_started")
+            end = [e for e in events if e["event_type"] == "battle_phase_completed"][-1]
+            for left, right in ((second, step), (second, end), (step, end)):
+                with self.subTest(viewer=viewer, swap=(left["event_type"], right["event_type"])):
+                    fields = ("event_type", "payload")
+                    first = {k: left[k] for k in fields}
+                    last = {k: right[k] for k in fields}
+                    with patch.dict(left, last), patch.dict(right, first), self.assertRaises(SystemExit):
+                        check.verify(self.saved)
+        self.command.assert_not_called()
+
     def test_stale_edited_or_unbound_path(self):
         for viewer in (A, B):
             events = self.events[viewer]

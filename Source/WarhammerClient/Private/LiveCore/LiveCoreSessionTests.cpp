@@ -1740,6 +1740,18 @@ bool FLiveCoreRetreatSelectionTest::RunTest(const FString& Parameters)
     Option->SetStringField(TEXT("option_id"), TEXT("fall_back:ordered_retreat:fly_take_to_skies"));
     TestTrue(TEXT("No suffixed option ID"), Offered(false));
     Option->SetStringField(TEXT("option_id"), TEXT("fall_back:ordered_retreat"));
+    const TArray<TSharedPtr<FJsonValue>> Rosters = C.View->GetArrayField(TEXT("public_army_rosters"));
+    if (!TestEqual(TEXT("Two distinct army rows"), Rosters.Num(), 2)) { return false; }
+    C.View->RemoveField(TEXT("public_army_rosters"));
+    TestTrue(TEXT("Missing disclosure leaves only Remain Stationary"), Offered(false));
+    C.View->SetArrayField(TEXT("public_army_rosters"), {});
+    TestTrue(TEXT("No disclosed army for the editor"), Offered(false));
+    C.View->SetArrayField(TEXT("public_army_rosters"), Rosters);
+    const auto OtherArmy = Rosters[1]->AsObject();
+    const FString Owner = OtherArmy->GetStringField(TEXT("player_id"));
+    OtherArmy->SetStringField(TEXT("player_id"), TEXT("player-a"));
+    TestTrue(TEXT("Ambiguous army leaves only Remain Stationary"), Offered(false));
+    OtherArmy->SetStringField(TEXT("player_id"), Owner);
     TestTrue(TEXT("Restored offer"), Offered(true));
     C.Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))
         ->SetArrayField(TEXT("candidate_option_ids"), {});

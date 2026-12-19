@@ -204,6 +204,12 @@ def movement_snapshot(session, viewer, kind):
 
 
 def check_command_points(events, game, before, view, active=A):
+    # This interval starts in Command and ends at the first Movement request.
+    # No credits or debits can be inserted on either side of the step.
+    ordered = ["command_points_gained", "command_points_gained", "command_step_started", "battle_phase_completed"]
+    tracked = set(ordered) | {"command_points_spent"}
+    require([e["event_type"] for e in events if e["event_type"] in tracked] == ordered,
+            "expected both CP credits before the Command step and phase completion")
     gains = [e["payload"] for e in events if e["event_type"] == "command_points_gained"]
     step, = (e["payload"] for e in events if e["event_type"] == "command_step_started")
     completed, = (e["payload"] for e in events if e["event_type"] == "battle_phase_completed")

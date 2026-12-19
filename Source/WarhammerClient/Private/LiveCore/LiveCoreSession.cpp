@@ -1177,6 +1177,20 @@ bool ConsolidateContext(const TSharedPtr<FJsonObject>& Proposal, FLiveCoreDeploy
     return !Offer.ConsolidateBoardDigest.IsEmpty();
 }
 
+// Public roster selection IDs and physical model IDs use different namespaces.
+// The action and the editor must be able to resolve the very same single army.
+FString DisclosedArmyId(const FLiveCoreState& State, const FString& PlayerId)
+{
+    const FString* Found = nullptr;
+    for (const auto& Roster : State.PublicArmyRosters)
+    {
+        if (!Exact(Roster.PlayerId, PlayerId)) { continue; }
+        if (Found || Roster.ArmyId.TrimStartAndEnd().IsEmpty()) { return {}; }
+        Found = &Roster.ArmyId;
+    }
+    return Found ? *Found : FString();
+}
+
 constexpr const TCHAR* OrderedRetreatOption = TEXT("fall_back:ordered_retreat");
 constexpr const TCHAR* OrderedRetreatMode = TEXT("ordered_retreat");
 
@@ -1203,6 +1217,7 @@ bool OrderedRetreatSelection(const TSharedPtr<FJsonObject>& Projection, const TS
         !IsString(Request, TEXT("source_rule_id"), TEXT("gw-11e-core-rules:movement-phase:move-units-step")) ||
         !String(Request, TEXT("unit_instance_id"), Unit) || !SafeId(Unit) || Request->Values.Num() != 6 ||
         !BothFightVehicles(Models) || !SinglePlacedModel(Models, Unit, State.ViewerPlayerId, Model) ||
+        DisclosedArmyId(State, State.ViewerPlayerId).IsEmpty() ||
         !IsString(Option, TEXT("option_id"), OrderedRetreatOption) || Option->Values.Num() != 3 ||
         !IsString(Option, TEXT("label"), TEXT("Fall Back - Ordered Retreat")) ||
         !IsString(Payload, TEXT("unit_instance_id"), *Unit) || !IsString(Payload, TEXT("movement_phase_action"), TEXT("fall_back")) ||
@@ -3522,15 +3537,8 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         Offer.Members.Add(MoveTemp(Member));
     }
 
-    // Roster selection IDs and physical instance IDs are different namespaces.
-    // This slice can resolve the army only for a player with one disclosed army.
-    for (const auto& Roster : State.PublicArmyRosters)
-    {
-        if (!Exact(Roster.PlayerId, Offer.PlayerId)) { continue; }
-        if (!Offer.ArmyId.IsEmpty()) { return {}; }
-        Offer.ArmyId = Roster.ArmyId;
-    }
-    if (Offer.ArmyId.TrimStartAndEnd().IsEmpty() || !Offer.HasPlacementContext()) { return {}; }
+    Offer.ArmyId = DisclosedArmyId(State, Offer.PlayerId);
+    if (Offer.ArmyId.IsEmpty() || !Offer.HasPlacementContext()) { return {}; }
     Offer.ProposalDigest = OfferDigest(Proposal);
     if (!Exact(Offer.ProposalDigest, OfferDigest(Object(Projection, TEXT("pending_proposal"))))) { return {}; }
     return Offer;
