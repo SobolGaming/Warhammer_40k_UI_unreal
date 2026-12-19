@@ -650,7 +650,7 @@ public:
                             {
                                 const auto& Save = Value.SaveRoll.GetValue();
                                 return FText::FromString(FString::Printf(
-                                    TEXT("Defender   /   %s\nSave die   /   %d\n\nCommand Re-roll   /   Offered cost %d CP. Decline to keep this die."),
+                                    TEXT("Player B's turn\nDefender   /   %s\nSave die   /   %d\n\nCommand Re-roll   /   Offered cost %d CP. Decline to keep this die."),
                                     *Save.UnitId, Save.First, Save.Cost));
                             }
                             if (Value.HitRoll.IsSet() || Value.WoundRoll.IsSet())

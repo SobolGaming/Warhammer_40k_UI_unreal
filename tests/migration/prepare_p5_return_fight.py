@@ -259,9 +259,12 @@ def saves(tail, defender, sequence, profile, dice, group, remaining, evidence, r
                 and detail["allocated_model_id"] == models[defender] and digest(detail["roll_state"]) == digest(state)
                 and type(detail["unmodified_roll"]) is int and detail["unmodified_roll"] == state["current_total"]
                 and type(detail["successful"]) is bool and type(detail["final_roll"]) is int
-                and type(detail["target_number"]) is int and detail["resolution_rule"].strip()
+                and type(detail["target_number"]) is int and detail["target_number"] > 0
+                and digest(detail["target_number"]) == digest(detail["option"]["characteristic_target_number"])
                 and detail["save_kind"] == detail["option"]["save_kind"] in ("armour", "invulnerable")
-                and any(digest(o) == digest(detail["option"]) for o in detail["save_options"]), "wrong saving throw")
+                and sum(digest(o) == digest(detail["option"]) for o in detail["save_options"]) == 1, "wrong saving throw")
+        rules = (detail["save_kind"] + "_save",) if detail["successful"] else ("failed", "unmodified_1")
+        require(detail["resolution_rule"] in rules, "save rule contradicts Core outcome")
         damage_event = tail[0]
         applied = take(tail, STEP)
         outcome = applied["payload"]

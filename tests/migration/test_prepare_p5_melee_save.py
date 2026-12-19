@@ -68,7 +68,7 @@ def death(collateral=False, before_paid=False):
             before["saves"].append(dict(index=1, face=1, die=digest(original)))
         state = dict(original_result=original, current_total=1, current_values=[1], result_override=None, rerolls=[])
         for detail in (throw, damage["payload"]["saving_throw"]):
-            detail.update(unmodified_roll=1, final_roll=1, roll_state=deepcopy(state))
+            detail.update(unmodified_roll=1, final_roll=1, resolution_rule="unmodified_1", roll_state=deepcopy(state))
         for step in (save, damage):
             step.update(attack_context_id=context, attack_index=1)
     attacked, complete, *rest = prior.completion(B)
@@ -119,10 +119,21 @@ class SaveTests(unittest.TestCase):
         saved, events, after = prepare()
         save, damage = [e["payload"]["payload"] for e in events[6:8]]
         for throw in (save, damage["saving_throw"]):
-            throw.update(successful=True, target_number=2)
+            throw.update(successful=True, target_number=2, resolution_rule="armour_save")
+            throw["option"]["characteristic_target_number"] = 2
+        save["save_options"] = [save["option"]]
         damage.update(damage_application=None, feel_no_pain=None)
         after[0]["health"][A][1] = 13
         self.assertIs(verify(saved, events, after)["successful"], True)
+
+    def test_rejects_contradictions_even_when_damage_echo_matches(self):
+        for rule in ("armour_save", "invulnerable_save", "unknown"):
+            saved, events, after = prepare()
+            save, damage = [e["payload"]["payload"] for e in events[6:8]]
+            for throw in (save, damage["saving_throw"]):
+                throw["resolution_rule"] = rule
+            with self.subTest(rule=rule), self.assertRaisesRegex(SystemExit, "save rule"):
+                verify(saved, events, after)
 
     def test_lethal_save_with_and_without_collateral(self):
         for collateral in (False, True):

@@ -80,15 +80,17 @@ public:
             return false;
         }
         if (State.SaveOutcome.IsSet() || HealthA != RemainingA || HealthB != RemainingB ||
-            !State.RequestId.Equals(Request, ESearchCase::CaseSensitive) || State.ProjectionRevision != Revision)
-        { return Finish(TEXT("A save summary reappeared, or the public wounds or unanswered decision changed.")); }
+            State.ProjectionRevision != State.SessionRevision)
+        { return Finish(TEXT("A save summary reappeared, the public wounds changed or this view is stale.")); }
         if (bViewerB)
         {
             if (State.AcceptedActionCount != 0 || State.bLastCommandHasOutcome)
             { return Finish(TEXT("B inherited A's command state.")); }
             return Finish(nullptr);
         }
-        if (State.AcceptedActionCount != 1 || State.ProjectionVersion <= Delivery)
+        // Request aliases and event counters are comparable only within A's view.
+        if (State.AcceptedActionCount != 1 || State.ProjectionVersion <= Delivery ||
+            !State.RequestId.Equals(Request, ESearchCase::CaseSensitive) || State.ProjectionRevision != Revision)
         { return Finish(TEXT("Refresh did not preserve the unanswered decision.")); }
         if (!Session->BeginPlayerHandoff() || !State.bHandoffPending || !Cleared(State) ||
             !State.HandoffTargetPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) ||

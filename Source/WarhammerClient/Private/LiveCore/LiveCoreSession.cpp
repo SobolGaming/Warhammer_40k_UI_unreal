@@ -4238,7 +4238,13 @@ static bool SavePair(const FObject& Detail, const FObject& Damage, FSaveBatch& B
         !Revision(Detail, TEXT("target_number"), Target) || Target < 1 ||
         !String(Detail, TEXT("resolution_rule"), Rule) || Rule.TrimStartAndEnd().IsEmpty() ||
         !String(Detail, TEXT("save_kind"), Kind) || (!Exact(Kind, TEXT("invulnerable")) && !Exact(Kind, TEXT("armour"))) ||
-        !IsString(Option, TEXT("save_kind"), *Kind) || !Array(Detail, TEXT("save_options"), Options)) { return false; }
+        !IsString(Option, TEXT("save_kind"), *Kind) || !MatchesInteger(Option, TEXT("characteristic_target_number"), Target) ||
+        !Array(Detail, TEXT("save_options"), Options)) { return false; }
+    // Cross-check Core's explicit verdict and chosen option, without computing
+    // a save from the die, modifiers or target.
+    const TCHAR* SuccessRule = Exact(Kind, TEXT("armour")) ? TEXT("armour_save") : TEXT("invulnerable_save");
+    if (bSuccessful ? !Exact(Rule, SuccessRule) : (!Exact(Rule, TEXT("failed")) && !Exact(Rule, TEXT("unmodified_1"))))
+    { return false; }
     int32 Matches = 0;
     for (const auto& Value : *Options)
     {
@@ -4388,7 +4394,7 @@ static bool SaveRemoval(FSaveEvents& Events, const FRange& Range, const FObject&
     const FValues* Losses = nullptr;
     const FString Reason = TEXT("Deadly Demise mortal wounds for ") + SourceId + TEXT(" into ") + Batch.Attacker;
     FString Rule;
-    int64 Mortal;
+    int64 Mortal = 0;
     if (!ExactStrings(Demise, TEXT("affected_target_unit_ids"), {*Batch.Attacker}) ||
         !WoundDie(Die, TEXT("destruction_reaction.deadly_demise.mortal_wounds"), Range.Viewer, Reason, Face, Batch.Rolls, 2) ||
         !Roll || Roll->Values.Num() != 5 || !Exact(OfferDigest(Die), OfferDigest(Object(Roll, TEXT("original_result")))) ||

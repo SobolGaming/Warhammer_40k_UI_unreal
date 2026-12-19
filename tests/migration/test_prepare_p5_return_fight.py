@@ -133,9 +133,9 @@ def setup():
     paid, held, debit = payment(save, A, check.SAVE)
     rows.extend([("dice_rolled", die), ("decision_requested", fields(save))])
     first = events(rows, 100)
-    option = dict(save_kind="armour")
+    option = dict(save_kind="armour", characteristic_target_number=4)
     throw = dict(roll_state=held, target_number=4, unmodified_roll=2, final_roll=2, successful=False,
-                 save_kind="armour", option=option, resolution_rule="selected")
+                 save_kind="armour", option=option, resolution_rule="failed")
     detail = dict(throw, save_options=[option], weapon_profile_id="profile:strike", allocation_group_id="only",
                   allocated_model_id=models[A])
     step = dict(sequence_id="seq", attack_context_id=context, pool_index=0, attack_index=0, step="save", payload=detail)

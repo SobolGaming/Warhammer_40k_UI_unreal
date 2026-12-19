@@ -696,11 +696,12 @@ struct FSaveTrace
             const FString Action = FString::Printf(TEXT(R"("sequence_id":"Sequence","pool_index":0,"attack_index":%d,
                 "attack_context_id":"Sequence:pool-001:attack-%03d")"), bPaid ? 0 : 2, bPaid ? 1 : 3);
             const FString Throw = FString::Printf(TEXT(R"("roll_state":%s,"unmodified_roll":%d,"final_roll":%d,
-                "target_number":5,"successful":%s,"save_kind":"armour","option":{"save_kind":"armour","target_number":3},
-                "resolution_rule":"selected")"), *State, Face, Face - 1, bSuccess ? TEXT("true") : TEXT("false"));
+                "target_number":5,"successful":%s,"save_kind":"armour","option":{"save_kind":"armour","target_number":6,"characteristic_target_number":5},
+                "resolution_rule":"%s")"), *State, Face, Face - 1, bSuccess ? TEXT("true") : TEXT("false"),
+                bSuccess ? TEXT("armour_save") : TEXT("failed"));
             const FString Save = FString::Printf(TEXT(R"({%s,"step":"save","payload":{%s,"allocated_model_id":"DefenderModel",
                 "weapon_profile_id":"weapon:strike","allocation_group_id":"Group",
-                "save_options":[{"save_kind":"armour","target_number":3}]}})"), *Action, *Throw);
+                "save_options":[{"save_kind":"armour","target_number":6,"characteristic_target_number":5}]}})"), *Action, *Throw);
             FString Effect = TEXT(R"("damage_application":null,"feel_no_pain":null)");
             if (!bSuccess)
             {
@@ -895,6 +896,14 @@ bool FLiveCoreFightSaveOutcomeTest::RunTest(const FString& Parameters)
         return Outcome::ReadSave(Trace.Delta, Trace.Range, Trace.Choice, Trace.NextDigest, &Board).IsSet();
     };
     TestTrue(TEXT("Matches public wounds for both vehicles"), WithBoard());
+    for (const TCHAR* Rule : {TEXT("failed"), TEXT("unmodified_1"), TEXT("invulnerable_save"), TEXT("unknown")})
+    {
+        // Mutate the recorded save and its damage echo together.
+        TestFalse(TEXT("A contradictory rule cannot confirm a save"),
+            Trace.Read(Trace.Delta.Replace(TEXT("armour_save"), Rule)).IsSet());
+    }
+    TestFalse(TEXT("A different characteristic cannot confirm a save"), Trace.Read(Trace.Delta.Replace(
+        TEXT(R"("characteristic_target_number":5)"), TEXT(R"("characteristic_target_number":6)"))).IsSet());
     Board.Remaining = 24;
     TestFalse(TEXT("Stale defender wounds"), WithBoard());
     Board.Remaining = 16;
@@ -902,6 +911,8 @@ bool FLiveCoreFightSaveOutcomeTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Foreign attacking model"), WithBoard());
     if (!TestTrue(TEXT("A second roll may repeat the original face"), Trace.Load(false))) { return false; }
     const auto Failed = Trace.Read(Trace.Delta);
+    TestFalse(TEXT("A successful rule cannot confirm failure"),
+        Trace.Read(Trace.Delta.Replace(TEXT("failed"), TEXT("armour_save"))).IsSet());
     TestTrue(TEXT("An unchanged face is a new roll with Core's recorded failure"), Failed.IsSet() &&
         Failed->Original == 5 && Failed->Replacement == 5 && !Failed->bSuccessful && Failed->Cost == 1);
     if (!TestTrue(TEXT("Lethal save history"), Trace.Load(false, true))) { return false; }
