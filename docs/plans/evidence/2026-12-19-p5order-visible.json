@@ -1,0 +1,94 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "9747344a535fd39da2823e9141abec1b60641190",
+  "criteria": "fc6f499486343955b220e510ee212c9102a29ca9",
+  "runtimeSource": "814855cd979274e1fb8b58a26400e4cc1ff8d766",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 987520689,
+    "executableSha256": "276da11f16d367029b1026987b56751b0aa3a85c3b6803d902cc87b54d0ed613",
+    "inventory": {
+      "privatePath": ".local/development/p5order-outside-copy.json",
+      "sha256": "d952d0aa72e420f1b71ca7e529c450611e43c51ff804a7bed649b502ff6d34e1"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5order-package-result.json",
+      "sha256": "8204d9aba5e8b57ca4c6f9cc7ee11709dff84aa749355203947d4b969734abd3"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "0e4b6bd651eb45f1e38681f508829c511bbfb4f6",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5order-visible-20261219T105200Z-ba5ef59b2ff64399b8d4a3649d359f09/result.json",
+    "sha256": "e99259056c770f197a3c0676dba2edc8f7ecbe92b68f19d8c5478ac78b46af6c"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T10:52:00.4408206Z",
+    "finishedUtc": "2026-12-19T10:53:21.6699677Z",
+    "gameLifetimeSeconds": 78.6176937,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 16,
+    "index": {
+      "privatePath": ".local/development/p5order-visible-captures/index.json",
+      "sha256": "13fab83587a0b9917e958c0aaff507b814c88a3a8e3ef5d7cdc191d0ab756548"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5order-screen-verify.json",
+    "sha256": "b574e78f4c246315c9ee660dfc28f54f7fbf4eb915e5a15cfa241667e70bfc0c"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5order-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T10:53:24.6733744Z"
+  },
+  "P5ORDER-V1": "A waited with only B’s vehicle on the board. After a private handoff B saw the two named missions in Fight. Outmanoeuvre first and Bring It Down first remained available after refresh with zero acceptances. One earlier preparation stopped before any window opened. A survived and the mission order was unavailable. Each owned server stopped normally.",
+  "P5ORDER-V2": "Choosing Bring It Down first once hid the controls during submission. B saw HTTP 200, one acceptance and fresh Command phase choices. The surviving model kept 24 wounds at X 29.25, Y 57.46, facing 180°. A saw the privacy screen then waited with zero local acceptances. Both histories reported 4 VP for Bring It Down and 8 total for B. The next decision remained unanswered.",
+  "limits": "Only the Bring It Down first path was submitted. The next faction rule still has a generic prompt. Score summaries, other menus and Linux were outside this graphical check.",
+  "log": {
+    "privatePath": ".local/development/p5order-visible-20261219T105200Z-ba5ef59b2ff64399b8d4a3649d359f09/native.log",
+    "sha256": "98f87be989f82a7072984ef2b728c457a992488e527b111d12f2741f589bc491"
+  },
+  "closeMarkers": 1,
+  "earlierGames": {
+    "result": "UNTESTED",
+    "reason": "A survived and the mission order was unavailable.",
+    "normalExits": [
+      {
+        "privatePath": ".local/development/p5order-screen-untested-814855c-1-stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      }
+    ]
+  },
+  "helperRevision": "814855cd979274e1fb8b58a26400e4cc1ff8d766"
+}

@@ -1,0 +1,261 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "9747344a535fd39da2823e9141abec1b60641190",
+  "criteria": "fc6f499486343955b220e510ee212c9102a29ca9",
+  "runtimeSource": "814855cd979274e1fb8b58a26400e4cc1ff8d766",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 987520689,
+    "executableSha256": "276da11f16d367029b1026987b56751b0aa3a85c3b6803d902cc87b54d0ed613",
+    "inventory": {
+      "privatePath": ".local/development/p5order-outside-copy.json",
+      "sha256": "d952d0aa72e420f1b71ca7e529c450611e43c51ff804a7bed649b502ff6d34e1"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5order-package-result.json",
+      "sha256": "8204d9aba5e8b57ca4c6f9cc7ee11709dff84aa749355203947d4b969734abd3"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T103307Z-9ede9ddf/uat-stdout.log",
+      "sha256": "9530348f7f609c02e905a0ba4073af027bbca7d940b91b3a5b61a8b5530de1ed"
+    },
+    "startedUtc": "2026-12-19T10:33:07.2216935Z",
+    "finishedUtc": "2026-12-19T10:33:58.9324019Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5order-offline.json",
+    "sha256": "5f289b25cef23e681aa35ac71611b3cf18945b0cd28fe5a1d3ffea93151490ef"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T103438Z-acf383343c524e159e37cc4ada311b98/result.json",
+        "sha256": "34587ae082f284369acd3b83084291b7a5a2259c23804bea7dc093f92e299cfe"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T103445Z-9832df11a0ee451a80cc5d8f27404cd3/result.json",
+        "sha256": "adca62c7c4a63bb6bd340cfb59102f54fe627596b7a5a1ee9d23986d81fde9de"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 138,
+      "report": {
+        "privatePath": ".local/development/p5order-unit-20261219T103402Z/result.json",
+        "sha256": "a68683fad1b6082f30f076f611bf0a02511d33c45f4c0560726522f92ec0eb33"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T103534Z-a11dc089ed094a19a4a7d33cc8842c7b/result.json",
+        "sha256": "0642ef3fafac98f8c887486c80d9964c956acc7fd43f7bff0fd56743950316f0"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5order-attach-result.json",
+        "sha256": "a97aa335d28ff47a5c9aa61965f4e7a72bf13ab35023b1dd209939af66577d65"
+      }
+    },
+    "OrderSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5order-ingress-20261219T104116Z/result.json",
+        "sha256": "234e267b807ce70decf46e0b34c443b4923b71e7896e40dbc530363a635dbf30"
+      },
+      "views": {
+        "privatePath": ".local/development/p5order-ingress-verification.json",
+        "sha256": "8ae65f6a7a9624f3ef980a38f339263c5090014069f539c3466c886edb964925"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T103555Z-a6030402b5694ce1803755d82f12a6de/receipt.json",
+      "sha256": "6ab1f3a4790cabe6504ebf52ea4ab878e13b39604c5ced1f15ef6f8a4ca03fea"
+    },
+    "normalExitSeconds": 4.816831,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5order-real-outer-stop.json",
+    "sha256": "4d71cd1bc09103f438f4718e627b830c9e6376d34c8dd15928513d0136a2eda4"
+  },
+  "testsFinishedUtc": "2026-12-19T10:41:47.2177573Z",
+  "helperRevision": "814855cd979274e1fb8b58a26400e4cc1ff8d766",
+  "offlineVerifier": {
+    "passed": 322,
+    "report": {
+      "privatePath": ".local/development/p5order-verifier.json",
+      "sha256": "cf47d7004ebe83dd0ffdb6d540efc1b689daaefac3e542ad1ff01873876d2ecf"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The initial build emitted existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No such warnings appeared in the incremental rebuild. E02 is unchanged.",
+  "automatedPassed": 622,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5order-code.md",
+      "sha256": "b39f7efff7ad1a550ff28978a637a893b9be982fa9a048b6db2c4b7eac168b54"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5order-req.md",
+      "sha256": "290cefa45ca49e152d539840de36819a723c57c3873afb5cdae4f2b3d1f771aa"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-score-order.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "B chose Bring It Down first. Both public histories confirmed the order and the new decision. Core recorded 4 VP for Bring It Down and 8 total for B. B’s round-two Blessings remained unanswered. Neither vehicle state nor command points changed during ordering. The dedicated host exited normally in 4.82 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "The larger-menu fallback has no direct regression test. Other mission pairs, scoring summaries and Linux remain unverified.",
+  "superseded": {
+    "source": "a8e4aac92b21938f962228925adec6dcbd28f4d6",
+    "code": {
+      "privatePath": ".local/development/p5order-initial-a8e4aac/p5order-code.md",
+      "sha256": "2bbe8f41a4ce480a486809d464a8d2a4c9c008ab2f60d8470f4d9115ca4976b0"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5order-initial-a8e4aac/p5order-req.md",
+      "sha256": "27dec0af21fed2d61d75be683347e4bff591ee736fcf21df76747b4446085291"
+    },
+    "unit": {
+      "privatePath": ".local/development/p5order-initial-a8e4aac/p5order-unit-summary.json",
+      "sha256": "efa4c3750888e29f1b4959254e69b6ffe30715a568eb3fa89b7f9acb0089131e"
+    },
+    "package": {
+      "privatePath": ".local/development/p5order-initial-a8e4aac/p5order-package-result.json",
+      "sha256": "c21da04d2c6d43e73b91444f0df76ddf35f696733e4100dbb98257d334f8ca78"
+    },
+    "offline": {
+      "privatePath": ".local/development/p5order-initial-a8e4aac/p5order-offline.json",
+      "sha256": "b1adb2bdd01f7e1daf39cba9de9be34f90dba8800b4ea663b04a57e26fcbf55d"
+    },
+    "managed": {
+      "privatePath": ".local/development/p5order-initial-a8e4aac/p5order-managed-result.json",
+      "sha256": "6b80648825b8dfcc59250140b9e99d0c33dfdf1c0728cbeeed9470e92f5c666f"
+    },
+    "status": "Both initial reviews returned CHANGES_REQUESTED. The scoring handler intercepted non-mission choices and could let inconsistent mission timing pass. Superseded before Attach or live tests."
+  },
+  "exploratoryCheck": {
+    "status": "FAILED",
+    "detail": "A separate development probe asked for the pre-choice history after submitting the choice. Its old revision check failed. No launcher or client was involved. A fresh probe obtained the first history before submission and confirmed both projected ledgers and the round transition. It does not count as a client test.",
+    "stop": {
+      "privatePath": ".local/development/p5order-explore-20261219T101052Z/stop.json",
+      "sha256": "8f1558cad1ab4bba6a3a7ab6950f93a8bda63ce68c8c50701d008eb21a80240d"
+    },
+    "freshExit": {
+      "privatePath": ".local/development/p5order-explore-20261219T101949Z/stop.json",
+      "sha256": "c411943d41a2977bd51dbadce17f2369e13b051bd38d31683e6adfeeb259438c"
+    }
+  },
+  "secondCandidate": {
+    "source": "fb57673ccb1e60d554f26900378e2db72a80e311",
+    "code": {
+      "privatePath": ".local/development/p5order-initial-fb57673/p5order-code.md",
+      "sha256": "e92e363a53938cd30f5781dfca12ac076ea28c8892f420c7ed00a5bb9a24aa5f"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5order-initial-fb57673/p5order-req.md",
+      "sha256": "43ef7acd9075f0b87a97b429fc1e48063c8359e1d7417cbb9a35344cf96f549e"
+    },
+    "unit": {
+      "privatePath": ".local/development/p5order-initial-fb57673/p5order-unit-summary.json",
+      "sha256": "29bb3b77a82e54bc7c8547e1bff4180fb7bfa72dec6510329b9b85dc8bcefe0c"
+    },
+    "package": {
+      "privatePath": ".local/development/p5order-initial-fb57673/p5order-package-result.json",
+      "sha256": "e75b3ae4c3f55138b2186271e230fa47b4bfc42684c1c28a0d780e36abaf4bff"
+    },
+    "offline": {
+      "privatePath": ".local/development/p5order-initial-fb57673/p5order-offline.json",
+      "sha256": "82f45d1d9fbdccae07d643e68b90708769ed94c4ada408531e4054dc15b94a6d"
+    },
+    "managed": {
+      "privatePath": ".local/development/p5order-initial-fb57673/p5order-managed-result.json",
+      "sha256": "c02067ff593aa1820d4bb81387b4e4741059faab9fe0b952f871303ead29e392"
+    },
+    "status": "Both initial reviews returned CHANGES_REQUESTED. The revised scope still intercepted delayed mission Actions sharing the mission descriptor. Superseded before Attach or live tests."
+  },
+  "thirdCandidate": {
+    "source": "57ecc32a0eba2a56a6e15497c6a2a691c857d4da",
+    "code": {
+      "privatePath": ".local/development/p5order-initial-57ecc32/p5order-code.md",
+      "sha256": "744f0dd3c956ba916a136397b50da168a4ee537782c6ceb5768fabe1d26944a6"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5order-initial-57ecc32/p5order-req.md",
+      "sha256": "e85d2446eb2314110a004f44db349be084b78ed322a12694e24a9136768b5252"
+    },
+    "unit": {
+      "privatePath": ".local/development/p5order-initial-57ecc32/p5order-unit-summary.json",
+      "sha256": "2b09ad44146dcd144e15430d551882fe09a30be36bb5d7de2b251f571d374413"
+    },
+    "package": {
+      "privatePath": ".local/development/p5order-initial-57ecc32/p5order-package-result.json",
+      "sha256": "55782b2bed77948b7b90f23d277846f5a66196423c2055b232bf4ef1a84c8fee"
+    },
+    "offline": {
+      "privatePath": ".local/development/p5order-initial-57ecc32/p5order-offline.json",
+      "sha256": "a12d0f5961181c865942a6c9f540c6f9c1a68cd61334a7dec072665407eef060"
+    },
+    "managed": {
+      "privatePath": ".local/development/p5order-initial-57ecc32/p5order-managed-result.json",
+      "sha256": "135f33f740aaff06f38237bdbf3342a1c0a170b923600ad8dbbbc28bed81aa8a"
+    },
+    "status": "Both initial reviews returned CHANGES_REQUESTED. The handler rejected valid continuations and canonical spelling and missed mismatched secondary round references. Superseded before Attach or live tests."
+  },
+  "fourthCandidate": {
+    "source": "2d69f6f6a2de9601dd9bd1de5a2fcbd03dcd99c1",
+    "code": {
+      "privatePath": ".local/development/p5order-initial-2d69f6f/p5order-code.md",
+      "sha256": "a5afcc9fae7e4be9a483b6bac6154e5c87626ab62ad89bdee6e3218c035aa7a2"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5order-initial-2d69f6f/p5order-req.md",
+      "sha256": "e4c4139bc311e7a8531f20123e2122ad021b8e3fed828ae9f120200b74377206"
+    },
+    "unit": {
+      "privatePath": ".local/development/p5order-initial-2d69f6f/p5order-unit-summary.json",
+      "sha256": "258b301de32e495face5aac53b4195d2cee76412fe54999a70279ea9aea53343"
+    },
+    "package": {
+      "privatePath": ".local/development/p5order-initial-2d69f6f/p5order-package-result.json",
+      "sha256": "572cfd03dae168fb028e0022ed4b1d23282571dd3799590fdab4587488abe77a"
+    },
+    "offline": {
+      "privatePath": ".local/development/p5order-initial-2d69f6f/p5order-offline.json",
+      "sha256": "fc4096f732652a1693a08daa8f2030605d40159b31fc17044f1943f1359fdd55"
+    },
+    "managed": {
+      "privatePath": ".local/development/p5order-initial-2d69f6f/p5order-managed-result.json",
+      "sha256": "bfdc9e2ea05a8a2e786658253f6e4c968d838b5e048eaf2f54a7de3f27036700"
+    },
+    "status": "Requirements PASS, CODE CHANGES_REQUESTED. Consistent July sources and truncated scoring inventories were mishandled. Superseded before Attach or live tests."
+  }
+}
