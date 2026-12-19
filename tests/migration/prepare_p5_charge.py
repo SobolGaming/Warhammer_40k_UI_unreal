@@ -72,12 +72,14 @@ def offer(rect, view, request):
     return selected["option_id"]
 
 
-def start(rect, start_pose=START, end_pose=END):
+def start(rect, start_pose=START, end_pose=END, *, stop_at_move=False):
+    """P4 can stop at the issued path. The default P5 route continues to Charge."""
     # This copy of the helper is loaded by run_path. Only its in-memory pose
     # expectation changes. All placement and movement goes through public POSTs.
     rect.POSES[rect.A] = start_pose
     session = rect.create()
-    selected = action = moved = skipped = False
+    selected = moved = skipped = False
+    action_id = None
     seen = set()
     for _ in range(44):
         actor, revision, view, request = rect.flow.current(session)
@@ -95,7 +97,11 @@ def start(rect, start_pose=START, end_pose=END):
         if kind == "submit_deployment_placement":
             answer = rect.deployment(actor, view, request)
         elif kind == "submit_movement_proposal":
-            require(actor == rect.A and action and not moved, "unexpected movement actor or repeated move")
+            require(actor == rect.A and action_id and not moved, "unexpected movement actor or repeated move")
+            if stop_at_move:
+                require(view["pending_proposal"]["source_decision_request_id"] == action_id,
+                        "wrong Normal Move action source")
+                return session, revision, view
             answer = move(rect, view, request, start_pose, end_pose)
         else:
             if kind == "resolve_sequencing_order":
@@ -106,9 +112,9 @@ def start(rect, start_pose=START, end_pose=END):
                 require(actor == rect.A and not selected, "unexpected movement unit")
                 choice, selected = rect.UNITS[rect.A], True
             elif kind == "select_movement_action":
-                require(actor == rect.A and selected and not action
+                require(actor == rect.A and selected and not action_id
                         and request["payload"]["unit_instance_id"] == rect.UNITS[rect.A], "unexpected move action")
-                choice, action = "normal_move", True
+                choice, action_id = "normal_move", request["request_id"]
             elif kind == "select_shooting_unit":
                 require(actor == rect.A and moved and not skipped, "unexpected Shooting request")
                 rect.check_models(view)

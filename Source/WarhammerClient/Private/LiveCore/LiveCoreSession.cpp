@@ -4012,8 +4012,24 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         if (!IsString(Model, TEXT("model_instance_id"), *Id) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
             !IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) || !IsString(Model, TEXT("rules_unit_instance_id"), *Offer.UnitId) ||
             Field(Model, TEXT("split_origin")).IsValid() || !DisplaySupport(Model, Support) ||
-            (Support.Rectangle.IsSet() && !Offer.RequiresSingleMover()))
+            (Support.Rectangle.IsSet() && !Offer.RequiresSingleMover() && !(Offer.IsNormalMove() && ModelIds.Num() == 1)))
         { return {}; }
+        if (Support.Rectangle.IsSet() && Offer.IsNormalMove())
+        {
+            const auto Location = Object(Model, TEXT("state_context"));
+            const auto Board = Object(Projection, TEXT("battlefield_view"));
+            const auto Interaction = Object(Board, TEXT("interaction"));
+            const auto Context = Object(Proposal, TEXT("context"));
+            if (!IsString(Interaction, TEXT("request_id"), *Offer.RequestId) ||
+                !ExactStrings(Interaction, TEXT("selected_or_acting_entity_ids"), {*Offer.UnitId}) ||
+                !ExactStrings(Interaction, TEXT("legal_candidate_refs"), {}) ||
+                !ExactStrings(Context, TEXT("selected_movement_action_grant_hook_ids"), {}) ||
+                !ExactStrings(Context, TEXT("selected_movement_action_grants"), {}) ||
+                Exact(SourceRequest, SourceResult) || Exact(SourceResult, Offer.RequestId) ||
+                !Location || Location->Values.Num() != 2 || !Null(Location, TEXT("reserve_kind")) ||
+                !Null(Location, TEXT("transport_unit_instance_id"))) { return {}; }
+            Offer.RectangularMoveBoardDigest = OfferDigest(Board);
+        }
         FLiveCoreDeploymentMember Member{Id, Support.RadiusInches};
         Member.Rectangle = Support.Rectangle;
         if (Offer.RequiresPlacedStart())
@@ -4075,7 +4091,13 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
     else if (!TransportUnitId.IsEmpty() || !TransportDigest.IsEmpty()) { return false; }
     // Strategic Reserves currently supports only the single-model editor path.
     if (IsStrategicReserves() && Members.Num() != 1) { return false; }
-    if (RequiresSingleMover())
+    if (IsRectangularNormalMove())
+    {
+        if (RectangularMoveBoardDigest.IsEmpty() || !KnownPlayer(PlayerId) || !SafeId(UnitId) ||
+            !SafeId(Members[0].ModelId) || Members[0].PlacedPoseDigest.IsEmpty()) { return false; }
+    }
+    else if (!RectangularMoveBoardDigest.IsEmpty()) { return false; }
+    if (RequiresSingleMover() || IsRectangularNormalMove())
     {
         if (Members.Num() != 1 || !Members[0].HasSupport() || Members[0].ModelId.TrimStartAndEnd().IsEmpty()) { return false; }
     }
@@ -4152,6 +4174,7 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
 {
     return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
+        Exact(RectangularMoveBoardDigest, Other.RectangularMoveBoardDigest) &&
         RangerLimitInches == Other.RangerLimitInches && Exact(RangerBoardDigest, Other.RangerBoardDigest) &&
         Exact(FallBackMode, Other.FallBackMode) && Exact(RetreatBoardDigest, Other.RetreatBoardDigest) &&
         Exact(ChargeBoardDigest, Other.ChargeBoardDigest) &&
@@ -6010,7 +6033,10 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     if (Exact(Candidate.RequestType, TEXT("submit_movement_proposal")))
                     { Candidate.RangerReaction = RangerPath(P, Pending, ExpectedGameId, Candidate); }
                     Candidate.Deployment = DeploymentOffer(P, Pending, Models, SessionId, Candidate);
-                    if (Candidate.Deployment.IsSet() && Candidate.Deployment->RequiresSingleMover() && ExpectedGameId.IsEmpty())
+                    if (Candidate.Deployment.IsSet() &&
+                        ((Candidate.Deployment->RequiresSingleMover() && ExpectedGameId.IsEmpty()) ||
+                         (Candidate.Deployment->IsRectangularNormalMove() &&
+                          (ExpectedGameId.IsEmpty() || !IsString(O, TEXT("game_id"), *ExpectedGameId)))))
                     { Candidate.Deployment.Reset(); }
                 }
                 Candidate.DecisionPresentation = Candidate.Deployment.IsSet() ? ELiveCoreDecisionPresentation::Deployment :

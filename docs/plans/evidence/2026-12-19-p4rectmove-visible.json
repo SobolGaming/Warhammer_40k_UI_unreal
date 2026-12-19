@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "367dd9c3cb80a33ffffc79e987325345d75d41e5",
+  "criteria": "65c2b82b24d3cd3062e14ca6029d063faedfbfd3",
+  "runtimeSource": "b7d45c499d57e78293446b0a69f3f54ad44c2415",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990264497,
+    "executableSha256": "e023cc89ae0e8b0576963dfa6dc85eb47346681378b1b71fbead6aaa4afc3fd2",
+    "inventory": {
+      "privatePath": ".local/development/p4rectmove-outside-copy.json",
+      "sha256": "ce86f478116c2a2f4c7a33c282c0b415ed3ae7fcdd0c6bc5b99b43a8c6b550f1"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4rectmove-package-result.json",
+      "sha256": "e2794d7b6385defbcd728fb54514f87803aadad5d6519fd930ee9deb306a424c"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "b56b37a20ecdb9b365500f83861944884b92bf3a",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4rectmove-visible-20261219T153740Z-86463d8bfc7747e9b6fd79296e5d4c64/result.json",
+    "sha256": "f2da79a03c59b9a40952d25fc1982056ffeede9756c4fa0ae62294e0aef19840"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T15:37:40.3535116Z",
+    "finishedUtc": "2026-12-19T15:39:50.4084273Z",
+    "gameLifetimeSeconds": 127.3997981,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 27,
+    "index": {
+      "privatePath": ".local/development/p4rectmove-visible-captures/index.json",
+      "sha256": "b333eca4f1a8b69c98a838a2c8363f19b4beace70f3ed6cfb5a5ddcb840cf359"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4rectmove-screen-verify.json",
+    "sha256": "49db781c49e301d84be59160189a51f8f41cca416371d7835fb514aca6c6460d"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4rectmove-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T15:39:52.1797809Z"
+  },
+  "P4RECTMOVE-V1": "A refreshed at revision 80 with two vehicles, one 7.5 × 5 inch Normal Move and no waypoints. Private handoff hid the board and B had no editor. A reviewed X 21.5, Y 57.4, facing 0° from X 10 at the same Y and facing. Edit cleared the preview and retained the inputs. A second review showed the pink rectangle and amber line from the original vehicle, still at zero acceptances. The thin path was clearest when maximized.",
+  "P4RECTMOVE-V2": "Confirm once returned HTTP 200 at revision 90 with one acceptance and Choose a shooter. The preview cleared. Both inspectors showed A at X 21.5, Y 57.4 and facing 0°. After private handoff B also checked its own X 40, Y 57.4, facing 180°. Shooting remained unanswered.",
+  "limits": "One direct path for one centered rectangle on Windows. No rectangular Advance, waypoints, mixed units or Linux verification.",
+  "log": {
+    "privatePath": ".local/development/p4rectmove-visible-20261219T153740Z-86463d8bfc7747e9b6fd79296e5d4c64/native.log",
+    "sha256": "f21960664fb857f7f099bb3d6716c2ed2816fe3690f73b5a738802b933146c99"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "b7d45c499d57e78293446b0a69f3f54ad44c2415"
+}

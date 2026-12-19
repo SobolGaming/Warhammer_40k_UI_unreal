@@ -397,6 +397,132 @@ bool FLiveCoreNormalOfferTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace LiveCoreDeploymentTest
+{
+FString RectangleNormalProjection(int32 Count = 1)
+{
+    return NormalProjection(Count)
+        .Replace(TEXT(R"("session_id":"session-test")"), TEXT(R"("session_id":"session-test","game_id":"game-1")"))
+        .Replace(TEXT(R"("battlefield_view":{)"), TEXT(R"("battlefield_view":{
+            "interaction":{"request_id":"move-1","selected_or_acting_entity_ids":["unit-1"],"legal_candidate_refs":[]},)"))
+        .Replace(TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":1.125})"),
+            RectangleSupport, ESearchCase::CaseSensitive)
+        .Replace(TEXT(R"("state":"placed")"), TEXT(R"("state":"placed","state_context":{"reserve_kind":null,"transport_unit_instance_id":null})"));
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRectangularNormalTest, "Warhammer.LiveCore.Unit.NormalMove.RectangularOffer", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreRectangularNormalTest::RunTest(const FString& Parameters)
+{
+    FLiveCoreState State;
+    FString Error;
+    const auto Original = LiveCoreDeploymentTest::RectangleNormalProjection();
+    auto Read = [&](const FString& Wire)
+    { return LiveCoreProtocol::ReadProjection(Wire, TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")); };
+    TestTrue(TEXT("Own game metadata is required"), LiveCoreProtocol::ReadProjection(Original, TEXT("session-test"), State, Error)
+        && !State.Deployment.IsSet() && State.Options.IsEmpty());
+    if (!TestTrue(TEXT("Single centered rectangle"), Read(Original) && State.Deployment.IsSet() &&
+        State.Deployment->IsRectangularNormalMove() && State.Deployment->HasPlacementContext())) { return false; }
+    const auto Offer = *State.Deployment;
+    const FString Mixed = LiveCoreDeploymentTest::RectangleNormalProjection(2);
+    const FString Both = Mixed.Replace(
+        TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":2.125})"),
+        LiveCoreDeploymentTest::RectangleSupport, ESearchCase::CaseSensitive);
+    TestTrue(TEXT("A mixed group stays read-only with valid board and game"),
+        Read(Mixed) && !State.Deployment && State.Options.IsEmpty() && State.Models.Num() == 2 &&
+        State.Models[0].Rectangle.IsSet() != State.Models[1].Rectangle.IsSet());
+    TestTrue(TEXT("No group of rectangular movers"),
+        Read(Both) && !State.Deployment && State.Options.IsEmpty() && State.Models.Num() == 2 &&
+        State.Models[0].Rectangle.IsSet() && State.Models[1].Rectangle.IsSet());
+    const auto& Member = Offer.Members[0];
+    TestTrue(TEXT("Ordinary direct ground movement with an issued start and support"),
+        Offer.IsPathMove() && !Offer.SupportsWaypoints() && !Offer.AllowsStay() && !Offer.RectangularMoveBoardDigest.IsEmpty() &&
+        Member.HasSupport() && Member.Rectangle->LengthInches == 7.5 && Member.Rectangle->WidthInches == 5 &&
+        Member.StartInches == FVector2D(9.123456789012345, 7.25) && Member.StartFacingDegrees == 21.5);
+    auto Reject = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const auto Wire = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Wire.Equals(Original, ESearchCase::CaseSensitive) &&
+            (!Read(Wire) || (!State.Deployment.IsSet() && State.Options.IsEmpty())));
+    };
+    Reject(TEXT(R"("session_id":"session-test","game_id":"game-1")"), TEXT(R"("session_id":"session-test")"));
+    Reject(TEXT(R"("session_id":"session-test","game_id":"game-1")"), TEXT(R"("session_id":"session-test","game_id":"other")"));
+    Reject(TEXT(R"("interaction":{"request_id":"move-1",)"), TEXT(R"("interaction":{)"));
+    Reject(TEXT(R"("interaction":{"request_id":"move-1")"), TEXT(R"("interaction":{"request_id":"other")"));
+    Reject(TEXT(R"("selected_or_acting_entity_ids":["unit-1"],)"), TEXT(""));
+    Reject(TEXT(R"("selected_or_acting_entity_ids":["unit-1"])"), TEXT(R"("selected_or_acting_entity_ids":["other"])"));
+    Reject(TEXT(R"("legal_candidate_refs":[])"), TEXT(R"("legal_candidate_refs":["other"])"));
+    Reject(TEXT(R"("selected_movement_action_grant_hook_ids":[],)"), TEXT(""));
+    Reject(TEXT(R"(,"selected_movement_action_grants":[])"), TEXT(""));
+    Reject(TEXT("result-1"), TEXT("source-1"));
+    Reject(TEXT("result-1"), TEXT("move-1"));
+    Reject(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"other")"));
+    Reject(TEXT(R"("reserve_kind":null)"), TEXT(R"("reserve_kind":"reserves")"));
+    Reject(TEXT(R"("center":{"x_inches":0)"), TEXT(R"("center":{"x_inches":1)"));
+    Reject(TEXT(R"("width_inches":5)"), TEXT(R"("width_inches":0)"));
+    Reject(TEXT(R"("selected_movement_action_grants":[])"), TEXT(R"("selected_movement_action_grants":[{}])"));
+    Reject(TEXT(R"("movement_mode":"normal")"), TEXT(R"("movement_mode":"fly")"));
+    Reject(TEXT(R"("rules_unit_instance_id":"unit-1")"), TEXT(R"("rules_unit_instance_id":"other")"));
+    for (const FString& Next : {
+        Original.Replace(TEXT(R"("max_x_inches":44)"), TEXT(R"("max_x_inches":45)")),
+        Original.Replace(TEXT(R"("rotation_degrees":0)"), TEXT(R"("rotation_degrees":90)")),
+        Original.Replace(TEXT("21.5"), TEXT("21.75")), Original.Replace(TEXT("result-1"), TEXT("result-2"))})
+    {
+        TestTrue(TEXT("Board, orientation, pose or origin change invalidates review"),
+            Read(Next) && State.Deployment.IsSet() && !Offer.Matches(*State.Deployment));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRectangularWitnessTest, "Warhammer.LiveCore.Unit.NormalMove.RectangularWitness", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreRectangularWitnessTest::RunTest(const FString& Parameters)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    FLiveCoreState State;
+    FString Error;
+    if (!TestTrue(TEXT("Bound move"), LiveCoreProtocol::ReadProjection(LiveCoreDeploymentTest::RectangleNormalProjection(),
+        TEXT("session-test"), State, Error, TEXT("player-a"), TEXT("game-1")) && State.Deployment.IsSet())) { return false; }
+    auto Offer = *State.Deployment;
+    TArray<FLiveCoreDeploymentPose> Ends = {{TEXT("model-1"), FVector2D(10.5, 8), 123.5}};
+    auto Encode = [&]() { return LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Ends); };
+    Boundary::FCommandEnvelope Envelope;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("Public ground movement envelope"), Boundary::ReadCommandEnvelope(Encode(), Envelope, ReadError,
+        Boundary::EWireProfile::Contract49))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto Witness = Payload->GetObjectField(TEXT("witness"));
+    const auto& Paths = Witness->GetArrayField(TEXT("model_paths"));
+    if (!TestTrue(TEXT("Single original path"), Payload->Values.Num() == 6 &&
+        Payload->GetStringField(TEXT("proposal_request_id")) == TEXT("move-1") &&
+        Payload->GetStringField(TEXT("proposal_kind")) == TEXT("normal_move") &&
+        Payload->GetStringField(TEXT("movement_phase_action")) == TEXT("normal_move") &&
+        Payload->GetStringField(TEXT("movement_mode")) == TEXT("normal") &&
+        Payload->GetStringField(TEXT("unit_instance_id")) == TEXT("unit-1") && Witness->Values.Num() == 1 &&
+        Paths.Num() == 1 && Paths[0]->AsObject()->GetStringField(TEXT("model_id")) == TEXT("model-1"))) { return false; }
+    const auto& Poses = Paths[0]->AsObject()->GetArrayField(TEXT("poses"));
+    if (!TestEqual(TEXT("Direct path only"), Poses.Num(), 2)) { return false; }
+    for (int32 Index = 0; Index < 2; ++Index)
+    {
+        const auto Pose = Poses[Index]->AsObject();
+        const auto Point = Pose->GetObjectField(TEXT("position"));
+        TestTrue(TEXT("Exact ground poses"), Point->GetNumberField(TEXT("x")) == (Index == 0 ? 9.123456789012345 : 10.5) &&
+            Point->GetNumberField(TEXT("y")) == (Index == 0 ? 7.25 : 8.0) && Point->GetNumberField(TEXT("z")) == 0 &&
+            Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == (Index == 0 ? 21.5 : 123.5));
+    }
+    Ends[0].Waypoints.AddDefaulted();
+    TestTrue(TEXT("No intermediate pose"), Encode().IsEmpty());
+    Ends[0].Waypoints.Reset();
+    Offer.RectangularMoveBoardDigest.Reset();
+    TestTrue(TEXT("No missing board"), Encode().IsEmpty() && !Offer.Matches(*State.Deployment));
+    Offer = *State.Deployment;
+    Offer.Action = ELiveCoreGroundAction::Advance;
+    TestTrue(TEXT("No Advance substitution"), !Offer.HasPlacementContext() && Encode().IsEmpty());
+    Offer = *State.Deployment;
+    Offer.Members[0].RadiusInches = 1;
+    TestTrue(TEXT("No mixed support"), Encode().IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAdvanceOfferTest, "Warhammer.LiveCore.Unit.Advance.Offer", LiveCoreDeploymentTest::ProtocolFlags)
 bool FLiveCoreAdvanceOfferTest::RunTest(const FString& Parameters)
 {

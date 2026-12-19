@@ -215,6 +215,7 @@ struct FLiveCoreDeploymentRequest
     // Keep the issued Fall Back mode separate from the movement mode.
     FString FallBackMode;
     FString RetreatBoardDigest;
+    FString RectangularMoveBoardDigest;
     FString RangerBoardDigest;
     int32 RangerLimitInches = 0;
     FString ChargeTargetId;
@@ -235,6 +236,10 @@ struct FLiveCoreDeploymentRequest
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
     bool IsRangerMove() const { return Action == ELiveCoreGroundAction::RangerMove; }
     bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove; }
+    bool IsRectangularNormalMove() const
+    {
+        return IsNormalMove() && Members.Num() == 1 && Members[0].Rectangle.IsSet();
+    }
     bool IsOrderedRetreat() const { return Action == ELiveCoreGroundAction::OrderedRetreat; }
     bool IsDesperateEscape() const { return Action == ELiveCoreGroundAction::DesperateEscape; }
     bool IsFallBack() const { return IsOrderedRetreat() || IsDesperateEscape(); }
@@ -274,7 +279,7 @@ struct FLiveCoreDeploymentRequest
     bool IsBattleMove() const { return IsNormalMove() || IsRangerMove() || IsAdvance() || RequiresSingleMover(); }
     // Core issues a path descriptor for Consolidate. This client only offers Stay.
     bool IsPathMove() const { return IsScoutMove() || (IsBattleMove() && !IsConsolidate()); }
-    bool SupportsWaypoints() const { return IsPathMove() && !IsPileIn() && !IsFallBack() && !IsRangerMove(); }
+    bool SupportsWaypoints() const { return IsPathMove() && !IsPileIn() && !IsFallBack() && !IsRangerMove() && !IsRectangularNormalMove(); }
     const TCHAR* MovementMode() const
     {
         if (IsAdvance()) { return TEXT("advance"); }
