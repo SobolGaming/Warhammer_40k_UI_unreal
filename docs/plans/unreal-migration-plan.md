@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 291, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 292, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-FI1 — Review Pile In movement and staying in place
+
+[PR #47](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/47) merged at 2026-12-19 05:24:43 UTC as `8587835b83e03f18d68d0be7810a29d23be66a4d`. Branch `codex/p4-fight-pile-in` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow the [Fight start example](../development/p5-battle-shock-result.md) with A declining. Consult [Core’s Fight movement fields](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/contracts/schemas/proposal-payload.schema.json#L1059) and [Pile In validation](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/fight_pile_in_validation.py).
+
+### Implementation
+
+- [ ] Support a 3-inch Pile In for one placed ground model and one opposing model in the two-vehicle game. Use the current viewer’s actor, revision, unit, enemy and exact board. Active player and decision actor can differ.
+- [ ] Review one direct path with the authoritative start pose and one destination. Provide a separate reviewed choice to stay in place with neither witness nor target list. Cancel and Edit do not submit. Require fresh review after any change.
+- [ ] Verify B moves a quarter inch toward A. Hand off for A’s choice to stay. Stop at B’s Hack and Slash stratagem window. Further actions, multiple models, waypoints and Consolidate remain outside this proof.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and both live answers. Verify both viewer histories, movement, CP, the next decision and normal cleanup.
+- [ ] **P4PILE-V1 — Review B’s Pile In.** A waits. Hand off to B, check the target and limit, review (29.25, 57.46) facing 180, cancel and refresh with zero acceptances. Review again and confirm once. Expect HTTP 200 and a wait for A.
+- [ ] **P4PILE-V2 — Stay in place as A.** Hand off. Check B as target, review staying, cancel and review again. Confirm once and stop before the next action. Verify HTTP 200, both histories and normal exits.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-fight-pile-in.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-FI2 — Read the Battle-shock result
 

@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P4-FI1** on `codex/p4-fight-pile-in` from PR #47 merge `8587835`. Follow [Fight Pile In](docs/development/p4-fight-pile-in.md) with Core 49.3.0. Stop at B’s Hack and Slash stratagem window.
+
 Completed **[P5-FI2 / PR #47](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/47)** on `codex/p5-battle-shock-result` from PR #46 merge `cb085cc`. Follow [Battle-shock result](docs/development/p5-battle-shock-result.md) with Core 49.3.0. Acceptance ends at the reciprocal offer after checking B’s result. [432 checks](docs/plans/evidence/2026-12-19-p5shock-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5shock-visible.json) passed. No owner retest is required.
 
 Completed **[P5-FI1 / PR #46](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/46)** on `codex/p5-fight-start` from PR #45 merge `975918c`. Follow [Fight start ability](docs/development/p5-fight-start.md) with Core 49.3.0. Acceptance ends at A’s reciprocal Fight choice. [429 checks](docs/plans/evidence/2026-12-19-p5terror-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5terror-visible.json) passed. No owner retest is required.
