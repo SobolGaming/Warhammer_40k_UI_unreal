@@ -437,7 +437,8 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
         !IsString(Variant, TEXT("display_label"), TEXT("Submit Placement")) ||
         !ExactStrings(Constraints, TEXT("placement_kinds"), {bSetup ? Offer.SetupPlacementKind() : Offer.MovementPlacementKind()}) ||
         !Null(Constraints, TEXT("may_enter_engagement_range")))) { return false; }
-    if (Offer.IsFightMovement() && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
+    if (Offer.IsOrderedRetreat() && Pending->Values.Num() != 8) { return false; }
+    if ((Offer.IsFightMovement() || Offer.IsOrderedRetreat()) && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
         !IsString(Hints, TEXT("confirm_label"), TEXT("Submit Paths")) ||
         !IsString(Variant, TEXT("display_label"), TEXT("Submit Paths")))) { return false; }
     if (!bArrival && (!ExactStrings(Constraints, TEXT("placement_kinds"), {}) ||
@@ -1103,7 +1104,7 @@ bool ConsolidateObjectives(const TSharedPtr<FJsonObject>& Context, const TShared
     return true;
 }
 
-// These return Fight offers require two ordinary surviving vehicles. Use only
+// Return Fight and Ordered Retreat require two surviving vehicles. Use only
 // the current placed rows. Either unit can already have taken damage.
 bool BothFightVehicles(const TSharedPtr<FJsonObject>& Models)
 {
@@ -1176,6 +1177,79 @@ bool ConsolidateContext(const TSharedPtr<FJsonObject>& Proposal, FLiveCoreDeploy
     return !Offer.ConsolidateBoardDigest.IsEmpty();
 }
 
+// Public roster selection IDs and physical model IDs use different namespaces.
+// The action and the editor must be able to resolve the very same single army.
+FString DisclosedArmyId(const FLiveCoreState& State, const FString& PlayerId)
+{
+    const FString* Found = nullptr;
+    for (const auto& Roster : State.PublicArmyRosters)
+    {
+        if (!Exact(Roster.PlayerId, PlayerId)) { continue; }
+        if (Found || Roster.ArmyId.TrimStartAndEnd().IsEmpty()) { return {}; }
+        Found = &Roster.ArmyId;
+    }
+    return Found ? *Found : FString();
+}
+
+constexpr const TCHAR* OrderedRetreatOption = TEXT("fall_back:ordered_retreat");
+constexpr const TCHAR* OrderedRetreatMode = TEXT("ordered_retreat");
+
+// Bind the immediate choice to the authenticated unit. A later proposal has
+// independent authority because Core can deny the move or change its mode.
+bool OrderedRetreatSelection(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const TSharedPtr<FJsonObject>& Option, const TSharedPtr<FJsonObject>& Models, const FString& GameId,
+    const FLiveCoreState& State)
+{
+    const auto Request = Object(Pending, TEXT("payload"));
+    const auto Payload = Object(Option, TEXT("payload"));
+    const auto UI = Object(Pending, TEXT("interaction"));
+    const auto Constraints = Object(UI, TEXT("constraints"));
+    const auto Hints = Object(UI, TEXT("display_hints"));
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    FString Unit, Model;
+    if (GameId.TrimStartAndEnd().IsEmpty() || !SafeId(State.RequestId) || Pending->Values.Num() != 8 ||
+        !Exact(State.ViewerPlayerId, TEXT("player-a")) || !IsString(Projection, TEXT("stage"), TEXT("battle")) ||
+        !Null(Projection, TEXT("current_setup_step")) || !Null(Projection, TEXT("pending_proposal")) ||
+        !IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) ||
+        !IsString(Projection, TEXT("active_player_id"), *State.ViewerPlayerId) || !MatchesInteger(Projection, TEXT("battle_round"), 2) ||
+        !IsString(Request, TEXT("game_id"), *GameId) || !MatchesInteger(Request, TEXT("battle_round"), 2) ||
+        !IsString(Request, TEXT("phase"), TEXT("movement")) || !IsString(Request, TEXT("active_player_id"), *State.ViewerPlayerId) ||
+        !IsString(Request, TEXT("source_rule_id"), TEXT("gw-11e-core-rules:movement-phase:move-units-step")) ||
+        !String(Request, TEXT("unit_instance_id"), Unit) || !SafeId(Unit) || Request->Values.Num() != 6 ||
+        !BothFightVehicles(Models) || !SinglePlacedModel(Models, Unit, State.ViewerPlayerId, Model) ||
+        DisclosedArmyId(State, State.ViewerPlayerId).IsEmpty() ||
+        !IsString(Option, TEXT("option_id"), OrderedRetreatOption) || Option->Values.Num() != 3 ||
+        !IsString(Option, TEXT("label"), TEXT("Fall Back - Ordered Retreat")) ||
+        !IsString(Payload, TEXT("unit_instance_id"), *Unit) || !IsString(Payload, TEXT("movement_phase_action"), TEXT("fall_back")) ||
+        !IsString(Payload, TEXT("movement_mode"), TEXT("fall_back")) ||
+        !IsString(Payload, TEXT("fall_back_mode"), OrderedRetreatMode) || Payload->Values.Num() != 4) { return false; }
+
+    TArray<FString> Candidates;
+    if (!IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) || UI->Values.Num() != 9 ||
+        !IsString(UI, TEXT("interaction_kind"), TEXT("finite_option_list")) ||
+        !IsString(UI, TEXT("submission_kind"), TEXT("finite")) || !Null(UI, TEXT("proposal_kind")) ||
+        !ExactStrings(UI, TEXT("selected_entity_ids"), {*Unit}) || !ExactStrings(UI, TEXT("required_inputs"), {TEXT("selected_option")}) ||
+        !IsString(Hints, TEXT("confirm_label"), TEXT("Confirm Option")) || !Null(Hints, TEXT("decline_label")) || Hints->Values.Num() != 2 ||
+        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 || (*Variants)[0]->Type != EJson::Object ||
+        !StringIds(Constraints, TEXT("candidate_option_ids"), Candidates) || Candidates.Num() != State.Options.Num() ||
+        !ExactStrings(Constraints, TEXT("entity_kinds"), {}) || !ExactStrings(Constraints, TEXT("placement_kinds"), {}) ||
+        !MatchesInteger(Constraints, TEXT("minimum_selections"), 1) || !MatchesInteger(Constraints, TEXT("maximum_selections"), 1) ||
+        !Null(Constraints, TEXT("exact_model_count")) || !Null(Constraints, TEXT("maximum_distance_in")) ||
+        !Null(Constraints, TEXT("minimum_enemy_distance_in")) || !Null(Constraints, TEXT("must_preserve_coherency")) ||
+        !Null(Constraints, TEXT("may_enter_engagement_range")) || !Null(Constraints, TEXT("proposal_schema_ref")) ||
+        !IsString(Constraints, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json")) ||
+        Constraints->Values.Num() != 12) { return false; }
+    for (int32 Index = 0; Index < Candidates.Num(); ++Index)
+    {
+        if (!Exact(Candidates[Index], State.Options[Index].Id)) { return false; }
+    }
+    const auto Variant = (*Variants)[0]->AsObject();
+    return Variant->Values.Num() == 5 && IsString(Variant, TEXT("variant_id"), TEXT("finite_option")) &&
+        IsString(Variant, TEXT("interaction_kind"), TEXT("finite_option_list")) &&
+        ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")}) &&
+        Null(Variant, TEXT("proposal_schema_ref")) && IsString(Variant, TEXT("display_label"), TEXT("Confirm Option"));
+}
+
 // The spatial token is opaque. OfferDigest binds the entire request including source
 // aliases for recovery. The client never generates or submits a spatial token.
 bool BattleProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Proposal,
@@ -1226,8 +1300,19 @@ bool BattleProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     }
     if (!IsString(Proposal, TEXT("movement_phase_action"), Offer.ProposalKind()) ||
         !ExactStrings(Proposal, TEXT("placement_kinds"), {}) ||
-        !IsString(Context, TEXT("source_selected_option_id"), Offer.ProposalKind()) ||
         !IsString(Context, TEXT("movement_mode"), Offer.MovementMode())) { return false; }
+    if (Offer.IsOrderedRetreat())
+    {
+        // The plain request has exactly these three fields. Forced escapes,
+        // movement grants and keyword choices carry additional commitments.
+        if (BattleRound != 2 || !Exact(Offer.PlayerId, TEXT("player-a")) || !BothFightVehicles(Models) ||
+            Context->Values.Num() != 3 || !IsString(Context, TEXT("source_selected_option_id"), OrderedRetreatOption) ||
+            !String(Context, TEXT("fall_back_mode"), Offer.FallBackMode) ||
+            !Exact(Offer.FallBackMode, OrderedRetreatMode)) { return false; }
+        Offer.RetreatBoardDigest = OfferDigest(Object(Projection, TEXT("battlefield_view")));
+        return !Offer.RetreatBoardDigest.IsEmpty();
+    }
+    if (!IsString(Context, TEXT("source_selected_option_id"), Offer.ProposalKind())) { return false; }
     int32 Fields = 2;
     if (Offer.IsAdvance())
     {
@@ -3312,6 +3397,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     {
         if (IsString(Proposal, TEXT("proposal_kind"), TEXT("normal_move"))) { Offer.Action = ELiveCoreGroundAction::NormalMove; }
         else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("advance"))) { Offer.Action = ELiveCoreGroundAction::Advance; }
+        else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("fall_back"))) { Offer.Action = ELiveCoreGroundAction::OrderedRetreat; }
         else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("charge_move"))) { Offer.Action = ELiveCoreGroundAction::ChargeMove; }
         else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("pile_in"))) { Offer.Action = ELiveCoreGroundAction::PileIn; }
         else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("consolidate"))) { Offer.Action = ELiveCoreGroundAction::Consolidate; }
@@ -3451,15 +3537,8 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         Offer.Members.Add(MoveTemp(Member));
     }
 
-    // Roster selection IDs and physical instance IDs are different namespaces.
-    // This slice can resolve the army only for a player with one disclosed army.
-    for (const auto& Roster : State.PublicArmyRosters)
-    {
-        if (!Exact(Roster.PlayerId, Offer.PlayerId)) { continue; }
-        if (!Offer.ArmyId.IsEmpty()) { return {}; }
-        Offer.ArmyId = Roster.ArmyId;
-    }
-    if (Offer.ArmyId.TrimStartAndEnd().IsEmpty() || !Offer.HasPlacementContext()) { return {}; }
+    Offer.ArmyId = DisclosedArmyId(State, Offer.PlayerId);
+    if (Offer.ArmyId.IsEmpty() || !Offer.HasPlacementContext()) { return {}; }
     Offer.ProposalDigest = OfferDigest(Proposal);
     if (!Exact(Offer.ProposalDigest, OfferDigest(Object(Projection, TEXT("pending_proposal"))))) { return {}; }
     return Offer;
@@ -3482,6 +3561,13 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
         if (Members.Num() != 1 || !Members[0].HasSupport() || Members[0].ModelId.TrimStartAndEnd().IsEmpty()) { return false; }
     }
     else if (Members.ContainsByPredicate([](const auto& Member) { return Member.Rectangle.IsSet(); })) { return false; }
+    if (IsOrderedRetreat())
+    {
+        if (!Exact(PlayerId, TEXT("player-a")) || !SafeId(UnitId) || !SafeId(Members[0].ModelId) ||
+            !Members[0].Rectangle.IsSet() || RetreatBoardDigest.IsEmpty() || !Exact(FallBackMode, OrderedRetreatMode))
+        { return false; }
+    }
+    else if (!FallBackMode.IsEmpty() || !RetreatBoardDigest.IsEmpty()) { return false; }
     if (IsChargeMove())
     {
         if (ChargeBoardDigest.IsEmpty() || ChargeTargetId.TrimStartAndEnd().IsEmpty() ||
@@ -3538,6 +3624,7 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
 {
     return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
+        Exact(FallBackMode, Other.FallBackMode) && Exact(RetreatBoardDigest, Other.RetreatBoardDigest) &&
         Exact(ChargeBoardDigest, Other.ChargeBoardDigest) &&
         ChargeLimitInches == Other.ChargeLimitInches && Exact(ChargeTargetId, Other.ChargeTargetId) &&
         bOngoingConsolidation == Other.bOngoingConsolidation &&
@@ -5322,7 +5409,24 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     { OutError = TEXT("Invalid or duplicate offered option ID."); return false; }
                     Ids.Add(Item.Id); Candidate.Options.Add(MoveTemp(Item));
                 }
-                if (Exact(Candidate.RequestType, TEXT("select_movement_unit")) ||
+                if (Exact(Candidate.RequestType, TEXT("select_movement_action")))
+                {
+                    // Keep Core's order and labels. Do not commit a Fall Back variant without a supported editor.
+                    for (int32 Index = 0; Index < Candidate.Options.Num(); ++Index)
+                    {
+                        auto& Item = Candidate.Options[Index];
+                        const auto Option = (*Options)[Index]->AsObject();
+                        const auto Payload = Object(Option, TEXT("payload"));
+                        if (Item.Id.Equals(TEXT("fall_back"), ESearchCase::IgnoreCase) ||
+                            Item.Id.StartsWith(TEXT("fall_back:"), ESearchCase::IgnoreCase) ||
+                            IsString(Payload, TEXT("movement_phase_action"), TEXT("fall_back")) || Field(Payload, TEXT("fall_back_mode")).IsValid())
+                        {
+                            Item.bAvailable = Exact(Item.Id, OrderedRetreatOption) &&
+                                OrderedRetreatSelection(P, Pending, Option, Models, ExpectedGameId, Candidate);
+                        }
+                    }
+                }
+                else if (Exact(Candidate.RequestType, TEXT("select_movement_unit")) ||
                     Exact(Candidate.RequestType, TEXT("select_shooting_unit")) || Exact(Candidate.RequestType, TEXT("select_charging_unit")))
                 { BindUnitOptions(P, Pending, *Options, Models, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_fight_activation")))
@@ -5788,6 +5892,7 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
     {
         Payload->SetStringField(TEXT("movement_phase_action"), Offer.ProposalKind());
         Payload->SetStringField(TEXT("movement_mode"), Offer.MovementMode());
+        if (Offer.IsOrderedRetreat()) { Payload->SetStringField(TEXT("fall_back_mode"), Offer.FallBackMode); }
         if (Offer.IsChargeMove())
         {
             Payload->SetArrayField(TEXT("charge_target_unit_instance_ids"), {MakeShared<FJsonValueString>(Offer.ChargeTargetId)});

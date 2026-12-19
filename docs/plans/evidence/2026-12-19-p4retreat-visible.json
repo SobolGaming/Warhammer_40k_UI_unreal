@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "59be34a7b3f9cb244632349a905a4f891fd14837",
+  "criteria": "d8f46edb802e55db18a5fa44c49e01ba9f5d69df",
+  "runtimeSource": "cf3bf920a9f0bcf1b548bdb6a4d34a041ae9e9ff",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 987802801,
+    "executableSha256": "7e48eb1658482cd80e9c2101a5774e6f3557c18c62437025376ae4d2da3a31ac",
+    "inventory": {
+      "privatePath": ".local/development/p4retreat-outside-copy.json",
+      "sha256": "52637d32bdba2323dc11d8928158dc07887698c9d87820f58dcdd302245dc46d"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4retreat-package-result.json",
+      "sha256": "05cdb5190795030dc3da1a039a9035efce81b0bdce0e984e57489ee4946d32a5"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "171a40d4b67147ec5222fd42c42ec5b7c335ea05",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4retreat-visible-20261219T111428Z-c2a9ce455e2f40338f2724daabd24163/result.json",
+    "sha256": "bb1fc76cb8a40a05c364674b0445698388c41a0cd56d4dcda33ebd651d23fd4e"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T11:14:28.8765504Z",
+    "finishedUtc": "2026-12-19T11:18:06.3985032Z",
+    "gameLifetimeSeconds": 214.5468959,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 41,
+    "index": {
+      "privatePath": ".local/development/p4retreat-visible-captures/index.json",
+      "sha256": "362ddece7181e4d188d7eb0c6260957c5550091fdc6cb4affadfd0a1d3363333"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4retreat-screen-verify.json",
+    "sha256": "db79b00c5c1712010fbe8c1172672f982ccbd02b67f293579794028dab058855"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4retreat-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T11:18:11.7585926Z"
+  },
+  "P4RETREAT-V1": "A inspected both vehicles at X 21.5 and 29.25, Y 57.46, facing 0° and 180°. Desperate Escape was disabled and Remain Stationary was available. Selecting Ordered Retreat once opened a direct path without waypoint or Stay controls. Editing X 20.5 to 19.5 moved the pink preview. Refresh cleared the destination and confirmation at one acceptance with neither vehicle moved.",
+  "P4RETREAT-V2": "A reviewed X 19.5, Y 57.46, facing 0° again and confirmed once. The compact panel scrolled to the confirmation button. Core returned HTTP 200 and A waited at two acceptances. A moved two inches and B stayed at X 29.25. Both views agreed on the board and remaining wounds of 20 for A and 22 for B. The handoff hid the private view. B had zero inherited acceptances and one Movement unit available. Inspecting it highlighted the matching action without submitting.",
+  "limits": "Windows x64 packaged Game in one fresh two-vehicle session. Desperate Escape, multi-model paths, B’s next action and Linux are outside this verification.",
+  "log": {
+    "privatePath": ".local/development/p4retreat-visible-20261219T111428Z-c2a9ce455e2f40338f2724daabd24163/native.log",
+    "sha256": "0770ce46d7963e849536c8215744644ec2798c555288cf9ba547ba63a721d604"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "cf3bf920a9f0bcf1b548bdb6a4d34a041ae9e9ff"
+}

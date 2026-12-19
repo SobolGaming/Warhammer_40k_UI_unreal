@@ -55,7 +55,7 @@ bool FDeploymentAim::Arm(const FLiveCoreState& State, int32 Index, int32 Via)
     Reset();
     if (!CurrentDeployment(State) || State.Deployment->IsConsolidate() || !State.Deployment->Members.IsValidIndex(Index) ||
         !CompleteOffer(*State.Deployment) || (Via != INDEX_NONE &&
-        (!State.Deployment->IsPathMove() || Via < 0 || Via >= FLiveCoreDeploymentPose::MaxWaypoints))) { return false; }
+        (!State.Deployment->SupportsWaypoints() || Via < 0 || Via >= FLiveCoreDeploymentPose::MaxWaypoints))) { return false; }
 
     const auto& Bounds = State.BoardBoundsInches;
     if (Bounds.Min.ContainsNaN() || Bounds.Max.ContainsNaN() ||

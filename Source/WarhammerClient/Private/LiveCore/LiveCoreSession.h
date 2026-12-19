@@ -160,7 +160,7 @@ struct FLiveCoreDeploymentPose
     TArray<FLiveCoreWaypoint> Waypoints = {}; // Ordered intermediate poses only.
 };
 
-enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup, ChargeMove, PileIn, Consolidate };
+enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup, ChargeMove, PileIn, Consolidate, OrderedRetreat };
 // A reviewed selection never changes the action or mode that Core originally issued.
 // Stay is an explicit Fight movement answer with no destination. Cancel remains local.
 enum class ELiveCorePlacementChoice : uint8 { Offered, Combat, Stay };
@@ -188,6 +188,9 @@ struct FLiveCoreDeploymentRequest
     // Only for a settled ordinary Advance. This is the issued bonus, not a movement budget.
     int32 AdvanceBonusInches = 0;
     FString AdvanceRollDigest;
+    // Keep the issued Fall Back mode separate from the movement mode.
+    FString FallBackMode;
+    FString RetreatBoardDigest;
     FString ChargeTargetId;
     FString ChargeBoardDigest;
     double ChargeLimitInches = 0.0;
@@ -205,13 +208,14 @@ struct FLiveCoreDeploymentRequest
     bool IsScoutReserveSetup() const { return Action == ELiveCoreGroundAction::ScoutReserveSetup; }
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
     bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove; }
+    bool IsOrderedRetreat() const { return Action == ELiveCoreGroundAction::OrderedRetreat; }
     bool IsChargeMove() const { return Action == ELiveCoreGroundAction::ChargeMove; }
     bool IsPileIn() const { return Action == ELiveCoreGroundAction::PileIn; }
     bool IsConsolidate() const { return Action == ELiveCoreGroundAction::Consolidate; }
     bool IsFightMovement() const { return IsPileIn() || IsConsolidate(); }
     bool AllowsStay() const { return IsFightMovement(); }
     bool IsTargetedMove() const { return IsChargeMove() || IsPileIn(); }
-    bool RequiresSingleMover() const { return IsTargetedMove() || IsConsolidate(); }
+    bool RequiresSingleMover() const { return IsTargetedMove() || IsConsolidate() || IsOrderedRetreat(); }
     bool IsAdvance() const { return Action == ELiveCoreGroundAction::Advance; }
     bool IsDeepStrike() const { return Action == ELiveCoreGroundAction::DeepStrike; }
     bool IsStrategicReserves() const { return Action == ELiveCoreGroundAction::StrategicReserves; }
@@ -240,10 +244,11 @@ struct FLiveCoreDeploymentRequest
     bool IsBattleMove() const { return IsNormalMove() || IsAdvance() || RequiresSingleMover(); }
     // Core issues a path descriptor for Consolidate. This client only offers Stay.
     bool IsPathMove() const { return IsScoutMove() || (IsBattleMove() && !IsConsolidate()); }
-    bool SupportsWaypoints() const { return IsPathMove() && !IsPileIn(); }
+    bool SupportsWaypoints() const { return IsPathMove() && !IsPileIn() && !IsOrderedRetreat(); }
     const TCHAR* MovementMode() const
     {
         if (IsAdvance()) { return TEXT("advance"); }
+        if (IsOrderedRetreat()) { return TEXT("fall_back"); }
         if (IsChargeMove()) { return TEXT("charge"); }
         if (IsConsolidate()) { return TEXT("consolidate"); }
         if (IsPileIn()) { return TEXT("pile_in"); }
@@ -273,6 +278,7 @@ struct FLiveCoreDeploymentRequest
         if (IsDisembark()) { return TEXT("disembark_placement"); }
         if (IsDeepStrike()) { return TEXT("deep_strike_placement"); }
         if (IsStrategicReserves()) { return TEXT("strategic_reserves_placement"); }
+        if (IsOrderedRetreat()) { return TEXT("fall_back"); }
         if (IsChargeMove()) { return TEXT("charge_move"); }
         if (IsConsolidate()) { return TEXT("consolidate"); }
         if (IsPileIn()) { return TEXT("pile_in"); }

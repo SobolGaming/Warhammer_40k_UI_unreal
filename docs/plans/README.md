@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P4-MV3** in [PR #62](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/62) covers [Ordered Retreat](../development/p4-ordered-retreat.md). [643 automated checks](evidence/2026-12-19-p4retreat-native.json) and [both screen checks](evidence/2026-12-19-p4retreat-visible.json) passed.
+
 **P5-END1** in [PR #61](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/61) covers [End of turn scoring order](../development/p5-score-order.md). [622 automated checks](evidence/2026-12-19-p5order-native.json) and [both screen checks](evidence/2026-12-19-p5order-visible.json) passed.
 
 **P5-FI13** in [PR #60](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/60) covers [Counteroffensive diagnostic](../development/p5-counteroffensive.md). [606 automated checks](evidence/2026-12-19-p5counter-native.json) and [both screen checks](evidence/2026-12-19-p5counter-visible.json) passed.
