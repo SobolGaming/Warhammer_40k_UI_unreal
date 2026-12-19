@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 289, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 290, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-FI2 — Read the Battle-shock result
 
-[PR #46](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/46) merged at 2026-12-19 05:13:25 UTC as `cb085ccd8088480677365d952e7795f1af438856`. Branch `codex/p5-battle-shock-result` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Extend [Fight start](../development/p5-fight-start.md) using the public [Battle-shock resolution](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/catalog_selected_target_battle_shock.py).
+[PR #46](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/46) merged at 2026-12-19 05:13:25 UTC as `cb085ccd8088480677365d952e7795f1af438856`. [PR #47](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/47) starts there on `codex/p5-battle-shock-result`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Extend [Fight start](../development/p5-fight-start.md) using the public [Battle-shock resolution](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/catalog_selected_target_battle_shock.py).
 
 ### Implementation
 
-- [ ] Show B the result of selecting A’s vehicle with Terror of Khorne during B’s first Fight phase. Display the enemy unit, two dice, -1 modifier, total, Leadership and Core’s pass or fail above the waiting message. Do not re-roll or submit another command.
-- [ ] Use one bounded history read for the accepted selection. Bind both cursors, viewer, revision interval, request, response, modifier, roll, outcome and A’s next choice. On absent, incomplete or conflicting history keep the accepted command and omit the result. Clear it on refresh, handoff and invalidation.
-- [ ] Stop at A’s reciprocal offer. Exclude persistent history, other Battle-shock sources, special modifiers and submitting A’s choice. Reuse the Fight start helper and integration test, with result checks added.
+- [x] Show B the result of selecting A’s vehicle with Terror of Khorne during B’s first Fight phase. Display the enemy unit, two dice, -1 modifier, total, Leadership and Core’s pass or fail above the waiting message. Do not re-roll or submit another command.
+- [x] Use one bounded history read for the accepted selection. Bind both cursors, viewer, revision interval, request, response, modifier, roll, outcome and A’s next choice. On absent, incomplete or conflicting history keep the accepted command and omit the result. Clear it on refresh, handoff and invalidation.
+- [x] Stop at A’s reciprocal offer. Exclude persistent history, other Battle-shock sources, special modifiers and submitting A’s choice. Reuse the Fight start helper and integration test, with result checks added.
 
 ### Verification
 
-- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live selection. Check both outcomes synthetically, malformed and stale history, both real viewer histories, unchanged poses and CP, and process cleanup.
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the live selection. Check both outcomes synthetically, malformed and stale history, both real viewer histories, unchanged poses and CP, and process cleanup.
 - [ ] **P5SHOCK-V1 — Read the recorded test.** Open as A, hand off to B and select A’s vehicle once. Check one acceptance, HTTP 200 and the result above the wait. Compare the displayed unit, dice, modifier, total, Leadership and outcome to Core.
 - [ ] **P5SHOCK-V2 — Clear the result.** Refresh as B without a new submission. Check the result disappears. Hand off to A, confirm the reciprocal offer without the old result, then close without submitting. Verify both histories and normal exits.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-battle-shock-result.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `afefbcadc8c395ff085c5e9bf1f465848c238fb3` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [432 checks and both source reviews](evidence/2026-12-19-p5shock-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. B selected A’s vehicle once. The native client and both histories agreed on 2 + 4 - 1 = 5, a failed test against Leadership 6. Refresh cleared the result. Handoff showed A’s own ability. Both histories verified the recorded test and unchanged poses and CP. B’s fresh round-one selection in a two-vehicle game. Persistent history, other Battle-shock sources, A’s submission and Linux are unverified. The new Fight controls test malformed and stale history. They do not simulate a failed history GET or a callback after shutdown.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `afefbca` has 50 files (983,971,505 bytes). The nested executable SHA-256 is `c6ce56b24b2a990c2bc36690fbe1452f8a9252e405092337095204e5757389f7`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-battle-shock-result.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5shock\afefbca\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-FI1 — Show a Fight start ability for both players
 

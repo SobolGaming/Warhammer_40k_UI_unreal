@@ -2,6 +2,14 @@
 
 Use the head of `codex/p5-battle-shock-result` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Reuse the P5-FI1 two-vehicle development game helper and test name with this build. The helper reaches B’s Charge phase, selects the single enemy, completes one Charge Move, declines Crushing Impact and stops at the first Fight choice.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `afefbca` has 50 files (983,971,505 bytes). The nested executable SHA-256 is `c6ce56b24b2a990c2bc36690fbe1452f8a9252e405092337095204e5757389f7`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5shock\afefbca\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
