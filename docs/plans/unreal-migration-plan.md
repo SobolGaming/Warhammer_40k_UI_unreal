@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 409, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 410, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-BF1 — Choose a Battle Focus grant for the Rangers
 
-[PR #85](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/85) merged at 2026-12-19 19:02:12 UTC as `79cb09bb6250c49a9e4dd93d26a809820676650b`. Branch `codex/p4-battle-focus` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. A two-Forgefiend diagnostic stopped at Fire Overwatch before Shooting. [Core #868](https://github.com/SobolGaming/Warhammer_40k_AI/issues/868) tracks the parameterized stratagem gap. Use the public Battle Focus route for A’s Rangers. Scope ends at the path request. Subsequent movement, shooting, Surge and other grant uses need separate checks.
+[PR #85](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/85) merged at 2026-12-19 19:02:12 UTC as `79cb09bb6250c49a9e4dd93d26a809820676650b`. [PR #86](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/86) starts there on `codex/p4-battle-focus`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. A two-Forgefiend diagnostic stopped at Fire Overwatch before Shooting. [Core #868](https://github.com/SobolGaming/Warhammer_40k_AI/issues/868) tracks the parameterized stratagem gap. Use the public Battle Focus route for A’s Rangers. Scope ends at the path request. Subsequent movement, shooting, Surge and other grant uses need separate checks.
 
 ### Implementation
 
-- [ ] Bind the offered Normal Move grants to the current actor, unit, phase and original action. Preserve both issued grants and the decline choice. Hide mismatched details and prevent stale submission.
-- [ ] Show the quoted Battle Focus token cost and effects for Flitting Shadows and Swift as the Wind. Use Core’s choices. Keep unsupported paths unavailable.
-- [ ] Refresh and hand off without carrying choices over to a different player. Check both player histories, the one selected grant and the five original positions after submission.
+- [x] Bind the offered Normal Move grants to the current actor, unit, phase and original action. Preserve both issued grants and the decline choice. Hide mismatched details and prevent stale submission.
+- [x] Show the quoted Battle Focus token cost and effects for Flitting Shadows and Swift as the Wind. Use Core’s choices. Keep unsupported paths unavailable.
+- [x] Refresh and hand off without carrying choices over to a different player. Check both player histories, the one selected grant and the five original positions after submission.
 
 ### Verification
 
-- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated grant check. Verify the selected grant in the successor request.
+- [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated grant check. Verify the selected grant in the successor request.
 - [ ] **P4FOCUS-V1 — Inspect the Battle Focus choices.** Check both named grants, token cost and effects and the decline option as A. Refresh and hand off privately to B and back. Check B cannot respond.
 - [ ] **P4FOCUS-V2 — Choose Flitting Shadows.** Confirm one acceptance, HTTP 200 and a newer revision leading to a path for the same five Rangers. Verify unchanged positions. Leave the path unanswered.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-battle-focus.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Source review of `d61457a` found that conflicting action copies could leave raw buttons active and that other Aeldari units could lose valid choices. The repaired reader checks the action and every grant copy before preserving other units’ finite controls. Controls cover matching and mixed Advance and Fall Back, other units, stale replay and restored Normal Move. Review of `12ee2dc` then found that ten Rangers, flight and a leader’s optional refund roll needed the existing finite controls. Synthetic cases now check all three, including conflicting copies. Review of `ea5b96f` found an attached formation could still lose its choices. The client now matches the rules unit to the individual component cards using each model’s public links. A synthetic Wayleaper and bodyguard exercise the combined choice and both stale links. Codex verified runtime `98a72104ba1af8650a35f2d81b980ec0e046835b` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [870 checks and both source reviews](evidence/2026-12-19-p4focus-native.json) passed. No C4701 warnings in this incremental build. E02 remains unchanged. A chose Flitting Shadows once. Both histories confirmed the pending path and unchanged positions. The dedicated host exited normally in 2.17 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Swift as the Wind and decline submissions, moving the Rangers, other grants and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `98a7210` has 50 files (992,691,889 bytes). The nested executable SHA-256 is `3228c82d1e10b0d525993c49338aa2c02058c414c005769b7c0f3e64d66d115f`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-battle-focus.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4focus\98a7210\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-OBJ1 — Inspect objective markers on hover
 

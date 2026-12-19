@@ -1,0 +1,210 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "79cb09bb6250c49a9e4dd93d26a809820676650b",
+  "criteria": "a63df8cd34c14f9860b52da8d173a21397635939",
+  "runtimeSource": "98a72104ba1af8650a35f2d81b980ec0e046835b",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 992691889,
+    "executableSha256": "3228c82d1e10b0d525993c49338aa2c02058c414c005769b7c0f3e64d66d115f",
+    "inventory": {
+      "privatePath": ".local/development/p4focus-outside-copy.json",
+      "sha256": "1613db180522fa9dccde136cffbf34df149103aea721558918d214453e4bb576"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4focus-package-result.json",
+      "sha256": "06d9146736727b6d19aff6500fec34164fb467de8ea78fc6f50b79d5b4f39f1a"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T192226Z-d1626753/uat-stdout.log",
+      "sha256": "6a197c34d055fb23c6fdc1696bb2154de155fd9fdbeeed94eaffc43777611ecb"
+    },
+    "startedUtc": "2026-12-19T19:22:26.5271926Z",
+    "finishedUtc": "2026-12-19T19:23:31.4360796Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 33,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 29,
+    "test_start_client.py": 26
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4focus-offline.json",
+    "sha256": "fe8e91abd2e693afe9e0048486bfcacbca8d8a57c9e4b2a8041b76e5c91166bd"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T192418Z-9b67eb359e4a4d9089c2419d6bc6f2ba/result.json",
+        "sha256": "f81e2e9a4df02ccc59d9e99a1ea6a3445d187e5655f107a3da8bd10ebe325e09"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T192424Z-43a50160f74c472ba3f031a2ef5a69e3/result.json",
+        "sha256": "f988cf1e105c96e1834f1f89f282cded9261a1c9203617bedfa4b95860f20b93"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 191,
+      "report": {
+        "privatePath": ".local/development/p4focus-unit-20261219T192336Z/result.json",
+        "sha256": "94603d94da4d04dd08203a8c5bb472b0341fd6a6680810b6e27b0376c23c13ff"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T192518Z-da4074a208474b908d318930aece20ec/result.json",
+        "sha256": "5de6d02031e166b7f4459aa0826a14b92227e1b13a1283790b5bf667574d8bb9"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4focus-attach-result.json",
+        "sha256": "2b3d1a7ff1af5fa4535c321cd9d86f1714e6d8e92ac10c0a6ea3c889acea078e"
+      }
+    },
+    "BattleFocusSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4focus-ingress-20261219T192703Z/result.json",
+        "sha256": "2154e78a7abec55170aaac4ebcfee808850a5768d0c0c92424a824dd5c184346"
+      },
+      "views": {
+        "privatePath": ".local/development/p4focus-ingress-verification.json",
+        "sha256": "25d66f453a440bf7c7f1990e16dc54e296892753ee18f366f943c3c927e1aa9f"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T192541Z-cc8cfe67a87243b7b0dc977545044a5f/receipt.json",
+      "sha256": "6f96cbf2cd1187c13eda8dfb34b1e5b0969dec762f52cb54cdc3d28e549a0394"
+    },
+    "normalExitSeconds": 2.168865,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4focus-real-outer-stop.json",
+    "sha256": "29f5aacde796c4ad54c7893b838279abd7c74ad37d2bdde857fbeacad2b9e7df"
+  },
+  "testsFinishedUtc": "2026-12-19T19:27:31.4341839Z",
+  "helperRevision": "98a72104ba1af8650a35f2d81b980ec0e046835b",
+  "offlineVerifier": {
+    "passed": 471,
+    "report": {
+      "privatePath": ".local/development/p4focus-verifier.json",
+      "sha256": "d7642c1078792f3fa3658a024d7fd06244c2859acff8a035401dfdd32caf51e5"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "No C4701 warnings in this incremental build. E02 remains unchanged.",
+  "automatedPassed": 870,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4focus-code.md",
+      "sha256": "e788d41646d85c76e7e35dfcad4a107ae26385cdd5365163d82eaac16ee4c449"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4focus-req.md",
+      "sha256": "63ffe595174397764c042ac85dbd0a547e167bc892ff12493cbcebfc1e12f121"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-battle-focus.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "A chose Flitting Shadows once. Both histories confirmed the pending path and unchanged positions. The dedicated host exited normally in 2.17 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Swift as the Wind and decline submissions, moving the Rangers, other grants and Linux remain unverified.",
+  "superseded": {
+    "source": "d61457a2c1901aaed682a8b6a70926cfd7616b0b",
+    "code": {
+      "privatePath": ".local/development/p4focus-initial-d61457a/p4focus-code.md",
+      "sha256": "ef015e81d75db893fb58fb50025dc27961de964f3545248f933e3139c1faee2d"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4focus-initial-d61457a/p4focus-req.md",
+      "sha256": "85423f407bba95ab45f649de1a95f9ccdb69ddcf875840bb3325efcb167aa122"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4focus-initial-d61457a/p4focus-unit-summary.json",
+      "sha256": "29389bc96270d28795e77222c622b6f664e506004cece3df1b9ea14bae78eb56"
+    },
+    "resources": {
+      "privatePath": ".local/development/p4focus-initial-d61457a/p4focus-resource-result.json",
+      "sha256": "b4ec739d22f78db89ca79ee4f5649783d72a968ec0d4919ba77dabfd5418d8a5"
+    },
+    "live": {
+      "privatePath": ".local/development/p4focus-initial-d61457a/p4focus-ingress-summary.json",
+      "sha256": "ca3d4c15fb427d1ab6a87dfe9f2a8f9c42662808a08da8bb4ff098ba2f5f9975"
+    },
+    "status": "Source review found a mixed movement mode bypass and loss of valid non-Ranger controls. Replaced before graphical tests."
+  },
+  "supersededSecond": {
+    "source": "12ee2dc4ff5a6c6e6a03a16b5cd9aba24ae8563b",
+    "code": {
+      "privatePath": ".local/development/p4focus-initial-12ee2dc/p4focus-code.md",
+      "sha256": "a5dcd66817c3e68c455aceb38c4efb6a9d518fa634a60a48aea2bc9a27ec40ff"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4focus-initial-12ee2dc/p4focus-req.md",
+      "sha256": "804ca21f4307e7151c6bf49c06e8c2ff320c98dc7b940a68849e4e86b5e82edd"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4focus-initial-12ee2dc/p4focus-unit-summary.json",
+      "sha256": "c2ec2d46d29b006ce101980cd2b68185581f92d353573c38122ab9c3bb0f874a"
+    },
+    "resources": {
+      "privatePath": ".local/development/p4focus-initial-12ee2dc/p4focus-resource-result.json",
+      "sha256": "8bc2be3ba63c83774a1796eab8fc8d869f77fc90462dc46c473761b7178a1718"
+    },
+    "live": {
+      "privatePath": ".local/development/p4focus-initial-12ee2dc/p4focus-ingress-summary.json",
+      "sha256": "30c849537f1c1320012c831c51e11e20f8cc9175c4d25b3b0cc3a01591b37dc4"
+    },
+    "status": "Source review found loss of flight, larger squads and conditional refund offers. Replaced before graphical tests."
+  },
+  "supersededThird": {
+    "source": "ea5b96faf06d7470e7d0e7b0ce4ccc794de03bb4",
+    "code": {
+      "privatePath": ".local/development/p4focus-initial-ea5b96f/p4focus-code.md",
+      "sha256": "dc53d09ba9b55f840732af015f8e0810b0cbacbf402843a0de7b9d4c7213c847"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4focus-initial-ea5b96f/p4focus-req.md",
+      "sha256": "412819891c660e8f521f7ce90e1413f11f3bf7111fcaec869893d26d2408202f"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4focus-initial-ea5b96f/p4focus-unit-summary.json",
+      "sha256": "159dfde62120636475b9579e6e1dabbc8fe62e862f61d320d07a0f9856cf5d03"
+    },
+    "resources": {
+      "privatePath": ".local/development/p4focus-initial-ea5b96f/p4focus-resource-result.json",
+      "sha256": "3a641e5028bb56db9438dc0cdd117302ce53fff8cbd898f6fb8a747c07733422"
+    },
+    "live": {
+      "privatePath": ".local/development/p4focus-initial-ea5b96f/p4focus-ingress-summary.json",
+      "sha256": "c0c00f229c17972c736116cf0aa6c463ed4ebee7fe73d63868ec653cf28815b3"
+    },
+    "status": "Source review found loss of valid attached unit responses when the combined rules unit has no physical display card. Replaced before graphical tests."
+  }
+}
