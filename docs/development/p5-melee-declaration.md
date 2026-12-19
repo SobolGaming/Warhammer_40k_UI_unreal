@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5melee-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5melee-native.json) and [P5MELEE-V1 and V2](../plans/evidence/2026-12-19-p5melee-visible.json) passed. Reproduction is optional.
+
 ## P5MELEE-V1 — Choose a melee profile
 
 1. Open as A. Confirm A waits and privately hand off to B. Check the fighter and the opposing target. Expect Strike with 7 attacks and Sweep with 19. Expect no automatic selection.
