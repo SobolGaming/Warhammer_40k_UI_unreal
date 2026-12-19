@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 413, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 414, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live path test.
-- [ ] **P4FLITTING-V1 — Review granted movement.** Confirm Flitting Shadows, five models, Refresh and the private handoff to B and back. B must have no path controls.
-- [ ] **P4FLITTING-V2 — Move all five Rangers.** Move each Ranger 0.25 inches along positive X. Review all paths, submit once and check HTTP 200, one acceptance, a newer revision and A’s Outcast Ambush offer. Decline that separate offer once. Check HTTP 200, two total acceptances and a further revision. Leave A’s shooting unit choice unanswered. Verify both histories and all six poses.
+- [x] **P4FLITTING-V1 — Review granted movement.** Confirm Flitting Shadows, five models, Refresh and the private handoff to B and back. B must have no path controls.
+- [x] **P4FLITTING-V2 — Move all five Rangers.** Move each Ranger 0.25 inches along positive X. Review all paths, submit once and check HTTP 200, one acceptance, a newer revision and A’s Outcast Ambush offer. Decline that separate offer once. Check HTTP 200, two total acceptances and a further revision. Leave A’s shooting unit choice unanswered. Verify both histories and all six poses.
 
-Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-flitting-shadows.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-flitting-shadows.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `537c426` has 50 files (992,912,561 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4flitting\537c426\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4FLITTING-V1 and P4FLITTING-V2 passed](evidence/2026-12-19-p4flitting-visible.json) using Computer Use from 19:49:28 to 19:52:32 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `537c426` at checkpoint `0c1e8c4` with a separate Core 49.3.0 host. At revision 78 A saw the five-model Flitting Shadows editor with zero acceptances after Refresh. Both handoffs hid the board and B had no path controls. I entered the five destinations at X +0.25 inches with Y and facing unchanged, reviewed each row and saw five pink previews. One confirmation cleared the draft and showed HTTP 200 at revision 90 with one acceptance and Outcast Ambush available. I declined that window once. HTTP 200 at revision 93 showed two total acceptances and A’s unanswered choice of the Rangers or completing Shooting. Both players kept 1 CP and 0 VP. The game and launcher exited normally. Both histories confirmed the five Ranger paths and the unchanged opposing model. The host survived the client and stopped normally. The linked evidence indexes the private reports and 42 screenshots. No owner retest is required.
 
 ## P4-BF1 — Choose a Battle Focus grant for the Rangers
 
@@ -3267,7 +3271,7 @@ Verification:
 Implementation:
 
 - [ ] Migrate supported setup/prebattle choices and all ten supported model-placement kinds: deployment, redeploy, reinforcement, deep strike, strategic reserves, disembark, scout-reserve setup, materialization, healing revival and return on death.
-- [ ] Migrate all eight movement kinds: normal move, advance, fall back, surge, charge, pile in, consolidate and Scout. [P4-BF1](#p4-bf1--choose-a-battle-focus-grant-for-the-rangers) verified choosing Flitting Shadows before a Normal Move. Preserve emitted physical membership, subset/group assignments, no-move/committed-target and setup envelopes.
+- [ ] Migrate all eight movement kinds: normal move, advance, fall back, surge, charge, pile in, consolidate and Scout. [P4-BF1](#p4-bf1--choose-a-battle-focus-grant-for-the-rangers) verified choosing Flitting Shadows before a Normal Move. [P4-BF2](#p4-bf2--move-five-rangers-under-flitting-shadows) verified five direct paths under that grant. Preserve emitted physical membership, subset/group assignments, no-move/committed-target and setup envelopes.
 - [ ] Provide usable entity/pose/path editors with endpoints, waypoints, readiness, review, explicit confirmation and cancellation; submit public `PathWitness`/proposal forms and preserve request/context/variant identity.
 - [ ] Add actual Core-offered coherency casualty selection and source-reposition choices when the adopted contract emits them; refresh authoritative casualties/placement rather than choosing casualties, resolving drift or imposing legality locally.
 

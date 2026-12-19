@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4flitting-client-executable.txt'
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p4flitting-native.json) and [P4FLITTING-V1 and V2](../plans/evidence/2026-12-19-p4flitting-visible.json) passed. Reproduction is optional.
+
 ## P4FLITTING-V1 — Review granted movement
 
 1. Open the prepared game as A. Check Movement, Flitting Shadows and the five Rangers. Check Swift as the Wind is absent. Confirm the path editor starts without a reviewed submission.
