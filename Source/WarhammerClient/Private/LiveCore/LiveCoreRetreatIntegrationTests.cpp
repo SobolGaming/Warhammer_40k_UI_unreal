@@ -16,8 +16,8 @@ using Presentation = ELiveCoreDecisionPresentation;
 class FRetreatSessionCheck final : public IAutomationLatentCommand
 {
 public:
-    FRetreatSessionCheck(FAutomationTestBase* InTest, FString InId)
-        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()) {}
+    FRetreatSessionCheck(FAutomationTestBase* InTest, FString InId, bool bInEscape)
+        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()), bEscape(bInEscape) {}
 
     virtual bool Update() override
     {
@@ -37,7 +37,7 @@ public:
             return false;
         }
         if (FPlatformTime::Seconds() - Started > 300.0)
-        { return Finish(TEXT("Ordered Retreat timed out. Discard this disposable game.")); }
+        { return Finish(TEXT("Fall Back timed out. Discard this disposable game.")); }
 
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
@@ -53,8 +53,8 @@ public:
         const auto* A = Vehicle(State, TEXT("player-a"), bMoved ? 19.5 : 21.5, 0.0);
         const auto* B = Vehicle(State, TEXT("player-b"), 29.25, 180.0);
         if (State.Models.Num() != 2 || State.UnplacedModelCount != 0 || !A || !B ||
-            A->Id.Equals(B->Id, ESearchCase::CaseSensitive) || A->Wounds->Remaining <= 12 || B->Wounds->Remaining <= 12)
-        { return Finish(TEXT("Expected both surviving vehicles at the current poses and above half strength.")); }
+            A->Id.Equals(B->Id, ESearchCase::CaseSensitive) || (!bMoved && A->Wounds->Remaining <= 12) || B->Wounds->Remaining <= 12)
+        { return Finish(TEXT("Expected two surviving vehicles at the current poses and both above half strength before moving.")); }
         if (Step == EStep::Select)
         {
             ModelA = A->Id;
@@ -62,11 +62,18 @@ public:
             RemainingA = A->Wounds->Remaining;
             RemainingB = B->Wounds->Remaining;
         }
+        // Let the independent history verifier check the actual hazard and damage
+        // against the updated board. A second player must see the same remaining wounds.
+        if (Step == EStep::MovedA && bEscape)
+        {
+            if (A->Wounds->Remaining > RemainingA) { return Finish(TEXT("Unexpected healing during escape.")); }
+            RemainingA = A->Wounds->Remaining;
+        }
         // Compare vehicle IDs within A's view only. Both views expose poses and wounds.
         if ((!bViewerB && (!A->Id.Equals(ModelA, ESearchCase::CaseSensitive) ||
             !B->Id.Equals(ModelB, ESearchCase::CaseSensitive))) ||
             A->Wounds->Remaining != RemainingA || B->Wounds->Remaining != RemainingB)
-        { return Finish(TEXT("The vehicle identities or public wounds changed during Ordered Retreat.")); }
+        { return Finish(TEXT("Unexpected vehicle identity or wounds during Fall Back.")); }
 
         if (Step == EStep::Select || bViewerB)
         {
@@ -151,11 +158,13 @@ private:
             State.DecisionPresentation != Presentation::FiniteOptions || State.Deployment.IsSet() ||
             State.Options.Num() != 3 || !Retreat || !Retreat->bAvailable ||
             !Retreat->Label.Equals(TEXT("Fall Back - Ordered Retreat"), ESearchCase::CaseSensitive) ||
-            !Escape || Escape->bAvailable || !Stationary || !Stationary->bAvailable)
-        { return Finish(TEXT("Expected Ordered Retreat and Remain Stationary with Desperate Escape disabled.")); }
+            !Escape || !Escape->bAvailable || !Escape->OffersDesperateEscape() ||
+            !Escape->Label.Equals(TEXT("Fall Back - Desperate Escape"), ESearchCase::CaseSensitive) ||
+             !Stationary || !Stationary->bAvailable)
+        { return Finish(TEXT("Expected both Fall Back actions and Remain Stationary.")); }
         ActionRequest = State.RequestId;
         ActionRevision = State.ProjectionRevision;
-        const FString IssuedId = Retreat->Id;
+        const FString IssuedId = bEscape ? Escape->Id : Retreat->Id;
         Step = EStep::Offer;
         Session->SelectOfferedOption(IssuedId);
         if (!State.bBusy || !Cleared(State) || Session->CanBeginPlayerHandoff())
@@ -163,18 +172,18 @@ private:
         return false;
     }
 
-    static bool HasRetreat(const FLiveCoreState& State, const FLiveCoreModel& A)
+    bool HasRetreat(const FLiveCoreState& State, const FLiveCoreModel& A) const
     {
         if (!State.RequestType.Equals(TEXT("submit_movement_proposal"), ESearchCase::CaseSensitive) ||
             State.DecisionPresentation != Presentation::Deployment || !State.Deployment.IsSet() ||
             !State.Options.IsEmpty()) { return false; }
         const auto& Offer = State.Deployment.GetValue();
-        if (!Offer.IsOrderedRetreat() || !Offer.IsPathMove() || !Offer.RequiresSingleMover() ||
+        if (!(bEscape ? Offer.IsDesperateEscape() : Offer.IsOrderedRetreat()) || !Offer.IsPathMove() || !Offer.RequiresSingleMover() ||
             Offer.AllowsStay() || Offer.SupportsWaypoints() || Offer.IsTargetedMove() ||
             !Offer.HasPlacementContext() || Offer.Members.Num() != 1 || Offer.RetreatBoardDigest.IsEmpty() ||
             FCString::Strcmp(Offer.ProposalKind(), TEXT("fall_back")) != 0 ||
             FCString::Strcmp(Offer.MovementMode(), TEXT("fall_back")) != 0 ||
-            !Offer.FallBackMode.Equals(TEXT("ordered_retreat"), ESearchCase::CaseSensitive) ||
+            !Offer.FallBackMode.Equals(bEscape ? TEXT("desperate_escape") : TEXT("ordered_retreat"), ESearchCase::CaseSensitive) ||
             !Offer.PlayerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
             !Offer.SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) || Offer.Revision != State.ProjectionRevision ||
             !Offer.RequestId.Equals(State.RequestId, ESearchCase::CaseSensitive) ||
@@ -254,6 +263,7 @@ private:
     FAutomationTestBase* Test;
     FString Id;
     double Started;
+    const bool bEscape;
     TSharedPtr<FLiveCoreSession> Session;
     EStep Step = EStep::Select;
     FDeploymentDraft Draft;
@@ -265,6 +275,15 @@ private:
     int32 ReceiptStatus = -1;
     bool bWaitingA = false;
 };
+
+bool IsDisposable(const FString& Id)
+{
+    const FString Prefix = TEXT("session-p3rect-");
+    FGuid Suffix;
+    return Id.StartsWith(Prefix, ESearchCase::CaseSensitive) && Id.Len() == Prefix.Len() + 32 &&
+        FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) &&
+        Id.Equals(Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower(), ESearchCase::CaseSensitive);
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRetreatRealTest,
@@ -272,13 +291,20 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRetreatRealTest,
 bool FLiveCoreRetreatRealTest::RunTest(const FString& Parameters)
 {
     const FString Id = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P4RETREAT_DISPOSABLE_SESSION"));
-    const FString Prefix = TEXT("session-p3rect-");
-    FGuid Suffix;
-    if (!Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
-        !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
-        !Id.Equals(Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower(), ESearchCase::CaseSensitive))
+    if (!LiveCoreRetreatIntegration::IsDisposable(Id))
     { AddError(TEXT("Prepare a disposable Ordered Retreat game on loopback port 19159.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreRetreatIntegration::FRetreatSessionCheck(this, Id));
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreRetreatIntegration::FRetreatSessionCheck(this, Id, false));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEscapeRealTest,
+    "Warhammer.LiveCore.Movement.EscapeSession", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreEscapeRealTest::RunTest(const FString& Parameters)
+{
+    const FString Id = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P4ESCAPE_DISPOSABLE_SESSION"));
+    if (!LiveCoreRetreatIntegration::IsDisposable(Id))
+    { AddError(TEXT("Prepare a disposable Desperate Escape game on loopback port 19159.")); return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreRetreatIntegration::FRetreatSessionCheck(this, Id, true));
     return true;
 }
 #endif

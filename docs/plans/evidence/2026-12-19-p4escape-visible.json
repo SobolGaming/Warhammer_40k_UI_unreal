@@ -1,0 +1,94 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "74abcb88ed8e04b5c190f6a802b28426c822f5b2",
+  "criteria": "7966fc4c5a9a9c7006d3185f497737e565c7e6ad",
+  "runtimeSource": "76076d1455bcbf882033c639ce220e85143399d2",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 987878577,
+    "executableSha256": "d361808e257de8f98a6d510f6e7bd02cde09952aca69904b7520a9eebf8e95da",
+    "inventory": {
+      "privatePath": ".local/development/p4escape-outside-copy.json",
+      "sha256": "c4416ccbce471f5f0a01a9fe038d8fb226bc8e80d9c2aef51db7c55088135840"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4escape-package-result.json",
+      "sha256": "033abce29e3ba8cad6fc17aa49cf6b8fcee243806958d9310fcbf6cdb6de0321"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "b21fb65c56f34888b6e59fc2924af5185ccaf1b4",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4escape-visible-20261219T114521Z-3cf461c1f2544251acf58b07a42f4aac/result.json",
+    "sha256": "a184456b624c806a322fe96a2230bc368ba99c6d37c6e5f419553b146454c85d"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T11:45:21.1994982Z",
+    "finishedUtc": "2026-12-19T11:48:31.4296355Z",
+    "gameLifetimeSeconds": 187.4225267,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 37,
+    "index": {
+      "privatePath": ".local/development/p4escape-visible-captures/index.json",
+      "sha256": "70846a225e0f8d5a88f83e8b0d53e3c1dcbe5b0d02d8f67a6f393b5cbe061362"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4escape-screen-verify.json",
+    "sha256": "a2f1cec1e556f399ba3a297263e53de29748880f0adcd021501bb289c19ca910"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4escape-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T11:48:34.9252845Z"
+  },
+  "P4ESCAPE-V1": "A inspected both vehicles at X 21.5 and 29.25, Y 57.46, facing 0° and 180°. Both Fall Back choices and Remain Stationary were available. The HUD warned of mortal wounds and Battle-shock before selection and again in the editor. A selected Desperate Escape once, reviewed X 20.5 and edited it to 19.5. The pink destination moved without waypoints or Stay controls. Refresh cleared the preview and confirmation at one acceptance. One earlier preparation stopped before any window opened. The Charge Roll of 2 could not reach the required 2.25-inch gap. No command was retried. Each owned server stopped normally.",
+  "P4ESCAPE-V2": "A reviewed X 19.5, Y 57.46, facing 0° again and confirmed once. Core returned HTTP 200 and A waited at two acceptances. Both histories confirmed a Hazard Roll of 2, three mortal wounds and a failed Battle-shock test on 2 and 3. Both views showed A at X 19.5 with 18 wounds, down from 21. B kept 22 wounds at X 29.25. The privacy screen hid the game. B had zero inherited acceptances and one unanswered unit choice.",
+  "limits": "The inspector showed wound and position changes. Individual dice and the Battle-shock result were verified in the public history. This does not cover other hazard reactions, corrected paths, multi-model movement or Linux.",
+  "log": {
+    "privatePath": ".local/development/p4escape-visible-20261219T114521Z-3cf461c1f2544251acf58b07a42f4aac/native.log",
+    "sha256": "a104370afc0172807740c791f06e760f8c29ffa726802306d2e0bbcd9d4cbd9f"
+  },
+  "closeMarkers": 1,
+  "earlierGames": {
+    "result": "UNTESTED",
+    "reason": "The Charge Roll of 2 could not reach the required 2.25-inch gap. No command was retried.",
+    "normalExits": [
+      {
+        "privatePath": ".local/development/p4escape-screen-untested-76076d1-1-stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      }
+    ]
+  },
+  "helperRevision": "76076d1455bcbf882033c639ce220e85143399d2"
+}

@@ -48,7 +48,7 @@ def movement_scope(game):
     return dict(game_id=game, active_player_id=A, battle_round=2, phase="movement")
 
 
-def check_action(issued, game):
+def check_action(issued, game, selected=RETREAT):
     require(issued["actor_id"] == A and issued["decision_type"] == ACTION and issued["request_id"].strip(),
             "wrong Movement action owner")
     same(issued["payload"], dict(movement_scope(game), unit_instance_id=units[A], source_rule_id=RULE),
@@ -61,7 +61,7 @@ def check_action(issued, game):
         options.append(dict(option_id="fall_back:" + mode, label="Fall Back - " + label, payload=payload))
     options.append(dict(option_id="remain_stationary", label="Remain Stationary", payload=stationary))
     same(issued["options"], options, "wrong Fall Back choices")
-    return next(item["payload"] for item in issued["options"] if item["option_id"] == RETREAT)
+    return next(item["payload"] for item in issued["options"] if item["option_id"] == selected)
 
 
 def check_trail(request, game, option):
@@ -131,7 +131,7 @@ def check_finite(request, game, actor, kind):
     return option
 
 
-def check_proposal(issued, game, source, result):
+def check_proposal(issued, game, source, result, mode="ordered_retreat"):
     prop = issued["payload"]["proposal_request"]
     key = issued["request_id"]
     require(fight.distinct([source, result, key]) and re.fullmatch(r"[a-f0-9]{64}", prop["spatial_context_hash"]),
@@ -139,7 +139,7 @@ def check_proposal(issued, game, source, result):
     common = dict(request_id=key, game_id=game, battle_round=2, phase="movement", unit_instance_id=units[A],
                   movement_phase_action=FALL, proposal_kind=FALL,
                   source_decision_request_id=source, source_decision_result_id=result)
-    ctx = dict(movement_mode=FALL, fall_back_mode="ordered_retreat", source_selected_option_id=RETREAT)
+    ctx = dict(movement_mode=FALL, fall_back_mode=mode, source_selected_option_id=f"fall_back:{mode}")
     expected = dict(common, actor_id=A, decision_type=MOVE, context=ctx, placement_kinds=[],
                     spatial_context_hash=prop["spatial_context_hash"])
     fixed = dict(option_id=pile.SUBMIT, label="Submit Parameterized Payload", payload=dict(submission_kind="parameterized"))
@@ -148,13 +148,15 @@ def check_proposal(issued, game, source, result):
     return dict(common, active_player_id=A, phase_body_status="movement_proposal_required")
 
 
-def check_selection(events, before, game):
+def check_selection(events, before, game, mode="ordered_retreat"):
     """Check just the opening sequence, also usable on the prefix before an accepted path."""
     record, issued, notice = pile.history(events, before, [
         "decision_recorded", "decision_requested", "movement_proposal_requested"])
-    payload = check_action(record["request"], game)
-    fight.choose(record, A, RETREAT, payload)
-    expected = check_proposal(issued, game, before["request"], record["result"]["result_id"])
+    require(mode in ("ordered_retreat", "desperate_escape"), "unexpected Fall Back mode")
+    selected = f"fall_back:{mode}"
+    payload = check_action(record["request"], game, selected)
+    fight.choose(record, A, selected, payload)
+    expected = check_proposal(issued, game, before["request"], record["result"]["result_id"], mode)
     same(notice, expected, "wrong movement proposal notice")
     return issued
 
@@ -354,23 +356,32 @@ def retreat_witness():
     return dict(model_paths=[dict(model_id=models[A], poses=poses)])
 
 
-def check_path(issued, record, completion, game):
+def check_submission(issued, record, mode):
     same(record["request"], issued, "movement request changed during review")
     result = record["result"]
     key = issued["request_id"]
-    proposal = issued["payload"]["proposal_request"]
     witness = retreat_witness()
-    expected = dict(proposal_kind=FALL, movement_phase_action=FALL, movement_mode=FALL, fall_back_mode="ordered_retreat",
+    expected = dict(proposal_kind=FALL, movement_phase_action=FALL, movement_mode=FALL, fall_back_mode=mode,
                     proposal_request_id=key, unit_instance_id=units[A], witness=witness)
     require(result["request_id"] == key and result["actor_id"] == A and result["decision_type"] == MOVE
             and result["selected_option_id"] == pile.SUBMIT and result["result_id"].strip()
-            and path_matches(result["payload"], expected), "wrong Ordered Retreat submission")
+            and path_matches(result["payload"], expected), "wrong Fall Back submission")
+
+
+def check_path(issued, record, completion, game):
+    check_submission(issued, record, "ordered_retreat")
+    proposal = issued["payload"]["proposal_request"]
+    witness = retreat_witness()
     scope = dict(movement_scope(game), request_id=proposal["source_decision_request_id"],
                  result_id=proposal["source_decision_result_id"], unit_instance_id=units[A], displacement_kind=FALL,
                  movement_phase_action=FALL, movement_mode=FALL, fall_back_mode="ordered_retreat",
                  phase_body_status="activation_complete", witness=witness, destroyed_model_ids=[],
                  start_engaged_enemy_unit_instance_ids=[units[B]], desperate_escape_rolls=[])
     require(path_matches({k: completion[k] for k in scope}, scope), "wrong completed activation")
+    check_displacement(completion, witness)
+
+
+def check_displacement(completion, witness):
     batch = completion["transition_batch"]
     require(batch["placements"] == batch["removals"] == [] and len(batch["displacements"]) == 1
             and len(completion["model_movements"]) == 1, "unexpected battlefield transition")
@@ -384,25 +395,35 @@ def check_path(issued, record, completion, game):
 
 
 def check_outcome(events, before, view, request):
-    """Bind one action, one path and the full turn handoff in this viewer's namespace."""
-    game, viewer = view["game_id"], view["viewer_player_id"]
+    """Bind one Ordered Retreat to the verified history and turn handoff."""
+    game = view["game_id"]
     issued = check_selection(events[:3], before, game)
-    require(len(events) > 5 and request["actor_id"] == B and request["decision_type"] == UNIT
-            and request["is_parameterized"] is False and view["pending_proposal"] is None
-            and request["schema_version"] == "decision-request-view-v6-viewer-identities"
-            and view["current_battle_phase"] == "movement", "missing B's new movement decision")
-    fight.history(events, before, dict(revision=before["revision"] + len(events), request=request["request_id"]))
-    require(len(set(e["event_id"] for e in events)) == len(events), "duplicate event")
-    names = [e["event_type"] for e in events[3:]]
-    require(names[:3] == ["decision_recorded", "movement_activation_completed", "move_units_completed"]
-            and names[-2:] == ["movement_phase_entered", "decision_requested"]
-            and names.count("decision_recorded") == names.count("decision_requested") == 1
-            and names.count("movement_activation_completed") == 1, "unexpected command or movement")
+    require(len(events) > 5 and [e["event_type"] for e in events[3:6]] ==
+            ["decision_recorded", "movement_activation_completed", "move_units_completed"],
+            "unexpected Ordered Retreat sequence")
     check_path(issued, events[3]["payload"], events[4]["payload"], game)
     activated = events[4]["payload"]
     require(activated["battle_shocked_after_move"] is False and activated["fall_back_eligibility_grants"] == []
             and activated["component_unit_instance_ids"] == [units[A]], "unexpected retreat consequence")
-    same(events[5]["payload"], dict(movement_scope(game), phase_body_status="move_units_complete",
+    same(fight.damage.display(view), before["health"], "wounds changed during Ordered Retreat")
+    return {}
+
+
+def check_handoff(events, before, view, request):
+    """Common single-vehicle turn progression after Core completes either Fall Back."""
+    game, viewer = view["game_id"], view["viewer_player_id"]
+    require(request["actor_id"] == B and request["decision_type"] == UNIT
+            and request["is_parameterized"] is False and view["pending_proposal"] is None
+            and request["schema_version"] == "decision-request-view-v6-viewer-identities"
+            and view["current_battle_phase"] == "movement", "missing B's new movement decision")
+    names = [e["event_type"] for e in events[3:]]
+    require(names[0] == "decision_recorded" and names[-2:] == ["movement_phase_entered", "decision_requested"]
+            and names.count("decision_recorded") == names.count("decision_requested") == 1
+            and names.count("movement_activation_completed") == names.count("move_units_completed") == 1,
+            "unexpected command or movement")
+    end = names.index("movement_activation_completed") + 4
+    require(events[end]["event_type"] == "move_units_completed", "movement did not complete after the activation")
+    same(events[end]["payload"], dict(movement_scope(game), phase_body_status="move_units_complete",
                                     step="move_units", unarrived_reserve_count=0), "unexpected movement completion")
     phase_events = [i for i, e in enumerate(events) if e["event_type"] == "battle_phase_completed"]
     routes = [(A, "movement", "shooting", "move_units_complete"), (A, "shooting", "charge", "shooting_phase_complete"),
@@ -446,6 +467,10 @@ def check_outcome(events, before, view, request):
 
 
 def verify(saved):
+    return verify_fall_back(saved, check_outcome)
+
+
+def verify_fall_back(saved, outcome):
     session, baseline = saved["session_id"], saved["baseline"]
     require(re.fullmatch(r"session-p3rect-[0-9a-f]{32}", session) and set(baseline) == {A, B}, "invalid game")
     public = {}
@@ -463,7 +488,7 @@ def verify(saved):
                 and meta["projection_state_hash"] == view["projection_state_hash"]
                 and re.fullmatch("[a-f0-9]{64}", view["projection_state_hash"]) and view["stage"] == "battle"
                 and view["current_setup_step"] is None and view["active_player_id"] == B and type(view["battle_round"]) is int and view["battle_round"] == 2
-                and digest(health) == digest(before["health"]) and re.fullmatch(r"[a-f0-9]{64}", before["ledgers"])
+                and re.fullmatch(r"[a-f0-9]{64}", before["ledgers"])
                 and before["objectives"] == digest(board["objectives_by_id"]), "wrong session, health, ledgers or board")
         rect.POSES.update(fight.POSES)
         rect.POSES[A] = END
@@ -472,21 +497,24 @@ def verify(saved):
         restored[models[A]]["pose"]["position"]["x_inches"] = fight.POSES[A][0]
         require(digest(restored) == before["rows"], "model changes beyond one retreat")
         events = pile.multi.viewer_events(session, viewer, before, dict(revision=revision), view)
-        check_outcome(events, before, view, request)
-        public[viewer] = dict(health=health, poses=digest(board["models_by_id"]), ledgers=digest(roll.ledger_map(view)),
+        fight.history(events, before, dict(revision=revision, request=request["request_id"]))
+        require(len(set(e["event_id"] for e in events)) == len(events), "duplicate event")
+        result = outcome(events, before, view, request)
+        check_handoff(events, before, view, request)
+        public[viewer] = dict(result, health=health, poses=digest(board["models_by_id"]), ledgers=digest(roll.ledger_map(view)),
                               actor=request["actor_id"], decision=request["decision_type"], phase=view["current_battle_phase"])
     same(public[A], public[B], "players disagree on post-retreat board or next choice")
     return public[A]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_cli(description, prefix, verify_result):
+    parser = argparse.ArgumentParser(description=description)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--prepare", type=Path)
     mode.add_argument("--verify", type=Path)
     args = parser.parse_args()
     path = args.verify or args.prepare
-    require(path.is_absolute() and re.fullmatch(r"p4retreat-[0-9a-f]{32}\.json", path.name)
+    require(path.is_absolute() and re.fullmatch(prefix + r"-[0-9a-f]{32}\.json", path.name)
             and core.LOCAL.resolve() == core.LOCAL and path.resolve() == core.LOCAL / path.name,
             "expected an absolute private retreat receipt path")
     for actor in ((A, B) if args.verify else (core.ADMIN, A, B)):
@@ -494,9 +522,8 @@ def main():
         require(0 < len(token) <= 256 and all(32 < ord(ch) < 127 for ch in token), "invalid credentials")
     if args.verify:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        result = verify(json.loads(path.read_bytes()))
-        print(f"PASS — A moved from X 21.5 to 19.5. B stayed at X 29.25. Next {result['actor']} {result['decision']}.")
-        return
+        result = verify_result(json.loads(path.read_bytes()))
+        return result
     require(not path.exists(), "receipt already exists")
     saved = prepare()
     private = json.dumps(saved)
@@ -509,7 +536,9 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        summary = run_cli(__doc__, "p4retreat", verify)
+        if summary:
+            print(f"PASS — A moved from X 21.5 to 19.5. B stayed at X 29.25. Next {summary['actor']} {summary['decision']}.")
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError,
             ImportError, RuntimeError, IndexError, OverflowError, RecursionError) as error:
         raise SystemExit(f"P4 Ordered Retreat failed — {type(error).__name__}") from None

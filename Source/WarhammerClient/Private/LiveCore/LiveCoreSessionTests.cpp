@@ -1700,13 +1700,17 @@ bool FLiveCoreRetreatSelectionTest::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("Read synthetic selection"), E01::ParseObject(Decision, C.Pending, Error))) { return false; }
     C.View->SetObjectField(TEXT("pending_decision"), C.Pending);
     C.View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
-    auto Offered = [&](bool bExpected)
+    auto Offered = [&](bool bOrdered, bool bEscape = true)
     {
         return C.Read() && C.State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
-            !C.State.Deployment.IsSet() && C.State.Options.Num() == 3 && !C.State.Options[0].bAvailable &&
-            C.State.Options[1].bAvailable == bExpected && C.State.Options[2].bAvailable;
+            !C.State.Deployment.IsSet() && C.State.Options.Num() == 3 &&
+            C.State.Options[0].bAvailable == bEscape && C.State.Options[0].OffersDesperateEscape() == bEscape &&
+            C.State.Options[1].bAvailable == bOrdered && !C.State.Options[1].OffersDesperateEscape() &&
+            C.State.Options[2].bAvailable;
     };
-    if (!TestTrue(TEXT("Preserve order and Remain Stationary without enabling Desperate Escape"), Offered(true) &&
+    if (!TestTrue(TEXT("Preserve both offered modes in order and Remain Stationary"), Offered(true) &&
+        C.State.Options[0].Id.Equals(TEXT("fall_back:desperate_escape"), ESearchCase::CaseSensitive) &&
+        C.State.Options[0].Label.Equals(TEXT("Fall Back - Desperate Escape"), ESearchCase::CaseSensitive) &&
         C.State.Options[1].Id.Equals(TEXT("fall_back:ordered_retreat"), ESearchCase::CaseSensitive))) { return false; }
     const FString Wire = LiveCoreProtocol::MakeFiniteCommand(C.State.SessionId, TEXT("cmd-action"),
         C.State.SessionRevision, C.State.RequestId, C.State.Options[1].Id);
@@ -1718,6 +1722,34 @@ bool FLiveCoreRetreatSelectionTest::RunTest(const FString& Parameters)
     const auto Submission = Envelope.Json->GetObjectField(TEXT("submission"));
     TestTrue(TEXT("Submit the unchanged ID alone"), Submission->Values.Num() == 2 &&
         Submission->GetStringField(TEXT("option_id")).Equals(TEXT("fall_back:ordered_retreat"), ESearchCase::CaseSensitive));
+    const FString EscapeWire = LiveCoreProtocol::MakeFiniteCommand(C.State.SessionId, TEXT("cmd-escape"),
+        C.State.SessionRevision, C.State.RequestId, C.State.Options[0].Id);
+    E01::FCommandEnvelope EscapeEnvelope;
+    if (!TestTrue(TEXT("Desperate Escape uses the current request"), E01::ReadCommandEnvelope(
+        EscapeWire, EscapeEnvelope, Error, E01::EWireProfile::Contract49) && EscapeEnvelope.RequestId.IsSet() &&
+        EscapeEnvelope.RequestId->Equals(C.State.RequestId, ESearchCase::CaseSensitive) &&
+        EscapeEnvelope.ExpectedSessionRevision == C.State.SessionRevision &&
+        EscapeEnvelope.SubmissionKind.Equals(TEXT("finite_option"), ESearchCase::CaseSensitive))) { return false; }
+    const auto EscapeSubmission = EscapeEnvelope.Json->GetObjectField(TEXT("submission"));
+    TestTrue(TEXT("Issue only the selected escape option"), EscapeSubmission->Values.Num() == 2 &&
+        EscapeSubmission->GetStringField(TEXT("option_id")).Equals(TEXT("fall_back:desperate_escape"), ESearchCase::CaseSensitive));
+    const auto Escape = C.Pending->GetArrayField(TEXT("options"))[0]->AsObject();
+    const auto EscapePayload = Escape->GetObjectField(TEXT("payload"));
+    Escape->SetStringField(TEXT("label"), TEXT("Fall Back - Ordered Retreat"));
+    TestTrue(TEXT("No misleading escape label"), Offered(true, false));
+    Escape->SetStringField(TEXT("label"), TEXT("Fall Back - Desperate Escape"));
+    EscapePayload->SetStringField(TEXT("fall_back_mode"), TEXT("ordered_retreat"));
+    TestTrue(TEXT("No substituted escape mode"), Offered(true, false));
+    EscapePayload->SetStringField(TEXT("fall_back_mode"), TEXT("desperate_escape"));
+    EscapePayload->SetStringField(TEXT("movement_mode"), TEXT("fly_take_to_skies"));
+    TestTrue(TEXT("No escape flight"), Offered(true, false));
+    EscapePayload->SetStringField(TEXT("movement_mode"), TEXT("fall_back"));
+    EscapePayload->SetStringField(TEXT("unit_instance_id"), TEXT("carrier"));
+    TestTrue(TEXT("No other escape unit"), Offered(true, false));
+    EscapePayload->SetStringField(TEXT("unit_instance_id"), TEXT("Alpha"));
+    EscapePayload->SetField(TEXT("forced_desperate_escape_sources"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("No escape grant"), Offered(true, false));
+    EscapePayload->RemoveField(TEXT("forced_desperate_escape_sources"));
     const auto Option = C.Pending->GetArrayField(TEXT("options"))[1]->AsObject();
     const auto Payload = Option->GetObjectField(TEXT("payload"));
     Option->SetStringField(TEXT("label"), TEXT("Fall Back - Desperate Escape"));
@@ -1738,24 +1770,24 @@ bool FLiveCoreRetreatSelectionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("No substituted mover"), Offered(false));
     Payload->SetStringField(TEXT("unit_instance_id"), TEXT("Alpha"));
     Option->SetStringField(TEXT("option_id"), TEXT("fall_back:ordered_retreat:fly_take_to_skies"));
-    TestTrue(TEXT("No suffixed option ID"), Offered(false));
+    TestTrue(TEXT("No suffixed option ID"), Offered(false, false));
     Option->SetStringField(TEXT("option_id"), TEXT("fall_back:ordered_retreat"));
     const TArray<TSharedPtr<FJsonValue>> Rosters = C.View->GetArrayField(TEXT("public_army_rosters"));
     if (!TestEqual(TEXT("Two distinct army rows"), Rosters.Num(), 2)) { return false; }
     C.View->RemoveField(TEXT("public_army_rosters"));
-    TestTrue(TEXT("Missing disclosure leaves only Remain Stationary"), Offered(false));
+    TestTrue(TEXT("Missing disclosure leaves only Remain Stationary"), Offered(false, false));
     C.View->SetArrayField(TEXT("public_army_rosters"), {});
-    TestTrue(TEXT("No disclosed army for the editor"), Offered(false));
+    TestTrue(TEXT("No disclosed army for the editor"), Offered(false, false));
     C.View->SetArrayField(TEXT("public_army_rosters"), Rosters);
     const auto OtherArmy = Rosters[1]->AsObject();
     const FString Owner = OtherArmy->GetStringField(TEXT("player_id"));
     OtherArmy->SetStringField(TEXT("player_id"), TEXT("player-a"));
-    TestTrue(TEXT("Ambiguous army leaves only Remain Stationary"), Offered(false));
+    TestTrue(TEXT("Ambiguous army leaves only Remain Stationary"), Offered(false, false));
     OtherArmy->SetStringField(TEXT("player_id"), Owner);
     TestTrue(TEXT("Restored offer"), Offered(true));
     C.Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))
         ->SetArrayField(TEXT("candidate_option_ids"), {});
-    TestTrue(TEXT("No conflicting candidate list"), Offered(false));
+    TestTrue(TEXT("No conflicting candidate list"), Offered(false, false));
     return true;
 }
 
@@ -1807,7 +1839,7 @@ bool FLiveCoreRetreatProjectionTest::RunTest(const FString& Parameters)
     Context->SetStringField(TEXT("movement_mode"), TEXT("ordered_retreat"));
     Block(TEXT("The old illustrative single-mode payload cannot authorize a move"), Context, TEXT("fall_back_mode"), nullptr);
     Context->SetStringField(TEXT("movement_mode"), TEXT("fall_back"));
-    Block(TEXT("Only Ordered Retreat"), Context, TEXT("fall_back_mode"), Str(TEXT("desperate_escape")));
+    Block(TEXT("Ordered Retreat ID cannot authorize Desperate Escape"), Context, TEXT("fall_back_mode"), Str(TEXT("desperate_escape")));
     Block(TEXT("Exact case"), Context, TEXT("fall_back_mode"), Str(TEXT("Ordered_Retreat")));
     for (const TCHAR* Extra : {TEXT("forced_desperate_escape_sources"), TEXT("declared_fall_back_mode"),
         TEXT("selected_movement_action_grants"), TEXT("selected_movement_action_grant_hook_ids"),
@@ -1963,6 +1995,93 @@ bool FLiveCoreRetreatDraftTest::RunTest(const FString& Parameters)
     C.State.bHandoffPending = true;
     Draft.OnSessionChanged(C.State);
     TestTrue(TEXT("No review crosses a handoff"), Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty() && !Draft.Offer.IsSet());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEscapePathTest,
+    "Warhammer.LiveCore.Unit.Movement.DesperateEscape.Path", LiveSessionTestFlags)
+bool FLiveCoreEscapePathTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FPileInControl C;
+    if (!BuildRetreatControl(*this, C)) { return false; }
+    const auto Ordered = *C.State.Deployment;
+    const auto Context = C.Proposal->GetObjectField(TEXT("context"));
+    Context->SetStringField(TEXT("source_selected_option_id"), TEXT("fall_back:desperate_escape"));
+    Context->SetStringField(TEXT("fall_back_mode"), TEXT("desperate_escape"));
+    if (!TestTrue(TEXT("Mode switches invalidate the same-revision offer"), C.Read() &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment &&
+        C.State.Deployment.IsSet() && !Ordered.Matches(*C.State.Deployment))) { return false; }
+    const auto Offer = *C.State.Deployment;
+    if (!TestTrue(TEXT("Only a single direct ground path"), Offer.IsDesperateEscape() && !Offer.IsOrderedRetreat() &&
+        Offer.IsFallBack() && Offer.IsPathMove() && Offer.RequiresSingleMover() && Offer.HasPlacementContext() &&
+        !Offer.AllowsStay() && !Offer.SupportsWaypoints() && !Offer.RetreatBoardDigest.IsEmpty() &&
+        FCString::Strcmp(Offer.FallBackLabel(), TEXT("Fall Back - Desperate Escape")) == 0)) { return false; }
+    FDeploymentDraft Draft;
+    FDeploymentAim Aim;
+    TArray<FDeploymentRow> Rows = {{TEXT("m1"), TEXT("11.25"), TEXT("12.5"), TEXT("0")}};
+    TestFalse(TEXT("No escape waypoint"), Aim.Arm(C.State, 0, 0));
+    TestFalse(TEXT("No escape Stay"), Draft.ReviewStay(Offer, Rows));
+    if (!TestTrue(TEXT("First review is local"), Draft.Review(Offer, Rows) && Draft.Offer.IsSet() &&
+        Draft.Offer->Matches(Offer) && Draft.Poses.Num() == 1 && Draft.Poses[0].PositionInches.X == 11.25))
+    { return false; }
+    Draft.Edit();
+    Rows[0].X = TEXT("10.25");
+    if (!TestTrue(TEXT("Edit, then review the actual destination"), Draft.Poses.IsEmpty() && !Draft.Offer.IsSet() &&
+        Draft.Review(Offer, Rows) && Draft.Offer.IsSet() && Draft.Poses.Num() == 1)) { return false; }
+
+    const FString Wire = LiveCoreProtocol::MakeDeploymentCommand(*Draft.Offer, TEXT("cmd-path"), Draft.Poses);
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError Error;
+    if (!TestTrue(TEXT("Current player and request"), E01::ReadCommandEnvelope(Wire, Envelope, Error,
+        E01::EWireProfile::Contract49) && Envelope.ExpectedSessionRevision == 79 && Envelope.RequestId.IsSet() &&
+        Envelope.RequestId->Equals(C.Request, ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    if (!TestTrue(TEXT("Two separate modes, no client dice or outcome"), Body->Values.Num() == 7 &&
+        Body->GetStringField(TEXT("proposal_request_id")).Equals(C.Request, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("unit_instance_id")).Equals(C.Unit, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("proposal_kind")).Equals(TEXT("fall_back"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_phase_action")).Equals(TEXT("fall_back"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_mode")).Equals(TEXT("fall_back"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("fall_back_mode")).Equals(TEXT("desperate_escape"), ESearchCase::CaseSensitive) &&
+        Body->HasTypedField<EJson::Object>(TEXT("witness")))) { return false; }
+    const auto& Paths = Body->GetObjectField(TEXT("witness"))->GetArrayField(TEXT("model_paths"));
+    if (!TestTrue(TEXT("Single escape path"), Paths.Num() == 1 && Paths[0]->Type == EJson::Object)) { return false; }
+    const auto Path = Paths[0]->AsObject();
+    const auto& Poses = Path->GetArrayField(TEXT("poses"));
+    TestTrue(TEXT("Only the projected start and last reviewed endpoint"), Poses.Num() == 2 &&
+        Path->GetStringField(TEXT("model_id")).Equals(TEXT("m1"), ESearchCase::CaseSensitive) &&
+        Poses[0]->AsObject()->GetObjectField(TEXT("position"))->GetNumberField(TEXT("x")) == 12.25 &&
+        Poses[1]->AsObject()->GetObjectField(TEXT("position"))->GetNumberField(TEXT("x")) == 10.25);
+    auto Changed = Offer;
+    Changed.FallBackMode = TEXT("ordered_retreat");
+    TestTrue(TEXT("Mode substitution blocks submission"), !Offer.Matches(Changed) && !Changed.HasPlacementContext() &&
+        LiveCoreProtocol::MakeDeploymentCommand(Changed, TEXT("cmd-path"), Draft.Poses).IsEmpty());
+    TestTrue(TEXT("Eligible for a destination only"), Aim.Arm(C.State, 0));
+    if (!TestTrue(TEXT("Refresh the proposal"), C.Read() && C.State.Deployment.IsSet())) { return false; }
+    Draft.OnSessionChanged(C.State);
+    TestTrue(TEXT("Refresh clears the review and any pending pick"), !Draft.Offer.IsSet() &&
+        Draft.Poses.IsEmpty() && Aim.ActiveRow(C.State) == INDEX_NONE);
+    TestTrue(TEXT("Fresh review"), Draft.Review(*C.State.Deployment, Rows));
+    C.State.bHandoffPending = true;
+    Draft.OnSessionChanged(C.State);
+    TestTrue(TEXT("Handoff clears the escape draft"), Draft.Rows.IsEmpty() && !Draft.Offer.IsSet() && Draft.Poses.IsEmpty());
+
+    C.State.bHandoffPending = false;
+    for (const TCHAR* Extra : {TEXT("declared_fall_back_mode"), TEXT("forced_desperate_escape_sources"),
+        TEXT("selected_movement_action_grants"), TEXT("move_keyword_choice")})
+    {
+        Context->SetField(Extra, MakeShared<FJsonValueNull>());
+        TestTrue(Extra, C.Read() && !C.State.Deployment.IsSet() &&
+            C.State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
+        Context->RemoveField(Extra);
+    }
+    Context->SetStringField(TEXT("fall_back_mode"), TEXT("Desperate_Escape"));
+    TestTrue(TEXT("Exact escape mode"), C.Read() && !C.State.Deployment.IsSet());
+    Context->SetStringField(TEXT("fall_back_mode"), TEXT("desperate_escape"));
+    Context->SetStringField(TEXT("source_selected_option_id"), TEXT("fall_back:desperate_escape:fly_take_to_skies"));
+    TestTrue(TEXT("Reject an escape with a different option ID"), C.Read() && !C.State.Deployment.IsSet());
     return true;
 }
 
