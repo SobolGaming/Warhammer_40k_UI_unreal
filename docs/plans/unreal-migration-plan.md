@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 337, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 338, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-MV4 — Review one Desperate Escape and inspect the outcome
+
+[PR #62](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/62) merged at 2026-12-19 11:19:03 UTC as `74abcb88ed8e04b5c190f6a802b28426c822f5b2`. Branch `codex/p4-desperate-escape` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Use the [Ordered Retreat](../development/p4-ordered-retreat.md) setup. The same engaged vehicle now chooses the other issued Fall Back mode.
+
+### Implementation
+
+- [ ] Enable Desperate Escape for the supported single vehicle. Keep the exact option, active player, mode, proposal, board and mover bound to each decision. Retain Ordered Retreat and Remain Stationary. Keep unfamiliar variants unavailable.
+- [ ] Explain the hazard and possible Battle-shock before confirmation. Support review, edit and refresh of one direct path. Keep the two Fall Back choices distinct through preview and submission. Do not simulate dice, apply damage or choose any subsequent action locally.
+- [ ] Submit exactly one reviewed path and show the resulting board, wounds and next request or wait. Stop at the first follow-up. Defer multi-model movement, corrected paths, follow-up editors and other rule variants.
+
+### Verification
+
+- [ ] Run independent source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Check the public histories independently for both players, including mode, hazard roll, actual damage, movement, following decision and shutdown. Record which outcomes occurred.
+- [ ] **P4ESCAPE-V1 — Review Desperate Escape.** Open as A and inspect both vehicles. Select the issued Desperate Escape once. Review a one-inch destination, edit it to two inches, review again and refresh without committing. Check the warning, preview and cleared confirmation.
+- [ ] **P4ESCAPE-V2 — Confirm once.** Review the two-inch path again and confirm it once. Check HTTP 200 and two acceptances including the initial selection. Compare both vehicle poses and wounds before and after the privacy handoff to B. Leave the next choice unanswered and verify both histories and cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-desperate-escape.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-MV3 — Review and submit one Ordered Retreat after the return Fight
 
