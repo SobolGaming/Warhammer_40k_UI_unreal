@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 367, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 368, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-MV5 — Review and submit a Normal Move for one rectangular model
+
+[PR #72](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/72) merged at 2026-12-19 15:23:15 UTC as `367dd9c3cb80a33ffffc79e987325345d75d41e5`. Branch `codex/p4-rectangular-normal-move` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Limit this extension to one placed, centered rectangular model on a direct ground path with an ordinary Normal Move. Leave rectangular Advance, multi-model hulls, special grants, arrivals, flight and waypoints separate.
+
+### Implementation
+
+- [ ] Bind the issued path request, game and viewer, ordinary unit membership, rectangular support, current board and start pose. Keep unsupported forms read-only and reject stale drafts.
+- [ ] Show the dimensions and start, review the rectangular destination and path, and allow edits without submission. Keep existing circular unit editors intact.
+- [ ] Confirm one witness with the original start and entered destination. Check Core’s authoritative move and stop at the next shooting unit selection.
+
+### Verification
+
+- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Check the accepted path and both projected vehicles in each player’s view.
+- [ ] **P4RECTMOVE-V1 — Review the rectangular destination.** Open as A, refresh, verify private handoff and B’s waiting view, then return. Review X 21.5, Y 57.4, facing 0°, edit and review again. Check the pink rectangle, amber path and zero submissions.
+- [ ] **P4RECTMOVE-V2 — Submit the path once.** Confirm once. Check HTTP 200, one acceptance, newer revision, a cleared preview, A’s moved vehicle and unchanged B. Check the next decision, verify both players and close.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-rectangular-normal-move.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P3-ZONE1 — Show rectangular deployment zones on the board
 
