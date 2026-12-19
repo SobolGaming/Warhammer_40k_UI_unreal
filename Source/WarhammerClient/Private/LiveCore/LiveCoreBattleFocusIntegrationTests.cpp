@@ -43,8 +43,8 @@ public:
             State.SessionRevision != State.ProjectionRevision || State.RequestId.IsEmpty() ||
             !State.RequestType.Equals(bAfter ? TEXT("submit_movement_proposal") : TEXT("select_movement_action_grant"), ESearchCase::CaseSensitive) ||
             !State.Phase.Equals(TEXT("battle / movement"), ESearchCase::CaseSensitive) ||
-            State.Models.Num() != 6 || State.UnplacedModelCount != 0 || !State.PublicPoints || State.Deployment)
-        { return Finish(TEXT("Expected six placed models, public points and no movement editor.")); }
+            State.Models.Num() != 6 || State.UnplacedModelCount != 0 || !State.PublicPoints || State.Deployment.IsSet() != bAfter)
+        { return Finish(TEXT("Expected six placed models and a path editor only after choosing the grant.")); }
         const auto& Points = State.PublicPoints.GetValue();
         if (Step == EStep::OpenA) { Opening = Points; }
         if (Points.CommandA != Opening.CommandA || Points.CommandB != Opening.CommandB ||
@@ -94,7 +94,10 @@ public:
             if (Receipt != 200 || !State.bLastCommandHasOutcome || !State.bLastCommandAccepted ||
                 !State.bLastCommandCommitted || State.AcceptedActionCount != 1 || State.ProjectionRevision <= Revision ||
                 State.RequestId.Equals(Request, ESearchCase::CaseSensitive) || !State.Options.IsEmpty() ||
-                !Focus.SwiftDigest.IsEmpty() || State.DecisionPresentation != Presentation::ParameterizedUnsupported)
+                !Focus.SwiftDigest.IsEmpty() || State.DecisionPresentation != Presentation::Deployment ||
+                !State.Deployment->IsFlittingShadows() || State.Deployment->Members.Num() != 5 ||
+                !State.Deployment->FlittingGrantDigest.Equals(Original.ShadowsDigest, ESearchCase::CaseSensitive) ||
+                !State.Deployment->UnitId.Equals(Original.UnitId, ESearchCase::CaseSensitive))
             { return Finish(TEXT("Expected one accepted Flitting Shadows grant and a distinct unanswered path.")); }
             Test->AddInfo(TEXT("A selected Flitting Shadows once. The matching Normal Move path is unanswered."));
             return Finish(nullptr);
