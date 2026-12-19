@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 358, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 361, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-TR2 — Review and submit the Rangers’ triggered ground move
+
+[PR #69](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/69) merged at 2026-12-19 14:08:23 UTC as `7c4085f95f539007d6ef582368cf3f45031afd2d`. [PR #70](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/70) starts there on `codex/p4-ranger-path`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Start after selecting Path of the Outcast. Limit the editor to ordinary placed Ranger squads of one to five members using direct ground paths. Leave flight, waypoints, larger units and other abilities separate.
+
+### Implementation
+
+- [x] Open a ground editor only for the reacting viewer’s verified Ranger proposal. Preserve the issued allowance, start poses, membership, source aliases and current board through review.
+- [x] Review and edit each destination without mutation. Invalidate stale reviews. Retain a read-only summary if the path falls outside editor support.
+- [x] Submit the supplied `surge_move` proposal and action with a model path for every member. Omit the mode carried by Core’s nested descriptor. Stop when A can choose the untouched squad.
+
+### Verification
+
+- [x] Run both source reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live path. Check both player histories, all five paths, unchanged other poses and CP, and the next action.
+- [x] **P4RPATH-V1 — Prepare five ground paths.** Check A waiting, handoff privacy, B’s allowance and refresh. Translate each model 0.25 inches along X. Review, edit and review again. Check preview and zero acceptances.
+- [x] **P4RPATH-V2 — Confirm the reaction move.** Confirm once. Check HTTP 200, one acceptance, newer revision and no remaining preview. Hand back to A and verify only the untouched squad is offered. Close and verify both views and shutdown.
+
+Codex runs the packaged Windows x64 checks using [the full procedure and coordinates](../development/p4-ranger-path.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Review of `93f4291` found that a recorded rejection could hide the new path editor. Added independent validation of the original selection and rejected result aliases and tested recovery with a new request. Review of `9ce3405` found that short paths could disappear under their destinations. Raised the Ranger preview lines above those markers. Codex verified runtime `f3277575866ac9188af87a71f60656c4802efb83` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [692 checks and both source reviews](evidence/2026-12-19-p4rpath-native.json) passed. The Windows build emitted an existing C4701 warning about Pixel in E02WorldInputTests.cpp. No change to E02 in this PR. The setup helper exercised one recorded HTTP 422 for an overlong path, checked both replacement requests with independent result aliases, and verified no pose or CP changed. B submitted a quarter-inch ground move for five Rangers in A’s Movement phase. Both player histories confirmed all five paths and A’s next unit selection. The dedicated host exited normally in 2.59 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Larger squads, waypoints, other triggers and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `f327757` has 50 files (989,692,593 bytes). The nested executable SHA-256 is `cecddbeeda94f5e73264d9c4c65ee29b392164b4422328d3ca7b79740a607669`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-ranger-path.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4rpath\f327757\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4RPATH-V1 and P4RPATH-V2 passed](evidence/2026-12-19-p4rpath-visible.json) using Computer Use from 14:31:37 to 14:35:45 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `f327757` at checkpoint `9b5d259` with a separate Core 49.3.0 host. A waited with 15 placed models. A private handoff revealed B’s five Rangers and their six-inch allowance. Refresh stayed at revision 88 with zero acceptances. I entered five quarter-inch X moves without changing facing. At full size I saw five amber segments above the pink endpoints. Edit removed the preview and retained all coordinates. A second review restored the preview without submitting. One confirmation returned HTTP 200 and advanced B to revision 91 with one acceptance. The preview cleared and B waited. After private handoff, Show on board identified only A’s untouched Rangers squad 2. I left that choice open. Both players retained 1 CP and 0 VP. The game and launcher exited normally. Both player histories confirmed the five moves, ten unchanged poses and A’s next unit selection. The host survived the client and stopped normally. The linked evidence indexes the private reports and 49 screenshots. No owner retest is required.
 
 ## P4-TR1 — Choose the Ranger reaction during the opposing Movement phase
 

@@ -1,0 +1,185 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "7c4085f95f539007d6ef582368cf3f45031afd2d",
+  "criteria": "2119a0e27ea9cdf6a74faceb3c0f3afef047b0e1",
+  "runtimeSource": "f3277575866ac9188af87a71f60656c4802efb83",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 989692593,
+    "executableSha256": "cecddbeeda94f5e73264d9c4c65ee29b392164b4422328d3ca7b79740a607669",
+    "inventory": {
+      "privatePath": ".local/development/p4rpath-outside-copy.json",
+      "sha256": "ce70abef1e461c76432523fa465929dd8ead14e441eaa939cca9702fb9247092"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4rpath-package-result.json",
+      "sha256": "ab82c6bbd6c0357bd40b4555e2bc661e19097ee0e7289d4d65574f3c3fbda6c0"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T142423Z-afe5e94a/uat-stdout.log",
+      "sha256": "da6d94ec95e83d0e2e5e8553fa5102914b7d29e1883a4b4afdf33c8bd4db80bd"
+    },
+    "startedUtc": "2026-12-19T14:24:23.7055573Z",
+    "finishedUtc": "2026-12-19T14:25:06.0378156Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4rpath-offline.json",
+    "sha256": "6c34eab81693097022b9289dc3c103d07ece50c83a0076dbd7d8adc35d50e6a1"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T142550Z-01aba5bf0d1547098d12d782c83ac218/result.json",
+        "sha256": "88b2f5ab1d5a7f21161ab1144ffd25d64fdb25b83e00f29e0fb43ef80fac1539"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T142557Z-a31aad6c15c14a6f8d580dd941e267e9/result.json",
+        "sha256": "4ad4e6f18bfd04a5b5ed0fe30047c70312cc82805b28c636e1943d5de406c35d"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 156,
+      "report": {
+        "privatePath": ".local/development/p4rpath-unit-20261219T142509Z/result.json",
+        "sha256": "15f1ac10140f50c0c1c74ca5e53de22c3956ebbe59ca26c24abf862e0eb117b7"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T142646Z-7e086c5fc8b94fe297585ab339d29d7a/result.json",
+        "sha256": "1737c255739d2e3774a483bf8eb95aed39ac08f40581030b58b7fb32c4085647"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4rpath-attach-result.json",
+        "sha256": "f8463854fb06b35fc6b4a73b7005dd628cac269fff58e51ae577f94083398a19"
+      }
+    },
+    "RangerPathSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4rpath-ingress-20261219T142848Z/result.json",
+        "sha256": "bf535c50e25a6bec76a61c686b4fa18f2f1381d26215679395808bae3ad9c03f"
+      },
+      "views": {
+        "privatePath": ".local/development/p4rpath-ingress-verification.json",
+        "sha256": "3b2363972ab898412f0cf57bbfea38b1ca4fcdcdc1edd9893b1934806cadeb3a"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T142707Z-31e0c94393b64eefad23c2dad260ff7f/receipt.json",
+      "sha256": "b914ed0d8e8b45462c3df66983aae1f76a581e752a2482859aee18219bfc74fe"
+    },
+    "normalExitSeconds": 2.589277,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4rpath-real-outer-stop.json",
+    "sha256": "6c9418290b9fad247c50b7542602ea7a859fc8f5cb2f721a5cc76013775f3008"
+  },
+  "testsFinishedUtc": "2026-12-19T14:29:16.6482492Z",
+  "helperRevision": "f3277575866ac9188af87a71f60656c4802efb83",
+  "offlineVerifier": {
+    "passed": 374,
+    "report": {
+      "privatePath": ".local/development/p4rpath-verifier.json",
+      "sha256": "c0b608e854fab3c1908f45d0960adbd6ec1b990baaf905506cf905cb2af695ef"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The Windows build emitted an existing C4701 warning about Pixel in E02WorldInputTests.cpp. No change to E02 in this PR.",
+  "automatedPassed": 692,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4rpath-code.md",
+      "sha256": "fb71a89a9154d9e129372e8d13822b49e4e8f3001010dd51cfdbffdd04758e29"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4rpath-req.md",
+      "sha256": "23419968d10244769eb0c30bebe0fcf0b59fe9b95b342ba3730f43076cb7f22c"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-ranger-path.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "The setup helper exercised one recorded HTTP 422 for an overlong path, checked both replacement requests with independent result aliases, and verified no pose or CP changed. B submitted a quarter-inch ground move for five Rangers in A’s Movement phase. Both player histories confirmed all five paths and A’s next unit selection. The dedicated host exited normally in 2.59 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Larger squads, waypoints, other triggers and Linux remain unverified.",
+  "superseded": {
+    "source": "93f429198b775c2745034df32eed68b91bb1d859",
+    "code": {
+      "privatePath": ".local/development/p4rpath-initial-93f4291/p4rpath-code.md",
+      "sha256": "5587ab1995a760103e6b366157d630721847dd3051052a1e5f8c65ea7d368210"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4rpath-initial-93f4291/p4rpath-req.md",
+      "sha256": "ad15b7ace3ffade2e368af58725b93831188c67fb5bdd717ac5fbaf02c9af0f0"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4rpath-initial-93f4291/p4rpath-unit-summary.json",
+      "sha256": "a8334cca67831aa2893f8dbf355495d27db10fb9e2dffef966f92cdc75c81761"
+    },
+    "live": {
+      "privatePath": ".local/development/p4rpath-initial-93f4291/p4rpath-ingress-summary.json",
+      "sha256": "c0e0e4622cc39e2baa01d38bce9dd3f2c3ef41155384493ca6fd2a3fc9671b06"
+    },
+    "stop": {
+      "privatePath": ".local/development/p4rpath-initial-93f4291/p4rpath-real-outer-stop.json",
+      "sha256": "fc37389c1aafa5698ad60267878fe8ef00a6e719b1c0719335c39464b3207cf3"
+    },
+    "status": "CODE found the path editor would close on a valid replacement after Core recorded an illegal move. Superseded before graphics.",
+    "second": {
+      "source": "9ce3405a9e6d70ad885462ec3ecc1bc206cd3c17",
+      "code": {
+        "privatePath": ".local/development/p4rpath-initial-9ce3405/p4rpath-code.md",
+        "sha256": "ce289b46069f8b68f0c56a2fb449d56d0baca40b99e4a5d8e0c1251bc514ac69"
+      },
+      "requirements": {
+        "privatePath": ".local/development/p4rpath-initial-9ce3405/p4rpath-req.md",
+        "sha256": "3117d346df4ade14d677561811d3916392e79e2d7aef0568a8ac09ea1246f3d6"
+      },
+      "unit": {
+        "privatePath": ".local/development/p4rpath-initial-9ce3405/p4rpath-unit-summary.json",
+        "sha256": "7d951098dfcb254c59640b3f31660231d8dafd1cb17cd2e3ccd810a6da99483f"
+      },
+      "live": {
+        "privatePath": ".local/development/p4rpath-initial-9ce3405/p4rpath-ingress-summary.json",
+        "sha256": "26b9cbde9900b28ff4d0a04e9fc493df6e2b2b7d9cf9a96db5303cb5836474cf"
+      },
+      "stop": {
+        "privatePath": ".local/development/p4rpath-initial-9ce3405/p4rpath-real-outer-stop.json",
+        "sha256": "a6b81201cd608226bd627a0faa1456c426342c32840cb54dadf42111231bb27a"
+      },
+      "status": "Code review found short paths would be hidden beneath the destination discs. Superseded before graphics."
+    }
+  }
+}

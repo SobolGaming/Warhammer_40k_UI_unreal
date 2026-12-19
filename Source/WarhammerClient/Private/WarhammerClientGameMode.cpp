@@ -194,9 +194,9 @@ struct FLiveCoreScene
             if (Draft.Offer->IsPathMove())
             {
                 FVector From = DisplayPoint(FVector(Member.StartInches, 0), Bounds.GetCenter());
-                // A short single-model move can lie entirely inside both vehicle footprints.
-                // Lift only the preview above the taller pink disc (top at 2.1 cm).
-                const double LiftCm = Draft.Offer->RequiresSingleMover() ? 2.2 : 0.0;
+                // Short vehicle and Ranger paths can fit entirely under the destination.
+                // Raise the advisory line above the pink marker (top at 2.1 cm).
+                const double LiftCm = (Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove()) ? 2.2 : 0.0;
                 auto Segment = [&](const FVector& To)
                 {
                     const FVector Delta = To - From;
@@ -557,7 +557,7 @@ public:
                             {
                                 const auto& Reaction = Value.RangerReaction.GetValue();
                                 return FText::FromString(FString::Printf(
-                                    TEXT("%s    /    Normal Move up to %d in\nCore awaits a path (surge_move). Path editing is unavailable in this build."),
+                                    TEXT("%s    /    Normal Move up to %d in\nCore awaits a path (surge_move). This path is outside the supported editor."),
                                     *Reaction.UnitId, Reaction.DistanceInches));
                             }
                             if (Value.RequestType == TEXT("submit_melee_declaration"))
@@ -635,6 +635,12 @@ public:
                             }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsAdvance())
                             { return FText::FromString(TEXT("Advance\nCore rolled the bonus shown below. Pick or type each destination in inches and facing in degrees. Add up to 8 waypoints per model on the ground (Z 0). Core checks the paths.")); }
+                            if (Value.Deployment.IsSet() && Value.Deployment->IsRangerMove())
+                            {
+                                return FText::FromString(FString::Printf(
+                                    TEXT("%s    /    Normal Move up to %d in\nPick or type each destination in inches and facing in degrees. Core checks the straight ground paths."),
+                                    *Value.Deployment->UnitId, Value.Deployment->RangerLimitInches));
+                            }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsNormalMove())
                             { return FText::FromString(TEXT("Normal Move\nPick or type each destination in inches and set facing in degrees. Add up to 8 waypoints per model before its destination. All points use Z 0. Core checks the paths.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsScoutReserveSetup())
@@ -653,7 +659,7 @@ public:
                             {
                                 const auto& Reaction = Value.RangerReaction.GetValue();
                                 return FText::FromString(FString::Printf(
-                                    TEXT("React during the opposing turn\n%s    /    Normal Move up to %d in\nChoose the unit or decline. Choosing opens a path request. This build cannot submit the path."),
+                                    TEXT("React during the opposing turn\n%s    /    Normal Move up to %d in\nChoose the unit or decline. Choosing opens a path request. The ground editor supports up to five models."),
                                     *Reaction.UnitId, Reaction.DistanceInches));
                             }
                             if (Value.bEndTurnScoring)
@@ -1731,11 +1737,14 @@ private:
             : Offer.IsPileIn() ? TEXT("Pile In")
             : Offer.IsFallBack() ? Offer.FallBackLabel()
             : Offer.IsChargeMove() ? TEXT("Charge Move")
+            : Offer.IsRangerMove() ? TEXT("Path of the Outcast")
             : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
             : Offer.IsScoutReserveSetup() ? TEXT("Scout reserve setup")
             : Offer.IsRedeployment() ? TEXT("Redeployment") : TEXT("Deployment");
         const FString Heading = Offer.IsChargeMove()
             ? FString::Printf(TEXT("Charge Move   /   %.2f in limit   /   %s"), Offer.ChargeLimitInches, *Offer.ChargeTargetId)
+            : Offer.IsRangerMove()
+            ? FString::Printf(TEXT("Rangers   /   Normal Move up to %d in"), Offer.RangerLimitInches)
             : Offer.IsAdvance()
             ? FString::Printf(TEXT("Advance   /   Roll bonus +%d in"), Offer.AdvanceBonusInches)
             : Offer.IsFallBack()

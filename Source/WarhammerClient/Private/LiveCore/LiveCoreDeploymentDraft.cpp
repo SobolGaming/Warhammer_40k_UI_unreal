@@ -68,7 +68,7 @@ bool FDeploymentDraft::ToggleDisembark(const FLiveCoreDeploymentRequest& Current
 bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows)
 {
     if (Stage != EStage::Editing || Current.IsConsolidate() ||
-        (Current.IsFallBack() && !Current.HasPlacementContext())) { return false; }
+        ((Current.IsFallBack() || Current.IsRangerMove()) && !Current.HasPlacementContext())) { return false; }
     if (Choice == ELiveCorePlacementChoice::Combat && !Current.AllowsCombatDisembark())
     {
         Error = TEXT("The current request does not offer Combat Disembark.");
