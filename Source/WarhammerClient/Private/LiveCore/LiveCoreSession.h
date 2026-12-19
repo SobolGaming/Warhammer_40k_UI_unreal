@@ -748,7 +748,9 @@ public:
     void NewSession();
     void CreateAndStart(const FString& Endpoint);
     // Attach a fresh client to a known active or completed session using player-scoped GETs only.
-    void OpenExistingSession(const FString& Endpoint, const FString& SessionId);
+    // Existing callers open as A. The fixed A/B selection chooses a credential, never wire authority.
+    void OpenExistingSession(const FString& Endpoint, const FString& SessionId,
+        const FString& ViewerPlayerId = TEXT("player-a"));
     // No HTTP or state mutation in Core: first clear the old viewer's display,
     // then wait for an explicit Ready action before authenticated player reads.
     bool CanBeginPlayerHandoff() const;
@@ -815,6 +817,7 @@ private:
 #if WITH_DEV_AUTOMATION_TESTS
     friend struct FLiveCoreSessionCreationTestAccess;
     friend struct FLiveCoreSessionIntegrationTestAccess;
+    friend struct FLiveCoreOpenBTestAccess;
     friend struct FLiveCoreCounterTestAccess;
     // A focused test can count/block requests before HTTP or credentials are touched.
     TFunction<void(const FString&, const FString&, bool, bool)> RequestAttemptForTests;

@@ -93,8 +93,10 @@ struct FLiveCoreSessionCreationTestAccess
     }
     static bool CredentialsCleared(const FLiveCoreSession& Client)
     { return Client.AdministratorToken.IsEmpty() && Client.PlayerToken.IsEmpty(); }
+    static bool UsesPlayerACredential(const FLiveCoreSession& Client)
+    { return !Client.PlayerToken.IsEmpty() && Client.PlayerToken == FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_PLAYER_TOKEN")) && Client.AdministratorToken.IsEmpty(); }
     static bool UsesPlayerBCredential(const FLiveCoreSession& Client)
-    { return Client.PlayerToken == FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_PLAYER_B_TOKEN")) && Client.AdministratorToken.IsEmpty(); }
+    { return !Client.PlayerToken.IsEmpty() && Client.PlayerToken == FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_PLAYER_B_TOKEN")) && Client.AdministratorToken.IsEmpty(); }
     static uint64 CurrentGeneration(const FLiveCoreSession& Client) { return Client.Generation; }
     static bool ReplyMatchesGeneration(FLiveCoreSession& Client, uint64 Generation)
     {
@@ -301,11 +303,199 @@ bool FLiveCoreOpenReadOnlyFlowTest::RunTest(const FString& Parameters)
     Client->Shutdown(); return true;
 }
 
+namespace
+{
+// Match the existing 49.3 synthetic one-model projection to the public metadata control.
+struct FDirectOpenViews
+{
+    const FString Endpoint = TEXT("http://127.0.0.1:8765");
+    FString Id, MetadataA, MetadataB, ProjectionA, ProjectionB;
+
+    bool Load(FAutomationTestBase& Test)
+    {
+        if (!LoadActivePlayerMetadata(Test, MetadataA, Id)) { return false; }
+        LiveCoreProtocol::FMetadata Parsed;
+        FString Error;
+        if (!LiveCoreProtocol::ReadExistingSession(MetadataA, Id, Parsed, Error))
+        { Test.AddError(TEXT("Invalid synthetic player metadata.")); return false; }
+        MetadataB = MetadataA.Replace(TEXT("player-a"), TEXT("player-b"));
+        ProjectionA = LiveCoreDeploymentTest::Projection(1)
+            .Replace(TEXT("session-test"), *Id).Replace(TEXT("game-1"), *Parsed.GameId);
+        ProjectionB = ProjectionA.Replace(TEXT("player-a"), TEXT("player-b"));
+        return true;
+    }
+
+    bool PlayerGet(const TArray<FOpenRequestAttempt>& Requests, int32 Index, bool bProjection) const
+    {
+        if (!Requests.IsValidIndex(Index)) { return false; }
+        const auto& Read = Requests[Index];
+        const FString Path = TEXT("/sessions/") + Id + (bProjection ? TEXT("/projection") : TEXT(""));
+        return !Read.bMutation && !Read.bAdministrator && Read.Verb.Equals(TEXT("GET"), ESearchCase::CaseSensitive) &&
+            Read.Path.Equals(Path, ESearchCase::CaseSensitive);
+    }
+};
+
+const TCHAR* const DirectOpenDenied = TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{"code":"authentication_required","message":"Authentication is required."}})");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDirectOpenPlayersTest,
+    "Warhammer.LiveCore.Unit.Open.PlayerRoutesAndHandoff", CreationFlags)
+bool FLiveCoreDirectOpenPlayersTest::RunTest(const FString& Parameters)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    FDirectOpenViews Views;
+    if (!Views.Load(*this)) { return false; }
+    for (const bool bAsB : {false, true})
+    {
+        FScopedOpenCredentials Credentials;
+        FPlatformMisc::SetEnvironmentVar(TEXT("WH_CORE_ADMIN_TOKEN"), TEXT(""));
+        FPlatformMisc::SetEnvironmentVar(bAsB ? TEXT("WH_CORE_PLAYER_TOKEN") : TEXT("WH_CORE_PLAYER_B_TOKEN"), TEXT(""));
+        const FString Player = bAsB ? TEXT("player-b") : TEXT("player-a");
+        TArray<FOpenRequestAttempt> Requests;
+        const auto Client = FLiveCoreSession::Create();
+        Access::RecordAndBlockRequests(Client.Get(), Requests);
+        Client->OpenExistingSession(Views.Endpoint, Views.Id, Player);
+        const auto& State = Client->GetState();
+        TestTrue(TEXT("First read uses only the selected player's credential and the exact metadata route"),
+            Requests.Num() == 1 && Views.PlayerGet(Requests, 0, false) &&
+            (bAsB ? Access::UsesPlayerBCredential(Client.Get()) : Access::UsesPlayerACredential(Client.Get())));
+        TestTrue(TEXT("No unverified viewer or prior snapshot during metadata read"),
+            State.ViewerPlayerId.IsEmpty() && !State.bHasSession && State.ProjectionVersion == 0);
+        Access::ExistingReply(Client.Get(), 200, bAsB ? Views.MetadataB : Views.MetadataA, Views.Id);
+        TestTrue(TEXT("Only the verified viewer is attached before projection"),
+            State.bHasSession && State.ViewerPlayerId == Player && State.LastHttpStatus == 0 &&
+            State.SessionRevision == 1 && State.ProjectionVersion == 0 && State.Options.IsEmpty() && !State.Deployment);
+        TestTrue(TEXT("Projection uses the same player credential and exact GET route"),
+            Requests.Num() == 2 && Views.PlayerGet(Requests, 1, true) &&
+            (bAsB ? Access::UsesPlayerBCredential(Client.Get()) : Access::UsesPlayerACredential(Client.Get())));
+        Access::ProjectionReply(Client.Get(), 200, bAsB ? Views.ProjectionB : Views.ProjectionA);
+        TestTrue(TEXT("The selected player's newer projection has its own actionable offer and no local history"),
+            State.SessionId == Views.Id && State.ViewerPlayerId == Player && State.ProjectionVersion == 1 &&
+            State.SessionRevision == 29 && State.ProjectionRevision == 29 && State.AcceptedActionCount == 0 &&
+            !State.bLastCommandHasOutcome && State.Error.IsEmpty() && State.Deployment && State.Deployment->PlayerId == Player);
+        const uint64 Generation = Access::CurrentGeneration(Client.Get());
+        TestTrue(TEXT("A direct open can still hand off"), Client->BeginPlayerHandoff());
+        Client->OpenExistingSession(Views.Endpoint, Views.Id, TEXT("player-b"));
+        TestTrue(TEXT("Only Ready may continue. Handoff clears the viewer, credentials and offer"),
+            DisplayClearedForHandoff(State) && Access::CredentialsCleared(Client.Get()) &&
+            State.HandoffTargetPlayerId == (bAsB ? TEXT("player-a") : TEXT("player-b")));
+        TestFalse(TEXT("A callback from before handoff cannot publish"), Access::ReplyMatchesGeneration(Client.Get(), Generation));
+        TestEqual(TEXT("No extra read, command or lifecycle request"), Requests.Num(), 2);
+        Client->Shutdown();
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDirectOpenFailureTest,
+    "Warhammer.LiveCore.Unit.Open.PlayerBValidationAndRecovery", CreationFlags)
+bool FLiveCoreDirectOpenFailureTest::RunTest(const FString& Parameters)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    FScopedOpenCredentials Credentials;
+    FDirectOpenViews Views;
+    if (!Views.Load(*this)) { return false; }
+    TArray<FOpenRequestAttempt> Requests;
+    const auto Client = FLiveCoreSession::Create();
+    Access::RecordAndBlockRequests(Client.Get(), Requests);
+    const auto& State = Client->GetState();
+    for (const TCHAR* Invalid : {TEXT(""), TEXT("PLAYER-B"), TEXT("player-c"), TEXT("administrator"), TEXT("delayed_spectator")})
+    {
+        Client->OpenExistingSession(Views.Endpoint, Views.Id, Invalid);
+        TestTrue(TEXT("Only exact player identities are accepted"),
+            Requests.IsEmpty() && State.Error.Contains(TEXT("Unsupported player identity")) && Access::CredentialsCleared(Client.Get()));
+    }
+    Client->OpenExistingSession(Views.Endpoint, TEXT("../bad"), TEXT("player-b"));
+    Client->OpenExistingSession(TEXT("http://example.com:8765"), Views.Id, TEXT("player-b"));
+    TestTrue(TEXT("B validates both inputs before any request"), Requests.IsEmpty() && Access::CredentialsCleared(Client.Get()));
+    Client->OpenExistingSession(Views.Endpoint, Views.Id, TEXT("player-b"));
+    Access::ExistingReply(Client.Get(), 401, DirectOpenDenied, Views.Id);
+    TestTrue(TEXT("Denied B preserves the status and Core diagnostic without credential fallback"),
+        Requests.Num() == 1 && Views.PlayerGet(Requests, 0, false) && State.LastHttpStatus == 401 &&
+        State.Error.Contains(TEXT("HTTP 401")) && State.Error.Contains(TEXT("authentication_required")) &&
+        State.Error.Contains(TEXT("Authentication is required.")) && Access::CredentialsCleared(Client.Get()));
+    TestTrue(TEXT("Denied B leaves an unattached retryable client"),
+        !State.bHasSession && !State.bUnknown && !State.bCanReconcile && State.ViewerPlayerId.IsEmpty() &&
+        State.SessionId.IsEmpty() && State.Options.IsEmpty() && State.Models.IsEmpty() && State.PublicArmyRosters.IsEmpty());
+    for (const TCHAR* Bad : {TEXT(""), TEXT("invalid synthetic value")})
+    {
+        FPlatformMisc::SetEnvironmentVar(TEXT("WH_CORE_PLAYER_B_TOKEN"), Bad);
+        Client->OpenExistingSession(Views.Endpoint, Views.Id, TEXT("player-b"));
+        TestTrue(TEXT("Missing or malformed B never falls back to A or admin or reuses an earlier HTTP status"),
+            Requests.Num() == 1 && State.LastHttpStatus == 0 && State.Error.Contains(TEXT("WH_CORE_PLAYER_B_TOKEN")) &&
+            !State.Error.Contains(TEXT("invalid synthetic value")) && Access::CredentialsCleared(Client.Get()));
+    }
+    Requests.Reset();
+    Client->OpenExistingSession(Views.Endpoint, Views.Id);
+    TestTrue(TEXT("An explicit default retry uses only A"), Access::UsesPlayerACredential(Client.Get()));
+    Access::ExistingReply(Client.Get(), 200, Views.MetadataA, Views.Id);
+    Access::ProjectionReply(Client.Get(), 200, Views.ProjectionA);
+    TestTrue(TEXT("Default open remains A with a fresh local count and no B diagnostic"),
+        Requests.Num() == 2 && Views.PlayerGet(Requests, 0, false) && Views.PlayerGet(Requests, 1, true) &&
+        State.Error.IsEmpty() && State.ViewerPlayerId == TEXT("player-a") && State.AcceptedActionCount == 0 && State.ProjectionVersion == 1);
+    Client->Shutdown();
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDirectOpenIsolationTest,
+    "Warhammer.LiveCore.Unit.Open.PlayerBViewerAndActorIsolation", CreationFlags)
+bool FLiveCoreDirectOpenIsolationTest::RunTest(const FString& Parameters)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    FScopedOpenCredentials Credentials;
+    FDirectOpenViews Views;
+    if (!Views.Load(*this)) { return false; }
+    TArray<FOpenRequestAttempt> Requests;
+    const auto Client = FLiveCoreSession::Create();
+    Access::RecordAndBlockRequests(Client.Get(), Requests);
+    const auto& State = Client->GetState();
+    Client->OpenExistingSession(Views.Endpoint, Views.Id, TEXT("player-b"));
+    Access::ExistingReply(Client.Get(), 200, Views.MetadataA, Views.Id);
+    TestTrue(TEXT("A metadata cannot authorize B's projection read"),
+        Requests.Num() == 1 && Views.PlayerGet(Requests, 0, false) && !State.bHasSession && !State.Error.IsEmpty() &&
+        State.ViewerPlayerId.IsEmpty() && Access::CredentialsCleared(Client.Get()));
+    Requests.Reset();
+    Client->OpenExistingSession(Views.Endpoint, Views.Id, TEXT("player-b"));
+    Access::ExistingReply(Client.Get(), 200, Views.MetadataB, Views.Id);
+    Access::ProjectionReply(Client.Get(), 200, Views.ProjectionA);
+    const auto NoSnapshot = [&State]()
+    {
+        return State.bHasSession && State.ViewerPlayerId == TEXT("player-b") && State.ProjectionVersion == 0 &&
+            State.SessionRevision == 1 && State.ProjectionRevision == -1 && !State.BoardBoundsInches.bIsValid &&
+            State.Models.IsEmpty() && State.PublicArmyRosters.IsEmpty() && State.MissionSummary.IsEmpty() &&
+            State.Options.IsEmpty() && !State.Deployment && State.RequestId.IsEmpty() && !State.Error.IsEmpty();
+    };
+    TestTrue(TEXT("Wrong viewer leaves only verified B metadata and no handoff route"),
+        NoSnapshot() && !Client->CanBeginPlayerHandoff() && Requests.Num() == 2 &&
+        Views.PlayerGet(Requests, 0, false) && Views.PlayerGet(Requests, 1, true));
+    Client->OpenExistingSession(Views.Endpoint, Views.Id);
+    Client->Refresh();
+    Access::ProjectionReply(Client.Get(), 401, DirectOpenDenied);
+    TestTrue(TEXT("Explicit Refresh remains B-only after projection failure"),
+        NoSnapshot() && Requests.Num() == 3 && Views.PlayerGet(Requests, 2, true) &&
+        State.LastHttpStatus == 401 && State.Error.Contains(TEXT("authentication_required")) && Access::UsesPlayerBCredential(Client.Get()));
+    Client->Refresh();
+    Access::ProjectionReply(Client.Get(), 200, Views.ProjectionB.Replace(TEXT(R"("session_revision":29)"), TEXT(R"("session_revision":0)")));
+    TestTrue(TEXT("A projection behind B's own metadata is rejected"),
+        NoSnapshot() && Requests.Num() == 4 && Views.PlayerGet(Requests, 3, true));
+    Client->Refresh();
+    const FString WatchingA = Views.ProjectionA.Replace(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
+    Access::ProjectionReply(Client.Get(), 200, WatchingA);
+    TestTrue(TEXT("B may see that A acts without receiving A's controls"),
+        State.ViewerPlayerId == TEXT("player-b") && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+        State.ProjectionVersion == 1 && State.Error.IsEmpty() && State.Options.IsEmpty() && !State.Deployment);
+    Client->SubmitOption(TEXT("submit_parameterized_payload"));
+    TestTrue(TEXT("A's option cannot trigger a command or fallback as B"),
+        Requests.Num() == 5 && Views.PlayerGet(Requests, 4, true) && State.AcceptedActionCount == 0 &&
+        Access::UsesPlayerBCredential(Client.Get()) && Access::PendingBody(Client.Get()).IsEmpty());
+    Client->Shutdown();
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOpenGuardTest,
     "Warhammer.LiveCore.Unit.Open.PreservesCurrentOrUnknownSession", CreationFlags)
 bool FLiveCoreOpenGuardTest::RunTest(const FString& Parameters)
 {
-    for (int32 Case = 0; Case < 6; ++Case)
+    for (int32 Case = 0; Case < 7; ++Case)
     {
         int32 Requests = 0;
         const auto Client = FLiveCoreSession::Create();
@@ -318,7 +508,9 @@ bool FLiveCoreOpenGuardTest::RunTest(const FString& Parameters)
         if (Case == 3 || Case == 4) { FLiveCoreSessionCreationTestAccess::RetainPending(Client.Get()); }
         if (Case == 4) { Value.bUnknown = true; Value.bCanReconcile = true; }
         if (Case == 5) { Client->Shutdown(); }
+        if (Case == 6) { FLiveCoreSessionCreationTestAccess::SetUnsentActiveRequest(Client.Get()); }
         Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), TEXT("session-other"));
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), TEXT("session-other"), TEXT("player-b"));
         TestEqual(TEXT("Busy, attached, pending, unknown or stopped clients send no reopen request"), Requests, 0);
         TestEqual(TEXT("Blocked open preserves the prior diagnostic"), Value.Error, FString(TEXT("retained-diagnostic")));
         TestEqual(TEXT("Blocked open preserves the offered or retained request identity"), Value.RequestId, FString(TEXT("retained-request")));

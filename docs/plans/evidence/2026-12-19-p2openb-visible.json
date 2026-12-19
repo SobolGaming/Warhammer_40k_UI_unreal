@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "ac65853554d1475f8fe3c4c7f576c566a46ee4ed",
+  "criteria": "8a382909d80d5d80badf194b45839fa259b35358",
+  "runtimeSource": "f817a331668b576080469c8bca76b8578c204f58",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 991419057,
+    "executableSha256": "a7c4cbb774b79face75d31cd4a2c35d05038034433ce9060b2e92f4e26a9ad4f",
+    "inventory": {
+      "privatePath": ".local/development/p2openb-outside-copy.json",
+      "sha256": "cfdbfd9efd507a1b5ef1caac240383100b2cb7d65c1e757165b0269690b10898"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2openb-package-result.json",
+      "sha256": "40b4d314340d3a6ff17e6d7ce0af45082d0c50d1b9de76397f30e01697ff8477"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "c2e27dfd2818d5d1d3e6193e8c3e8ca62ae4ef16",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p2openb-visible-20261219T174354Z-aefa9d303b0c4b30b0dc85a24867026c/result.json",
+    "sha256": "8b3d43af068d48194675e775cd16a6ebf8c2f5f8b4ea46a495ff4ee37bdba742"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T17:43:54.9109476Z",
+    "finishedUtc": "2026-12-19T17:45:15.1468425Z",
+    "gameLifetimeSeconds": 77.4136097,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 11,
+    "index": {
+      "privatePath": ".local/development/p2openb-visible-captures/index.json",
+      "sha256": "ad44e7d4ee885f11231cf31e02c6efb4ba94ce667af3654efacc9bc243bd201c"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p2openb-screen-verify.json",
+    "sha256": "9152597e286254433a6e5adf93971f88f8947d6309f77df7d81370814ca9c34c"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p2openb-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T17:45:16.3381800Z"
+  },
+  "P2OPENB-V1": "At 1201×721 the form presented Create a game, Open existing session and Open as B. Opening as B with an empty ID kept the client offline and displayed the ID requirements. Entering the prepared ID opened directly as B. Both models were visible with a waiting message, HTTP 200, revision 71 and zero accepted commands before and after Refresh.",
+  "P2OPENB-V2": "Both privacy curtains hid the board and controls. A saw only the Forgefiend Movement choice. It was left unanswered. B returned to the waiting screen without A’s controls at revision 71 with zero accepted commands. Both original views and the decision were unchanged.",
+  "limits": "One active local game and the two existing registered development players. The game’s initial player requests were checked in the instrumented Unreal test. The launcher still checks the catalog separately. No remote seat management, durable recovery, spectator or Linux acceptance.",
+  "log": {
+    "privatePath": ".local/development/p2openb-visible-20261219T174354Z-aefa9d303b0c4b30b0dc85a24867026c/native.log",
+    "sha256": "42d9be2cea9ace82c81419a3440b954f4c02e0be0765cb240d6d020cc00ebee1"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "f817a331668b576080469c8bca76b8578c204f58"
+}

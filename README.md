@@ -161,7 +161,7 @@ Keep the same selected Core process alive and use the client in **Attach** mode.
 
 1. Create/start a session, select and copy its current ID from the session-ID field, then close the client normally with no uncertain command outstanding.
 2. Launch a fresh matching client against the same host. Use the ordinary [foreground Core and Attach commands](docs/development/core-startup.md#windows-foreground-core-and-attach). The [P3b verification guide](docs/development/p3b-manual-testing.md) also includes a deliberate authentication failure for testing.
-3. Paste the ID and press **Open existing session**. The client reads player-a metadata/projection with the player credential; it sends no create/start/gameplay command. The current ID remains selectable/copyable after opening.
+3. Paste the ID and choose **Open existing session** for A or [**Open as B**](docs/development/p2-open-as-b.md) for B. The game reads session metadata and the projection with the selected player’s credential. Opening sends no create, start or gameplay command. If B cannot authenticate, check the error and B’s credential. There is no automatic switch to A. The current ID remains selectable/copyable after opening.
 4. Check the same session, authoritative revision and offered state. **Accepted actions in this client** starts at 0 because it is a local counter, not the session's historical total. During active play you can submit an offered option and refresh normally.
 
 Use a known session on the exact selected Core 49.3.0 build. IDs must be bounded ASCII path tokens; invalid paths/escaped IDs are rejected before HTTP. A missing ID shows the actual HTTP 404 error without invented scene/options or automatic creation. Unstarted, closed and unrecognized terminal sessions display a lifecycle error. Player revisions are visible-event counts, and `last_activity_at` is null. Copy Core's current revision for that viewer; do not assume one increment per command or compare revisions across players. This is not session listing, new-user joining or durable/unknown-command restart recovery. Do not close a client with an UNKNOWN outcome to bypass its same-command reconciliation.
@@ -172,7 +172,7 @@ The [P2a visible check](docs/plans/evidence/2026-10-24-p2a-visible.md) used thre
 
 Use the two existing development players on the same session. The [P3b verification guide](docs/development/p3b-manual-testing.md) covers both the normal handoff and recovery from an authentication error.
 
-1. Start normally in Managed or Attach mode and Connect/create (or Open a known active session) as player-a. Make an offered choice and Refresh.
+1. Start normally in Managed or Attach mode and create a game as A or open a known active session as A. To start from B, open an existing game as B and reverse the handoff order below. Make an offered choice and Refresh.
 2. Click **Hand off to the other local player**. The previous player's board, mission, decision, outcome and ID display are cleared. Pass the workstation to the named next player while the privacy screen remains visible.
 3. The next player clicks **Ready: show player-b**. The client reads only that player's authenticated metadata and projection. It displays their own offered choices and starts **Accepted actions in this view** at0. Submit only Core-offered choices.
 4. To return, click Hand off again, then let player-a click Ready. The client rereads that player's permitted state; it does not reuse the other player's cached view.
