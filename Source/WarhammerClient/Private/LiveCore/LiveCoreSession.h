@@ -74,7 +74,7 @@ struct FLiveCoreRectangle
     }
 };
 
-// Full support dimensions in the model's local frame. Inspection only.
+// Full support dimensions in the model's local frame.
 struct FLiveCoreEllipse
 {
     double LengthInches = 0.0;
@@ -168,9 +168,17 @@ struct FLiveCoreDeploymentMember
     double StartFacingDegrees = 0.0;
 
     TOptional<FLiveCoreRectangle> Rectangle = {};
+    TOptional<FLiveCoreEllipse> Ellipse = {};
 
     bool HasSupport() const
     {
+        if (Ellipse.IsSet())
+        {
+            return !Rectangle.IsSet() && RadiusInches == 0.0 &&
+                FMath::IsFinite(Ellipse->LengthInches) && Ellipse->LengthInches >= Ellipse->WidthInches &&
+                FMath::IsFinite(Ellipse->WidthInches) && Ellipse->WidthInches > 0.0 &&
+                Ellipse->RotationDegrees >= 0.0 && Ellipse->RotationDegrees < 360.0;
+        }
         if (!Rectangle.IsSet()) { return FMath::IsFinite(RadiusInches) && RadiusInches > 0.0; }
         return RadiusInches == 0.0 && FMath::IsFinite(Rectangle->LengthInches) && Rectangle->LengthInches > 0.0 &&
             FMath::IsFinite(Rectangle->WidthInches) && Rectangle->WidthInches > 0.0 && FMath::IsFinite(Rectangle->RotationDegrees);
@@ -178,7 +186,8 @@ struct FLiveCoreDeploymentMember
 
     bool operator==(const FLiveCoreDeploymentMember& Other) const
     {
-        return ModelId.Equals(Other.ModelId, ESearchCase::CaseSensitive) && RadiusInches == Other.RadiusInches && Rectangle == Other.Rectangle &&
+        return ModelId.Equals(Other.ModelId, ESearchCase::CaseSensitive) && RadiusInches == Other.RadiusInches &&
+            Rectangle == Other.Rectangle && Ellipse == Other.Ellipse &&
             StartInches == Other.StartInches && StartFacingDegrees == Other.StartFacingDegrees &&
             PlacedPoseDigest.Equals(Other.PlacedPoseDigest, ESearchCase::CaseSensitive);
     }
@@ -230,7 +239,8 @@ struct FLiveCoreDeploymentRequest
     // Keep the issued Fall Back mode separate from the movement mode.
     FString FallBackMode;
     FString RetreatBoardDigest;
-    FString RectangularBoardDigest;
+    // Ordinary single-model noncircular deployment and rectangular Normal Move.
+    FString OrdinaryBoardDigest;
     FString RangerBoardDigest;
     int32 RangerLimitInches = 0;
     FString ChargeTargetId;
@@ -251,6 +261,14 @@ struct FLiveCoreDeploymentRequest
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
     bool IsRangerMove() const { return Action == ELiveCoreGroundAction::RangerMove; }
     bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove; }
+    bool HasEllipticalMember() const
+    {
+        return Members.ContainsByPredicate([](const auto& Member) { return Member.Ellipse.IsSet(); });
+    }
+    bool IsEllipticalDeployment() const
+    {
+        return Action == ELiveCoreGroundAction::Deployment && Members.Num() == 1 && Members[0].Ellipse.IsSet();
+    }
     bool IsRectangularDeployment() const
     {
         return Action == ELiveCoreGroundAction::Deployment && Members.Num() == 1 && Members[0].Rectangle.IsSet();
@@ -258,6 +276,10 @@ struct FLiveCoreDeploymentRequest
     bool IsRectangularNormalMove() const
     {
         return IsNormalMove() && Members.Num() == 1 && Members[0].Rectangle.IsSet();
+    }
+    bool RequiresOrdinaryBoard() const
+    {
+        return IsRectangularNormalMove() || IsRectangularDeployment() || IsEllipticalDeployment();
     }
     bool IsOrderedRetreat() const { return Action == ELiveCoreGroundAction::OrderedRetreat; }
     bool IsDesperateEscape() const { return Action == ELiveCoreGroundAction::DesperateEscape; }

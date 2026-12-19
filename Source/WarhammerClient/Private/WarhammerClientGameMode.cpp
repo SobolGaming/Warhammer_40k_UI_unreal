@@ -234,6 +234,11 @@ struct FLiveCoreScene
                 const auto Rotation = Warhammer::LiveCore::SupportRotation(End.FacingDegrees, Support.RotationDegrees);
                 if (!Record(Box(Location + FVector(0, 0, 1.1), Size, Pink, Rotation))) { break; }
             }
+            else if (Member.Ellipse.IsSet())
+            {
+                if (!Draft.Offer->IsEllipticalDeployment() ||
+                    !Record(EllipticalDisc(Location + FVector(0, 0, 1.1), *Member.Ellipse, End.FacingDegrees, Pink))) { break; }
+            }
             else if (!Record(Disc(Location + FVector(0, 0, 1.1), Member.RadiusInches, 2.0, Pink))) { break; }
             ++PreviewDestinations;
         }
@@ -285,6 +290,14 @@ struct FLiveCoreScene
         const FRotator& Rotation = FRotator::ZeroRotator)
     {
         return Mesh(Cube.Get(), Position, SizeCm / 100.0, Rotation, Colour);
+    }
+
+    UStaticMeshComponent* EllipticalDisc(const FVector& Position, const FLiveCoreEllipse& Support,
+        double FacingDegrees, const FLinearColor& Colour)
+    {
+        const FVector SizeCm = Warhammer::LiveCore::SupportSizeCm(Support.LengthInches, Support.WidthInches);
+        return Mesh(Cylinder.Get(), Position, SizeCm / 100.0,
+            Warhammer::LiveCore::SupportRotation(FacingDegrees, Support.RotationDegrees), Colour);
     }
 
     UStaticMeshComponent* Disc(const FVector& Position, double RadiusInches, double HeightCm, const FLinearColor& Colour)
@@ -592,7 +605,7 @@ public:
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
                             { return FText::FromString(TEXT("Unsupported redeployment. This editor requires a standard offer for up to five placed circular models in one unattached, unsplit unit on the ground.")); }
                             if (Value.RequestType == TEXT("submit_deployment_placement"))
-                            { return FText::FromString(TEXT("This editor supports ordinary deployment for one unattached, unsplit unit with up to five circular models or one rectangular model. Rectangular deployment requires matching polygonal zones without cutouts.")); }
+                            { return FText::FromString(TEXT("Ordinary deployment supports one unattached, unsplit unit with up to five circular models or a single model with a centered rectangle or ellipse. Rectangles and ellipses require matching polygonal zones without cutouts.")); }
                             return FText::FromString(TEXT("This visible decision needs an editor that this preview does not yet support.\nDecision: ") + Value.RequestType);
                         case ELiveCoreDecisionPresentation::OtherActor:
                             return FText::FromString(TEXT("This visible decision belongs to a different actor. This preview cannot submit it."));
@@ -1854,6 +1867,10 @@ private:
             ? FString::Printf(TEXT("Charge Move   /   %.2f in limit   /   %s"), Offer.ChargeLimitInches, *Offer.ChargeTargetId)
             : Offer.IsRangerMove()
             ? FString::Printf(TEXT("Rangers   /   Normal Move up to %d in"), Offer.RangerLimitInches)
+            : Offer.IsEllipticalDeployment()
+            ? FString::Printf(TEXT("Deployment   /   Ellipse %.4g × %.4g in   /   Local rotation %.3f°"),
+                Offer.Members[0].Ellipse->LengthInches, Offer.Members[0].Ellipse->WidthInches,
+                Offer.Members[0].Ellipse->RotationDegrees)
             : (Offer.IsRectangularNormalMove() || Offer.IsRectangularDeployment())
             ? FString::Printf(TEXT("%s   /   %.4g × %.4g in"), Title, Offer.Members[0].Rectangle->LengthInches,
                 Offer.Members[0].Rectangle->WidthInches)
@@ -1867,6 +1884,8 @@ private:
             : Offer.IsPathMove()
             ? FString::Printf(TEXT("%s   /   Pink destinations, amber paths. Core checks movement."), *Heading)
             : (Offer.IsMovementPlacement() || Offer.IsScoutReserveSetup()) ? FString::Printf(TEXT("%s   /   Pink markers are advisory. Core checks the arrival."), Title)
+            : Offer.IsEllipticalDeployment()
+            ? FString::Printf(TEXT("%s\nPink preview only. Core checks placement."), *Heading)
             : Offer.IsRedeployment() ? TEXT("Pink shows proposed replacements. Core checks placement.")
             : TEXT("Pink preview only. Core checks placement.");
         TSharedPtr<SVerticalBox> Content;
@@ -2634,10 +2653,7 @@ void FLiveCoreScene::RebuildBoard()
         }
         else if (Model.Ellipse.IsSet())
         {
-            const auto& Support = Model.Ellipse.GetValue();
-            const FVector SizeCm = Warhammer::LiveCore::SupportSizeCm(Support.LengthInches, Support.WidthInches);
-            ModelTokens.Add(Mesh(Cylinder.Get(), Location, SizeCm / 100.0,
-                Warhammer::LiveCore::SupportRotation(Model.FacingDegrees, Support.RotationDegrees), ModelBlue));
+            ModelTokens.Add(EllipticalDisc(Location, *Model.Ellipse, Model.FacingDegrees, ModelBlue));
         }
         else
         {
