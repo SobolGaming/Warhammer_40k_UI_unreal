@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 388, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 389, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-DEP5 — Deploy one vehicle on an elliptical support
 
-[PR #78](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/78) merged at 2026-12-19 17:24:43 UTC as `406dd339a0bee4777a29dde3b05bf8ce9f51a3ae`. Branch `codex/p4-oval-deployment` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Start at the defender’s first ordinary deployment proposal. Support one centered ellipse. Leave redeploy, reserves, attachments, split or mixed units and subsequent setup separate.
+[PR #78](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/78) merged at 2026-12-19 17:24:43 UTC as `406dd339a0bee4777a29dde3b05bf8ce9f51a3ae`. [PR #79](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/79) starts there on `codex/p4-oval-deployment`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Start at the defender’s first ordinary deployment proposal. Support one centered ellipse. Leave redeploy, reserves, attachments, split or mixed units and subsequent setup separate.
 
 ### Implementation
 
-- [ ] Bind the authenticated deployment request to the current game, actor, mission, board, unit, exact model and public support. Withhold the editor on unsupported or inconsistent shapes and reject stale reviews.
-- [ ] Show dimensions and a rotated elliptical preview. Preserve unplaced state through review, edits and cancellation. Keep existing circular and rectangular placement and movement behavior intact.
-- [ ] Submit one ordinary ground placement with the supplied identities and reviewed pose. Stop at the next player’s deployment choice.
+- [x] Bind the authenticated deployment request to the current game, actor, mission, board, unit, exact model and public support. Withhold the editor on unsupported or inconsistent shapes and reject stale reviews.
+- [x] Show dimensions and a rotated elliptical preview. Preserve unplaced state through review, edits and cancellation. Keep existing circular and rectangular placement and movement behavior intact.
+- [x] Submit one ordinary ground placement with the supplied identities and reviewed pose. Stop at the next player’s deployment choice.
 
 ### Verification
 
-- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live check. Check both players’ placement histories, authoritative vehicle pose and next unit choice.
+- [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live check. Check both players’ placement histories, authoritative vehicle pose and next unit choice.
 - [ ] **P4OVALDEP-V1 — Review the elliptical placement.** Verify A waiting, private handoff, B’s rotated preview, refresh, a second preview and cancellation without acceptance. Review the actual destination at X 40, Y 57.4 and facing 180°.
 - [ ] **P4OVALDEP-V2 — Place the vehicle once.** Confirm once. Check HTTP 200, one acceptance, a newer revision and cleared preview. Verify B’s position and A’s sole remaining deployment option. Check both views and close.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-oval-deployment.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `795c07cfaf288181b093b1e70084032cf4d29c35` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [770 checks and both source reviews](evidence/2026-12-19-p4ovaldep-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. B placed one Forgefiend on an oval base at X 40, Y 57.4, facing 180°. Both players saw A’s next deployment selection and A’s vehicle stayed unplaced. The dedicated host exited normally in 0.87 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Other placement variants for elliptical models, mixed groups and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `795c07c` has 50 files (991,247,537 bytes). The nested executable SHA-256 is `e6c41129ea8613007916e5bf50dbb55bc5907c4c889a44d5326f9a97116a1ba4`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-oval-deployment.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4ovaldep\795c07c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SH9 — Select individual copies of three Normal shooting weapons
 
