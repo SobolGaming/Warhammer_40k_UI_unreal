@@ -1,6 +1,7 @@
 #include "LiveCore/LiveCoreSession.h"
 #include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreDeploymentDraft.h"
+#include "LiveCore/LiveCoreDeploymentAim.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -1380,6 +1381,190 @@ bool FLiveCorePileInDraftTest::RunTest(const FString& Parameters)
     Draft.OnSessionChanged(C.State);
     TestTrue(TEXT("Handoff discards the choice and input"), Draft.Rows.IsEmpty() && !Draft.Offer.IsSet() &&
         Draft.Stage == FDeploymentDraft::EStage::Editing && Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered);
+    return true;
+}
+
+namespace
+{
+// Synthetic objective consolidation. Keep the public Fight movement descriptor
+// and use the same two rectangular models as the Pile In projection control.
+bool BuildConsolidateControl(FAutomationTestBase& Test, FPileInControl& C)
+{
+    if (!C.Build(Test, true)) { return false; }
+    C.State.bHasSession = true;
+    C.State.SessionId = C.Root->GetStringField(TEXT("session_id"));
+    C.Request = TEXT("view-B:Consolidate.01");
+    C.Pending->SetStringField(TEXT("request_id"), C.Request);
+    C.Proposal->SetStringField(TEXT("request_id"), C.Request);
+    const auto Interaction = C.Pending->GetObjectField(TEXT("interaction"));
+    Interaction->SetStringField(TEXT("proposal_kind"), TEXT("consolidate"));
+    Interaction->GetArrayField(TEXT("submission_variants"))[0]->AsObject()->SetStringField(TEXT("variant_id"), TEXT("consolidate"));
+    C.Proposal->SetStringField(TEXT("proposal_kind"), TEXT("consolidate"));
+    C.Proposal->SetStringField(TEXT("movement_phase_action"), TEXT("consolidate"));
+    const auto Context = C.Proposal->GetObjectField(TEXT("context"));
+    Context->RemoveField(TEXT("legal_target_unit_instance_ids"));
+    Context->SetStringField(TEXT("fight_movement_step"), TEXT("consolidate"));
+    Context->SetStringField(TEXT("movement_mode"), TEXT("consolidate"));
+    Context->SetArrayField(TEXT("legal_consolidation_modes"), {MakeShared<FJsonValueString>(TEXT("objective"))});
+    const auto Enemy = C.Models->GetObjectField(TEXT("m1"));
+    Enemy->SetStringField(TEXT("state"), TEXT("destroyed"));
+    Enemy->SetField(TEXT("pose"), MakeShared<FJsonValueNull>());
+
+    const auto Objectives = MakeShared<FJsonObject>();
+    TArray<TSharedPtr<FJsonValue>> Markers;
+    for (int32 Index = 0; Index < 5; ++Index)
+    {
+        const FString Key = FString::Printf(TEXT("marker-%d"), Index);
+        const auto Marker = MakeShared<FJsonObject>();
+        const auto Position = MakeShared<FJsonObject>();
+        const auto Entity = MakeShared<FJsonObject>();
+        for (const auto& Point : {Marker, Position})
+        {
+            Point->SetNumberField(TEXT("x_inches"), 4.0 + Index * 7.0);
+            Point->SetNumberField(TEXT("y_inches"), 15.0);
+            Point->SetNumberField(TEXT("z_inches"), 0.0);
+        }
+        for (const auto& Row : {Marker, Entity})
+        {
+            Row->SetStringField(TEXT("source_id"), TEXT("test-layout"));
+            Row->SetStringField(TEXT("measurement_anchor"), TEXT("center"));
+        }
+        Marker->SetStringField(TEXT("objective_marker_id"), Key);
+        Marker->SetStringField(TEXT("name"), Key);
+        Marker->SetBoolField(TEXT("is_flat"), true);
+        Marker->SetBoolField(TEXT("blocks_movement"), false);
+        Marker->SetBoolField(TEXT("blocks_placement"), false);
+        Marker->SetNumberField(TEXT("marker_diameter_mm"), 40.0);
+        Marker->SetNumberField(TEXT("control_horizontal_inches"), 3.0);
+        Marker->SetNumberField(TEXT("control_vertical_inches"), 5.0);
+        Markers.Add(MakeShared<FJsonValueObject>(Marker));
+        Entity->SetStringField(TEXT("entity_kind"), TEXT("objective"));
+        Entity->SetStringField(TEXT("objective_id"), Key);
+        Entity->SetObjectField(TEXT("position"), Position);
+        Entity->SetNumberField(TEXT("marker_diameter_inches"), 40.0 / 25.4);
+        Objectives->SetObjectField(Key, Entity);
+    }
+    Context->SetArrayField(TEXT("objective_markers"), MoveTemp(Markers));
+    C.View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->SetObjectField(TEXT("objectives_by_id"), Objectives);
+    return Test.TestTrue(TEXT("B can review the current objective consolidation"), C.Read() &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && C.State.Options.IsEmpty() &&
+        C.State.Deployment.IsSet() && C.State.Deployment->IsConsolidate() && C.State.Deployment->Members.Num() == 1);
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreConsolidateScopeTest,
+    "Warhammer.LiveCore.Unit.Fight.ConsolidateScope", LiveSessionTestFlags)
+bool FLiveCoreConsolidateScopeTest::RunTest(const FString& Parameters)
+{
+    FPileInControl C;
+    if (!BuildConsolidateControl(*this, C)) { return false; }
+    const auto Original = *C.State.Deployment;
+    TestTrue(TEXT("Only B's surviving vehicle, without a path editor"), Original.IsBattleMove() && Original.AllowsStay() &&
+        Original.RequiresPlacedStart() && !Original.IsPathMove() && !Original.IsTargetedMove() && !Original.SupportsWaypoints() &&
+        !Original.ConsolidateBoardDigest.IsEmpty() && Original.ConsolidateLimitInches == 3.0 &&
+        C.State.Models.Num() == 1 && C.State.UnplacedModelCount == 1 && Original.Members[0].Rectangle.IsSet() &&
+        Original.Members[0].ModelId.Equals(TEXT("m5"), ESearchCase::CaseSensitive) &&
+        Original.Members[0].StartInches == FVector2D(20.25, 12.5) && Original.Members[0].StartFacingDegrees == 180.0 &&
+        Original.PlayerId.Equals(C.Actor, ESearchCase::CaseSensitive) && Original.UnitId.Equals(C.Unit, ESearchCase::CaseSensitive));
+    Warhammer::LiveCore::FDeploymentAim Aim;
+    TestTrue(TEXT("No board coordinate selection"), Warhammer::LiveCore::CanInspect(C.State) && !Aim.Arm(C.State, 0));
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Object->TryGetField(Key);
+        Object->SetField(Key, Value);
+        TestTrue(Label, C.Read() && C.State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+            !C.State.Deployment.IsSet() && C.State.Options.IsEmpty());
+        if (Saved) { Object->SetField(Key, Saved); }
+        else { Object->RemoveField(Key); }
+    };
+    auto Str = [](const TCHAR* Text) { return MakeShared<FJsonValueString>(FString(Text)); };
+    const auto Context = C.Proposal->GetObjectField(TEXT("context"));
+    const auto Marker = Context->GetArrayField(TEXT("objective_markers"))[0]->AsObject();
+    const auto Enemy = C.Models->GetObjectField(TEXT("m1"));
+    Block(TEXT("Wrong actor"), C.Proposal, TEXT("actor_id"), Str(TEXT("player-a")));
+    Block(TEXT("Wrong active player"), Context, TEXT("active_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Wrong movement variant"), C.Pending->GetObjectField(TEXT("interaction"))->GetArrayField(TEXT("submission_variants"))[0]->AsObject(),
+        TEXT("variant_id"), Str(TEXT("pile_in")));
+    Block(TEXT("Missing objective inventory"), Context, TEXT("objective_markers"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Marker disagrees with board"), Marker, TEXT("x_inches"), MakeShared<FJsonValueNumber>(5.0));
+    Block(TEXT("Duplicate marker"), Marker, TEXT("objective_marker_id"), Str(TEXT("marker-1")));
+    Block(TEXT("Unsupported consolidation mode"), Context, TEXT("legal_consolidation_modes"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("ongoing"))}));
+    Block(TEXT("Unsupported distance"), Context, TEXT("maximum_distance_inches"), MakeShared<FJsonValueNumber>(6.0));
+    Block(TEXT("Enemy outside destruction route"), Enemy, TEXT("state"), Str(TEXT("removed")));
+    Block(TEXT("Different rules unit"), Enemy, TEXT("rules_unit_instance_id"), Str(TEXT("attached")));
+    Block(TEXT("Attached survivor"), C.Models->GetObjectField(TEXT("m5")), TEXT("rules_unit_instance_id"), Str(TEXT("attached")));
+    const auto Stale = MakeShared<FJsonObject>(*C.Proposal);
+    Stale->SetStringField(TEXT("source_decision_result_id"), TEXT("previous-result"));
+    Block(TEXT("Proposal copies disagree"), C.View, TEXT("pending_proposal"), MakeShared<FJsonValueObject>(Stale));
+    TestTrue(TEXT("Original offer restored"), C.Read() && C.State.Deployment.IsSet() && C.State.Deployment->Matches(Original));
+    C.Models->GetObjectField(TEXT("m5"))->GetObjectField(TEXT("pose"))->SetNumberField(TEXT("facing_degrees"), 179.0);
+    TestTrue(TEXT("Changed battlefield expires prior review"), C.Read() && C.State.Deployment.IsSet() &&
+        C.State.ProjectionRevision == Original.Revision && !C.State.Deployment->Matches(Original));
+    C.Actor = TEXT("player-a");
+    C.View->SetStringField(TEXT("viewer_player_id"), C.Actor);
+    TestTrue(TEXT("A gets no Stay control"), C.Read() && C.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+        !C.State.Deployment.IsSet() && C.State.Options.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreConsolidateStayTest,
+    "Warhammer.LiveCore.Unit.Fight.ConsolidateStay", LiveSessionTestFlags)
+bool FLiveCoreConsolidateStayTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    using Choice = ELiveCorePlacementChoice;
+    FPileInControl C;
+    if (!BuildConsolidateControl(*this, C)) { return false; }
+    const auto Offer = *C.State.Deployment;
+    const auto& Id = Offer.Members[0].ModelId;
+    FDeploymentDraft Draft;
+    TestFalse(TEXT("No ordinary path review"), Draft.Review(Offer, {{Id, TEXT("20"), TEXT("12.5"), TEXT("180")}}));
+    TestFalse(TEXT("Stay takes no rows"), Draft.ReviewStay(Offer, {{Id, {}, {}, {}}}));
+    TestTrue(TEXT("Stay requires an explicit review"), Draft.ReviewStay(Offer, {}) && Draft.Offer.IsSet() &&
+        Draft.Offer->Matches(Offer) && Draft.Stage == FDeploymentDraft::EStage::Review &&
+        Draft.PlacementChoice() == Choice::Stay && Draft.Poses.IsEmpty() && Draft.Rows.IsEmpty());
+    Draft.Edit();
+    TestTrue(TEXT("Edit drops Stay"), Draft.Stage == FDeploymentDraft::EStage::Editing &&
+        Draft.PlacementChoice() == Choice::Offered && !Draft.Offer.IsSet() && Draft.ReviewStay(Offer, {}));
+    LiveCoreProtocol::InvalidateProjectionPresentation(C.State);
+    Draft.OnSessionChanged(C.State);
+    TestTrue(TEXT("Refresh clears review and controls"), !C.State.Deployment.IsSet() && !Draft.Offer.IsSet() &&
+        Draft.Stage == FDeploymentDraft::EStage::Editing && Draft.PlacementChoice() == Choice::Offered);
+    if (!TestTrue(TEXT("Explicit review after refresh"), C.Read() && C.State.Deployment.IsSet() &&
+        C.State.Deployment->Matches(Offer) && Draft.ReviewStay(*C.State.Deployment, {}) && Draft.Offer.IsSet())) { return false; }
+    const FString CommandId(TEXT("cmd-consolidate"));
+    const FString Wire = LiveCoreProtocol::MakeDeploymentCommand(*Draft.Offer, CommandId, Draft.Poses, Draft.PlacementChoice());
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError Error;
+    if (!TestTrue(TEXT("Current actor's exact command envelope"),
+        E01::ReadCommandEnvelope(Wire, Envelope, Error, E01::EWireProfile::Contract49) &&
+        Envelope.SessionId.Equals(C.State.SessionId, ESearchCase::CaseSensitive) && Envelope.ExpectedSessionRevision == 72 &&
+        Envelope.CommandId.Equals(CommandId, ESearchCase::CaseSensitive) && Envelope.RequestId.IsSet() &&
+        Envelope.RequestId->Equals(C.Request, ESearchCase::CaseSensitive) && Envelope.ResultId.IsSet() &&
+        Envelope.ResultId->Equals(CommandId + TEXT("-result"), ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    TestTrue(TEXT("Stay has only five fields, without objective, targets, mode selection or witness"), Body->Values.Num() == 5 &&
+        Body->GetStringField(TEXT("proposal_request_id")).Equals(C.Request, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("unit_instance_id")).Equals(C.Unit, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("proposal_kind")).Equals(TEXT("consolidate"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_phase_action")).Equals(TEXT("consolidate"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_mode")).Equals(TEXT("consolidate"), ESearchCase::CaseSensitive));
+    const TArray<FLiveCoreDeploymentPose> End = {{Id, FVector2D(20.0, 12.5), 180.0}};
+    TestTrue(TEXT("No implicit Stay, Combat or path submission"),
+        LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, {}).IsEmpty() &&
+        LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, {}, Choice::Combat).IsEmpty() &&
+        LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, End).IsEmpty() &&
+        LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, End, Choice::Stay).IsEmpty());
+    auto Changed = Offer;
+    Changed.ConsolidateBoardDigest.Reset();
+    TestTrue(TEXT("Missing board invalidates review and encoding"), !Offer.Matches(Changed) &&
+        LiveCoreProtocol::MakeDeploymentCommand(Changed, CommandId, {}, Choice::Stay).IsEmpty());
+    C.State.bHandoffPending = true;
+    Draft.OnSessionChanged(C.State);
+    TestTrue(TEXT("Handoff drops Stay"), !Draft.Offer.IsSet() && Draft.PlacementChoice() == Choice::Offered);
     return true;
 }
 

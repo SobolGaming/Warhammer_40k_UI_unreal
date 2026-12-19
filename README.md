@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Consolidate in place](docs/development/p4-fight-consolidate.md)** lets B review, edit, cancel and confirm staying in place after destroying the other vehicle. Movement toward an objective is still unavailable.
+
 **[Defender saves and damage](docs/development/p5-melee-damage.md)** covers keeping the last save and inspecting the vehicles after damage. Select a placed model in battle to see its remaining and starting wounds where available.
 
 **[Melee wound re-roll](docs/development/p5-melee-reroll.md)** shows B’s paid replacement and the result recorded by Core when A has invulnerable saves. Hand off to A for the defender’s save die, price and choices.

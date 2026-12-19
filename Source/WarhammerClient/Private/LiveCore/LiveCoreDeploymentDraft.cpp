@@ -44,9 +44,10 @@ bool RowsMatch(const FLiveCoreDeploymentRequest& Current, const TArray<FDeployme
 
 bool FDeploymentDraft::ReviewStay(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows)
 {
-    if (Stage != EStage::Editing || !Current.IsPileIn() || !Current.HasPlacementContext() ||
-        Choice != ELiveCorePlacementChoice::Offered || !RowsMatch(Current, InRows)) { return false; }
-    // Preserve the player's unsubmitted fields for Edit. No destination participates in Stay.
+    if (Stage != EStage::Editing || !Current.AllowsStay() || !Current.HasPlacementContext() ||
+        Choice != ELiveCorePlacementChoice::Offered ||
+        (Current.IsConsolidate() ? !InRows.IsEmpty() : !RowsMatch(Current, InRows))) { return false; }
+    // Pile In keeps unsent fields for Edit. Consolidate has no input rows.
     Rows = MoveTemp(InRows);
     Poses.Reset();
     Offer = Current;
@@ -66,7 +67,7 @@ bool FDeploymentDraft::ToggleDisembark(const FLiveCoreDeploymentRequest& Current
 
 bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows)
 {
-    if (Stage != EStage::Editing) { return false; }
+    if (Stage != EStage::Editing || Current.IsConsolidate()) { return false; }
     if (Choice == ELiveCorePlacementChoice::Combat && !Current.AllowsCombatDisembark())
     {
         Error = TEXT("The current request does not offer Combat Disembark.");
