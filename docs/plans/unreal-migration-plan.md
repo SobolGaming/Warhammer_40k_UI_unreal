@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 348, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 349, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run independent reviews, negative controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live first Movement game. Verify grouping, member selection, refresh, handoff and agreement with both player views.
-- [ ] **P3ROSTER-V1 — Find both units.** At compact size check both placed squads, original roster and absence of reserve controls. Inspect A, check Action focus, select from the board and inspect B. Refresh with unchanged revision and zero acceptances.
-- [ ] **P3ROSTER-V2 — Hand off and select once.** Check the hidden transition, B’s inspection without A’s controls and the wide list. Return as A. Confirm no inherited focus. Inspect and explicitly submit the placed unit once. Expect HTTP 200, one acceptance, no selection and three movement actions. Close before choosing one, verify both views and confirm cleanup.
+- [x] **P3ROSTER-V1 — Find both units.** At compact size check both placed squads, original roster and absence of reserve controls. Inspect A, check Action focus, select from the board and inspect B. Refresh with unchanged revision and zero acceptances.
+- [x] **P3ROSTER-V2 — Hand off and select once.** Check the hidden transition, B’s inspection without A’s controls and the wide list. Return as A. Confirm no inherited focus. Inspect and explicitly submit the placed unit once. Expect HTTP 200, one acceptance, no selection and three movement actions. Close before choosing one, verify both views and confirm cleanup.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-roster-focus.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-roster-focus.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -39,6 +39,10 @@ The tested Windows x64 Development Game at `238d42b` has 50 files (988,469,425 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3roster\238d42b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P3ROSTER-V1 and P3ROSTER-V2 passed](evidence/2026-12-19-p3roster-visible.json) using Computer Use from 13:17:44 to 13:20:29 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `238d42b` at checkpoint `7f1569d` with a separate Core 49.3.0 host. At 1201 × 721 the roster listed two squads of five above the original public selections. The four reserve models had no board controls. A’s row highlighted all five members and the corresponding Action choice. Clicks on B and A changed the roster focus. Inspecting A again retained member 004. B’s row cleared A’s highlight. Refresh cleared the selection at A’s revision 80 with zero acceptances. Both handoffs hid the private view and cleared the selection. B could inspect A but had no action at revision 73. Selecting B in the maximized right sidebar updated both lists and the highlighted model. A returned to revision 80 with no selection. A’s one explicit infantry submission produced HTTP 200, one acceptance and revision 83. Normal Move, Advance and Remain Stationary were left unanswered. The selection cleared. The game and launcher exited normally. Both player views confirmed the unchanged models and A’s three actions. The host survived the client and stopped normally. The linked evidence indexes the private reports and 31 screenshots. No owner retest is required.
 
 ## P5-FI14 — Inspect and use Frenzied Resilience after Sweep
 
@@ -2527,7 +2531,7 @@ Verification:
 
 ### P3 — Complete battlefield presentation, picking and selection
 
-[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. Roster focus, hover, overlap cycling and component groups remain open.
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. Hover, overlap cycling and component groups remain open.
 
 Implementation:
 

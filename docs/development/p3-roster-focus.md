@@ -77,6 +77,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p3roster-client-executable.txt' -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p3roster-native.json) and [P3ROSTER-V1 and V2](../plans/evidence/2026-12-19-p3roster-visible.json) passed. Reproduction is optional.
+
 ## P3ROSTER-V1 — Find both units
 
 1. Resize to about 1200 pixels wide. Open as A. On the Roster tab check for two placed units of five. Scroll down to the original roster and back. The four unplaced models should have no board controls.

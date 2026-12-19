@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "a8530663cb7a6bbdd1746b419a35f2cba7444996",
+  "criteria": "fa5e6ea5c651cac834bf46b5050ddd6cdbe576a6",
+  "runtimeSource": "238d42ba409c670337f60c49c3e07b52ea56bb2f",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 988469425,
+    "executableSha256": "726db7f16d04e7e7cdf704e83452e85b0a038a963a8ec27e43fb56fc4ad48f7d",
+    "inventory": {
+      "privatePath": ".local/development/p3roster-outside-copy.json",
+      "sha256": "04ba51b732d146d5ff5718b8908704f626dbb881bed5c288ed09df1df4c6a555"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3roster-package-result.json",
+      "sha256": "7c773244294e07948decb9852f31f82b595a08e7be2d2aaa9d6ec2744113718f"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "7f1569dd0c3dded54c8b727cdb12dca6f4772840",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3roster-visible-20261219T131744Z-e872465dc14d48f68a61aa730efa2a64/result.json",
+    "sha256": "a0d71c915c370d1a565a68dad2811c772257f79f4a7b65e29e5cea23b491c07a"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T13:17:44.4364034Z",
+    "finishedUtc": "2026-12-19T13:20:29.1325726Z",
+    "gameLifetimeSeconds": 162.0757441,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 31,
+    "index": {
+      "privatePath": ".local/development/p3roster-visible-captures/index.json",
+      "sha256": "df79b7bca5b3fc4fb2e97d4d0b11b200b6c3d786e1833fa9baf77b63da78d4b0"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3roster-screen-verify.json",
+    "sha256": "97c35ee49857b5ff26ceb9f0240f0f64d5cc992e879092ea54175af822aa491a"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3roster-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T13:20:30.2842426Z"
+  },
+  "P3ROSTER-V1": "At 1201 × 721 the roster listed two squads of five above the original public selections. The four reserve models had no board controls. A’s row highlighted all five members and the corresponding Action choice. Clicks on B and A changed the roster focus. Inspecting A again retained member 004. B’s row cleared A’s highlight. Refresh cleared the selection at A’s revision 80 with zero acceptances.",
+  "P3ROSTER-V2": "Both handoffs hid the private view and cleared the selection. B could inspect A but had no action at revision 73. Selecting B in the maximized right sidebar updated both lists and the highlighted model. A returned to revision 80 with no selection. A’s one explicit infantry submission produced HTTP 200, one acceptance and revision 83. Normal Move, Advance and Remain Stationary were left unanswered. The selection cleared.",
+  "limits": "Ordinary placed squads on Windows x64 only. No attached or split units, remote session or Linux claim.",
+  "log": {
+    "privatePath": ".local/development/p3roster-visible-20261219T131744Z-e872465dc14d48f68a61aa730efa2a64/native.log",
+    "sha256": "22f2f759ecea7391534f8d5aaa77e6410cbcbee538ad52e0b89cc05752226010"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "238d42ba409c670337f60c49c3e07b52ea56bb2f"
+}
