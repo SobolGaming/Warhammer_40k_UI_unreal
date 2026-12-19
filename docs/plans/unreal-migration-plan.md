@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 328, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 331, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI13 — Show the Counteroffensive offer and its blocked decline
+
+[PR #59](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/59) merged at 2026-12-19 09:40:58 UTC as `e4baa1cf8fa342f9e6f6dabd042c7d6777281d95`. [PR #60](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/60) starts there on `codex/p5-counteroffensive`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue from [the final save](../development/p5-melee-damage.md) when A survives and has enough CP for Counteroffensive. Check the [Core #868](https://github.com/SobolGaming/Warhammer_40k_AI/issues/868) limitation in a disposable game.
+
+### Implementation
+
+- [x] Bind the issued Fight reaction to B’s completed activation, A’s single eligible vehicle and the 2 CP catalog record. Show only the authorized player the diagnostic control and warn before submission. Preserve Fire Overwatch.
+- [x] Allow one explicit diagnostic decline with the documented public payload. Show the actual status, code and path. Prevent duplicate responses and false acceptance. Never guess a positive payload or advance Fight locally.
+- [x] Stop at the unanswered reaction. A successful decline, targeting, spending CP and resuming Fight require separate Core support and verification.
+
+### Verification
+
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Verify a single rejection in Unreal, unchanged player histories, CP, positions and health, the same pending offer and normal cleanup.
+- [x] **P5COUNTER-V1 — Check the optional reaction.** Check the eligible A vehicle, cost, warning and active player B. Refresh and hand off to B. Confirm B waits. Hand back to A with no submissions.
+- [x] **P5COUNTER-V2 — Observe the failed decline.** Decline once as A. Verify HTTP 400 `canonical_schema_invalid` at `$.submission`, zero acceptances and no retry. Close, verify both public histories and check cleanup. Record any other outcome separately.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-counteroffensive.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `a694ca22ac646f9eec10e46ea5da3056cd9de252` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [606 checks and both source reviews](evidence/2026-12-19-p5counter-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A survived with 8 of 24 wounds and had 2 CP available. B retained 24 wounds. A made one diagnostic decline attempt. Core returned HTTP 400 canonical_schema_invalid at $.submission. Both public histories, health, positions, CP and the open reaction remained unchanged. The dedicated host exited normally in 4.57 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. One earlier preparation stopped before the live test. A was destroyed before a Counteroffensive offer. Each owned server stopped normally. One diagnostic rejection only. Positive targeting, a successful decline, resumption of the parent and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `a694ca2` has 50 files (987,203,249 bytes). The nested executable SHA-256 is `df477170c4d280884b312936e4cfb951d4b9ed265835168e7a04354bd8c95e61`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-counteroffensive.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5counter\a694ca2\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5COUNTER-V1 and P5COUNTER-V2 passed](evidence/2026-12-19-p5counter-visible.json) using Computer Use from 10:07:07 to 10:10:36 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `a694ca2` at checkpoint `505bd2d` with a separate Core 49.3.0 host. A saw Counteroffensive for 2 CP in B’s Fight phase, A’s only eligible vehicle and a warning that the diagnostic decline would fail. Both vehicles had 24 wounds. Refresh and both private handoffs preserved the offer with no acceptance. B could only wait. One earlier preparation stopped before any window opened. A was destroyed before a Counteroffensive offer. Each owned server stopped normally. One decline produced HTTP 400 canonical_schema_invalid at $.submission. The panel showed Command unresolved, zero acceptances, the last verified board and paused inspection. There was no repeat control or automatic retry. At 1201 by 721 the footer clipped the final instruction to close the game. The complete error was readable in the action panel and maximizing showed the full footer. The game and launcher exited normally. Both histories remained unchanged and the reaction stayed pending. The host survived the client and stopped normally. The linked evidence indexes the private reports and 17 screenshots. No owner retest is required.
 
 ## P5-FI12 — Show the defender’s paid invulnerable save result
 

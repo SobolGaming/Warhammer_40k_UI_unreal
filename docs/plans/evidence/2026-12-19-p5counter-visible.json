@@ -1,0 +1,94 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "e4baa1cf8fa342f9e6f6dabd042c7d6777281d95",
+  "criteria": "9c54f81fc956665a7f21aa3e84405e120f026867",
+  "runtimeSource": "a694ca22ac646f9eec10e46ea5da3056cd9de252",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 987203249,
+    "executableSha256": "df477170c4d280884b312936e4cfb951d4b9ed265835168e7a04354bd8c95e61",
+    "inventory": {
+      "privatePath": ".local/development/p5counter-outside-copy.json",
+      "sha256": "a2f85eeb9f1dc6a55091851fa85b179c70df2a4f571609e5d8b13cde505431dc"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5counter-package-result.json",
+      "sha256": "1c8f7bdd18e30913098892a9eb14ea2c5f5b93f10bb5eb5d137cfd8395ef4389"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "505bd2d4ad41efb467c2fb5c56b776f42f796e53",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5counter-visible-20261219T100707Z-6b68332f01514b48904185543a2a9ed1/result.json",
+    "sha256": "0ec96162dd8d689eef59292aac8d0a4cca3693b9f56093b0eef0e7a170277ade"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T10:07:07.9482878Z",
+    "finishedUtc": "2026-12-19T10:10:36.1443613Z",
+    "gameLifetimeSeconds": 205.4950862,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 17,
+    "index": {
+      "privatePath": ".local/development/p5counter-visible-captures/index.json",
+      "sha256": "def5560a15ca96957b3555e4e723d3afdf264a1f31b1ab4ce22b09fdc6802824"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5counter-screen-verify.json",
+    "sha256": "04e5db02a55f0c0fbc431e4f1e753c9eae827d8ffce5c363f1b138ac417a84ba"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5counter-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T10:10:38.6541535Z"
+  },
+  "P5COUNTER-V1": "A saw Counteroffensive for 2 CP in B’s Fight phase, A’s only eligible vehicle and a warning that the diagnostic decline would fail. Both vehicles had 24 wounds. Refresh and both private handoffs preserved the offer with no acceptance. B could only wait. One earlier preparation stopped before any window opened. A was destroyed before a Counteroffensive offer. Each owned server stopped normally.",
+  "P5COUNTER-V2": "One decline produced HTTP 400 canonical_schema_invalid at $.submission. The panel showed Command unresolved, zero acceptances, the last verified board and paused inspection. There was no repeat control or automatic retry. At 1201 by 721 the footer clipped the final instruction to close the game. The complete error was readable in the action panel and maximizing showed the full footer.",
+  "limits": "Diagnostic only. No successful decline, positive target, CP spend, Fight resumption or Linux coverage.",
+  "log": {
+    "privatePath": ".local/development/p5counter-visible-20261219T100707Z-6b68332f01514b48904185543a2a9ed1/native.log",
+    "sha256": "25ff95976a46deb8b839bb5a0499b41d3125c7eb7cbbe538b896b8ec53e11139"
+  },
+  "closeMarkers": 1,
+  "earlierGames": {
+    "result": "UNTESTED",
+    "reason": "A was destroyed before a Counteroffensive offer.",
+    "normalExits": [
+      {
+        "privatePath": ".local/development/p5counter-screen-untested-a694ca2-1-stop.json",
+        "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+      }
+    ]
+  },
+  "helperRevision": "a694ca22ac646f9eec10e46ea5da3056cd9de252"
+}

@@ -2813,12 +2813,20 @@ TSharedPtr<const FLiveCoreMeleeOffer> MeleeOffer(const TSharedPtr<FJsonObject>& 
     return MakeShared<FLiveCoreMeleeOffer>(MoveTemp(Offer));
 }
 
-// This one reaction is addressed to the opponent, not the player whose turn it is.
-// A decline has no target, effect selection or locally computed eligibility.
-bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
-    const FLiveCoreState& State)
+// These two optional reactions share one decline payload and player binding.
+bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const FLiveCoreState& State, bool bFight)
 {
+    const TCHAR* Phase = bFight ? TEXT("fight") : TEXT("movement");
+    const TCHAR* Step = bFight ? TEXT("fight") : TEXT("end_movement_phase_reactions");
+    const TCHAR* TriggerKind = bFight ? TEXT("just_after_enemy_unit_has_fought") : TEXT("end_phase");
+    const TCHAR* Stratagem = bFight ? TEXT("counteroffensive") : TEXT("fire-overwatch");
+    const TCHAR* SourceRule = bFight ? TEXT("core:counteroffensive") : TEXT("core:fire-overwatch");
+    const TCHAR* TargetPolicy = bFight ? TEXT("counteroffensive_unit") : TEXT("out_of_phase_shooting_unit");
+    const TCHAR* DescriptorId = bFight ? TEXT("core-counteroffensive-after-enemy-fought")
+        : TEXT("core-fire-overwatch-end-opponent-movement");
     const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Parent = Object(Payload, TEXT("parent"));
     const auto Handler = Object(Payload, TEXT("handler_payload"));
     const auto Proposal = Object(Payload, TEXT("proposal_request"));
     const auto Catalog = Object(Proposal, TEXT("catalog_record"));
@@ -2845,11 +2853,11 @@ bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TShared
         !IsString(Proposal, TEXT("proposal_kind"), TEXT("stratagem_target_binding")) ||
         !Null(Proposal, TEXT("target_binding")) || !Null(Proposal, TEXT("effect_selection")) ||
         !Boolean(Catalog, TEXT("disabled"), bDisabled) || bDisabled ||
-        !IsString(Definition, TEXT("stratagem_id"), TEXT("fire-overwatch")) ||
+        !IsString(Definition, TEXT("stratagem_id"), Stratagem) ||
         !Boolean(TargetSpec, TEXT("enumerable"), bEnumerable) || bEnumerable ||
         !IsString(TargetSpec, TEXT("target_kind"), TEXT("friendly_unit")) ||
-        !IsString(TargetSpec, TEXT("target_policy_id"), TEXT("out_of_phase_shooting_unit")) ||
-        !IsString(Definition, TEXT("handler_id"), TEXT("core:fire-overwatch"))) { return false; }
+        !IsString(TargetSpec, TEXT("target_policy_id"), TargetPolicy) ||
+        !IsString(Definition, TEXT("handler_id"), SourceRule)) { return false; }
     const FString Digest = OfferDigest(Proposal);
     if (Digest.IsEmpty() || !Exact(Digest, OfferDigest(Object(Projection, TEXT("pending_proposal")))) ||
         !Exact(Digest, OfferDigest(Object(Handler, TEXT("proposal_request"))))) { return false; }
@@ -2857,31 +2865,35 @@ bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TShared
     FString Game, Active, Window;
     int64 Round = 0;
     if (!IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
-        !IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) ||
+        !IsString(Projection, TEXT("current_battle_phase"), Phase) ||
         !String(Projection, TEXT("game_id"), Game) || Game.TrimStartAndEnd().IsEmpty() ||
         !String(Projection, TEXT("active_player_id"), Active) || !KnownPlayer(Active) || Exact(Active, Viewer) ||
         !Revision(Projection, TEXT("battle_round"), Round) || Round < 1 ||
-        !IsString(Context, TEXT("player_id"), *Viewer) || !IsString(Context, TEXT("trigger_kind"), TEXT("end_phase")) ||
-        !IsString(Object(Payload, TEXT("parent")), TEXT("phase"), TEXT("movement")) ||
+        !IsString(Context, TEXT("player_id"), *Viewer) || !IsString(Context, TEXT("trigger_kind"), TriggerKind) ||
+        !IsString(Parent, TEXT("phase"), Phase) ||
         !String(Context, TEXT("timing_window_id"), Window) || Window.TrimStartAndEnd().IsEmpty() ||
-        !IsString(CatalogTiming, TEXT("trigger_kind"), TEXT("end_phase")) ||
-        !IsString(CatalogTiming, TEXT("phase"), TEXT("movement")) ||
+        !IsString(CatalogTiming, TEXT("trigger_kind"), TriggerKind) ||
+        !IsString(CatalogTiming, TEXT("phase"), Phase) ||
         (!Null(CatalogTiming, TEXT("timing_window_id")) && !IsString(CatalogTiming, TEXT("timing_window_id"), *Window)) ||
-        !IsString(Trigger, TEXT("timing_window_id"), *Window) || Trigger->Values.Num() != 2 ||
-        !IsString(Trigger, TEXT("trigger_window"), TEXT("end_opponent_movement_phase")) ||
+        (!bFight && (!IsString(Trigger, TEXT("timing_window_id"), *Window) || Trigger->Values.Num() != 2 ||
+            !IsString(Trigger, TEXT("trigger_window"), TEXT("end_opponent_movement_phase")))) ||
         !IsString(Timing, TEXT("window_id"), *Window) ||
-        !IsString(Descriptor, TEXT("trigger_kind"), TEXT("end_phase")) ||
-        !IsString(Descriptor, TEXT("phase"), TEXT("movement")) ||
-        !IsString(Descriptor, TEXT("descriptor_id"), TEXT("core-fire-overwatch-end-opponent-movement")) ||
-        !IsString(Descriptor, TEXT("source_rule_id"), TEXT("core:fire-overwatch")) ||
-        !IsString(Descriptor, TEXT("source_step"), TEXT("end_movement_phase_reactions")) ||
-        !IsString(Object(Payload, TEXT("parent")), TEXT("step"), TEXT("end_movement_phase_reactions")) ||
+        !IsString(Descriptor, TEXT("trigger_kind"), TriggerKind) ||
+        !IsString(Descriptor, TEXT("phase"), Phase) ||
+        !IsString(Descriptor, TEXT("descriptor_id"), DescriptorId) ||
+        !IsString(Descriptor, TEXT("source_rule_id"), SourceRule) ||
+        !IsString(Descriptor, TEXT("source_step"), Step) ||
+        !IsString(Parent, TEXT("step"), Step) ||
         !Exact(OfferDigest(Trigger), OfferDigest(Object(Descriptor, TEXT("metadata"))))) { return false; }
     for (const auto& Copy : {Context, Timing})
     {
         if (!IsString(Copy, TEXT("game_id"), *Game) || !IsString(Copy, TEXT("active_player_id"), *Active) ||
-            !IsString(Copy, TEXT("phase"), TEXT("movement")) || !MatchesInteger(Copy, TEXT("battle_round"), Round)) { return false; }
+            !IsString(Copy, TEXT("phase"), Phase) || !MatchesInteger(Copy, TEXT("battle_round"), Round)) { return false; }
     }
+    if (bFight && (!SafeId(State.RequestId) || !SafeId(Window) || Payload->Values.Num() != 6 ||
+        Handler->Values.Num() != 2 || Parent->Values.Num() != 2 || Proposal->Values.Num() != 8 ||
+        Reaction->Values.Num() != 3 || Timing->Values.Num() != 7 || Descriptor->Values.Num() != 6 ||
+        Catalog->Values.Num() != 5 || CatalogTiming->Values.Num() != 3)) { return false; }
     const auto Interaction = Object(Pending, TEXT("interaction"));
     const auto Constraints = Object(Interaction, TEXT("constraints"));
     const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
@@ -2909,6 +2921,72 @@ bool IsOverwatchDecline(const TSharedPtr<FJsonObject>& Projection, const TShared
         IsString(Constraints, TEXT("proposal_schema_ref"), Schema) &&
         IsString(Constraints, TEXT("submission_schema_ref"), TEXT("parameterized-submission.schema.json")) &&
         ExactStrings(Constraints, TEXT("candidate_option_ids"), {TEXT("submit_parameterized_payload")});
+}
+
+// After B's normal activation, show only the sole target named by Core. The
+// offer is informational. No target or CP choice goes in the decline.
+TSharedPtr<const FLiveCoreCounterOffer> CounterOffer(const TSharedPtr<FJsonObject>& Pending,
+    const TSharedPtr<FJsonObject>& Models, const FString& SessionId, const FLiveCoreState& State)
+{
+    if (!Exact(State.ViewerPlayerId, TEXT("player-a")) || !BothFightVehicles(Models)) { return {}; }
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Proposal = Object(Payload, TEXT("proposal_request"));
+    const auto Context = Object(Proposal, TEXT("context"));
+    const auto Trigger = Object(Context, TEXT("trigger_payload"));
+    const auto Selection = Object(Trigger, TEXT("fought_selection"));
+    const auto Reaction = Object(Payload, TEXT("reaction_window"));
+    const auto Timing = Object(Reaction, TEXT("timing_window"));
+    const auto Interaction = Object(Pending, TEXT("interaction"));
+    const auto Constraints = Object(Interaction, TEXT("constraints"));
+    FString Event, Request, Result, Enemy;
+    TArray<FString> Eligible;
+    if (!MatchesInteger(Context, TEXT("battle_round"), 1) || Context->Values.Num() != 8 ||
+        !IsString(Context, TEXT("active_player_id"), TEXT("player-b")) ||
+        !String(Trigger, TEXT("trigger_event_id"), Event) || !SafeId(Event) ||
+        !IsString(Timing, TEXT("trigger_event_id"), *Event) || Trigger->Values.Num() != 4 ||
+        !String(Trigger, TEXT("fought_unit_instance_id"), Enemy) ||
+        !StringIds(Trigger, TEXT("eligible_unit_instance_ids"), Eligible) || Eligible.Num() != 1 ||
+        !IsString(Selection, TEXT("unit_instance_id"), *Enemy) || Selection->Values.Num() != 9 ||
+        !IsString(Selection, TEXT("player_id"), TEXT("player-b")) || !MatchesInteger(Selection, TEXT("battle_round"), 1) ||
+        !IsString(Selection, TEXT("ordering_band"), TEXT("fights_first")) ||
+        !IsString(Selection, TEXT("fight_type"), TEXT("normal")) || !Null(Selection, TEXT("interrupt_id")) ||
+        !ExactStrings(Selection, TEXT("eligibility_reasons"),
+            {TEXT("charged_this_turn"), TEXT("engaged_at_fight_step_start"), TEXT("currently_engaged")}) ||
+        !String(Selection, TEXT("request_id"), Request) || !SafeId(Request) || Exact(Request, State.RequestId) ||
+        !String(Selection, TEXT("result_id"), Result) || !SafeId(Result) || Exact(Result, Request) || Exact(Result, State.RequestId) ||
+        !ExactStrings(Interaction, TEXT("selected_entity_ids"), {}) ||
+        !MatchesInteger(Constraints, TEXT("minimum_selections"), 1) || !MatchesInteger(Constraints, TEXT("maximum_selections"), 1))
+    { return {}; }
+    for (const auto& Model : State.Models)
+    {
+        const auto& Unit = Exact(Model.OwnerPlayerId, State.ViewerPlayerId) ? Eligible[0] : Enemy;
+        if (!Model.Wounds.IsSet() || !IsString(Object(Models, *Model.Id), TEXT("unit_instance_id"), *Unit)) { return {}; }
+    }
+
+    const auto Catalog = Object(Proposal, TEXT("catalog_record"));
+    const auto Definition = Object(Catalog, TEXT("definition"));
+    const auto Target = Object(Definition, TEXT("target_spec"));
+    const auto Effect = Object(Definition, TEXT("effect_payload"));
+    const auto Policy = Object(Definition, TEXT("restriction_policy"));
+    FString Record;
+    int64 Cost = 0;
+    bool bOpponent = false, bRestricted = false;
+    if (!String(Catalog, TEXT("record_id"), Record) || !SafeId(Record) ||
+        !IsString(Catalog, TEXT("availability_kind"), TEXT("core")) || !Null(Catalog, TEXT("detachment_id")) ||
+        !IsString(Definition, TEXT("name"), TEXT("Counteroffensive")) ||
+        !IsString(Definition, TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:counteroffensive")) ||
+        !IsString(Definition, TEXT("category"), TEXT("strategic_ploy")) ||
+        !Revision(Definition, TEXT("command_point_cost"), Cost) || Cost != 2 ||
+        !Null(Object(Definition, TEXT("timing")), TEXT("timing_window_id")) ||
+        !ExactStrings(Definition, TEXT("eligible_roll_types"), {}) ||
+        !Boolean(Policy, TEXT("same_stratagem_per_phase"), bRestricted) || !bRestricted ||
+        !Boolean(Effect, TEXT("requires_opponent_turn"), bOpponent) || !bOpponent || Effect->Values.Num() != 1 ||
+        !ExactStrings(Target, TEXT("required_keywords"), {}) || !ExactStrings(Target, TEXT("required_keywords_any"), {}) ||
+        !ExactStrings(Target, TEXT("required_faction_keywords"), {}) || !ExactStrings(Target, TEXT("excluded_keywords"), {}) ||
+        !ExactStrings(Target, TEXT("excluded_faction_keywords"), {}) || Target->Values.Num() != 8) { return {}; }
+    return MakeShared<FLiveCoreCounterOffer>(FLiveCoreCounterOffer{
+        {SessionId, State.ViewerPlayerId, State.RequestId, State.ProjectionRevision, State.ProjectionVersion},
+        Eligible[0], static_cast<int32>(Cost)});
 }
 
 TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObject>& Projection,
@@ -4766,7 +4844,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Counteroffensive.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -4919,11 +4997,20 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             else if (Exact(Candidate.RequestType, TEXT("submit_stratagem_target_proposal")))
             {
                 Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
-                if (Parameterized && !ExpectedGameId.IsEmpty() && IsOverwatchDecline(P, Pending, Candidate))
+                const bool bFight = IsString(P, TEXT("current_battle_phase"), TEXT("fight"));
+                if (Parameterized && !ExpectedGameId.IsEmpty() && IsDeclineWindow(P, Pending, Candidate, bFight))
                 {
-                    Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
-                    Candidate.Overwatch = MakeShared<FLiveCoreOverwatchOffer>(FLiveCoreOverwatchOffer{
-                        SessionId, Actor, Candidate.RequestId, NewRevision, Candidate.ProjectionVersion});
+                    if (bFight)
+                    {
+                        Candidate.Counteroffensive = CounterOffer(Pending, Models, SessionId, Candidate);
+                        if (Candidate.Counteroffensive) { Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Counteroffensive; }
+                    }
+                    else
+                    {
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
+                        Candidate.Overwatch = MakeShared<FLiveCoreDeclineOffer>(FLiveCoreDeclineOffer{
+                            SessionId, Actor, Candidate.RequestId, NewRevision, Candidate.ProjectionVersion});
+                    }
                 }
             }
             else if (Parameterized) { Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported; }
@@ -5051,7 +5138,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.SaveRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Counteroffensive.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.SaveRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 
@@ -5306,9 +5393,9 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
     return Command(State.SessionId, CommandId, State.SessionRevision, &State.RequestId, Submission);
 }
 
-FString MakeOverwatchDecline(const FLiveCoreState& State, const FLiveCoreOverwatchOffer& Offer, const FString& CommandId)
+FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId)
 {
-    if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Overwatch || State.Overwatch.Get() != &Offer ||
+    if (State.CurrentDecline().Get() != &Offer ||
         !State.bHasSession || State.bBusy || State.bHandoffPending || State.bUnknown ||
         !SafeId(CommandId) || !SafeId(State.SessionId) || !KnownPlayer(State.ViewerPlayerId) ||
         !Exact(State.RequestType, TEXT("submit_stratagem_target_proposal")) || State.RequestId.TrimStartAndEnd().IsEmpty() ||
@@ -5500,7 +5587,7 @@ void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool 
     if (bDeclineSchemaError)
     {
         State.bCanReconcile = false;
-        State.Status = TEXT("Decline unresolved. Core returned a schema error without a command receipt. Movement is paused. Close this test game.");
+        State.Status = TEXT("Decline unresolved. Core returned a schema error without a command receipt. No acceptance recorded. Close this test game.");
     }
     Changed();
 }
@@ -5837,7 +5924,7 @@ bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index
     BeginPlayerCommand(MoveTemp(Command));
     return true;
 }
-bool FLiveCoreSession::DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer)
+bool FLiveCoreSession::DeclineStratagem(const FLiveCoreDeclineOffer& Offer)
 {
     check(IsInGameThread());
     if (bStopped || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
@@ -5846,8 +5933,8 @@ bool FLiveCoreSession::DeclineOverwatch(const FLiveCoreOverwatchOffer& Offer)
     Command.Id = TEXT("unreal-decline-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = State.SessionRevision;
     Command.Operation = TEXT("submit_parameterized_decision");
-    Command.bOverwatchDecline = true;
-    Command.Body = LiveCoreProtocol::MakeOverwatchDecline(State, Offer, Command.Id);
+    Command.bStratagemDecline = true;
+    Command.Body = LiveCoreProtocol::MakeStratagemDecline(State, Offer, Command.Id);
     if (Command.Body.IsEmpty()) { return false; }
     BeginPlayerCommand(MoveTemp(Command));
     return true;
@@ -5879,7 +5966,7 @@ void FLiveCoreSession::BeginPlayerCommand(FPendingCommand&& Command)
     Command.ViewerPlayerId = ExpectedViewerPlayerId;
     PendingCommand = MoveTemp(Command);
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
-    State.bDisplayDeclineSnapshot = PendingCommand->bOverwatchDecline;
+    State.bDisplayDeclineSnapshot = PendingCommand->bStratagemDecline;
     State.Error.Reset(); State.RecordedCommandError.Reset(); State.LastOutcomeCode.Reset();
     State.bLastCommandHasOutcome = false; State.bLastCommandAccepted = false; State.bLastCommandCommitted = false;
     SendPendingCommand();
@@ -5921,7 +6008,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             FetchProjection();
             return;
         }
-        const bool bDeclineSchemaError = Retained.bOverwatchDecline && Status == 400 && Exact(Outcome.Code, TEXT("canonical_schema_invalid"));
+        const bool bDeclineSchemaError = Retained.bStratagemDecline && Status == 400 && Exact(Outcome.Code, TEXT("canonical_schema_invalid"));
         MarkUnknown(Diagnostic, false, bInvalidDeployment, bDeclineSchemaError);
         return;
     }

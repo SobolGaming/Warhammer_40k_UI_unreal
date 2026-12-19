@@ -1,0 +1,147 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "e4baa1cf8fa342f9e6f6dabd042c7d6777281d95",
+  "criteria": "9c54f81fc956665a7f21aa3e84405e120f026867",
+  "runtimeSource": "a694ca22ac646f9eec10e46ea5da3056cd9de252",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 987203249,
+    "executableSha256": "df477170c4d280884b312936e4cfb951d4b9ed265835168e7a04354bd8c95e61",
+    "inventory": {
+      "privatePath": ".local/development/p5counter-outside-copy.json",
+      "sha256": "a2f85eeb9f1dc6a55091851fa85b179c70df2a4f571609e5d8b13cde505431dc"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5counter-package-result.json",
+      "sha256": "1c8f7bdd18e30913098892a9eb14ea2c5f5b93f10bb5eb5d137cfd8395ef4389"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T094224Z-24aa3b39/uat-stdout.log",
+      "sha256": "147a037adf5bd6142259bf357871135cfcd9eb5eb0adbdb971d61e9556342409"
+    },
+    "startedUtc": "2026-12-19T09:42:24.5903183Z",
+    "finishedUtc": "2026-12-19T09:43:58.8151068Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5counter-offline.json",
+    "sha256": "a1b82570d1f14d408fc4ce710be13f301b06bfe34251f6ae7e1c3546cf3355ba"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T094438Z-3a062be34e7b41069c1312faab380e31/result.json",
+        "sha256": "93cdd361e64f5a0076e2b3b58b11b841eebd5341d8f59d7f8709173daf75c3f0"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T094445Z-7829b80ca85e4800b788ce906bf54671/result.json",
+        "sha256": "0939625bb220d9f2f2e5b27638db8f9d224a00afb35b7837134fe6c4162a459f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 135,
+      "report": {
+        "privatePath": ".local/development/p5counter-unit-20261219T094402Z/result.json",
+        "sha256": "c294e49d53ab690a1958a39e242a091cda5b28734f5f08fb419810b372e69193"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T094531Z-bda7c2fe0ff2495781f33e58cae59c46/result.json",
+        "sha256": "58ac85eb50be7d8c93a2aab9a8cfb64333184718bda53b044f76f733cf6caa71"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5counter-attach-result.json",
+        "sha256": "34e04c99e1777ac27a9a9e05d7b2a239d7529befe255814d67d96f238134a9d1"
+      }
+    },
+    "CounterSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5counter-ingress-20261219T095619Z/result.json",
+        "sha256": "d13cc14e2e1cbf495ae10135b9cb175ed5701201ec019e29a5dfbb760c49dd1d"
+      },
+      "views": {
+        "privatePath": ".local/development/p5counter-ingress-verification.json",
+        "sha256": "e9f6a1f5b283a65965db62839e066f22bace8b3c13015297893b070fec511ee7"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T095113Z-2bbf6acde8ee4bba8fd20c9699d0eec0/receipt.json",
+      "sha256": "745dc3fd0d414a51e8eaebd6a59fd9f8361a0ff2a30254c6b6e57f2c567d926e"
+    },
+    "normalExitSeconds": 4.566659,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5counter-real-outer-stop.json",
+    "sha256": "209f53d2c606b6a75064820baa4e2b6486e4923fb3476eacf0e47ebd8331ece4"
+  },
+  "testsFinishedUtc": "2026-12-19T09:56:43.0604959Z",
+  "helperRevision": "a694ca22ac646f9eec10e46ea5da3056cd9de252",
+  "offlineVerifier": {
+    "passed": 309,
+    "report": {
+      "privatePath": ".local/development/p5counter-verifier.json",
+      "sha256": "fcf8cc08ae376f9de73cc085657ed2c9127d600af120fe5e02ef64cca48599af"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 606,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5counter-code.md",
+      "sha256": "ab48d37e9cb84228df87ab7d699a2f6d94dd961b848bb24894676c8eed18fccd"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5counter-req.md",
+      "sha256": "e80b8bcec9c5187edcad815be577eaccae7cb5a16bb58d4a513cbf6bc6fa8d96"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-counteroffensive.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "A survived with 8 of 24 wounds and had 2 CP available. B retained 24 wounds. A made one diagnostic decline attempt. Core returned HTTP 400 canonical_schema_invalid at $.submission. Both public histories, health, positions, CP and the open reaction remained unchanged. The dedicated host exited normally in 4.57 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. One earlier preparation stopped before the live test. A was destroyed before a Counteroffensive offer. Each owned server stopped normally.",
+  "limits": "One diagnostic rejection only. Positive targeting, a successful decline, resumption of the parent and Linux remain unverified.",
+  "earlierGames": {
+    "result": "UNTESTED",
+    "reason": "A was destroyed before a Counteroffensive offer.",
+    "normalExits": [
+      {
+        "privatePath": ".local/development/p5counter-real-outer-untested-a694ca2-1-stop.json",
+        "sha256": "6ce9b4c4f196191f2be4b3cb139a5a7ea722c35e7df8a2b289a00c8fe21ef710"
+      }
+    ]
+  }
+}

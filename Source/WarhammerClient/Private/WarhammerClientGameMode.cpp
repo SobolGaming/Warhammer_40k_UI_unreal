@@ -547,6 +547,13 @@ public:
                             return FText::FromString(TEXT("This visible decision belongs to a different actor. This preview cannot submit it."));
                         case ELiveCoreDecisionPresentation::UnsupportedActor:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
+                        case ELiveCoreDecisionPresentation::Counteroffensive:
+                            if (!Value.Counteroffensive) { return FText::GetEmpty(); }
+                            return FText::FromString(FString::Printf(
+                                TEXT("Counteroffensive   /   %d CP\nB's Fight phase. B has fought.\nA's only eligible unit    %s\n")
+                                TEXT("Target selection is unavailable. Disposable games only. Core 49.3.0 rejects this decline (HTTP 400). ")
+                                TEXT("The command will remain unresolved. Close the game after this test."),
+                                Value.Counteroffensive->Cost, *Value.Counteroffensive->EligibleUnitId));
                         case ELiveCoreDecisionPresentation::Overwatch:
                             return FText::FromString(TEXT("Fire Overwatch   /   Optional response\nMovement is paused. Target selection is unavailable. Core 49.3.0 rejects declines over HTTP. Test only on a disposable game. The command will remain unresolved."));
                         case ELiveCoreDecisionPresentation::Deployment:
@@ -1199,16 +1206,16 @@ public:
         {
             AddShooting();
         }
-        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::Overwatch && State().Overwatch.IsValid())
+        if (const auto Decline = State().CurrentDecline())
         {
-            const TWeakPtr<const FLiveCoreOverwatchOffer> Offer = State().Overwatch;
+            const TWeakPtr<const FLiveCoreDeclineOffer> Offer = Decline;
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(SButton)
                 .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bUnknown && !State().bHandoffPending; })
                 .OnClicked_Lambda([this, Offer]()
                 {
                     const auto Pinned = Offer.Pin();
-                    if (Pinned && Scene && Scene->Session.IsValid()) { Scene->Session->DeclineOverwatch(*Pinned); }
+                    if (Pinned && Scene && Scene->Session.IsValid()) { Scene->Session->DeclineStratagem(*Pinned); }
                     return FReply::Handled();
                 })
                 [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Send decline now (diagnostic)")))]];
