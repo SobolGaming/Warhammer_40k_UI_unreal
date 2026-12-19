@@ -565,10 +565,12 @@ public:
                                 : TEXT("Choose one profile. All attacks go to the engaged target."));
                         case ELiveCoreDecisionPresentation::Shooting:
                             return FText::FromString(ReviewingShot.Pin() == Value.Shooting
-                                ? TEXT("Confirm to send this declaration to Core.")
+                                ? (ShotChoice == ELiveCoreShootingChoice::HoldFire
+                                    ? TEXT("Confirm to declare no attacks for this shooter.")
+                                    : TEXT("Confirm to send this declaration to Core."))
                                 : (Value.Shooting && Value.Shooting->EligibleCount > 1
-                                    ? TEXT("Select one or both weapons. Review your choices before sending.")
-                                    : TEXT("Review the available shot before sending.")));
+                                    ? TEXT("Choose weapons or hold fire. Review before sending.")
+                                    : TEXT("Review the available shot or hold fire.")));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
                             if (Value.RangerReaction.IsSet() && Value.RangerReaction->bPathPending)
                             {
@@ -1300,33 +1302,47 @@ public:
     }
 
     enum class EDeclarationAction { Toggle, Review, Cancel, Confirm };
+    enum class EShotAction { Toggle, Review, HoldFire, Cancel, Confirm };
+    ELiveCoreShootingChoice ShotChoice = ELiveCoreShootingChoice::Fire;
     TArray<int32> SelectedShots;
     TWeakPtr<const FLiveCoreShootingOffer> ReviewingShot;
 
-    FReply ShotAction(EDeclarationAction Action, uint64 Version, int32 WeaponIndex)
+    FReply ShotAction(EShotAction Action, uint64 Version, int32 WeaponIndex)
     {
         if (!Scene || !Scene->Session || Version != EditorVersion || State().bBusy || State().bHandoffPending ||
             State().bUnknown || State().bCanReconcile ||
             State().DecisionPresentation != ELiveCoreDecisionPresentation::Shooting) { return FReply::Handled(); }
         const auto Offer = State().Shooting;
-        const bool bReview = Action == EDeclarationAction::Confirm || Action == EDeclarationAction::Cancel;
+        const bool bReview = Action == EShotAction::Confirm || Action == EShotAction::Cancel;
         if (!Offer || bReview != (ReviewingShot.Pin() == Offer) || EditorProjection != State().ProjectionVersion)
         { return FReply::Handled(); }
-        if (Action == EDeclarationAction::Toggle)
+        if (Action == EShotAction::Toggle)
         {
             if (Offer->EligibleCount != 2 || !Offer->Weapons.IsValidIndex(WeaponIndex) ||
                 !Offer->Weapons[WeaponIndex].UnavailableReason.IsEmpty()) { return FReply::Handled(); }
             if (!SelectedShots.Remove(WeaponIndex)) { SelectedShots.Add(WeaponIndex); }
         }
-        else if (Action == EDeclarationAction::Review)
+        else if (Action == EShotAction::Review)
         {
             if (SelectedShots.IsEmpty()) { return FReply::Handled(); }
+            ShotChoice = ELiveCoreShootingChoice::Fire;
             ReviewingShot = Offer;
         }
-        else if (Action == EDeclarationAction::Cancel) { ReviewingShot.Reset(); }
-        else
+        else if (Action == EShotAction::HoldFire)
         {
-            Scene->Session->SubmitShooting(*Offer, SelectedShots);
+            ShotChoice = ELiveCoreShootingChoice::HoldFire;
+            ReviewingShot = Offer;
+        }
+        else if (Action == EShotAction::Cancel)
+        {
+            ReviewingShot.Reset();
+            ShotChoice = ELiveCoreShootingChoice::Fire;
+        }
+        else if (Action == EShotAction::Confirm)
+        {
+            if (ShotChoice == ELiveCoreShootingChoice::HoldFire)
+            { Scene->Session->SubmitShooting(*Offer, {}, ShotChoice); }
+            else { Scene->Session->SubmitShooting(*Offer, SelectedShots); }
             return FReply::Handled();
         }
         RefreshOptions();
@@ -1347,8 +1363,13 @@ public:
                 .Text(FText::FromString(Text))];
         };
         Line(TEXT("Shooter   /   ") + Offer.UnitId, Ice);
-        Line(TEXT("Target   /   ") + Offer.TargetUnitId, Ice);
-        for (int32 Index = 0; Index < Offer.Weapons.Num(); ++Index)
+        const bool bHolding = bReview && ShotChoice == ELiveCoreShootingChoice::HoldFire;
+        if (bHolding)
+        {
+            Line(TEXT("Hold fire   /   No weapons will fire. This completes the declaration for this unit."), Ice, true);
+        }
+        else { Line(TEXT("Target   /   ") + Offer.TargetUnitId, Ice); }
+        for (int32 Index = 0; !bHolding && Index < Offer.Weapons.Num(); ++Index)
         {
             const auto& Weapon = Offer.Weapons[Index];
             if (!Weapon.UnavailableReason.IsEmpty()) { continue; }
@@ -1363,7 +1384,7 @@ public:
             }
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 8))
-                .OnClicked(this, &SLiveCorePanel::ShotAction, EDeclarationAction::Toggle, EditorVersion, Index)
+                .OnClicked(this, &SLiveCorePanel::ShotAction, EShotAction::Toggle, EditorVersion, Index)
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bSelected ? Mint : Ice).AutoWrapText(true)
                     .Text(FText::FromString((bSelected ? TEXT("[x]   ") : TEXT("[ ]   ")) + Name))]];
         }
@@ -1378,21 +1399,35 @@ public:
                 }
             }
         }
-        const FString ConfirmLabel = bMultiple ? TEXT("Confirm shooting") : TEXT("Confirm shot");
+        const FString ConfirmLabel = bHolding ? TEXT("Confirm hold fire") : bMultiple ? TEXT("Confirm shooting") : TEXT("Confirm shot");
         const FString ReviewLabel = bMultiple ? FString::Printf(TEXT("Review selected (%d)"), SelectedShots.Num())
             : TEXT("Review ") + Offer.Weapons[Offer.EligibleIndex].WeaponName;
+        TSharedPtr<SButton> SendButton;
         Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
-        [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
-            .IsEnabled(!SelectedShots.IsEmpty())
-            .OnClicked(this, &SLiveCorePanel::ShotAction, bReview ? EDeclarationAction::Confirm : EDeclarationAction::Review,
+        [SAssignNew(SendButton, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
+            .IsEnabled(bHolding || !SelectedShots.IsEmpty())
+            .OnClicked(this, &SLiveCorePanel::ShotAction, bReview ? EShotAction::Confirm : EShotAction::Review,
                 EditorVersion, int32(INDEX_NONE))
             [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ink).AutoWrapText(true)
                 .Text(FText::FromString(bReview ? ConfirmLabel : ReviewLabel))]];
         if (bReview)
         {
+            // Reflow can put Confirm under a double click on either review button.
+            SendButton->SetOnMouseDoubleClick(FPointerEventHandler::CreateLambda(
+                [](const FGeometry&, const FPointerEvent&) { return FReply::Handled(); }));
+        }
+        if (!bReview)
+        {
             Options->AddSlot().AutoHeight()
             [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
-                .OnClicked(this, &SLiveCorePanel::ShotAction, EDeclarationAction::Cancel, EditorVersion, int32(INDEX_NONE))
+                .OnClicked(this, &SLiveCorePanel::ShotAction, EShotAction::HoldFire, EditorVersion, int32(INDEX_NONE))
+                [Label(TEXT("Review holding fire"), 11, Ice, true)]];
+        }
+        else
+        {
+            Options->AddSlot().AutoHeight()
+            [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
+                .OnClicked(this, &SLiveCorePanel::ShotAction, EShotAction::Cancel, EditorVersion, int32(INDEX_NONE))
                 [Label(TEXT("Cancel"), 11, Ice, true)]];
         }
     }
@@ -1584,6 +1619,7 @@ public:
         ReviewingMelee.Reset();
         SelectedProfile = INDEX_NONE;
         ReviewingShot.Reset();
+        ShotChoice = ELiveCoreShootingChoice::Fire;
         SelectedShots.Reset();
         if (State().Shooting && State().Shooting->EligibleCount == 1)
         { SelectedShots.Add(State().Shooting->EligibleIndex); }

@@ -429,6 +429,63 @@ bool FLiveCoreDeclarationCommandTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreHoldFireTest,
+    "Warhammer.LiveCore.Unit.Shooting.HoldFire", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreHoldFireTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    for (const bool bBoth : {false, true})
+    {
+        TSharedPtr<FJsonObject> Root;
+        if (!TestTrue(TEXT("Normal shooting offer"), LoadDeclaration(Root))) { return false; }
+        if (bBoth) { OfferBothWeapons(Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"))); }
+        const FString Wire = DeclarationWire(Root);
+        const FString CommandId = TEXT("Hold-Fire.8");
+        FLiveCoreState State;
+        State.SessionId = TEXT("session-Test");
+        State.bHasSession = true;
+        FString Error;
+        auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Wire, State.SessionId, State, Error,
+            TEXT("player-a"), TEXT("game-Test")) && State.Shooting && State.Shooting->EligibleCount == (bBoth ? 2 : 1); };
+        if (!TestTrue(TEXT("Eligible Normal shooter"), Read())) { return false; }
+        const auto Offer = State.Shooting;
+        auto Hold = [&]() { return LiveCoreProtocol::MakeShootingCommand(State, *Offer, CommandId, {},
+            ELiveCoreShootingChoice::HoldFire); };
+        TestTrue(TEXT("Deselection alone never means hold fire"),
+            LiveCoreProtocol::MakeShootingCommand(State, *Offer, CommandId, {}).IsEmpty());
+        TestTrue(TEXT("Cannot combine a selected weapon and hold fire"),
+            LiveCoreProtocol::MakeShootingCommand(State, *Offer, CommandId, {bBoth ? 0 : Offer->EligibleIndex},
+                ELiveCoreShootingChoice::HoldFire).IsEmpty());
+        Boundary::FCommandEnvelope Envelope;
+        Boundary::FReadError ReadError;
+        if (!TestTrue(TEXT("Explicit empty declaration"), Boundary::ReadCommandEnvelope(Hold(), Envelope, ReadError,
+            Boundary::EWireProfile::Contract49) && Envelope.SubmissionKind == TEXT("parameterized_payload") &&
+            Envelope.RequestId.IsSet() && *Envelope.RequestId == Offer->RequestId &&
+            Envelope.ExpectedSessionRevision == Offer->Revision)) { return false; }
+        const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+        TestTrue(TEXT("No selected weapon or target, full issued context"), Payload->Values.Num() == 10 &&
+            Payload->GetStringField(TEXT("proposal_kind")) == TEXT("shooting_declaration") &&
+            Payload->GetStringField(TEXT("proposal_request_id")) == Offer->RequestId &&
+            Payload->GetStringField(TEXT("unit_instance_id")) == Offer->UnitId &&
+            Payload->GetStringField(TEXT("player_id")) == Offer->ViewerId &&
+            Payload->GetNumberField(TEXT("battle_round")) == Offer->Round &&
+            Payload->GetStringField(TEXT("source_decision_request_id")) == Offer->SourceRequestId &&
+            Payload->GetStringField(TEXT("source_decision_result_id")) == Offer->SourceResultId &&
+            Payload->GetStringField(TEXT("visibility_cache_key")) == Offer->VisibilityKey &&
+            Payload->HasTypedField<EJson::Null>(TEXT("firing_deck_selection")) &&
+            Payload->HasTypedField<EJson::Array>(TEXT("declarations")) &&
+            Payload->GetArrayField(TEXT("declarations")).IsEmpty());
+        State.bHandoffPending = true;
+        TestTrue(TEXT("No command during handoff"), Hold().IsEmpty());
+        State.bHandoffPending = false;
+        State.bBusy = true;
+        TestTrue(TEXT("No in-flight confirmation"), Hold().IsEmpty());
+        State.bBusy = false;
+        TestTrue(TEXT("The previous offer expires on refresh"), Read() && State.Shooting != Offer && Hold().IsEmpty());
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreWeaponSelectionTest,
     "Warhammer.LiveCore.Unit.Shooting.WeaponSelection", LiveCoreDeclarationTest::DeclarationFlags)
 bool FLiveCoreWeaponSelectionTest::RunTest(const FString& Parameters)
