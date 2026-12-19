@@ -561,6 +561,13 @@ bool FLiveCorePlacedUnitProjectionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("A second unit claiming a visible model hides all rows"), Read().IsEmpty() && State.Models.Num() == 10);
     Members.RemoveAt(Members.Num() - 1);
     Unit->SetArrayField(TEXT("model_instance_ids"), Members);
+    const auto Reserve = P->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(TEXT("army-alpha:deep-strike-unit"));
+    auto ReserveMembers = Reserve->GetArrayField(TEXT("model_instance_ids"));
+    ReserveMembers.Add(MakeShared<FJsonValueString>(Rows[0].ModelIds[0]));
+    Reserve->SetArrayField(TEXT("model_instance_ids"), ReserveMembers);
+    TestTrue(TEXT("Reserve claim on a placed member also hides all rows"), Read().IsEmpty() && State.Models.Num() == 10);
+    ReserveMembers.RemoveAt(ReserveMembers.Num() - 1);
+    Reserve->SetArrayField(TEXT("model_instance_ids"), ReserveMembers);
     TestTrue(TEXT("Same revision refresh drops the old indices"),
         Read().Num() == 2 && InspectPlacedUnit(State, Rows[1], INDEX_NONE) == INDEX_NONE);
 
@@ -592,6 +599,16 @@ bool FLiveCorePlacedUnitProjectionTest::RunTest(const FString& Parameters)
     Placement->SetStringField(TEXT("transport_unit_instance_id"), TEXT("transport"));
     TestTrue(TEXT("Contradictory transport identity"), Read().IsEmpty());
     Placement->SetField(TEXT("transport_unit_instance_id"), MakeShared<FJsonValueNull>());
+    for (const TCHAR* Kind : {TEXT("reserves"), TEXT("deep_strike"), TEXT("strategic_reserves")})
+    {
+        Placement->SetStringField(TEXT("reserve_kind"), Kind);
+        const auto Arrived = Read();
+        TestTrue(TEXT("Retained arrival kind keeps placed model inspectable"),
+            Arrived.Num() == 2 && Arrived[1].ModelIds.Contains(Id));
+    }
+    Placement->SetStringField(TEXT("reserve_kind"), TEXT("unrecognized"));
+    TestTrue(TEXT("Unsupported reserve kind"), Read().IsEmpty());
+    Placement->SetField(TEXT("reserve_kind"), MakeShared<FJsonValueNull>());
     P->SetStringField(TEXT("stage"), TEXT("setup"));
     TestTrue(TEXT("Masked setup is outside battle inspection"), Read().IsEmpty());
     P->SetStringField(TEXT("stage"), TEXT("battle"));

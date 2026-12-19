@@ -346,22 +346,37 @@ TSharedPtr<FJsonObject> InspectorDetail(const TSharedPtr<FJsonObject>& Projectio
 bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
     const TArray<FLiveCoreModel>& Placed)
 {
-    TSet<FString> Checked;
+    if (Placed.IsEmpty()) { return true; }
     const auto Units = Object(Projection, TEXT("unit_display_by_id"));
+    if (!Units) { return false; }
+    TSet<FString> OnBoard;
     for (const auto& Item : Placed)
     {
         if (Item.PlacedUnitId.IsEmpty()) { return false; }
-        if (Checked.Contains(Item.PlacedUnitId)) { continue; }
-        const auto Unit = Object(Units, *Item.PlacedUnitId);
+        OnBoard.Add(Item.PlacedUnitId);
+    }
+    // Core discloses reserve datacards too. A second visible claim on a
+    // placed model is ambiguous even if that other unit has no board token.
+    for (const auto& Pair : Units->Values)
+    {
+        const auto Unit = Object(Units, *Pair.Key);
+        if (!IsString(Unit, TEXT("visible_status"), TEXT("visible"))) { continue; }
+        const auto Redaction = Object(Unit, TEXT("redaction"));
+        bool bHidden = true;
         TArray<FString> Members;
-        if (!StringIds(Unit, TEXT("model_instance_ids"), Members)) { return false; }
+        FString Owner;
+        if (!IsString(Unit, TEXT("unit_instance_id"), *Pair.Key) ||
+            !Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason")) ||
+            !String(Unit, TEXT("owner_player_id"), Owner) || !KnownPlayer(Owner) ||
+            !StringIds(Unit, TEXT("model_instance_ids"), Members)) { return false; }
+        const bool bOnBoard = OnBoard.Contains(Pair.Key);
         for (const auto& Id : Members)
         {
             const auto Member = Object(Models, *Id);
-            if (!IsString(Member, TEXT("unit_instance_id"), *Item.PlacedUnitId) ||
-                !IsString(Member, TEXT("owner_player_id"), *Item.OwnerPlayerId)) { return false; }
+            if (!bOnBoard && !IsString(Member, TEXT("state"), TEXT("placed"))) { continue; }
+            if (!IsString(Member, TEXT("unit_instance_id"), *Pair.Key) ||
+                !IsString(Member, TEXT("owner_player_id"), *Owner)) { return false; }
         }
-        Checked.Add(Item.PlacedUnitId);
     }
     return true;
 }
@@ -5462,9 +5477,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         FString CurrentUnit;
         const auto Detail = InspectorDetail(P, Model, Item, CurrentUnit);
         Item.Wounds = InspectorWounds(Detail);
-        const auto Placement = Object(Model, TEXT("state_context"));
         if (Detail && IsString(Model, TEXT("rules_unit_instance_id"), *CurrentUnit) && !Field(Model, TEXT("split_origin")) &&
-            Null(Placement, TEXT("transport_unit_instance_id")) && Null(Placement, TEXT("reserve_kind")))
+            MatchesUnitLocation(Model, ELiveCoreUnitLocation::Battlefield, FString()))
         { Item.PlacedUnitId = MoveTemp(CurrentUnit); }
         Candidate.Models.Add(MoveTemp(Item));
     }
