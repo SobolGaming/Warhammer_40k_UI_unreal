@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 282, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 283, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CH5 — Inspect Crushing Impact after a Charge
+
+[PR #44](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/44) merged at 2026-12-19 04:42:26 UTC as `46946fbfea137e83d547c3b14afeca56bc4178b1`. Branch `codex/p5-crushing-impact` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [Charge Move proof](../development/p4-charge-move.md) reaches this decision. See the [Core timing candidate builder](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/stratagem_timing_candidates.py).
+
+### Implementation
+
+- [ ] Explain one ordinary post-Charge Crushing Impact offer for the actor. Show the issued source unit, model, enemy and base CP cost. Preserve both original finite commands and their immediate submission semantics. Core owns legality and the actual cost.
+- [ ] Require the correct viewer, trigger, catalog, binding, effect selection and one matching placed model per side. Keep unfamiliar finite options usable without the summary. Invalidate the details on submission, refresh or handoff.
+- [ ] Verify one decline in the two-vehicle game through B’s Terror of Khorne request. Stop at that decision. Spending CP, damage, additional bindings and Fight actions require separate proof.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live decline. Verify both viewer histories, unchanged poses and CP, Charge completion, the Fight request and cleanup.
+- [ ] **P5IMPACT-V1 — Inspect Crushing Impact.** A waits without B’s controls. Hand off to B. Check the source model and unit, A’s target, base 1 CP and both choices. Refresh and check the same offer with zero acceptances.
+- [ ] **P5IMPACT-V2 — Decline and enter Fight.** Submit Decline Stratagem Window once. Expect HTTP 200, one acceptance and B’s Fight choices. Leave those untouched. Close and check both histories and normal process exits.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-crushing-impact.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-CH4 — Explain a missed Charge
 

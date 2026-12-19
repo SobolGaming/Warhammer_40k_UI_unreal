@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P5-CH5** on `codex/p5-crushing-impact` from PR #44 merge `46946fb`. Follow [Crushing Impact offer](docs/development/p5-crushing-impact.md) with Core 49.3.0. Stop at the first Fight choice.
+
 Completed **[P5-CH4 / PR #44](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/44)** on `codex/p5-charge-miss` from PR #43 merge `b1ecf67`. Follow [Missed Charge](docs/development/p5-charge-miss.md) with Core 49.3.0. Acceptance ends at B’s Movement decision. [409 checks](docs/plans/evidence/2026-12-19-p5miss-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5miss-visible.json) passed. No owner retest is required.
 
 Completed **[P4-CH1 / PR #43](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/43)** on `codex/p4-charge-move` from PR #42 merge `ec98f8f`. Follow [Charge Move](docs/development/p4-charge-move.md) with Core 49.3.0. Acceptance ends at the next decision after the move. [400 checks](docs/plans/evidence/2026-12-19-p4chmove-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p4chmove-visible.json) passed. No owner retest is required.
