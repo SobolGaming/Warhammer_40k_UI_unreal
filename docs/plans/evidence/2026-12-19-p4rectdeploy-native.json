@@ -1,0 +1,209 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "82576c609cd4b65d3a6d0a65ea7310e6ed5474b4",
+  "criteria": "3d4008e715929a408b61385292360d9bd5bf0e81",
+  "runtimeSource": "1d39175d7a72d055c764e1a46967f8231bccc167",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990461617,
+    "executableSha256": "4c1256c44878ad1039b35b83e2c3087965c385c8187d5f7cb7350be7ea087d96",
+    "inventory": {
+      "privatePath": ".local/development/p4rectdeploy-outside-copy.json",
+      "sha256": "cacd4573f5631ab0080631c201a9f1ba3c3ac1b5c59f1aed881bd07edcf54c15"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4rectdeploy-package-result.json",
+      "sha256": "126ab116d09c924b5e1d4ba71747ffce296538637f1c978a0189a71b3a2888ae"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T155805Z-c4950c80/uat-stdout.log",
+      "sha256": "782c66a0a49c08b552f2693bd132f75a343d64eeb5d946df34a7c0a8cf334e9d"
+    },
+    "startedUtc": "2026-12-19T15:58:05.6499177Z",
+    "finishedUtc": "2026-12-19T15:58:55.5320701Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4rectdeploy-offline.json",
+    "sha256": "bdb8d07c6e02aa9656d0674207b01ea71813ef01c6c061f632df52d7cf747ea1"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T155940Z-e98ff52af6ea495cb431b53940d856af/result.json",
+        "sha256": "a94a551ee06d5ec1a9ef0d3619c71c675cf706febccfd620c65d23ae7d1a124e"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T155947Z-d6694ccad98c45878006772ad97f9284/result.json",
+        "sha256": "813a334eb19313af3b20a6bb113525dca9f1b4f0ac09e6188e0f7f010e3c9520"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 166,
+      "report": {
+        "privatePath": ".local/development/p4rectdeploy-unit-20261219T155859Z/result.json",
+        "sha256": "1b9cf054d60605e3aa073a6d5ea6b421b8cf0b4fec59fe44fb1ecd563172eaf4"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T160035Z-44a87d1e9df744e9bca2d8f6342e8f09/result.json",
+        "sha256": "6584b8b22b90c0bc2563b698624e855959dd1f458024647208c8411079a3dfb4"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4rectdeploy-attach-result.json",
+        "sha256": "2defbe8a7405eb12afc69ce1ef3de934880ae062c0002f85768fd9f6b0eb9896"
+      }
+    },
+    "RectDeploySession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4rectdeploy-ingress-20261219T160131Z/result.json",
+        "sha256": "551afc7f1414a91fadc659eb9df4021f036884c1f155cef9609d9596efe027f4"
+      },
+      "views": {
+        "privatePath": ".local/development/p4rectdeploy-ingress-verification.json",
+        "sha256": "766be58d6a4768f49f271297ff139494f86111ea2d3e6583f74c204124ea8a09"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T160056Z-c5fb4e168b8e481c93484cf22137973a/receipt.json",
+      "sha256": "e2ec72e43c35390478ee0639b26cc9d6cdfa145010821781c095ac708fbeaa74"
+    },
+    "normalExitSeconds": 0.876518,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4rectdeploy-real-outer-stop.json",
+    "sha256": "1ee47650f040ad7c2242cce4ca05542b9dc3cf3be02a904e561a4b97252d2eb9"
+  },
+  "testsFinishedUtc": "2026-12-19T16:01:53.2527402Z",
+  "helperRevision": "1d39175d7a72d055c764e1a46967f8231bccc167",
+  "offlineVerifier": {
+    "passed": 403,
+    "report": {
+      "privatePath": ".local/development/p4rectdeploy-verifier.json",
+      "sha256": "8e192b0b2d7389135b24490ed8791ecaff4edea293bc249689278e62dae45b5a"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Earlier builds reported C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The final incremental build reported no such warnings. E02 is unchanged.",
+  "automatedPassed": 731,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4rectdeploy-code.md",
+      "sha256": "19d112131dcd657698decfdfd2dfe1ead716c4364fbd84af03b287b53eb241f5"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4rectdeploy-req.md",
+      "sha256": "22fca3801446646b4d8e7d722bcedd113a8edd17e3ecb73f6845c2124babacff"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-rectangular-deployment.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "B placed one rectangular vehicle at X 40, Y 57.4, facing 180°. Both players saw A’s next deployment selection and A’s vehicle stayed unplaced. The dedicated host exited normally in 0.88 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Zones with cutouts, other placement variants for rectangular models, mixed groups and Linux remain unverified.",
+  "superseded": {
+    "source": "5f8ebe2b5c6a580fd67b2e3795ce43451f9f7b5b",
+    "code": {
+      "privatePath": ".local/development/p4rectdeploy-initial-5f8ebe2/p4rectdeploy-code.md",
+      "sha256": "da84d9024cbbd911f127938ced276a8d9ed8a37b4251dee6fdf4a406ab8007bc"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4rectdeploy-initial-5f8ebe2/p4rectdeploy-req.md",
+      "sha256": "67863845da96203623dbc00c5051c0a6f86f94f80fae04de9fcc4882251a970a"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4rectdeploy-initial-5f8ebe2/p4rectdeploy-unit-summary.json",
+      "sha256": "debd483af977b13ea3be8fc0d419a47761d614ddcba67909fa489fa8110bdda9"
+    },
+    "resources": {
+      "privatePath": ".local/development/p4rectdeploy-initial-5f8ebe2/p4rectdeploy-resource-result.json",
+      "sha256": "b7884c1cb02fd51ae2a7a592d9e8c66d9a2c6a7ad7697d8b99132792928ac385"
+    },
+    "live": {
+      "privatePath": ".local/development/p4rectdeploy-initial-5f8ebe2/p4rectdeploy-ingress-summary.json",
+      "sha256": "7b7ddd3de08b8fca5e194e4d5e57046a61a50480020bcb67af59707bbad699ea"
+    },
+    "status": "Requirements review found missing board identity, dimensions and mission zone comparisons. Superseded before graphical checks."
+  },
+  "secondCandidate": {
+    "source": "af86ec2e064c99fe20c94ba6922d67fa8fa3fb90",
+    "code": {
+      "privatePath": ".local/development/p4rectdeploy-initial-af86ec2/p4rectdeploy-code.md",
+      "sha256": "b729c61eecc567fb8c7f58d5d3ada3d8e8169fc5b5908c807f38b735d73da9a2"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4rectdeploy-initial-af86ec2/p4rectdeploy-req.md",
+      "sha256": "21280a89aabe1b54d07a28e0ff247e898ec57bf94c689c5f7a8cd5cb98c4e4a8"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4rectdeploy-initial-af86ec2/p4rectdeploy-unit-summary.json",
+      "sha256": "ae7209dc1b9d3cc1eca08b5ae239439718c7b65a1bcad02449f96cd95bee1153"
+    },
+    "resources": {
+      "privatePath": ".local/development/p4rectdeploy-initial-af86ec2/p4rectdeploy-resource-result.json",
+      "sha256": "fd4c0652210a4ac5a8ccf985d1efcc8bf386ae1e9f55b63a2a8ef2dbb2fc2d8b"
+    },
+    "live": {
+      "privatePath": ".local/development/p4rectdeploy-initial-af86ec2/p4rectdeploy-ingress-summary.json",
+      "sha256": "f0faef16b05a175845279b61474040344348b5abae9a5eb4e2f0ebcd05ced917"
+    },
+    "status": "Code review found a conflict with clockwise mission polygons. Superseded before graphical checks."
+  },
+  "thirdCandidate": {
+    "source": "341b59353fe5f1b124592ba48042b6a22033cc58",
+    "code": {
+      "privatePath": ".local/development/p4rectdeploy-initial-341b593/p4rectdeploy-code.md",
+      "sha256": "0229b3ec19224fcdcea9784eb51e14d5c0ede05cb6444ed07dec783bf60b7a49"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4rectdeploy-initial-341b593/p4rectdeploy-req.md",
+      "sha256": "756da91e7663b3e7e9918c8fd223c38f00ba115d974235fefcf819ea62811ab7"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4rectdeploy-initial-341b593/p4rectdeploy-unit-summary.json",
+      "sha256": "93579f209c88ea50669530dae21a5913e289c874abaa680f8d5ed3b110e47f56"
+    },
+    "resources": {
+      "privatePath": ".local/development/p4rectdeploy-initial-341b593/p4rectdeploy-resource-result.json",
+      "sha256": "73620d432bd4b07bc7670e4aad806722b61025267da08d51b1485690e77a2d7f"
+    },
+    "live": {
+      "privatePath": ".local/development/p4rectdeploy-initial-341b593/p4rectdeploy-ingress-summary.json",
+      "sha256": "99124f8fbcc6d5561db9850a2ad51d4166889de0c5e9e2a297f263071adfceb6"
+    },
+    "status": "Requirements review found missing deployment zone bounds and actor membership checks. Superseded before graphical checks."
+  }
+}

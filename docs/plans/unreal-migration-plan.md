@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 371, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 372, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-DEP4 — Deploy one rectangular vehicle during setup
 
-[PR #73](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/73) merged at 2026-12-19 15:40:35 UTC as `82576c609cd4b65d3a6d0a65ea7310e6ed5474b4`. Branch `codex/p4-rectangular-deployment` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Start at the defender’s first ordinary deployment proposal. Support one centered rectangle. Leave redeploy, reserves, attachments, split or mixed units and subsequent setup separate.
+[PR #73](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/73) merged at 2026-12-19 15:40:35 UTC as `82576c609cd4b65d3a6d0a65ea7310e6ed5474b4`. [PR #74](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/74) starts there on `codex/p4-rectangular-deployment`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Start at the defender’s first ordinary deployment proposal. Support one centered rectangle. Leave redeploy, reserves, attachments, split or mixed units and subsequent setup separate.
 
 ### Implementation
 
-- [ ] Bind the authenticated deployment request to the current game, actor, mission, board, unit, exact model and public support. Withhold the editor on unsupported or inconsistent shapes and reject stale reviews.
-- [ ] Show dimensions and a rotated rectangular preview. Preserve unplaced state through review, edits and cancellation. Keep existing circular placement and movement behavior intact.
-- [ ] Submit one ordinary ground placement with the supplied identities and reviewed pose. Stop at the next player’s deployment choice.
+- [x] Bind the authenticated deployment request to the current game, actor, mission, board, unit, exact model and public support. Withhold the editor on unsupported or inconsistent shapes and reject stale reviews.
+- [x] Show dimensions and a rotated rectangular preview. Preserve unplaced state through review, edits and cancellation. Keep existing circular placement and movement behavior intact.
+- [x] Submit one ordinary ground placement with the supplied identities and reviewed pose. Stop at the next player’s deployment choice.
 
 ### Verification
 
-- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live check. Check both players’ placement histories, authoritative vehicle pose and next unit choice.
+- [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live check. Check both players’ placement histories, authoritative vehicle pose and next unit choice.
 - [ ] **P4RECTDEPLOY-V1 — Review the rectangular placement.** Verify A waiting, private handoff, B’s refresh, a rotated preview and cancellation without acceptance. Review the actual destination at X 40, Y 57.4 and facing 180°.
 - [ ] **P4RECTDEPLOY-V2 — Place the vehicle once.** Confirm once. Check HTTP 200, one acceptance, a newer revision and cleared preview. Verify B’s position and A’s sole remaining deployment option. Check both views and close.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-rectangular-deployment.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Requirements review of `5f8ebe2` found that a contradictory battlefield could still open the editor. The repair compares the public battlefield ID and dimensions and checks the mission and board zone vertices. It adds negative controls for each mismatch. Code review of `af86ec2` found that clockwise mission polygons change vertex order in Core’s projection. Added the corresponding reversal and tests covering both directions and zero area. Requirements review of `341b593` led to checks for zones beyond the board and missing actor zones. Proposed placement legality stays with Core. Codex verified runtime `1d39175d7a72d055c764e1a46967f8231bccc167` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [731 checks and both source reviews](evidence/2026-12-19-p4rectdeploy-native.json) passed. Earlier builds reported C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The final incremental build reported no such warnings. E02 is unchanged. B placed one rectangular vehicle at X 40, Y 57.4, facing 180°. Both players saw A’s next deployment selection and A’s vehicle stayed unplaced. The dedicated host exited normally in 0.88 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Zones with cutouts, other placement variants for rectangular models, mixed groups and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `1d39175` has 50 files (990,461,617 bytes). The nested executable SHA-256 is `4c1256c44878ad1039b35b83e2c3087965c385c8187d5f7cb7350be7ea087d96`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-rectangular-deployment.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4rectdeploy\1d39175\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-MV5 — Review and submit a Normal Move for one rectangular model
 
