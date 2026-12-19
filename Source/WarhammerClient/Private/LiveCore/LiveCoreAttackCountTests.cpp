@@ -106,6 +106,7 @@ FString D3Projection(const TCHAR* Face = TEXT("3"))
 {
     FString Wire = CountProjection();
     AddRollInteraction(Wire);
+    Wire.ReplaceInline(TEXT(R"("session_id":"session-Test")"), TEXT(R"("session_id":"session-Test","game_id":"game-Test")"));
     Wire.ReplaceInline(TEXT(R"("pending_proposal":null)"), TEXT(R"("pending_proposal":null,"nested_interaction_requests":[])"));
     Wire.ReplaceInline(TEXT(R"("models_by_id":{})"), TEXT(R"("models_by_id":{
         "Shooter":{"model_instance_id":"Shooter","owner_player_id":"player-a","entity_kind":"model","state":"placed",
@@ -318,6 +319,10 @@ bool FLiveCoreD3AttackCountDetailsTest::RunTest(const FString& Parameters)
             Wire.Replace(From, To, ESearchCase::CaseSensitive);
         TestTrue(Label, Finite(Changed) && !State.AttackCount.IsSet());
     };
+    Withheld(TEXT("Missing envelope game"), TEXT(R"("game_id":"game-Test",)"), TEXT(""), true);
+    Withheld(TEXT("Conflicting envelope game"), TEXT(R"("game_id":"game-Test")"), TEXT(R"("game_id":"game-test")"), true);
+    Withheld(TEXT("Zero revision throughout"), TEXT(R"("revision":1)"), TEXT(R"("revision":0)"));
+    Withheld(TEXT("Later revision throughout"), TEXT(R"("revision":1)"), TEXT(R"("revision":2)"));
     Withheld(TEXT("D6 count"), TEXT(R"("sides":3)"), TEXT(R"("sides":6)"));
     Withheld(TEXT("Extra die with the same total"), TEXT("[3]"), TEXT("[1,2]"));
     Withheld(TEXT("Wrong quantity"), TEXT(R"("quantity":1)"), TEXT(R"("quantity":2)"));

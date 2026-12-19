@@ -1930,6 +1930,7 @@ TOptional<FLiveCoreRollOffer> RerollOffer(const FInitialRollKind& Kind, const TS
     int64 Round = 0;
     bool bFinite = false;
     if (Options.Num() != 2 || GameId.IsEmpty() || !IsString(Projection, TEXT("stage"), TEXT("battle")) ||
+        (&Kind == &D3AttackRollKind && !MatchesInteger(Window, TEXT("revision"), 1)) ||
         !String(Pending, TEXT("request_id"), RequestId) || RequestId.TrimStartAndEnd().IsEmpty() ||
         !Null(Projection, TEXT("current_setup_step")) || !Null(Projection, TEXT("pending_proposal")) ||
         !IsString(Projection, TEXT("current_battle_phase"), Kind.Phase) ||
@@ -6311,7 +6312,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     {
                         Candidate.AttackCount = RerollOffer(AttackRollKind, P, Pending, *Options, ExpectedGameId, Actor);
                         // A single D3 has no component choice. Bind it only to the current shooter's public offer.
-                        if (!Candidate.AttackCount.IsSet() && PairOpportunity(Pending, *Options) &&
+                        if (!Candidate.AttackCount.IsSet() && IsString(O, TEXT("game_id"), *ExpectedGameId) &&
+                            PairOpportunity(Pending, *Options) &&
                             ExactStrings(P, TEXT("nested_interaction_requests"), {}))
                         {
                             auto Roll = RerollOffer(D3AttackRollKind, P, Pending, *Options, ExpectedGameId, Actor);
