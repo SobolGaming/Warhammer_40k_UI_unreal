@@ -99,7 +99,9 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false)
             "hook_id":"generic:rule-ir","decision_effect_payload":null,"distance_roll_state":null,
             "distance_reroll_permission":null,"distance_roll_bonus_inches":0,"replay_payload":{
                 "effect_kind":"generic_rule_ir_triggered_normal_move","stratagem_use_id":"Use-B",
-                "generic_rule_execution_result":{"source_id":"@source","status":"applied","effect_payloads":[@grant]},
+                "generic_rule_execution_result":{"source_id":"@source","status":"applied","effect_payloads":[@grant],
+                    "rule_id":"@source:rule","rule_ir_hash":"@hex","applied_clause_ids":["targeted-vehicle-surge"],
+                    "command_point_transactions":[],"victory_point_transactions":[]},
                 "generic_rule_effect":@grant,
                 "distance_roll":{"original_result":{"roll_id":"view-roll-@hex","source":"rng","spec":{
                     "expression":{"quantity":1,"sides":6,"modifier":0},"actor_id":"player-b",
@@ -128,9 +130,11 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false)
                                     @parameters]}]}]}}}}}})"));
     }
     Result.ReplaceInline(TEXT("@grant"), TEXT(R"({"source_id":"@source","clause_id":"targeted-vehicle-surge",
-        "target_unit_instance_ids":["Defender-B"],"effect":{"kind":"grant_ability","parameters":[@parameters]},
+        "rule_id":"@source:rule","rule_ir_hash":"@hex","effect_kind":"generic_rule_execution","effect_index":0,
+        "target":{"kind":"friendly_unit"},"target_unit_instance_ids":["Defender-B"],"effect":{"kind":"grant_ability","parameters":[@parameters]},
         "context":{"game_id":"Game","player_id":"player-b","active_player_id":"player-a","battle_round":1,
             "phase":"shooting","source_unit_instance_id":"Defender-B","timing_window_id":"view-window-@hex",
+            "target_player_id":"player-b","target_unit_instance_ids":["Defender-B"],
             "trigger_payload":{"stratagem_use_id":"Use-B","stratagem_id":"goaded-to-fury",
                 "effect_selection":null,@shot,"stratagem_context":@context}}})"));
     Result.ReplaceInline(TEXT("@parameters"), TEXT(R"({"key":"ability","value":"triggered_normal_move"},
@@ -247,6 +251,8 @@ bool FLiveCoreFuryScopeTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Incomplete public board cannot grant generic actions"), Read(State, Wire(bSelection, false, true)) &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedFuryReaction &&
             State.Options.IsEmpty() && !State.FuryReaction);
+        Block(TEXT("Extra card cannot claim A1"), TEXT(R"("unit_display_by_id":{)"),
+            TEXT(R"("unit_display_by_id":{"Ghost":{"unit_instance_id":"Ghost","owner_player_id":"player-a","datasheet_id":"Other","model_instance_ids":["A1"],"visible_status":"visible","redaction":{"hidden":false,"reason":null}},)"));
         Block(TEXT("Missing defender datasheet"), TEXT(R"("datasheet_id":"000002638",)"), TEXT(""));
         Block(TEXT("Missing attacker datasheet"), TEXT(R"("datasheet_id":"000000592",)"), TEXT(""));
         Block(TEXT("Wrong event type"), TEXT(R"("attack_sequence_id":"Attack")"),
@@ -271,6 +277,11 @@ bool FLiveCoreFuryScopeTest::RunTest(const FString& Parameters)
         {
             Block(TEXT("All outer echoes disagree with the nested trigger"), TEXT(R"("effect_selection":null,"shooting_player_id":"player-a","attack_sequence_id":"Attack")"),
                 TEXT(R"("effect_selection":null,"shooting_player_id":"player-a","attack_sequence_id":"Other")"));
+            Block(TEXT("Missing grant recipient"), TEXT(R"("target_player_id":"player-b",)"), TEXT(""));
+            Block(TEXT("Other recipient in all contexts"), TEXT(R"("target_player_id":"player-b")"), TEXT(R"("target_player_id":"player-a")"));
+            Block(TEXT("Other unit in all contexts"), TEXT(R"("target_player_id":"player-b","target_unit_instance_ids":["Defender-B"])"),
+                TEXT(R"("target_player_id":"player-b","target_unit_instance_ids":["Shooter-A"])"));
+            Block(TEXT("Other execution rule"), TEXT(R"("rule_id":")"), TEXT(R"("rule_id":"unknown-)"), true);
             Block(TEXT("Changed payment reference"), TEXT(R"("stratagem_use_id":"Use-B")"), TEXT(R"("stratagem_use_id":"Other")"), true);
             Block(TEXT("Wrong replay target"), TEXT(R"("target_unit_instance_ids":["Defender-B"])"), TEXT(R"("target_unit_instance_ids":["Other"])"));
             Block(TEXT("Conflicting execution"), TEXT(R"("status":"applied")"), TEXT(R"("status":"unavailable")"));

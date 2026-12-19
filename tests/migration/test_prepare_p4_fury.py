@@ -118,7 +118,9 @@ def history(player, face=4):
                effect_payload=deepcopy(body["catalog_record"]["definition"]["effect_payload"]))
     effect = dict(source_id=SOURCE, clause_id="targeted-vehicle-surge", target_unit_instance_ids=[TARGET],
                   rule_ir_hash="e" * 64, effect=rule_ir()["clauses"][0]["effects"][0],
-                  context=dict(trigger_payload=dict(deepcopy(ctx["trigger_payload"]), stratagem_id="goaded-to-fury",
+                  context=dict(target_player_id=B, player_id=B, source_unit_instance_id=TARGET, target_unit_instance_ids=[TARGET],
+                               game_id=GAME, active_player_id=A, phase="shooting", battle_round=1, timing_window_id=ctx["timing_window_id"],
+                               trigger_payload=dict(deepcopy(ctx["trigger_payload"]), stratagem_id="goaded-to-fury",
                                                     stratagem_use_id=use["use_id"], effect_selection=None,
                                                     stratagem_context=deepcopy(ctx))))
     die = dict(roll_id="die-" + player, spec=dict(actor_id=B, roll_type=ROLL, expression=dict(quantity=1, sides=6, modifier=0)),
@@ -414,6 +416,7 @@ class PaidSurge(unittest.TestCase):
             for row, drift in ((events[0], dict(event_type="decision_requested")), (events[-1], dict(event_type="decision_recorded")),
                                (record["result"], dict(selected_option_id=DECLINE)), (spend["transaction"], dict(amount=-2)),
                                (use, dict(command_point_cost=True)), (use, dict(player_id=A)), (use, dict(result_id="wrong")),
+                               (effect["context"], dict(target_player_id=A)), (effect["context"], dict(target_unit_instance_ids=[SHOOTER])),
                                (effect["context"]["trigger_payload"], dict(attack_sequence_id="other")),
                                (effect, dict(target_unit_instance_ids=[SHOOTER])), (die, dict(total=True)),
                                (die["spec"]["expression"], dict(sides=3)), (grant, dict(max_distance_inches=1)),

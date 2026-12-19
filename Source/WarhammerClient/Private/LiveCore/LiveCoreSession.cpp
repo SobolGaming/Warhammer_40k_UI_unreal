@@ -4226,6 +4226,10 @@ bool NeedsValidation(const FObject& Projection)
 {
     const auto Units = Object(Projection, TEXT("unit_display_by_id"));
     if (!Units || Units->Values.Num() < 2) { return true; }
+    const auto Cards = Object(Projection, TEXT("model_display_by_id"));
+    const auto Models = Object(Object(Object(Projection, TEXT("battlefield_view")), TEXT("authoritative")), TEXT("models_by_id"));
+    if (!Cards || !Models) { return true; }
+    TSet<FString> Claimed;
     bool bRangers = false, bForgefiend = false;
     int32 RangerCount = 0;
     for (const auto& Entry : Units->Values)
@@ -4237,14 +4241,23 @@ bool NeedsValidation(const FObject& Projection)
             !IsString(Card, TEXT("unit_instance_id"), *Entry.Key) ||
             !IsString(Card, TEXT("visible_status"), TEXT("visible")) ||
             !StringIds(Card, TEXT("model_instance_ids"), Members) || Members.IsEmpty()) { return true; }
+        // Only opt out for genuine extra units, never a second claim on
+        // a placed model or an extra card unsupported by the public board.
+        for (const auto& Member : Members)
+        {
+            const auto Row = Object(Models, *Member);
+            const auto Detail = Object(Cards, *Member);
+            if (!SafeId(Member) || Claimed.Contains(Member) ||
+                !IsString(Row, TEXT("model_instance_id"), *Member) || !IsString(Row, TEXT("unit_instance_id"), *Entry.Key) ||
+                !IsString(Detail, TEXT("model_instance_id"), *Member) || !IsString(Detail, TEXT("unit_instance_id"), *Entry.Key))
+            { return true; }
+            Claimed.Add(Member);
+        }
         if (Exact(Sheet, TEXT("000000592"))) { bRangers = true; RangerCount = Members.Num(); }
         if (Exact(Sheet, TEXT("000002638"))) { bForgefiend = true; }
     }
-    if (Units->Values.Num() > 2 || !bRangers || !bForgefiend) { return false; }
-    // A full ten-Ranger unit is a distinct supported generic case.
-    const auto Cards = Object(Projection, TEXT("model_display_by_id"));
-    const auto Models = Object(Object(Object(Projection, TEXT("battlefield_view")), TEXT("authoritative")), TEXT("models_by_id"));
-    return !(RangerCount == 10 && Cards && Cards->Values.Num() == 11 && Models && Models->Values.Num() == 11);
+    if (Claimed.Num() != Cards->Values.Num() || Claimed.Num() != Models->Values.Num()) { return true; }
+    return Units->Values.Num() == 2 && bRangers && bForgefiend && RangerCount == 5;
 }
 
 // PlacedUnitId includes the public card, model, owner and rules-unit joins.
@@ -4394,16 +4407,24 @@ bool GrantMatches(const FObject& Replay, const FString& Unit, const FString& Gam
     const auto Payload = Object(Context, TEXT("trigger_payload"));
     const auto Window = Object(Payload, TEXT("stratagem_context"));
     const auto Shot = Object(Window, TEXT("trigger_payload"));
-    FString UseId, Shooter, Timing;
+    FString UseId, Shooter, Timing, RuleHash;
     const FArray* Params = nullptr;
     return IsString(Execution, TEXT("source_id"), Source) && IsString(Execution, TEXT("status"), TEXT("applied")) &&
+        IsString(Execution, TEXT("rule_id"), *(FString(Source) + TEXT(":rule"))) &&
+        String(Execution, TEXT("rule_ir_hash"), RuleHash) && FightHexId(RuleHash) &&
+        ExactStrings(Execution, TEXT("applied_clause_ids"), {TEXT("targeted-vehicle-surge")}) &&
+        ExactStrings(Execution, TEXT("command_point_transactions"), {}) && ExactStrings(Execution, TEXT("victory_point_transactions"), {}) &&
         Exact(OfferDigest(Only(Execution, TEXT("effect_payloads"))), OfferDigest(Effect)) &&
+        IsString(Effect, TEXT("rule_ir_hash"), *RuleHash) && IsString(Effect, TEXT("rule_id"), *(FString(Source) + TEXT(":rule"))) &&
+        IsString(Effect, TEXT("effect_kind"), TEXT("generic_rule_execution")) && MatchesInteger(Effect, TEXT("effect_index"), 0) &&
+        IsString(Object(Effect, TEXT("target")), TEXT("kind"), TEXT("friendly_unit")) &&
         IsString(Effect, TEXT("source_id"), Source) && IsString(Effect, TEXT("clause_id"), TEXT("targeted-vehicle-surge")) &&
         ExactStrings(Effect, TEXT("target_unit_instance_ids"), {*Unit}) &&
         IsString(Ability, TEXT("kind"), TEXT("grant_ability")) && Array(Ability, TEXT("parameters"), Params) && GrantParameters(Params) &&
         IsString(Context, TEXT("game_id"), *Game) && IsString(Context, TEXT("player_id"), *Actor) &&
         IsString(Context, TEXT("active_player_id"), *Active) && MatchesInteger(Context, TEXT("battle_round"), Round) &&
         IsString(Context, TEXT("phase"), TEXT("shooting")) && IsString(Context, TEXT("source_unit_instance_id"), *Unit) &&
+        IsString(Context, TEXT("target_player_id"), *Actor) && ExactStrings(Context, TEXT("target_unit_instance_ids"), {*Unit}) &&
         String(Context, TEXT("timing_window_id"), Timing) && ScoringAlias(Timing, TEXT("view-window-")) &&
         String(Replay, TEXT("stratagem_use_id"), UseId) && !UseId.TrimStartAndEnd().IsEmpty() &&
         IsString(Payload, TEXT("stratagem_use_id"), *UseId) && IsString(Payload, TEXT("stratagem_id"), TEXT("goaded-to-fury")) &&

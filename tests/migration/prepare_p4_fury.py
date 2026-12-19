@@ -270,7 +270,13 @@ def payment(view, before, record, spend, use, effect):
             and use["target_binding"] == chosen["payload"]["target_binding"]
             and use["targeted_unit_instance_ids"] == use["affected_unit_instance_ids"] == [UNITS[B]]
             and digest(use["effect_payload"]) == digest(rule["effect_payload"]), "wrong stratagem use")
-    trigger = effect["context"]["trigger_payload"]
+    context = effect["context"]
+    trigger = context["trigger_payload"]
+    require(context["target_player_id"] == context["player_id"] == B
+            and context["source_unit_instance_id"] == UNITS[B] and context["target_unit_instance_ids"] == [UNITS[B]]
+            and context["game_id"] == view["game_id"] and context["active_player_id"] == A
+            and context["phase"] == "shooting" and type(context["battle_round"]) is int and context["battle_round"] == 1
+            and context["timing_window_id"] == ctx["timing_window_id"], "wrong Surge recipient")
     require(effect["source_id"] == SOURCE and effect["clause_id"] == "targeted-vehicle-surge"
             and effect["target_unit_instance_ids"] == [UNITS[B]] and trigger["stratagem_use_id"] == use["use_id"]
             and digest(trigger) == digest(dict(ctx["trigger_payload"], stratagem_id=FURY, stratagem_use_id=use["use_id"],
