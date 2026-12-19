@@ -1,0 +1,299 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "a8530663cb7a6bbdd1746b419a35f2cba7444996",
+  "criteria": "fa5e6ea5c651cac834bf46b5050ddd6cdbe576a6",
+  "runtimeSource": "238d42ba409c670337f60c49c3e07b52ea56bb2f",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 988469425,
+    "executableSha256": "726db7f16d04e7e7cdf704e83452e85b0a038a963a8ec27e43fb56fc4ad48f7d",
+    "inventory": {
+      "privatePath": ".local/development/p3roster-outside-copy.json",
+      "sha256": "04ba51b732d146d5ff5718b8908704f626dbb881bed5c288ed09df1df4c6a555"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3roster-package-result.json",
+      "sha256": "7c773244294e07948decb9852f31f82b595a08e7be2d2aaa9d6ec2744113718f"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T131236Z-ab0be7fb/uat-stdout.log",
+      "sha256": "329c283ef1679558b17f361f485b67de1d5fd724cf0af5f95812d238774a9477"
+    },
+    "startedUtc": "2026-12-19T13:12:36.7939845Z",
+    "finishedUtc": "2026-12-19T13:13:30.2593075Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3roster-offline.json",
+    "sha256": "c3d2d1cc9ec5e566f9a9aa03aa301909e7569346dcb1b52976dc4cb32acb3bd3"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T131410Z-332701ee00cd4c70b7b1e6c8db4fea53/result.json",
+        "sha256": "e8f6bdc2422edceb2d28c22764514b6a823ba304a991310308cccd1f5ededf3c"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T131417Z-6bde65933dbc490c9c823d1d481df488/result.json",
+        "sha256": "7614a1d515bf61030f0b4bdef4070a589ad56af193553477a0b4913427ad8e9f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 148,
+      "report": {
+        "privatePath": ".local/development/p3roster-unit-20261219T131334Z/result.json",
+        "sha256": "551be68d8d8dd66e54cd33c130217d4962860488ec7458f5af8b13ce79f913d3"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T131505Z-adbbc3f1a1e04888987ab2f7c713cfac/result.json",
+        "sha256": "7593be52e61c21240fcd2fbe58ff07e9cac94dd72e5153ba2818c920a5aae3e2"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3roster-attach-result.json",
+        "sha256": "580ae9bb7a302dd77e943d027459ed8b5185652b11f4dc6bb1929a4fb13a97fb"
+      }
+    },
+    "FocusSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3roster-ingress-20261219T131607Z/result.json",
+        "sha256": "abc1ff6a5af3a4922aa972a6f02672ee03d4629a36e6c4a758383be3fc76d98a"
+      },
+      "views": {
+        "privatePath": ".local/development/p3roster-ingress-verification.json",
+        "sha256": "ad187112f273b9b7bde7f54b1de1731d4f52d8a93e431aede796d085906d7886"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T131526Z-24840cc32e574fed9f1a5be76f1ee5c9/receipt.json",
+      "sha256": "60d16200f1bb31044581e1aa674b9d2ddb64e1d0583e4ec31b90a1ee3f782023"
+    },
+    "normalExitSeconds": 1.423721,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p3roster-real-outer-stop.json",
+    "sha256": "c68e3ce18e199c75c66c89d85919177a415abbe38b646deae4355bb7b42c3a0f"
+  },
+  "testsFinishedUtc": "2026-12-19T13:16:29.4452414Z",
+  "helperRevision": "238d42ba409c670337f60c49c3e07b52ea56bb2f",
+  "offlineVerifier": {
+    "passed": 356,
+    "report": {
+      "privatePath": ".local/development/p3roster-verifier.json",
+      "sha256": "0236ec9fb8b3cd5f0d683501b8da8f318163ea5a2a1ef67b4cbc13f2fe630b90"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "The initial build emitted the existing C4701 warnings in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. The final incremental build succeeded without those warnings.",
+  "automatedPassed": 666,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3roster-code.md",
+      "sha256": "83b1423e6f4b5eb51d8e2e44eaff7c4fbcd57cbd52da51878a36ae73ac595231"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3roster-req.md",
+      "sha256": "4d34f18154f708cb13b77e51f4d47869b76be98da67295e976718e2e71312611"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-roster-focus.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "Both squads were available for inspection. One explicit selection opened A’s movement actions. Both player views confirmed all fourteen model records were unchanged. The dedicated host exited normally in 1.42 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Attachments, split units and Linux remain unverified.",
+  "superseded": {
+    "initial": {
+      "source": "465edcd35500cb3e2946e3d2ca7d1fc800a287da",
+      "code": {
+        "privatePath": ".local/development/p3roster-initial-465edcd/p3roster-code.md",
+        "sha256": "54a9350c8a5ff747a9143a4d1146234cfd8ecab0fc52d9512fddc48c82902156"
+      },
+      "requirements": {
+        "privatePath": ".local/development/p3roster-initial-465edcd/p3roster-req.md",
+        "sha256": "3446c01c5f1f1ead89e36d86c19dbd5404411df9c1f5681158480663f34ab51d"
+      },
+      "unit": {
+        "privatePath": ".local/development/p3roster-initial-465edcd/p3roster-unit-summary.json",
+        "sha256": "dc0cc5fef6dc1a67f6daf8c0dd5c73a6ed0cb0ecdf8e391312ee598a3d716c3e"
+      },
+      "package": {
+        "privatePath": ".local/development/p3roster-initial-465edcd/p3roster-package-result.json",
+        "sha256": "9521cf2d02a20187f760ad8a38d6e70f44ae12e4506da297e00f9668b431a42c"
+      },
+      "offline": {
+        "privatePath": ".local/development/p3roster-initial-465edcd/p3roster-offline.json",
+        "sha256": "ba8dd54a60a0ebe5b6177619720e306f2ae09fd4f6780988e5d32446b4d19a4c"
+      },
+      "managed": {
+        "privatePath": ".local/development/p3roster-initial-465edcd/p3roster-managed-result.json",
+        "sha256": "aacca10cfdbb2fda51c701ba879c98a7792f0868b40534cf8886c33fcbbb9e2e"
+      },
+      "status": "Both reviews requested changes. Check competing reserve claims and arrivals. Replaced before Attach and live tests."
+    },
+    "repair": {
+      "source": "36840140f8a42b0f91aa5c9a93a88ad5d0278f70",
+      "code": {
+        "privatePath": ".local/development/p3roster-initial-3684014/p3roster-code.md",
+        "sha256": "a73de92fb1f9ab579b218d9cac9e03a37d706b0584324679c3e812346b5ec696"
+      },
+      "requirements": {
+        "privatePath": ".local/development/p3roster-initial-3684014/p3roster-req.md",
+        "sha256": "bfaea010d516b67f8ca41507f5b5efb1ad2b2870bcc6275c6ca42f657ef10df0"
+      },
+      "build": {
+        "privatePath": ".local/packages/20261219T125403Z-0a7677cf/package-result.json",
+        "sha256": "1e59f834b85ace66dfca5a6a3422c127ee8c8f40bdb0e10e508631e068e8537a"
+      },
+      "log": {
+        "privatePath": ".local/packages/20261219T125403Z-0a7677cf/uat-stdout.log",
+        "sha256": "087653499f68a11f11220c51c8a531448377e28bc04c53bd4f25510413b8a93d"
+      },
+      "status": "Build failed with C2664 on a JSON key lookup. Replaced before native testing."
+    },
+    "modelCards": {
+      "source": "2d0cc503a0870a464f4372f630ad1181ed9377c0",
+      "code": {
+        "privatePath": ".local/development/p3roster-initial-2d0cc50/p3roster-code.md",
+        "sha256": "610bb92598d1ac41f542696428a5afb1a29cd8c1cf40f22b38b44c8d7d18cd4d"
+      },
+      "requirements": {
+        "privatePath": ".local/development/p3roster-initial-2d0cc50/p3roster-req.md",
+        "sha256": "ec15d5d69e750007a03d2e2e3411d63febfced08935c39fd5a31331987ca6dd2"
+      },
+      "unit": {
+        "privatePath": ".local/development/p3roster-initial-2d0cc50/p3roster-unit-summary.json",
+        "sha256": "ad8d8d0a9d82ce43c2c28a492d6a7bfd3d60415a7cf262eacc1e87868b956c2e"
+      },
+      "live": {
+        "privatePath": ".local/development/p3roster-initial-2d0cc50/p3roster-ingress-summary.json",
+        "sha256": "f8f3c674a1476d3520143de3df8ad1b547b23e681d2d79fca75aa5a641aff108"
+      },
+      "views": {
+        "privatePath": ".local/development/p3roster-initial-2d0cc50/p3roster-ingress-verification.json",
+        "sha256": "e0cba731ad6c659cbcb45a9a259c68c7f1cec5cca06ca27e3d71b8b930aa02d2"
+      },
+      "stop": {
+        "privatePath": ".local/development/p3roster-initial-2d0cc50/p3roster-real-outer-stop.json",
+        "sha256": "f2749652440591bfe7add266c7086f8f70eb308e8fbb44f19605d4906e7e4082"
+      },
+      "status": "CODE passed. Requirements requested another check for a visible model card claiming a placed identity under another key. Replaced after native tests, before graphical checks."
+    },
+    "battlefieldClaims": {
+      "source": "ca10a9a117c2af48a12c1f0666a9cf3033900305",
+      "code": {
+        "privatePath": ".local/development/p3roster-initial-ca10a9a/p3roster-code.md",
+        "sha256": "a5314c4c5a2b773e691e9ad0878721be1dd97a567cdd7bda374b1521dbd4d127"
+      },
+      "requirements": {
+        "privatePath": ".local/development/p3roster-initial-ca10a9a/p3roster-req.md",
+        "sha256": "1dffdaf2e62288af7dc7aba6710974053372c6496a91cc30bd43d645aa3c10ef"
+      },
+      "unit": {
+        "privatePath": ".local/development/p3roster-initial-ca10a9a/p3roster-unit-summary.json",
+        "sha256": "bdffdf4aad88a6e06bfe87353a297bb0182b8f98cd5561e4a1705b4c7c1ee602"
+      },
+      "live": {
+        "privatePath": ".local/development/p3roster-initial-ca10a9a/p3roster-ingress-summary.json",
+        "sha256": "06952aca9c08392a23820a425b489aeba1afe9a15a38b7065651566bcdb08c62"
+      },
+      "views": {
+        "privatePath": ".local/development/p3roster-initial-ca10a9a/p3roster-ingress-verification.json",
+        "sha256": "fe48c0b4b6ce81ccfaead6e909c368184a49c2483a57ca6dcebe033d19625d7f"
+      },
+      "stop": {
+        "privatePath": ".local/development/p3roster-initial-ca10a9a/p3roster-real-outer-stop.json",
+        "sha256": "8b0a68bfef3aada0fd9772a61e930dad199f453126bf640b0191979bc6983b77"
+      },
+      "status": "Both reviews requested validation of the inverse claim from an unplaced battlefield member. Replaced after native tests, before graphical checks."
+    },
+    "additionalIdentities": {
+      "source": "7a569b6e51c77d82dd89938a9bad0f8165a3455b",
+      "code": {
+        "privatePath": ".local/development/p3roster-initial-7a569b6/p3roster-code.md",
+        "sha256": "68ed428e1e04f7ae37999c8a57d5a966f1590f69e9ef60153dc3d22e7707a2e8"
+      },
+      "requirements": {
+        "privatePath": ".local/development/p3roster-initial-7a569b6/p3roster-req.md",
+        "sha256": "9ebad8e47c2e54f18fc6e435664ad404dee5ac4f3db4b34753dfe3f9f7b51ead"
+      },
+      "unit": {
+        "privatePath": ".local/development/p3roster-initial-7a569b6/p3roster-unit-summary.json",
+        "sha256": "e41b3e2bbf62a027048144e042a1eddb3c8dc15f1cca68b3148afb854042bee9"
+      },
+      "live": {
+        "privatePath": ".local/development/p3roster-initial-7a569b6/p3roster-ingress-summary.json",
+        "sha256": "00ce9827deada830db75c1fed0fd34140013373849ef3fcda62b99e30c6219c3"
+      },
+      "views": {
+        "privatePath": ".local/development/p3roster-initial-7a569b6/p3roster-ingress-verification.json",
+        "sha256": "aa422ea098d65e6dacaa9d873b51424a1f92464d2f424f97f8d52347914689eb"
+      },
+      "stop": {
+        "privatePath": ".local/development/p3roster-initial-7a569b6/p3roster-real-outer-stop.json",
+        "sha256": "af97b7c79370c74a958ce89f13411bb8fb0d367a2c4543e5fb27bccf8341f660"
+      },
+      "status": "CODE requested a guard for an embedded zero. Requirements found an additional rules ID claim. Replaced after native tests, before graphical checks."
+    },
+    "caseAliases": {
+      "source": "a11d4f4b24da4cfd0bbd462d19afa9a34bc2054a",
+      "code": {
+        "privatePath": ".local/development/p3roster-initial-a11d4f4/p3roster-code.md",
+        "sha256": "cb953f8c8b497e49cf5df0a5a14e991bcf31770efb003ca146025aae779f4a95"
+      },
+      "requirements": {
+        "privatePath": ".local/development/p3roster-initial-a11d4f4/p3roster-req.md",
+        "sha256": "67323845a479e0354f25f1a4a358af41a69ad26c2ead3ffdb4f25cda8cd09394"
+      },
+      "unit": {
+        "privatePath": ".local/development/p3roster-initial-a11d4f4/p3roster-unit-summary.json",
+        "sha256": "3d8fbde8f268f809a9f2cd58fe7ff2ebb6c8d4d5d1d46e1ced9e44a5c357806a"
+      },
+      "live": {
+        "privatePath": ".local/development/p3roster-initial-a11d4f4/p3roster-ingress-summary.json",
+        "sha256": "ed68ff50e5ff661bf614e076b2901d2fc01edb9187944774a9b0d2bf2e1e5cac"
+      },
+      "views": {
+        "privatePath": ".local/development/p3roster-initial-a11d4f4/p3roster-ingress-verification.json",
+        "sha256": "6f7ede85c3912e1fe0c280ae95286cb410ba43624f8e84a061045670d59ce86a"
+      },
+      "stop": {
+        "privatePath": ".local/development/p3roster-initial-a11d4f4/p3roster-real-outer-stop.json",
+        "sha256": "55b0c8b593fdb5fe30b01ee7911bd30f5289cf8e20da717d5f47a6d69b205be8"
+      },
+      "status": "Both reviews found case-insensitive matches for records of destroyed members. Replaced after native tests, before graphical checks."
+    }
+  }
+}
