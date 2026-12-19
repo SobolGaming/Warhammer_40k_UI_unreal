@@ -418,9 +418,16 @@ public:
         return SNew(SVerticalBox)
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(STextBlock).Font(Font(11, true)).AutoWrapText(true).ColorAndOpacity(Brass)
-                .Visibility_Lambda([this]() { return Visible(State().AttackOutcome.IsSet()); })
+                .Visibility_Lambda([this]() { return Visible(State().AttackOutcome.IsSet() || State().ChargeOutcome.IsSet()); })
                 .Text_Lambda([this]()
                 {
+                    if (State().ChargeOutcome.IsSet())
+                    {
+                        const auto& Miss = State().ChargeOutcome.GetValue();
+                        return FText::FromString(FString::Printf(
+                            TEXT("Charge missed    /    %d + %d = %d\n%s\nNo Charge Move possible."),
+                            Miss.Values[0], Miss.Values[1], Miss.Total, *Miss.UnitId));
+                    }
                     const auto& Last = State().AttackOutcome;
                     if (!Last.IsSet()) { return FText::GetEmpty(); }
                     return FText::FromString(FString::Printf(

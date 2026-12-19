@@ -26,11 +26,12 @@ def prepare():
     original = saved["baseline"][A]
     core.command(session, A, original["revision"], {"submission_kind": "finite_option", "option_id": UNITS[A]},
                  original["request"])
-    charge.verify(saved)
+    sources = charge.verify(saved)
     for viewer in (A, B):
         row, view, request = charge.snapshot(session, viewer, decl.STRATAGEM)
         trigger = request["payload"]["stratagem_context"]["trigger_payload"]
         require(roll.ledger_map(view)[A]["command_points"] == 1, "unexpected opening CP")
+        row["source"] = sources[viewer]
         row["faces"] = trigger["dice_roll_state"]["current_values"]
         saved["baseline"][viewer] = row
     return saved

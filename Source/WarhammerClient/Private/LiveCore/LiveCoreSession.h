@@ -282,6 +282,7 @@ struct FLiveCoreRollOffer
 {
     FString UnitId;
     FString RerollOption;
+    FString RequestDigest;
     int32 First = 0;
     int32 Second = 0;
     int32 Total = 0;
@@ -401,6 +402,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreChargeTarget> ChargeTarget;
     TOptional<FLiveCoreAttackDice> AttackDice;
     TOptional<LiveCoreAttackOutcome::FResult> AttackOutcome;
+    TOptional<LiveCoreAttackOutcome::FChargeResult> ChargeOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;
@@ -529,7 +531,7 @@ private:
         TOptional<FLiveCoreDeploymentRequest> Deployment;
         FString InvalidDeploymentResponse;
         bool bOverwatchDecline = false;
-        TOptional<LiveCoreAttackOutcome::FChoice> AttackChoice;
+        TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;
     FLiveCoreState State;
@@ -568,7 +570,7 @@ private:
     void HandleCommandReply(int32 Status, const FString& Text);
     void FetchProjection(TOptional<LiveCoreAttackOutcome::FRead> History = {});
     void HandleProjectionReply(int32 Status, const FString& Text, TOptional<LiveCoreAttackOutcome::FRead> History = {});
-    void FetchAttackOutcome(FLiveCoreState&& Candidate, LiveCoreAttackOutcome::FRead&& History);
+    void FetchRollOutcome(FLiveCoreState&& Candidate, LiveCoreAttackOutcome::FRead&& History);
     void OpenPlayerSession(const FString& Endpoint, const FString& SessionId, const FString& ViewerPlayerId);
     bool IsCurrentReply(uint64 ExpectedGeneration, const TSharedPtr<IHttpRequest, ESPMode::ThreadSafe>& Request) const;
 };
