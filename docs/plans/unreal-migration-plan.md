@@ -1,12 +1,48 @@
 # Unreal client migration and development plan
 
-**Revision 273, 2026-12-18 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 276, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CH3 — Select a Charge target
+
+[PR #41](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/41) merged at 2026-12-18 23:29:42 UTC as `3b41728dd90dc86f35fdd7ceffa6ea157214bbf7`. [PR #42](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/42) starts there on `codex/p5-charge-target`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. See [the public decision contract](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L3046) and [target selection](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/charge_target_continuation.py#L121-L182).
+
+### Implementation
+
+- [x] Show the charging unit, final roll, current movement limit and Core distance to one reachable target. Keep the issued target and decline options distinct. Preserve labels and IDs. Never calculate or infer target legality.
+- [x] Require the same active player, game, roll context, target identity and matching payload copies. Other requests keep their generic choices. Withhold the controls from the other player and clear the summary with the projection.
+- [x] Prepare a close two-vehicle game through public commands. Send one offered target choice as B. Stop at the resulting Charge movement request. Charge movement, reactions, multiple targets and later Fight decisions are separate.
+
+### Verification
+
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live Charge target submission. Check both event histories and cleanup.
+- [x] **P5TARGET-V1 — Read the target choice.** Open as A. Verify waiting, then hand off privately to B. Confirm the correct charger, roll, limit, distance and two choices. Refresh and verify that the offer survives with no submission.
+- [x] **P5TARGET-V2 — Commit one target.** Choose A’s vehicle once. Check HTTP 200, one acceptance and the next request. Send no move. Close the game and verify the committed target, the next decision, unchanged poses and host cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-charge-target.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Source review of `6b62066` found that missing dice or dice from another player could produce the target summary. The repair checks the original roll ID, roll type, player, specification, settled faces and total, including a whole-roll replacement. A second review of `9198eec` led to comparing the modifier lists and linking the target action to the preceding roll in the live verifier. Inconsistent input keeps the issued options without a summary.
+
+Codex verified runtime `c855047c61705858e0f596d450550aeb053caa8f` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [390 checks and both source reviews](evidence/2026-12-19-p5target-native.json) passed. Existing C4701 warning for Origin in E02WorldProofGameMode.cpp. No change to E02 in this PR. In Disruption layout 3 B received one target 2.25 inches away and a separate decline. B’s summary survived refresh and a round trip through A, who had no target controls. One HTTP 200 accepted and committed choice led to the Charge Move request. Both viewer histories confirmed the target and movement authority with no pose or CP changes. One ordinary ground Charge with an available target. Earlier setup experiments received HTTP 409 with an unavailable disposition and HTTP 422 for B’s Normal Move. The Disruption diagnostic confirmed enemy_engagement_range_transit_forbidden for the 1.3-inch gap. This test uses a larger gap. Multiple targets, mandatory or replaced targets, path editing, reactions, Fight and Linux execution remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `c855047` has 50 files (982,847,665 bytes). The nested executable SHA-256 is `3cb204ddfc910fd11d936b72442353186aa91369804a4a58fcde31a6c68ad084`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-charge-target.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5target\c855047\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5TARGET-V1 and P5TARGET-V2 passed](evidence/2026-12-19-p5target-visible.json) using Computer Use from 03:56:41 to 03:57:40 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `c855047` at checkpoint `e2ddf11` with a separate Core 49.3.0 host. Player A saw only the waiting panel. The privacy screen hid the board. B’s vehicle had a roll of 4, a 4.00-inch limit and A’s vehicle 2.25 inches away, matching the receipt. Both target and decline were available before and after refresh with zero acceptances. Choosing A’s vehicle once changed B’s revision from 186 to 190 with HTTP 200 and one acceptance. The target controls disappeared and the movement request was explicitly unsupported. No move was sent. The game and launcher exited normally. The verifier compared both event histories, the selected target, unchanged poses and CP ledgers. The host survived the client and stopped normally. The linked evidence indexes the private reports and 9 screenshots. No owner retest is required.
 
 ## P5-CH2 — Read the Charge roll and re-roll both dice
 
@@ -1670,7 +1706,7 @@ Verification:
 
 ### P5 — Complete remaining supported interactions and progression
 
-[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. These are separate two-vehicle scenarios. Target declarations, movement and Fight need their own evidence.
+[P4-RX1](#p4-rx1--optional-fire-overwatch-at-the-end-of-movement) verifies ownership and failure reporting for one optional reaction. Core 49.3.0 still rejects the documented decline at the HTTP boundary. P4-RX2 and the full targeting workspace remain open. [P5-SH1](#p5-sh1--select-a-shooter-and-a-shooting-type) verified shooter focus and Normal shooting with no targets through B’s Movement. [P5-SH2](#p5-sh2--declare-one-normal-shot) through [P5-SH7](#p5-sh7--show-the-result-of-a-re-rolled-attack-die) verified one or two Normal weapons against one enemy, group order and an attack-count re-roll through its recorded result. [P5-CH1](#p5-ch1--choose-a-charging-unit) verified Charge unit selection through the first re-roll offer. [P5-CH2](#p5-ch2--read-the-charge-roll-and-re-roll-both-dice) verified the initial Command Re-roll and [P5-CH3](#p5-ch3--select-a-charge-target) verified one target through the resulting move request. These are separate two-vehicle scenarios. Multiple targets, final roll presentation after a miss, movement and Fight need their own evidence.
 
 Implementation:
 

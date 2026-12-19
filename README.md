@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Charge target](docs/development/p5-charge-target.md)** shows the charging unit, final roll, movement limit and distance when Core offers one target and a decline. Choose the target to continue to the Charge Move request. Path editing for this move is still pending.
+
 **[Charge roll](docs/development/p5-charge-roll.md)** shows the unit, both dice, their pending total and the CP cost when Core offers Command Re-roll. Decline to keep the roll. Command Re-roll replaces both dice together, without a second die selection.
 
 **[Choose a charging unit](docs/development/p5-charge-selection.md)** previews an eligible ground unit on the board. Click its token to locate the matching choice, then submit once to select the unit. Completing Charge skips the remaining units. Core determines the roll and any later target choices.

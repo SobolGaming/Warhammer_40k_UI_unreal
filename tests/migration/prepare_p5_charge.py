@@ -25,7 +25,7 @@ def require(ok, reason):
         raise SystemExit(f"P5 Charge failed — {reason}")
 
 
-def move(rect, view, request):
+def move(rect, view, request, start_pose=START, end_pose=END):
     proposal = view["pending_proposal"]
     unit = rect.UNITS[rect.A]
     rect.check_models(view)
@@ -42,7 +42,7 @@ def move(rect, view, request):
             "unexpected movement proposal")
     payload = {key: proposal[key] for key in ("proposal_kind", "unit_instance_id", "movement_phase_action")}
     payload.update(proposal_request_id=proposal["request_id"], movement_mode=proposal["context"]["movement_mode"])
-    path = [{"position": {"x": x, "y": y, "z": 0}, "facing": {"degrees": angle}} for x, y, angle in (START, END)]
+    path = [{"position": {"x": x, "y": y, "z": 0}, "facing": {"degrees": angle}} for x, y, angle in (start_pose, end_pose)]
     payload["witness"] = {"model_paths": [{"model_id": rect.MODELS[rect.A], "poses": path}]}
     return {"submission_kind": "parameterized_payload", "payload": payload}
 
@@ -72,10 +72,10 @@ def offer(rect, view, request):
     return selected["option_id"]
 
 
-def start(rect):
+def start(rect, start_pose=START, end_pose=END):
     # This copy of the helper is loaded by run_path. Only its in-memory pose
     # expectation changes. All placement and movement goes through public POSTs.
-    rect.POSES[rect.A] = START
+    rect.POSES[rect.A] = start_pose
     session = rect.create()
     selected = action = moved = skipped = False
     seen = set()
@@ -96,7 +96,7 @@ def start(rect):
             answer = rect.deployment(actor, view, request)
         elif kind == "submit_movement_proposal":
             require(actor == rect.A and action and not moved, "unexpected movement actor or repeated move")
-            answer = move(rect, view, request)
+            answer = move(rect, view, request, start_pose, end_pose)
         else:
             if kind == "resolve_sequencing_order":
                 choice = request["options"][0]["option_id"]
@@ -122,7 +122,7 @@ def start(rect):
             answer = {"submission_kind": "finite_option", "option_id": option["option_id"]}
         rect.core.command(session, actor, revision, answer, request["request_id"])
         if kind == "submit_movement_proposal":
-            rect.POSES[rect.A], moved = END, True
+            rect.POSES[rect.A], moved = end_pose, True
             print("Normal Move accepted")
         elif kind == "select_shooting_unit":
             print("Shooting skipped")

@@ -1,0 +1,85 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "3b41728dd90dc86f35fdd7ceffa6ea157214bbf7",
+  "criteria": "af05637edef59d50e74e05a407533e3e80d20bc3",
+  "runtimeSource": "c855047c61705858e0f596d450550aeb053caa8f",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 982847665,
+    "executableSha256": "3cb204ddfc910fd11d936b72442353186aa91369804a4a58fcde31a6c68ad084",
+    "inventory": {
+      "privatePath": ".local/development/p5target-outside-copy.json",
+      "sha256": "e76d65f1fbf925c0346bf99f27b6619a8ce8ae964fe91fec895b62b28b9eaca6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5target-package-result.json",
+      "sha256": "0cca2c273f897293cc8b87c65fb5e4019fb3a9f206d3ca7e06b1ba4e70b0d2b9"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "e2ddf11e86dfa17a6c1633932a8214d596f4ea40",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5target-visible-20261219T035641Z-709ca6261f8a4040a4116388a585956d/result.json",
+    "sha256": "8e7291e1bbc1af1696f89a7de714c171ca96a5f44d72ec4c0ed9d910e95c9cb0"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T03:56:41.9731058Z",
+    "finishedUtc": "2026-12-19T03:57:40.1293795Z",
+    "gameLifetimeSeconds": 55.5119835,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 9,
+    "index": {
+      "privatePath": ".local/development/p5target-visible-captures/index.json",
+      "sha256": "68ad836a7789c3d08df048e757f1be2721e27251bfd095dba28153e89f0a5417"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5target-screen-verify.json",
+    "sha256": "ec79703dac8c8700a43a4f263652171fd174a5722b0575a22a36be641162c527"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5target-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T03:57:42.1004166Z"
+  },
+  "P5TARGET-V1": "Player A saw only the waiting panel. The privacy screen hid the board. B’s vehicle had a roll of 4, a 4.00-inch limit and A’s vehicle 2.25 inches away, matching the receipt. Both target and decline were available before and after refresh with zero acceptances.",
+  "P5TARGET-V2": "Choosing A’s vehicle once changed B’s revision from 186 to 190 with HTTP 200 and one acceptance. The target controls disappeared and the movement request was explicitly unsupported. No move was sent.",
+  "limits": "One public Charge target and a decline offered. Only the target was submitted. Path editing, multiple targets and Linux remain outside the tested scope.",
+  "log": {
+    "privatePath": ".local/development/p5target-visible-20261219T035641Z-709ca6261f8a4040a4116388a585956d/native.log",
+    "sha256": "4180f608257a904f04a0d4204f491065b7faad9e1beceae63df511bb099cc58c"
+  },
+  "closeMarkers": 1,
+  "displayMatchesVerifiedCharge": true,
+  "helperRevision": "c855047c61705858e0f596d450550aeb053caa8f"
+}

@@ -485,6 +485,167 @@ bool OrdinaryCharge(const TSharedPtr<FJsonObject>& Payload, const FString& UnitI
     return bHasLegal;
 }
 
+// Core copies the ordered modifier records into the settled request.
+bool SameChargeModifiers(const TSharedPtr<FJsonObject>& Request, const TSharedPtr<FJsonObject>& Modified)
+{
+    const TArray<TSharedPtr<FJsonValue>> *Issued = nullptr, *Applied = nullptr;
+    if (!Array(Request, TEXT("roll_modifiers"), Issued) || !Array(Modified, TEXT("modifiers"), Applied) ||
+        Issued->Num() != Applied->Num()) { return false; }
+    for (int32 Index = 0; Index < Issued->Num(); ++Index)
+    {
+        const auto& A = (*Issued)[Index];
+        const auto& B = (*Applied)[Index];
+        if (A->Type != EJson::Object || B->Type != EJson::Object ||
+            !Exact(OfferDigest(A->AsObject()), OfferDigest(B->AsObject()))) { return false; }
+    }
+    return true;
+}
+
+// The original roll ID survives a whole-roll replacement. The settled
+// components, however, must describe the current dice, not the old faces.
+bool ChargeDiceMatch(const TSharedPtr<FJsonObject>& Charge, const FString& Actor)
+{
+    const auto State = Object(Charge, TEXT("roll_state"));
+    const auto Original = Object(State, TEXT("original_result"));
+    const auto Spec = Object(Object(Charge, TEXT("request")), TEXT("spec"));
+    const auto Expression = Object(Spec, TEXT("expression"));
+    const auto Raw = Object(Object(Charge, TEXT("modified_roll")), TEXT("unmodified"));
+    FString Id;
+    const TArray<TSharedPtr<FJsonValue>>* Rerolls = nullptr;
+    if (!IsString(Spec, TEXT("actor_id"), *Actor) || !IsString(Spec, TEXT("roll_type"), TEXT("charge_roll")) ||
+        !MatchesInteger(Expression, TEXT("quantity"), 2) || !MatchesInteger(Expression, TEXT("sides"), 6) ||
+        !MatchesInteger(Expression, TEXT("modifier"), 0) ||
+        !Exact(OfferDigest(Spec), OfferDigest(Object(Original, TEXT("spec")))) ||
+        !String(Original, TEXT("roll_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Raw, TEXT("roll_id"), *Id) || !IsString(Raw, TEXT("roll_type"), TEXT("charge_roll")) ||
+        !Null(State, TEXT("result_override")) || !Null(Raw, TEXT("result_override")) ||
+        !Array(State, TEXT("rerolls"), Rerolls) || Rerolls->Num() > 1) { return false; }
+
+    auto ReadPair = [](const TSharedPtr<FJsonObject>& Parent, const TCHAR* Key, int64& First, int64& Second)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Pair = nullptr;
+        E01::FReadError Error;
+        return Array(Parent, Key, Pair) && Pair->Num() == 2 &&
+            E01::ReadExactRevision((*Pair)[0], First, Error) && E01::ReadExactRevision((*Pair)[1], Second, Error);
+    };
+    int64 First = 0, Second = 0, Left = 0, Right = 0;
+    auto ReadResult = [&](const TSharedPtr<FJsonObject>& Result)
+    {
+        return ReadPair(Result, TEXT("values"), First, Second) && First >= 1 && First <= 6 && Second >= 1 && Second <= 6 &&
+            MatchesInteger(Result, TEXT("total"), First + Second);
+    };
+    if (!ReadResult(Original)) { return false; }
+    if (!Rerolls->IsEmpty())
+    {
+        if ((*Rerolls)[0]->Type != EJson::Object) { return false; }
+        const auto Entry = (*Rerolls)[0]->AsObject();
+        const auto Replacement = Object(Entry, TEXT("replacement_result"));
+        const auto NewSpec = Object(Replacement, TEXT("spec"));
+        FString NewId;
+        if (!ReadPair(Entry, TEXT("selected_indices"), Left, Right) || Left != 0 || Right != 1 ||
+            !String(Replacement, TEXT("roll_id"), NewId) || NewId.TrimStartAndEnd().IsEmpty() || Exact(NewId, Id) ||
+            !IsString(NewSpec, TEXT("actor_id"), *Actor) || !IsString(NewSpec, TEXT("roll_type"), TEXT("charge_roll.reroll")) ||
+            !Exact(OfferDigest(Expression), OfferDigest(Object(NewSpec, TEXT("expression")))) ||
+            !ReadResult(Replacement)) { return false; }
+    }
+    return ReadPair(State, TEXT("current_values"), Left, Right) && Left == First && Right == Second &&
+        MatchesInteger(State, TEXT("current_total"), First + Second) &&
+        ReadPair(Raw, TEXT("component_values"), Left, Right) && Left == First && Right == Second &&
+        MatchesInteger(Raw, TEXT("value"), First + Second);
+}
+
+// Preview only an issued one-target choice with an explicit decline. Core
+// owns reachability, the settled roll and the current movement budget.
+TOptional<FLiveCoreChargeTarget> ChargeTargetOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor)
+{
+    const auto Context = Object(Pending, TEXT("payload"));
+    const auto Charge = Object(Context, TEXT("charge_roll"));
+    const auto Request = Object(Charge, TEXT("request"));
+    const auto Budget = Object(Context, TEXT("movement_budget"));
+    const auto Distances = Object(Context, TEXT("reachable_target_distances_inches"));
+    FString ActionId, RequestId, Id;
+    int64 Round = 0, Final = 0;
+    bool bMove = false;
+    FLiveCoreChargeTarget Result;
+    if (Options.Num() != 2 || GameId.IsEmpty() || !String(Pending, TEXT("request_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
+        !Null(Projection, TEXT("pending_proposal")) || !IsString(Projection, TEXT("current_battle_phase"), TEXT("charge")) ||
+        !IsString(Projection, TEXT("active_player_id"), *Actor) || !Revision(Projection, TEXT("battle_round"), Round) || Round < 1 ||
+        !IsString(Context, TEXT("source_rule_id"), TEXT("gw-11e-core-charge:modified-charge-targets-faq")) ||
+        !IsString(Context, TEXT("game_id"), *GameId) || !IsString(Context, TEXT("phase"), TEXT("charge")) ||
+        !MatchesInteger(Context, TEXT("battle_round"), Round) || !String(Context, TEXT("action_id"), ActionId) ||
+        ActionId.TrimStartAndEnd().IsEmpty() || !String(Context, TEXT("unit_instance_id"), Result.UnitId) ||
+        Result.UnitId.TrimStartAndEnd().IsEmpty() || !Distances || Distances->Values.Num() != 1) { return {}; }
+
+    // The viewer maps request and action identities separately. Compare each
+    // within its own scope, including both full option-context copies.
+    if (!IsString(Request, TEXT("game_id"), *GameId) || !MatchesInteger(Request, TEXT("battle_round"), Round) ||
+        !IsString(Request, TEXT("player_id"), *Actor) || !IsString(Request, TEXT("unit_instance_id"), *Result.UnitId) ||
+        !String(Request, TEXT("request_id"), RequestId) || RequestId.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Charge, TEXT("status"), TEXT("move_pending")) || !Boolean(Charge, TEXT("move_available"), bMove) || !bMove ||
+        !ChargeDiceMatch(Charge, Actor) || !SameChargeModifiers(Request, Object(Charge, TEXT("modified_roll"))) ||
+        !Revision(Charge, TEXT("value"), Final) || Final > MAX_int32 ||
+        !MatchesInteger(Object(Charge, TEXT("modified_roll")), TEXT("final_value"), Final) ||
+        !Exact(OfferDigest(Object(Charge, TEXT("modified_roll"))), OfferDigest(Object(Budget, TEXT("modified_roll")))) ||
+        !Exact(OfferDigest(Object(Charge, TEXT("movement_budget"))), OfferDigest(Budget)) ||
+        !Exact(OfferDigest(Object(Charge, TEXT("reachable_target_distances_inches"))), OfferDigest(Distances)) ||
+        !Number(Budget, TEXT("maximum_distance_inches"), Result.Limit) || Result.Limit <= 0) { return {}; }
+    Result.Roll = static_cast<int32>(Final);
+
+    bool bDecline = false;
+    const FString Digest = OfferDigest(Context);
+    for (const auto& Value : Options)
+    {
+        const auto Option = Value->AsObject();
+        const auto Payload = Object(Option, TEXT("payload"));
+        if (!Payload || Digest.IsEmpty() || !Exact(OfferDigest(Object(Payload, TEXT("context"))), Digest) ||
+            Payload->Values.Num() != 2) { return {}; }
+        if (IsString(Option, TEXT("option_id"), TEXT("decline_charge_targets")))
+        {
+            if (!Null(Payload, TEXT("target_ids")) || bDecline) { return {}; }
+            bDecline = true;
+            continue;
+        }
+        TArray<FString> Targets;
+        if (!String(Option, TEXT("option_id"), Result.OptionId) || !StringIds(Payload, TEXT("target_ids"), Targets) ||
+            Targets.Num() != 1 || Targets[0].TrimStartAndEnd().IsEmpty() || Exact(Targets[0], Result.UnitId) ||
+            !IsString(Option, TEXT("label"), *Targets[0]) || Result.OptionId.TrimStartAndEnd().IsEmpty() ||
+            !Number(Distances, *Targets[0], Result.Distance) || Result.Distance < 0) { return {}; }
+        Result.TargetId = Targets[0];
+    }
+    if (!bDecline || Result.TargetId.IsEmpty()) { return {}; }
+    bool bCharger = false, bEnemy = false;
+    FString Enemy;
+    for (const auto& Pair : Models->Values)
+    {
+        const auto Model = Pair.Value->AsObject();
+        const bool bOwn = IsString(Model, TEXT("unit_instance_id"), *Result.UnitId);
+        const bool bTarget = IsString(Model, TEXT("unit_instance_id"), *Result.TargetId);
+        if (!bOwn && !bTarget)
+        {
+            if (IsString(Model, TEXT("rules_unit_instance_id"), *Result.UnitId) ||
+                IsString(Model, TEXT("rules_unit_instance_id"), *Result.TargetId)) { return {}; }
+            continue;
+        }
+        FString Owner;
+        if (!IsString(Model, TEXT("state"), TEXT("placed")) ||
+            !IsString(Model, TEXT("rules_unit_instance_id"), bOwn ? *Result.UnitId : *Result.TargetId) ||
+            !String(Model, TEXT("owner_player_id"), Owner) || Owner.TrimStartAndEnd().IsEmpty() ||
+            bOwn != Exact(Owner, Actor)) { return {}; }
+        if (bOwn) { bCharger = true; }
+        else
+        {
+            if (bEnemy && !Exact(Enemy, Owner)) { return {}; }
+            bEnemy = true;
+            Enemy = Owner;
+        }
+    }
+    if (!bCharger || !bEnemy) { return {}; }
+    return Result;
+}
+
 void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
     const TArray<TSharedPtr<FJsonValue>>& Options, const TSharedPtr<FJsonObject>& Models,
     const FString& GameId, FLiveCoreState& State)
@@ -2164,7 +2325,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -2330,6 +2491,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 if (Exact(Candidate.RequestType, TEXT("select_movement_unit")) ||
                     Exact(Candidate.RequestType, TEXT("select_shooting_unit")) || Exact(Candidate.RequestType, TEXT("select_charging_unit")))
                 { BindUnitOptions(P, Pending, *Options, Models, ExpectedGameId, Candidate); }
+                else if (Exact(Candidate.RequestType, TEXT("select_charge_targets")))
+                { Candidate.ChargeTarget = ChargeTargetOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
                 else if (Exact(Candidate.RequestType, TEXT("use_stratagem")))
                 {
                     if (IsString(P, TEXT("current_battle_phase"), TEXT("charge")))
@@ -2365,7 +2528,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.ChargeTarget.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 

@@ -747,6 +747,196 @@ bool FLiveCoreShootingUnitProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeTargetProjectionTest, "Warhammer.LiveCore.Unit.Charge.TargetProjection", LiveSessionTestFlags)
+bool FLiveCoreChargeTargetProjectionTest::RunTest(const FString& Parameters)
+{
+    // Core projects the nested request ID separately from the action ID.
+    const FString Decision = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a","request_id":"view-request-Targets",
+        "decision_type":"select_charge_targets","is_parameterized":false,
+        "payload":{"source_rule_id":"gw-11e-core-charge:modified-charge-targets-faq","game_id":"game-1",
+            "battle_round":1,"phase":"charge","action_id":"charge-roll:Result-A","unit_instance_id":"Alpha",
+            "charge_roll":{"value":7,"move_available":true,"status":"move_pending",
+                "request":{"request_id":"view-request-Roll","game_id":"game-1","battle_round":1,
+                    "player_id":"player-a","unit_instance_id":"Alpha","take_to_the_skies":false,"roll_modifiers":[],
+                    "source_decision_request_id":"view-request-Select","source_decision_result_id":"view-result-A",
+                    "spec":{"roll_type":"charge_roll","actor_id":"player-a","reason":"Charge distance for Alpha",
+                        "expression":{"quantity":2,"sides":6,"modifier":0},"reroll_forbidden_rule_ids":[]}},
+                "roll_state":{"original_result":{"roll_id":"view-roll-A","values":[3,4],"total":7,"source":"rng"},
+                    "current_values":[3,4],"current_total":7,"rerolls":[],"result_override":null},
+                "modified_roll":{"unmodified":{"roll_id":"view-roll-A","roll_type":"charge_roll","value":7,
+                        "component_values":[3,4],"result_override":null},"intrinsic_offset":0,"modifiers":[],
+                    "unbounded_value":7,"modified_value":7,"final_value":7,"applied_modifier_ids":[]}},
+            "movement_budget":{"maximum_distance_inches":7,"distance_modifiers":[],"roll_limit":null},
+            "reachable_target_distances_inches":{"carrier":6.25}},
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"finite_option_list",
+            "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":["Alpha"],"required_inputs":["selected_option"],
+            "display_hints":{"confirm_label":"Confirm Option","decline_label":null},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"finite_option_list",
+                "required_inputs":["selected_option"],"proposal_schema_ref":null,"display_label":"Confirm Option"}],
+            "constraints":{"candidate_option_ids":["charge-targets:0000","decline_charge_targets"],"entity_kinds":[],
+                "maximum_distance_in":null,"minimum_enemy_distance_in":null,"exact_model_count":null,
+                "must_preserve_coherency":null,"may_enter_engagement_range":null,"placement_kinds":[],"proposal_schema_ref":null,
+                "minimum_selections":1,"maximum_selections":1,"submission_schema_ref":"finite-submission.schema.json"}},
+        "options":[
+            {"option_id":"charge-targets:0000","label":"carrier","payload":{"target_ids":["carrier"]}},
+            {"option_id":"decline_charge_targets","label":"Do not make a Charge move","payload":{"target_ids":null}}
+        ]})");
+    TSharedPtr<FJsonObject> Root, Pending;
+    if (!LoadUnitSelectionControl(*this, Decision, TEXT("charge"), Root, Pending)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    for (const TCHAR* Id : {TEXT("m2"), TEXT("m3"), TEXT("m4"), TEXT("m6")}) { Models->RemoveField(Id); }
+    const auto Enemy = Models->GetObjectField(TEXT("m5"));
+    Enemy->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
+    Enemy->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), 10.25);
+
+    // Share the repeated fields until serialization so mutations affect every copy unless explicitly replaced.
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Roll = Payload->GetObjectField(TEXT("charge_roll"));
+    const auto Request = Roll->GetObjectField(TEXT("request"));
+    const auto Budget = Payload->GetObjectField(TEXT("movement_budget"));
+    const auto Distances = Payload->GetObjectField(TEXT("reachable_target_distances_inches"));
+    const auto Original = Roll->GetObjectField(TEXT("roll_state"))->GetObjectField(TEXT("original_result"));
+    Original->SetObjectField(TEXT("spec"), Request->GetObjectField(TEXT("spec")));
+    Budget->SetObjectField(TEXT("modified_roll"), Roll->GetObjectField(TEXT("modified_roll")));
+    Roll->SetObjectField(TEXT("movement_budget"), Budget);
+    Roll->SetObjectField(TEXT("reachable_target_distances_inches"), Distances);
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Target = Options[0]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Decline = Options[1]->AsObject()->GetObjectField(TEXT("payload"));
+    Target->SetObjectField(TEXT("context"), Payload);
+    Decline->SetObjectField(TEXT("context"), Payload);
+    const auto Constraints = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Ids = Constraints->GetArrayField(TEXT("candidate_option_ids"));
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    using Presentation = ELiveCoreDecisionPresentation;
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a"), TEXT("game-1")); };
+    auto Finite = [&]()
+    {
+        return Read() && State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
+            State.Options[0].Id.Equals(TEXT("charge-targets:0000"), ESearchCase::CaseSensitive) && State.Options[0].bAvailable &&
+            State.Options[1].Id.Equals(TEXT("decline_charge_targets"), ESearchCase::CaseSensitive) && State.Options[1].bAvailable;
+    };
+    if (!TestTrue(TEXT("Only the current target choice has a summary"), Finite() && State.ChargeTarget.IsSet() &&
+        !State.ChargeRoll.IsSet())) { return false; }
+    TestEqualSensitive(TEXT("Charging unit"), State.ChargeTarget->UnitId, FString(TEXT("Alpha")));
+    TestEqualSensitive(TEXT("Reachable enemy"), State.ChargeTarget->TargetId, FString(TEXT("carrier")));
+    TestEqualSensitive(TEXT("Issued target option"), State.ChargeTarget->OptionId, State.Options[0].Id);
+    TestTrue(TEXT("Core roll, movement limit and target distance"), State.ChargeTarget->Roll == 7 &&
+        State.ChargeTarget->Limit == 7.0 && State.ChargeTarget->Distance == 6.25);
+
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Source, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Source->TryGetField(Key);
+        Source->SetField(Key, Value);
+        TestTrue(Label, Finite() && !State.ChargeTarget.IsSet());
+        Source->SetField(Key, Saved);
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    Block(TEXT("Other active player"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Other phase"), View, TEXT("current_battle_phase"), Str(TEXT("shooting")));
+    Block(TEXT("Wrong request phase"), Payload, TEXT("phase"), Str(TEXT("shooting")));
+    Block(TEXT("Stale round"), View, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Other game"), Payload, TEXT("game_id"), Str(TEXT("game-2")));
+    Block(TEXT("Other rule"), Payload, TEXT("source_rule_id"), Str(TEXT("other")));
+    Block(TEXT("Missing action identity"), Payload, TEXT("action_id"), Str(TEXT(" ")));
+    Block(TEXT("Missing roll request identity"), Request, TEXT("request_id"), Str(TEXT(" ")));
+    Block(TEXT("Wrong rolling player"), Request, TEXT("player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Wrong charging unit case"), Request, TEXT("unit_instance_id"), Str(TEXT("alpha")));
+    const auto Dice = Roll->GetObjectField(TEXT("roll_state"));
+    const auto Raw = Roll->GetObjectField(TEXT("modified_roll"))->GetObjectField(TEXT("unmodified"));
+    const auto WrongSpec = MakeShared<FJsonObject>(*Original->GetObjectField(TEXT("spec")));
+    WrongSpec->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    Block(TEXT("Original dice belong to someone else"), Original, TEXT("spec"), MakeShared<FJsonValueObject>(WrongSpec));
+    Block(TEXT("Different original roll"), Original, TEXT("roll_id"), Str(TEXT("view-roll-Other")));
+    Block(TEXT("Blank original roll"), Original, TEXT("roll_id"), Str(TEXT(" ")));
+    Block(TEXT("Unrelated settled roll"), Raw, TEXT("roll_type"), Str(TEXT("advance_roll")));
+    Block(TEXT("Current dice total drift"), Dice, TEXT("current_total"), MakeShared<FJsonValueNumber>(8));
+    const auto Modifier = MakeShared<FJsonObject>();
+    Modifier->SetStringField(TEXT("modifier_id"), TEXT("other-modifier"));
+    const auto OtherModifiers = MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(Modifier)});
+    Block(TEXT("Request modifier absent from settled roll"), Request, TEXT("roll_modifiers"), OtherModifiers);
+    Block(TEXT("Settled modifier absent from request"), Roll->GetObjectField(TEXT("modified_roll")), TEXT("modifiers"), OtherModifiers);
+    Block(TEXT("Unknown modifier list"), Request, TEXT("roll_modifiers"), MakeShared<FJsonValueNull>());
+    const auto DifferentModifier = MakeShared<FJsonObject>();
+    DifferentModifier->SetStringField(TEXT("modifier_id"), TEXT("stale-modifier"));
+    const auto SavedModifiers = Request->TryGetField(TEXT("roll_modifiers"));
+    Request->SetField(TEXT("roll_modifiers"), OtherModifiers);
+    Block(TEXT("Different modifier at the same index"), Roll->GetObjectField(TEXT("modified_roll")), TEXT("modifiers"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueObject>(DifferentModifier)}));
+    Request->SetField(TEXT("roll_modifiers"), SavedModifiers);
+    Block(TEXT("Missing roll state"), Roll, TEXT("roll_state"), MakeShared<FJsonValueNull>());
+    const auto Swapped = MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{
+        MakeShared<FJsonValueNumber>(4), MakeShared<FJsonValueNumber>(3)});
+    Block(TEXT("Wrong settled faces"), Raw, TEXT("component_values"), Swapped);
+    Block(TEXT("Unexpected face change"), Dice, TEXT("current_values"), Swapped);
+    // A whole-roll replacement changes the faces while retaining the first roll ID.
+    const auto Replacement = MakeShared<FJsonObject>(*Original);
+    const auto NewSpec = MakeShared<FJsonObject>(*Original->GetObjectField(TEXT("spec")));
+    NewSpec->SetStringField(TEXT("roll_type"), TEXT("charge_roll.reroll"));
+    Replacement->SetObjectField(TEXT("spec"), NewSpec);
+    Replacement->SetField(TEXT("values"), Swapped);
+    Replacement->SetStringField(TEXT("roll_id"), TEXT("view-roll-B"));
+    const auto Entry = MakeShared<FJsonObject>();
+    Entry->SetObjectField(TEXT("replacement_result"), Replacement);
+    Entry->SetArrayField(TEXT("selected_indices"), {MakeShared<FJsonValueNumber>(0), MakeShared<FJsonValueNumber>(1)});
+    Dice->SetArrayField(TEXT("rerolls"), {MakeShared<FJsonValueObject>(Entry)});
+    Dice->SetField(TEXT("current_values"), Swapped);
+    Raw->SetField(TEXT("component_values"), Swapped);
+    TestTrue(TEXT("Full re-roll keeps the summary"), Finite() && State.ChargeTarget.IsSet());
+    Block(TEXT("Wrong replacement actor"), NewSpec, TEXT("actor_id"), Str(TEXT("player-b")));
+    Block(TEXT("Wrong replacement identity"), Replacement, TEXT("roll_id"), Str(TEXT("view-roll-A")));
+    Block(TEXT("Partial replacement"), Entry, TEXT("selected_indices"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueNumber>(1)}));
+    Dice->SetArrayField(TEXT("rerolls"), TArray<TSharedPtr<FJsonValue>>{});
+    Dice->SetField(TEXT("current_values"), Original->TryGetField(TEXT("values")));
+    Raw->SetField(TEXT("component_values"), Original->TryGetField(TEXT("values")));
+    TestTrue(TEXT("Original faces restored"), Finite() && State.ChargeTarget.IsSet());
+    Block(TEXT("Friendly target"), Enemy, TEXT("owner_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("No pending move"), Roll, TEXT("status"), Str(TEXT("no_move_possible")));
+    Block(TEXT("Move unavailable"), Roll, TEXT("move_available"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Roll total mismatch"), Roll, TEXT("value"), MakeShared<FJsonValueNumber>(8));
+    const auto OtherBudget = MakeShared<FJsonObject>(*Budget);
+    OtherBudget->SetNumberField(TEXT("maximum_distance_inches"), 8);
+    Block(TEXT("Budget changed since roll"), Payload, TEXT("movement_budget"), MakeShared<FJsonValueObject>(OtherBudget));
+    const auto OtherDistances = MakeShared<FJsonObject>(*Distances);
+    OtherDistances->SetNumberField(TEXT("carrier"), 6.5);
+    Block(TEXT("Distance changed since roll"), Payload, TEXT("reachable_target_distances_inches"), MakeShared<FJsonValueObject>(OtherDistances));
+    Distances->SetNumberField(TEXT("Second"), 5);
+    TestTrue(TEXT("Multiple reachable enemies stay generic"), Finite() && !State.ChargeTarget.IsSet());
+    Distances->RemoveField(TEXT("Second"));
+    TSharedPtr<FJsonObject> Stale;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("Copy the option context"), E01::ParseObject(Serialize(Payload.ToSharedRef()), Stale, ParseError))) { return false; }
+    Stale->GetObjectField(TEXT("charge_roll"))->GetObjectField(TEXT("request"))->SetStringField(TEXT("request_id"), TEXT("view-request-Other"));
+    Block(TEXT("Target copy references another roll"), Target, TEXT("context"), MakeShared<FJsonValueObject>(Stale));
+    const auto StaleAction = MakeShared<FJsonObject>(*Payload);
+    StaleAction->SetStringField(TEXT("action_id"), TEXT("charge-roll:Result-B"));
+    Block(TEXT("Decline copy references another action"), Decline, TEXT("context"), MakeShared<FJsonValueObject>(StaleAction));
+    Block(TEXT("Wrong target case"), Target, TEXT("target_ids"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("Carrier"))}));
+    Block(TEXT("Decline requires explicit null"), Decline, TEXT("target_ids"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{}));
+    Pending->SetArrayField(TEXT("options"), {Options[0]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0]});
+    TestTrue(TEXT("A mandatory target keeps its only issued choice"), Read() && State.DecisionPresentation == Presentation::FiniteOptions &&
+        State.Options.Num() == 1 && State.Options[0].Id.Equals(TEXT("charge-targets:0000"), ESearchCase::CaseSensitive) &&
+        State.Options[0].bAvailable && !State.ChargeTarget.IsSet());
+    Pending->SetArrayField(TEXT("options"), Options);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    if (!TestTrue(TEXT("Fresh offer restores the summary"), Finite() && State.ChargeTarget.IsSet())) { return false; }
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Invalidation clears details and controls"), !State.ChargeTarget.IsSet() && State.Options.IsEmpty() &&
+        State.DecisionPresentation == Presentation::Unavailable);
+    FLiveCoreState Other;
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("The other viewer has no summary or controls"), LiveCoreProtocol::ReadProjection(
+        Serialize(Root.ToSharedRef()), Session, Other, Error, TEXT("player-b"), TEXT("game-1")) &&
+        Other.DecisionPresentation == Presentation::OtherActor && !Other.ChargeTarget.IsSet() && Other.Options.IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeUnitProjectionTest, "Warhammer.LiveCore.Unit.Charge.UnitProjection", LiveSessionTestFlags)
 bool FLiveCoreChargeUnitProjectionTest::RunTest(const FString& Parameters)
 {

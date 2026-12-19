@@ -247,6 +247,16 @@ struct FLiveCoreDeploymentRequest
 };
 
 // A projection-only annotation on an already issued finite decision.
+struct FLiveCoreChargeTarget
+{
+    FString UnitId;
+    FString TargetId;
+    FString OptionId;
+    int32 Roll = 0;
+    double Limit = 0;
+    double Distance = 0;
+};
+
 struct FLiveCoreRollOffer
 {
     FString UnitId;
@@ -367,6 +377,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreShootingOffer> Shooting;
     TOptional<FLiveCoreRollOffer> AttackCount;
     TOptional<FLiveCoreRollOffer> ChargeRoll;
+    TOptional<FLiveCoreChargeTarget> ChargeTarget;
     TOptional<FLiveCoreAttackDice> AttackDice;
     TOptional<LiveCoreAttackOutcome::FResult> AttackOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
