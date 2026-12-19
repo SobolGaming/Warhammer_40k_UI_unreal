@@ -1808,6 +1808,56 @@ bool FLiveCoreBattleFocusScopeTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Stale replay cannot restore generic controls"), Blocked());
         SetAction(TEXT("normal_move"), TEXT("normal"), true);
     }
+    Unit->SetStringField(TEXT("datasheet_id"), TEXT("000000600"));
+    for (const TCHAR* Action : {TEXT("normal_move"), TEXT("advance"), TEXT("fall_back")})
+    {
+        SetAction(Action, TEXT("fly_take_to_skies"), false);
+        TestTrue(TEXT("Flight disagrees with ground or previous action"), Blocked());
+        SetAction(Action, TEXT("fly_take_to_skies"), true);
+        TestTrue(TEXT("Flying unit keeps matching choices"), Generic());
+    }
+    const auto SpendOffer = Grants[0]->AsObject()->GetObjectField(TEXT("decision_effect_payload"));
+    const auto SpendCopy = Choices[1]->AsObject()->GetObjectField(TEXT("payload"))
+        ->GetArrayField(TEXT("selected_movement_action_grants"))[0]->AsObject()->GetObjectField(TEXT("decision_effect_payload"));
+    TSharedPtr<FJsonObject> Refund;
+    E01::FReadError Error;
+    if (!E01::ParseObject(TEXT(R"({"amount":1,"operation":"gain","resource_kind":"battle_focus_token",
+        "roll_expression":"D6","success_threshold":3,"descriptor_id":"catalog-ir:faction-resource-refund-roll",
+        "source_effect_id":"leader-effect","source_rule_id":"leader-rule"})"), Refund, Error)) { return false; }
+    SpendOffer->SetObjectField(TEXT("faction_resource_refund_roll"), Refund);
+    TestTrue(TEXT("A missing refund copy blocks the response"), Blocked());
+    SpendCopy->SetObjectField(TEXT("faction_resource_refund_roll"), Refund);
+    TestTrue(TEXT("Matching refund keeps the original finite controls"), Generic());
+    SpendCopy->RemoveField(TEXT("faction_resource_refund_roll"));
+    SpendOffer->RemoveField(TEXT("faction_resource_refund_roll"));
+    SetAction(TEXT("normal_move"), TEXT("normal"), true);
+    Unit->SetStringField(TEXT("datasheet_id"), TEXT("000000592"));
+
+    const auto Models = C.Projection->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Cards = C.Projection->GetObjectField(TEXT("model_display_by_id"));
+    const auto Members = Unit->GetArrayField(TEXT("model_instance_ids"));
+    auto Larger = Members;
+    for (const auto& Member : Members)
+    {
+        const FString Id = Member->AsString() + TEXT("-extra");
+        for (const auto& Rows : {Models, Cards})
+        {
+            auto Copy = MakeShared<FJsonObject>(*Rows->GetObjectField(Member->AsString()));
+            Copy->SetStringField(TEXT("model_instance_id"), Id);
+            Rows->SetObjectField(Id, Copy);
+        }
+        Larger.Add(MakeShared<FJsonValueString>(Id));
+    }
+    Unit->SetArrayField(TEXT("model_instance_ids"), Larger);
+    TestTrue(TEXT("Ten Rangers retain finite controls"), Generic());
+    Unit->SetArrayField(TEXT("model_instance_ids"), Members);
+    TestTrue(TEXT("Undeclared models cannot give a five-model offer"), Blocked());
+    for (const auto& Member : Members)
+    {
+        Models->RemoveField(Member->AsString() + TEXT("-extra"));
+        Cards->RemoveField(Member->AsString() + TEXT("-extra"));
+    }
     TestTrue(TEXT("Restored Normal Move"), C.Read() && S.BattleFocus.IsSet());
     const auto Spend = Grants[0]->AsObject()->GetObjectField(TEXT("decision_effect_payload"));
     Spend->SetNumberField(TEXT("battle_focus_token_cost"), 2);

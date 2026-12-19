@@ -3855,7 +3855,7 @@ bool BattleFocusContext(const TSharedPtr<FJsonObject>& Projection, const TShared
 // Verify the entire issued effect and cost before using either description.
 // Neither the movement allowance nor token accounting is calculated locally.
 bool ReadBattleFocusGrant(const TSharedPtr<FJsonObject>& Grant, const FString& Player, FLiveCoreBattleFocus& Out,
-    const TCHAR* Action = TEXT("normal_move"))
+    const TCHAR* Action = TEXT("normal_move"), bool bRefund = false)
 {
     const bool bShadows = IsString(Grant, TEXT("hook_id"), ShadowsHook);
     const TCHAR* Maneuver = bShadows ? TEXT("flitting_shadows") : TEXT("swift_as_the_wind");
@@ -3879,7 +3879,20 @@ bool ReadBattleFocusGrant(const TSharedPtr<FJsonObject>& Grant, const FString& P
             !IsString(Row, TEXT("movement_action_request_id"), *Out.ActionRequest) ||
             !IsString(Row, TEXT("movement_action_result_id"), *Out.ActionResult)) { return false; }
     }
-    if (Replay->Values.Num() != 6 || Spend->Values.Num() != 7 || Effect->Values.Num() != 6 ||
+    if (bRefund)
+    {
+        // No local refund roll or path support. Preserve the original finite
+        // option only for the published conditional leader descriptor.
+        const auto Refund = Object(Spend, TEXT("faction_resource_refund_roll"));
+        FString SourceEffect, SourceRule;
+        if (!IsString(Refund, TEXT("descriptor_id"), TEXT("catalog-ir:faction-resource-refund-roll")) ||
+            !String(Refund, TEXT("source_effect_id"), SourceEffect) || !String(Refund, TEXT("source_rule_id"), SourceRule) ||
+            !IsString(Refund, TEXT("resource_kind"), TEXT("battle_focus_token")) ||
+            !IsString(Refund, TEXT("operation"), TEXT("gain")) || !IsString(Refund, TEXT("roll_expression"), TEXT("D6")) ||
+            !MatchesInteger(Refund, TEXT("amount"), 1) || !MatchesInteger(Refund, TEXT("success_threshold"), 3) ||
+            Refund->Values.Num() != 8) { return false; }
+    }
+    if (Replay->Values.Num() != 6 || Spend->Values.Num() != (bRefund ? 8 : 7) || Effect->Values.Num() != 6 ||
         !IsString(Replay, TEXT("effect_kind"), TEXT("aeldari_agile_manoeuvre")) ||
         !IsString(Replay, TEXT("movement_phase_action"), Action) ||
         !IsString(Spend, TEXT("effect_kind"), TEXT("aeldari_battle_focus_token_spent")) ||
@@ -3932,11 +3945,33 @@ TOptional<FLiveCoreBattleFocus> BattleFocusOffer(const TSharedPtr<FJsonObject>& 
         !String(Object(Object(Projection, TEXT("unit_display_by_id")), *Unit), TEXT("datasheet_id"), Sheet) || !SafeId(Sheet) ||
         !String(Request, TEXT("movement_phase_action"), Action) || !String(Request, TEXT("movement_mode"), Mode)) { return {}; }
     const bool bNormal = Exact(Action, TEXT("normal_move"));
-    if (bNormal ? !Exact(Mode, TEXT("normal")) :
-        (!Exact(Action, Mode) || !(Exact(Action, TEXT("advance")) || Exact(Action, TEXT("fall_back"))))) { return {}; }
-    // Battle Focus is army-wide. Keep the existing finite controls for other
-    // units and actions only after checking the grant and its issued copies.
-    bGeneric = !bNormal || !Exact(Sheet, TEXT("000000592"));
+    const bool bFlight = Exact(Mode, TEXT("fly_take_to_skies"));
+    if (!(bNormal || Exact(Action, TEXT("advance")) || Exact(Action, TEXT("fall_back"))) ||
+        (!bFlight && !Exact(Mode, bNormal ? FString(TEXT("normal")) : Action))) { return {}; }
+
+    // Keep all other issued moves on the finite route. Match membership in
+    // both directions before using a different size or casualties to do so.
+    const auto Models = Object(Object(Object(Projection, TEXT("battlefield_view")), TEXT("authoritative")), TEXT("models_by_id"));
+    const auto Card = Object(Object(Projection, TEXT("unit_display_by_id")), *Unit);
+    TArray<FString> Members;
+    if (!Models || !StringIds(Card, TEXT("model_instance_ids"), Members) || Members.IsEmpty()) { return {}; }
+    int32 Placed = 0;
+    for (const auto& Member : Members)
+    {
+        const auto Row = Object(Models, *Member);
+        if (!SafeId(Member) || !IsString(Row, TEXT("model_instance_id"), *Member) ||
+            !IsString(Row, TEXT("unit_instance_id"), *Unit) || !IsString(Row, TEXT("owner_player_id"), *State.ViewerPlayerId))
+        { return {}; }
+        if (IsString(Row, TEXT("state"), TEXT("placed"))) { ++Placed; }
+        else if (!IsString(Row, TEXT("state"), TEXT("destroyed")) && !IsString(Row, TEXT("state"), TEXT("removed"))) { return {}; }
+    }
+    int32 PublicCount = 0;
+    for (const auto& Pair : Models->Values)
+    {
+        if (Pair.Value->Type == EJson::Object && IsString(Pair.Value->AsObject(), TEXT("unit_instance_id"), *Unit)) { ++PublicCount; }
+    }
+    if (!Placed || PublicCount != Members.Num()) { return {}; }
+    bGeneric = !bNormal || bFlight || !Exact(Sheet, TEXT("000000592")) || Members.Num() != 5 || Placed != 5;
     if (!BattleFocusContext(Projection, Pending, Request, Game, State, Out, *Action, bGeneric) || Request->Values.Num() != 11 ||
         !Null(Projection, TEXT("pending_proposal")) || !IsString(Request, TEXT("active_player_id"), *State.ViewerPlayerId) ||
         !String(Request, TEXT("timing_participant_id"), Timing) ||
@@ -3952,7 +3987,9 @@ TOptional<FLiveCoreBattleFocus> BattleFocusOffer(const TSharedPtr<FJsonObject>& 
         if (!String(Grant, TEXT("hook_id"), Hook) || !SafeId(Hook) || Offered.Contains(Hook)) { return {}; }
         if (Exact(Hook, ShadowsHook) || Exact(Hook, SwiftHook))
         {
-            if (!ReadBattleFocusGrant(Grant, State.ViewerPlayerId, Out, *Action)) { return {}; }
+            const bool bRefund = Field(Object(Grant, TEXT("decision_effect_payload")), TEXT("faction_resource_refund_roll")).IsValid();
+            if (!ReadBattleFocusGrant(Grant, State.ViewerPlayerId, Out, *Action, bRefund)) { return {}; }
+            bGeneric |= bRefund;
             Offered.Add(Hook, Exact(Hook, ShadowsHook) ? Out.ShadowsDigest : Out.SwiftDigest);
         }
         else if (bGeneric) { Offered.Add(Hook, OfferDigest(Grant)); }
