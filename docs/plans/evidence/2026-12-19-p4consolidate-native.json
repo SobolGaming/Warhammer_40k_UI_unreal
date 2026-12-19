@@ -1,0 +1,228 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "9147cb086d9b1214132675d5bab078e0143d7b9b",
+  "criteria": "0237997b6b2028db809f58710ff26a36ee974244",
+  "runtimeSource": "9de91c8255cc3d2a6b6ed994f47b28f1c0e7680d",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 986201265,
+    "executableSha256": "b8ab4446f4a058616406e2ba0bfc9fb37ef2322e0c498794a835f89699ff2c6c",
+    "inventory": {
+      "privatePath": ".local/development/p4consolidate-outside-copy.json",
+      "sha256": "7b6ac5b43b120cf6940b05fc87415f41f266450bb0c14269d3e4a56f836d9909"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4consolidate-package-result.json",
+      "sha256": "218b793833a48ee18cf9b70710ffb50b5ffab8cd6a2339bdb907ff132c03065a"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T082249Z-1ef6ebf8/uat-stdout.log",
+      "sha256": "c8a249c1b441bbb30d8d5a1fe42a02a24219d784f21d55c0a413d3d6e0aed646"
+    },
+    "startedUtc": "2026-12-19T08:22:49.5780470Z",
+    "finishedUtc": "2026-12-19T08:23:27.3238769Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4consolidate-offline.json",
+    "sha256": "3a9df4c54947dd3107a81699cfe69d3c6ecd780c21c77674d9206be9f2bd2fd9"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T082402Z-b6f33db019014a6092afd92e5a713e48/result.json",
+        "sha256": "37e7d094ac14c12f5ec4b25fb75d7bf8a63a9765427e7f9005f149ee76339dee"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T082409Z-b6d7f394460544a798a78fc4cd092f77/result.json",
+        "sha256": "85fa08b641692b2add7937034f313da0bdd1b4afd7d0b9e96d8604d5a6518598"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 127,
+      "report": {
+        "privatePath": ".local/development/p4consolidate-unit-20261219T082331Z/result.json",
+        "sha256": "4c91d7b12bc68cafe7eeedd526d5cb4f4eff71fe4ff96e711ad7a46e0bafb756"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T082458Z-8e962b7c587b47fba3ae99696a4c51e1/result.json",
+        "sha256": "7d4858c34a1ce035292a8373dcfb16d7b24b5b0d7762f28571140ebe0d4e247e"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4consolidate-attach-result.json",
+        "sha256": "cf1f93cf24e84cb1a9e401ab5e4a11a1e80aa589072b70f02146cda34697991f"
+      }
+    },
+    "ConsolidateSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4consolidate-ingress-20261219T084408Z/result.json",
+        "sha256": "dd6c5fe51ce61c808ab4a3c0ff7b22a222de46770faab5f8e331d781470036c3"
+      },
+      "views": {
+        "privatePath": ".local/development/p4consolidate-ingress-verification.json",
+        "sha256": "237feac0bb6d087e4af11933ead4bab720bd8de1b9ac85dbdd4e6092db4a95f2"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T083933Z-5cc60509be0948d1ae89907b86819a72/receipt.json",
+      "sha256": "e6fba2ed2031ab09ae67431f4ee12a87d71993846fac956b56fd56cd24ca30d7"
+    },
+    "normalExitSeconds": 4.181339,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4consolidate-real-outer-stop.json",
+    "sha256": "ad2e2080067a2958578f8764b3accde711b2623330c314d8311da78498305d1c"
+  },
+  "testsFinishedUtc": "2026-12-19T08:44:36.8416904Z",
+  "helperRevision": "9de91c8255cc3d2a6b6ed994f47b28f1c0e7680d",
+  "offlineVerifier": {
+    "passed": 285,
+    "report": {
+      "privatePath": ".local/development/p4consolidate-verifier.json",
+      "sha256": "429fb8f4b638886a47b91e9f305996543e7de556bcabc4fb5d6fc91fc2dacd84"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "No C4701 warning appeared in the repaired package build log.",
+  "automatedPassed": 574,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4consolidate-code.md",
+      "sha256": "107b499146657d2d16ca06e61a719b917057f8364e4db0089df6eaa5e67ec002"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4consolidate-req.md",
+      "sha256": "2d6204f793d5add54ecf5e9cecdd7f8a492aa23621f54989247136331f5a7c0e"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-fight-consolidate.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "B reviewed, edited, cancelled and refreshed before confirming Stay once. Both histories verified Fight completion and unchanged positions. Core offered B the end-turn order for primary scoring and Bring It Down, with the projection still labelled Fight. The dedicated host exited normally in 4.18 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. 3 earlier preparations stopped before the live test. A survived in each case, leaving no sole-survivor Stay to test. Each owned server stopped normally.",
+  "limits": "Single survivor. No tested path to an objective, ongoing combat, multi-model units or Linux.",
+  "superseded": {
+    "source": "983418c818f476596c5b25c0c87b2691cf40b901",
+    "code": {
+      "privatePath": ".local/development/p4consolidate-initial-983418c/p4consolidate-code.md",
+      "sha256": "1350f764568301f4955b1e82e28fd639842bbfc1dcd391c4c5787cee251c63d8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4consolidate-initial-983418c/p4consolidate-req.md",
+      "sha256": "8dfe834e748d9df94b446e78e0101e792501e4217dc13a984eed96665281adb0"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4consolidate-initial-983418c/p4consolidate-unit-summary.json",
+      "sha256": "badb035d7ce3cc31ad86d6834c9d81256266050ee91eff12eb24ce023e7366aa"
+    },
+    "package": {
+      "privatePath": ".local/development/p4consolidate-initial-983418c/p4consolidate-package-result.json",
+      "sha256": "be84335b973b8d68a50e68ebd288192219789fee6b22d688df3b2ea444964fd9"
+    },
+    "offline": {
+      "privatePath": ".local/development/p4consolidate-initial-983418c/p4consolidate-offline.json",
+      "sha256": "e8d3ba01c0aef7ea44f369c01453b95c164e0a366f7925d9a6229acfd3b824d2"
+    },
+    "managed": {
+      "privatePath": ".local/development/p4consolidate-initial-983418c/p4consolidate-managed-result.json",
+      "sha256": "69f6dc5418170fedb4d240ccada861f02ee44159223185e731dd5c6750874a68"
+    },
+    "status": "CODE PASS with test gap. Requirements CHANGES_REQUESTED. Native result allowed loss of the survivor or no new decision. C4701 on objective diameter. Superseded before Attach, dedicated live and graphical testing."
+  },
+  "initialCommandAssumption": {
+    "source": "9c38d3c19cd2454ce4b23f87fd3c87f4724734be",
+    "reviews": "SOURCE PASS",
+    "code": {
+      "privatePath": ".local/development/p4consolidate-initial-9c38d3c/p4consolidate-code.md",
+      "sha256": "d9947f30dae8a055bef13627d6545fc3e80d918a2e7ccc3016929dc3f0c06a75"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4consolidate-initial-9c38d3c/p4consolidate-req.md",
+      "sha256": "79b8014da0603577c8be7f4527077f77b08ad0322803e4a80c95ac2baac108ec"
+    },
+    "unit": {
+      "privatePath": ".local/development/p4consolidate-initial-9c38d3c/p4consolidate-unit-summary.json",
+      "sha256": "642c32993b2918639a0278db50eb28b8e4354da6f83d8674c085f0b4a6d69909"
+    },
+    "package": {
+      "privatePath": ".local/development/p4consolidate-initial-9c38d3c/p4consolidate-package-result.json",
+      "sha256": "c86b5f003ea445c368ac4d03e543dddd92707b52e12c6cf75168b4ed90a0de37"
+    },
+    "offline": {
+      "privatePath": ".local/development/p4consolidate-initial-9c38d3c/p4consolidate-offline.json",
+      "sha256": "6e05a8556e912ff2a593a9e0e41d853c96d4f0e29b4a72e2c65a3dc607004781"
+    },
+    "managed": {
+      "privatePath": ".local/development/p4consolidate-initial-9c38d3c/p4consolidate-managed-result.json",
+      "sha256": "18840ce4ed03aabdfeca231b7f0d0591edc074d1cc249cf5bec943d88cbb8321"
+    },
+    "attach": {
+      "privatePath": ".local/development/p4consolidate-initial-9c38d3c/p4consolidate-attach-result.json",
+      "sha256": "bb4bbdf27aeccc25f1574911dda1d5ac2a8b5fcc08c2a71e62828bcb4c53f43f"
+    },
+    "untested": {
+      "privatePath": ".local/development/p4consolidate-initial-9c38d3c/p4consolidate-real-outer-untested-1-stop.json",
+      "sha256": "fcb78c6653aa0bd87b356f5f87393c6ef193fa23c474d653330d04a6d00eaf42"
+    },
+    "failed": {
+      "privatePath": ".local/development/p4consolidate-ingress-20261219T081949Z/result.json",
+      "sha256": "6c564c417d5bd199222707842ca23a2d2a8f7c694c22f424645d238d884b1c25"
+    },
+    "stop": {
+      "privatePath": ".local/development/p4consolidate-initial-9c38d3c/p4consolidate-real-outer-stop.json",
+      "sha256": "f0b61c145d3d5857e57f44af6db3fe980cd9ef34afd618febe3c3e471af0824d"
+    },
+    "status": "First preparation UNTESTED because A survived. Second game FAILED the Command-only assertion. Both histories recorded a completed Fight and a new end-turn ordering of mandatory primary and secondary scoring. Repaired verifier checked those histories offline before fresh tests."
+  },
+  "earlierGames": {
+    "result": "UNTESTED",
+    "reason": "A survived in each case, leaving no sole-survivor Stay to test.",
+    "normalExits": [
+      {
+        "privatePath": ".local/development/p4consolidate-real-outer-untested-9de91c8-1-stop.json",
+        "sha256": "de669faea54602fac1a23b6272bdaf068a467ec77a85e6e2defb1c12238eef8b"
+      },
+      {
+        "privatePath": ".local/development/p4consolidate-real-outer-untested-9de91c8-2-stop.json",
+        "sha256": "ab518fb5d67b927282c149717bb987af7a8a26d4072d13f81693e8120af8a01c"
+      },
+      {
+        "privatePath": ".local/development/p4consolidate-real-outer-untested-9de91c8-3-stop.json",
+        "sha256": "b4cf9b27af28bd5c540494a4dd1643d4868b3e09cd3993ca6f9abc386069d7c5"
+      }
+    ]
+  }
+}

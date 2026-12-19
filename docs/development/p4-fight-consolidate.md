@@ -2,6 +2,14 @@
 
 Use the head of `codex/p4-fight-consolidate` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Use the two-vehicle development game. The helper reaches B’s Charge phase, selects the single enemy, completes one Charge Move, declines Crushing Impact, declines both Fight start offers and plays both Pile In answers before declining Hack and Slash. B selects its fighter, declines Apoplectic Clarity and declares all seven Strike attacks against A. The helper declines Frenzied Resilience as A if offered. B declines seven hit re-rolls and spends 1 CP on the first wound re-roll. A keeps all save dice. This route needs A to have the option to respond.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `9de91c8` has 50 files (986,201,265 bytes). The nested executable SHA-256 is `b8ab4446f4a058616406e2ba0bfc9fb37ef2322e0c498794a835f89699ff2c6c`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4consolidate\9de91c8\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
@@ -79,7 +87,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p4consolidate-client-executable.t
 
 ## P4CONSOLIDATE-V2 — Confirm staying in place
 
-1. Review and confirm once as B. Expect HTTP 200 and one acceptance. Check that B remains in place, A stays off the board and Core has advanced beyond Fight. Do not answer the new request.
+1. Review and confirm once as B. Expect HTTP 200 and one acceptance. Check that B remains in place, A stays off the board and Core has completed Fight. If B must order end-turn mission scoring, expect two choices while the phase label still reads Fight. Otherwise expect B’s round-two Command choice. Verify the completion events after closing. Do not answer the new request.
 2. Hand off to A and check the same board and current phase. Close with Alt+F4. Check both histories, the next decision and normal cleanup. End terminal 1 with Ctrl+C.
 
 ```powershell

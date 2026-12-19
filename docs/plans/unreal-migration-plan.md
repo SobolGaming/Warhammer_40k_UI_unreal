@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 320, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 321, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P4-FI2 — Review staying in place during Consolidate after destroying the defender
 
-[PR #56](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/56) merged at 2026-12-19 08:00:21 UTC as `9147cb086d9b1214132675d5bab078e0143d7b9b`. Branch `codex/p4-fight-consolidate` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [the last save](../development/p5-melee-damage.md) through the first Consolidate after a defender is destroyed. Reuse [Pile In review](../development/p4-fight-pile-in.md) and the public movement offer.
+[PR #56](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/56) merged at 2026-12-19 08:00:21 UTC as `9147cb086d9b1214132675d5bab078e0143d7b9b`. [PR #57](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/57) starts there on `codex/p4-fight-consolidate`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [the last save](../development/p5-melee-damage.md) through the first Consolidate after a defender is destroyed. Reuse [Pile In review](../development/p4-fight-pile-in.md) and the public movement offer.
 
 ### Implementation
 
-- [ ] Bind B’s surviving model and the current objective layout to Core’s Consolidate offer. Check A’s destruction without assuming that an old pose proves a live model. Offer an explicit choice to stay. Do not show coordinate, waypoint or objective editors for this choice.
-- [ ] Support review, edit, cancel and refresh. Reject stale reviews, mismatched units and injected movement details. Send only the five issued identity fields on explicit confirmation. Core decides the new round, active player and pending choice.
-- [ ] Stop before the next command. Leave ongoing combat with a surviving opponent, movement during Consolidate and multi-model formations for separate evidence.
+- [x] Bind B’s surviving model and the current objective layout to Core’s Consolidate offer. Check A’s destruction without assuming that an old pose proves a live model. Offer an explicit choice to stay. Do not show coordinate, waypoint or objective editors for this choice.
+- [x] Support review, edit, cancel and refresh. Reject stale reviews, mismatched units and injected movement details. Send only the five issued identity fields on explicit confirmation. Core decides the new round, active player and pending choice.
+- [x] Stop before the next command. Leave ongoing combat with a surviving opponent, movement during Consolidate and multi-model formations for separate evidence.
 
 ### Verification
 
-- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Verify one command, both player histories, poses and ledgers, the resulting phase and normal exits.
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Verify one command, both player histories, poses and ledgers, the resulting phase and normal exits.
 - [ ] **P4CONSOLIDATE-V1 — Review staying in place.** Check A waits with only B on the board. Hand off to B. Inspect Consolidate. Review, edit, review again and cancel. Review again and refresh. Verify zero submissions and cleared review.
-- [ ] **P4CONSOLIDATE-V2 — Confirm staying in place.** Review and confirm once. Verify HTTP 200, one acceptance, no movement, the same sole survivor and progression beyond Fight. Hand off to A, compare both views, close and check cleanup.
+- [ ] **P4CONSOLIDATE-V2 — Confirm staying in place.** Review and confirm once. Verify HTTP 200, one acceptance, no movement, the same sole survivor and a new decision after Fight completes. Check either B’s end-turn scoring order while the phase label remains Fight, or the new Command choice. Hand off to A, compare both views, close and check cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p4-fight-consolidate.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Both initial reviewers found that the native test at `983418c` could accept a missing survivor or no new decision. The requirements review requested changes. At `9c38d3c` the compiler warning was fixed and both source reviews passed. One preparation stopped because A survived. A second game failed the new Command-only assertion. Core recorded Fight completion and requested the order of end-turn scoring while the projection still showed Fight. The revised test requires the same survivor and a fresh request. The verifier checks Fight completion, both objective boundaries and the specific two mission participants before accepting that outcome.
+
+Codex verified runtime `9de91c8255cc3d2a6b6ed994f47b28f1c0e7680d` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [574 checks and both source reviews](evidence/2026-12-19-p4consolidate-native.json) passed. No C4701 warning appeared in the repaired package build log. B reviewed, edited, cancelled and refreshed before confirming Stay once. Both histories verified Fight completion and unchanged positions. Core offered B the end-turn order for primary scoring and Bring It Down, with the projection still labelled Fight. The dedicated host exited normally in 4.18 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. 3 earlier preparations stopped before the live test. A survived in each case, leaving no sole-survivor Stay to test. Each owned server stopped normally. Single survivor. No tested path to an objective, ongoing combat, multi-model units or Linux.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `9de91c8` has 50 files (986,201,265 bytes). The nested executable SHA-256 is `b8ab4446f4a058616406e2ba0bfc9fb37ef2322e0c498794a835f89699ff2c6c`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p4-fight-consolidate.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4consolidate\9de91c8\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-FI10 — Finish the defender’s saves and inspect remaining wounds
 
