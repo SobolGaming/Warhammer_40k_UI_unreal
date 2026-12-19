@@ -80,6 +80,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p5counter-client-executable.txt' 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p5counter-native.json) and [P5COUNTER-V1 and V2](../plans/evidence/2026-12-19-p5counter-visible.json) passed. Reproduction is optional.
+
 ## P5COUNTER-V1 — Check the optional reaction
 
 1. Use only this fresh disposable game. Open as A. Check B remains active and A sees the issued Counteroffensive, eligible unit, cost of 2 CP and warning about the blocked decline. Compare with preparation. Refresh without submitting.

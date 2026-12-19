@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 330, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 331, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live test. Verify a single rejection in Unreal, unchanged player histories, CP, positions and health, the same pending offer and normal cleanup.
-- [ ] **P5COUNTER-V1 — Check the optional reaction.** Check the eligible A vehicle, cost, warning and active player B. Refresh and hand off to B. Confirm B waits. Hand back to A with no submissions.
-- [ ] **P5COUNTER-V2 — Observe the failed decline.** Decline once as A. Verify HTTP 400 `canonical_schema_invalid` at `$.submission`, zero acceptances and no retry. Close, verify both public histories and check cleanup. Record any other outcome separately.
+- [x] **P5COUNTER-V1 — Check the optional reaction.** Check the eligible A vehicle, cost, warning and active player B. Refresh and hand off to B. Confirm B waits. Hand back to A with no submissions.
+- [x] **P5COUNTER-V2 — Observe the failed decline.** Decline once as A. Verify HTTP 400 `canonical_schema_invalid` at `$.submission`, zero acceptances and no retry. Close, verify both public histories and check cleanup. Record any other outcome separately.
 
-Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-counteroffensive.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-counteroffensive.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `a694ca2` has 50 files (987,203,249 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5counter\a694ca2\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5COUNTER-V1 and P5COUNTER-V2 passed](evidence/2026-12-19-p5counter-visible.json) using Computer Use from 10:07:07 to 10:10:36 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `a694ca2` at checkpoint `505bd2d` with a separate Core 49.3.0 host. A saw Counteroffensive for 2 CP in B’s Fight phase, A’s only eligible vehicle and a warning that the diagnostic decline would fail. Both vehicles had 24 wounds. Refresh and both private handoffs preserved the offer with no acceptance. B could only wait. One earlier preparation stopped before any window opened. A was destroyed before a Counteroffensive offer. Each owned server stopped normally. One decline produced HTTP 400 canonical_schema_invalid at $.submission. The panel showed Command unresolved, zero acceptances, the last verified board and paused inspection. There was no repeat control or automatic retry. At 1201 by 721 the footer clipped the final instruction to close the game. The complete error was readable in the action panel and maximizing showed the full footer. The game and launcher exited normally. Both histories remained unchanged and the reaction stayed pending. The host survived the client and stopped normally. The linked evidence indexes the private reports and 17 screenshots. No owner retest is required.
 
 ## P5-FI12 — Show the defender’s paid invulnerable save result
 
