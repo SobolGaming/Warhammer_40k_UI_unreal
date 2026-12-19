@@ -2362,13 +2362,20 @@ TOptional<FChargeResult> ReadChargeMiss(const FString& Text, const FRange& Range
         !IsString(Next, TEXT("decision_type"), TEXT("select_movement_unit")) ||
         !MatchesDecline(Range, Choice, Payloads[0], Payloads[1], Roll, Round, StateDigest)) { return {}; }
 
+    const auto& Completion = Payloads[4];
+    if (!IsString(Completion, TEXT("game_id"), *Range.Game) ||
+        !IsString(Completion, TEXT("active_player_id"), *Range.Viewer) ||
+        !MatchesInteger(Completion, TEXT("battle_round"), Round) || !IsString(Completion, TEXT("phase"), TEXT("charge")) ||
+        !IsString(Completion, TEXT("phase_body_status"), TEXT("charge_phase_complete")) ||
+        !ExactStrings(Completion, TEXT("skipped_unit_ids"), {})) { return {}; }
+
     const auto& Resolved = Payloads[2];
     const auto Settled = Object(Resolved, TEXT("roll_result"));
     const auto Source = Object(Settled, TEXT("request"));
     const auto Modified = Object(Settled, TEXT("modified_roll"));
     const auto Budget = Object(Settled, TEXT("movement_budget"));
     bool bMove = true, bFlight = true;
-    FString RequestId;
+    FString RequestId, SelectionRequest, SelectionResult;
     // The request alias and trigger's action alias are in different viewer namespaces.
     // Bind the original roll by its complete issued state and its player, unit and spec.
     if (!Exact(OfferDigest(Resolved), OfferDigest(Payloads[3])) || !IsString(Resolved, TEXT("phase"), TEXT("charge")) ||
@@ -2382,9 +2389,14 @@ TOptional<FChargeResult> ReadChargeMiss(const FString& Text, const FRange& Range
         !IsString(Source, TEXT("unit_instance_id"), *Roll.UnitId) || !IsString(Source, TEXT("player_id"), *Range.Viewer) ||
         !IsString(Source, TEXT("game_id"), *Range.Game) || !MatchesInteger(Source, TEXT("battle_round"), Round) ||
         !String(Source, TEXT("request_id"), RequestId) || RequestId.TrimStartAndEnd().IsEmpty() ||
+        !String(Source, TEXT("source_decision_request_id"), SelectionRequest) || SelectionRequest.TrimStartAndEnd().IsEmpty() ||
+        !String(Source, TEXT("source_decision_result_id"), SelectionResult) || SelectionResult.TrimStartAndEnd().IsEmpty() ||
         !Boolean(Source, TEXT("take_to_the_skies"), bFlight) || bFlight || !ExactStrings(Source, TEXT("roll_modifiers"), {}) ||
         !Exact(OfferDigest(Object(Settled, TEXT("roll_state"))), StateDigest) || !ChargeDiceMatch(Settled, Range.Viewer) ||
-        !SameChargeModifiers(Source, Modified) || !MatchesInteger(Modified, TEXT("final_value"), Roll.Total) ||
+        !SameChargeModifiers(Source, Modified) || !ExactStrings(Modified, TEXT("applied_modifier_ids"), {}) ||
+        !MatchesInteger(Modified, TEXT("intrinsic_offset"), 0) || !MatchesInteger(Modified, TEXT("unbounded_value"), Roll.Total) ||
+        !MatchesInteger(Modified, TEXT("modified_value"), Roll.Total) || !MatchesInteger(Modified, TEXT("final_value"), Roll.Total) ||
+        !ExactStrings(Budget, TEXT("distance_modifiers"), {}) || !Null(Budget, TEXT("roll_limit")) ||
         !MatchesInteger(Settled, TEXT("value"), Roll.Total) ||
         !Exact(OfferDigest(Modified), OfferDigest(Object(Budget, TEXT("modified_roll"))))) { return {}; }
     for (const auto& Part : {Resolved, Settled})
@@ -3615,8 +3627,11 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
 void FLiveCoreSession::FetchRollOutcome(FLiveCoreState&& Candidate, LiveCoreAttackOutcome::FRead&& History)
 {
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
+    // ReadRange bounds the visible revision count to 6..500. Do not request
+    // another player's later turn even if the host has advanced since projection.
+    const int64 PageSize = History.Range.ToRevision - History.Range.FromRevision;
     const FString Path = TEXT("/sessions/") + State.SessionId + TEXT("/events?cursor=") +
-        History.Range.FromCursor + TEXT("&limit=500");
+        History.Range.FromCursor + TEXT("&limit=") + LexToString(PageSize);
     // Hold the next controls until this single bounded lookup completes.
     // The command is already resolved. Only the optional annotation can fail.
     auto Ready = MakeShared<FLiveCoreState>(MoveTemp(Candidate));

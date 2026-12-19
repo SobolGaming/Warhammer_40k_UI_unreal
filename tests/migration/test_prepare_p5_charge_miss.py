@@ -71,9 +71,11 @@ def history(viewer, faces=(3, 6)):
     request.update(actor_id=B, decision_type="select_movement_unit", request_id="move-" + viewer,
                    payload=dict(game_id=GAME, phase="movement", active_player_id=B, battle_round=1),
                    options=[dict(option_id=UNITS[B], payload=unit)])
+    completion = dict(game_id=GAME, battle_round=1, active_player_id=A, phase="charge",
+                      phase_body_status="charge_phase_complete", skipped_unit_ids=[])
     records = [("decision_recorded", record), ("stratagem_window_declined", declined),
                ("charge_roll_resolved", resolved), ("charge_no_move_possible", deepcopy(resolved)),
-               ("charge_phase_completed", {}), ("command_points_gained", gains[0]), ("command_points_gained", gains[1]),
+               ("charge_phase_completed", completion), ("command_points_gained", gains[0]), ("command_points_gained", gains[1]),
                ("command_step_started", step), ("decision_requested", base.decision(request))]
     events = [dict(event_type=kind, event_id=f"{viewer}-{i}", sequence_number=original["revision"] + i, payload=body)
               for i, (kind, body) in enumerate(records, 1)]
@@ -142,7 +144,8 @@ class ChargeMissChecks(unittest.TestCase):
     def test_partial_duplicate_or_extra_events_fail_for_either_viewer(self):
         for side in (self.a, self.b):
             events = side.events
-            self.reject((events[3]["payload"], "maximum_distance_inches", 7), (events[2], "sequence_number", 0),
+            self.reject((events[4]["payload"], "game_id", "other"), (events[4]["payload"], "active_player_id", B),
+                        (events[3]["payload"], "maximum_distance_inches", 7), (events[2], "sequence_number", 0),
                         (events[1], "event_id", events[0]["event_id"]), (side.delta, "supplied_cursor", "wrong"),
                         (side.delta, "has_more", True), (side.delta, "events", events[:-1]))
             for kind in ("command_points_spent", "stratagem_used", "dice_rolled", "charge_move_required",

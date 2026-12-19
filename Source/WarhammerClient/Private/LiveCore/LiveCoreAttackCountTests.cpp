@@ -365,7 +365,9 @@ struct FChargeMissTrace
                     "request_id":"Request-A","result_id":"Decline-A"}},
                 {"sequence_number":59,"event_id":"E3","event_type":"charge_roll_resolved","payload":$resolution},
                 {"sequence_number":60,"event_id":"E4","event_type":"charge_no_move_possible","payload":$resolution},
-                {"sequence_number":61,"event_id":"E5","event_type":"charge_phase_completed","payload":{}},
+                {"sequence_number":61,"event_id":"E5","event_type":"charge_phase_completed","payload":{
+                    "game_id":"game-Test","battle_round":2,"active_player_id":"player-a","phase":"charge",
+                    "phase_body_status":"charge_phase_complete","skipped_unit_ids":[]}},
                 {"sequence_number":62,"event_id":"E6","event_type":"command_points_gained","payload":{}},
                 {"sequence_number":63,"event_id":"E7","event_type":"decision_requested","payload":$next}
             ]})");
@@ -439,6 +441,12 @@ bool FLiveCoreChargeMissDetailsTest::RunTest(const FString& Parameters)
     Reject(TEXT("Different roll identity"), TEXT("Roll-A"), TEXT("Roll-B"));
     Reject(TEXT("Reordered dice with the same total"), TEXT("[5,2]"), TEXT("[2,5]"));
     Reject(TEXT("Altered settled components"), TEXT(R"("component_values":[5,2])"), TEXT(R"("component_values":[4,3])"));
+    Reject(TEXT("Missing selection result"), TEXT(R"("source_decision_result_id":"Result-A")"), TEXT(R"("other":"Result-A")"));
+    Reject(TEXT("Empty selection request"), TEXT(R"("source_decision_request_id":"Request-Select")"),
+        TEXT(R"("source_decision_request_id":" ")"));
+    Reject(TEXT("Intermediate roll drift"), TEXT(R"("modified_value":7)"), TEXT(R"("modified_value":9)"));
+    Reject(TEXT("Unexpected cap"), TEXT(R"("roll_limit":null)"), TEXT(R"("roll_limit":3)"));
+    Reject(TEXT("Unexpected distance modifier"), TEXT(R"("distance_modifiers":[])"), TEXT(R"("distance_modifiers":[{}])"));
     Reject(TEXT("Modified total"), TEXT(R"("final_value":7)"), TEXT(R"("final_value":8)"));
     Reject(TEXT("Wrong distance"), TEXT(R"("maximum_distance_inches":7)"), TEXT(R"("maximum_distance_inches":8)"));
     Reject(TEXT("Reachable enemy"), TEXT(R"("reachable_target_distances_inches":{})"),
@@ -474,6 +482,8 @@ bool FLiveCoreChargeMissScopeTest::RunTest(const FString& Parameters)
         TEXT(R"("selected_option_id":"decline_stratagem_window","payload":{"extra":true,)"));
     Reject(TEXT("Conflicting event copies"), TEXT("Request-Roll"), TEXT("Other-Roll"));
     Reject(TEXT("No explicit miss"), TEXT("charge_no_move_possible"), TEXT("charge_move_required"));
+    Reject(TEXT("Other completion game"), TEXT(R"("game_id":"game-Test","battle_round":2,"active_player_id")"),
+        TEXT(R"("game_id":"other","battle_round":2,"active_player_id")"));
     Reject(TEXT("Missing completion"), TEXT("charge_phase_completed"), TEXT("phase_started"));
     Reject(TEXT("Second command"), TEXT("command_points_gained"), TEXT("decision_recorded"));
     Reject(TEXT("Re-roll"), TEXT("command_points_gained"), TEXT("dice_reroll_resolved"));

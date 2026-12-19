@@ -108,12 +108,12 @@ $receiptPath = Join-Path (Get-Location).Path ('.local/p5miss-' + [guid]::NewGuid
 if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
 $report = Join-Path (Get-Location).Path ('.local/charge-miss-' + [guid]::NewGuid().ToString('N'))
 try {
-    $env:WH_P5MISS_DISPOSABLE_SESSION = (Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).session_id
+    $env:WH_P5CHMISS_DISPOSABLE_SESSION = (Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).session_id
     & 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' (Join-Path (Get-Location).Path 'WarhammerClient.uproject') -NullRHI -RenderOffScreen -unattended -nosplash -nosound -NoCrashDialog -NoLiveCoding "-ReportExportPath=$report" '-ExecCmds=Automation RunTests Warhammer.LiveCore.Charge.MissSession' '-TestExit=Automation Test Queue Empty'
     if ($LASTEXITCODE -ne 0) { throw 'Missed Charge test process failed.' }
     $result = Get-Content -LiteralPath (Join-Path $report 'index.json') -Raw | ConvertFrom-Json
     if ($result.succeeded -ne 1 -or $result.tests.Count -ne 1 -or $result.tests[0].fullTestPath -cne 'Warhammer.LiveCore.Charge.MissSession' -or $result.tests[0].state -cne 'Success') { throw 'Check the Charge report.' }
-} finally { $env:WH_P5MISS_DISPOSABLE_SESSION = $null }
+} finally { $env:WH_P5CHMISS_DISPOSABLE_SESSION = $null }
 & ./.local/core-49.3.0/Scripts/python.exe -I -B ./tests/migration/prepare_p5_charge_miss.py --verify $receiptPath
 if ($LASTEXITCODE -ne 0) { throw 'Check both player views.' }
 (Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).baseline.'player-a'.faces

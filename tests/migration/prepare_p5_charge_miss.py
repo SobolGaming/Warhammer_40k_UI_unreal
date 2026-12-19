@@ -131,6 +131,9 @@ def check_events(events, game, original, request, ledgers):
             and all(e["event_id"].strip() and type(e["sequence_number"]) is int and e["sequence_number"] == i
                     for i, e in enumerate(events, original["revision"] + 1)), "unexpected Charge history")
     record, declined, resolved, missed = (e["payload"] for e in events[:4])
+    require(kinds[4] == "charge_phase_completed"
+            and digest(events[4]["payload"]) == digest(dict(game_id=game, battle_round=1, active_player_id=A,
+                phase="charge", phase_body_status="charge_phase_complete", skipped_unit_ids=[])), "wrong Charge completion")
     trigger = check_decline(record, declined, game, original)
     require(digest(resolved) == digest(missed), "inconsistent Charge result events")
     check_resolution(resolved, trigger, game, original)
