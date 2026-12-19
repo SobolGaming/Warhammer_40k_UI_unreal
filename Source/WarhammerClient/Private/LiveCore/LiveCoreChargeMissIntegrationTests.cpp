@@ -173,7 +173,9 @@ private:
         DeliveryA = State.ProjectionVersion;
         Step = Next;
         Session->Refresh();
-        if (!State.bBusy || !Cleared(State)) { return Finish(TEXT("Refresh retained Charge choices or a result.")); }
+        if (!State.bBusy || !Cleared(State) ||
+            !State.Status.Equals(TEXT("Refreshing the current player view…"), ESearchCase::CaseSensitive))
+        { return Finish(TEXT("Refresh retained Charge choices, result or stale status.")); }
         return false;
     }
 

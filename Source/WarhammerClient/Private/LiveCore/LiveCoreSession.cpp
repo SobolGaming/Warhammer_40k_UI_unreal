@@ -3651,7 +3651,7 @@ void FLiveCoreSession::FetchRollOutcome(FLiveCoreState&& Candidate, LiveCoreAtta
                     Ready->ChargeOutcome = LiveCoreAttackOutcome::ReadChargeMiss(Text, History.Range, History.Choice, History.NextDigest);
                 }
                 Ready->Status = Ready->ChargeOutcome.IsSet()
-                    ? TEXT("Core accepted the decline. No Charge Move possible.")
+                    ? TEXT("Core accepted the decline. Authoritative state refreshed.")
                     : TEXT("Core accepted the decline. Charge history unavailable.");
             }
             else
@@ -3671,7 +3671,12 @@ void FLiveCoreSession::FetchRollOutcome(FLiveCoreState&& Candidate, LiveCoreAtta
 
 void FLiveCoreSession::Refresh()
 {
-    check(IsInGameThread()); if (!bStopped && State.bHasSession && !State.bBusy && !State.bUnknown && !PendingCommand.IsSet()) { FetchProjection(); }
+    check(IsInGameThread());
+    if (!bStopped && State.bHasSession && !State.bBusy && !State.bUnknown && !PendingCommand.IsSet())
+    {
+        State.Status = TEXT("Refreshing the current player view…");
+        FetchProjection();
+    }
 }
 void FLiveCoreSession::ReconcileUnknown()
 {
