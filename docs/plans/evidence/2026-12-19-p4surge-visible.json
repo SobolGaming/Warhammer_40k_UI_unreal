@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "0c56ebbce9e379c54ba61570919a1a8d98be2d3e",
+  "criteria": "6519e1315cea9d0072e8bae0b1943063af18ac5a",
+  "runtimeSource": "6715ad477948855444ebb34d4205754bc4e21415",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 989561009,
+    "executableSha256": "952cae10ce0e42c025a7c9cf107f590efdc52114f4e81400826781b3ad93cbb4",
+    "inventory": {
+      "privatePath": ".local/development/p4surge-outside-copy.json",
+      "sha256": "efdd4932bbf0c2a15103e2bd034a133ea1b3ae5471648661f5de296c24c9bec4"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4surge-package-result.json",
+      "sha256": "03baf7b6236096a97347a6296442b1c81a484424c032c4f4de92b0302ce35709"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "0415da355bed3009e5a8cac6b176c33bdaf13ae5",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4surge-visible-20261219T140530Z-34e56eace5ff4cfc8aed67323da87122/result.json",
+    "sha256": "de8d90c53f79da8c59bb19d14ced81aab4216ea16b3e050cc1c5b4467bb95bb7"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T14:05:30.6035895Z",
+    "finishedUtc": "2026-12-19T14:07:35.6307141Z",
+    "gameLifetimeSeconds": 122.3838687,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 12,
+    "index": {
+      "privatePath": ".local/development/p4surge-visible-captures/index.json",
+      "sha256": "f6af0349024f2a5c55fc54cb7bc397cad7dfeb9ebe248b91bf0329b71f25432f"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4surge-screen-verify.json",
+    "sha256": "d0437591fc955bc3fff5de81927cf534fed9d88d93f8b2d669fc917c13560b36"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4surge-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T14:07:38.6187616Z"
+  },
+  "P4SURGE-V1": "At 1201 × 721 A saw 15 placed Rangers and no action. The privacy screen hid the game. B saw Path of the Outcast for rangers-b:rangers-1 with a one-inch Normal Move. Refresh retained the choose and decline buttons and the allowance at revision 85 with zero acceptances.",
+  "P4SURGE-V2": "One click on Choose Rangers cleared the controls during synchronization. HTTP 200 and one acceptance at revision 88 opened the same squad’s read-only one-inch path. Both players retained 1 CP and 0 VP. Handing back privately left A waiting at revision 88 with zero inherited acceptances.",
+  "limits": "The live test chose the Rangers. Decline and other move endings have source controls only. No path was sent. Linux untested.",
+  "log": {
+    "privatePath": ".local/development/p4surge-visible-20261219T140530Z-34e56eace5ff4cfc8aed67323da87122/native.log",
+    "sha256": "1f69549022448e511d63c8a4dbd8f9b09bb1acbbd3e9a95ba683634511a28f88"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "6715ad477948855444ebb34d4205754bc4e21415"
+}

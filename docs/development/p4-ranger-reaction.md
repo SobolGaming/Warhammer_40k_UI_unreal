@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4surge-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p4surge-native.json) and [P4SURGE-V1 and V2](../plans/evidence/2026-12-19-p4surge-visible.json) passed. Reproduction is optional.
+
 ## P4SURGE-V1 — Check the reaction
 
 1. Resize to about 1200 pixels wide. Open the prepared game as A. Confirm 15 placed Rangers and no reaction buttons. Hand off privately to B. Verify the privacy screen hides the game.

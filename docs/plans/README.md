@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P4-TR1** in [PR #69](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/69) covers [Ranger reaction](../development/p4-ranger-reaction.md). [683 automated checks](evidence/2026-12-19-p4surge-native.json) passed.
+**P4-TR1** in [PR #69](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/69) covers [Ranger reaction](../development/p4-ranger-reaction.md). [683 automated checks](evidence/2026-12-19-p4surge-native.json) and [both screen checks](evidence/2026-12-19-p4surge-visible.json) passed.
 
 **P3-SEL3** in [PR #68](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/68) covers [Board hover](../development/p3-board-hover.md). [670 automated checks](evidence/2026-12-19-p3hover-native.json) and [both screen checks](evidence/2026-12-19-p3hover-visible.json) passed.
 
