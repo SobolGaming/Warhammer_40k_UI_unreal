@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 310, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 311, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI8 — Show the recorded melee hit result and the first wound die
+
+[PR #53](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/53) merged at 2026-12-19 06:55:12 UTC as `efeeeaff55b1f2ee3671258a0b179f0a316211a7`. Branch `codex/p5-fight-wound` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow [the Strike hit rolls](../development/p5-melee-hit-roll.md) through Core’s [recorded hit and wound steps](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/attack_sequence_hit_wound.py).
+
+### Implementation
+
+- [ ] After B declines a hit re-roll, show the previous hit face and Core’s recorded hit, miss or critical hit separately from the next offered die. Use at most one bounded event read on the same viewer, exact request and committed revision range. Support a four-event hit transition without changing the earlier readers’ lower bounds.
+- [ ] Support the initial single D6 wound window for the same scenario. Show the unit, die, quoted CP price and both issued choices. Clear the previous result on refresh or handoff. Omit unmatched results and leave unsupported choices generic.
+- [ ] Exercise the last of seven Strike hit rolls. Decline once and stop at B’s first wound roll. Do not submit a wound answer, calculate roll success or change authoritative outcomes. An all-miss game cannot demonstrate a wound offer.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live decline. Check both histories, the preceding dice and the current wound offer. Confirm normal exits.
+- [ ] **P5WOUND-V1 — Keep the last hit die.** A waits. Hand off to B. Match the hit die and price to the prepared game. Refresh without a submission. Decline once. Verify HTTP 200, one acceptance and the recorded result of the previous hit.
+- [ ] **P5WOUND-V2 — Distinguish the wound die.** Check the first wound die, fighter, price and choices against Core. Refresh to clear the hit result without losing the pending wound offer. Close without answering it, verify both histories and check cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-fight-wound.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-FI7 — Show the current Fight hit die and keep it through Command Re-roll
 
