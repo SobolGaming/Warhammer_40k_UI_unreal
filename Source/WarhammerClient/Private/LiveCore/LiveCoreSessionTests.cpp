@@ -1202,6 +1202,11 @@ bool FLiveCoreRangerScopeTest::RunTest(const FString& Parameters)
     C.Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
     TestTrue(TEXT("Another actor owns this delivery"), Blocked(Presentation::OtherActor));
     C.Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    C.Pending->SetStringField(TEXT("decision_type"), TEXT("SELECT_TRIGGERED_MOVEMENT"));
+    TestTrue(TEXT("Wrong decision type cannot bypass Ranger validation"), Blocked());
+    C.Pending->SetStringField(TEXT("decision_type"), TEXT("select_prebattle_action"));
+    TestTrue(TEXT("Unrelated type with a Ranger payload has no raw buttons"), Blocked());
+    C.Pending->SetStringField(TEXT("decision_type"), TEXT("select_triggered_movement"));
     C.BoardUI->SetStringField(TEXT("request_id"), C.PathRequest);
     TestTrue(TEXT("Different viewer request alias on board"), Blocked());
     C.BoardUI->SetStringField(TEXT("request_id"), C.Selection);
@@ -1255,6 +1260,25 @@ bool FLiveCoreRangerPathPendingTest::RunTest(const FString& Parameters)
         ReadOnly() && State.RangerReaction.IsSet() && State.RangerReaction->bPathPending &&
         State.RangerReaction->UnitId.Equals(C.Unit, ESearchCase::CaseSensitive) && State.RangerReaction->DistanceInches == 4 &&
         State.RequestId.Equals(C.PathRequest, ESearchCase::CaseSensitive) && State.Models.Num() == 10);
+    const auto Models = C.Projection->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    for (const auto& Entry : Models->Values)
+    {
+        const auto Member = Entry.Value->AsObject();
+        if (Member->GetStringField(TEXT("unit_instance_id")).Equals(C.Unit, ESearchCase::CaseSensitive))
+        {
+            Member->SetStringField(TEXT("state"), TEXT("destroyed"));
+            break;
+        }
+    }
+    if (!C.Install(*this, false)) { return false; }
+    C.Root->SetNumberField(TEXT("session_revision"), 95);
+    TestTrue(TEXT("A casualty does not suppress an issued choice or decline"), C.Read() &&
+        State.Models.Num() == 9 && State.RangerReaction && !State.RangerReaction->bPathPending && State.Options.Num() == 2);
+    if (!C.Install(*this, true)) { return false; }
+    C.Root->SetNumberField(TEXT("session_revision"), 98);
+    TestTrue(TEXT("Surviving Rangers still have a pending path"), ReadOnly() &&
+        State.Models.Num() == 9 && State.RangerReaction && State.RangerReaction->bPathPending);
     const auto Proposal = C.Projection->GetObjectField(TEXT("pending_proposal"));
     const auto Context = Proposal->GetObjectField(TEXT("context"));
     Context->SetStringField(TEXT("selection_request_id"), C.PathRequest);

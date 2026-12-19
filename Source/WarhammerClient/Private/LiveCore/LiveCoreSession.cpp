@@ -3661,7 +3661,7 @@ bool RangerDetails(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
         if (Exact(Model.PlacedUnitId, Enemy) && IsString(Projection, TEXT("active_player_id"), *Model.OwnerPlayerId)) { bMover = true; }
     }
     Out.DistanceInches = static_cast<int32>(Limit);
-    return Count == 5 && bMover;
+    return Count > 0 && bMover;
 }
 
 bool RangerWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
@@ -5855,10 +5855,10 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     { OutError = TEXT("Invalid or duplicate offered option ID."); return false; }
                     Ids.Add(Item.Id); Candidate.Options.Add(MoveTemp(Item));
                 }
-                if (Exact(Candidate.RequestType, TEXT("select_triggered_movement")) &&
-                    MentionsRangers(Object(Pending, TEXT("payload")), *Options))
+                if (MentionsRangers(Object(Pending, TEXT("payload")), *Options))
                 {
-                    Candidate.RangerReaction = RangerOffer(P, Pending, *Options, ExpectedGameId, Candidate);
+                    if (Exact(Candidate.RequestType, TEXT("select_triggered_movement")))
+                    { Candidate.RangerReaction = RangerOffer(P, Pending, *Options, ExpectedGameId, Candidate); }
                     if (!Candidate.RangerReaction.IsSet())
                     {
                         Candidate.Options.Reset();
