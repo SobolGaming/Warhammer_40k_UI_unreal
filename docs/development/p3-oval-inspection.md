@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p3oval-client-executable.txt' -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p3oval-native.json) and [P3OVAL-V1 and V2](../plans/evidence/2026-12-19-p3oval-visible.json) passed. Reproduction is optional.
+
 ## P3OVAL-V1 — Inspect the Forgefiend
 
 1. Open as A at about 1200 × 720. Note the revision, two placed models and available Movement choice. Inspect the Forgefiend at X 11.5, Y 58. Check the elliptical base, facing, support dimensions near 4.724 × 3.622 inches and roster selection.
