@@ -2,7 +2,7 @@
 
 #include "LiveCore/LiveCoreSession.h"
 #include "HAL/PlatformMisc.h"
-#include "HttpModule.h"
+#include "Http.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
 
@@ -64,6 +64,25 @@ void FDelayedSpectatorSession::Refresh()
         return;
     }
 
+    // The dedicated observer and its native test each run in a separate process.
+    // UE logs full URLs on transport failure, timeout and HTTP shutdown. Keep
+    // the cap through teardown, including callbacks after this session dies.
+#if !NO_LOGGING
+#if WITH_DEV_AUTOMATION_TESTS
+    if (!SyntheticCredential.IsSet())
+#endif
+    {
+        if (!LogHttp.IsSuppressed(ELogVerbosity::Warning))
+        {
+            LogHttp.SetVerbosity(ELogVerbosity::Error);
+        }
+        if (!LogHttp.IsSuppressed(ELogVerbosity::Warning))
+        {
+            State.Error = TEXT("Cannot protect the session ID in HTTP logs.");
+            return;
+        }
+    }
+#endif
     const auto Request = FHttpModule::Get().CreateRequest();
     Request->SetURL(MetadataURL);
     Request->SetVerb(TEXT("GET"));

@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/PlatformMisc.h"
+#include "Http.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/AutomationTest.h"
 
@@ -106,6 +107,62 @@ bool FDelayedWatchRealTest::RunTest(const FString& Parameters)
         { AddError(TEXT("Run in a spectator-only environment.")); return false; }
     }
     ADD_LATENT_AUTOMATION_COMMAND(FWatchCheck(this, Created, Active));
+    return true;
+}
+
+// This test uses a bound, non-listening loopback port reserved by the test
+// harness. Exercise the real UE error path with synthetic values only.
+namespace DelayedSpectatorIntegration
+{
+class FWatchTransportFailure final : public IAutomationLatentCommand
+{
+public:
+    FWatchTransportFailure(FAutomationTestBase* InTest, const FString& InEndpoint)
+        : Test(InTest), Endpoint(InEndpoint), Start(FPlatformTime::Seconds()) {}
+
+    virtual bool Update() override
+    {
+        if (!Watch)
+        {
+            Watch = FDelayedSpectatorSession::Create();
+            Watch->Open(Endpoint, TEXT("session-synthetic-watch-transport-check"));
+            Test->TestTrue(TEXT("The synthetic request entered transport"), Watch->GetState().bBusy);
+            return false;
+        }
+        const auto& State = Watch->GetState();
+        if (State.bBusy && FPlatformTime::Seconds() - Start < 40.0) { return false; }
+        Test->TestTrue(TEXT("Connection failure clears details and leaves a retry"),
+            !State.bBusy && !State.Details.IsSet() && State.LastHttpStatus <= 0 && Watch->CanRefresh() &&
+            State.Error.Equals(TEXT("No complete response from the requested local address."), ESearchCase::CaseSensitive));
+        Watch->Shutdown();
+        Test->TestTrue(TEXT("Warning URLs remain suppressed after shutdown"), LogHttp.IsSuppressed(ELogVerbosity::Warning));
+        return true;
+    }
+
+private:
+    FAutomationTestBase* Test;
+    FString Endpoint;
+    double Start;
+    TSharedPtr<FDelayedSpectatorSession> Watch;
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDelayedWatchFailureTest,
+    "Warhammer.LiveCore.Session.DelayedWatchTransportFailure",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDelayedWatchFailureTest::RunTest(const FString& Parameters)
+{
+    const FString Port = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P7WATCH_TEST_PORT"));
+    int32 Number = 0;
+    if (!LexTryParseString(Number, *Port) || Number < 1024 || Number > 65535 || FString::FromInt(Number) != Port ||
+        !FPlatformMisc::GetEnvironmentVariable(TEXT("WH_CORE_SPECTATOR_TOKEN")).Equals(
+            TEXT("synthetic-watch-transport-credential"), ESearchCase::CaseSensitive))
+    {
+        AddError(TEXT("Use Test-DelayedSpectatorTransport.ps1 with an isolated loopback port."));
+        return false;
+    }
+    ADD_LATENT_AUTOMATION_COMMAND(DelayedSpectatorIntegration::FWatchTransportFailure(
+        this, TEXT("http://127.0.0.1:") + Port));
     return true;
 }
 #endif

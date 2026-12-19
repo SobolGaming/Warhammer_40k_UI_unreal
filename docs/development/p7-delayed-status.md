@@ -84,13 +84,14 @@ $taskExe = (Get-Content -LiteralPath './.local/p7watch-client-executable.txt' -R
 
 ## Automated live checks
 
-Run these synthetic checks from the repository root. Then start a fresh server in terminal 1 as above. For the live portion use a separate terminal 2 and a new receipt. The native test checks two delayed states, each against one known ID. Allow three minutes for the Editor command and retain failures.
+Run these synthetic checks from the repository root after building. The transport test reserves a non-listening loopback port. It checks that the error reaches the observer and that neither the synthetic ID nor the credential appears in the Editor log or test report after exit. Then start a fresh server in terminal 1 as above. For the live portion use a separate terminal 2 and a new receipt. The native test checks two delayed states, each against one known ID. Allow three minutes for the Editor command and retain failures.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
 & ./tests/migration/Test-StartClient.ps1
 & ./tests/migration/Test-DelayedSpectator.ps1
+& ./tests/migration/Test-DelayedSpectatorTransport.ps1
 python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'
 if ($LASTEXITCODE) { throw 'Preparation controls failed.' }
 python -B -m unittest discover -s tests/migration -p 'test_start_client.py'
