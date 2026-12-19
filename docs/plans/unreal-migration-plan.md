@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 417, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 418, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-FURY1 — Pay for Goaded to Fury and show the next Surge choice
+
+[PR #88](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/88) merged at 2026-12-19 20:12:51 UTC as `c921641c477e39a8247b6f0a5354eb645f23c72c`. Branch `codex/p4-goaded-to-fury` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Expose B’s paid reaction after [A’s Ranger rifle](../development/p5-ranger-rifle.md) fires at the Forgefiend. Keep the new presentation to this five-Ranger and one-Forgefiend case and preserve unrelated choices. Stop before selecting a Surge target or submitting a path.
+
+### Implementation
+
+- [ ] Bind the Goaded to Fury offer to B, the affected unit, the shooting context, the legal actions and the quoted command point cost. Keep the choice private to the actor. Withhold unsupported or inconsistent offers.
+- [ ] Show B the price and both issued choices. Submit one original choice, use Core’s command point ledger and display the next decision’s Surge distance and target.
+- [ ] Clear stale state on refresh, payment and handoff. Verify both players’ histories, the debit and unchanged positions through the public API.
+
+### Verification
+
+- [ ] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live payment check. Verify the successor and stop before moving.
+- [ ] **P4FURY-V1 — Inspect B’s reaction.** Open as A and check that A cannot pay. Hand off privately. Check B’s unit, 1 CP price and both options through Refresh.
+- [ ] **P4FURY-V2 — Pay once and inspect the offer.** Check HTTP 200, one acceptance, a newer revision, one debit and the next Surge distance and target. Leave the decision unanswered. Hand back privately and confirm A cannot act.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-goaded-to-fury.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-SH11 — Declare one Ranger long rifle
 
