@@ -2,6 +2,14 @@
 
 Use the head of `codex/p5-melee-save` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Use the two-vehicle development game. The helper reaches B’s Charge phase, selects the single enemy, completes one Charge Move, declines Crushing Impact, declines both Fight start offers and plays both Pile In answers before declining Hack and Slash. B selects its fighter, declines Apoplectic Clarity and declares all seven Strike attacks against A. The helper declines Frenzied Resilience as A if offered. B pays for the first hit re-roll. A must receive at least one invulnerable save. This route needs A to have the option to respond.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `929eef5` has 50 files (986,986,161 bytes). The nested executable SHA-256 is `0bcc3a2784e7f4c7e85f8d3a4a0cbc1d8b89cc5e040bed3aebbc53fd6fc8697b`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5save\929eef5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.

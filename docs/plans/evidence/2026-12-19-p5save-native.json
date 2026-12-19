@@ -1,0 +1,216 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "9e85b808bef129b73d430d7d3ca136a147d2c0a8",
+  "criteria": "af226d1225d02935fc7c13a304d8ad4b64e1e20d",
+  "runtimeSource": "929eef5aa8d45d0736bd40d4b85e620ee8902dba",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 986986161,
+    "executableSha256": "0bcc3a2784e7f4c7e85f8d3a4a0cbc1d8b89cc5e040bed3aebbc53fd6fc8697b",
+    "inventory": {
+      "privatePath": ".local/development/p5save-outside-copy.json",
+      "sha256": "056f52ad8cf6a977c960ac3f63a1e2dd6bcf80a9d05bf8aff62d61bb1c069143"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5save-package-result.json",
+      "sha256": "07dd5658d600c78ca58b1517723cfe1c2837354625e583fc6a0bc2d3da3bbfe4"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T092233Z-3e4dfc11/uat-stdout.log",
+      "sha256": "c1491b49c65b9064322f8005b685217aade6597d41a22025de343c2f6b2f00fe"
+    },
+    "startedUtc": "2026-12-19T09:22:33.2375416Z",
+    "finishedUtc": "2026-12-19T09:24:07.0846731Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5save-offline.json",
+    "sha256": "c99664fb7056299645414393f67f811d316401d9e63c8f9b200bef9507b15d38"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T092446Z-d3b298e84e284607a33ccc90703eb5e3/result.json",
+        "sha256": "5a52a9d8433d9ab079e8f97654eb8bd65b20c81d8b2561c8a5ed766c92310925"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T092453Z-3ff276c76c0b4fbf8babaf6d20755a10/result.json",
+        "sha256": "f5699b254cd6eecfa0ece92e842b5913b02c6d11675a2bd2dbaf7ba442fa594e"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 132,
+      "report": {
+        "privatePath": ".local/development/p5save-unit-20261219T092411Z/result.json",
+        "sha256": "136a0f39449f31da590cc77962663d0f0bf2a6fc8ec5b9796358f74682d0604f"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T092541Z-7a1a7c23d5b84eaea5fb535079a1dbcc/result.json",
+        "sha256": "780741272f11099c1691e68d777c3c0561cb156588846f520f9f8515d8199456"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5save-attach-result.json",
+        "sha256": "df2e2e5aa30e8d575242963319465954b8b17d814973b9749a90514a0597a875"
+      }
+    },
+    "SaveSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5save-ingress-20261219T093307Z/result.json",
+        "sha256": "5aaddaa5529334982f4a6557354f97ca8bb354ea0237e8f606d09b1da02f65b6"
+      },
+      "views": {
+        "privatePath": ".local/development/p5save-ingress-verification.json",
+        "sha256": "08532b13bd3bcff3577af9437eae24cc39eb546b15f4fa7b4ebb10724e8395dd"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T092947Z-bc56f1a93bd24e8fab7c3e8714eabfb8/receipt.json",
+      "sha256": "d90964de7bee6af7213f491902755fabd040d23f93d5054b3d2ff3a4b414324e"
+    },
+    "normalExitSeconds": 3.209348,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p5save-real-outer-stop.json",
+    "sha256": "56528a7e4c344e138ef9a7d4ab5912fdcc8ab70a022153990a02c073a9bda21a"
+  },
+  "testsFinishedUtc": "2026-12-19T09:33:35.7951066Z",
+  "helperRevision": "929eef5aa8d45d0736bd40d4b85e620ee8902dba",
+  "offlineVerifier": {
+    "passed": 303,
+    "report": {
+      "privatePath": ".local/development/p5save-verifier.json",
+      "sha256": "a13f78e1df07a3a6c124c880ad0a75069bf2ff78e8653f2a0c0630ad112a7cb4"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 597,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5save-code.md",
+      "sha256": "1e7df662b4243358fd4f30e35f086cbb171f150928ba855a36c380cdeb69112e"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5save-req.md",
+      "sha256": "798d8fdbaee18f58841c4fa5e67a15808b4e149b372a8cc2b88a71c8d1187138"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-melee-save.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "The native client reported A’s paid re-roll from 1 to 2, a failed save costing 1 CP. Both histories agreed. A had zero wounds, B had 24 and B’s Consolidate remained pending. The dedicated host exited normally in 3.21 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. The first setup stopped before the Unreal test with expected decision_requested. That failure remains separate. A fresh game used the same verifier with a local event-type diagnostic on mismatches.",
+  "limits": "One paid save, no other save types, multi-model allocation or Linux coverage.",
+  "superseded": {
+    "source": "5d6aacf3bb10136c4ee737c50100974651c95934",
+    "code": {
+      "privatePath": ".local/development/p5save-initial-5d6aacf/p5save-code.md",
+      "sha256": "718d626fc8aa165682cabfe7bef5207cd0f3926d48a52804c1fe394a741ec503"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5save-initial-5d6aacf/p5save-req.md",
+      "sha256": "6471acdcf66344f8828176d2e95dbb406a66e8c559a9d61a1a1079ebcc63d865"
+    },
+    "unit": {
+      "privatePath": ".local/development/p5save-initial-5d6aacf/p5save-unit-summary.json",
+      "sha256": "adb6993c39a5ddf6e0fec2dc0a1dc27f6ea28adccd01ea402dedd8f90030873f"
+    },
+    "package": {
+      "privatePath": ".local/development/p5save-initial-5d6aacf/p5save-package-result.json",
+      "sha256": "f401b340d9b51d0e078e14a70c24b079f0b88bd6b490373ce0bb2171f45de195"
+    },
+    "offline": {
+      "privatePath": ".local/development/p5save-initial-5d6aacf/p5save-offline.json",
+      "sha256": "c7c15793671d59950d7e376bf4aee36d57210c853b68df4d2720b6188936972e"
+    },
+    "verifier": {
+      "privatePath": ".local/development/p5save-initial-5d6aacf/p5save-verifier.json",
+      "sha256": "9ac8a85a86b417a66e09ac9462904f41a7399ff9cc2f0e03f998864a8c6f6c32"
+    },
+    "managed": {
+      "privatePath": ".local/development/p5save-initial-5d6aacf/p5save-managed-result.json",
+      "sha256": "53f13c9d848522fb3940c1a4ecc6864f46516a1a36e31f49261b47804bc866a6"
+    },
+    "resources": {
+      "privatePath": ".local/development/p5save-initial-5d6aacf/p5save-resource-result.json",
+      "sha256": "cd22408c3aeacd78bf0697ae8d56197366f722581dd87cd96c5fbb879ed06f35"
+    },
+    "status": "Both reviews requested changes. Superseded before Attach or live testing. Removed a cross-view identity comparison, labeled the active turn, validated the Core save rule and option, and initialized the mortal wound count after C4701."
+  },
+  "secondCandidate": {
+    "source": "f193ca484d6d27a07f178ac4ba6dba017a464d1a",
+    "code": {
+      "privatePath": ".local/development/p5save-initial-f193ca4/p5save-code.md",
+      "sha256": "aa65129c1d0e8ce4c087f1cb8f7a186d6d9bbba9d32c91f0f457343217408f72"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5save-initial-f193ca4/p5save-req.md",
+      "sha256": "df95a10da3b5c2c623a671598256d37fd6b611f1ff1bebc1c6ffc0107c038a0a"
+    },
+    "unit": {
+      "privatePath": ".local/development/p5save-initial-f193ca4/p5save-unit-summary.json",
+      "sha256": "1bb9058b67eba73b729888cafafbe0f909120c341a3ae611ebe2e9cae735ce9e"
+    },
+    "package": {
+      "privatePath": ".local/development/p5save-initial-f193ca4/p5save-package-result.json",
+      "sha256": "5e4fc91196c9a678eeaef102b861b3cb0132725dab8858697e23f0d68486daa0"
+    },
+    "offline": {
+      "privatePath": ".local/development/p5save-initial-f193ca4/p5save-offline.json",
+      "sha256": "80f6b073ad931b1be9309aff7099d60de88578b1137870ee8aff922a7be2f08a"
+    },
+    "verifier": {
+      "privatePath": ".local/development/p5save-initial-f193ca4/p5save-verifier.json",
+      "sha256": "575673b5820ed58bd6c38ff91f02abc5a9aea9f6fb8cde3ff9bf9e00a6b15ae9"
+    },
+    "managed": {
+      "privatePath": ".local/development/p5save-initial-f193ca4/p5save-managed-result.json",
+      "sha256": "97d238a45cb489da35d88856fea4d78f38eaf3623aa8693c9972b148c72b2369"
+    },
+    "resources": {
+      "privatePath": ".local/development/p5save-initial-f193ca4/p5save-resource-result.json",
+      "sha256": "b772a3bdbb787093104ebba04074b7d74d773669c5cb151744e2f4a54ef84cea"
+    },
+    "status": "Requirements passed. Code review requested independent evidence of zero wounds after destruction and validation of the unmodified one reason. Superseded before Attach or live testing."
+  },
+  "priorPreparation": {
+    "status": "FAILED before the Unreal test. Expected decision_requested during setup. The event sequence was not captured. No acceptance credited.",
+    "stop": {
+      "privatePath": ".local/development/p5save-preparation-1-stop.json",
+      "sha256": "b86a6208d5951d43046f1de73fa85f9114d80504f29bdd9068d3735cbf3fa51d"
+    }
+  }
+}

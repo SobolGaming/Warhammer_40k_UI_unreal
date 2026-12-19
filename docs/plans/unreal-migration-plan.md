@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 326, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 327, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-FI12 — Show the defender’s paid invulnerable save result
 
-[PR #58](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/58) merged at 2026-12-19 09:10:06 UTC as `9e85b808bef129b73d430d7d3ca136a147d2c0a8`. Branch `codex/p5-melee-save` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [the paid hit route](../development/p5-return-fight.md) from A’s first save and reuse the [single-die result](../development/p5-melee-reroll.md) display pattern.
+[PR #58](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/58) merged at 2026-12-19 09:10:06 UTC as `9e85b808bef129b73d430d7d3ca136a147d2c0a8`. [PR #59](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/59) starts there on `codex/p5-melee-save`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [the paid hit route](../development/p5-return-fight.md) from A’s first save and reuse the [single-die result](../development/p5-melee-reroll.md) display pattern.
 
 ### Implementation
 
-- [ ] On A’s issued first invulnerable save against B’s Strike, submit the paid Command Re-roll exactly once and show the original face, replacement, Core success or failure and CP spent. Never infer the outcome from a die threshold.
-- [ ] Match the paid result to the issued decision, die, save and new projection in one bounded viewer history read. Suppress ambiguous results and paid dice superseded by earlier lethal damage and clear on refresh or private handoff.
-- [ ] Stop at the next decision. Record survival or destruction as observed. Leave other save kinds, multi-model allocation and answering the next request outside this change.
+- [x] On A’s issued first invulnerable save against B’s Strike, submit the paid Command Re-roll exactly once and show the original face, replacement, Core success or failure and CP spent. Never infer the outcome from a die threshold.
+- [x] Match the paid result to the issued decision, die, save and new projection in one bounded viewer history read. Suppress ambiguous results and paid dice superseded by earlier lethal damage and clear on refresh or private handoff.
+- [x] Stop at the next decision. Record survival or destruction as observed. Leave other save kinds, multi-model allocation and answering the next request outside this change.
 
 ### Verification
 
-- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Verify both histories, CP ledgers, post-save health, next decision and normal exits.
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Verify both histories, CP ledgers, post-save health, next decision and normal exits.
 - [ ] **P5SAVE-V1 — Pay for the first save.** Check A’s face, defender, cost and B’s active turn. Refresh without a submission. Pay once, verify HTTP 200, one acceptance, the replacement and Core result.
 - [ ] **P5SAVE-V2 — Clear the result.** Check the next request and resulting board. Refresh and hand off to B. Verify no stale result or duplicate submission. Close and compare both histories and cleanup.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-melee-save.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+The first review led to a visible turn label, separate per-player identity checks and validation of the selected save option and Core verdict. A second review caught missing public evidence for a destroyed model and inconsistent reasons for rolls of one. Both repairs have regression coverage. The mortal wound count is also initialized.
+
+Codex verified runtime `929eef5aa8d45d0736bd40d4b85e620ee8902dba` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [597 checks and both source reviews](evidence/2026-12-19-p5save-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. The native client reported A’s paid re-roll from 1 to 2, a failed save costing 1 CP. Both histories agreed. A had zero wounds, B had 24 and B’s Consolidate remained pending. The dedicated host exited normally in 3.21 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. The first setup stopped before the Unreal test with expected decision_requested. That failure remains separate. A fresh game used the same verifier with a local event-type diagnostic on mismatches. One paid save, no other save types, multi-model allocation or Linux coverage.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `929eef5` has 50 files (986,986,161 bytes). The nested executable SHA-256 is `0bcc3a2784e7f4c7e85f8d3a4a0cbc1d8b89cc5e040bed3aebbc53fd6fc8697b`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-melee-save.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5save\929eef5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-FI11 — Return the attack and finish the Fight with both vehicles in play
 
