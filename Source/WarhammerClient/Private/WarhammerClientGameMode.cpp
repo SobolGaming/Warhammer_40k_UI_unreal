@@ -2,6 +2,7 @@
 
 #include "LiveCore/DelayedSpectatorScene.h"
 #include "LiveCore/LiveCoreViewport.h"
+#include "LiveCore/LiveCoreShootingReview.h"
 #include "LiveCore/LiveCoreSession.h"
 #include "LiveCore/LiveCoreCamera.h"
 #include "LiveCore/LiveCoreDeploymentAim.h"
@@ -561,7 +562,7 @@ public:
                     if (V.Melee)
                     { return FText::FromString(ReviewingMelee.Pin() == V.Melee ? TEXT("Review melee") : TEXT("Declare melee")); }
                     if (V.Shooting)
-                    { return FText::FromString(ReviewingShot.Pin() == V.Shooting ? TEXT("Review shooting") : TEXT("Declare shooting")); }
+                    { return FText::FromString(ReviewingShot.Matches(V.Shooting) ? TEXT("Review shooting") : TEXT("Declare shooting")); }
                     if (V.Deployment.IsSet() && V.Deployment->IsConsolidate()) { return FText::FromString(TEXT("Consolidate")); }
                     if (V.Deployment.IsSet()) { return FText::FromString(V.Deployment->IsPathMove() ? TEXT("Plan a path") : TEXT("Place models")); }
                     return FText::FromString(V.Options.IsEmpty() ? TEXT("Decision status") : TEXT("Choose an option"));
@@ -584,8 +585,8 @@ public:
                                 ? TEXT("Confirm to send the selected profile and all its attacks to Core.")
                                 : TEXT("Choose one profile. All attacks go to the engaged target."));
                         case ELiveCoreDecisionPresentation::Shooting:
-                            return FText::FromString(ReviewingShot.Pin() == Value.Shooting
-                                ? (ShotChoice == ELiveCoreShootingChoice::HoldFire
+                            return FText::FromString(ReviewingShot.Matches(Value.Shooting)
+                                ? (ReviewingShot.Holding()
                                     ? TEXT("Confirm to declare no attacks for this shooter.")
                                     : TEXT("Confirm to send this declaration to Core."))
                                 : (Value.Shooting && Value.Shooting->EligibleCount > 1
@@ -610,7 +611,7 @@ public:
                             if (Value.RequestType == TEXT("submit_melee_declaration"))
                             { return FText::FromString(TEXT("Unsupported melee offer. This editor needs one fighter with two fixed profiles on one weapon and one engaged target, without extra selections.")); }
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
-                            { return FText::FromString(TEXT("Unsupported declaration. This editor needs one to three Normal weapon choices between two single-model units without extra selections.")); }
+                            { return FText::FromString(TEXT("Unsupported declaration. Normal shooting supports one to three weapons between single models, or one eligible long rifle from A’s five Rangers against B’s Forgefiend. Extra selections are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
@@ -1368,9 +1369,8 @@ public:
 
     enum class EDeclarationAction { Toggle, Review, Cancel, Confirm };
     enum class EShotAction { Toggle, Review, HoldFire, Cancel, Confirm };
-    ELiveCoreShootingChoice ShotChoice = ELiveCoreShootingChoice::Fire;
     TArray<int32> SelectedShots;
-    TWeakPtr<const FLiveCoreShootingOffer> ReviewingShot;
+    FLiveCoreShootingReview ReviewingShot;
 
     FReply ShotAction(EShotAction Action, uint64 Version, int32 WeaponIndex)
     {
@@ -1379,7 +1379,7 @@ public:
             State().DecisionPresentation != ELiveCoreDecisionPresentation::Shooting) { return FReply::Handled(); }
         const auto Offer = State().Shooting;
         const bool bReview = Action == EShotAction::Confirm || Action == EShotAction::Cancel;
-        if (!Offer || bReview != (ReviewingShot.Pin() == Offer) || EditorProjection != State().ProjectionVersion)
+        if (!Offer || bReview != (ReviewingShot.Matches(Offer)) || EditorProjection != State().ProjectionVersion)
         { return FReply::Handled(); }
         if (Action == EShotAction::Toggle)
         {
@@ -1390,25 +1390,19 @@ public:
         }
         else if (Action == EShotAction::Review)
         {
-            if (SelectedShots.IsEmpty()) { return FReply::Handled(); }
-            ShotChoice = ELiveCoreShootingChoice::Fire;
-            ReviewingShot = Offer;
+            if (!ReviewingShot.Begin(Offer, SelectedShots)) { return FReply::Handled(); }
         }
         else if (Action == EShotAction::HoldFire)
         {
-            ShotChoice = ELiveCoreShootingChoice::HoldFire;
-            ReviewingShot = Offer;
+            if (!ReviewingShot.Begin(Offer, {}, ELiveCoreShootingChoice::HoldFire)) { return FReply::Handled(); }
         }
         else if (Action == EShotAction::Cancel)
         {
-            ReviewingShot.Reset();
-            ShotChoice = ELiveCoreShootingChoice::Fire;
+            ReviewingShot.Cancel();
         }
         else if (Action == EShotAction::Confirm)
         {
-            if (ShotChoice == ELiveCoreShootingChoice::HoldFire)
-            { Scene->Session->SubmitShooting(*Offer, {}, ShotChoice); }
-            else { Scene->Session->SubmitShooting(*Offer, SelectedShots); }
+            ReviewingShot.Confirm(*Scene->Session);
             return FReply::Handled();
         }
         RefreshOptions();
@@ -1421,15 +1415,15 @@ public:
         using namespace LiveHud;
         const auto& Offer = *State().Shooting;
         const bool bMultiple = Offer.EligibleCount > 1;
-        const bool bReview = ReviewingShot.Pin() == State().Shooting;
+        const bool bReview = ReviewingShot.Matches(State().Shooting);
         const auto Line = [this](const FString& Text, FLinearColor Color, bool bBold = false)
         {
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
             [SNew(STextBlock).AutoWrapText(true).Font(Font(11, bBold)).ColorAndOpacity(Color)
-                .Text(FText::FromString(Text))];
+                .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping).Text(FText::FromString(Text))];
         };
         Line(TEXT("Shooter   /   ") + Offer.UnitId, Ice);
-        const bool bHolding = bReview && ShotChoice == ELiveCoreShootingChoice::HoldFire;
+        const bool bHolding = bReview && ReviewingShot.Holding();
         if (bHolding)
         {
             Line(TEXT("Hold fire   /   No weapons will fire. This completes the declaration for this unit."), Ice, true);
@@ -1439,13 +1433,15 @@ public:
         {
             const auto& Weapon = Offer.Weapons[Index];
             if (!Weapon.UnavailableReason.IsEmpty()) { continue; }
-            const bool bSelected = SelectedShots.Contains(Index);
-            const FString Name = bMultiple
-                ? FString::Printf(TEXT("%d. %s"), Index + 1, *Weapon.WeaponName)
-                : Weapon.WeaponName;
+            const bool bSelected = bReview ? ReviewingShot.Includes(Index) : SelectedShots.Contains(Index);
+            const FString Name = Offer.WeaponLabel(Index);
             if (bReview || !bMultiple)
             {
-                if (bSelected) { Line(Name + TEXT("   /   Normal"), Mint, true); }
+                if (bSelected)
+                {
+                    Line(Name + TEXT("   /   Normal"), Mint, true);
+                    if (Offer.bRangerRifle && bReview) { Line(TEXT("Weapon copy   /   ") + Weapon.WeaponId, Ice); }
+                }
                 continue;
             }
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
@@ -1461,9 +1457,7 @@ public:
                 const auto& Other = Offer.Weapons[Index];
                 if (!Other.UnavailableReason.IsEmpty())
                 {
-                    const FString Name = bMultiple
-                        ? FString::Printf(TEXT("%d. %s"), Index + 1, *Other.WeaponName)
-                        : Other.WeaponName;
+                    const FString Name = Offer.WeaponLabel(Index);
                     Line(Name + TEXT("   /   Unavailable — ") +
                         Other.UnavailableReason.Replace(TEXT("_"), TEXT(" ")), Muted);
                 }
@@ -1688,8 +1682,7 @@ public:
         if (State().bBusy || State().bHandoffPending) { OrdersScroll->ScrollToStart(); }
         ReviewingMelee.Reset();
         SelectedProfile = INDEX_NONE;
-        ReviewingShot.Reset();
-        ShotChoice = ELiveCoreShootingChoice::Fire;
+        ReviewingShot.Cancel();
         SelectedShots.Reset();
         if (State().Shooting && State().Shooting->EligibleCount == 1)
         { SelectedShots.Add(State().Shooting->EligibleIndex); }

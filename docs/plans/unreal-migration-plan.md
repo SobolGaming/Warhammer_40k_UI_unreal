@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 414, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 417, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SH11 — Declare one Ranger long rifle
+
+[PR #87](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/87) merged at 2026-12-19 19:53:32 UTC as `79a615b245d73a432bd1c1c4288b92e7ce693641`. [PR #88](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/88) starts there on `codex/p5-ranger-rifle`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` and the [Flitting Shadows](../development/p4-flitting-shadows.md) sequence in a fresh game. One Ranger now has a clear firing lane. A diagnostic on this placement returned Normal shooting in under nine seconds. The older 120-second timeout on a different board remains unresolved. This slice ends at the initial hit re-roll offer. Multiple eligible squad weapons, additional target units, resolving the attack and Surge remain separate.
+
+### Implementation
+
+- [x] Present ten physical weapons for a five-Ranger unit when Core offers exactly one eligible long rifle against one Forgefiend. Distinguish the models and identify the nine unavailable weapons. Preserve the existing single-model declarations and holding fire.
+- [x] Review the shooter, exact weapon copy, Normal mode and target. Invalidate stale reviews, including after Refresh or handoff. Submit one reviewed declaration using Core’s shooter, profile and target. Never calculate eligibility, hits or damage locally.
+- [x] Check both player histories, the declaration and attack pool, unchanged model rows and CP, and A’s following unanswered Command Re-roll offer.
+
+### Verification
+
+- [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated live declaration test.
+- [x] **P5RIFLE-V1 — Inspect the Ranger weapons.** Check the one eligible rifle, nine out-of-range weapons, the shooter and target. Cancel both the shot and hold-fire reviews without submitting. Refresh and hand off privately to B and back. B must have no declaration controls.
+- [x] **P5RIFLE-V2 — Declare one rifle.** Review the same rifle again and confirm once. Check HTTP 200, one acceptance, a newer revision and the unanswered hit re-roll offer. Verify both histories, all six poses and CP.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p5-ranger-rifle.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+On `fb50218` Core accepted the shot but the verifier expected the candidate’s zero modifier on the resulting attack. Core applies Heavy during declaration for this short move (`shooting_declaration_validation.py` and `shooting_targeting.py`). The corrected verifier checks the exact modifier record. The client now also names the supported Ranger case on unsupported offers. Codex verified runtime `ea77181759603017b551ab5cab282b60a5276b21` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [902 checks and both source reviews](evidence/2026-12-19-p5rifle-native.json) passed. The incremental build repeated C4701 in E02WorldInputTests.cpp. The earlier build also warned in E02WorldProofGameMode.cpp. No change to E02 in this PR. Both histories confirmed one Ranger long rifle against the Forgefiend, the +1 Heavy modifier from Core, unchanged model rows and CP and A’s unanswered hit re-roll offer. The dedicated host exited normally in 2.88 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Multiple eligible squad weapons, other target units, attack resolution and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `ea77181` has 50 files (993,169,073 bytes). The nested executable SHA-256 is `9fd5668ad830921525f2b4af19359573ad99b74134a6bc80ddc86251153abb3d`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-ranger-rifle.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5rifle\ea77181\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5RIFLE-V1 and P5RIFLE-V2 passed](evidence/2026-12-19-p5rifle-visible.json) using Computer Use from 20:09:20 to 20:11:42 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `ea77181` at checkpoint `47aef28` with a separate Core 49.3.0 host. In the compact window I checked the five model IDs, one eligible long rifle against the Forgefiend and nine out-of-range weapons. Cancelling both reviews and refreshing kept revision 102 with zero acceptances. The privacy curtain hid both handoffs and B had no shooting controls. After returning to A I confirmed the same Ranger, Normal mode, target and weapon copy. One click on Confirm shot cleared the controls during synchronization. HTTP 200 at revision 112 showed one acceptance, 1 CP and 0 VP per player. I left Command Re-roll and Decline Stratagem Window unanswered. Both histories identified the offer as the hit roll. The game and launcher exited normally. Both histories confirmed the one Ranger rifle, unchanged poses and CP. The host survived the client and stopped normally. The linked evidence indexes the private reports and 23 screenshots. No owner retest is required.
 
 ## P4-BF2 — Move five Rangers under Flitting Shadows
 
@@ -3271,7 +3305,7 @@ Verification:
 Implementation:
 
 - [ ] Migrate supported setup/prebattle choices and all ten supported model-placement kinds: deployment, redeploy, reinforcement, deep strike, strategic reserves, disembark, scout-reserve setup, materialization, healing revival and return on death.
-- [ ] Migrate all eight movement kinds: normal move, advance, fall back, surge, charge, pile in, consolidate and Scout. [P4-BF1](#p4-bf1--choose-a-battle-focus-grant-for-the-rangers) verified choosing Flitting Shadows before a Normal Move. [P4-BF2](#p4-bf2--move-five-rangers-under-flitting-shadows) verified five direct paths under that grant. Preserve emitted physical membership, subset/group assignments, no-move/committed-target and setup envelopes.
+- [ ] Migrate all eight movement kinds: normal move, advance, fall back, surge, charge, pile in, consolidate and Scout. [P4-BF1](#p4-bf1--choose-a-battle-focus-grant-for-the-rangers) verified choosing Flitting Shadows before a Normal Move. [P4-BF2](#p4-bf2--move-five-rangers-under-flitting-shadows) verified five direct paths under that grant. [P5-SH11](#p5-sh11--declare-one-ranger-long-rifle) verified one eligible long rifle from the five-Ranger squad. Preserve emitted physical membership, subset/group assignments, no-move/committed-target and setup envelopes.
 - [ ] Provide usable entity/pose/path editors with endpoints, waypoints, readiness, review, explicit confirmation and cancellation; submit public `PathWitness`/proposal forms and preserve request/context/variant identity.
 - [ ] Add actual Core-offered coherency casualty selection and source-reposition choices when the adopted contract emits them; refresh authoritative casualties/placement rather than choosing casualties, resolving drift or imposing legality locally.
 

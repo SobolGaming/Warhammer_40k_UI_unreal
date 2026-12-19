@@ -40,7 +40,7 @@ def require(ok, reason="unexpected fixture or setup decision"):
         raise SystemExit(f"P4 Battle Focus failed - {reason}")
 
 
-def configuration():
+def configuration(*, prefix="p4focus-"):
     from warhammer40k_core.build_identity import verified_engine_build_identity
     from warhammer40k_core.core.army_catalog import ArmyCatalog
     from warhammer40k_core.core.ruleset import RulesetId
@@ -49,7 +49,7 @@ def configuration():
     from warhammer40k_core.engine.mission_setup import MissionSetup
     from warhammer40k_core.engine.tournament import current_tournament_muster
 
-    require(verified_engine_build_identity().build_id == core.BUILD)
+    require(verified_engine_build_identity().build_id == core.BUILD and prefix in ("p4focus-", "p5rifle-"))
     first = current_tournament_muster("anvanth-11th", army_id=ARMIES[A], player_id=A)
     second = current_tournament_muster("vehicle-zerkers", army_id=ARMIES[B], player_id=B)
     # Distinct development identity for a union of the two complete published
@@ -83,7 +83,7 @@ def configuration():
         attacker_player_id=A, defender_player_id=B, attacker_force_disposition_id=attacker.force_disposition_id,
         defender_force_disposition_id=defender.force_disposition_id)
     return GameConfig(
-        game_id="p4focus-" + secrets.token_hex(16), private_rng_seed=secrets.token_hex(32),
+        game_id=prefix + secrets.token_hex(16), private_rng_seed=secrets.token_hex(32),
         player_ids=(A, B), turn_order=(A, B), army_catalog=catalog,
         model_geometries=first.model_geometries + second.model_geometries,
         ruleset_descriptor=RulesetDescriptor.warhammer_40000_eleventh_chapter_approved_2026_27(
@@ -121,22 +121,22 @@ def proposal(actor, view, request, kind):
     return p
 
 
-def placement(actor, view, request):
+def placement(actor, view, request, *, points=POINTS):
     p = proposal(actor, view, request, "deployment_placement")
     ids = p["model_instance_ids"]
     require(p["player_id"] == actor and p["terrain_layout_id"] == LAYOUT
-            and len(set(ids)) == len(ids) == len(POINTS[actor]) and (actor != B or ids == [FORGE]))
+            and len(set(ids)) == len(ids) == len(points[actor]) and (actor != B or ids == [FORGE]))
     body = {key: p[key] for key in ("proposal_kind", "game_id", "ruleset_descriptor_hash", "setup_step",
                                     "player_id", "unit_instance_id", "placement_kind", "context")}
     body.update(proposal_request_id=p["request_id"], model_placements=[
         dict(army_id=ARMIES[actor], player_id=actor, unit_instance_id=p["unit_instance_id"],
              model_instance_id=model, pose=ranger.pose(*xyz))
-        for model, xyz in zip(ids, POINTS[actor], strict=True)])
+        for model, xyz in zip(ids, points[actor], strict=True)])
     return parameterized(body)
 
 
-def start():
-    session = create(configuration())
+def start(*, prefix="p4focus-", points=POINTS):
+    session = create(configuration(prefix=prefix))
     seen, last, placed = set(), {}, set()
     stage = "setup"
     deadline = time.monotonic() + 360
@@ -156,7 +156,7 @@ def start():
             return session, revision, request["request_id"]
         if kind == "submit_deployment_placement":
             require(stage == "setup" and actor not in placed and view["stage"] == "setup")
-            answer = placement(actor, view, request)
+            answer = placement(actor, view, request, points=points)
             placed.add(actor)
         elif kind == "select_deployment_unit":
             require(stage == "setup" and actor not in placed)
@@ -179,7 +179,7 @@ def start():
     raise SystemExit("P4 Battle Focus failed - preparation step limit")
 
 
-def board(view):
+def board(view, *, points=POINTS):
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
     seen = {A: set(), B: set()}
     for model, row in rows.items():
@@ -193,11 +193,11 @@ def board(view):
         require(all(type(n) in (int, float) for n in (*pose, point["z_inches"]))
                 and point["z_inches"] == 0 and pose not in seen[owner], "invalid or duplicate pose")
         seen[owner].add(pose)
-    require(all(seen[side] == set(POINTS[side]) for side in PLAYERS), "model missing or moved")
+    require(all(seen[side] == set(points[side]) for side in PLAYERS), "model missing or moved")
     return digest(rows)
 
 
-def snapshot(session, viewer, kind):
+def snapshot(session, viewer, kind, *, points=POINTS):
     revision, view = core.projection(session, viewer)
     meta = core.request(viewer, f"/sessions/{session}")
     core.check_metadata(meta, session, viewer)
@@ -214,7 +214,8 @@ def snapshot(session, viewer, kind):
             and request["is_parameterized"] is (kind == MOVE) and (view["pending_proposal"] is None) == (kind == SELECT),
             "wrong snapshot, viewer or movement decision")
     row = dict(viewer=viewer, revision=revision, cursor=meta["event_cursor"], request=request["request_id"],
-               decision=digest(ranger.decision(request)), rows=board(view), ledgers=digest(view["public_command_point_ledgers"]))
+               decision=digest(ranger.decision(request)), rows=board(view, points=points),
+               ledgers=digest(view["public_command_point_ledgers"]))
     return row, view, request
 
 

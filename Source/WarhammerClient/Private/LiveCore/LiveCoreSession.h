@@ -473,6 +473,7 @@ struct FLiveCoreWeaponGroups
 
 struct FLiveCoreShot
 {
+    FString AttackerModelId;
     FString WeaponId;
     FString ProfileId;
     FString WargearId;
@@ -525,10 +526,21 @@ struct FLiveCoreShootingOffer
     FString SourceRequestId;
     FString SourceResultId;
     FString VisibilityKey;
+    // AttackerModelId names the sole eligible observer, even on the squad offer.
+    bool bRangerRifle = false;
     TArray<FLiveCoreShot> Weapons;
     // Only the original single-choice workflow may infer a selection.
     int32 EligibleIndex = INDEX_NONE;
     int32 EligibleCount = 0;
+
+    FString WeaponLabel(int32 Index) const
+    {
+        if (!Weapons.IsValidIndex(Index)) { return {}; }
+        const auto& Shot = Weapons[Index];
+        if (bRangerRifle)
+        { return FString::Printf(TEXT("%s\n%d. %s"), *Shot.AttackerModelId, Index + 1, *Shot.WeaponName); }
+        return EligibleCount > 1 ? FString::Printf(TEXT("%d. %s"), Index + 1, *Shot.WeaponName) : Shot.WeaponName;
+    }
 };
 
 struct FLiveCoreDeclineOffer
