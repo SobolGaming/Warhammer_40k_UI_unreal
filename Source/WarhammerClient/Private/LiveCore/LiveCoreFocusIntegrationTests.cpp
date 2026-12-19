@@ -44,6 +44,9 @@ public:
             Warhammer::LiveCore::BoardGridTransforms(State, 5).Num() != 19)
         { return Finish(TEXT("Each delivered view must support both grid spacings on the same board.")); }
 
+        if (!CheckHover(State))
+        { return Finish(TEXT("Expected transient inspection of the first model in this viewer's current delivery.")); }
+
         if (!CheckRoster(State))
         { return Finish(TEXT("Expected two inspectable placed squads and no stale selection.")); }
 
@@ -62,6 +65,7 @@ public:
                 const auto& Current = Session->GetState();
                 bCleared = Current.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable &&
                     Current.RequestId.IsEmpty() && Current.Options.IsEmpty() && !Warhammer::LiveCore::CanInspect(Current) &&
+                    LastHover.Details(Current).IsEmpty() &&
                     !Warhammer::LiveCore::CanShowBoardGrid(Current, Id, Current.ViewerPlayerId, Current.ProjectionVersion) &&
                     Warhammer::LiveCore::BoardGridTransforms(Current, 1).IsEmpty() &&
                     Warhammer::LiveCore::PlacedUnitRows(Current).IsEmpty() &&
@@ -133,6 +137,17 @@ private:
                 { return Member.Equals(Model.Id, ESearchCase::CaseSensitive); })) { return false; }
         }
         return true;
+    }
+
+    Warhammer::LiveCore::FModelHover LastHover;
+
+    bool CheckHover(const FLiveCoreState& State)
+    {
+        if (!LastHover.Details(State).IsEmpty() || !LastHover.Update(State, 0)) { return false; }
+        const auto& First = State.Models[0];
+        const FString Text = LastHover.Details(State);
+        return Text.Contains(First.Id, ESearchCase::CaseSensitive) &&
+            Text.Contains(First.OwnerPlayerId, ESearchCase::CaseSensitive) && !LastHover.Update(State, 0);
     }
 
     bool CheckRoster(const FLiveCoreState& State)

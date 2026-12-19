@@ -52,5 +52,26 @@ struct FPlacedUnitRow
 };
 TArray<FPlacedUnitRow> PlacedUnitRows(const FLiveCoreState& State);
 int32 InspectPlacedUnit(const FLiveCoreState& State, const FPlacedUnitRow& Row, int32 SelectedModel);
+// One transient hit on the current board. No action focus, selection or command.
+class FModelHover
+{
+public:
+    // Return true only when the readout needs to change.
+    bool Update(const FLiveCoreState& State, int32 Hit);
+    bool Clear();
+    bool IsCurrent(const FLiveCoreState& State) const;
+    FString Details(const FLiveCoreState& State) const;
+
+private:
+    int32 Index = INDEX_NONE;
+    uint64 Delivery = 0;
+    int64 Revision = -1;
+    FString SessionId;
+    FString ViewerId;
+    FString ModelId;
+    FString OwnerId;
+    FVector Position = FVector::ZeroVector;
+};
+
 FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex);
 }

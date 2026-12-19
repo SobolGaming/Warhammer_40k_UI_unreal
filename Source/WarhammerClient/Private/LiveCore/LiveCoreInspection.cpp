@@ -237,6 +237,61 @@ int32 InspectPlacedUnit(const FLiveCoreState& State, const FPlacedUnitRow& Row, 
     return INDEX_NONE;
 }
 
+namespace
+{
+bool CanHoverModel(const FLiveCoreState& State, int32 Index)
+{
+    if (!CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot ||
+        !State.Models.IsValidIndex(Index)) { return false; }
+    const auto& Model = State.Models[Index];
+    if (Model.Id.IsEmpty() || Model.Id.Len() > 256 || Model.PositionInches.ContainsNaN()) { return false; }
+    for (const TCHAR C : Model.Id) { if (C < 32 || C == 127) { return false; } }
+    return Model.OwnerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) ||
+        Model.OwnerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive);
+}
+}
+
+bool FModelHover::IsCurrent(const FLiveCoreState& State) const
+{
+    if (Index == INDEX_NONE || Delivery != State.ProjectionVersion || Revision != State.ProjectionRevision ||
+        !SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) ||
+        !ViewerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
+        !CanHoverModel(State, Index)) { return false; }
+    const auto& Model = State.Models[Index];
+    return ModelId.Equals(Model.Id, ESearchCase::CaseSensitive) &&
+        OwnerId.Equals(Model.OwnerPlayerId, ESearchCase::CaseSensitive) && Position == Model.PositionInches;
+}
+
+bool FModelHover::Update(const FLiveCoreState& State, int32 Hit)
+{
+    if (Hit == Index && IsCurrent(State)) { return false; }
+    if (!CanHoverModel(State, Hit)) { return Clear(); }
+    const auto& Model = State.Models[Hit];
+    Index = Hit;
+    Delivery = State.ProjectionVersion;
+    Revision = State.ProjectionRevision;
+    SessionId = State.SessionId;
+    ViewerId = State.ViewerPlayerId;
+    ModelId = Model.Id;
+    OwnerId = Model.OwnerPlayerId;
+    Position = Model.PositionInches;
+    return true;
+}
+
+bool FModelHover::Clear()
+{
+    if (Index == INDEX_NONE) { return false; }
+    *this = FModelHover();
+    return true;
+}
+
+FString FModelHover::Details(const FLiveCoreState& State) const
+{
+    if (!IsCurrent(State)) { return {}; }
+    return FString::Printf(TEXT("Model   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f"),
+        *ModelId, *OwnerId, Position.X, Position.Y, Position.Z);
+}
+
 FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)
 {
     if (ShowDeclineSnapshot(State, State.SessionId, State.ViewerPlayerId, State.ProjectionVersion))
