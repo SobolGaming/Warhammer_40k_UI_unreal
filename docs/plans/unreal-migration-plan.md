@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 375, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 376, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,32 +10,24 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P3-SEL4 — Keep model identifiers readable in placement and path rows
 
-[PR #74](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/74) merged at 2026-12-19 16:06:52 UTC as `6dcc55471f38f047bb5216c299638d71fb9edf6b`. [PR #75](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/75) starts there on `codex/p3-ground-model-ids`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. P4-TR2 needed row numbers and start poses because the end of long model IDs could disappear in the action panel. Address this identification problem in the shared ground editor. Keep existing game behavior, camera and HUD layout elsewhere.
+[PR #74](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/74) merged at 2026-12-19 16:06:52 UTC as `6dcc55471f38f047bb5216c299638d71fb9edf6b`. Branch `codex/p3-ground-model-ids` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. P4-TR2 needed row numbers and start poses because the end of long model IDs could disappear in the action panel. Address this identification problem in the shared ground editor. Keep existing game behavior, camera and HUD layout elsewhere.
 
 ### Implementation
 
-- [x] Show the entire issued model ID in each editing and review row, including unbroken text and the numeric suffix. Keep row numbers and pick controls easy to distinguish.
-- [x] Preserve the model order, start pose, editable fields, draft lifetime, wire identities and viewer isolation. Leave Core authority and the other panels unchanged.
+- [ ] Show the entire issued model ID in each editing and review row, including unbroken text and the numeric suffix. Keep row numbers and pick controls easy to distinguish.
+- [ ] Preserve the model order, start pose, editable fields, draft lifetime, wire identities and viewer isolation. Leave Core authority and the other panels unchanged.
 
 ### Verification
 
-- [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated Ranger path check including recovery from an invalid move.
+- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated Ranger path check including recovery from an invalid move.
 - [ ] **P3ROWID-V1 — Read five full model IDs.** Open as A, hand off privately to B and refresh. In the compact editor check the full IDs, suffixes and row numbers of all five Rangers. Match starts and enter the five destinations in the linked procedure.
 - [ ] **P3ROWID-V2 — Check the reviewed identities and submit.** Double-click Review and check that nothing was sent. Check the full IDs and destinations in review and wide view. Edit and verify retention. Review again and confirm once. Check HTTP 200, one acceptance, cleared review and A’s next selection after private handoff. Verify both histories and close.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-ground-model-ids.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
-### Windows checks on 2026-12-19
+### Failed first screen check on 2026-12-19
 
-Code review of `7331c50` identified a risk of moving Confirm under a second click on Review. The repair preserves the space occupied by each pick button during review. Codex verified runtime `7f56b3a55063cad74bda8e374dfff82689d294c2` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [731 checks and both source reviews](evidence/2026-12-19-p3rowid-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. B recovered from one rejected path and submitted a quarter-inch ground move for five Rangers in A’s Movement phase. Both player histories confirmed all five paths and A’s next unit selection. The dedicated host exited normally in 2.59 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Larger squads, waypoints, other triggers and Linux remain unverified.
-
-### Verified Windows copy
-
-The tested Windows x64 Development Game at `7f56b3a` has 50 files (990,453,425 bytes). The nested executable SHA-256 is `c203eab2b6878999012123bb87a2dbe462d8af2d844fa2d0dc9205ccf3e4d6f1`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-ground-model-ids.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
-
-```powershell
-& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3rowid\7f56b3a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
-```
+[731 automated checks](evidence/2026-12-19-p3rowid-native.json) passed on `7f56b3a`. [P3ROWID-V2 failed](evidence/2026-12-19-p3rowid-failed.json) on that package. Double-clicking Review at the bottom of the compact five-row editor submitted the move. Both views confirmed the one accepted change from revision 88 to 91. No second command was issued. The earlier spacing change alone was insufficient. The repair separates the buttons horizontally and consumes double clicks on the rebuilt Edit and Confirm controls. Repeat all checks with a fresh game.
 
 ## P4-DEP4 — Deploy one rectangular vehicle during setup
 

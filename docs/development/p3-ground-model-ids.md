@@ -2,14 +2,6 @@
 
 Use the head of `codex/p3-ground-model-ids` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Core offers B’s Rangers an optional Path of the Outcast reaction after A moves. The helper accepts that offer once. Start at B’s pending path. Use the existing Ranger helper and its required private receipt name. The client never rolls the distance or decides eligibility.
 
-## Verified Windows copy
-
-The tested Windows x64 Development Game at `7f56b3a` has 50 files (990,453,425 bytes). The nested executable SHA-256 is `c203eab2b6878999012123bb87a2dbe462d8af2d844fa2d0dc9205ccf3e4d6f1`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
-
-```powershell
-& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3rowid\7f56b3a\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
-```
-
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
@@ -91,7 +83,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p3rowid-client-executable.txt' -R
 | 004 | 28.25 | 58.75 |
 | 005 | 30.75 | 58.75 |
 
-3. Double-click **Review draft**. Expect review with zero acceptances. Read the five full IDs again and verify their endpoints, the preview and unchanged revision. Maximize the window to see the short amber lines above the pink destinations. Check the wide view keeps the identifiers readable. Choose **Edit draft**, verify retention and review again. No command should have been accepted.
+3. Double-click **Review draft**. Expect review with zero acceptances. Confirm should be on the right, clear of the point where you clicked Review. Read the five full IDs again and verify their endpoints, the preview and unchanged revision. Maximize the window to see the short amber lines above the pink destinations. Check the wide view keeps the identifiers readable. Choose **Edit draft**, verify retention and review again. No command should have been accepted.
 
 ## P3ROWID-V2 — Check the reviewed identities and submit
 
