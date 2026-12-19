@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 325, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 326, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI12 — Show the defender’s paid invulnerable save result
+
+[PR #58](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/58) merged at 2026-12-19 09:10:06 UTC as `9e85b808bef129b73d430d7d3ca136a147d2c0a8`. Branch `codex/p5-melee-save` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue [the paid hit route](../development/p5-return-fight.md) from A’s first save and reuse the [single-die result](../development/p5-melee-reroll.md) display pattern.
+
+### Implementation
+
+- [ ] On A’s issued first invulnerable save against B’s Strike, submit the paid Command Re-roll exactly once and show the original face, replacement, Core success or failure and CP spent. Never infer the outcome from a die threshold.
+- [ ] Match the paid result to the issued decision, die, save and new projection in one bounded viewer history read. Suppress ambiguous results and paid dice superseded by earlier lethal damage and clear on refresh or private handoff.
+- [ ] Stop at the next decision. Record survival or destruction as observed. Leave other save kinds, multi-model allocation and answering the next request outside this change.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Verify both histories, CP ledgers, post-save health, next decision and normal exits.
+- [ ] **P5SAVE-V1 — Pay for the first save.** Check A’s face, defender, cost and B’s active turn. Refresh without a submission. Pay once, verify HTTP 200, one acceptance, the replacement and Core result.
+- [ ] **P5SAVE-V2 — Clear the result.** Check the next request and resulting board. Refresh and hand off to B. Verify no stale result or duplicate submission. Close and compare both histories and cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-melee-save.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-FI11 — Return the attack and finish the Fight with both vehicles in play
 
