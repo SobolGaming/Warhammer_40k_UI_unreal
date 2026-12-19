@@ -2,6 +2,14 @@
 
 Use the head of `codex/p5-selected-fighter` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Use the two-vehicle development game. The helper reaches B’s Charge phase, selects the single enemy, completes one Charge Move, declines Crushing Impact, resolves both Fight start offers and plays both Pile In answers before declining Hack and Slash. B selects its fighter, opening Apoplectic Clarity.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `af7e020` has 50 files (984,821,937 bytes). The nested executable SHA-256 is `812e7d4bef9bf4f19e4711f498b93b5a97bcca09cea1fc6858afbd43416cd1cb`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5clarity\af7e020\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
