@@ -2627,6 +2627,13 @@ void FLiveCoreScene::RebuildBoard()
             ModelTokens.Add(Box(Location, Warhammer::LiveCore::SupportSizeCm(Support.LengthInches, Support.WidthInches),
                 ModelBlue, Warhammer::LiveCore::SupportRotation(Model.FacingDegrees, Support.RotationDegrees)));
         }
+        else if (Model.Ellipse.IsSet())
+        {
+            const auto& Support = Model.Ellipse.GetValue();
+            const FVector SizeCm = Warhammer::LiveCore::SupportSizeCm(Support.LengthInches, Support.WidthInches);
+            ModelTokens.Add(Mesh(Cylinder.Get(), Location, SizeCm / 100.0,
+                Warhammer::LiveCore::SupportRotation(Model.FacingDegrees, Support.RotationDegrees), ModelBlue));
+        }
         else
         {
             ModelTokens.Add(Disc(Location, Model.RadiusInches, Height, ModelBlue));

@@ -74,6 +74,20 @@ struct FLiveCoreRectangle
     }
 };
 
+// Full support dimensions in the model's local frame. Inspection only.
+struct FLiveCoreEllipse
+{
+    double LengthInches = 0.0;
+    double WidthInches = 0.0;
+    double RotationDegrees = 0.0;
+
+    bool operator==(const FLiveCoreEllipse& Other) const
+    {
+        return LengthInches == Other.LengthInches && WidthInches == Other.WidthInches &&
+            RotationDegrees == Other.RotationDegrees;
+    }
+};
+
 struct FLiveCoreWounds
 {
     int32 Remaining;
@@ -91,6 +105,7 @@ struct FLiveCoreModel
     TOptional<FLiveCoreWounds> Wounds = {};
     // Current visible battlefield identity only. Never an original army selection or a command target.
     FString PlacedUnitId = {};
+    TOptional<FLiveCoreEllipse> Ellipse = {};
 };
 
 // Original pre-session selection identities, not inferred current formation or

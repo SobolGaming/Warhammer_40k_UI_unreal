@@ -73,6 +73,21 @@ bool ClipAxis(double Origin, double Direction, double Min, double Max, double& E
     return Entry <= Exit;
 }
 
+bool ClipDisc(double X, double Y, double DX, double DY, double Radius, double& Entry, double& Exit)
+{
+    const double A = DX * DX + DY * DY;
+    const double B = X * DX + Y * DY;
+    const double C = X * X + Y * Y - Radius * Radius;
+    if (!FMath::IsFinite(A) || !FMath::IsFinite(B) || !FMath::IsFinite(C)) { return false; }
+    if (A == 0.0) { return C <= 0.0; }
+    const double Discriminant = B * B - A * C;
+    if (!FMath::IsFinite(Discriminant) || Discriminant < 0.0) { return false; }
+    const double Root = FMath::Sqrt(Discriminant);
+    Entry = FMath::Max(Entry, (-B - Root) / A);
+    Exit = FMath::Min(Exit, (-B + Root) / A);
+    return Entry <= Exit;
+}
+
 bool TokenHit(const FVector& Offset, const FVector& Ray, const FLiveCoreModel& Model, double& Entry)
 {
     double Exit = TNumericLimits<double>::Max();
@@ -92,18 +107,24 @@ bool TokenHit(const FVector& Offset, const FVector& Ray, const FLiveCoreModel& M
             ClipAxis(Start.Y, LocalRay.Y, -Half.Y, Half.Y, Entry, Exit);
     }
 
+    if (Model.Ellipse.IsSet())
+    {
+        const auto& Support = Model.Ellipse.GetValue();
+        const FVector Half = SupportSizeCm(Support.LengthInches, Support.WidthInches) * 0.5;
+        if (Half.ContainsNaN() || Half.X <= 0.0 || Half.Y <= 0.0 ||
+            !FMath::IsFinite(Support.RotationDegrees) || !FMath::IsFinite(Model.FacingDegrees)) { return false; }
+        const FRotator Rotation = SupportRotation(Model.FacingDegrees, Support.RotationDegrees);
+        const FVector Start = Rotation.UnrotateVector(Offset);
+        const FVector LocalRay = Rotation.UnrotateVector(Ray);
+        // Map the ellipse to a unit disc. Do not renormalize the transformed ray.
+        // Entry and Exit must still agree with the height interval and other tokens.
+        return ClipDisc(Start.X / Half.X, Start.Y / Half.Y, LocalRay.X / Half.X, LocalRay.Y / Half.Y,
+            1.0, Entry, Exit);
+    }
+
     const double Radius = Model.RadiusInches * CmPerInch;
-    if (!FMath::IsFinite(Radius) || Radius <= 0.0) { return false; }
-    const double A = Ray.X * Ray.X + Ray.Y * Ray.Y;
-    const double B = Offset.X * Ray.X + Offset.Y * Ray.Y;
-    const double C = Offset.X * Offset.X + Offset.Y * Offset.Y - Radius * Radius;
-    if (A == 0.0) { return C <= 0.0; }
-    const double Discriminant = B * B - A * C;
-    if (Discriminant < 0.0) { return false; }
-    const double Root = FMath::Sqrt(Discriminant);
-    Entry = FMath::Max(Entry, (-B - Root) / A);
-    Exit = FMath::Min(Exit, (-B + Root) / A);
-    return Entry <= Exit;
+    return FMath::IsFinite(Radius) && Radius > 0.0 &&
+        ClipDisc(Offset.X, Offset.Y, Ray.X, Ray.Y, Radius, Entry, Exit);
 }
 }
 
@@ -329,6 +350,12 @@ FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)
         {
             const auto& Support = Model.Rectangle.GetValue();
             Text += FString::Printf(TEXT("\nRectangular support (in)   %.3f x %.3f   Local Rotation   %.3f°"),
+                Support.LengthInches, Support.WidthInches, Support.RotationDegrees);
+        }
+        else if (Model.Ellipse.IsSet())
+        {
+            const auto& Support = Model.Ellipse.GetValue();
+            Text += FString::Printf(TEXT("\nElliptical support (in)   %.3f x %.3f   Local Rotation   %.3f°"),
                 Support.LengthInches, Support.WidthInches, Support.RotationDegrees);
         }
         if (Model.Wounds.IsSet())

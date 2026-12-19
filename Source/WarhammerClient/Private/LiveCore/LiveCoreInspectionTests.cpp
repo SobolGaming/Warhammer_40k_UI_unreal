@@ -207,6 +207,65 @@ bool FLiveCoreRectangularRayTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEllipticalRayTest,
+    "Warhammer.LiveCore.Unit.Inspection.EllipticalRay", InspectionFlags)
+bool FLiveCoreEllipticalRayTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    FLiveCoreModel Circle = State.Models[0];
+    Circle.Id = TEXT("model:Z/Issued");
+    State.Models[0].RadiusInches = 0;
+    State.Models[0].FacingDegrees = 0;
+    State.Models[0].Ellipse = FLiveCoreEllipse{120.0 / 25.4, 92.0 / 25.4, 0};
+    TestTrue(TEXT("Show full support dimensions in inches"),
+        ModelSummary(State, 0).Contains(TEXT("Elliptical support (in)   4.724 x 3.622   Local Rotation   0.000°")));
+
+    // Independent display oracle for the shifted board and a 120 x 92 mm support.
+    // Semiaxes are 6 and 4.6 cm. At X = 4.8 cm the curved edge is at Y = 2.76 cm.
+    const FVector Base(10.795, 8.89, 6.985);
+    const FVector Above = Base + FVector(0, 0, 100);
+    auto Pick = [&](double X, double Y) { return PickModel(State, Above + FVector(X, Y, 0), FVector::DownVector); };
+    TestTrue(TEXT("Length along X"), Pick(5.99, 0) == 0 && Pick(6.01, 0) == INDEX_NONE);
+    TestTrue(TEXT("Width along Y"), Pick(0, -4.59) == 0 && Pick(0, -4.61) == INDEX_NONE);
+    TestTrue(TEXT("Curved edge inside both the bounding box and outer circle"),
+        Pick(4.8, 2.75) == 0 && Pick(4.8, 2.77) == INDEX_NONE);
+    TestEqual(TEXT("Ray pointing away"), PickModel(State, Above, FVector::UpVector), INDEX_NONE);
+    TestEqual(TEXT("Side near the tangent"), PickModel(State, Base + FVector(-10, 4.59, 1), FVector::ForwardVector), 0);
+    TestEqual(TEXT("Just outside the tangent"), PickModel(State, Base + FVector(-10, 4.61, 1), FVector::ForwardVector), INDEX_NONE);
+
+    // The sum wraps to 45 degrees in Core, reflected to -45 degrees for display.
+    State.Models[0].FacingDegrees = 345.25;
+    State.Models[0].Ellipse->RotationDegrees = 59.75;
+    TestTrue(TEXT("Both rotations and handedness determine the long axis"),
+        Pick(4.24, -4.24) == 0 && Pick(4.25, -4.25) == INDEX_NONE && Pick(4.24, 4.24) == INDEX_NONE);
+    const FVector Toward(-1, 1, 0);
+    TestEqual(TEXT("Rotated side below cap"), PickModel(State, Base + FVector(12, -12, 1.39), Toward), 0);
+    TestEqual(TEXT("Above cap"), PickModel(State, Base + FVector(12, -12, 1.41), Toward), INDEX_NONE);
+    TestEqual(TEXT("Below raised base"), PickModel(State, Base + FVector(12, -12, -0.01), Toward), INDEX_NONE);
+    TestEqual(TEXT("Oblique cap hit"), PickModel(State, Base + FVector(18, -18, 12), FVector(-3, 3, -2)), 0);
+    TestEqual(TEXT("Oblique crossing below base"), PickModel(State, Base + FVector(18, -18, 12), FVector(-1, 1, -2)), INDEX_NONE);
+    const FString Summary = ModelSummary(State, 0);
+    TestTrue(TEXT("Inspector keeps pose facing separate from the local support rotation"),
+        Summary.Contains(State.Models[0].Id, ESearchCase::CaseSensitive) && Summary.Contains(TEXT("player-b")) &&
+        Summary.Contains(TEXT("Facing   345.250°")) && Summary.Contains(TEXT("Local Rotation   59.750°")) &&
+        !Summary.Contains(TEXT("Rectangular support")));
+    FModelHover Hover;
+    TestTrue(TEXT("Hover uses the same hit"), Hover.Update(State, Pick(4.24, -4.24)) &&
+        Hover.Details(State).Contains(State.Models[0].Id, ESearchCase::CaseSensitive));
+    State.Models.Add(Circle);
+    TestEqual(TEXT("Equal cap heights use case-sensitive ID order"), Pick(0, 0), 1);
+    const FVector Side = Base + FVector(-10, 0, 1);
+    TestEqual(TEXT("The wider ellipse is closer from the side"), PickModel(State, Side, FVector::ForwardVector), 0);
+    State.Models[1].PositionInches.X -= 2;
+    TestEqual(TEXT("Compare hit distances in world centimetres"), PickModel(State, Side, FVector::ForwardVector), 1);
+    State.bHandoffPending = true;
+    TestTrue(TEXT("Handoff hides the details and suppresses picking"), Pick(0, 0) == INDEX_NONE &&
+        Hover.Details(State).IsEmpty() && !ModelSummary(State, 0).Contains(TEXT("Elliptical support")));
+    TestEqual(TEXT("Inspection stays local"), State.AcceptedActionCount, 0);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInspectionDisclosureTest,
     "Warhammer.LiveCore.Unit.Inspection.CurrentViewerOnly", InspectionFlags)
 bool FLiveCoreInspectionDisclosureTest::RunTest(const FString& Parameters)
