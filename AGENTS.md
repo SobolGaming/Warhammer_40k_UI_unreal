@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P3-SEL3** on `codex/p3-board-hover` from PR #67 merge `9503236`. Follow [Board hover](docs/development/p3-board-hover.md) with Core 49.3.0. Stop at the placed unit’s movement actions.
+
 Completed **[P3-GRID1 / PR #67](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/67)** on `codex/p3-board-grid` from PR #66 merge `336e4f5`. Follow [Board grid](docs/development/p3-board-grid.md) with Core 49.3.0. Acceptance ends at the placed unit’s movement actions. [668 checks](docs/plans/evidence/2026-12-19-p3grid-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p3grid-visible.json) passed. No owner retest is required.
 
 Completed **[P3-SEL2 / PR #66](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/66)** on `codex/p3-roster-focus` from PR #65 merge `a853066`. Follow [Roster focus](docs/development/p3-roster-focus.md) with Core 49.3.0. Acceptance ends at the placed unit’s movement actions. [666 checks](docs/plans/evidence/2026-12-19-p3roster-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p3roster-visible.json) passed. No owner retest is required.

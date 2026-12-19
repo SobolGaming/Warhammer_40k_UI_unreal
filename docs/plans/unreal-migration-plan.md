@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 352, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 353, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL3 — Inspect a placed model by pointing at it without changing selection
+
+[PR #67](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/67) merged at 2026-12-19 13:32:10 UTC as `95032361550522f096c2f186ae80e18b6386e6f9`. Branch `codex/p3-board-hover` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep overlap cycling, attached units, new shapes and persistent preferences separate.
+
+### Implementation
+
+- [ ] Use the current viewer’s placed models and the existing camera-aware picker. Show the pointed model’s identity, owner and position in Core inches.
+- [ ] Keep pointing independent of selection, camera input, command submission and action focus. Use the existing compact and wide HUD.
+- [ ] Clear transient information when the pointer leaves the board, while dragging and on focus loss, invalidation, handoff or teardown.
+
+### Verification
+
+- [ ] Run both reviews, pointer and lifetime tests, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated Movement game through the first unit selection. Check both views and the unchanged models.
+- [ ] **P3HOVER-V1 — Inspect without selecting.** Test A and B in a compact window. Compare a temporary readout with a different selected model. Check empty ground and panel clearing, no acceptance and no revision change on refresh.
+- [ ] **P3HOVER-V2 — Switch viewers and submit once.** Hand off privately to B. Test pointing in a wide window and check that B has no action. Hand back and submit only the placed unit. Verify HTTP 200, one acceptance, the original model positions, the three actions and normal shutdown.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p3-board-hover.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P3-GRID1 — Add a toggleable world grid without snapping
 
