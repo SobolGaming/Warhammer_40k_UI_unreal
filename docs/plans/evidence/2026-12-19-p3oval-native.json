@@ -1,0 +1,161 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "a0ef50f339255036aa12c31acedc17dc42d9af56",
+  "criteria": "9e235be10bcd33ec03c699760c4022d48582e121",
+  "runtimeSource": "b949ac1ceb69d597339c639ddd9f182758087095",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990892209,
+    "executableSha256": "c34575295c62d2a0c7c4ad3ff0b985afe5d71e350efa2708fcba78896a6c1e11",
+    "inventory": {
+      "privatePath": ".local/development/p3oval-outside-copy.json",
+      "sha256": "99f8ca80f7e21a42a141282a9c8e82dfe8d9f05d94f78c4c1d5fec3bb34de17c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3oval-package-result.json",
+      "sha256": "189dff381e877d04a8d81e896712ed718363ae527b18e0aec808c23fde450b10"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T170120Z-6e6788e6/uat-stdout.log",
+      "sha256": "a17ec2ac0e7a6b3058477d057fa2a203e8bf72c73b03e4094925b9d5b4b90fc7"
+    },
+    "startedUtc": "2026-12-19T17:01:20.7715252Z",
+    "finishedUtc": "2026-12-19T17:02:13.3245202Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3oval-offline.json",
+    "sha256": "f9c27ab4dc07ef094d165ce5406cbe26c535060a92ccc406b8f450fe3cad6acc"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T170258Z-6948c9a509744807a8b1b13e6a4289ec/result.json",
+        "sha256": "eed3af181769eda9ee0b1050e776eac427803b9ea16c98cc82e20166c0b8e3d5"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T170305Z-2aa27adef6ba4a279a4bce87e068fd13/result.json",
+        "sha256": "8ea3886574310c17ab592ffc1324f3a7a8867f13b0370720aaf247aa7f2d742b"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 170,
+      "report": {
+        "privatePath": ".local/development/p3oval-unit-20261219T170217Z/result.json",
+        "sha256": "55e404e11e3d8f4f8ea6c982d9ed5b9b92f7b880db30ae1b0673fce769404a7c"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T170351Z-1ee2320190e64cc7acdd725b4a3664c3/result.json",
+        "sha256": "c11dff22e71a1d08ffbf04b43a6d085431e1192ca106585712552acb2554dae9"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3oval-attach-result.json",
+        "sha256": "a9b09c3fc9490e8715ee3541b1c2953498ec531c75d757b7872159f329c09a0b"
+      }
+    },
+    "OvalSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3oval-ingress-20261219T170507Z/result.json",
+        "sha256": "87f71b39c82d3af29c429b1f4e3ac0b6f249e6d8e31b6359d4149692c977bb87"
+      },
+      "views": {
+        "privatePath": ".local/development/p3oval-ingress-verification.json",
+        "sha256": "70f61ef6e3e8c7842187ec615f3cec503777d4205fa59498f5771a9515897001"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T170412Z-ff7c2c1589b94ecd9ad395277f5f70be/receipt.json",
+      "sha256": "e62b0ee39b8f79b391b511da3c0295e70dd8a163e73157b54c7327d49c9cdc86"
+    },
+    "normalExitSeconds": 1.409188,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p3oval-real-outer-stop.json",
+    "sha256": "acd569a2204e09ad0162b96624a3d55a71c07e6ee9a38df3ed5025996b3f2915"
+  },
+  "testsFinishedUtc": "2026-12-19T17:05:25.8563196Z",
+  "helperRevision": "b949ac1ceb69d597339c639ddd9f182758087095",
+  "offlineVerifier": {
+    "passed": 417,
+    "report": {
+      "privatePath": ".local/development/p3oval-verifier.json",
+      "sha256": "29b6e3ba972833fc1e125b987ac77028118b846defafdc59123d37e817027726"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "No C4701 warnings in this incremental build. The earlier full build reported existing E02 warnings for Pixel and Origin. E02 remains unchanged.",
+  "automatedPassed": 749,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3oval-code.md",
+      "sha256": "7431471799a5945f73efeaf0c1274a9663a57dc69e8ca7267984ff1ce8996136"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3oval-req.md",
+      "sha256": "f40fa7c06214a5a350991eaa618bcc24ca91b6d3835962adf598ea3d1b2f163b"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-oval-inspection.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "Both players inspected the two placed vehicles. The original Movement request and public poses stayed unchanged. The dedicated host exited normally in 1.41 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Ellipse placement, moves, additional support shapes and Linux remain unverified.",
+  "superseded": {
+    "source": "edd2b0d9c71fb4375f47fe844cb579eca40c84a4",
+    "code": {
+      "privatePath": ".local/development/p3oval-initial-edd2b0d/p3oval-code.md",
+      "sha256": "a6bc9f255251b6d5d5b8b984a2587deb9bc416d1c36dbc10575709c97606fff1"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3oval-initial-edd2b0d/p3oval-req.md",
+      "sha256": "bc5e47a543f219ae3cb5af074c396afc96490a6f257cb62c54929447c2830aca"
+    },
+    "unit": {
+      "privatePath": ".local/development/p3oval-initial-edd2b0d/p3oval-unit-summary.json",
+      "sha256": "66eff3d720e199e373e5f58681681fc8463b1a8b5ab64de94d61dfb18131127f"
+    },
+    "resources": {
+      "privatePath": ".local/development/p3oval-initial-edd2b0d/p3oval-resource-result.json",
+      "sha256": "4d07ad2a4ccfb975ea05508640961184fd42633449c99a56cc500dd6522e65de"
+    },
+    "live": {
+      "privatePath": ".local/development/p3oval-initial-edd2b0d/p3oval-ingress-summary.json",
+      "sha256": "75b3142cb3f3ec1a2987f90686dbe9db4f0d50620faac1a019a4ce0672e3acaa"
+    },
+    "status": "Requirements review found an oval with length below width could pass parsing. Superseded before graphical checks."
+  }
+}

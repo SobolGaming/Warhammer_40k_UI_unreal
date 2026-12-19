@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 382, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 383, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P3-OVAL1 — Inspect placed elliptical supports on the board
 
-[PR #76](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/76) merged at 2026-12-19 16:54:44 UTC as `a0ef50f339255036aa12c31acedc17dc42d9af56`. Branch `codex/p3-oval-inspection` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Inspect a placed Forgefiend with an elliptical support alongside a Lord of Skulls with a rectangular support. Defer placement and movement editing for elliptical models.
+[PR #76](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/76) merged at 2026-12-19 16:54:44 UTC as `a0ef50f339255036aa12c31acedc17dc42d9af56`. [PR #77](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/77) starts there on `codex/p3-oval-inspection`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Inspect a placed Forgefiend with an elliptical support alongside a Lord of Skulls with a rectangular support. Defer placement and movement editing for elliptical models.
 
 ### Implementation
 
-- [ ] Read a centered ellipse from the public model row with validated dimensions and rotation. Keep invalid or unsupported shapes out of editing. Preserve circles and rectangles.
-- [ ] Show the scaled and oriented support. Use the rotated ellipse for pointer inspection and selection. Show its dimensions in inches.
-- [ ] Preserve viewer isolation. Leave the first Movement choice and all other commands unanswered.
+- [x] Read a centered ellipse from the public model row with validated dimensions and rotation. Keep invalid or unsupported shapes out of editing. Preserve circles and rectangles.
+- [x] Show the scaled and oriented support. Use the rotated ellipse for pointer inspection and selection. Show its dimensions in inches.
+- [x] Preserve viewer isolation. Leave the first Movement choice and all other commands unanswered.
 
 ### Verification
 
-- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and dedicated live inspection. Verify the unchanged decision, revision and both player views.
+- [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and dedicated live inspection. Verify the unchanged decision, revision and both player views.
 - [ ] **P3OVAL-V1 — Inspect the Forgefiend.** Open as A in a compact window. Inspect both models and their supports. Zoom in. Check the long axis and a point just outside the ellipse within its enclosing rectangle. Refresh and confirm zero acceptances.
 - [ ] **P3OVAL-V2 — Check both views without submitting.** Verify private handoff, maximize as B, inspect the same model and verify B cannot act for A. Return to A and check the original Movement choice is still pending. Close.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-oval-inspection.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Requirements review of `edd2b0d` found that the parser accepted a malformed oval with length below width. The repair rejects that input without replacing the previous board. Equal axes and rectangles wider than their length remain valid. Codex verified runtime `b949ac1ceb69d597339c639ddd9f182758087095` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [749 checks and both source reviews](evidence/2026-12-19-p3oval-native.json) passed. No C4701 warnings in this incremental build. The earlier full build reported existing E02 warnings for Pixel and Origin. E02 remains unchanged. Both players inspected the two placed vehicles. The original Movement request and public poses stayed unchanged. The dedicated host exited normally in 1.41 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Ellipse placement, moves, additional support shapes and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `b949ac1` has 50 files (990,892,209 bytes). The nested executable SHA-256 is `c34575295c62d2a0c7c4ad3ff0b985afe5d71e350efa2708fcba78896a6c1e11`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-oval-inspection.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3oval\b949ac1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SH8 — Let a selected shooter declare no attacks
 

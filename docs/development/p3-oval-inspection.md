@@ -2,6 +2,14 @@
 
 Use the head of `codex/p3-oval-inspection` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Read a placed elliptical support through both players’ views. Leave A’s Movement decision unanswered. Keep this host running until verification finishes. The development server has no persistent game store.
 
+## Verified Windows copy
+
+The tested Windows x64 Development Game at `b949ac1` has 50 files (990,892,209 bytes). The nested executable SHA-256 is `c34575295c62d2a0c7c4ad3ff0b985afe5d71e350efa2708fcba78896a6c1e11`. No rebuild is needed here. Start the server and prepare a fresh session using the two-terminal setup below. The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3oval\b949ac1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
