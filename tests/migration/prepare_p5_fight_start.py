@@ -56,7 +56,12 @@ def ability(issued, game, actor):
                                          generic_rule_effect_records=[record]))
             and record["owner_player_id"] == actor and record["selected_target_unit_instance_id"] == units[enemy]
             and record["source_unit_instance_id"] == units[actor] and record["source_model_instance_id"] is None
-            and record["immediate_effect_kind"] == "force_battle_shock_test" and detail["rule_ir_hash"] == context["rule_ir_hash"]
+            and record["immediate_effect_kind"] == "force_battle_shock_test" and "immediate_effect_condition" not in record
+            and detail["conditions"] == [] and detail["duration"] is None and detail["rule_ir_hash"] == context["rule_ir_hash"]
+            and detail["catalog_selected_target"]["hook_id"] == context["hook_id"]
+            and detail["catalog_selected_target"]["attack_sequence_id"] is None
+            and "attack_sequence_completed_event_id" not in detail["catalog_selected_target"]
+            and re.fullmatch(r"view-window-[0-9a-f]{64}", detail["context"]["timing_window_id"])
             and effect["kind"] == "set_contextual_status", "wrong selected effect")
     params = {p["key"]: p["value"] for p in effect["parameters"]}
     expected = dict(reason="forced_by_ability", required=True, roll_modifier=-1, rules_context="battle_shock",

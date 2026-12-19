@@ -1514,6 +1514,25 @@ bool PairOpportunity(const TSharedPtr<FJsonObject>& Pending, const TArray<TShare
     return true;
 }
 
+// Core's modifier type is an integer. Keep the number token distinct from -1.0 or -1e0.
+bool IsMinusOne(const TSharedPtr<FJsonObject>& Source, const TCHAR* Key)
+{
+    const auto Value = Field(Source, Key);
+    FString Token;
+    return Value && Value->Type == EJson::Number && Value->PreferStringRepresentation() &&
+        Value->TryGetString(Token) && Exact(Token, TEXT("-1"));
+}
+
+bool FightHexId(const FString& Value)
+{
+    if (Value.Len() != 64) { return false; }
+    for (TCHAR C : Value)
+    {
+        if (!(C >= TEXT('0') && C <= TEXT('9')) && !(C >= TEXT('a') && C <= TEXT('f'))) { return false; }
+    }
+    return true;
+}
+
 // Fight starts with an optional catalog ability. Actors can alternate while the turn stays with the charger.
 TOptional<FLiveCoreFightStart> FightStartOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
@@ -1533,11 +1552,7 @@ TOptional<FLiveCoreFightStart> FightStartOffer(const TSharedPtr<FJsonObject>& Pr
         !IsString(Pending, TEXT("actor_id"), *Actor) || !PairOpportunity(Pending, Options) ||
         !String(Payload, TEXT("source_unit_instance_id"), Result.UnitId) || !SafeId(Result.UnitId) ||
         !String(Payload, TEXT("ability_name"), Result.Ability) || !Exact(Result.Ability, TEXT("Terror of Khorne")) ||
-        !String(Payload, TEXT("rule_ir_hash"), Hash) || Hash.Len() != 64) { return {}; }
-    for (TCHAR C : Hash)
-    {
-        if (!(C >= TEXT('0') && C <= TEXT('9')) && !(C >= TEXT('a') && C <= TEXT('f'))) { return {}; }
-    }
+        !String(Payload, TEXT("rule_ir_hash"), Hash) || !FightHexId(Hash)) { return {}; }
 
     const FString Rule = TEXT("gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:rampaging-terrors");
     const TCHAR* Selection = TEXT("terror-01-target");
@@ -1575,7 +1590,7 @@ TOptional<FLiveCoreFightStart> FightStartOffer(const TSharedPtr<FJsonObject>& Pr
     };
     const auto Mapping = OnlyObject(Payload, TEXT("available_catalog_selected_target_options"));
     FString SelectId;
-    if (!Common(Payload) || !IsString(Clause, TEXT("clause_id"), Selection) ||
+    if (!Common(Payload) || Payload->Values.Num() != 20 || !IsString(Clause, TEXT("clause_id"), Selection) ||
         !IsString(Object(Clause, TEXT("target")), TEXT("kind"), TEXT("enemy_unit")) ||
         !String(Mapping, TEXT("option_id"), SelectId) || !String(Mapping, TEXT("target_unit_instance_id"), Result.TargetId) ||
         Mapping->Values.Num() != 2 || !SafeId(Result.TargetId) || Exact(Result.TargetId, Result.UnitId) ||
@@ -1592,13 +1607,18 @@ TOptional<FLiveCoreFightStart> FightStartOffer(const TSharedPtr<FJsonObject>& Pr
     const auto Decline = Object(Pass, TEXT("payload"));
     const auto Record = OnlyObject(Choice, TEXT("generic_rule_effect_records"));
     bool bUse = false, bPass = false;
+    const auto Expiration = Object(Record, TEXT("expiration"));
     if (!IsString(Use, TEXT("option_id"), *SelectId) || !IsString(Use, TEXT("label"), *(TEXT("Select ") + Result.TargetId)) ||
         !IsString(Pass, TEXT("label"), TEXT("Do not use this ability")) || !Common(Choice) || !Common(Decline) ||
+        Choice->Values.Num() != 21 || Decline->Values.Num() != 21 ||
         !Boolean(Decline, TEXT("use_ability"), bPass) || bPass || !Null(Decline, TEXT("selected_catalog_target_effect")) ||
         !ExactStrings(Decline, TEXT("generic_rule_effect_records"), {}) ||
         !Boolean(Choice, TEXT("use_ability"), bUse) || !bUse ||
         !Exact(OfferDigest(Mapping), OfferDigest(Object(Choice, TEXT("selected_catalog_target_effect")))) ||
-        !MatchesAbility(Record) || !IsString(Record, TEXT("owner_player_id"), *Actor) ||
+        !MatchesAbility(Record) || Record->Values.Num() != 17 || Field(Record, TEXT("immediate_effect_condition")) ||
+        !IsString(Record, TEXT("owner_player_id"), *Actor) ||
+        !IsString(Expiration, TEXT("expiration_kind"), TEXT("end_phase")) || !MatchesInteger(Expiration, TEXT("battle_round"), Round) ||
+        !IsString(Expiration, TEXT("phase"), TEXT("fight")) || !IsString(Expiration, TEXT("player_id"), *Active) ||
         !IsString(Record, TEXT("source_rule_id"), *Rule) || !IsString(Record, TEXT("started_phase"), TEXT("fight")) ||
         !MatchesInteger(Record, TEXT("started_battle_round"), Round) || !IsString(Record, TEXT("effect_clause_id"), EffectId) ||
         !MatchesInteger(Record, TEXT("effect_index"), 0) || !IsString(Record, TEXT("selected_target_unit_instance_id"), *Result.TargetId) ||
@@ -1610,7 +1630,17 @@ TOptional<FLiveCoreFightStart> FightStartOffer(const TSharedPtr<FJsonObject>& Pr
     const auto Context = Object(Detail, TEXT("context"));
     const auto Trigger = Object(Context, TEXT("trigger_payload"));
     const auto Effect = Object(Detail, TEXT("effect"));
+    const auto EffectTarget = Object(Detail, TEXT("target"));
+    FString TimingId;
+    bool bPersist = false;
     if (!IsString(Detail, TEXT("effect_kind"), TEXT("generic_rule_execution")) ||
+        !Null(Detail, TEXT("duration")) || !ExactStrings(Detail, TEXT("conditions"), {}) ||
+        !IsString(EffectTarget, TEXT("kind"), TEXT("selected_target")) || !ExactStrings(EffectTarget, TEXT("parameters"), {}) ||
+        !IsString(Binding, TEXT("hook_id"), TEXT("catalog-ir:selected-target-effect")) ||
+        Field(Binding, TEXT("attack_sequence_completed_event_id")) || Binding->Values.Num() != 10 ||
+        !String(Context, TEXT("timing_window_id"), TimingId) || !TimingId.RemoveFromStart(TEXT("view-window-"), ESearchCase::CaseSensitive) ||
+        !FightHexId(TimingId) || !Null(Context, TEXT("target_player_id")) ||
+        !Boolean(Context, TEXT("record_persisting_effects"), bPersist) || bPersist ||
         !IsString(Detail, TEXT("rule_id"), *(Rule + TEXT(":rule"))) || !IsString(Detail, TEXT("source_id"), *Rule) ||
         !IsString(Detail, TEXT("rule_ir_hash"), *Hash) || !IsString(Detail, TEXT("clause_id"), EffectId) ||
         !MatchesInteger(Detail, TEXT("effect_index"), 0) || !ExactStrings(Detail, TEXT("target_unit_instance_ids"), {*Result.TargetId}) ||
@@ -1639,10 +1669,13 @@ TOptional<FLiveCoreFightStart> FightStartOffer(const TSharedPtr<FJsonObject>& Pr
         return Match;
     };
     const auto Timing = Object(Clause, TEXT("trigger"));
-    bool bRequired = false;
-    double Modifier = 0.0;
+    bool bRequired = false, bOptionalTiming = false;
     const TArray<TSharedPtr<FJsonValue>>* Parameters = nullptr;
     if (!IsString(Timing, TEXT("kind"), TEXT("timing_window")) ||
+        !Array(Timing, TEXT("parameters"), Parameters) || Parameters->Num() != 4 ||
+        !Null(Parameter(Timing, TEXT("owner")), TEXT("value")) ||
+        !Boolean(Parameter(Timing, TEXT("optional")), TEXT("value"), bOptionalTiming) || !bOptionalTiming ||
+        !IsString(Parameter(Object(Clause, TEXT("target")), TEXT("allegiance")), TEXT("value"), TEXT("enemy")) ||
         !IsString(Parameter(Timing, TEXT("edge")), TEXT("value"), TEXT("start")) ||
         !IsString(Parameter(Timing, TEXT("phase")), TEXT("value"), TEXT("fight")) ||
         !Array(Effect, TEXT("parameters"), Parameters) || Parameters->Num() != 7 ||
@@ -1652,8 +1685,8 @@ TOptional<FLiveCoreFightStart> FightStartOffer(const TSharedPtr<FJsonObject>& Pr
         !IsString(Parameter(Effect, TEXT("selected_target_unit_instance_id")), TEXT("value"), *Result.TargetId) ||
         !IsString(Parameter(Effect, TEXT("status")), TEXT("value"), TEXT("force_battle_shock_test")) ||
         !Boolean(Parameter(Effect, TEXT("required")), TEXT("value"), bRequired) || !bRequired ||
-        !Number(Parameter(Effect, TEXT("roll_modifier")), TEXT("value"), Modifier) || Modifier != -1.0) { return {}; }
-    Result.Modifier = static_cast<int32>(Modifier);
+        !IsMinusOne(Parameter(Effect, TEXT("roll_modifier")), TEXT("value"))) { return {}; }
+    Result.Modifier = -1;
     return Result;
 }
 

@@ -1189,8 +1189,10 @@ struct FFightStartControl
         Actor = bActorB ? TEXT("player-b") : TEXT("player-a");
         const TCHAR* Common = TEXT(R"(@turn,@identity,@hook,"source_rule_id":"@rule","rule_ir_hash":"@hash",
             "optional":true,"effect_clause_ids":["terror-02-battle-shock"],
-            "selection_clause":{"clause_id":"terror-01-target","target":{"kind":"enemy_unit"},
-                "trigger":{"kind":"timing_window","parameters":[{"key":"edge","value":"start"},{"key":"phase","value":"fight"}]}})");
+            "selection_clause":{"clause_id":"terror-01-target","target":{"kind":"enemy_unit",
+                "parameters":[{"key":"allegiance","value":"enemy"}]},
+                "trigger":{"kind":"timing_window","parameters":[{"key":"edge","value":"start"},
+                    {"key":"owner","value":null},{"key":"optional","value":true},{"key":"phase","value":"fight"}]}})");
         FString Decision = TEXT(R"({
             "schema_version":"decision-request-view-v6-viewer-identities","request_id":"Fight-R",
             "actor_id":"@actor","decision_type":"select_faction_rule_fight_phase_start_option","is_parameterized":false,
@@ -1220,7 +1222,7 @@ struct FFightStartControl
                 "target":{"kind":"selected_target","parameters":[]},"target_unit_instance_ids":["@target"],
                 "catalog_selected_target":{@identity,@hook,"selected_target_unit_instance_id":"@target","attack_sequence_id":null},
                 "context":{@turn,"source_unit_instance_id":"@source","source_model_instance_id":null,
-                    "timing_window_id":"fight_phase_start","target_unit_instance_ids":["@target"],
+                    "timing_window_id":"view-window-@hash","target_player_id":null,"record_persisting_effects":false,"target_unit_instance_ids":["@target"],
                     "trigger_payload":{"selected_target_unit_instance_id":"@target","selected_target_unit_instance_ids":["@target"],
                         "catalog_record_id":"@rule:rule","selection_clause_id":"terror-01-target","target_unit_statuses":[],
                         "submission_kind":"catalog_selected_target_fight_start_effect"}},
@@ -1317,7 +1319,8 @@ bool FLiveCoreFightStartFallbackTest::RunTest(const FString& Parameters)
         const auto Saved = Object->TryGetField(Key);
         Object->SetField(Key, Value);
         TestTrue(Label, C.Finite() && !C.State.FightStart.IsSet());
-        Object->SetField(Key, Saved);
+        if (Saved) { Object->SetField(Key, Saved); }
+        else { Object->RemoveField(Key); }
     };
     auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
     Block(TEXT("Outside Fight"), C.View, TEXT("current_battle_phase"), Str(TEXT("charge")));
@@ -1342,6 +1345,17 @@ bool FLiveCoreFightStartFallbackTest::RunTest(const FString& Parameters)
     Block(TEXT("Wrong effect owner"), Record, TEXT("owner_player_id"), Str(TEXT("player-a")));
     Block(TEXT("Other immediate effect"), Record, TEXT("immediate_effect_kind"), Str(TEXT("other")));
     Block(TEXT("Wrong effect kind"), Effect, TEXT("kind"), Str(TEXT("other")));
+    const auto Metadata = EffectPayload->GetObjectField(TEXT("catalog_selected_target"));
+    const auto Context = EffectPayload->GetObjectField(TEXT("context"));
+    Block(TEXT("Conditional on prior damage"), Record, TEXT("immediate_effect_condition"), Str(TEXT("prior_effect_inflicted_mortal_wounds")));
+    Block(TEXT("Effect with a duration"), EffectPayload, TEXT("duration"), Str(TEXT("next_phase")));
+    Block(TEXT("Conditional status"), EffectPayload, TEXT("conditions"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("conditional"))}));
+    Block(TEXT("Wrong effect trigger"), Metadata, TEXT("hook_id"), Str(TEXT("other")));
+    Block(TEXT("Attack-dependent choice"), Metadata, TEXT("attack_sequence_completed_event_id"), Str(TEXT("event-X")));
+    Block(TEXT("Missing window identity"), Context, TEXT("timing_window_id"), Str(TEXT("")));
+    Block(TEXT("Wrong effect turn"), Context, TEXT("active_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Decimal token"), Params[2]->AsObject(), TEXT("value"), MakeShared<FJsonValueNumberString>(TEXT("-1.0")));
+    Block(TEXT("Exponent token"), Params[2]->AsObject(), TEXT("value"), MakeShared<FJsonValueNumberString>(TEXT("-1e0")));
     Block(TEXT("Optional test"), Params[1]->AsObject(), TEXT("value"), MakeShared<FJsonValueBoolean>(false));
     Block(TEXT("Fractional modifier"), Params[2]->AsObject(), TEXT("value"), MakeShared<FJsonValueNumber>(-1.25));
     Block(TEXT("Other modifier"), Params[2]->AsObject(), TEXT("value"), MakeShared<FJsonValueNumber>(1));
