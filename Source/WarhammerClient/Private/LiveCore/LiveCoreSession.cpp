@@ -3777,6 +3777,226 @@ TSharedPtr<const FLiveCoreCounterOffer> CounterOffer(const TSharedPtr<FJsonObjec
         Eligible[0], static_cast<int32>(Cost)});
 }
 
+constexpr const TCHAR* ShadowsHook = TEXT("warhammer_40000_11th:aeldari:army_rule:flitting_shadows");
+constexpr const TCHAR* SwiftHook = TEXT("warhammer_40000_11th:aeldari:army_rule:swift_as_the_wind");
+constexpr const TCHAR* DeclineMoveGrant = TEXT("decline_movement_action_grant");
+
+// Preserve the existing finite route for other grant families and movement modes.
+// A stale decision type alone must not turn an identifiable grant into a raw button.
+bool IsBattleFocusWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Payload,
+    const FLiveCoreState& State)
+{
+    FString Unit;
+    const bool bGrant = State.RequestType.TrimStartAndEnd().Equals(TEXT("select_movement_action_grant"), ESearchCase::IgnoreCase);
+    const bool bMovement = Field(Payload, TEXT("available_grants")) &&
+        (Field(Payload, TEXT("movement_phase_action")) || Field(Payload, TEXT("movement_mode")));
+    if (!bGrant && !bMovement) { return false; }
+    if ((IsString(Payload, TEXT("movement_phase_action"), TEXT("advance")) && IsString(Payload, TEXT("movement_mode"), TEXT("advance"))) ||
+        (IsString(Payload, TEXT("movement_phase_action"), TEXT("fall_back")) && IsString(Payload, TEXT("movement_mode"), TEXT("fall_back")))) { return false; }
+    const auto Units = Object(Projection, TEXT("unit_display_by_id"));
+    if (String(Payload, TEXT("unit_instance_id"), Unit) && IsString(Object(Units, *Unit), TEXT("datasheet_id"), TEXT("000000592")))
+    { return true; }
+    return State.Options.ContainsByPredicate([](const FLiveCoreOption& Option)
+    {
+        const FString Id = Option.Id.TrimStartAndEnd();
+        return Id.Equals(ShadowsHook, ESearchCase::IgnoreCase) || Id.Equals(SwiftHook, ESearchCase::IgnoreCase);
+    });
+}
+
+bool BattleFocusContext(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const TSharedPtr<FJsonObject>& Request, const FString& Game, const FLiveCoreState& State, FLiveCoreBattleFocus& Out)
+{
+    const auto Board = Object(Projection, TEXT("battlefield_view"));
+    const auto Interaction = Object(Board, TEXT("interaction"));
+    const auto Models = Object(Object(Board, TEXT("authoritative")), TEXT("models_by_id"));
+    int64 Round = 0;
+    if (!SafeId(Game) || !IsString(Request, TEXT("game_id"), *Game) ||
+        !IsString(Pending, TEXT("actor_id"), *State.ViewerPlayerId) || Pending->Values.Num() != 8 ||
+        !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
+        !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
+        !IsString(Projection, TEXT("active_player_id"), *State.ViewerPlayerId) ||
+        !IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) ||
+        !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+        !Revision(Projection, TEXT("battle_round"), Round) || Round <= 0 ||
+        !MatchesInteger(Request, TEXT("battle_round"), Round) || !IsString(Request, TEXT("phase"), TEXT("movement")) ||
+        !IsString(Request, TEXT("movement_phase_action"), TEXT("normal_move")) ||
+        !String(Request, TEXT("source_decision_request_id"), Out.ActionRequest) ||
+        !ScoringAlias(Out.ActionRequest, TEXT("view-request-")) || Exact(Out.ActionRequest, State.RequestId) ||
+        !String(Request, TEXT("source_decision_result_id"), Out.ActionResult) ||
+        !ScoringAlias(Out.ActionResult, TEXT("view-result-")) ||
+        !String(Request, TEXT("unit_instance_id"), Out.UnitId) || !SafeId(Out.UnitId) ||
+        !IsString(Interaction, TEXT("request_id"), *State.RequestId) ||
+        !ExactStrings(Interaction, TEXT("selected_or_acting_entity_ids"), {*Out.UnitId}) ||
+        !ExactStrings(Interaction, TEXT("legal_candidate_refs"), {})) { return false; }
+
+    const auto Unit = Object(Object(Projection, TEXT("unit_display_by_id")), *Out.UnitId);
+    TArray<FString> Members;
+    if (!IsString(Unit, TEXT("datasheet_id"), TEXT("000000592")) ||
+        !StringIds(Unit, TEXT("model_instance_ids"), Members) || Members.Num() != 5) { return false; }
+    TArray<FLiveCoreModel> Squad;
+    for (const auto& Model : State.Models)
+    {
+        const auto Row = Object(Models, *Model.Id);
+        if (!IsString(Row, TEXT("unit_instance_id"), *Out.UnitId)) { continue; }
+        FString Id;
+        if (!Exact(Model.OwnerPlayerId, State.ViewerPlayerId) || !IsString(Row, TEXT("rules_unit_instance_id"), *Out.UnitId) ||
+            Field(Row, TEXT("split_origin")) || !InspectorDetail(Projection, Row, Model, Id) ||
+            !Exact(Id, Out.UnitId) || !MatchesUnitLocation(Row, ELiveCoreUnitLocation::Battlefield, FString())) { return false; }
+        Squad.Add_GetRef(Model).PlacedUnitId = Id;
+    }
+    return Squad.Num() == Members.Num() && ConsistentPlacedMembership(Projection, Models, Squad);
+}
+
+// Verify the entire issued effect and cost before using either description.
+// Neither the movement allowance nor token accounting is calculated locally.
+bool ReadBattleFocusGrant(const TSharedPtr<FJsonObject>& Grant, const FString& Player, FLiveCoreBattleFocus& Out)
+{
+    const bool bShadows = IsString(Grant, TEXT("hook_id"), ShadowsHook);
+    const TCHAR* Maneuver = bShadows ? TEXT("flitting_shadows") : TEXT("swift_as_the_wind");
+    const TCHAR* Label = bShadows ? TEXT("Battle Focus: Flitting Shadows") : TEXT("Battle Focus: Swift as the Wind");
+    FString& Digest = bShadows ? Out.ShadowsDigest : Out.SwiftDigest;
+    bool bAuto = true, bVertical = true, bForbidden = false;
+    if ((!bShadows && !IsString(Grant, TEXT("hook_id"), SwiftHook)) || !Digest.IsEmpty() || Grant->Values.Num() != 14 ||
+        !IsString(Grant, TEXT("source_id"), TEXT("phase17f:phase17e:aeldari:army-rule")) ||
+        !IsString(Grant, TEXT("label"), Label) || !ExactStrings(Grant, TEXT("granted_ranged_weapon_keywords"), {}) ||
+        !MatchesInteger(Grant, TEXT("movement_bonus_inches"), bShadows ? 0 : 2) ||
+        !Null(Grant, TEXT("movement_bonus_dice_expression")) || !Null(Grant, TEXT("fixed_advance_inches")) ||
+        !Boolean(Grant, TEXT("ignores_vertical_distance"), bVertical) || bVertical ||
+        !Boolean(Grant, TEXT("automatic"), bAuto) || bAuto || !Null(Grant, TEXT("rule_frequency_usage")) ||
+        !IsString(Grant, TEXT("unit_effect_expiration"), bShadows ? TEXT("end_turn") : TEXT("end_phase"))) { return false; }
+    const auto Replay = Object(Grant, TEXT("replay_payload"));
+    const auto Spend = Object(Grant, TEXT("decision_effect_payload"));
+    const auto Effect = Object(Grant, TEXT("unit_effect_payload"));
+    for (const auto& Row : {Replay, Spend, Effect})
+    {
+        if (!IsString(Row, TEXT("unit_instance_id"), *Out.UnitId) || !IsString(Row, TEXT("maneuver"), Maneuver) ||
+            !IsString(Row, TEXT("movement_action_request_id"), *Out.ActionRequest) ||
+            !IsString(Row, TEXT("movement_action_result_id"), *Out.ActionResult)) { return false; }
+    }
+    if (Replay->Values.Num() != 6 || Spend->Values.Num() != 7 || Effect->Values.Num() != 6 ||
+        !IsString(Replay, TEXT("effect_kind"), TEXT("aeldari_agile_manoeuvre")) ||
+        !IsString(Replay, TEXT("movement_phase_action"), TEXT("normal_move")) ||
+        !IsString(Spend, TEXT("effect_kind"), TEXT("aeldari_battle_focus_token_spent")) ||
+        !IsString(Spend, TEXT("turn_player_id"), *Player) || !MatchesInteger(Spend, TEXT("battle_focus_token_cost"), 1) ||
+        !IsString(Effect, TEXT("effect_kind"), TEXT("aeldari_agile_manoeuvre"))) { return false; }
+    if (bShadows ? (!Boolean(Effect, TEXT("fire_overwatch_forbidden"), bForbidden) || !bForbidden)
+                 : !MatchesInteger(Effect, TEXT("movement_bonus_inches"), 2)) { return false; }
+    Digest = OfferDigest(Grant);
+    return !Digest.IsEmpty();
+}
+
+bool BattleFocusInteraction(const TSharedPtr<FJsonObject>& UI, const FString& Unit, const TArray<FLiveCoreOption>& Options)
+{
+    const auto Constraints = Object(UI, TEXT("constraints"));
+    const auto Hints = Object(UI, TEXT("display_hints"));
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    TArray<FString> Candidates;
+    if (!IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) || UI->Values.Num() != 9 ||
+        !IsString(UI, TEXT("interaction_kind"), TEXT("opportunity_window")) ||
+        !IsString(UI, TEXT("submission_kind"), TEXT("finite")) || !Null(UI, TEXT("proposal_kind")) ||
+        !ExactStrings(UI, TEXT("selected_entity_ids"), {*Unit}) || !ExactStrings(UI, TEXT("required_inputs"), {TEXT("selected_option")}) ||
+        !IsString(Hints, TEXT("confirm_label"), TEXT("Resolve Opportunity")) || !IsString(Hints, TEXT("decline_label"), TEXT("Decline")) ||
+        Hints->Values.Num() != 2 || !StringIds(Constraints, TEXT("candidate_option_ids"), Candidates) ||
+        Candidates.Num() != Options.Num() || Constraints->Values.Num() != 12 ||
+        !MatchesInteger(Constraints, TEXT("minimum_selections"), 1) || !MatchesInteger(Constraints, TEXT("maximum_selections"), 1) ||
+        !ExactStrings(Constraints, TEXT("entity_kinds"), {}) || !ExactStrings(Constraints, TEXT("placement_kinds"), {}) ||
+        !Null(Constraints, TEXT("maximum_distance_in")) || !Null(Constraints, TEXT("minimum_enemy_distance_in")) ||
+        !Null(Constraints, TEXT("exact_model_count")) || !Null(Constraints, TEXT("must_preserve_coherency")) ||
+        !Null(Constraints, TEXT("may_enter_engagement_range")) || !Null(Constraints, TEXT("proposal_schema_ref")) ||
+        !IsString(Constraints, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json")) ||
+        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 || (*Variants)[0]->Type != EJson::Object) { return false; }
+    for (int32 Index = 0; Index < Candidates.Num(); ++Index)
+    { if (!Exact(Candidates[Index], Options[Index].Id)) { return false; } }
+    const auto Variant = (*Variants)[0]->AsObject();
+    return Variant->Values.Num() == 5 && IsString(Variant, TEXT("variant_id"), TEXT("finite_option")) &&
+        IsString(Variant, TEXT("interaction_kind"), TEXT("opportunity_window")) && Null(Variant, TEXT("proposal_schema_ref")) &&
+        IsString(Variant, TEXT("display_label"), TEXT("Resolve Opportunity")) &&
+        ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")});
+}
+
+TOptional<FLiveCoreBattleFocus> BattleFocusOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const FString& Game, const FLiveCoreState& State)
+{
+    FLiveCoreBattleFocus Out;
+    const auto Request = Object(Pending, TEXT("payload"));
+    const TArray<TSharedPtr<FJsonValue>>* Grants = nullptr;
+    FString Timing;
+    if (!BattleFocusContext(Projection, Pending, Request, Game, State, Out) || Request->Values.Num() != 11 ||
+        !Null(Projection, TEXT("pending_proposal")) || !IsString(Request, TEXT("active_player_id"), *State.ViewerPlayerId) ||
+        !IsString(Request, TEXT("movement_mode"), TEXT("normal")) || !String(Request, TEXT("timing_participant_id"), Timing) ||
+        !ScoringAlias(Timing, TEXT("movement-grant:")) ||
+        !BattleFocusInteraction(Object(Pending, TEXT("interaction")), Out.UnitId, State.Options) ||
+        !Array(Request, TEXT("available_grants"), Grants) || Grants->Num() < 1 || Grants->Num() > 2 ||
+        Options.Num() != Grants->Num() + 1) { return {}; }
+    for (const auto& Entry : *Grants)
+    {
+        if (Entry->Type != EJson::Object || !ReadBattleFocusGrant(Entry->AsObject(), State.ViewerPlayerId, Out)) { return {}; }
+    }
+    bool bDecline = false;
+    for (const auto& Value : Options)
+    {
+        const auto Option = Value->AsObject();
+        const auto Choice = Object(Option, TEXT("payload"));
+        const TArray<TSharedPtr<FJsonValue>>* Selected = nullptr;
+        if (Option->Values.Num() != 3 || !IsString(Choice, TEXT("submission_kind"), TEXT("select_movement_action_grant")) ||
+            Choice->Values.Num() != 7 || !IsString(Choice, TEXT("unit_instance_id"), *Out.UnitId) ||
+            !IsString(Choice, TEXT("movement_phase_action"), TEXT("normal_move")) || !IsString(Choice, TEXT("movement_mode"), TEXT("normal")) ||
+            !IsString(Choice, TEXT("source_decision_request_id"), *Out.ActionRequest) ||
+            !IsString(Choice, TEXT("source_decision_result_id"), *Out.ActionResult) ||
+            !Array(Choice, TEXT("selected_movement_action_grants"), Selected)) { return {}; }
+        if (IsString(Option, TEXT("option_id"), DeclineMoveGrant))
+        {
+            if (!Selected->IsEmpty() || !IsString(Option, TEXT("label"), TEXT("Decline Movement Action Grant"))) { return {}; }
+            bDecline = true;
+            continue;
+        }
+        if (Selected->Num() != 1 || (*Selected)[0]->Type != EJson::Object) { return {}; }
+        const auto Grant = (*Selected)[0]->AsObject();
+        FString Id, Label;
+        if (!String(Option, TEXT("option_id"), Id) || !IsString(Grant, TEXT("hook_id"), *Id) ||
+            !String(Option, TEXT("label"), Label) || !IsString(Grant, TEXT("label"), *Label) ||
+            !(Exact(Id, ShadowsHook) || Exact(Id, SwiftHook)) ||
+            !Exact(OfferDigest(Grant), Exact(Id, ShadowsHook) ? Out.ShadowsDigest : Out.SwiftDigest)) { return {}; }
+    }
+    if (!bDecline) { return {}; }
+    return Out;
+}
+
+// Read an issued Normal Move after either grant. This path has no editor here.
+// Never reuse a prior player's grant or authorize the plain ground editor.
+TOptional<FLiveCoreBattleFocus> BattleFocusPath(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const FString& Game, const FLiveCoreState& State)
+{
+    FLiveCoreBattleFocus Out;
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Request = Object(Payload, TEXT("proposal_request"));
+    const auto Context = Object(Request, TEXT("context"));
+    const TArray<TSharedPtr<FJsonValue>>* Grants = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+    FString Hash;
+    if (!IsString(Request, TEXT("proposal_kind"), TEXT("normal_move")) ||
+        !BattleFocusContext(Projection, Pending, Request, Game, State, Out) || Request->Values.Num() != 14 ||
+        Payload->Values.Num() != 1 || !IsString(Request, TEXT("decision_type"), *State.RequestType) ||
+        !IsString(Request, TEXT("actor_id"), *State.ViewerPlayerId) || !IsString(Request, TEXT("request_id"), *State.RequestId) ||
+        !String(Request, TEXT("spatial_context_hash"), Hash) || !FightHexId(Hash) || !ExactStrings(Request, TEXT("placement_kinds"), {}) ||
+        !Exact(OfferDigest(Object(Projection, TEXT("pending_proposal"))), OfferDigest(Request)) ||
+        !IsString(Context, TEXT("source_selected_option_id"), TEXT("normal_move")) || Context->Values.Num() != 4 ||
+        !IsString(Context, TEXT("movement_mode"), TEXT("normal")) ||
+        !Array(Context, TEXT("selected_movement_action_grants"), Grants) || Grants->Num() != 1 ||
+        (*Grants)[0]->Type != EJson::Object || !ReadBattleFocusGrant((*Grants)[0]->AsObject(), State.ViewerPlayerId, Out) ||
+        !ExactStrings(Context, TEXT("selected_movement_action_grant_hook_ids"), {Out.ShadowsDigest.IsEmpty() ? SwiftHook : ShadowsHook}) ||
+        !Array(Pending, TEXT("options"), Options) || Options->Num() != 1 || (*Options)[0]->Type != EJson::Object) { return {}; }
+    const auto Option = (*Options)[0]->AsObject();
+    FLiveCoreDeploymentRequest Shape;
+    Shape.UnitId = Out.UnitId;
+    Shape.Action = ELiveCoreGroundAction::NormalMove;
+    if (!IsString(Option, TEXT("option_id"), TEXT("submit_parameterized_payload")) ||
+        !IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) || !GroundInteraction(Pending, Option, Shape)) { return {}; }
+    Out.bPathPending = true;
+    return Out;
+}
+
 constexpr const TCHAR* RangerSource = TEXT("data-package:core-v2:court-of-slaughter-anvanth-bridge:2026-08:Datasheets_abilities:000000592:4");
 constexpr const TCHAR* RangerHook = TEXT("catalog-ir:movement-end-reactive-normal-move");
 constexpr const TCHAR* RangerDecline = TEXT("decline_triggered_movement");
@@ -6057,6 +6277,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
+    Candidate.BattleFocus.Reset();
     Candidate.RangerReaction.Reset();
     Candidate.bEndTurnScoring = false;
     Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Counteroffensive.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
@@ -6238,7 +6459,11 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 if (Parameterized && (!Exact(Candidate.RequestType, TEXT("submit_placement_proposal")) || !ExpectedGameId.IsEmpty()))
                 {
                     if (Exact(Candidate.RequestType, TEXT("submit_movement_proposal")))
-                    { Candidate.RangerReaction = RangerPath(P, Pending, ExpectedGameId, Candidate); }
+                    {
+                        Candidate.RangerReaction = RangerPath(P, Pending, ExpectedGameId, Candidate);
+                        if (IsString(O, TEXT("game_id"), *ExpectedGameId))
+                        { Candidate.BattleFocus = BattleFocusPath(P, Pending, ExpectedGameId, Candidate); }
+                    }
                     Candidate.Deployment = DeploymentOffer(P, Pending, Models, SessionId, Candidate);
                     if (Candidate.Deployment.IsSet() &&
                         ((Candidate.Deployment->RequiresSingleMover() && ExpectedGameId.IsEmpty()) ||
@@ -6302,7 +6527,18 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 const bool bTriggered = Exact(Candidate.RequestType, TEXT("select_triggered_movement"));
                 const bool bMissingSource = bTriggered && (!String(FinitePayload, TEXT("source_rule_id"), TriggerSource) ||
                     TriggerSource.TrimStartAndEnd().IsEmpty());
-                if (bMissingSource || TriggerSource.TrimStartAndEnd().Equals(RangerSource, ESearchCase::IgnoreCase) ||
+                if (IsBattleFocusWindow(P, FinitePayload, Candidate))
+                {
+                    if (Exact(Candidate.RequestType, TEXT("select_movement_action_grant")) &&
+                        IsString(O, TEXT("game_id"), *ExpectedGameId))
+                    { Candidate.BattleFocus = BattleFocusOffer(P, Pending, *Options, ExpectedGameId, Candidate); }
+                    if (!Candidate.BattleFocus.IsSet())
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedBattleFocus;
+                    }
+                }
+                else if (bMissingSource || TriggerSource.TrimStartAndEnd().Equals(RangerSource, ESearchCase::IgnoreCase) ||
                     MentionsRangers(FinitePayload, *Options))
                 {
                     if (bTriggered)
@@ -6483,6 +6719,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
         State.Phase.Reset();
         State.MissionSummary.Reset();
     }
+    State.BattleFocus.Reset();
     State.RangerReaction.Reset();
     State.bEndTurnScoring = false;
     State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Counteroffensive.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.SaveRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
@@ -7242,6 +7479,12 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
+    if (BattleFocus && !BattleFocus->bPathPending)
+    {
+        if (Exact(Options[Index].Id, ShadowsHook)) { return TEXT("Flitting Shadows"); }
+        if (Exact(Options[Index].Id, SwiftHook)) { return TEXT("Swift as the Wind"); }
+        if (Exact(Options[Index].Id, DeclineMoveGrant)) { return TEXT("Decline Battle Focus"); }
+    }
     if (RangerReaction.IsSet() && !RangerReaction->bPathPending)
     { return Exact(Options[Index].Id, RangerDecline) ? TEXT("Decline reaction") : TEXT("Choose Rangers"); }
     if (bEndTurnScoring && Options.Num() == 2)

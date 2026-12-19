@@ -540,6 +540,7 @@ public:
                     if (V.RequestType.Equals(TEXT("select_shooting_type"), ESearchCase::CaseSensitive))
                     { return FText::FromString(TEXT("Choose a shooting type")); }
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
+                    if (V.BattleFocus) { return FText::FromString(TEXT("Battle Focus")); }
                     if (V.RangerReaction.IsSet()) { return FText::FromString(TEXT("Path of the Outcast")); }
                     if (V.bEndTurnScoring) { return FText::FromString(TEXT("End of turn scoring")); }
                     if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
@@ -591,6 +592,14 @@ public:
                                     ? TEXT("Choose weapons or hold fire. Review before sending.")
                                     : TEXT("Review the available shot or hold fire.")));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
+                            if (Value.BattleFocus && Value.BattleFocus->bPathPending)
+                            {
+                                const auto& Focus = Value.BattleFocus.GetValue();
+                                const TCHAR* Choice = !Focus.ShadowsDigest.IsEmpty() ? TEXT("Flitting Shadows") : TEXT("Swift as the Wind");
+                                return FText::FromString(FString::Printf(
+                                    TEXT("%s   /   Normal Move\n%s selected for %s.\nCore awaits paths. The editor cannot submit this granted move."),
+                                    *Value.ViewerPlayerId, Choice, *Focus.UnitId));
+                            }
                             if (Value.RangerReaction.IsSet() && Value.RangerReaction->bPathPending)
                             {
                                 const auto& Reaction = Value.RangerReaction.GetValue();
@@ -692,11 +701,25 @@ public:
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRedeployment())
                             { return FText::FromString(TEXT("Redeploy on the ground (Z 0). Blue tokens show current positions. Type new X/Y in inches or use Pick X/Y, then set facing in degrees.")); }
                             return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
+                        case ELiveCoreDecisionPresentation::UnsupportedBattleFocus:
+                            return FText::FromString(TEXT("Unsupported Battle Focus offer. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedRangerReaction:
                             return FText::FromString(TEXT("Unsupported or incomplete Ranger reaction. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedScoringOrder:
                             return FText::FromString(TEXT("This end of turn order is unsupported or incomplete. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::FiniteOptions:
+                            if (Value.BattleFocus)
+                            {
+                                const auto& Focus = Value.BattleFocus.GetValue();
+                                FString Summary = FString::Printf(TEXT("%s   /   Normal Move\n%s\nChoose one for 1 Battle Focus token or decline."),
+                                    *Value.ViewerPlayerId, *Focus.UnitId);
+                                if (!Focus.ShadowsDigest.IsEmpty())
+                                { Summary += TEXT("\nFlitting Shadows blocks Fire Overwatch against this unit until turn end."); }
+                                if (!Focus.SwiftDigest.IsEmpty())
+                                { Summary += TEXT("\nSwift as the Wind adds 2 inches until phase end."); }
+                                Summary += TEXT("\nA grant opens a read-only path.");
+                                return FText::FromString(Summary);
+                            }
                             if (Value.RangerReaction.IsSet())
                             {
                                 const auto& Reaction = Value.RangerReaction.GetValue();
