@@ -1719,14 +1719,16 @@ private:
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
                 [SNew(SHorizontalBox)
                     + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(0, 0, 5, 0)
-                    [SNew(STextBlock).AutoWrapText(true)
-                        .Text(FText::FromString(FString::Printf(TEXT("%d   %s"), Index + 1, *Row.ModelId)))]
+                    [SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("Model %d"), Index + 1)))]
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
                     [SNew(SButton).IsFocusable(false)
-                        .Visibility(bReviewing ? EVisibility::Hidden : EVisibility::Visible)
+                        .Visibility(bReviewing ? EVisibility::Collapsed : EVisibility::Visible)
                         .Text(FText::FromString(State().Deployment->IsPathMove() ? TEXT("Pick end") : TEXT("Pick X/Y")))
                         .OnClicked(this, &SLiveCorePanel::PickCoordinates, Index, static_cast<int32>(INDEX_NONE), EditorVersion)]
                 ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
+                [SNew(STextBlock).AutoWrapText(true).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+                    .Text(FText::FromString(Row.ModelId))]
             ]];
         const auto& Offer = State().Deployment.GetValue();
         if (Offer.IsPathMove())
