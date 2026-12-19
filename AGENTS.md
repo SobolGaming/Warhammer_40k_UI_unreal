@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P7-WATCH1** on `codex/p7-delayed-status` from PR #83 merge `6bdf4a6`. Follow [Delayed spectator status](docs/development/p7-delayed-status.md) with Core 49.3.0. Stop at read-only delayed metadata.
+
 Completed **[P5-SH10 / PR #83](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/83)** on `codex/p5-d3-attack-count` from PR #82 merge `9360a32`. Follow [D3 attack count](docs/development/p5-d3-attack-count.md) with Core 49.3.0. Acceptance ends at A’s original unanswered offer. [796 checks](docs/plans/evidence/2026-12-19-p5d3-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5d3-visible.json) passed. No owner retest is required.
 
 Completed **[P4-MV6 / PR #82](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/82)** on `codex/p4-oval-normal-move` from PR #81 merge `ec91eb0`. Follow [Oval Normal Move](docs/development/p4-oval-normal-move.md) with Core 49.3.0. Acceptance ends at the shooting unit selection after A’s oval move. [786 checks](docs/plans/evidence/2026-12-19-p4ovalmv-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p4ovalmv-visible.json) passed. No owner retest is required.

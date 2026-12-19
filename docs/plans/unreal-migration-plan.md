@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 402, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 403, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P7-WATCH1 — Watch delayed session status without player controls
+
+[PR #83](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/83) merged at 2026-12-19 18:28:19 UTC as `6bdf4a6a1f0c7c0d084c7d3cb39989d95db0467f`. Branch `codex/p7-delayed-status` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Only watch delayed metadata for a known ID on the trusted local reference server. [Core #870](https://github.com/SobolGaming/Warhammer_40k_AI/issues/870) tracks secondary mission visibility for a full spectator view. Source review raised a question about handling unbound viewers. No live disclosure is claimed. Leave board access, networking, player reconnect and persistence separate.
+
+### Implementation
+
+- [ ] Add a Windows Attach launch mode for Core 49.3.0. Probe the catalog using the registered spectator role, isolate the child from player and administrator credentials and restore the parent environment. Preserve ordinary launch behavior.
+- [ ] Open only a known session as a delayed spectator. Request metadata alone. Check the session, game, build, scope, permission flags, delay, status and viewer revision. Keep all player HUD, command and handoff paths out of the observer.
+- [ ] Display delayed session state, stage and viewer revision. Clear stale details on refresh, failure and shutdown. Reject stale responses and mismatched roles. Leave private data and arbitrary server text out of the display.
+
+### Verification
+
+- [ ] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated native check for delayed created and active states in setup. Check both player views and delayed metadata remain unchanged.
+- [ ] **P7WATCH-V1 — Open delayed status.** Check the compact packaged client, delay label, masked entry, active setup and the spectator revision. Check no player or gameplay controls.
+- [ ] **P7WATCH-V2 — Refresh and close.** Check the original revision after Refresh and continued absence of gameplay controls. Close, verify both sessions and check that the attached host survived.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p7-delayed-status.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P5-SH10 — Read the first D3 attack count at the re-roll window
 
