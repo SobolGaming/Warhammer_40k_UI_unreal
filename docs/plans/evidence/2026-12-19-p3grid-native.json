@@ -1,0 +1,137 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "336e4f54fcc87813a080537a62ddacc1765eb1a3",
+  "criteria": "4912f2f1dff8d2efdc529086711bcc264b44afbd",
+  "runtimeSource": "d2e94dd8593a9cd948fff4ccd1ad4d70a72b1810",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 988912817,
+    "executableSha256": "31d84ec0933796ccb8759243b401b7d37509af4eb6d8997a8565d67e6c08d6f2",
+    "inventory": {
+      "privatePath": ".local/development/p3grid-outside-copy.json",
+      "sha256": "e4aba3a707b75101ae7a27f274fc4f75b3f6b2c7777a41330dbcfb8f9f5527ad"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3grid-package-result.json",
+      "sha256": "057a6830c25f9679d47db7953842b3583032c50c146affe5cc750dd13b3165c8"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261219T132235Z-f1131e91/uat-stdout.log",
+      "sha256": "11926fec6081653f7398adba3337401bb5598629cf52bd3100aa8bd393ac66e0"
+    },
+    "startedUtc": "2026-12-19T13:22:35.2028647Z",
+    "finishedUtc": "2026-12-19T13:24:15.7213104Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 17,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "test_start_client.py": 25
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3grid-offline.json",
+    "sha256": "e3a839865dd3aeb6f4ba0c3f2e50e5eecd2328e230126b255d0c10acda533c09"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T132455Z-27e799e4ee064b21a780eb32696f5e4e/result.json",
+        "sha256": "b63fabe4dab9a37660e5b64415869892f2288a83cf9036dd8aed39d39eaf83ec"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T132502Z-1fcb7b676138416a8af67434da40e0f6/result.json",
+        "sha256": "2c5ccf16e55507f6d1f1f941c6216c292b3abdccb99e51ab046dc172ea903068"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 150,
+      "report": {
+        "privatePath": ".local/development/p3grid-unit-20261219T132419Z/result.json",
+        "sha256": "dce2becc3dcdd87af60d8ec1458a6eb4ab998db86e8d238e9c3dfa0851a35e1f"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261219T132551Z-67c6c1fce8af48a686d9f901fa7d5e6a/result.json",
+        "sha256": "f591d1343daa9dc09a8c31e84503215049fe6f4d48990034f45dbe47bfa5bc59"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3grid-attach-result.json",
+        "sha256": "4bb4c92a801bea56cbc3517e534985e7b191342fb7217bfd9113e83f96a61ed2"
+      }
+    },
+    "FocusSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3grid-ingress-20261219T132653Z/result.json",
+        "sha256": "b7ec9c6ce7bb29c61ae95d13834c9ca7228eb9e78847cf91197347d44b161f87"
+      },
+      "views": {
+        "privatePath": ".local/development/p3grid-ingress-verification.json",
+        "sha256": "c2c9de4b13bc454d779e506ab714eb17bcfee9a74f2e09c834e3b164da45835e"
+      }
+    }
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261219T132612Z-f76dabd2eaad4563a5cfd3849394729e/receipt.json",
+      "sha256": "a220c0ff99ad719d19619d536653aae53f99741a84f70f2f23515a5a7fab1a64"
+    },
+    "normalExitSeconds": 1.134273,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p3grid-real-outer-stop.json",
+    "sha256": "6734bb4b5593e1e4264a1d6b11e374dfaae183f07e19a8daae754c919844964d"
+  },
+  "testsFinishedUtc": "2026-12-19T13:27:15.6779834Z",
+  "helperRevision": "d2e94dd8593a9cd948fff4ccd1ad4d70a72b1810",
+  "offlineVerifier": {
+    "passed": 356,
+    "report": {
+      "privatePath": ".local/development/p3grid-verifier.json",
+      "sha256": "e13bc9b4d8223934652cd30e81d85f257562eeb2190d1f7917d6c6f297ed09a7"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "buildNotes": "Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR.",
+  "automatedPassed": 668,
+  "reviews": {
+    "result": "PASS, SOURCE only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3grid-code.md",
+      "sha256": "38c5932b2f1efd1cdb7271dacabd0286a6b7dc963c9877b5e3050a1da2e6b0d4"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3grid-req.md",
+      "sha256": "c7dbd908b6e4654b3d7ab9bdd9b3457b7c645a3a36e35dd1758c4b804a32778d"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-board-grid.md for the exact Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long live test only the separate server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the dedicated server receipt."
+  ],
+  "observations": "Grid geometry and model inspection passed on the first Movement board. One explicit selection opened A’s movement actions. Both player views confirmed all fourteen model records were unchanged. The dedicated host exited normally in 1.13 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default.",
+  "limits": "Grid preferences, snapping and Linux verification are outside this check."
+}

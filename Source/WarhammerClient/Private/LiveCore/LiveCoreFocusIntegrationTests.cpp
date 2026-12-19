@@ -1,3 +1,4 @@
+#include "LiveCore/LiveCoreGrid.h"
 #include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreSession.h"
 
@@ -38,6 +39,11 @@ public:
         if (Step != EStep::Open && !BoardMatches(State))
         { return Finish(TEXT("A model changed before any movement action.")); }
 
+        if (!Warhammer::LiveCore::CanShowBoardGrid(State, Id, State.ViewerPlayerId, State.ProjectionVersion) ||
+            Warhammer::LiveCore::BoardGridTransforms(State, 1).Num() != 102 ||
+            Warhammer::LiveCore::BoardGridTransforms(State, 5).Num() != 19)
+        { return Finish(TEXT("Each delivered view must support both grid spacings on the same board.")); }
+
         if (!CheckRoster(State))
         { return Finish(TEXT("Expected two inspectable placed squads and no stale selection.")); }
 
@@ -56,6 +62,8 @@ public:
                 const auto& Current = Session->GetState();
                 bCleared = Current.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable &&
                     Current.RequestId.IsEmpty() && Current.Options.IsEmpty() && !Warhammer::LiveCore::CanInspect(Current) &&
+                    !Warhammer::LiveCore::CanShowBoardGrid(Current, Id, Current.ViewerPlayerId, Current.ProjectionVersion) &&
+                    Warhammer::LiveCore::BoardGridTransforms(Current, 1).IsEmpty() &&
                     Warhammer::LiveCore::PlacedUnitRows(Current).IsEmpty() &&
                     Warhammer::LiveCore::InspectPlacedUnit(Current, LastRow, INDEX_NONE) == INDEX_NONE &&
                     NoFocus(Current);
@@ -66,7 +74,8 @@ public:
             return false;
 
         case EStep::Refreshed:
-            if (State.ProjectionVersion <= DeliveryA || !SameOffer(State))
+            if (State.ProjectionVersion <= DeliveryA || !SameOffer(State) ||
+                Warhammer::LiveCore::CanShowBoardGrid(State, Id, State.ViewerPlayerId, DeliveryA))
             { return Finish(TEXT("Expected fresh focus bindings for the same A request after refresh.")); }
             return Handoff(TEXT("player-b"), EStep::OtherViewer);
 

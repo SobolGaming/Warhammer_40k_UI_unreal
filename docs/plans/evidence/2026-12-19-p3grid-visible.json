@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "336e4f54fcc87813a080537a62ddacc1765eb1a3",
+  "criteria": "4912f2f1dff8d2efdc529086711bcc264b44afbd",
+  "runtimeSource": "d2e94dd8593a9cd948fff4ccd1ad4d70a72b1810",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 988912817,
+    "executableSha256": "31d84ec0933796ccb8759243b401b7d37509af4eb6d8997a8565d67e6c08d6f2",
+    "inventory": {
+      "privatePath": ".local/development/p3grid-outside-copy.json",
+      "sha256": "e4aba3a707b75101ae7a27f274fc4f75b3f6b2c7777a41330dbcfb8f9f5527ad"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3grid-package-result.json",
+      "sha256": "057a6830c25f9679d47db7953842b3583032c50c146affe5cc750dd13b3165c8"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "69a2ecc5b1cd86c1c38260021c06338bc6126566",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3grid-visible-20261219T132828Z-7072e1c6346049999ffdd2872a68bec6/result.json",
+    "sha256": "7d6f5b2e63cfc5bbd2a0fe11c4e57a8050d22bc8a73b6b034b137ec080a03132"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T13:28:28.6553882Z",
+    "finishedUtc": "2026-12-19T13:31:24.7964947Z",
+    "gameLifetimeSeconds": 173.4644602,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 32,
+    "index": {
+      "privatePath": ".local/development/p3grid-visible-captures/index.json",
+      "sha256": "863888ebcfa8d6ab9e74e8a8a4eba012d07904ba6a14e6c3a1c3d7a6ed1d7938"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3grid-screen-verify.json",
+    "sha256": "347b4d1b307b02b45907cd759e7894b72229010dc262bee890ab9ec0f6fb13e9"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3grid-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T13:31:25.9804650Z"
+  },
+  "P3GRID-V1": "At 1201 × 721 A started at revision 80 with the grid off. Both spacings stayed inside the board and left terrain and models visible. Zooming out hid the one-inch grid with an explanation. Zooming in brought it back. After framing, B’s first model still picked at (3, 3, 0) inches. Switching off and on kept the selection. Refresh cleared it and the grid without advancing or accepting any action.",
+  "P3GRID-V2": "Both handoffs used the privacy screen and cleared the grid and selection. B had no action at revision 73. In the maximized view B enabled five-inch spacing and picked the same model. Some thin lines varied in contrast across the board. A returned to a clear view, enabled one-inch spacing and submitted just the infantry selection. HTTP 200, revision 83 and one acceptance appeared with a cleared grid and three unanswered movement choices.",
+  "limits": "Windows x64 at two window sizes. Contrast can vary with perspective. No snapping, persistent grid preference or Linux acceptance.",
+  "log": {
+    "privatePath": ".local/development/p3grid-visible-20261219T132828Z-7072e1c6346049999ffdd2872a68bec6/native.log",
+    "sha256": "0e6b58f6cd6ebc8d5b050b3862d846087c6d8384543a9775adcf94b17d119b25"
+  },
+  "closeMarkers": 1,
+  "helperRevision": "d2e94dd8593a9cd948fff4ccd1ad4d70a72b1810"
+}
