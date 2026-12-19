@@ -164,7 +164,7 @@ def attacks(frame, before, actor, sequence, weapon, tail, hits, seen, replacemen
     return evidence
 
 
-def first_sweep(session, baseline):
+def open_defense(session, baseline):
     game = session.removeprefix("session-")
     start = observe(session, B, fight.MELEE)
     for viewer, frame in start.items():
@@ -181,6 +181,12 @@ def first_sweep(session, baseline):
         _, _, asked, opened = pile.history(frame.events, start[p].row, [
             "decision_recorded", "melee_declaration_accepted", "decision_requested", "unit_selected_as_target_stratagem_window_opened"])
         melee.check_defender(asked, opened, game, frame.request, declarations[p][0])
+    return defense, declarations
+
+
+def first_sweep(session, baseline):
+    game = session.removeprefix("session-")
+    defense, declarations = open_defense(session, baseline)
     submit(session, defense[A])
     hit = observe(session, B, melee.USE, defense)
     batches = {}
@@ -190,7 +196,7 @@ def first_sweep(session, baseline):
         count = weapon["target_allocations"][0]["attacks"]
         seen = set()
         hits = fight.batch(dice, fight.HIT, B, sequence, weapon["weapon_profile_id"], range(count), seen)
-        require(not dice and frame.row["health"] == start[p].row["health"], "unexpected rolls or early damage")
+        require(not dice and frame.row["health"] == defense[p].row["health"], "unexpected rolls or early damage")
         melee.check_offer(frame.issued, game, frame.request, hits[0][1])
         batches[p] = hits, seen
     submit(session, hit[B])

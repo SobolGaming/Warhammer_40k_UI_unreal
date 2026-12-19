@@ -2613,6 +2613,175 @@ bool FLiveCoreFightActivationTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreResilienceOfferTest, "Warhammer.LiveCore.Unit.Fight.ResilienceOffer", LiveSessionTestFlags)
+bool FLiveCoreResilienceOfferTest::RunTest(const FString& Parameters)
+{
+    // Synthetic target window following an enemy melee declaration. The timing context is shared below.
+    FString Decision = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","request_id":"Defense-A",
+        "actor_id":"player-a","decision_type":"use_stratagem","is_parameterized":false,
+        "payload":{"finite":true,"stratagem_context":{"game_id":"game-1","battle_round":1,"phase":"fight",
+            "active_player_id":"player-b","player_id":"player-a","trigger_kind":"after_unit_selected_as_target","timing_window_id":"window-A",
+            "trigger_payload":{"attack_sequence_id":"sequence-B","attacking_player_id":"player-b",
+                "attacking_unit_instance_id":"carrier","selected_target_unit_instance_ids":["Alpha"]}}},
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"opportunity_window",
+            "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_option"],
+            "display_hints":{"confirm_label":"Resolve Opportunity","decline_label":"Decline"},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"opportunity_window",
+                "required_inputs":["selected_option"],"proposal_schema_ref":null,"display_label":"Resolve Opportunity"}],
+            "constraints":{"candidate_option_ids":["decline_stratagem_window","use-stratagem:000008431004:target:Alpha"],"entity_kinds":[],"placement_kinds":[],
+                "minimum_selections":1,"maximum_selections":1,"submission_schema_ref":"finite-submission.schema.json",
+                "maximum_distance_in":null,"minimum_enemy_distance_in":null,"exact_model_count":null,
+                "must_preserve_coherency":null,"may_enter_engagement_range":null,"proposal_schema_ref":null}},
+        "options":[
+            {"option_id":"decline_stratagem_window","label":"Decline Stratagem Window","payload":{"submission_kind":"decline_stratagem_window"}},
+            {"option_id":"use-stratagem:000008431004:target:Alpha","label":"Frenzied Resilience","payload":{"submission_kind":"use_stratagem","effect_selection":null,
+                "target_binding":{"target_kind":"friendly_unit","target_player_id":"player-a","target_unit_instance_id":"Alpha"},
+    )")
+    TEXT(R"("catalog_record":{"record_id":"view-record-A","availability_kind":"detachment","detachment_id":"berzerker-warband",
+                "disabled":false,"definition":{"stratagem_id":"000008431004","name":"Frenzied Resilience","source_id":"@source",
+                    "handler_id":"generic:rule-ir","category":"battle_tactic","command_point_cost":2,"eligible_roll_types":[],
+                    "when_descriptor":"Fight phase, after an enemy unit selects its targets.","restrictions_descriptor":"Berzerker Warband Stratagem.",
+                    "target_descriptor":"One selected friendly World Eaters target unit.",
+                    "effect_descriptor":"Attacks allocated to a model in that unit lose 1 Damage for this phase.",
+                    "timing":{"phase":"fight","trigger_kind":"after_unit_selected_as_target","timing_window_id":null},
+                    "target_spec":{"target_kind":"friendly_unit","target_policy_id":"canonical_friendly_rules_unit","enumerable":true,
+                        "required_faction_keywords":["WORLD EATERS"],"required_keywords":[],"required_keywords_any":[],
+                        "excluded_keywords":[],"excluded_faction_keywords":[]},
+                    "restriction_policy":{"same_stratagem_per_phase":true,"same_unit_target_per_phase":true,
+                        "allow_battle_shocked_targets":false,"once_per_battle":false,"once_per_turn":false,"once_per_target_per_phase":false},
+                    "effect_payload":{"required_trigger_context_keys":["selected_target_unit_instance_ids"],
+                        "target_required_trigger_context_list_key":"selected_target_unit_instance_ids",
+                        "rule_ir":{"schema_version":"phase17c-rule-ir-v1","parser_version":"reviewed-berzerker-warband",
+                            "source_id":"@source","rule_id":"@source:rule","normalized_text":"@text","diagnostics":[],
+                            "ir_hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    )")
+    TEXT(R"("clauses":[{"clause_id":"incoming-attack-damage","template_id":"phase17c:characteristic-modifier",
+                "conditions":[],"unsupported_reason":null,"diagnostics":[],"source_span":@span,
+                "trigger":{"kind":"unit_selected","parameters":[],"source_span":@span},
+                "target":{"kind":"this_unit","parameters":[],"source_span":@span},
+                "duration":{"kind":"until_timing_endpoint","source_span":@span,"parameters":[
+                    {"key":"boundary","value":"end"},{"key":"endpoint","value":"phase"}]},
+                "effects":[{"kind":"modify_characteristic","source_span":@span,"parameters":[
+                    {"key":"apply_on_attack_allocation","value":true},{"key":"attack_role","value":"target"},
+                    {"key":"characteristic","value":"damage"},{"key":"delta","value":-1}]}]}]}}}}}}]})");
+    Decision.ReplaceInline(TEXT("@source"), TEXT("40k.app:world-eaters:berzerker-warband:frenzied-resilience"));
+    Decision.ReplaceInline(TEXT("@span"), TEXT(R"({"start":0,"end":175,"text":"@text"})"));
+    Decision.ReplaceInline(TEXT("@text"), TEXT("In the Fight phase after enemy targets are selected, the chosen defending ")
+        TEXT("World Eaters unit reduces Damage by 1 for attacks allocated to its models until the end of the phase."));
+
+    TSharedPtr<FJsonObject> Root, Pending;
+    if (!LoadUnitSelectionControl(*this, Decision, TEXT("fight"), Root, Pending)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    for (const TCHAR* Id : {TEXT("m2"), TEXT("m3"), TEXT("m4"), TEXT("m6")}) { Models->RemoveField(Id); }
+    const auto Attacker = Models->GetObjectField(TEXT("m5"));
+    Attacker->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
+    Attacker->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), 4.25);
+
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Constraints = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Ids = Constraints->GetArrayField(TEXT("candidate_option_ids"));
+    const auto Context = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"));
+    const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+    const auto Use = Options[1]->AsObject()->GetObjectField(TEXT("payload"));
+    Use->SetObjectField(TEXT("context"), Context);
+    const auto Binding = Use->GetObjectField(TEXT("target_binding"));
+    const auto Catalog = Use->GetObjectField(TEXT("catalog_record"));
+    const auto Definition = Catalog->GetObjectField(TEXT("definition"));
+    const auto EffectPayload = Definition->GetObjectField(TEXT("effect_payload"));
+    const auto Rule = EffectPayload->GetObjectField(TEXT("rule_ir"));
+    const auto Clause = Rule->GetArrayField(TEXT("clauses"))[0]->AsObject();
+    const auto Duration = Clause->GetObjectField(TEXT("duration"))->GetArrayField(TEXT("parameters"));
+    const auto Effect = Clause->GetArrayField(TEXT("effects"))[0]->AsObject();
+    const auto Changes = Effect->GetArrayField(TEXT("parameters"));
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    using Presentation = ELiveCoreDecisionPresentation;
+    FLiveCoreState State;
+    FString Error;
+    auto Read = [&]()
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a"), TEXT("game-1"));
+    };
+    auto Finite = [&]()
+    {
+        return Read() && State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
+            State.RequestId.Equals(TEXT("Defense-A"), ESearchCase::CaseSensitive) &&
+            State.Options[0].bAvailable && State.Options[0].Id.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) &&
+            State.Options[1].bAvailable && State.Options[1].Id.Equals(TEXT("use-stratagem:000008431004:target:Alpha"), ESearchCase::CaseSensitive);
+    };
+    if (!TestTrue(TEXT("A receives the defensive offer"), Finite() && State.FightStratagem.IsSet() &&
+        State.FightStratagem->bResilience && !State.FightStratagem->bClarity && !State.HitRoll.IsSet())) { return false; }
+    TestEqualSensitive(TEXT("Friendly target"), State.FightStratagem->UnitId, FString(TEXT("Alpha")));
+    TestEqualSensitive(TEXT("Enemy attacker"), State.FightStratagem->AttackerUnitId, FString(TEXT("carrier")));
+    TestEqual(TEXT("Defensive base cost"), State.FightStratagem->Cost, 2);
+
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Parent, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Parent->TryGetField(Key);
+        Parent->SetField(Key, Value);
+        TestTrue(Label, Finite() && !State.FightStratagem.IsSet());
+        if (Saved) { Parent->SetField(Key, Saved); } else { Parent->RemoveField(Key); }
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    const auto Other = MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("other"))});
+    Block(TEXT("Other active player"), View, TEXT("active_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Other round"), View, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Other game"), Context, TEXT("game_id"), Str(TEXT("game-2")));
+    Block(TEXT("Wrong actor"), Context, TEXT("player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Other timing"), Context, TEXT("trigger_kind"), Str(TEXT("during_phase")));
+    Block(TEXT("Missing attack"), Trigger, TEXT("attack_sequence_id"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Wrong attacker"), Trigger, TEXT("attacking_unit_instance_id"), Str(TEXT("Carrier")));
+    Block(TEXT("Friendly attacker"), Trigger, TEXT("attacking_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Other selected unit"), Trigger, TEXT("selected_target_unit_instance_ids"), Other);
+    const auto Stale = MakeShared<FJsonObject>(*Context);
+    Stale->SetStringField(TEXT("timing_window_id"), TEXT("earlier"));
+    Block(TEXT("Stale offer"), Use, TEXT("context"), MakeShared<FJsonValueObject>(Stale));
+    Block(TEXT("Wrong target"), Binding, TEXT("target_unit_instance_id"), Str(TEXT("alpha")));
+    Block(TEXT("Other player"), Binding, TEXT("target_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Additional selection"), Use, TEXT("effect_selection"), Other);
+    Block(TEXT("Unknown use"), Options[1]->AsObject(), TEXT("label"), Str(TEXT("Other")));
+    Block(TEXT("Wrong decline"), Options[0]->AsObject()->GetObjectField(TEXT("payload")), TEXT("submission_kind"), Str(TEXT("other")));
+    Block(TEXT("Reordered candidates"), Constraints, TEXT("candidate_option_ids"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Ids[1], Ids[0]}));
+    Block(TEXT("Disabled"), Catalog, TEXT("disabled"), MakeShared<FJsonValueBoolean>(true));
+    Block(TEXT("Other detachment"), Catalog, TEXT("detachment_id"), Str(TEXT("other")));
+    Block(TEXT("Incorrect cost"), Definition, TEXT("command_point_cost"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Decimal cost"), Definition, TEXT("command_point_cost"), MakeShared<FJsonValueNumberString>(TEXT("2.0")));
+    Block(TEXT("Shooting version"), Definition->GetObjectField(TEXT("timing")), TEXT("phase"), Str(TEXT("shooting")));
+    Block(TEXT("Other target policy"), Definition->GetObjectField(TEXT("target_spec")), TEXT("target_policy_id"), Str(TEXT("other")));
+    Block(TEXT("Different selection"), EffectPayload, TEXT("required_trigger_context_keys"), Other);
+    Block(TEXT("Other source"), Rule, TEXT("source_id"), Str(TEXT("other")));
+    Block(TEXT("Other rule"), Clause, TEXT("clause_id"), Str(TEXT("other")));
+    Block(TEXT("Wrong duration"), Duration[1]->AsObject(), TEXT("value"), Str(TEXT("turn")));
+    Block(TEXT("Wrong allocation"), Changes[0]->AsObject(), TEXT("value"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Wrong attack role"), Changes[1]->AsObject(), TEXT("value"), Str(TEXT("attacker")));
+    Block(TEXT("Other characteristic"), Changes[2]->AsObject(), TEXT("value"), Str(TEXT("armor_penetration")));
+    Block(TEXT("Wrong modifier"), Changes[3]->AsObject(), TEXT("value"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Other attacker owner"), Attacker, TEXT("owner_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Wrong rules unit"), Models->GetObjectField(TEXT("m1")), TEXT("rules_unit_instance_id"), Str(TEXT("other")));
+
+    const auto Id = Str(TEXT("use-stratagem:000008431004:target:alpha"));
+    Options[1]->AsObject()->SetField(TEXT("option_id"), Id);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0], Id});
+    TestTrue(TEXT("Different binding in issued ID keeps generic controls"), Read() && !State.FightStratagem.IsSet() &&
+        State.Options.Num() == 2 && State.Options[1].Id.Equals(Id->AsString(), ESearchCase::CaseSensitive));
+    Options[1]->AsObject()->SetField(TEXT("option_id"), Ids[1]);
+    Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
+    TestTrue(TEXT("Use first preserves both IDs"), Read() && State.FightStratagem.IsSet() && State.FightStratagem->bResilience &&
+        State.Options.Num() == 2 && State.Options[0].Id.Equals(Ids[1]->AsString(), ESearchCase::CaseSensitive) &&
+        State.Options[1].Id.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive));
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Invalidation clears both choices and the summary"), State.Options.IsEmpty() && !State.FightStratagem.IsSet());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("Attacker has no defensive choices"), LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session,
+        State, Error, TEXT("player-b"), TEXT("game-1")) && State.DecisionPresentation == Presentation::OtherActor &&
+        State.Options.IsEmpty() && !State.FightStratagem.IsSet());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreClarityOfferTest, "Warhammer.LiveCore.Unit.Fight.ClarityOffer", LiveSessionTestFlags)
 bool FLiveCoreClarityOfferTest::RunTest(const FString& Parameters)
 {

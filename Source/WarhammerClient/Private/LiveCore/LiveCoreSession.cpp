@@ -2247,9 +2247,9 @@ void BindFightActivation(const TSharedPtr<FJsonObject>& Projection, const TShare
     Focus.bRemainingCombat = bRemaining;
 }
 
-// Match one unconditional, phase-long melee AP modifier. The catalog alone
-// describes the offer. The client never computes eligibility or applies the rule.
-bool HackAndSlashRule(const TSharedPtr<FJsonObject>& Rule, const FString& Source)
+// Check the public phase-long modifier before describing either Berzerker Warband offer.
+// The client never computes eligibility, applies the effect or adjusts CP.
+bool WarbandRule(const TSharedPtr<FJsonObject>& Rule, const FString& Source, bool bResilience)
 {
     const auto Only = [](const TSharedPtr<FJsonObject>& Parent, const TCHAR* Key) -> TSharedPtr<FJsonObject>
     {
@@ -2265,17 +2265,20 @@ bool HackAndSlashRule(const TSharedPtr<FJsonObject>& Rule, const FString& Source
     FString Hash, Description;
     if (!IsString(Rule, TEXT("source_id"), *Source) || !IsString(Rule, TEXT("rule_id"), *(Source + TEXT(":rule"))) ||
         !IsString(Rule, TEXT("schema_version"), TEXT("phase17c-rule-ir-v1")) ||
-        !IsString(Rule, TEXT("parser_version"), TEXT("reviewed-berzerker-warband-v995")) ||
+        !IsString(Rule, TEXT("parser_version"), bResilience ? TEXT("reviewed-berzerker-warband") : TEXT("reviewed-berzerker-warband-v995")) ||
         !String(Rule, TEXT("ir_hash"), Hash) || !FightHexId(Hash) || !String(Rule, TEXT("normalized_text"), Description) ||
         !ExactStrings(Rule, TEXT("diagnostics"), {}) || Rule->Values.Num() != 8 ||
-        !IsString(Clause, TEXT("clause_id"), TEXT("melee-armor-penetration")) ||
+        !IsString(Clause, TEXT("clause_id"), bResilience ? TEXT("incoming-attack-damage") : TEXT("melee-armor-penetration")) ||
         !IsString(Clause, TEXT("template_id"), TEXT("phase17c:characteristic-modifier")) ||
         !Null(Clause, TEXT("unsupported_reason")) || !ExactStrings(Clause, TEXT("diagnostics"), {}) ||
         !ExactStrings(Clause, TEXT("conditions"), {}) || Clause->Values.Num() != 10 ||
-        !IsString(Timing, TEXT("kind"), TEXT("timing_window")) || !ExactStrings(Timing, TEXT("parameters"), {}) ||
+        !IsString(Timing, TEXT("kind"), bResilience ? TEXT("unit_selected") : TEXT("timing_window")) ||
+        !ExactStrings(Timing, TEXT("parameters"), {}) ||
         !IsString(Target, TEXT("kind"), TEXT("this_unit")) || !ExactStrings(Target, TEXT("parameters"), {}) ||
         !IsString(Duration, TEXT("kind"), TEXT("until_timing_endpoint")) ||
         !IsString(Effect, TEXT("kind"), TEXT("modify_characteristic"))) { return false; }
+    if (bResilience && !Exact(Description, TEXT("In the Fight phase after enemy targets are selected, the chosen defending ")
+        TEXT("World Eaters unit reduces Damage by 1 for attacks allocated to its models until the end of the phase."))) { return false; }
     for (const auto& Part : {Clause, Timing, Target, Duration, Effect})
     {
         const auto Span = Object(Part, TEXT("source_span"));
@@ -2291,14 +2294,26 @@ bool HackAndSlashRule(const TSharedPtr<FJsonObject>& Rule, const FString& Source
             (Expected ? IsString(Item, TEXT("value"), Expected) : IsMinusOne(Item, TEXT("value")));
     };
     const TArray<TSharedPtr<FJsonValue>> *End = nullptr, *Change = nullptr;
-    return Array(Duration, TEXT("parameters"), End) && End->Num() == 2 &&
-        Parameter((*End)[0], TEXT("boundary"), TEXT("end")) && Parameter((*End)[1], TEXT("endpoint"), TEXT("phase")) &&
-        Array(Effect, TEXT("parameters"), Change) && Change->Num() == 3 &&
+    if (!Array(Duration, TEXT("parameters"), End) || End->Num() != 2 ||
+        !Parameter((*End)[0], TEXT("boundary"), TEXT("end")) || !Parameter((*End)[1], TEXT("endpoint"), TEXT("phase")) ||
+        !Array(Effect, TEXT("parameters"), Change)) { return false; }
+    if (bResilience)
+    {
+        if (Change->Num() != 4 || (*Change)[0]->Type != EJson::Object) { return false; }
+        const auto Allocation = (*Change)[0]->AsObject();
+        bool bAtAllocation = false;
+        return IsString(Allocation, TEXT("key"), TEXT("apply_on_attack_allocation")) && Allocation->Values.Num() == 2 &&
+            Boolean(Allocation, TEXT("value"), bAtAllocation) && bAtAllocation &&
+            Parameter((*Change)[1], TEXT("attack_role"), TEXT("target")) &&
+            Parameter((*Change)[2], TEXT("characteristic"), TEXT("damage")) &&
+            Parameter((*Change)[3], TEXT("delta"), nullptr);
+    }
+    return Change->Num() == 3 &&
         Parameter((*Change)[0], TEXT("characteristic"), TEXT("armor_penetration")) &&
         Parameter((*Change)[1], TEXT("delta"), nullptr) && Parameter((*Change)[2], TEXT("weapon_scope"), TEXT("melee"));
 }
 
-bool HackAndSlashCatalog(const TSharedPtr<FJsonObject>& Catalog)
+bool WarbandCatalog(const TSharedPtr<FJsonObject>& Catalog, bool bResilience)
 {
     const auto Definition = Object(Catalog, TEXT("definition"));
     const auto Timing = Object(Definition, TEXT("timing"));
@@ -2310,21 +2325,40 @@ bool HackAndSlashCatalog(const TSharedPtr<FJsonObject>& Catalog)
         bool Value = false;
         return Boolean(Parent, Key, Value) && Value == Expected;
     };
-    const FString Source = TEXT("40k.app:world-eaters:berzerker-warband:hack-and-slash");
+    const FString Source = bResilience ? TEXT("40k.app:world-eaters:berzerker-warband:frenzied-resilience") :
+        TEXT("40k.app:world-eaters:berzerker-warband:hack-and-slash");
     FString Record;
     // The viewer's record ID is opaque. The public source and rule IDs are stable.
-    return String(Catalog, TEXT("record_id"), Record) && !Record.TrimStartAndEnd().IsEmpty() &&
+    if (!String(Catalog, TEXT("record_id"), Record) || Record.TrimStartAndEnd().IsEmpty() ||
+        !IsString(Definition, TEXT("source_id"), *Source) || !Effect || Effect->Values.Num() != 3 ||
+        !WarbandRule(Object(Effect, TEXT("rule_ir")), Source, bResilience)) { return false; }
+    if (bResilience)
+    {
+        if (!IsString(Definition, TEXT("name"), TEXT("Frenzied Resilience")) ||
+            !IsString(Definition, TEXT("stratagem_id"), TEXT("000008431004")) ||
+            !MatchesInteger(Definition, TEXT("command_point_cost"), 2) ||
+            !IsString(Definition, TEXT("when_descriptor"), TEXT("Fight phase, after an enemy unit selects its targets.")) ||
+            !IsString(Definition, TEXT("target_descriptor"), TEXT("One selected friendly World Eaters target unit.")) ||
+            !IsString(Definition, TEXT("effect_descriptor"), TEXT("Attacks allocated to a model in that unit lose 1 Damage for this phase.")) ||
+            !IsString(Timing, TEXT("trigger_kind"), TEXT("after_unit_selected_as_target")) ||
+            !IsString(Effect, TEXT("target_required_trigger_context_list_key"), TEXT("selected_target_unit_instance_ids")) ||
+            !ExactStrings(Effect, TEXT("required_trigger_context_keys"), {TEXT("selected_target_unit_instance_ids")})) { return false; }
+    }
+    else if (!IsString(Definition, TEXT("name"), TEXT("Hack and Slash")) ||
+        !IsString(Definition, TEXT("stratagem_id"), TEXT("000008431003")) ||
+        !MatchesInteger(Definition, TEXT("command_point_cost"), 1) ||
+        !IsString(Definition, TEXT("when_descriptor"), TEXT("Fight phase.")) ||
+        !IsString(Definition, TEXT("target_descriptor"), TEXT("One friendly World Eaters unit that made a Charge move this turn and has not been selected to fight this phase.")) ||
+        !IsString(Definition, TEXT("effect_descriptor"), TEXT("Improve the unit's melee AP by 1 for this phase.")) ||
+        !IsString(Timing, TEXT("trigger_kind"), TEXT("during_phase")) ||
+        !Flag(Effect, TEXT("target_requires_charge_move_this_turn"), true) ||
+        !Flag(Effect, TEXT("target_forbidden_if_selected_to_fight"), true)) { return false; }
+    return Definition->Values.Num() == 15 &&
         IsString(Catalog, TEXT("availability_kind"), TEXT("detachment")) && Flag(Catalog, TEXT("disabled"), false) &&
         IsString(Catalog, TEXT("detachment_id"), TEXT("berzerker-warband")) && Catalog->Values.Num() == 5 &&
-        IsString(Definition, TEXT("name"), TEXT("Hack and Slash")) && Definition->Values.Num() == 15 &&
-        IsString(Definition, TEXT("stratagem_id"), TEXT("000008431003")) && IsString(Definition, TEXT("source_id"), *Source) &&
         IsString(Definition, TEXT("handler_id"), TEXT("generic:rule-ir")) && IsString(Definition, TEXT("category"), TEXT("battle_tactic")) &&
-        IsString(Definition, TEXT("when_descriptor"), TEXT("Fight phase.")) &&
-        IsString(Definition, TEXT("target_descriptor"), TEXT("One friendly World Eaters unit that made a Charge move this turn and has not been selected to fight this phase.")) &&
-        IsString(Definition, TEXT("effect_descriptor"), TEXT("Improve the unit's melee AP by 1 for this phase.")) &&
         IsString(Definition, TEXT("restrictions_descriptor"), TEXT("Berzerker Warband Stratagem.")) &&
-        MatchesInteger(Definition, TEXT("command_point_cost"), 1) && ExactStrings(Definition, TEXT("eligible_roll_types"), {}) &&
-        IsString(Timing, TEXT("trigger_kind"), TEXT("during_phase")) && IsString(Timing, TEXT("phase"), TEXT("fight")) &&
+        ExactStrings(Definition, TEXT("eligible_roll_types"), {}) && IsString(Timing, TEXT("phase"), TEXT("fight")) &&
         Null(Timing, TEXT("timing_window_id")) && Timing->Values.Num() == 3 &&
         IsString(Spec, TEXT("target_kind"), TEXT("friendly_unit")) && Flag(Spec, TEXT("enumerable"), true) &&
         IsString(Spec, TEXT("target_policy_id"), TEXT("canonical_friendly_rules_unit")) && Spec->Values.Num() == 8 &&
@@ -2333,9 +2367,7 @@ bool HackAndSlashCatalog(const TSharedPtr<FJsonObject>& Catalog)
         ExactStrings(Spec, TEXT("excluded_keywords"), {}) && ExactStrings(Spec, TEXT("excluded_faction_keywords"), {}) &&
         Flag(Policy, TEXT("same_stratagem_per_phase"), true) && Flag(Policy, TEXT("same_unit_target_per_phase"), true) &&
         Flag(Policy, TEXT("allow_battle_shocked_targets"), false) && Flag(Policy, TEXT("once_per_battle"), false) &&
-        Flag(Policy, TEXT("once_per_turn"), false) && Flag(Policy, TEXT("once_per_target_per_phase"), false) && Policy->Values.Num() == 6 &&
-        Flag(Effect, TEXT("target_requires_charge_move_this_turn"), true) && Effect->Values.Num() == 3 &&
-        Flag(Effect, TEXT("target_forbidden_if_selected_to_fight"), true) && HackAndSlashRule(Object(Effect, TEXT("rule_ir")), Source);
+        Flag(Policy, TEXT("once_per_turn"), false) && Flag(Policy, TEXT("once_per_target_per_phase"), false) && Policy->Values.Num() == 6;
 }
 
 TOptional<FLiveCoreFightStratagem> FightStratagemOffer(const TSharedPtr<FJsonObject>& Projection,
@@ -2347,20 +2379,23 @@ TOptional<FLiveCoreFightStratagem> FightStratagemOffer(const TSharedPtr<FJsonObj
     const auto Trigger = Object(Context, TEXT("trigger_payload"));
     bool bFinite = false;
     FString Request, Window;
-    if (!Models || Models->Values.Num() != 2 || GameId.IsEmpty() || !Exact(Actor, TEXT("player-b")) ||
+    const bool bResilience = IsString(Context, TEXT("trigger_kind"), TEXT("after_unit_selected_as_target"));
+    if (!Models || Models->Values.Num() != 2 || GameId.IsEmpty() || !Exact(Actor, bResilience ? TEXT("player-a") : TEXT("player-b")) ||
         !IsString(Projection, TEXT("viewer_player_id"), *Actor) || !IsString(Projection, TEXT("game_id"), *GameId) ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
         !Null(Projection, TEXT("pending_proposal")) || !IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) ||
-        !IsString(Projection, TEXT("active_player_id"), *Actor) || !MatchesInteger(Projection, TEXT("battle_round"), 1) ||
+        !IsString(Projection, TEXT("active_player_id"), TEXT("player-b")) || !MatchesInteger(Projection, TEXT("battle_round"), 1) ||
         !IsString(Pending, TEXT("actor_id"), *Actor) || !IsString(Pending, TEXT("decision_type"), TEXT("use_stratagem")) ||
         !String(Pending, TEXT("request_id"), Request) || Request.TrimStartAndEnd().IsEmpty() || !PairOpportunity(Pending, Options) ||
         !Boolean(Payload, TEXT("finite"), bFinite) || !bFinite || Payload->Values.Num() != 2 ||
         !IsString(Context, TEXT("game_id"), *GameId) || !IsString(Context, TEXT("phase"), TEXT("fight")) ||
         !MatchesInteger(Context, TEXT("battle_round"), 1) || !IsString(Context, TEXT("player_id"), *Actor) ||
-        !IsString(Context, TEXT("active_player_id"), *Actor) || !IsString(Context, TEXT("trigger_kind"), TEXT("during_phase")) ||
+        !IsString(Context, TEXT("active_player_id"), TEXT("player-b")) ||
         !String(Context, TEXT("timing_window_id"), Window) || Window.TrimStartAndEnd().IsEmpty() || Context->Values.Num() != 8 ||
+        !Trigger || Trigger->Values.Num() != 4) { return {}; }
+    if (!bResilience && (!IsString(Context, TEXT("trigger_kind"), TEXT("during_phase")) ||
         !IsString(Trigger, TEXT("ordering_band"), TEXT("fights_first")) || !IsString(Trigger, TEXT("next_player_id"), *Actor) ||
-        !ExactStrings(Trigger, TEXT("selected_to_fight_unit_instance_ids"), {}) || Trigger->Values.Num() != 4) { return {}; }
+        !ExactStrings(Trigger, TEXT("selected_to_fight_unit_instance_ids"), {}))) { return {}; }
 
     auto Decline = Options[0]->AsObject();
     auto Use = Options[1]->AsObject();
@@ -2372,16 +2407,33 @@ TOptional<FLiveCoreFightStratagem> FightStratagemOffer(const TSharedPtr<FJsonObj
     FLiveCoreFightStratagem Result;
     if (!IsString(Decline, TEXT("option_id"), Pass) || !IsString(Decline, TEXT("label"), TEXT("Decline Stratagem Window")) ||
         !IsString(DeclinePayload, TEXT("submission_kind"), Pass) || DeclinePayload->Values.Num() != 1 ||
-        !IsString(Use, TEXT("label"), TEXT("Hack and Slash")) || !IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) ||
+        !IsString(Use, TEXT("label"), bResilience ? TEXT("Frenzied Resilience") : TEXT("Hack and Slash")) ||
+        !IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) ||
         !Null(Choice, TEXT("effect_selection")) || Choice->Values.Num() != 5 ||
         !Exact(OfferDigest(Context), OfferDigest(Object(Choice, TEXT("context")))) ||
         !IsString(Binding, TEXT("target_kind"), TEXT("friendly_unit")) || !IsString(Binding, TEXT("target_player_id"), *Actor) ||
         !String(Binding, TEXT("target_unit_instance_id"), Result.UnitId) || !SafeId(Result.UnitId) || Binding->Values.Num() != 3 ||
-        !ExactStrings(Trigger, TEXT("eligible_unit_instance_ids"), {*Result.UnitId}) ||
-        !HackAndSlashCatalog(Object(Choice, TEXT("catalog_record")))) { return {}; }
+        !ExactStrings(Trigger, bResilience ? TEXT("selected_target_unit_instance_ids") : TEXT("eligible_unit_instance_ids"), {*Result.UnitId}) ||
+        !WarbandCatalog(Object(Choice, TEXT("catalog_record")), bResilience)) { return {}; }
 
     FString OwnModel, EnemyUnit, EnemyModel;
     if (!SinglePlacedModel(Models, Result.UnitId, Actor, OwnModel)) { return {}; }
+    if (bResilience)
+    {
+        // Check the public option binding only. The command still copies the original, opaque option ID.
+        FString UseId, Sequence;
+        if (!String(Use, TEXT("option_id"), UseId) ||
+            !UseId.RemoveFromStart(TEXT("use-stratagem:000008431004:target:"), ESearchCase::CaseSensitive) ||
+            !Exact(UseId, Result.UnitId) ||
+            !String(Trigger, TEXT("attack_sequence_id"), Sequence) || Sequence.TrimStartAndEnd().IsEmpty() ||
+            !IsString(Trigger, TEXT("attacking_player_id"), TEXT("player-b")) ||
+            !String(Trigger, TEXT("attacking_unit_instance_id"), Result.AttackerUnitId) ||
+            !SafeId(Result.AttackerUnitId) || Exact(Result.AttackerUnitId, Result.UnitId) ||
+            !SinglePlacedModel(Models, Result.AttackerUnitId, TEXT("player-b"), EnemyModel)) { return {}; }
+        Result.bResilience = true;
+        Result.Cost = 2;
+        return Result;
+    }
     for (const auto& Pair : Models->Values)
     {
         const auto Row = Pair.Value->AsObject();
