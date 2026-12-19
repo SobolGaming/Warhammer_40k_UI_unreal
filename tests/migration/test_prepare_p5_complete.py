@@ -141,6 +141,12 @@ class CompletedGameTests(unittest.TestCase):
             with self.subTest(field=field), patch.dict(row, {field: value}), self.assertRaises(SystemExit):
                 self.finish()
 
+    def test_capping_cannot_increase_vp(self):
+        self.a.result["scoring_audit"]["player_scores"][1]["raw_victory_points"] = 14
+        self.a.view["public_victory_point_ledgers"][1]["victory_points"] = 14
+        with self.assertRaisesRegex(SystemExit, "inconsistent score audit"):
+            check.terminal(self.a.meta, self.a.view)
+
     def test_wrong_audit_score_or_winner(self):
         result = self.a.result
         for row, field, value in (

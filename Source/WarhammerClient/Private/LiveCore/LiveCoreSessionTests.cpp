@@ -486,6 +486,9 @@ struct FFinalScoreControl
             "result_id":"final-scoring:ui-contract-initial:round-05","game_id":"ui-contract-initial",
             "battle_round":5,"game_length_battle_rounds":5,
             "final_scores":[{"player_id":"player-a","victory_points":0},{"player_id":"player-b","victory_points":0}],
+            "scoring_audit":{"player_scores":[
+                {"player_id":"player-b","victory_points":0,"raw_victory_points":0},
+                {"player_id":"player-a","victory_points":0,"raw_victory_points":0}]},
             "winner_player_ids":["player-a","player-b"],"is_draw":true
         })");
         if (!LoadRuntimeMetadataControl(Test, Text) || !E01::ParseObject(Text, Metadata, ReadError) ||
@@ -592,6 +595,13 @@ bool FLiveCoreFinalScoresTest::RunTest(const FString& Parameters)
             Ledgers[Index]->AsObject()->SetNumberField(TEXT("victory_points"), bWinner ? 48 : 54);
             Scores[Index]->AsObject()->SetNumberField(TEXT("victory_points"), bWinner ? 48 : 40);
         }
+        const auto Audit = C.Payload->GetObjectField(TEXT("scoring_audit"))->GetArrayField(TEXT("player_scores"));
+        for (const auto& Entry : Audit)
+        {
+            const bool bWinner = Entry->AsObject()->GetStringField(TEXT("player_id")) == Winner;
+            Entry->AsObject()->SetNumberField(TEXT("victory_points"), bWinner ? 48 : 40);
+            Entry->AsObject()->SetNumberField(TEXT("raw_victory_points"), bWinner ? 48 : 54);
+        }
         Scores.Swap(0, 1);
         C.Payload->SetArrayField(TEXT("final_scores"), Scores);
         C.Payload->SetArrayField(TEXT("winner_player_ids"), {MakeShared<FJsonValueString>(Winner)});
@@ -669,6 +679,14 @@ bool FLiveCoreFinalMetadataTest::RunTest(const FString& Parameters)
     Reject(C.Payload, TEXT("winner_player_ids"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Winners[0], Winners[0]}));
     Reject(C.Payload, TEXT("winner_player_ids"), MakeShared<FJsonValueArray>(
         TArray<TSharedPtr<FJsonValue>>{Winners[0], MakeShared<FJsonValueString>(TEXT("player-c"))}));
+    const auto Audit = C.Payload->GetObjectField(TEXT("scoring_audit"));
+    const auto Lines = Audit->GetArrayField(TEXT("player_scores"));
+    Reject(C.Payload, TEXT("result_id"), MakeShared<FJsonValueString>(TEXT(" ")));
+    Reject(C.Payload, TEXT("scoring_audit"), nullptr);
+    Reject(Audit, TEXT("player_scores"), nullptr);
+    Reject(Audit, TEXT("player_scores"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Lines[1], Lines[1]}));
+    Reject(Lines[0]->AsObject(), TEXT("victory_points"), MakeShared<FJsonValueNumber>(1));
+    Reject(Lines[1]->AsObject(), TEXT("raw_victory_points"), nullptr);
     Reject(C.Payload, TEXT("final_scores"), nullptr);
     Reject(C.Payload, TEXT("final_scores"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Scores[0]}));
     Reject(C.Payload, TEXT("final_scores"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Scores[0], Scores[0]}));
@@ -679,6 +697,14 @@ bool FLiveCoreFinalMetadataTest::RunTest(const FString& Parameters)
     Reject(Row, TEXT("victory_points"), MakeShared<FJsonValueBoolean>(true));
     for (double Invalid : {-1.0, 0.5, 2147483648.0})
     { Reject(Row, TEXT("victory_points"), MakeShared<FJsonValueNumber>(Invalid)); }
+    Row->SetNumberField(TEXT("victory_points"), 1);
+    C.Payload->SetBoolField(TEXT("is_draw"), false);
+    C.Payload->SetArrayField(TEXT("winner_player_ids"), {Winners[0]});
+    TestFalse(TEXT("Changed winner and scores disagree with unchanged audit"), C.ReadMetadata());
+    Lines[1]->AsObject()->SetNumberField(TEXT("victory_points"), 1);
+    TestFalse(TEXT("Final VP cannot exceed the raw balance"), C.ReadMetadata());
+    Lines[1]->AsObject()->SetNumberField(TEXT("raw_victory_points"), 1);
+    TestTrue(TEXT("A legitimate one point win"), C.ReadMetadata());
     C.Metadata->SetStringField(TEXT("session_state"), TEXT("active"));
     C.Metadata->SetField(TEXT("terminal_reason"), MakeShared<FJsonValueNull>());
     TestFalse(TEXT("An active label cannot disguise a terminal status"), C.ReadMetadata());
@@ -733,7 +759,12 @@ bool FLiveCoreFinalProjectionTest::RunTest(const FString& Parameters)
             C.State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable);
     };
     auto Changed = Valid;
-    Changed.SessionId = Valid.SessionId.ToUpper(); Mismatch(TEXT("Different session"), Changed);
+    ++Changed.RawVictoryA; Mismatch(TEXT("Raw A score differs from the projected ledger"), Changed);
+    Changed = Valid; ++Changed.RawVictoryB; Mismatch(TEXT("Raw B score differs from the projected ledger"), Changed);
+    C.State.PublicPoints.Reset();
+    Mismatch(TEXT("Missing public ledger"), Valid);
+    if (!TestTrue(TEXT("Restore current board"), C.ReadView())) { return false; }
+    Changed = Valid; Changed.SessionId = Valid.SessionId.ToUpper(); Mismatch(TEXT("Different session"), Changed);
     Changed = Valid; Changed.ViewerPlayerId = TEXT("player-b"); Mismatch(TEXT("Different viewer"), Changed);
     Changed = Valid; Changed.GameId = Valid.GameId.ToUpper(); Mismatch(TEXT("Different game"), Changed);
     Changed = Valid; ++Changed.Revision; Mismatch(TEXT("Different revision"), Changed);

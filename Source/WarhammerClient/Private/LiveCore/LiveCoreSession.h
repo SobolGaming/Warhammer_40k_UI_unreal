@@ -502,6 +502,9 @@ struct FCompletedView
 // Only Core's public final score rows and outcome. Ledger balances can be uncapped.
 struct FLiveCoreFinalResult : LiveCoreProtocol::FCompletedView
 {
+    // Audit balances must match this player's projection before presentation.
+    int32 RawVictoryA = INDEX_NONE;
+    int32 RawVictoryB = INDEX_NONE;
     int32 VictoryA = INDEX_NONE;
     int32 VictoryB = INDEX_NONE;
     bool bDraw = false;

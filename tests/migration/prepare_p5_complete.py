@@ -72,8 +72,9 @@ def terminal(meta, view):
     # The public ledger is raw. Only the final scoring result supplies capped VP.
     final = scores(result["final_scores"], "victory_points")
     audit = result["scoring_audit"]["player_scores"]
-    require(scores(audit, "victory_points") == final and scores(audit, "raw_victory_points")
-            == scores(view["public_victory_point_ledgers"], "victory_points"), "inconsistent score audit")
+    raw = scores(audit, "raw_victory_points")
+    require(scores(audit, "victory_points") == final and raw == scores(view["public_victory_point_ledgers"], "victory_points")
+            and all(final[player] <= raw[player] for player in PLAYERS), "inconsistent score audit")
     winners = result["winner_player_ids"]
     require(winners == [p for p in PLAYERS if final[p] == max(final.values())]
             and result["is_draw"] is (len(winners) == 2), "inconsistent Core result")

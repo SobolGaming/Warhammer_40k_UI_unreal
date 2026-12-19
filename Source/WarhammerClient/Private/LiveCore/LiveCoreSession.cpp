@@ -5592,7 +5592,8 @@ TOptional<FResult> ReadDelta(const FString& Text, const FRange& Range, const FCh
 bool FLiveCoreFinalResult::HasPublicOutcome() const
 {
     // Reject contradictory final rows. Only Core's explicit result can name a winner.
-    if (BattleRound <= 0 || VictoryA < 0 || VictoryB < 0 || WinnerPlayerIds.Num() != (bDraw ? 2 : 1) ||
+    if (BattleRound <= 0 || VictoryA < 0 || VictoryB < 0 || RawVictoryA < VictoryA || RawVictoryB < VictoryB ||
+        WinnerPlayerIds.Num() != (bDraw ? 2 : 1) ||
         !KnownPlayer(WinnerPlayerIds[0])) { return false; }
     if (bDraw)
     {
@@ -5673,6 +5674,26 @@ static bool ReadFinalResult(const TSharedPtr<FJsonObject>& Metadata, const FStri
         int32& Score = Exact(Player, TEXT("player-a")) ? Result.VictoryA : Result.VictoryB;
         if (Score != INDEX_NONE) { return false; }
         Score = static_cast<int32>(Total);
+    }
+    // The projection hash covers the board, not lifecycle metadata. Match the
+    // final rows to Core's audit here, then bind its raw balances to the board.
+    const TArray<TSharedPtr<FJsonValue>>* Audited = nullptr;
+    FString ResultId;
+    if (!String(Payload, TEXT("result_id"), ResultId) || ResultId.TrimStartAndEnd().IsEmpty() ||
+        !Array(Object(Payload, TEXT("scoring_audit")), TEXT("player_scores"), Audited) || Audited->Num() != 2)
+    { return false; }
+    for (const auto& Item : *Audited)
+    {
+        const auto Row = Item.IsValid() && Item->Type == EJson::Object ? Item->AsObject() : nullptr;
+        FString Player;
+        int64 Raw;
+        if (!String(Row, TEXT("player_id"), Player) || !KnownPlayer(Player) ||
+            !Revision(Row, TEXT("raw_victory_points"), Raw) || Raw > MAX_int32) { return false; }
+        const bool bA = Exact(Player, TEXT("player-a"));
+        int32& Balance = bA ? Result.RawVictoryA : Result.RawVictoryB;
+        if (Balance != INDEX_NONE || !MatchesInteger(Row, TEXT("victory_points"), bA ? Result.VictoryA : Result.VictoryB))
+        { return false; }
+        Balance = static_cast<int32>(Raw);
     }
     if (!Result.HasPublicOutcome()) { return false; }
     Result.SessionId = Candidate.SessionId;
@@ -6126,7 +6147,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
     const FLiveCoreFinalResult& Result, FString& OutError)
 {
-    if (!Result.HasPublicOutcome() || Candidate.DecisionPresentation != ELiveCoreDecisionPresentation::Unavailable ||
+    if (!Result.HasPublicOutcome() || !Candidate.PublicPoints ||
+        Candidate.PublicPoints->VictoryA != Result.RawVictoryA || Candidate.PublicPoints->VictoryB != Result.RawVictoryB ||
+        Candidate.DecisionPresentation != ELiveCoreDecisionPresentation::Unavailable ||
         !Exact(Candidate.Phase, TEXT("complete")) || Candidate.bUnknown || Candidate.bCanReconcile ||
         !Exact(Candidate.SessionId, View.SessionId) || !Exact(Candidate.ViewerPlayerId, View.ViewerPlayerId) ||
         Candidate.ProjectionVersion != View.ProjectionVersion || Candidate.ProjectionRevision != View.Revision ||
