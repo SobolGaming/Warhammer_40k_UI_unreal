@@ -8,6 +8,7 @@ namespace Warhammer::LiveCore
 {
 inline constexpr double CmPerInch = 2.54;
 inline constexpr double TokenHeightCm = 1.4;
+inline constexpr double ObjectiveHeightCm = 0.7;
 
 // Core +Y runs up-table. Share exactly the same display transform for paint and hit testing.
 inline FVector DisplayPoint(const FVector& Inches, const FVector2D& Centre)
@@ -34,6 +35,8 @@ bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSes
     const FString& RenderedViewer, uint64 RenderedVersion);
 // Return a local index into this projection only. The display token has no rules significance.
 int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction);
+// Only used for hover when the pointer misses all model tokens.
+int32 PickObjective(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction);
 // These indices are local to the current projection. A reserve or cargo choice
 // never borrows a placed model (including its transport) for focus.
 int32 FocusForModel(const FLiveCoreState& State, int32 ModelIndex);
@@ -54,11 +57,11 @@ struct FPlacedUnitRow
 TArray<FPlacedUnitRow> PlacedUnitRows(const FLiveCoreState& State);
 int32 InspectPlacedUnit(const FLiveCoreState& State, const FPlacedUnitRow& Row, int32 SelectedModel);
 // One transient hit on the current board. No action focus, selection or command.
-class FModelHover
+class FBoardHover
 {
 public:
-    // Return true only when the readout needs to change.
-    bool Update(const FLiveCoreState& State, int32 Hit);
+    // A model always takes priority. Return true only when the readout needs to change.
+    bool Update(const FLiveCoreState& State, int32 ModelHit, int32 ObjectiveHit = INDEX_NONE);
     bool Clear();
     bool IsCurrent(const FLiveCoreState& State) const;
     FString Details(const FLiveCoreState& State) const;
@@ -69,8 +72,11 @@ private:
     int64 Revision = -1;
     FString SessionId;
     FString ViewerId;
-    FString ModelId;
+    bool bObjective = false;
+    FString EntityId;
     FString OwnerId;
+    FString ObjectiveRole;
+    double RadiusInches = 0.0;
     FVector Position = FVector::ZeroVector;
 };
 

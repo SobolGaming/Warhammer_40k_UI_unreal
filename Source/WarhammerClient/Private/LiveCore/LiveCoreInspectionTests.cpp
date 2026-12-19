@@ -6,6 +6,8 @@
 #include "Migration/E02InputPolicy.h"
 #include "Misc/AutomationTest.h"
 
+#include <limits>
+
 namespace
 {
 constexpr EAutomationTestFlags InspectionFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
@@ -250,7 +252,7 @@ bool FLiveCoreEllipticalRayTest::RunTest(const FString& Parameters)
         Summary.Contains(State.Models[0].Id, ESearchCase::CaseSensitive) && Summary.Contains(TEXT("player-b")) &&
         Summary.Contains(TEXT("Facing   345.250°")) && Summary.Contains(TEXT("Local Rotation   59.750°")) &&
         !Summary.Contains(TEXT("Rectangular support")));
-    FModelHover Hover;
+    FBoardHover Hover;
     TestTrue(TEXT("Hover uses the same hit"), Hover.Update(State, Pick(4.24, -4.24)) &&
         Hover.Details(State).Contains(State.Models[0].Id, ESearchCase::CaseSensitive));
     State.Models.Add(Circle);
@@ -341,7 +343,7 @@ bool FLiveCoreHoverHitTest::RunTest(const FString& Parameters)
     Hull.RadiusInches = 0;
     State.Models.Add(Hull);
     const FString Selection = ModelSummary(State, 0);
-    FModelHover Hover;
+    FBoardHover Hover;
     auto Move = [&](double X)
     {
         return Hover.Update(State, PickModel(State, FVector(X, 8.89, 100), FVector(0, 0, -1)));
@@ -382,7 +384,7 @@ bool FLiveCoreHoverInvalidationTest::RunTest(const FString& Parameters)
     const FLiveCoreState State = InspectionState();
     auto Check = [&](const TCHAR* Reason, auto Change)
     {
-        FModelHover Hover;
+        FBoardHover Hover;
         Hover.Update(State, 0);
         FLiveCoreState Next = State;
         Change(Next);
@@ -403,13 +405,121 @@ bool FLiveCoreHoverInvalidationTest::RunTest(const FString& Parameters)
     Check(TEXT("Owner missing"), [](auto& S) { S.Models[0].OwnerPlayerId.Reset(); });
     Check(TEXT("Position changed"), [](auto& S) { S.Models[0].PositionInches.Z += 1; });
     Check(TEXT("Placed token removed"), [](auto& S) { S.Models.Reset(); });
-    FModelHover Hover;
+    FBoardHover Hover;
     Hover.Update(State, 0);
     FLiveCoreState Busy = State;
     Busy.bBusy = true;
     TestTrue(TEXT("Invalid delivery clears even with the same index"),
         Hover.Update(Busy, 0) && !Hover.IsCurrent(State) && Hover.Details(State).IsEmpty());
     TestFalse(TEXT("No invalid index fallback"), Hover.Update(State, State.Models.Num()));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreObjectiveRayTest,
+    "Warhammer.LiveCore.Unit.Inspection.ObjectiveRay", InspectionFlags)
+bool FLiveCoreObjectiveRayTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    State.Models.Reset();
+    State.Objectives.Add(FLiveCoreObjective{TEXT("north"), FVector(26, 33, 1.5), 1.0, TEXT("central")});
+    // The nonzero board origin gives a centre at (25,35). Display Y is reflected.
+    const FVector Base(2.54, 5.08, 3.81);
+    const FVector Above = Base + FVector(0, 0, 100);
+    const FVector Down = FVector::DownVector;
+    TestEqual(TEXT("At the edge of an elevated marker"), PickObjective(State, Above + FVector(2.53, 0, 0), Down), 0);
+    TestEqual(TEXT("Outside the drawn radius"), PickObjective(State, Above + FVector(2.55, 0, 0), Down), INDEX_NONE);
+    TestEqual(TEXT("Outside disc at a square corner"), PickObjective(State, Above + FVector(2, 2, 0), Down), INDEX_NONE);
+    TestEqual(TEXT("Physical side"), PickObjective(State, Base + FVector(-6, 0, 0.69), FVector::ForwardVector), 0);
+    TestEqual(TEXT("Above the top"), PickObjective(State, Base + FVector(-6, 0, 0.71), FVector::ForwardVector), INDEX_NONE);
+    TestEqual(TEXT("Below the base"), PickObjective(State, Base + FVector(-6, 0, -0.01), FVector::ForwardVector), INDEX_NONE);
+    const FVector Oblique(20, -40, 140);
+    TestEqual(TEXT("Oblique view"), PickObjective(State, Base + Oblique, -Oblique), 0);
+    TestEqual(TEXT("Behind the origin"), PickObjective(State, Above, -Down), INDEX_NONE);
+    TestEqual(TEXT("Zero ray"), PickObjective(State, Above, FVector::ZeroVector), INDEX_NONE);
+    FVector BadOrigin = Above;
+    BadOrigin.X = std::numeric_limits<double>::quiet_NaN();
+    FVector BadRay = Down;
+    BadRay.Z = std::numeric_limits<double>::infinity();
+    TestEqual(TEXT("Nonfinite origin"), PickObjective(State, BadOrigin, Down), INDEX_NONE);
+    TestEqual(TEXT("Nonfinite direction"), PickObjective(State, Above, BadRay), INDEX_NONE);
+    TestEqual(TEXT("A marker is never a model click"), PickModel(State, Above, Down), INDEX_NONE);
+
+    State.Objectives.Add(FLiveCoreObjective{TEXT("south"), FVector(26, 33, 3), 1.0, TEXT("central")});
+    TestEqual(TEXT("Nearest disc wins"), PickObjective(State, Above, Down), 1);
+    State.Objectives[1].PositionInches.Z = 1.5;
+    TestEqual(TEXT("Exact tie uses the issued ID"), PickObjective(State, Above, Down), 0);
+    State.Objectives.Swap(0, 1);
+    TestEqual(TEXT("Map order does not decide"), PickObjective(State, Above, Down), 1);
+    State.Objectives[0].Id = TEXT("north");
+    TestEqual(TEXT("Duplicate identity"), PickObjective(State, Above, Down), INDEX_NONE);
+    State.Objectives.Pop();
+    State.Objectives[0].RadiusInches = std::numeric_limits<double>::infinity();
+    TestEqual(TEXT("Invalid dimensions"), PickObjective(State, Above, Down), INDEX_NONE);
+    State.Objectives[0].RadiusInches = 1.0;
+    State.Objectives[0].PositionInches.X = std::numeric_limits<double>::quiet_NaN();
+    TestEqual(TEXT("Invalid position"), PickObjective(State, Above, Down), INDEX_NONE);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreObjectiveHoverTest,
+    "Warhammer.LiveCore.Unit.Inspection.ObjectiveHover", InspectionFlags)
+bool FLiveCoreObjectiveHoverTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    State.Objectives.Add(FLiveCoreObjective{TEXT("North-01"), FVector(23.7, 35.75, 0), 20.0 / 25.4, TEXT("central")});
+    State.Objectives.Add(FLiveCoreObjective{TEXT("South-02"), FVector(20.3, 24.25, 0), 20.0 / 25.4, TEXT("central")});
+    State.Models[0].PositionInches = State.Objectives[0].PositionInches;
+    const FVector Origin = DisplayPoint(State.Objectives[0].PositionInches, State.BoardBoundsInches.GetCenter()) +
+        FVector(0, 0, 100);
+    const int32 Model = PickModel(State, Origin, FVector::DownVector);
+    const int32 Objective = PickObjective(State, Origin, FVector::DownVector);
+    FBoardHover Hover;
+    TestTrue(TEXT("A model takes priority on overlap"), Model == 0 && Objective == 0 &&
+        Hover.Update(State, Model, Objective) &&
+        Hover.Details(State).Contains(State.Models[0].Id, ESearchCase::CaseSensitive));
+    State.Models[0].PositionInches.X += 10.0;
+    const FString Selection = ModelSummary(State, 0);
+    TestTrue(TEXT("Same local index, different entity kind"),
+        Hover.Update(State, PickModel(State, Origin, FVector::DownVector), Objective));
+    TestEqualSensitive(TEXT("Issued fields only in inches"), Hover.Details(State),
+        FString(TEXT("Objective   North-01\nRole   central\nPosition (in)   X 23.700   Y 35.750   Z 0.000\nDiameter (in)   1.575")));
+    TestFalse(TEXT("Unchanged pointer target"), Hover.Update(State, INDEX_NONE, 0));
+    TestTrue(TEXT("Distinguish two markers of the same role"), Hover.Update(State, INDEX_NONE, 1) &&
+        Hover.Details(State).Contains(TEXT("South-02"), ESearchCase::CaseSensitive));
+    TestTrue(TEXT("Empty ground clears"), Hover.Update(State, INDEX_NONE) && Hover.Details(State).IsEmpty());
+    TestTrue(TEXT("Hover is separate from selected inspection and commands"),
+        ModelSummary(State, 0) == Selection && State.AcceptedActionCount == 0);
+    Hover.Update(State, INDEX_NONE, 0);
+    auto Check = [&](const TCHAR* Reason, auto Change)
+    {
+        FLiveCoreState Next = State;
+        Change(Next);
+        TestTrue(Reason, Hover.IsCurrent(State) && !Hover.IsCurrent(Next) && Hover.Details(Next).IsEmpty());
+    };
+    Check(TEXT("Viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Check(TEXT("Session"), [](auto& S) { S.SessionId += TEXT("-other"); });
+    Check(TEXT("Refresh at unchanged revision"), [](auto& S) { ++S.ProjectionVersion; });
+    Check(TEXT("Revision"), [](auto& S) { ++S.SessionRevision; ++S.ProjectionRevision; });
+    Check(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Check(TEXT("Busy"), [](auto& S) { S.bBusy = true; });
+    Check(TEXT("Uncertain"), [](auto& S) { S.bUnknown = true; });
+    Check(TEXT("Reconciliation"), [](auto& S) { S.bCanReconcile = true; });
+    Check(TEXT("Snapshot"), [](auto& S) { S.bDisplayDeclineSnapshot = true; });
+    Check(TEXT("Identity"), [](auto& S) { S.Objectives[0].Id = TEXT("north-01"); });
+    Check(TEXT("Ambiguous identity"), [](auto& S) { S.Objectives[1].Id = S.Objectives[0].Id; });
+    Check(TEXT("Position"), [](auto& S) { S.Objectives[0].PositionInches.Z += 1; });
+    Check(TEXT("Dimensions"), [](auto& S) { S.Objectives[0].RadiusInches += 1; });
+    Check(TEXT("Role"), [](auto& S) { S.Objectives[0].Role = TEXT("expansion"); });
+    Check(TEXT("Missing marker"), [](auto& S) { S.Objectives.Reset(); });
+    TestTrue(TEXT("Invalid index drops the card"), Hover.Update(State, INDEX_NONE, 2) && Hover.Details(State).IsEmpty());
+    State.Objectives[0].Id = TEXT("unsafe\nid");
+    TestFalse(TEXT("Reject invalid identity"), Hover.Update(State, INDEX_NONE, 0));
+    State.Objectives[0].Id = TEXT("North-01");
+    State.ViewerPlayerId = TEXT("player-b");
+    TestTrue(TEXT("B can inspect fresh data"), Hover.Update(State, INDEX_NONE, 0) && Hover.IsCurrent(State));
+    TestTrue(TEXT("Cancellation"), Hover.Clear() && Hover.Details(State).IsEmpty() && !Hover.Clear());
     return true;
 }
 

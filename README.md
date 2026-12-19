@@ -64,7 +64,7 @@ To skip all attacks from a selected Normal shooter, choose **[Review holding fir
 
 [Path of the Outcast](docs/development/p4-ranger-reaction.md) lets the reacting player choose one offered Ranger squad or decline. The HUD shows the distance Core supplied after an enemy Normal Move. Choosing the Rangers opens a [path request](docs/development/p4-ranger-path.md). Use the [full ID under each model number](docs/development/p3-ground-model-ids.md) to match the rows to the board inspector. For up to five ordinary placed members, enter a destination for each model, review the ground paths and confirm once. Use a disposable session to try it.
 
-[Point at a model](docs/development/p3-board-hover.md) to see its ID, owner and position in inches. To compare it to a different model, click the first model and point to the second. The inspector keeps the selected model. Moving away closes the temporary readout.
+[Point at a model](docs/development/p3-board-hover.md) to see its ID, owner and position in inches. To compare it to a different model, click the first model and point to the second. The inspector keeps the selected model. Moving away closes the temporary readout. [Hover over a gold objective](docs/development/p3-objective-hover.md) to read its ID, role, position and diameter. A model in the same spot takes priority. The marker role does not indicate which player controls it.
 
 Use **Session → Show zones** to check [deployment boundaries](docs/development/p3-deployment-zones.md). The player key matches A’s cyan outline and B’s orange outline. Toggle them separately from the grid. This aid requires one non-overlapping, axis-aligned rectangle per side with no cutouts. It clears on session updates. Core checks placement.
 

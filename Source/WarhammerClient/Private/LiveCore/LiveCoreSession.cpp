@@ -5816,6 +5816,13 @@ TOptional<FResult> ReadDelta(const FString& Text, const FRange& Range, const FCh
 }
 }
 
+bool FLiveCoreObjective::HasDisplayData() const
+{
+    // Keep the same diameter limit as the public numeric reader in this file.
+    return SafeId(Id) && SafeId(Role) && !PositionInches.ContainsNaN() &&
+        FMath::IsFinite(RadiusInches) && RadiusInches > 0.0 && RadiusInches <= 500000.0;
+}
+
 bool FLiveCoreFinalResult::HasPublicOutcome() const
 {
     // Reject contradictory final rows. Only Core's explicit result can name a winner.
@@ -6130,11 +6137,20 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     for (const auto& Pair : Objectives->Values)
     {
         const auto Objective = Pair.Value->Type == EJson::Object ? Pair.Value->AsObject() : nullptr;
-        FLiveCoreObjective Item; double Diameter = 0.0;
-        if (!String(Objective, TEXT("objective_id"), Item.Id) || !FStringView(*Pair.Key, Pair.Key.Len()).Equals(Item.Id, ESearchCase::CaseSensitive) ||
-            !Position(Object(Objective, TEXT("position")), Item.PositionInches) || !Number(Objective, TEXT("marker_diameter_inches"), Diameter) || Diameter <= 0)
+        FLiveCoreObjective Item;
+        double Diameter = 0.0;
+        // Strict JSON rejects duplicate map keys. Each issued ID must match its own key exactly.
+        if (!IsString(Objective, TEXT("entity_kind"), TEXT("objective")) ||
+            !String(Objective, TEXT("objective_id"), Item.Id) ||
+            !FStringView(*Pair.Key, Pair.Key.Len()).Equals(Item.Id, ESearchCase::CaseSensitive) ||
+            !String(Objective, TEXT("objective_role"), Item.Role) ||
+            !Position(Object(Objective, TEXT("position")), Item.PositionInches) ||
+            !Number(Objective, TEXT("marker_diameter_inches"), Diameter))
         { OutError = TEXT("Invalid Core objective marker."); return false; }
-        Item.RadiusInches = Diameter / 2.0; Candidate.Objectives.Add(MoveTemp(Item));
+        Item.RadiusInches = Diameter * 0.5;
+        if (!Item.HasDisplayData())
+        { OutError = TEXT("Unsupported Core objective identity, role or dimensions."); return false; }
+        Candidate.Objectives.Add(MoveTemp(Item));
     }
     for (const auto& Pair : Models->Values)
     {

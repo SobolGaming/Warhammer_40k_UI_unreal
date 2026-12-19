@@ -43,6 +43,10 @@ public:
             State.bLastCommandAccepted || State.bLastCommandCommitted)
         { return Finish(TEXT("Expected A's pending Movement unit choice without a command or draft.")); }
         if (const TCHAR* Error = CheckModels(State, bA)) { return Finish(Error); }
+        if (State.Objectives.Num() != 6 ||
+            !CheckMarker(State, TEXT("purge-the-foe-vs-purge-the-foe-layout-3-central-north"), FVector(23.7, 35.75, 0)) ||
+            !CheckMarker(State, TEXT("purge-the-foe-vs-purge-the-foe-layout-3-central-south"), FVector(20.3, 24.25, 0)))
+        { return Finish(TEXT("Expected both public central markers with distinct identities and poses.")); }
 
         if (Step == EStep::OpenA || Step == EStep::OpenB)
         {
@@ -75,6 +79,22 @@ public:
     }
 
 private:
+    static bool CheckMarker(const FLiveCoreState& State, const FString& MarkerId, const FVector& Inches)
+    {
+        const FVector Origin = DisplayPoint(Inches, State.BoardBoundsInches.GetCenter()) + FVector(0, 0, 50.0);
+        const int32 Index = PickObjective(State, Origin, FVector::DownVector);
+        if (!State.Objectives.IsValidIndex(Index)) { return false; }
+        const auto& Marker = State.Objectives[Index];
+        FBoardHover Hover;
+        Hover.Update(State, INDEX_NONE, Index);
+        const FString Text = Hover.Details(State);
+        return Marker.Id.Equals(MarkerId, ESearchCase::CaseSensitive) &&
+            Marker.Role.Equals(TEXT("central"), ESearchCase::CaseSensitive) &&
+            Marker.PositionInches.Equals(Inches, 1.e-9) && FMath::IsNearlyEqual(2.0 * Marker.RadiusInches, 40.0 / 25.4, 1.e-9) &&
+            Text.Contains(MarkerId, ESearchCase::CaseSensitive) && Text.Contains(TEXT("Role   central")) &&
+            Text.Contains(TEXT("1.575")) && Text.Contains(FString::Printf(TEXT("X %.3f   Y %.3f   Z 0.000"), Inches.X, Inches.Y));
+    }
+
     static const TCHAR* CheckModels(const FLiveCoreState& State, bool bA)
     {
         if (State.Models.Num() != 2 || State.UnplacedModelCount != 0)

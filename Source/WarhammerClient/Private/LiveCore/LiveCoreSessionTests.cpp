@@ -852,6 +852,60 @@ bool FLiveCoreInspectorWoundsTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreObjectiveProjectionTest,
+    "Warhammer.LiveCore.Unit.Inspection.ObjectiveProjection", LiveSessionTestFlags)
+bool FLiveCoreObjectiveProjectionTest::RunTest(const FString& Parameters)
+{
+    // Selected public objective inventory inside a synthetic session envelope.
+    FString Text, Error;
+    E01::FReadError ReadError;
+    TSharedPtr<FJsonObject> Root, Example;
+    if (!Load(*this, TEXT("wire/view_initial/playerA.json"), Text) || !E01::ParseObject(Text, Root, ReadError) ||
+        !LoadSelected(*this, TEXT("contracts/examples/projections/initial_setup_view_player1.json"), Text) ||
+        !E01::ParseObject(Text, Example, ReadError))
+    { AddError(TEXT("Invalid objective projection control.")); return false; }
+    const auto Markers = Example->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("objectives_by_id"));
+    Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("battlefield_view"))
+        ->GetObjectField(TEXT("authoritative"))->SetObjectField(TEXT("objectives_by_id"), Markers);
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    const FString Id(TEXT("take-and-hold-vs-purge-the-foe-layout-3-attacker-home-01"));
+    const auto Marker = Markers->GetObjectField(Id);
+    FLiveCoreState State;
+    auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error); };
+    if (!TestTrue(TEXT("Six projected markers and no placed models"),
+        Read() && State.Objectives.Num() == 6 && State.Models.IsEmpty())) { return false; }
+    const auto* Home = State.Objectives.FindByPredicate([&](const FLiveCoreObjective& Row)
+        { return Row.Id.Equals(Id, ESearchCase::CaseSensitive); });
+    if (!TestTrue(TEXT("Exact role and position with radius from the issued diameter"),
+        Home && Home->Role.Equals(TEXT("attacker_home"), ESearchCase::CaseSensitive) &&
+        Home->PositionInches.Equals(FVector(10.74, 49.92, 0), 1.e-9) &&
+        FMath::IsNearlyEqual(Home->RadiusInches, 20.0 / 25.4, 1.e-9))) { return false; }
+
+    const uint64 Delivery = State.ProjectionVersion;
+    auto Reject = [&](const TCHAR* Field, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Original = Marker->TryGetField(Field);
+        if (Value.IsValid()) { Marker->SetField(Field, Value); } else { Marker->RemoveField(Field); }
+        TestTrue(Field, !Read() && !Error.IsEmpty() && State.ProjectionVersion == Delivery && State.Objectives.Num() == 6);
+        Marker->SetField(Field, Original);
+    };
+    Reject(TEXT("entity_kind"), MakeShared<FJsonValueString>(TEXT("model")));
+    Reject(TEXT("objective_id"), MakeShared<FJsonValueString>(Id.ToUpper()));
+    Reject(TEXT("objective_role"), nullptr);
+    Reject(TEXT("objective_role"), MakeShared<FJsonValueBoolean>(true));
+    Reject(TEXT("objective_role"), MakeShared<FJsonValueString>(TEXT("central\nspoof")));
+    Reject(TEXT("position"), MakeShared<FJsonValueNull>());
+    Reject(TEXT("marker_diameter_inches"), MakeShared<FJsonValueBoolean>(true));
+    Reject(TEXT("marker_diameter_inches"), MakeShared<FJsonValueNumber>(0.0));
+    Reject(TEXT("marker_diameter_inches"), MakeShared<FJsonValueNumber>(-1.0));
+    Markers->SetObjectField(TEXT("another-key"), Marker);
+    TestTrue(TEXT("A second key cannot claim the same issued ID"), !Read() && State.ProjectionVersion == Delivery);
+    Markers->RemoveField(TEXT("another-key"));
+    TestTrue(TEXT("Restoring the control publishes one new delivery"), Read() && State.ProjectionVersion == Delivery + 1);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePlacedUnitProjectionTest,
     "Warhammer.LiveCore.Unit.Inspection.PlacedUnitProjection", LiveSessionTestFlags)
 bool FLiveCorePlacedUnitProjectionTest::RunTest(const FString& Parameters)
@@ -2707,6 +2761,7 @@ bool BuildConsolidateControl(FAutomationTestBase& Test, FPileInControl& C, bool 
         Marker->SetNumberField(TEXT("control_vertical_inches"), 5.0);
         Markers.Add(MakeShared<FJsonValueObject>(Marker));
         Entity->SetStringField(TEXT("entity_kind"), TEXT("objective"));
+        Entity->SetStringField(TEXT("objective_role"), TEXT("central"));
         Entity->SetStringField(TEXT("objective_id"), Key);
         Entity->SetObjectField(TEXT("position"), Position);
         Entity->SetNumberField(TEXT("marker_diameter_inches"), 40.0 / 25.4);
