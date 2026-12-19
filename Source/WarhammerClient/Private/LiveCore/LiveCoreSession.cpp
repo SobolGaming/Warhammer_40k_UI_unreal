@@ -2216,7 +2216,8 @@ TOptional<FLiveCoreFightStratagem> ClarityOffer(const TSharedPtr<FJsonObject>& P
     if (!SinglePlacedModel(Models, Result.UnitId, Actor, OwnModel)) { return {}; }
     for (const auto& Pair : Models->Values)
     {
-        if (!Exact(Pair.Key, OwnModel) && !String(Pair.Value->AsObject(), TEXT("unit_instance_id"), EnemyUnit)) { return {}; }
+        if (!FStringView(*Pair.Key, Pair.Key.Len()).Equals(OwnModel, ESearchCase::CaseSensitive) &&
+            !String(Pair.Value->AsObject(), TEXT("unit_instance_id"), EnemyUnit)) { return {}; }
     }
     if (!SafeId(EnemyUnit) || Exact(EnemyUnit, Result.UnitId) ||
         !SinglePlacedModel(Models, EnemyUnit, TEXT("player-a"), EnemyModel)) { return {}; }
