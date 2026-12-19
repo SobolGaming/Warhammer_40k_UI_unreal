@@ -239,7 +239,7 @@ struct FLiveCoreDeploymentRequest
     // Keep the issued Fall Back mode separate from the movement mode.
     FString FallBackMode;
     FString RetreatBoardDigest;
-    // Ordinary single-model noncircular deployment and rectangular Normal Move.
+    // Single centered rectangle or ellipse in ordinary deployment or Normal Move.
     FString OrdinaryBoardDigest;
     FString RangerBoardDigest;
     int32 RangerLimitInches = 0;
@@ -277,9 +277,13 @@ struct FLiveCoreDeploymentRequest
     {
         return IsNormalMove() && Members.Num() == 1 && Members[0].Rectangle.IsSet();
     }
+    bool IsEllipticalNormalMove() const
+    {
+        return IsNormalMove() && Members.Num() == 1 && Members[0].Ellipse.IsSet();
+    }
     bool RequiresOrdinaryBoard() const
     {
-        return IsRectangularNormalMove() || IsRectangularDeployment() || IsEllipticalDeployment();
+        return IsRectangularNormalMove() || IsEllipticalNormalMove() || IsRectangularDeployment() || IsEllipticalDeployment();
     }
     bool IsOrderedRetreat() const { return Action == ELiveCoreGroundAction::OrderedRetreat; }
     bool IsDesperateEscape() const { return Action == ELiveCoreGroundAction::DesperateEscape; }
@@ -320,7 +324,11 @@ struct FLiveCoreDeploymentRequest
     bool IsBattleMove() const { return IsNormalMove() || IsRangerMove() || IsAdvance() || RequiresSingleMover(); }
     // Core issues a path descriptor for Consolidate. This client only offers Stay.
     bool IsPathMove() const { return IsScoutMove() || (IsBattleMove() && !IsConsolidate()); }
-    bool SupportsWaypoints() const { return IsPathMove() && !IsPileIn() && !IsFallBack() && !IsRangerMove() && !IsRectangularNormalMove(); }
+    bool SupportsWaypoints() const
+    {
+        return IsPathMove() && !IsPileIn() && !IsFallBack() && !IsRangerMove() &&
+            !IsRectangularNormalMove() && !IsEllipticalNormalMove();
+    }
     const TCHAR* MovementMode() const
     {
         if (IsAdvance()) { return TEXT("advance"); }
