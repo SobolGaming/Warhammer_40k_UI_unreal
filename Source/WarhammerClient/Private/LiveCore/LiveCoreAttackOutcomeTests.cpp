@@ -269,4 +269,199 @@ bool FLiveCoreAttackOutcomeDeltaTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace LiveCoreAttackCountTest { FString HitProjection(); }
+
+namespace LiveCoreAttackOutcomeTest
+{
+// Synthetic player-B views. Reuse the finite-choice fixture and strip only
+// the projection metadata absent from decision_recorded / decision_requested.
+struct FHitTrace
+{
+    Outcome::FRange Range;
+    Outcome::FChoice Choice;
+    FString Delta;
+    FString NextDigest;
+
+    bool Load(bool bWound, bool bCritical = false)
+    {
+        const auto Request = [](const FString& Wire, bool bExpectWound, TSharedPtr<FJsonObject>& Out)
+        {
+            FLiveCoreState State;
+            FString Error;
+            TSharedPtr<FJsonObject> Envelope;
+            Boundary::FReadError ReadError;
+            if (!LiveCoreProtocol::ReadProjection(Wire, TEXT("session-Test"), State, Error, TEXT("player-b"), TEXT("game-Test")) ||
+                State.HitRoll.IsSet() == bExpectWound || State.WoundRoll.IsSet() != bExpectWound ||
+                !Boundary::ParseObject(Wire, Envelope, ReadError)) { return false; }
+            const auto View = Envelope->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+            Out = MakeShared<FJsonObject>();
+            for (const TCHAR* Name : {TEXT("actor_id"), TEXT("decision_type"), TEXT("request_id"), TEXT("options"), TEXT("payload")})
+            { Out->SetField(Name, View->TryGetField(Name)); }
+            return true;
+        };
+        FString First = LiveCoreAttackCountTest::HitProjection();
+        FString Following = First;
+        First.ReplaceInline(TEXT("Hit roll for synthetic Strike"), TEXT("Hit roll for Strike attack Sequence:pool-001:attack-003"));
+        Following.ReplaceInline(TEXT("Request-A"), TEXT("Request-B"));
+        Following.ReplaceInline(TEXT("Roll-A"), TEXT("Roll-B"));
+        Following.ReplaceInline(TEXT("Window-A"), TEXT("Window-B"));
+        Following.ReplaceInline(TEXT("Event-A"), TEXT("Event-B"));
+        Following.ReplaceInline(TEXT("Hit roll for synthetic Strike"), bWound ?
+            TEXT("Wound roll for Strike attack Sequence:pool-001:attack-001") :
+            TEXT("Hit roll for Strike attack Sequence:pool-001:attack-004"));
+        if (bWound) { Following.ReplaceInline(TEXT("attack_sequence.hit"), TEXT("attack_sequence.wound")); }
+        TSharedPtr<FJsonObject> Previous, Next;
+        if (!Request(First, false, Previous) || !Request(Following, bWound, Next)) { return false; }
+
+        Choice.RequestDigest = Outcome::DecisionDigest(Previous);
+        Choice.OptionId = TEXT("decline_stratagem_window");
+        Choice.bHitDecline = true;
+        NextDigest = Outcome::DecisionDigest(Next);
+        if (Choice.RequestDigest.IsEmpty() || NextDigest.IsEmpty()) { return false; }
+        const auto Dice = [](const TSharedPtr<FJsonObject>& Row)
+        {
+            return Row->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"))
+                ->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"));
+        };
+        const auto Decline = Previous->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"));
+        FString Record = TEXT(R"({"request":$request,"result":{
+            "actor_id":"player-b","decision_type":"use_stratagem","request_id":"Request-A","result_id":"Result-A",
+            "selected_option_id":"decline_stratagem_window","payload":$decline}})");
+        Record.ReplaceInline(TEXT("$request"), *Encode(Previous));
+        Record.ReplaceInline(TEXT("$decline"), *Encode(Decline));
+        FString Step = TEXT(R"({"sequence_id":"Sequence","attack_context_id":"Sequence:pool-001:attack-003",
+            "pool_index":0,"attack_index":2,"step":"hit","payload":{
+                "weapon_profile_id":"Strike","is_psychic_attack":false,"selected_weapon_ability_ids":[],
+                "unmodified_roll":5,"skipped":false,"successful":true,"critical":$critical,"roll_state":$state}})");
+        Step.ReplaceInline(TEXT("$critical"), bCritical ? TEXT("true") : TEXT("false"));
+        Step.ReplaceInline(TEXT("$state"), *Encode(Dice(Previous)));
+
+        TArray<FString> Events;
+        const auto Add = [&](const TCHAR* Type, const TCHAR* Id, const FString& Payload)
+        {
+            const int32 Sequence = 57 + Events.Num();
+            Events.Add(FString::Printf(TEXT(R"({"sequence_number":%d,"event_type":"%s","event_id":"%s","payload":%s})"),
+                Sequence, Type, Id, *Payload));
+        };
+        Add(TEXT("decision_recorded"), TEXT("E1"), Record);
+        Add(TEXT("stratagem_window_declined"), TEXT("E2"), TEXT(R"({
+            "active_player_id":"player-b","player_id":"player-b","battle_round":1,
+            "game_id":"game-Test","phase":"fight","trigger_kind":"after_dice_roll","timing_window_id":"Window-A",
+            "decision_type":"use_stratagem","request_id":"Request-A","result_id":"Result-A"})"));
+        Add(TEXT("attack_sequence_step"), TEXT("E3"), Step);
+        if (bCritical)
+        {
+            Add(TEXT("attack_sequence_step"), TEXT("Echo"),
+                Step.Replace(TEXT(R"("step":"hit")"), TEXT(R"("step":"critical_hit")")));
+        }
+        if (bWound)
+        {
+            const FString Initial = Encode(Dice(Next)->GetObjectField(TEXT("original_result")));
+            Add(TEXT("dice_rolled"), TEXT("Event-B"), Initial);
+            Add(TEXT("dice_rolled"), TEXT("Event-C"),
+                Initial.Replace(TEXT("Roll-B"), TEXT("Roll-C")).Replace(TEXT("attack-001"), TEXT("attack-003")));
+        }
+        Add(TEXT("decision_requested"), TEXT("Next"), Encode(Next));
+        Range = {TEXT("session-Test"), TEXT("game-Test"), TEXT("player-b"), FString::ChrN(64, TEXT('F')),
+            FString::ChrN(64, TEXT('T')), FString::ChrN(64, TEXT('a')), 56, 56 + Events.Num()};
+        Delta = TEXT(R"({"schema_version":"event-delta-v6-viewer-identities","visibility_role":"player",
+            "session_id":"session-Test","game_id":"game-Test","from_revision":56,"to_revision":$end,
+            "supplied_cursor":"$from","next_cursor":"$to","projection_state_hash":"$hash",
+            "has_more":false,"resync_required":false,"resync_reason":null,"command_id":null,"events":[$events]})");
+        Delta.ReplaceInline(TEXT("$end"), *FString::FromInt(56 + Events.Num()));
+        Delta.ReplaceInline(TEXT("$from"), *Range.FromCursor);
+        Delta.ReplaceInline(TEXT("$to"), *Range.ToCursor);
+        Delta.ReplaceInline(TEXT("$hash"), *Range.ProjectionHash);
+        Delta.ReplaceInline(TEXT("$events"), *FString::Join(Events, TEXT(",")));
+        return true;
+    }
+
+    TOptional<Outcome::FHitResult> Read(const FString& Text) const
+    {
+        return Outcome::ReadHit(Text, Range, Choice, NextDigest);
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightHitOutcomeTest,
+    "Warhammer.LiveCore.Unit.Fight.HitOutcome", LiveCoreAttackOutcomeTest::Flags)
+bool FLiveCoreFightHitOutcomeTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackOutcomeTest;
+    FHitTrace Trace;
+    if (!TestTrue(TEXT("Consecutive Hit fixture"), Trace.Load(false))) { return false; }
+    const auto Hit = Trace.Read(Trace.Delta);
+    TestTrue(TEXT("Four-event resolution with another pending Hit of the same face"),
+        Hit.IsSet() && Hit->Face == 5 && Hit->bSuccessful && !Hit->bCritical);
+    const auto Miss = Trace.Read(Trace.Delta.Replace(TEXT(R"("successful":true)"), TEXT(R"("successful":false)")));
+    TestTrue(TEXT("The same die can miss when Core says so"),
+        Miss.IsSet() && Miss->Face == 5 && !Miss->bSuccessful && !Miss->bCritical);
+
+    const auto Reject = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To)
+    {
+        const FString Changed = Trace.Delta.Replace(From, To, ESearchCase::CaseSensitive);
+        TestTrue(Label, !Changed.Equals(Trace.Delta, ESearchCase::CaseSensitive) && !Trace.Read(Changed).IsSet());
+    };
+    Reject(TEXT("Wrong result echo"), TEXT(R"("result_id":"Result-A"})"), TEXT(R"("result_id":"Other"})"));
+    Reject(TEXT("Other request"), TEXT("Request-A"), TEXT("Request-X"));
+    Reject(TEXT("Next projection drift"), TEXT("Request-B"), TEXT("Request-C"));
+    Reject(TEXT("Wrong sequence"), TEXT(R"("sequence_id":"Sequence")"), TEXT(R"("sequence_id":"Other")"));
+    Reject(TEXT("Other pool"), TEXT(R"("pool_index":0)"), TEXT(R"("pool_index":1)"));
+    Reject(TEXT("Unrelated attack"), TEXT(R"("attack_index":2)"), TEXT(R"("attack_index":1)"));
+    Reject(TEXT("Skipped roll"), TEXT(R"("skipped":false)"), TEXT(R"("skipped":true)"));
+    Reject(TEXT("Mismatched face"), TEXT(R"("unmodified_roll":5)"), TEXT(R"("unmodified_roll":4)"));
+    Reject(TEXT("Success must be a boolean"), TEXT(R"("successful":true)"), TEXT(R"("successful":1)"));
+    Reject(TEXT("Critical requires its echo"), TEXT(R"("critical":false)"), TEXT(R"("critical":true)"));
+    Reject(TEXT("Skipped revision"), TEXT(R"("sequence_number":58)"), TEXT(R"("sequence_number":55)"));
+    Reject(TEXT("Incomplete delta"), TEXT(R"("has_more":false)"), TEXT(R"("has_more":true)"));
+    auto Other = Trace.Range;
+    Other.Viewer = TEXT("player-a");
+    TestFalse(TEXT("Other viewer"), Outcome::ReadHit(Trace.Delta, Other, Trace.Choice, Trace.NextDigest).IsSet());
+    Other = Trace.Range;
+    Other.ToCursor = Other.FromCursor;
+    TestFalse(TEXT("Stale cursor"), Outcome::ReadHit(Trace.Delta, Other, Trace.Choice, Trace.NextDigest).IsSet());
+    TestFalse(TEXT("No matching next request"), Outcome::ReadHit(Trace.Delta, Trace.Range, Trace.Choice, FString()).IsSet());
+    Trace.Choice.bChargeDecline = true;
+    TestFalse(TEXT("Ambiguous decline classification"), Trace.Read(Trace.Delta).IsSet());
+    Trace.Choice.bChargeDecline = false;
+    Trace.Choice.bHitDecline = false;
+    TestFalse(TEXT("Generic decline"), Trace.Read(Trace.Delta).IsSet());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightHitTransitionTest,
+    "Warhammer.LiveCore.Unit.Fight.HitTransition", LiveCoreAttackOutcomeTest::Flags)
+bool FLiveCoreFightHitTransitionTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackOutcomeTest;
+    FHitTrace Trace;
+    for (bool bCritical : {false, true})
+    {
+        if (!TestTrue(TEXT("Wound fixture"), Trace.Load(true, bCritical))) { return false; }
+        const auto Hit = Trace.Read(Trace.Delta);
+        TestTrue(TEXT("Only the completed Hit is reported when Wound dice follow"),
+            Hit.IsSet() && Hit->Face == 5 && Hit->bSuccessful && Hit->bCritical == bCritical);
+    }
+    // Change only one event. Keep the retained request and pending offer intact.
+    const auto RejectFirst = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To)
+    {
+        const int32 Index = Trace.Delta.Find(From, ESearchCase::CaseSensitive);
+        if (!TestTrue(Label, Index != INDEX_NONE)) { return; }
+        const FString Changed = Trace.Delta.Left(Index) + To + Trace.Delta.Mid(Index + FCString::Strlen(From));
+        TestFalse(Label, Trace.Read(Changed).IsSet());
+    };
+    RejectFirst(TEXT("Missing critical step"), TEXT("critical_hit"), TEXT("wound"));
+    RejectFirst(TEXT("Mismatched echo"), TEXT(R"("critical":true)"), TEXT(R"("critical":false)"));
+    RejectFirst(TEXT("Different event"), TEXT("dice_rolled"), TEXT("command_points_spent"));
+    RejectFirst(TEXT("Wrong trigger"), TEXT("Event-B"), TEXT("Event-X"));
+    RejectFirst(TEXT("Wrong first die"), TEXT("Roll-B"), TEXT("Other"));
+    RejectFirst(TEXT("Repeated roll"), TEXT("Roll-C"), TEXT("Roll-B"));
+    RejectFirst(TEXT("Earlier hit roll reused"), TEXT("Roll-C"), TEXT("Roll-A"));
+    RejectFirst(TEXT("Different attack batch"), TEXT("Wound roll for Strike"), TEXT("Wound roll for Other"));
+    RejectFirst(TEXT("Critical cannot be a miss"), TEXT(R"("successful":true)"), TEXT(R"("successful":false)"));
+    if (!TestTrue(TEXT("Critical before another Hit fixture"), Trace.Load(false, true))) { return false; }
+    const auto Critical = Trace.Read(Trace.Delta);
+    TestTrue(TEXT("Critical echo can also precede another Hit"), Critical.IsSet() && Critical->bCritical);
+    return true;
+}
 #endif

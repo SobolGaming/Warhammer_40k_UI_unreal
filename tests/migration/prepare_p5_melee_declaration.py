@@ -149,7 +149,7 @@ def check_hits(hits, sequence, profile):
                 and digest(hit["values"]) == digest([hit["total"]]), "wrong hit roll or attack context")
 
 
-def check_offer(asked, game, request, first):
+def check_offer(asked, game, request, first, *, roll_type=HIT):
     payload = asked["payload"]
     ctx = payload["stratagem_context"]
     window = payload["opportunity_window"]
@@ -168,7 +168,7 @@ def check_offer(asked, game, request, first):
     hit = first["payload"]
     state = dict(original_result=hit, current_values=hit["values"], current_total=hit["total"],
                  rerolls=[], result_override=None)
-    target = dict(affected_unit_instance_id=units[B], roll_type=HIT, roll_id=hit["roll_id"])
+    target = dict(affected_unit_instance_id=units[B], roll_type=roll_type, roll_id=hit["roll_id"])
     descriptor = timing["descriptor"]
     require(ctx["player_id"] == B and ctx["trigger_kind"] == descriptor["trigger_kind"] == "after_dice_roll"
             and descriptor["phase"] == "fight" and descriptor["metadata"] == target
@@ -177,7 +177,7 @@ def check_offer(asked, game, request, first):
             and window["window_id"].strip() and payload["opportunity_window_id"] == window["window_id"]
             == timing["window_id"] == ctx["timing_window_id"] and window["default_action_id"] == DECLINE
             and window["acting_player_id"] == B and window["priority_order"] == window["eligible_player_ids"] == [B]
-            and window["metadata"] == dict(phase="fight", roll_id=hit["roll_id"], roll_type=HIT),
+            and window["metadata"] == dict(phase="fight", roll_id=hit["roll_id"], roll_type=roll_type),
             "wrong Fight hit, actor or timing")
     actions = window["legal_actions"]
     require(len(actions) == 2 and {a["action_id"] for a in actions} == set(ids)

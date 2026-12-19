@@ -1148,6 +1148,7 @@ struct FInitialRollKind
 constexpr FInitialRollKind AttackRollKind{TEXT("shooting"), TEXT("number_of_attacks_roll"), TEXT("ranged_attack_count_scope_id"), false};
 constexpr FInitialRollKind ChargeRollKind{TEXT("charge"), TEXT("charge_roll"), TEXT("charge_action_id"), true};
 
+constexpr FInitialRollKind FightWoundKind{TEXT("fight"), TEXT("attack_sequence.wound"), nullptr, true, TEXT("wound_roll"), 1};
 constexpr FInitialRollKind FightHitKind{TEXT("fight"), TEXT("attack_sequence.hit"), nullptr, true, TEXT("hit_roll"), 1};
 
 bool ReadInitialDice(const FInitialRollKind& Kind, const TSharedPtr<FJsonObject>& Trigger, const FString& Actor, FLiveCoreRollOffer& Out)
@@ -1560,7 +1561,7 @@ bool PairOpportunity(const TSharedPtr<FJsonObject>& Pending, const TArray<TShare
     return true;
 }
 
-TOptional<FLiveCoreRollOffer> FightHitOffer(const TSharedPtr<FJsonObject>& Projection,
+TOptional<FLiveCoreRollOffer> FightDieOffer(const FInitialRollKind& Kind, const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
     const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor)
 {
@@ -1568,7 +1569,7 @@ TOptional<FLiveCoreRollOffer> FightHitOffer(const TSharedPtr<FJsonObject>& Proje
         !IsString(Projection, TEXT("viewer_player_id"), *Actor) || !MatchesInteger(Projection, TEXT("battle_round"), 1) ||
         !IsString(Pending, TEXT("actor_id"), *Actor) || !PairOpportunity(Pending, Options) ||
         !Models || Models->Values.Num() != 2) { return {}; }
-    auto Result = RerollOffer(FightHitKind, Projection, Pending, Options, GameId, Actor);
+    auto Result = RerollOffer(Kind, Projection, Pending, Options, GameId, Actor);
     FString Model;
     if (!Result.IsSet() || !SafeId(Result->UnitId) || !SinglePlacedModel(Models, Result->UnitId, Actor, Model))
     { return {}; }
@@ -3023,7 +3024,7 @@ static bool Cursor(const FString& Token)
 
 // Call only after ReadOutcome has validated the command ID, operation, expected
 // session, player, build, commit flags and checkpoint against the retained POST.
-TOptional<FRange> ReadRange(const FObject& Receipt, int64 ExpectedRevision)
+TOptional<FRange> ReadRange(const FObject& Receipt, int64 ExpectedRevision, bool bHitDecline)
 {
     const auto Checkpoint = Object(Receipt, TEXT("checkpoint"));
     const auto Metadata = Object(Receipt, TEXT("session"));
@@ -3038,7 +3039,7 @@ TOptional<FRange> ReadRange(const FObject& Receipt, int64 ExpectedRevision)
         !IsString(Checkpoint, TEXT("visibility_role"), TEXT("player")) ||
         !String(Checkpoint, TEXT("viewer_player_id"), Out.Viewer) || !KnownPlayer(Out.Viewer) ||
         !Revision(Checkpoint, TEXT("session_revision"), Out.ToRevision) || ExpectedRevision < 0 ||
-        Out.ToRevision - ExpectedRevision < 6 || Out.ToRevision - ExpectedRevision > 500 ||
+        Out.ToRevision - ExpectedRevision < (bHitDecline ? 4 : 6) || Out.ToRevision - ExpectedRevision > 500 ||
         !String(Checkpoint, TEXT("projection_state_hash"), Out.ProjectionHash) || Out.ProjectionHash.Len() != 64 ||
         !String(Range, TEXT("from_cursor"), Out.FromCursor) || !Cursor(Out.FromCursor) ||
         !String(Range, TEXT("to_cursor"), Out.ToCursor) || !Cursor(Out.ToCursor) ||
@@ -3156,7 +3157,7 @@ static TOptional<FResult> ReadResolution(const FRange& Range, const FChoice& Cho
 
 template <int32 N>
 static bool ReadEvents(const FString& Text, const FRange& Range, const FString& NextDigest,
-    const TCHAR* (&Prefix)[N], FObject (&Payloads)[N], FObject& Next, bool bCharge, FObject* Opened = nullptr)
+    const TCHAR* (&Prefix)[N], FObject (&Payloads)[N], FObject& Next, bool bCharge, FObject* Opened = nullptr, FValues* Between = nullptr)
 {
     FObject Root;
     FString Error;
@@ -3201,6 +3202,7 @@ static bool ReadEvents(const FString& Text, const FRange& Range, const FString& 
             Next = Payload;
             if (!Exact(Type, TEXT("decision_requested")) || !Exact(OfferDigest(Payload), NextDigest)) { return false; }
         }
+        else if (Between) { Between->Add(Value); }
         else if (bCharge && (Type.StartsWith(TEXT("charge_"), ESearchCase::CaseSensitive) ||
             Exact(Type, TEXT("stratagem_window_declined")) || Exact(Type, TEXT("dice_rolled"))))
         { return false; }
@@ -3214,7 +3216,8 @@ static bool ReadEvents(const FString& Text, const FRange& Range, const FString& 
 }
 
 static bool MatchesDecline(const FRange& Range, const FChoice& Choice, const FObject& Record,
-    const FObject& Declined, FLiveCoreRollOffer& Roll, int64& Round, FString& StateDigest)
+    const FObject& Declined, FLiveCoreRollOffer& Roll, int64& Round, FString& StateDigest,
+    const FInitialRollKind& Kind = ChargeRollKind)
 {
     const auto Request = Object(Record, TEXT("request"));
     const auto Result = Object(Record, TEXT("result"));
@@ -3222,7 +3225,9 @@ static bool MatchesDecline(const FRange& Range, const FChoice& Choice, const FOb
     const auto Trigger = Object(Context, TEXT("trigger_payload"));
     FString Id, ResultId, Timing;
     const FValues* Options = nullptr;
-    if (Choice.bFightUse || !Choice.bChargeDecline || Choice.Index != INDEX_NONE || !Exact(Choice.OptionId, TEXT("decline_stratagem_window")) ||
+    const bool bHit = &Kind == &FightHitKind;
+    if (Choice.bFightUse || Choice.bHitDecline != bHit || Choice.bChargeDecline == bHit ||
+        Choice.Index != INDEX_NONE || !Exact(Choice.OptionId, TEXT("decline_stratagem_window")) ||
         Choice.RequestDigest.IsEmpty() || !Exact(OfferDigest(Request), Choice.RequestDigest) ||
         !IsString(Request, TEXT("actor_id"), *Range.Viewer) || !IsString(Request, TEXT("decision_type"), TEXT("use_stratagem")) ||
         !String(Request, TEXT("request_id"), Id) || !Array(Request, TEXT("options"), Options) || Options->Num() != 2 ||
@@ -3230,10 +3235,10 @@ static bool MatchesDecline(const FRange& Range, const FChoice& Choice, const FOb
         !IsString(Result, TEXT("actor_id"), *Range.Viewer) || !IsString(Result, TEXT("selected_option_id"), *Choice.OptionId) ||
         !String(Result, TEXT("result_id"), ResultId) || ResultId.TrimStartAndEnd().IsEmpty() ||
         !String(Context, TEXT("timing_window_id"), Timing) || !Revision(Context, TEXT("battle_round"), Round) || Round < 1 ||
-        !ReadInitialDice(ChargeRollKind, Trigger, Range.Viewer, Roll)) { return false; }
+        !ReadInitialDice(Kind, Trigger, Range.Viewer, Roll)) { return false; }
     for (const auto& Part : {Context, Declined})
     {
-        if (!IsString(Part, TEXT("phase"), TEXT("charge")) || !IsString(Part, TEXT("game_id"), *Range.Game) ||
+        if (!IsString(Part, TEXT("phase"), Kind.Phase) || !IsString(Part, TEXT("game_id"), *Range.Game) ||
             !MatchesInteger(Part, TEXT("battle_round"), Round) || !IsString(Part, TEXT("active_player_id"), *Range.Viewer) ||
             !IsString(Part, TEXT("player_id"), *Range.Viewer) || !IsString(Part, TEXT("timing_window_id"), *Timing) ||
             !IsString(Part, TEXT("trigger_kind"), TEXT("after_dice_roll"))) { return false; }
@@ -3475,7 +3480,7 @@ TOptional<FShockResult> ReadShock(const FString& Text, const FRange& Range, cons
         TEXT("battle_shock_modifier_applications_recorded"), TEXT("battle_shock_test_resolved"),
         TEXT("catalog_selected_target_battle_shock_resolved"), TEXT("catalog_selected_target_effect_selected")};
     FObject Rows[7], Next, Opened;
-    if (!Choice.bFightUse || Choice.bChargeDecline || Choice.Index != INDEX_NONE || !Exact(Range.Viewer, TEXT("player-b")) ||
+    if (Choice.bHitDecline || !Choice.bFightUse || Choice.bChargeDecline || Choice.Index != INDEX_NONE || !Exact(Range.Viewer, TEXT("player-b")) ||
         Choice.RequestDigest.IsEmpty() || !ReadEvents(Text, Range, NextDigest, Prefix, Rows, Next, false, &Opened)) { return {}; }
     const auto& [Record, Asked, Dice, Applied, Resolved, Catalog, Selected] = Rows;
     const auto Offer = ShockSelection(Range, Choice, Record, Selected, Next, Opened);
@@ -3536,6 +3541,137 @@ TOptional<FShockResult> ReadShock(const FString& Text, const FRange& Range, cons
     return Out;
 }
 
+// The first Wound offer follows a batch of Core-issued dice. Its own trigger
+// must be the first event in that batch. The other dice are never shown.
+static bool MatchesWoundBatch(const FValues& Between, int32 Start, const FObject& Initial,
+    const FString& Anchor, const FString& PreviousRoll, const FString& Viewer,
+    const FString& ReasonPrefix, int32 LastAttack)
+{
+    if (Start >= Between.Num()) { return false; }
+    TSet<FString> Seen;
+    Seen.Add(PreviousRoll);
+    int32 PriorAttack = 0;
+    for (int32 Index = Start; Index < Between.Num(); ++Index)
+    {
+        const auto Event = Between[Index]->AsObject();
+        const auto Roll = Object(Event, TEXT("payload"));
+        const auto Spec = Object(Roll, TEXT("spec"));
+        const auto Expression = Object(Spec, TEXT("expression"));
+        FString Id, Reason;
+        int64 Face = 0;
+        if (!IsString(Event, TEXT("event_type"), TEXT("dice_rolled")) ||
+            (Index == Start && (!IsString(Event, TEXT("event_id"), *Anchor) ||
+                !Exact(OfferDigest(Roll), OfferDigest(Initial)))) ||
+            !String(Roll, TEXT("roll_id"), Id) || !SafeId(Id) || Seen.Contains(Id) ||
+            !IsString(Roll, TEXT("source"), TEXT("rng")) || !IsString(Spec, TEXT("actor_id"), *Viewer) ||
+            !IsString(Spec, TEXT("roll_type"), FightWoundKind.RollType) ||
+            !ExactStrings(Spec, TEXT("reroll_forbidden_rule_ids"), {}) ||
+            !MatchesInteger(Expression, TEXT("quantity"), 1) || !MatchesInteger(Expression, TEXT("sides"), 6) ||
+            !MatchesInteger(Expression, TEXT("modifier"), 0) ||
+            !Revision(Roll, TEXT("total"), Face) || Face < 1 || Face > 6 || !Numbers(Roll, TEXT("values"), {Face}) ||
+            !String(Spec, TEXT("reason"), Reason) || Reason.Len() != ReasonPrefix.Len() + 3) { return false; }
+        // Gaps are possible. Never infer the number of Hits from these indices.
+        const int32 Attack = FCString::Atoi(*Reason.Right(3));
+        if (Attack <= PriorAttack || Attack > LastAttack ||
+            !Exact(Reason, ReasonPrefix + FString::Printf(TEXT("%03d"), Attack))) { return false; }
+        PriorAttack = Attack;
+        Seen.Add(Id);
+    }
+    return true;
+}
+
+// Only after both projections qualified as ordinary Fight roll opportunities.
+// A declined re-roll is not evidence of success. Require the actual Hit step.
+TOptional<FHitResult> ReadHit(const FString& Text, const FRange& Range, const FChoice& Choice,
+    const FString& NextDigest)
+{
+    const TCHAR* Prefix[] = {TEXT("decision_recorded"), TEXT("stratagem_window_declined"), TEXT("attack_sequence_step")};
+    FObject Rows[3], Next;
+    FValues Between;
+    FLiveCoreRollOffer Before, After;
+    int64 Round = 0;
+    FString StateDigest;
+    if (!Exact(Range.Viewer, TEXT("player-b")) || Range.FromRevision < 0 || Range.ToRevision < Range.FromRevision ||
+        Range.ToRevision - Range.FromRevision < 4 || Range.ToRevision - Range.FromRevision > 500 ||
+        !ReadEvents(Text, Range, NextDigest, Prefix, Rows, Next, false, nullptr, &Between) ||
+        !MatchesDecline(Range, Choice, Rows[0], Rows[1], Before, Round, StateDigest, FightHitKind) ||
+        Round != 1 || StateDigest.IsEmpty()) { return {}; }
+
+    const auto& Step = Rows[2];
+    const auto Hit = Object(Step, TEXT("payload"));
+    const auto State = Object(Hit, TEXT("roll_state"));
+    const auto Original = Object(State, TEXT("original_result"));
+    FString Sequence, Context, Weapon, RollId;
+    bool bSkipped = false, bPsychic = false;
+    int64 AttackIndex = 0;
+    FHitResult Out;
+    Out.Face = Before.First;
+    if (!IsString(Step, TEXT("step"), TEXT("hit")) || !MatchesInteger(Step, TEXT("pool_index"), 0) ||
+        !Revision(Step, TEXT("attack_index"), AttackIndex) || AttackIndex > 998 ||
+        !String(Step, TEXT("sequence_id"), Sequence) || !SafeId(Sequence) ||
+        !String(Step, TEXT("attack_context_id"), Context) || !SafeId(Context) ||
+        !String(Hit, TEXT("weapon_profile_id"), Weapon) || !SafeId(Weapon) ||
+        !Boolean(Hit, TEXT("skipped"), bSkipped) || bSkipped ||
+        !Boolean(Hit, TEXT("is_psychic_attack"), bPsychic) || bPsychic ||
+        !ExactStrings(Hit, TEXT("selected_weapon_ability_ids"), {}) ||
+        !Exact(OfferDigest(State), StateDigest) || !String(Original, TEXT("roll_id"), RollId) || !SafeId(RollId) ||
+        !IsString(Original, TEXT("source"), TEXT("rng")) || !MatchesInteger(Hit, TEXT("unmodified_roll"), Out.Face) ||
+        !Boolean(Hit, TEXT("successful"), Out.bSuccessful) || !Boolean(Hit, TEXT("critical"), Out.bCritical) ||
+        (Out.bCritical && !Out.bSuccessful)) { return {}; }
+
+    // Core 49.3 embeds the weapon and attack context in the dice spec. Treat
+    // format drift as unsupported. Do not derive a result from the reason.
+    const int32 Attack = static_cast<int32>(AttackIndex) + 1;
+    const FString Pool = Sequence + TEXT(":pool-001:attack-");
+    const FString HitPrefix = TEXT("Hit roll for ") + Weapon + TEXT(" attack ");
+    if (!Exact(Context, Pool + FString::Printf(TEXT("%03d"), Attack)) ||
+        !IsString(Object(Original, TEXT("spec")), TEXT("reason"), *(HitPrefix + Context))) { return {}; }
+    if (Out.bCritical)
+    {
+        if (Between.IsEmpty()) { return {}; }
+        const auto Event = Between[0]->AsObject();
+        const auto Critical = Object(Event, TEXT("payload"));
+        if (!IsString(Event, TEXT("event_type"), TEXT("attack_sequence_step")) ||
+            !IsString(Critical, TEXT("step"), TEXT("critical_hit")) ||
+            !IsString(Critical, TEXT("sequence_id"), *Sequence) || !IsString(Critical, TEXT("attack_context_id"), *Context) ||
+            !MatchesInteger(Critical, TEXT("attack_index"), AttackIndex) || !MatchesInteger(Critical, TEXT("pool_index"), 0) ||
+            !Exact(OfferDigest(Object(Critical, TEXT("payload"))), OfferDigest(Hit))) { return {}; }
+    }
+
+    const auto NextPayload = Object(Next, TEXT("payload"));
+    const auto Window = Object(NextPayload, TEXT("opportunity_window"));
+    const auto Timing = Object(Window, TEXT("timing_window"));
+    const auto NextContext = Object(NextPayload, TEXT("stratagem_context"));
+    const auto Trigger = Object(NextContext, TEXT("trigger_payload"));
+    const auto Initial = Object(Object(Trigger, TEXT("dice_roll_state")), TEXT("original_result"));
+    const bool bWound = IsString(Trigger, TEXT("roll_type"), FightWoundKind.RollType);
+    FString RequestId, WindowId, NextRoll, Anchor;
+    if (!IsString(Next, TEXT("actor_id"), *Range.Viewer) || !IsString(Next, TEXT("decision_type"), TEXT("use_stratagem")) ||
+        !String(Next, TEXT("request_id"), RequestId) || !SafeId(RequestId) || IsString(Rows[1], TEXT("request_id"), *RequestId) ||
+        !String(NextContext, TEXT("timing_window_id"), WindowId) || !SafeId(WindowId) ||
+        IsString(Rows[1], TEXT("timing_window_id"), *WindowId) || !IsString(Window, TEXT("window_id"), *WindowId) ||
+        !IsString(Timing, TEXT("window_id"), *WindowId) || !String(Timing, TEXT("trigger_event_id"), Anchor) ||
+        Anchor.TrimStartAndEnd().IsEmpty() || !ExactStrings(Window, TEXT("anchor_event_ids"), {*Anchor}) ||
+        !IsString(NextContext, TEXT("phase"), TEXT("fight")) || !IsString(NextContext, TEXT("game_id"), *Range.Game) ||
+        !IsString(NextContext, TEXT("trigger_kind"), TEXT("after_dice_roll")) ||
+        !MatchesInteger(NextContext, TEXT("battle_round"), Round) || !IsString(NextContext, TEXT("player_id"), *Range.Viewer) ||
+        !IsString(NextContext, TEXT("active_player_id"), *Range.Viewer) ||
+        !ReadInitialDice(bWound ? FightWoundKind : FightHitKind, Trigger, Range.Viewer, After) ||
+        !Exact(After.UnitId, Before.UnitId) || !String(Trigger, TEXT("roll_id"), NextRoll) || !SafeId(NextRoll) ||
+        Exact(NextRoll, RollId) || !IsString(Initial, TEXT("source"), TEXT("rng"))) { return {}; }
+
+    const int32 Start = Out.bCritical ? 1 : 0;
+    if (bWound)
+    {
+        const FString WoundPrefix = TEXT("Wound roll for ") + Weapon + TEXT(" attack ") + Pool;
+        if (!MatchesWoundBatch(Between, Start, Initial, Anchor, RollId, Range.Viewer, WoundPrefix, Attack)) { return {}; }
+    }
+    else if (Between.Num() != Start || Attack == 999 ||
+        !IsString(Object(Initial, TEXT("spec")), TEXT("reason"), *(HitPrefix + Pool + FString::Printf(TEXT("%03d"), Attack + 1))))
+    { return {}; }
+    return Out;
+}
+
 TOptional<FResult> ReadDelta(const FString& Text, const FRange& Range, const FChoice& Choice,
     const FString& NextDigest)
 {
@@ -3543,7 +3679,7 @@ TOptional<FResult> ReadDelta(const FString& Text, const FRange& Range, const FCh
         TEXT("command_reroll_resolved"), TEXT("ranged_attack_counts_gathered")};
     FObject Payloads[5];
     FObject Next;
-    if (Choice.bFightUse || Choice.bChargeDecline || !ReadEvents(Text, Range, NextDigest, Prefix, Payloads, Next, false)) { return {}; }
+    if (Choice.bHitDecline || Choice.bFightUse || Choice.bChargeDecline || !ReadEvents(Text, Range, NextDigest, Prefix, Payloads, Next, false)) { return {}; }
     return ReadResolution(Range, Choice, Payloads[0], Payloads[1], Payloads[2], Payloads[3], Payloads[4]);
 }
 }
@@ -3649,7 +3785,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.ProjectionVersion = OutState.ProjectionVersion + 1;
     Candidate.Terrain.Reset(); Candidate.Objectives.Reset(); Candidate.Models.Reset();
     Candidate.UnplacedModelCount = 0;
-    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -3850,7 +3986,13 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                         if (!Candidate.FightStratagem.IsSet())
                         { Candidate.FightStratagem = ClarityOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
                         if (!Candidate.FightStratagem.IsSet())
-                        { Candidate.HitRoll = FightHitOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
+                        {
+                            Candidate.HitRoll = FightDieOffer(FightHitKind, P, Pending, *Options, Models, ExpectedGameId, Actor);
+                            if (Candidate.HitRoll.IsSet())
+                            { Candidate.HitRoll->RequestDigest = LiveCoreAttackOutcome::DecisionDigest(Pending); }
+                            else
+                            { Candidate.WoundRoll = FightDieOffer(FightWoundKind, P, Pending, *Options, Models, ExpectedGameId, Actor); }
+                        }
                     }
                     else
                     { Candidate.AttackCount = RerollOffer(AttackRollKind, P, Pending, *Options, ExpectedGameId, Actor); }
@@ -3898,7 +4040,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             IsString(P, TEXT("viewer_player_id"), TEXT("player-b")) && IsString(Pending, TEXT("actor_id"), TEXT("player-a")) &&
             IsString(Pending, TEXT("decision_type"), TEXT("select_faction_rule_fight_phase_start_option")) &&
             Boolean(Pending, TEXT("is_parameterized"), bNextParameterized) && !bNextParameterized;
-        History->NextDigest = (!History->Choice.bChargeDecline || bNextMovement) && (!History->Choice.bFightUse || bNextFight)
+        History->NextDigest = (!History->Choice.bHitDecline || Candidate.HitRoll.IsSet() || Candidate.WoundRoll.IsSet()) &&
+            (!History->Choice.bChargeDecline || bNextMovement) && (!History->Choice.bFightUse || bNextFight)
             ? LiveCoreAttackOutcome::NextDecisionDigest(O, History->Range) : FString();
     }
     Candidate.Error = Candidate.RecordedCommandError;
@@ -3907,7 +4050,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
-    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
+    State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
 }
 
@@ -3922,7 +4065,7 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
 
 bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId, const FString& SessionId,
     int64 ExpectedRevision, bool bAdministrator, const FString& Operation, FOutcome& OutOutcome, FString& OutError,
-    const FString& ExpectedViewerPlayerId)
+    const FString& ExpectedViewerPlayerId, bool bHitDecline)
 {
     if (!KnownPlayer(ExpectedViewerPlayerId)) { OutError = TEXT("Unsupported expected player identity."); return false; }
     E01::FOutcome Parsed; E01::FReadError Error;
@@ -3976,7 +4119,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         Candidate.bAccepted = Parsed.bAccepted; Candidate.bCommitted = Parsed.bCommitted; Candidate.Revision = Parsed.SessionRevision.GetValue();
         if (!bAdministrator && HttpStatus == 200 && Candidate.bAccepted && Candidate.bCommitted)
         {
-            Candidate.EventRange = LiveCoreAttackOutcome::ReadRange(Parsed.Json, ExpectedRevision);
+            Candidate.EventRange = LiveCoreAttackOutcome::ReadRange(Parsed.Json, ExpectedRevision, bHitDecline);
         }
         // Only inspect supplied diagnostics after all receipt identity/scope gates.
         // This is returned lifecycle status; an uncommitted result can retain older status.
@@ -4621,6 +4764,11 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
     {
         Command.RollChoice = LiveCoreAttackOutcome::FChoice{State.ChargeRoll->RequestDigest, OptionId, INDEX_NONE, true};
     }
+    else if (State.HitRoll.IsSet() && !State.HitRoll->RequestDigest.IsEmpty() &&
+        Exact(OptionId, TEXT("decline_stratagem_window")))
+    {
+        Command.RollChoice = LiveCoreAttackOutcome::FChoice{State.HitRoll->RequestDigest, OptionId, INDEX_NONE, false, false, true};
+    }
     else if (State.FightStart.IsSet() && !State.FightStart->RequestDigest.IsEmpty() && Exact(State.FightStart->SelectId, OptionId))
     {
         Command.RollChoice = LiveCoreAttackOutcome::FChoice{State.FightStart->RequestDigest, OptionId, INDEX_NONE, false, true};
@@ -4741,7 +4889,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     const bool bAdministrator = Retained.Credential == ECredential::Administrator;
     LiveCoreProtocol::FOutcome Outcome; FString Error;
     if (!LiveCoreProtocol::ReadOutcome(Text, Status, Retained.Id, State.SessionId, Retained.ExpectedRevision,
-        bAdministrator, Retained.Operation, Outcome, Error, Retained.ViewerPlayerId))
+        bAdministrator, Retained.Operation, Outcome, Error, Retained.ViewerPlayerId,
+        Retained.RollChoice.IsSet() && Retained.RollChoice->bHitDecline))
     { MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"), Error), false); return; }
     if (Outcome.bError)
     {
@@ -4849,7 +4998,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
 void FLiveCoreSession::FetchRollOutcome(FLiveCoreState&& Candidate, LiveCoreAttackOutcome::FRead&& History)
 {
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
-    // ReadRange bounds the visible revision count to 6..500. Do not request
+    // Hit declines may contain just four visible events. Every lookup is capped at 500. Do not request
     // another player's later turn even if the host has advanced since projection.
     const int64 PageSize = History.Range.ToRevision - History.Range.FromRevision;
     const FString Path = TEXT("/sessions/") + State.SessionId + TEXT("/events?cursor=") +
@@ -4868,7 +5017,17 @@ void FLiveCoreSession::FetchRollOutcome(FLiveCoreState&& Candidate, LiveCoreAtta
             const auto Self = Weak.Pin();
             if (!Self || Self->bStopped) { return; }
             Ready->LastHttpStatus = Status;
-            if (History.Choice.bFightUse)
+            if (History.Choice.bHitDecline)
+            {
+                if (Status == 200)
+                {
+                    Ready->HitOutcome = LiveCoreAttackOutcome::ReadHit(Text, History.Range, History.Choice, History.NextDigest);
+                }
+                Ready->Status = Ready->HitOutcome.IsSet()
+                    ? TEXT("Core accepted the action. Authoritative state refreshed.")
+                    : TEXT("Core accepted the action. Hit history unavailable.");
+            }
+            else if (History.Choice.bFightUse)
             {
                 if (Status == 200)
                 {
@@ -4921,7 +5080,7 @@ void FLiveCoreSession::Shutdown()
 {
     bStopped = true; ++Generation;
     if (ActiveRequest.IsValid()) { ActiveRequest->OnProcessRequestComplete().Unbind(); ActiveRequest->CancelRequest(); ActiveRequest.Reset(); }
-    State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset();
+    State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;
     VerifiedGameId.Reset(); HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;
     // This client attaches to a service. It never stops a host or closes its sessions on teardown.

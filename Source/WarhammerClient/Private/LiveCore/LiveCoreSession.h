@@ -459,6 +459,8 @@ struct FLiveCoreState
     TOptional<FLiveCoreRollOffer> AttackCount;
     TOptional<FLiveCoreRollOffer> ChargeRoll;
     TOptional<FLiveCoreRollOffer> HitRoll;
+    TOptional<FLiveCoreRollOffer> WoundRoll;
+    TOptional<LiveCoreAttackOutcome::FHitResult> HitOutcome;
     TOptional<FLiveCoreChargeTarget> ChargeTarget;
     TOptional<FLiveCoreImpact> Impact;
     TOptional<FLiveCoreFightStart> FightStart;
@@ -534,7 +536,7 @@ void InvalidateProjectionPresentation(FLiveCoreState& State);
 bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId,
     const FString& SessionId, int64 ExpectedRevision, bool bAdministrator,
     const FString& Operation, FOutcome& OutOutcome, FString& OutError,
-    const FString& ExpectedViewerPlayerId = TEXT("player-a"));
+    const FString& ExpectedViewerPlayerId = TEXT("player-a"), bool bHitDecline = false);
 // Applies a validated known receipt without advancing the applied projection identity.
 bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bPlayerAction, FLiveCoreState& State);
 FString MakeStartCommand(const FString& SessionId, const FString& CommandId);

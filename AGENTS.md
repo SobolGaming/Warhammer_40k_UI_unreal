@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Completed **[P5-FI8 / PR #54](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/54)** on `codex/p5-fight-wound` from PR #53 merge `efeeeaf`. Follow [Hit result and wound offer](docs/development/p5-fight-wound.md) with Core 49.3.0. Acceptance ends at B’s first wound roll. [524 checks](docs/plans/evidence/2026-12-19-p5wound-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5wound-visible.json) passed. No owner retest is required.
+
 Completed **[P5-FI7 / PR #53](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/53)** on `codex/p5-melee-hit-roll` from PR #52 merge `59445df`. Follow [Melee hit roll](docs/development/p5-melee-hit-roll.md) with Core 49.3.0. Acceptance ends at B’s second hit roll window. [510 checks](docs/plans/evidence/2026-12-19-p5hit-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5hit-visible.json) passed. No owner retest is required.
 
 Completed **[P5-FI6 / PR #52](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/52)** on `codex/p5-melee-declaration` from PR #51 merge `93730de`. Follow [Melee declaration](docs/development/p5-melee-declaration.md) with Core 49.3.0. Acceptance ends at the first stratagem prompt after Strike. [497 checks](docs/plans/evidence/2026-12-19-p5melee-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5melee-visible.json) passed. No owner retest is required.
