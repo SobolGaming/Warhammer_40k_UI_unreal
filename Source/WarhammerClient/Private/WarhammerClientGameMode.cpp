@@ -1719,14 +1719,17 @@ private:
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
                 [SNew(SHorizontalBox)
                     + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(0, 0, 5, 0)
-                    [SNew(STextBlock).AutoWrapText(true)
-                        .Text(FText::FromString(FString::Printf(TEXT("%d   %s"), Index + 1, *Row.ModelId)))]
+                    [SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("Model %d"), Index + 1)))]
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
                     [SNew(SButton).IsFocusable(false)
+                        // Keep review controls aligned even in a scrolled five-model draft.
                         .Visibility(bReviewing ? EVisibility::Hidden : EVisibility::Visible)
                         .Text(FText::FromString(State().Deployment->IsPathMove() ? TEXT("Pick end") : TEXT("Pick X/Y")))
                         .OnClicked(this, &SLiveCorePanel::PickCoordinates, Index, static_cast<int32>(INDEX_NONE), EditorVersion)]
                 ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
+                [SNew(STextBlock).AutoWrapText(true).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+                    .Text(FText::FromString(Row.ModelId))]
             ]];
         const auto& Offer = State().Deployment.GetValue();
         if (Offer.IsPathMove())
@@ -1862,12 +1865,13 @@ private:
             { Row = Draft.Rows[Index]; }
             AddDeploymentRow(*Content, Row, Index, bReviewing);
         }
+        TSharedPtr<SButton> ReviewButton;
         // Consolidate offers only Review staying in place until a draft exists.
         Content->AddSlot().AutoHeight()
         [SNew(SHorizontalBox)
             .Visibility(Offer.IsConsolidate() && !bReviewing ? EVisibility::Collapsed : EVisibility::Visible)
             + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)
-            [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(bReviewing ? TEXT("Edit draft") : TEXT("Review draft")))
+            [SAssignNew(ReviewButton, SButton).HAlign(HAlign_Center).Text(FText::FromString(bReviewing ? TEXT("Edit draft") : TEXT("Review draft")))
                 .OnClicked(this, &SLiveCorePanel::ToggleReview, EditorVersion)]
             + SHorizontalBox::Slot().FillWidth(1)
             [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Cancel draft")))
@@ -1883,14 +1887,29 @@ private:
         }
         else
         {
-            Content->AddSlot().AutoHeight().Padding(0, 10, 0, 0)
-            [SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(
+            // A scrolled list can jump when its content changes. Keep Confirm
+            // entirely to the right of Review even if the last row shifts up.
+            const FString ConfirmLabel =
                 bStay ? FString(TEXT("Confirm stay in place"))
                 : Offer.IsPathMove() || Offer.IsMovementPlacement() || Offer.IsScoutReserveSetup() ? FString::Printf(TEXT("Confirm %s"), Title)
                 : Offer.IsRedeployment() ? FString(TEXT("Confirm unit redeployment"))
                 : Offer.Members.Num() == 1 ? FString(TEXT("Confirm deployment"))
-                    : FString::Printf(TEXT("Confirm all %d placements"), Offer.Members.Num())))
-                .OnClicked(this, &SLiveCorePanel::ConfirmDeployment, EditorVersion)];
+                    : FString::Printf(TEXT("Confirm all %d placements"), Offer.Members.Num());
+            TSharedPtr<SButton> ConfirmButton;
+            Content->AddSlot().AutoHeight().Padding(0, 10, 0, 0)
+            [SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().FillWidth(1)[SNew(SBox)]
+                + SHorizontalBox::Slot().FillWidth(1)
+                [SAssignNew(ConfirmButton, SButton).HAlign(HAlign_Center)
+                    .OnClicked(this, &SLiveCorePanel::ConfirmDeployment, EditorVersion)
+                    [SNew(STextBlock).AutoWrapText(true).Justification(ETextJustify::Center).Text(FText::FromString(ConfirmLabel))]
+                ]
+            ];
+            // SButton otherwise treats a double click as another press on the rebuilt control.
+            const auto ConsumeDoubleClick = FPointerEventHandler::CreateLambda(
+                [](const FGeometry&, const FPointerEvent&) { return FReply::Handled(); });
+            ReviewButton->SetOnMouseDoubleClick(ConsumeDoubleClick);
+            ConfirmButton->SetOnMouseDoubleClick(ConsumeDoubleClick);
         }
     }
 

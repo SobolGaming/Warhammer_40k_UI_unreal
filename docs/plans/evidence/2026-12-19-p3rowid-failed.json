@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-19",
+  "platform": "Windows x64, UE 5.8 Development",
+  "base": "6dcc55471f38f047bb5216c299638d71fb9edf6b",
+  "criteria": "7619d1ef19acce8284c38a0804d3b837b9f7d918",
+  "runtimeSource": "7f56b3a55063cad74bda8e374dfff82689d294c2",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "runtimeBuildSuffix": "c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f",
+  "resources": 3480,
+  "package": {
+    "files": 50,
+    "bytes": 990453425,
+    "executableSha256": "c203eab2b6878999012123bb87a2dbe462d8af2d844fa2d0dc9205ccf3e4d6f1",
+    "inventory": {
+      "privatePath": ".local/development/p3rowid-outside-copy.json",
+      "sha256": "c3a9c0c51c3191520c3e3ecccda78ec2e067a54efb37299bcc6098ccaa7fff8e"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3rowid-package-result.json",
+      "sha256": "bfa9fb724ce9865157e4792935e84e00f552adb7a2b2ffd759ac351d641d777e"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "b7d78c7ef2034a0a8548bf8b6de2120a5015ff68",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3rowid-visible-20261219T162311Z-cad66b4c40cb4c898e8246591bdeeca3/result.json",
+    "sha256": "c36150f1a85d8b812728a63bed112d444c080fd57e4f797262e6d91f494a800a"
+  },
+  "observation": {
+    "startedUtc": "2026-12-19T16:23:11.2981588Z",
+    "finishedUtc": "2026-12-19T16:26:21.4848200Z",
+    "gameLifetimeSeconds": 187.4599919,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 37,
+    "index": {
+      "privatePath": ".local/development/p3rowid-visible-captures/index.json",
+      "sha256": "8459de245282f5c3281deec6e79b018d2774d8c2a7b45ada907418ced60201e2"
+    },
+    "initial": [
+      2882,
+      1668
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3rowid-initial-7f56b3a/p3rowid-screen-verify.json",
+    "sha256": "e84c081f6e994d2846ffabcb64f23a389e0e605cc92908f2c483899febafab27"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3rowid-initial-7f56b3a/p3rowid-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-19T16:26:23.7898156Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p3rowid-visible-20261219T162311Z-cad66b4c40cb4c898e8246591bdeeca3/native.log",
+    "sha256": "ec7f89c335c5f61ef470ea468313680616a2b32566222e37dc03690e0e34c447"
+  },
+  "closeMarkers": 1,
+  "P3ROWID-V1": "Observed all five full identifiers in the compact editor at revision 88. Player B had a 5 inch allowance. All X destinations were 0.25 inches higher, with Y and facing unchanged.",
+  "P3ROWID-V2": "FAILED. A double click on Review draft sent the path without a distinct press on Confirm. The client showed HTTP 200 and one acceptance at revision 91. Both views verified the single move. Wide review and retention not reached.",
+  "status": "FAILED",
+  "priorNative": {
+    "privatePath": "docs/plans/evidence/2026-12-19-p3rowid-native.json",
+    "sha256": "8435cedce24425165d3c8e922a2cfb0e29091e33f8936694c46ca90b0b88546d"
+  },
+  "archivedPrivateReports": ".local/development/p3rowid-initial-7f56b3a"
+}

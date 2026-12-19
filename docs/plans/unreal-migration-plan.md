@@ -1,12 +1,49 @@
 # Unreal client migration and development plan
 
-**Revision 373, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 378, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL4 — Keep model identifiers readable in placement and path rows
+
+[PR #74](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/74) merged at 2026-12-19 16:06:52 UTC as `6dcc55471f38f047bb5216c299638d71fb9edf6b`. [PR #75](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/75) starts there on `codex/p3-ground-model-ids`. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. P4-TR2 needed row numbers and start poses because the end of long model IDs could disappear in the action panel. Address this identification problem in the shared ground editor. Keep existing game behavior, camera and HUD layout elsewhere.
+
+### Implementation
+
+- [x] Show the entire issued model ID in each editing and review row, including unbroken text and the numeric suffix. Keep row numbers and pick controls easy to distinguish.
+- [x] Preserve the model order, start pose, editable fields, draft lifetime, wire identities and viewer isolation. Leave Core authority and the other panels unchanged.
+
+### Verification
+
+- [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated Ranger path check including recovery from an invalid move.
+- [x] **P3ROWID-V1 — Read five full model IDs.** Open as A, hand off privately to B and refresh. In the compact editor check the full IDs, suffixes and row numbers of all five Rangers. Match starts and enter the five destinations in the linked procedure.
+- [x] **P3ROWID-V2 — Check the reviewed identities and submit.** Double-click Review and check that nothing was sent. Check the full IDs and destinations in review and wide view. Edit and verify retention. Review again and confirm once. Check HTTP 200, one acceptance, cleared review and A’s next selection after private handoff. Verify both histories and close.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p3-ground-model-ids.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
+
+### Failed first screen check on 2026-12-19
+
+[731 automated checks](evidence/2026-12-19-p3rowid-native.json) passed on `7f56b3a`. [P3ROWID-V2 failed](evidence/2026-12-19-p3rowid-failed.json) on that package. Double-clicking Review at the bottom of the compact five-row editor submitted the move. Both views confirmed the one accepted change from revision 88 to 91. No second command was issued. The earlier spacing change alone was insufficient. The repair separates the buttons horizontally and consumes double clicks on the rebuilt Edit and Confirm controls. The results below use a new build and a fresh game.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `912938815536e9084fcc9c0b4a8f60e194f6c44f` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [731 checks and both source reviews](evidence/2026-12-19-p3rowid-fixed-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. B recovered from one rejected path and submitted a quarter-inch ground move for five Rangers in A’s Movement phase. Both player histories confirmed all five paths and A’s next unit selection. The dedicated host exited normally in 2.63 seconds with the explicit 15-second shutdown grace. Managed checks used the unchanged five-second default. Larger squads, waypoints, other triggers and Linux remain unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `9129388` has 50 files (990,487,729 bytes). The nested executable SHA-256 is `88af4fdda9825471c114bc4cb15dd479ff6fc2a4bf0c55effd12cbea19622f00`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p3-ground-model-ids.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3rowid\9129388\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P3ROWID-V1 and P3ROWID-V2 passed](evidence/2026-12-19-p3rowid-visible.json) using Computer Use from 16:35:27 to 16:39:24 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `9129388` at checkpoint `f1af2f3` with a separate Core 49.3.0 host. A saw 15 models and waited. After private handoff and refresh B had a 4-inch allowance. The compact editor showed the full IDs with suffixes 001 to 005 below the row numbers and Pick end buttons. Each destination increased X by 0.25 inches with Y unchanged and facing 180°. Double-clicking Review left the preview open at revision 88 with zero acceptances. Confirm was on the right and fully readable after scrolling. All five IDs and destinations matched in compact and maximized review. Five short amber paths appeared on the pink markers. Edit preserved all five rows. After review a single separate confirmation returned HTTP 200 and one acceptance at revision 91. B waited. Private handoff to A showed only the untouched second Ranger squad, highlighted without submission. The game and launcher exited normally. Both player histories confirmed the five moves, ten unchanged poses and A’s next unit selection. The host survived the client and stopped normally. The linked evidence indexes the private reports and 46 screenshots. No owner retest is required.
 
 ## P4-DEP4 — Deploy one rectangular vehicle during setup
 
@@ -2803,7 +2840,7 @@ Verification:
 
 ### P3 — Complete battlefield presentation, picking and selection
 
-[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-SEL4](#p3-sel4--keep-model-identifiers-readable-in-placement-and-path-rows) verified the full issued IDs in the ground editor. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
 
 Implementation:
 
