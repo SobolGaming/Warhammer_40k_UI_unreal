@@ -76,6 +76,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p7watch-client-executable.txt' -R
 & ./scripts/Start-Client.ps1 -DelayedSpectator -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-19-p7watch-native.json) and [P7WATCH-V1 and V2](../plans/evidence/2026-12-19-p7watch-visible.json) passed. Reproduction is optional.
+
 ## P7WATCH-V1 — Open delayed status
 
 1. Start in a compact window. Check the read-only delay label and the absence of creation, board, order and handoff controls. Enter the prepared active session ID. Confirm the entry is masked and choose Open.

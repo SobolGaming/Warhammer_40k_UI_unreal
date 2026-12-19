@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 404, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 405, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run both source reviews, offline controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a dedicated native check for delayed created and active states in setup. Check both player views and delayed metadata remain unchanged.
-- [ ] **P7WATCH-V1 — Open delayed status.** Check the compact packaged client, delay label, masked entry, active setup and the spectator revision. Check no player or gameplay controls.
-- [ ] **P7WATCH-V2 — Refresh and close.** Check the original revision after Refresh and continued absence of gameplay controls. Close, verify both sessions and check that the attached host survived.
+- [x] **P7WATCH-V1 — Open delayed status.** Check the compact packaged client, delay label, masked entry, active setup and the spectator revision. Check no player or gameplay controls.
+- [x] **P7WATCH-V2 — Refresh and close.** Check the original revision after Refresh and continued absence of gameplay controls. Close, verify both sessions and check that the attached host survived.
 
-Codex runs the packaged Windows x64 checks using [the full procedure](../development/p7-delayed-status.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p7-delayed-status.md). One visible game at a time for up to ten minutes. Both required screen checks passed. No owner decision is required.
 
 ### Windows checks on 2026-12-19
 
@@ -37,6 +37,10 @@ The tested Windows x64 Development Game at `487cade` has 50 files (992,161,457 b
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -DelayedSpectator -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p7watch\487cade\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P7WATCH-V1 and P7WATCH-V2 passed](evidence/2026-12-19-p7watch-visible.json) using Computer Use from 18:47:20 to 18:48:01 UTC on 2026-12-19. Codex launched the Windows x64 copy built from `487cade` at checkpoint `3ba6c78` with a separate Core 49.3.0 host. At 1201 × 721 the observer labeled the view read-only and one visible boundary behind. Open was disabled until entry, which masked the ID. Opening showed active, setup and spectator revision 8 as expected. There were no player, board, order, handoff or mission details. Refresh preserved revision 8. The maximized view also showed only session status, stage and spectator revision with Refresh and Close. Clicking Close ended the client. Both delayed snapshots and player views were unchanged. The game and launcher exited normally. The setup verifier checked both games after the observer closed. The host survived the client and stopped normally. The linked evidence indexes the private reports and 7 screenshots. No owner retest is required.
 
 ## P5-SH10 — Read the first D3 attack count at the re-roll window
 
@@ -3212,6 +3216,8 @@ Verification:
 - [ ] Review and test any reused deferred profile code before product integration. Historical 727 recipes remain a coverage inventory until materialized and executed, not a blanket gate before ordinary feature progress.
 
 ### P7 — Required viewer modes, reconnect and exact-Core continuity
+
+[P7-WATCH1](#p7-watch1--watch-delayed-session-status-without-player-controls) verified local delayed metadata. [Core #870](https://github.com/SobolGaming/Warhammer_40k_AI/issues/870) tracks full public projection coverage.
 
 Implementation:
 
