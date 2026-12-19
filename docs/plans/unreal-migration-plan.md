@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 322, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 323, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI11 — Return the attack and finish the Fight with both vehicles in play
+
+[PR #57](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/57) merged at 2026-12-19 08:52:40 UTC as `ba9cff230204393021434d09fa53d156837edb1e`. Branch `codex/p5-return-fight` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Continue from the alternative [defender survival](../development/p5-melee-damage.md) outcome. Reuse [melee review](../development/p5-melee-declaration.md) and [Consolidate in place](../development/p4-fight-consolidate.md).
+
+### Implementation
+
+- [ ] Allow A’s normal Remaining Combats activation while B remains active. Bind the engaged pair and issued fighter to the current player. Keep the board preview separate from submission. A’s attack must target B and use the actual effective attacks from the chosen Strike or Sweep profile.
+- [ ] Support a reviewed Stay during ongoing Consolidation for B and then A when both vehicles survive. Reject stale or mixed requests, prior actors and movement payload additions. Core owns damage, round progression and the next choice.
+- [ ] Cover one return Strike with both vehicles surviving through the next Command phase. Leave more fighters, a consolidation path, extra attacks and the next Command answer out of scope.
+
+### Verification
+
+- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live test. Prepare the paid hit and save route. Check both histories, four accepted commands, model health, CP ledgers and normal exits.
+- [ ] **P5RETURN-V1 — Return the attack.** Verify A’s activation in B’s turn. Preview, refresh and select once. Inspect the effective profiles and target, review and confirm Strike once. Verify A waits and both models remain.
+- [ ] **P5RETURN-V2 — Stay with both vehicles.** Hand off to B and confirm Stay. Hand back to A and confirm Stay. Check unchanged poses and four acceptances across both histories. Leave the new Command request unanswered, close and verify both histories and cleanup.
+
+Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-return-fight.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
 ## P4-FI2 — Review staying in place during Consolidate after destroying the defender
 
