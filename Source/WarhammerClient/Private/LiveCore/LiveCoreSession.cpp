@@ -2594,25 +2594,51 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
     const auto Descriptor = Object(Window, TEXT("descriptor"));
     const TCHAR* Boundary = TEXT("gw-11e-core-sequencing:end-turn-mission-order");
     const bool bFight = IsString(Projection, TEXT("current_battle_phase"), TEXT("fight"));
-    // Core also emits end_turn and the mission exception on the ordinary
-    // player_turn boundary. Only mission-specific references identify scoring.
-    const bool bScoringOption = State.Options.ContainsByPredicate([](const FLiveCoreOption& Option)
-    {
-        return Option.Id.StartsWith(TEXT("next:primary-scoring:"), ESearchCase::CaseSensitive) ||
-            Option.Id.StartsWith(TEXT("next:secondary-scoring:"), ESearchCase::CaseSensitive);
-    });
+    // Player rules share the end_turn trigger and exception, and delayed
+    // Actions share the mission descriptor. Scope this presentation by the
+    // pair itself. Check independent copies so corrupting the conflict or a
+    // participant alone cannot turn a scoring offer into generic buttons.
+    const TCHAR* Primary = TEXT("primary-scoring:player-b:objective-control:round-01:player-b:fight:turn_end");
+    const TCHAR* Secondary = TEXT("secondary-scoring:player-b:bring-it-down:objective-control:round-01:player-b:fight:turn_end");
     const TArray<TSharedPtr<FJsonValue>>* Participants = nullptr;
-    const bool bMissionParticipant = Array(Context, TEXT("participants"), Participants) &&
-        Participants->ContainsByPredicate([](const TSharedPtr<FJsonValue>& Value)
+    const bool bInventory = Array(Context, TEXT("participants"), Participants);
+    auto References = [&](const TCHAR* Id)
+    {
+        const FString OptionId = FString(TEXT("next:")) + Id;
+        return State.Options.ContainsByPredicate([&](const FLiveCoreOption& Choice)
         {
-            if (Value->Type != EJson::Object) { return false; }
-            FString Id;
-            return String(Value->AsObject(), TEXT("participant_id"), Id) &&
-                (Id.StartsWith(TEXT("primary-scoring:"), ESearchCase::CaseSensitive) ||
-                 Id.StartsWith(TEXT("secondary-scoring:"), ESearchCase::CaseSensitive));
-        });
-    if (!bScoringOption && !bMissionParticipant && !IsString(Descriptor, TEXT("source_step"), TEXT("mission_rules")) &&
-        !IsString(Descriptor, TEXT("source_rule_id"), Boundary)) { return; }
+            return Exact(Choice.Id, OptionId) || Exact(Choice.Label, Id);
+        }) || (bInventory && Participants->ContainsByPredicate([&](const TSharedPtr<FJsonValue>& Value)
+        {
+            return Value->Type == EJson::Object && IsString(Value->AsObject(), TEXT("participant_id"), Id);
+        }));
+    };
+    if (!References(Primary) || !References(Secondary)) { return; }
+    // Primary participant IDs omit the mission name. A different, consistently
+    // assigned primary can therefore share both IDs with this pair.
+    const auto Setup = Object(Projection, TEXT("mission_setup"));
+    const TArray<TSharedPtr<FJsonValue>>* Assignments = nullptr;
+    if (bInventory && Array(Setup, TEXT("primary_mission_assignments"), Assignments))
+    {
+        for (const auto& Value : *Participants)
+        {
+            if (Value->Type != EJson::Object) { continue; }
+            const auto Participant = Value->AsObject();
+            FString Mission, Pack;
+            if (IsString(Participant, TEXT("participant_id"), Primary) &&
+                String(Object(Participant, TEXT("payload")), TEXT("primary_mission_id"), Mission) &&
+                !Exact(Mission, TEXT("primary-outmaneuver")) && String(Setup, TEXT("source_id"), Pack) &&
+                IsString(Participant, TEXT("source_rule_id"), *(Pack + TEXT(":scoring:player-b:") + Mission)) &&
+                Assignments->ContainsByPredicate([&](const TSharedPtr<FJsonValue>& Assignment)
+                {
+                    return Assignment->Type == EJson::Object &&
+                        IsString(Assignment->AsObject(), TEXT("player_id"), TEXT("player-b")) &&
+                        IsString(Assignment->AsObject(), TEXT("primary_mission_id"), *Mission);
+                })) { return; }
+        }
+    }
+    // A larger menu is a different selection. Leave it on the finite path.
+    if (bInventory && Participants->Num() > 2 && Participants->Num() == Options.Num()) { return; }
 
     const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
     FString ConflictId, WindowId, DescriptorId;
@@ -2632,7 +2658,7 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
             !IsString(Context, TEXT("sequencing_source_rule_id"), TEXT("gw-11e-core-sequencing:rules-sequencing")) ||
             !Boolean(Context, TEXT("secret"), bSecret) || bSecret || !MatchesInteger(Context, TEXT("eligible_tier"), 5) ||
             !ExactStrings(Context, TEXT("previously_selected_participant_ids"), {}) ||
-            !bMissionParticipant || Participants->Num() != 2 ||
+            !bInventory || Participants->Num() != 2 ||
             !String(Conflict, TEXT("conflict_id"), ConflictId) || !SafeId(ConflictId) || Conflict->Values.Num() != 6 ||
             !IsString(Conflict, TEXT("game_id"), *Game) || !IsString(Conflict, TEXT("active_player_id"), TEXT("player-b")) ||
             !ExactStrings(Conflict, TEXT("player_ids"), {TEXT("player-a"), TEXT("player-b")}) ||
@@ -2673,12 +2699,12 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
                 !Exact(OfferDigest(Object(Choice, TEXT("timing_window"))), WindowDigest)) { return false; }
             if (I == 0)
             {
-                if (!Exact(Id, TEXT("primary-scoring:player-b:objective-control:round-01:player-b:fight:turn_end")) ||
+                if (!Exact(Id, Primary) ||
                     !IsString(Participant, TEXT("source_rule_id"), TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12:scoring:player-b:primary-outmaneuver")) ||
                     !IsString(Mission, TEXT("primary_mission_id"), TEXT("primary-outmaneuver")) || Mission->Values.Num() != 2 ||
                     !String(Mission, TEXT("objective_control_record_id"), Record) || !ScoringAlias(Record, TEXT("view-record-"))) { return false; }
             }
-            else if (!Exact(Id, TEXT("secondary-scoring:player-b:bring-it-down:objective-control:round-01:player-b:fight:turn_end")) ||
+            else if (!Exact(Id, Secondary) ||
                 !IsString(Participant, TEXT("source_rule_id"), TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12:secondary:bring-it-down:scoring-rule:bring-it-down-fixed")) ||
                 !IsString(Mission, TEXT("secondary_mission_id"), TEXT("bring-it-down")) || Mission->Values.Num() != 3 ||
                 !IsString(Mission, TEXT("mode"), TEXT("fixed")) || !IsString(Mission, TEXT("objective_control_record_id"), *Record)) { return false; }

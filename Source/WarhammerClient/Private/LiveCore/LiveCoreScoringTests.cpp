@@ -226,6 +226,30 @@ bool FLiveCoreScoringScopeTest::RunTest(const FString& Parameters)
         State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable &&
         State.Options[0].Id.Equals(TEXT("next:faction:one"), ESearchCase::CaseSensitive) &&
         State.FiniteOptionLabel(1).Equals(TEXT("Second rule"), ESearchCase::CaseSensitive));
+    // Two delayed Actions also resolve through mission_rules. Replace both
+    // the participants and every option reference, retaining the boundary.
+    const int32 Start = Wire.Find(TEXT(R"("participants":[)"), ESearchCase::CaseSensitive);
+    const int32 End = Wire.Find(TEXT(R"("interaction":{"schema_version")"), ESearchCase::CaseSensitive);
+    if (!TestTrue(TEXT("Mission inventory fixture"), Start >= 0 && End > Start)) { return false; }
+    const FString Actions = (Wire.Left(Start) + TEXT(R"("participants":[
+        {"participant_id":"secondary-action:one","player_id":"player-b","origin":"mission","requirement":"mandatory",
+            "source_rule_id":"cleanse","label":null,"secret":false,"payload":{"action_id":"one"}},
+        {"participant_id":"secondary-action:two","player_id":"player-b","origin":"mission","requirement":"mandatory",
+            "source_rule_id":"cleanse","label":null,"secret":false,"payload":{"action_id":"two"}}]},)") +
+        Wire.Mid(End)).Replace(Primary, TEXT("secondary-action:one")).Replace(Secondary, TEXT("secondary-action:two"));
+    TestTrue(TEXT("Action sequencing at the same mission boundary"), Read(Wire, State) && Read(Actions, State) &&
+        !State.bEndTurnScoring && State.DecisionPresentation == Presentation::FiniteOptions &&
+        State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable &&
+        State.Options[0].Id.Equals(TEXT("next:secondary-action:one"), ESearchCase::CaseSensitive) &&
+        State.FiniteOptionLabel(1).Equals(TEXT("secondary-action:two"), ESearchCase::CaseSensitive));
+    const FString OtherPair = Wire.Replace(TEXT("bring-it-down"), TEXT("different-secondary"));
+    TestTrue(TEXT("Another mission pair retains its finite choices"), Read(OtherPair, State) &&
+        !State.bEndTurnScoring && State.DecisionPresentation == Presentation::FiniteOptions &&
+        State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable);
+    TestTrue(TEXT("Primary identity is independent of its mission"), Read(
+        Wire.Replace(TEXT("primary-outmaneuver"), TEXT("primary-other")), State) &&
+        !State.bEndTurnScoring && State.DecisionPresentation == Presentation::FiniteOptions &&
+        State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable);
     const int32 BeginConflict = Wire.Find(TEXT(R"("sequencing_conflict":)"), ESearchCase::CaseSensitive);
     const int32 EndConflict = Wire.Find(TEXT(R"("participants":)"), ESearchCase::CaseSensitive);
     if (!TestTrue(TEXT("Conflict fixture"), BeginConflict >= 0 && EndConflict > BeginConflict)) { return false; }
