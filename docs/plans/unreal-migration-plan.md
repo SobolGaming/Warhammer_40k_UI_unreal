@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 298, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 299, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-FI4 — Focus and select the first fighter
 
-[PR #49](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/49) merged at 2026-12-19 05:53:57 UTC as `4426696bc5e2e1cf65a3f8a488af2611a0de68b7`. Branch `codex/p5-fight-activation` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow [the Fight stratagem decline](../development/p5-fight-stratagem.md) to [Core’s activation selection](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/fight.py).
+[PR #49](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/49) merged at 2026-12-19 05:53:57 UTC as `4426696bc5e2e1cf65a3f8a488af2611a0de68b7`. [PR #50](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/50) starts there on `codex/p5-fight-activation`. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Follow [the Fight stratagem decline](../development/p5-fight-stratagem.md) to [Core’s activation selection](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/src/warhammer40k_core/engine/phases/fight.py).
 
 ### Implementation
 
-- [ ] Show the Fights First band and the single normal activation for B in round one after the Fight stratagem decline. Match the request, eligibility and physical member through the current B projection. Leave unknown offers generic.
-- [ ] Enable **Show on board** and model-to-row focus. Keep them local. Clear focus when refreshing, submitting or switching viewers. Use the option ID from Core separately from the unit’s identity.
-- [ ] Submit one normal activation. Stop at B’s Apoplectic Clarity window. Other Fight variants, the next stratagem answer and melee declaration remain separate.
+- [x] Show the Fights First band and the single normal activation for B in round one after the Fight stratagem decline. Match the request, eligibility and physical member through the current B projection. Leave unknown offers generic.
+- [x] Enable **Show on board** and model-to-row focus. Keep them local. Clear focus when refreshing, submitting or switching viewers. Use the option ID from Core separately from the unit’s identity.
+- [x] Submit one normal activation. Stop at B’s Apoplectic Clarity window. Other Fight variants, the next stratagem answer and melee declaration remain separate.
 
 ### Verification
 
-- [ ] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live activation. Verify both viewer histories, the activation, CP, the next decision and normal cleanup.
+- [x] Run independent code and requirements reviews, offline controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and a live activation. Verify both viewer histories, the activation, CP, the next decision and normal cleanup.
 - [ ] **P5FIGHTER-V1 — Find B’s fighter.** A waits. Hand off to B. Check the normal Fights First choice, focus its vehicle, refresh and click the vehicle. Check both directions of highlighting with zero acceptances.
 - [ ] **P5FIGHTER-V2 — Select the normal activation.** Submit once. Expect HTTP 200, one acceptance, unchanged CP and positions and the new Apoplectic Clarity prompt. Close without answering it and verify both histories and exits.
 
 Codex runs all functional checks on the Windows x64 packaged Game using [the full procedure](../development/p5-fight-activation.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-19
+
+Codex verified runtime `37be868c9e1cf3b1a1129fffb0f9458f3dd666dc` on Windows x64 against Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. [471 checks and both source reviews](evidence/2026-12-19-p5fighter-native.json) passed. Existing warnings C4701 in E02WorldInputTests.cpp and E02WorldProofGameMode.cpp. No change to E02 in this PR. A waited. After handoff B’s only normal activation had bidirectional focus. Refresh cleared the controls and returned the same request. One committed HTTP 200 selected B’s fighter. Both histories showed unchanged CP and vehicles and the new Apoplectic Clarity window. First normal Fights First activation on the two-model board. Pass, other ordering bands, multiple units, the stratagem response, melee declarations and Linux are unverified.
+
+### Verified Windows copy
+
+The tested Windows x64 Development Game at `37be868` has 50 files (984,696,497 bytes). The nested executable SHA-256 is `418ce652bd3e1601cafb50630be58521f884faed5550c8f7f674e18de7ff38fc`. No rebuild is needed here. Start the server and prepare a fresh session using the [two-terminal setup](../development/p5-fight-activation.md#dedicated-game). The absolute command below replaces only the **last two lines** of terminal 2’s preparation block on this workstation. Use one launch.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5fighter\37be868\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-FI3 — Inspect Hack and Slash before choosing a fighter
 
