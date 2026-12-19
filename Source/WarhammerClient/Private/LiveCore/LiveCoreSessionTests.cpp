@@ -602,6 +602,23 @@ bool FLiveCorePlacedUnitProjectionTest::RunTest(const FString& Parameters)
     const auto Reduced = Read();
     TestTrue(TEXT("Destroyed member with retained pose is excluded"), Reduced.Num() == 2 &&
         Reduced[1].Members.Num() == 4 && !Reduced[1].ModelIds.Contains(Id));
+    auto Aliased = Members;
+    const int32 Lost = Aliased.IndexOfByPredicate([&](const auto& Entry)
+        { return Entry->AsString().Equals(Id, ESearchCase::CaseSensitive); });
+    if (!TestTrue(TEXT("Destroyed member was listed"), Lost != INDEX_NONE)) { return false; }
+    Aliased[Lost] = MakeShared<FJsonValueString>(Id.ToUpper());
+    Unit->SetArrayField(TEXT("model_instance_ids"), Aliased);
+    TestTrue(TEXT("Destroyed member listed with different case"), Read().IsEmpty() && State.Models.Num() == 9);
+    Unit->SetArrayField(TEXT("model_instance_ids"), Members);
+    const auto Cards = P->GetObjectField(TEXT("model_display_by_id"));
+    Cards->RemoveField(Id);
+    Detail->SetStringField(TEXT("model_instance_id"), Id.ToUpper());
+    Cards->SetObjectField(Id.ToUpper(), Detail);
+    TestTrue(TEXT("Destroyed member card and key with different case"), Read().IsEmpty() && State.Models.Num() == 9);
+    Cards->RemoveField(Id.ToUpper());
+    Detail->SetStringField(TEXT("model_instance_id"), Id);
+    Cards->SetObjectField(Id, Detail);
+    TestEqual(TEXT("Restoring exact case restores both units"), Read().Num(), 2);
     Detail->SetStringField(TEXT("unit_instance_id"), ReserveUnitId);
     TestTrue(TEXT("Destroyed member now claims another unit on its card"), Read().IsEmpty() && State.Models.Num() == 9);
     Detail->SetStringField(TEXT("unit_instance_id"), UnitId);

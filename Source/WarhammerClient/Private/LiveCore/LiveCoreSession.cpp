@@ -353,7 +353,11 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
     for (const auto& Item : Placed)
     {
         if (Item.PlacedUnitId.IsEmpty()) { return false; }
-        OnBoard.Add(Item.PlacedUnitId);
+        if (const auto* Key = OnBoard.Find(Item.PlacedUnitId))
+        {
+            if (!Exact(*Key, Item.PlacedUnitId)) { return false; }
+        }
+        else { OnBoard.Add(Item.PlacedUnitId); }
     }
     // Check the entire key before any lookup. A zero in a JSON string must
     // never turn it into an alias for an existing model or unit.
@@ -361,7 +365,7 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
     for (const auto& Pair : Models->Values)
     {
         const FString Id(Pair.Key.Len(), *Pair.Key);
-        if (!SafeId(Id)) { return false; }
+        if (!SafeId(Id) || Battlefield.Contains(Id)) { return false; }
         Battlefield.Add(Id, Pair.Value->AsObject());
     }
     const auto Cards = Object(Projection, TEXT("model_display_by_id"));
@@ -378,9 +382,13 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
             !String(Card, TEXT("model_instance_id"), CardId) || !SafeId(CardId) ||
             !FStringView(*Pair.Key, Pair.Key.Len()).Equals(CardId, ESearchCase::CaseSensitive) ||
             !String(Card, TEXT("unit_instance_id"), UnitId) || !SafeId(UnitId)) { return false; }
-        if (OnBoard.Contains(UnitId))
+        if (const auto* Key = OnBoard.Find(UnitId))
         {
-            if (!IsString(Battlefield.FindRef(CardId), TEXT("unit_instance_id"), *UnitId)) { return false; }
+            // FString container lookup folds case. Verify the complete
+            // identity of the returned record, including non-token members.
+            const auto Member = Battlefield.FindRef(CardId);
+            if (!Exact(*Key, UnitId) || !IsString(Member, TEXT("model_instance_id"), *CardId) ||
+                !IsString(Member, TEXT("unit_instance_id"), *UnitId)) { return false; }
             VisibleMembers.Add(CardId);
         }
     }
@@ -401,15 +409,17 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
             !Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason")) ||
             !String(Unit, TEXT("owner_player_id"), Owner) || !KnownPlayer(Owner) ||
             !StringIds(Unit, TEXT("model_instance_ids"), Members)) { return false; }
-        const bool bOnBoard = OnBoard.Contains(Key);
+        const auto* PlacedKey = OnBoard.Find(Key);
+        if (PlacedKey && !Exact(*PlacedKey, Key)) { return false; }
         for (const auto& Id : Members)
         {
             if (!SafeId(Id)) { return false; }
             const auto Member = Battlefield.FindRef(Id);
             FString MemberUnit;
-            if (!bOnBoard && (!String(Member, TEXT("unit_instance_id"), MemberUnit) ||
+            if (!PlacedKey && (!String(Member, TEXT("unit_instance_id"), MemberUnit) ||
                 !OnBoard.Contains(MemberUnit))) { continue; }
-            if (!IsString(Member, TEXT("unit_instance_id"), *Pair.Key) ||
+            if (!IsString(Member, TEXT("model_instance_id"), *Id) ||
+                !IsString(Member, TEXT("unit_instance_id"), *Pair.Key) ||
                 !IsString(Member, TEXT("owner_player_id"), *Owner)) { return false; }
             ListedMembers.Add(Id);
         }
