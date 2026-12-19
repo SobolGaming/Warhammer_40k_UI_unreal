@@ -111,6 +111,7 @@ def check_awards(view, before, boundary, source):
     prefix = dict(vp[B], victory_points=before["totals"][B], transactions=transactions[:count])
     require(count < len(transactions) and before["totals"][A] == vp[A]["victory_points"]
             and digest({A: vp[A], B: prefix}) == before["vp"], "missing award or changed prior VP history")
+    require(vp[B]["victory_points"] > before["totals"][B], "B's public VP did not increase")
     awards = transactions[count:]
     rules = set()
     for index, tx in enumerate(awards):

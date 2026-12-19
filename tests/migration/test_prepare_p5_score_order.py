@@ -212,6 +212,14 @@ class ScoreOrderTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.verify()
 
+    def test_rejects_zero_award_even_when_both_public_views_agree(self):
+        for p in (A, B):
+            ledger = self.after[p][-1]["public_victory_point_ledgers"][1]
+            ledger["victory_points"] = 0
+            ledger["transactions"][0]["amount"] = 0
+        with self.assertRaisesRegex(SystemExit, "did not increase"):
+            self.verify()
+
     def test_rejects_missing_award_incorrect_totals_and_cross_view_drift(self):
         for change in (dict(victory_points=0, transactions=[]), dict(victory_points=7),
                        dict(victory_points=9, transactions=[dict(self.tx, amount=9)])):
