@@ -611,7 +611,7 @@ public:
                             if (Value.RequestType == TEXT("submit_melee_declaration"))
                             { return FText::FromString(TEXT("Unsupported melee offer. This editor needs one fighter with two fixed profiles on one weapon and one engaged target, without extra selections.")); }
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
-                            { return FText::FromString(TEXT("Unsupported declaration. This editor needs one to three Normal weapon choices between two single-model units without extra selections.")); }
+                            { return FText::FromString(TEXT("Unsupported declaration. Normal shooting supports one to three weapons between single models, or one eligible long rifle from A’s five Rangers against B’s Forgefiend. Extra selections are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))

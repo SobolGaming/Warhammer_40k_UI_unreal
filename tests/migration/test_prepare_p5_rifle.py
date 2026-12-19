@@ -63,7 +63,8 @@ def pending(viewer):
         for profile_id in (RIFLE, PISTOL):
             legal = i == 0 and profile_id == RIFLE
             model = f"ranger-{i}"
-            profile = dict(profile_id=profile_id, attack_profile=dict(fixed_attacks=1, dice_expression=None))
+            profile = dict(profile_id=profile_id, attack_profile=dict(fixed_attacks=1, dice_expression=None),
+                           keywords=["Heavy", "Precision"] if profile_id == RIFLE else ["Pistol"])
             key = f"{model}-{profile_id}"
             weapon = dict(weapon_instance_id=key, weapon_profile_id=profile_id, model_instance_id=model,
                           wargear_id=profile_id.rsplit(":", 1)[0], weapon_profile=profile)
@@ -100,7 +101,10 @@ def fixture(viewer):
     result = dict(identity, actor_id=A, decision_type=issued["decision_type"],
                   selected_option_id="submit_parameterized_payload", payload=answer)
     record = dict(request=issued, result=result)
-    pool = dict(deepcopy(shot), attacks=1, hit_roll_modifier=0, weapon_profile=deepcopy(p["available_weapons"][0]["weapon_profile"]),
+    heavy = dict(modifier_id="declaration:weapon-ability:heavy", source_id="weapon-ability:heavy",
+                 operation="add", operand=1, priority=0)
+    pool = dict(deepcopy(shot), attacks=1, hit_roll_modifier=1, hit_roll_modifiers=[heavy],
+                weapon_profile=deepcopy(p["available_weapons"][0]["weapon_profile"]),
                 weapon_selection_context=deepcopy(p["target_candidates"][-1]["weapon_ability_selection_context"]),
                 target_visible_model_ids=[FORGE], target_in_range_model_ids=[FORGE])
     history = dict(identity, player_id=A, unit_instance_id=UNIT, battle_round=1, active_player_id=A, phase="shooting")
@@ -279,6 +283,20 @@ class RifleTests(unittest.TestCase):
             (self.b.pool["weapon_selection_context"], "source_request_id", "wrong"),
             (self.a.events[4]["payload"], "result_id", "stale"),
             (self.b.dice["spec"], "reason", "unrelated"),
+        ):
+            with self.subTest(key=key), patch.dict(holder, {key: value}), self.assertRaises(SystemExit):
+                rifle.verify(saved)
+
+    def test_heavy_is_recorded_only_at_declaration(self):
+        saved = self.prepare()
+        effect = self.b.pool["hit_roll_modifiers"][0]
+        for holder, key, value in (
+            (self.a.pool, "hit_roll_modifier", 0),
+            (self.a.pool, "hit_roll_modifiers", []),
+            (self.b.pool, "hit_roll_modifiers", [effect, effect]),
+            (effect, "source_id", "other"),
+            (effect, "operation", "set"),
+            (effect, "operand", True),
         ):
             with self.subTest(key=key), patch.dict(holder, {key: value}), self.assertRaises(SystemExit):
                 rifle.verify(saved)

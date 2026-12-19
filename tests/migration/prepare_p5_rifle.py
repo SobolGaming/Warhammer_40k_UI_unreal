@@ -264,11 +264,16 @@ def check_events(events, original, view):
     shot, pool = submitted["declarations"][0], accepted["attack_pools"][0]
     target, = (c for c in proposal["target_candidates"] if c["weapon_instance_id"] == shot["weapon_instance_id"])
     binding = target["weapon_ability_selection_context"]
+    # Only Core applies Heavy during declaration. The earlier candidate has no modifier.
+    heavy = dict(modifier_id="declaration:weapon-ability:heavy", source_id="weapon-ability:heavy",
+                 operation="add", operand=1, priority=0)
     require(all(pool[k] == v for k, v in shot.items())
             and pool["target_visible_model_ids"] == pool["target_in_range_model_ids"] == [FORGE]
             and pool["weapon_profile"]["profile_id"] == RIFLE
             and digest(pool["weapon_profile"]) == digest(binding["target_profiles"][0]["weapon_profile"])
-            and type(pool["hit_roll_modifier"]) is int and pool["hit_roll_modifier"] == 0
+            and "Heavy" in pool["weapon_profile"]["keywords"]
+            and type(pool["hit_roll_modifier"]) is int and pool["hit_roll_modifier"] == 1
+            and digest(pool["hit_roll_modifiers"]) == digest([heavy])
             and digest(pool["weapon_selection_context"]) == digest(binding)
             and type(pool["attacks"]) is int and pool["attacks"] == 1 and "pending_attack_count_bonus" not in pool,
             "wrong rifle, target, selection context or attack count")

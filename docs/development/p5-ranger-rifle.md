@@ -79,7 +79,7 @@ $taskExe = (Get-Content -LiteralPath './.local/p5rifle-client-executable.txt' -R
 ## P5RIFLE-V2 — Declare one rifle
 
 1. Review the eligible rifle again and check the same model, weapon copy and target. Choose **Confirm shot** once. Wait for Core. Never retry.
-2. Check HTTP 200, one acceptance, a newer revision and A’s hit re-roll offer. Leave both options unanswered.
+2. Check HTTP 200, one acceptance, a newer revision and A’s **Command Re-roll** and decline choices. Leave both options unanswered. The history check identifies the roll as the rifle hit roll and verifies Core’s +1 Heavy modifier on the accepted attack.
 3. Close with Alt+F4. With terminal 1 still running, check both histories and all six models with the command below. Stop terminal 1 with Ctrl+C after verification.
 
 ```powershell
