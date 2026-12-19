@@ -170,6 +170,7 @@ class MeleeHitTests(unittest.TestCase):
                 row = result["baseline"][viewer]
                 self.assertEqual(capture[viewer], (offer, events[8:15]))
                 self.assertEqual(row["summary"], before[viewer]["summary"])
+                self.assertIs(row["defender_offered"], False)
                 self.assertEqual(row["cursor"], viewer)
                 self.assertEqual((row["face"], row["cost"]), (1, 1))
                 self.assertEqual(row["second"], check.digest([events[9]["event_id"], events[9]["payload"]]))
@@ -201,6 +202,7 @@ class MeleeHitTests(unittest.TestCase):
                 patch.object(check.pile, "snapshot", side_effect=[(dict(board), dict(game_id=GAME), offer) for _ in reads]), \
                 patch.object(check.pile.multi, "viewer_events", side_effect=history_from):
             prepared = check.prepare()
+        self.assertIs(prepared["baseline"][B]["defender_offered"], True)
         self.assertEqual(command.call_count, 2)
         choice = dict(submission_kind="finite_option", option_id=DECLINE)
         self.assertEqual(command.call_args, call(SESSION, A, 74, choice, "defend"))

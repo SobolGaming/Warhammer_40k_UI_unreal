@@ -690,4 +690,46 @@ bool FLiveCoreFightHitRollScopeTest::RunTest(const FString& Parameters)
         State.RequestId.Equals(TEXT("Request-Next"), ESearchCase::CaseSensitive) && HasChoices(State));
     return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightSaveDetailsTest,
+    "Warhammer.LiveCore.Unit.Fight.DefenderSave", LiveCoreAttackCountTest::CountFlags)
+bool FLiveCoreFightSaveDetailsTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackCountTest;
+    FString Wire = HitProjection();
+    Wire.ReplaceInline(TEXT("player-b"), TEXT("$defender"));
+    Wire.ReplaceInline(TEXT("player-a"), TEXT("player-b"));
+    Wire.ReplaceInline(TEXT("$defender"), TEXT("player-a"));
+    Wire.ReplaceInline(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Wire.ReplaceInline(TEXT(R"("acting_player_id":"player-a")"), TEXT(R"("acting_player_id":"player-b")"));
+    Wire.ReplaceInline(TEXT("attack_sequence.hit"), TEXT("attack_sequence.save.invulnerable"));
+    Wire.ReplaceInline(TEXT("hit_roll"), TEXT("save_roll"));
+    Wire.ReplaceInline(TEXT("Hit roll for synthetic Strike"), TEXT("Invulnerable save for synthetic model"));
+
+    FLiveCoreState State;
+    if (!TestTrue(TEXT("A owns a save during B's turn"), ReadCount(Wire, State, TEXT("player-a")) && HasChoices(State) &&
+        State.SaveRoll.IsSet() && !State.WoundRoll.IsSet() && !State.HitRoll.IsSet())) { return false; }
+    TestTrue(TEXT("Defender, price and die"), State.SaveRoll->UnitId == TEXT("Unit-A") &&
+        State.SaveRoll->First == 5 && State.SaveRoll->Cost == 1 && State.SaveRoll->Second == 0);
+    FLiveCoreState Other;
+    const FString Attacker = Wire.Replace(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
+    TestTrue(TEXT("B waits without seeing save controls"), ReadCount(Attacker, Other, TEXT("player-b")) &&
+        Other.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && Other.Options.IsEmpty() && !Other.SaveRoll.IsSet());
+
+    auto Generic = [&](const TCHAR* From, const TCHAR* To)
+    {
+        const FString Changed = Wire.Replace(From, To, ESearchCase::CaseSensitive);
+        return !Changed.Equals(Wire, ESearchCase::CaseSensitive) && ReadCount(Changed, State, TEXT("player-a")) &&
+            HasChoices(State) && !State.SaveRoll.IsSet() && !State.WoundRoll.IsSet() && !State.HitRoll.IsSet();
+    };
+    TestTrue(TEXT("Wrong active player"), Generic(TEXT(R"("active_player_id":"player-b")"), TEXT(R"("active_player_id":"player-a")")));
+    TestTrue(TEXT("Wrong acting player"), Generic(TEXT(R"("acting_player_id":"player-b")"), TEXT(R"("acting_player_id":"player-a")")));
+    TestTrue(TEXT("Wrong controller"), Generic(TEXT(R"("controller_id":"player-a")"), TEXT(R"("controller_id":"player-b")")));
+    TestTrue(TEXT("Wrong catalog"), Generic(TEXT("save_roll"), TEXT("wound_roll")));
+    TestTrue(TEXT("No-save allocation is not a saving throw"), Generic(TEXT("attack_sequence.save.invulnerable"), TEXT("attack_sequence.save.no_save")));
+    State.WoundOutcome.Emplace();
+    LiveCoreProtocol::InvalidateProjectionPresentation(State);
+    TestFalse(TEXT("No previous outcome on refresh"), State.WoundOutcome.IsSet());
+    return true;
+}
 #endif

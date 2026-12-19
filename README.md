@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active session on a running service.
 
+**[Melee wound re-roll](docs/development/p5-melee-reroll.md)** shows B’s paid replacement and the result recorded by Core when A has invulnerable saves. Hand off to A for the defender’s save die, price and choices.
+
 **[Hit result and wound offer](docs/development/p5-fight-wound.md)** distinguishes the last recorded hit from the pending die. After B keeps an offered hit roll, the HUD can show Core’s hit, miss or critical hit alongside the next hit or first wound offer.
 
 **[Melee hit roll](docs/development/p5-melee-hit-roll.md)** shows the fighter, one offered D6 and the quoted Command Re-roll price. Decline once to keep the first die and inspect the next offer.

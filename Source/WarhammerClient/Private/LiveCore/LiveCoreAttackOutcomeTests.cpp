@@ -159,6 +159,13 @@ bool FLiveCoreAttackOutcomeRangeTest::RunTest(const FString& Parameters)
     Reject(TEXT("Empty interval"), true, Range.FromCursor, Range.ToCursor);
     Reject(TEXT("Checkpoint cursor drift"), true, TEXT(R"("event_cursor":")"), TEXT(R"("event_cursor":"X)"));
     Reject(TEXT("Too few events"), true, TEXT(":80"), TEXT(":78"));
+    TSharedPtr<FJsonObject> Receipt;
+    Boundary::FReadError ReadError;
+    if (!TestTrue(TEXT("Parse committed receipt"), Boundary::ParseObject(Trace.Receipt, Receipt, ReadError))) { return false; }
+    TestFalse(TEXT("Three events cannot verify a hit decline"), Outcome::ReadRange(Receipt, 77, true).IsSet());
+    TestTrue(TEXT("Four events suffice for the short hit decline"), Outcome::ReadRange(Receipt, 76, true).IsSet());
+    TestFalse(TEXT("Other choices cannot use four events"), Outcome::ReadRange(Receipt, 76).IsSet());
+    TestTrue(TEXT("Other choices still accept six events"), Outcome::ReadRange(Receipt, 74).IsSet());
     Reject(TEXT("Requires pagination"), true, TEXT(":80"), TEXT(":574"));
     Reject(TEXT("Malformed projection hash"), true, Range.ProjectionHash, FString::ChrN(64, TEXT('z')));
     Reject(TEXT("Other player projection"), false, TEXT("player-a"), TEXT("player-b"));
@@ -462,6 +469,256 @@ bool FLiveCoreFightHitTransitionTest::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("Critical before another Hit fixture"), Trace.Load(false, true))) { return false; }
     const auto Critical = Trace.Read(Trace.Delta);
     TestTrue(TEXT("Critical echo can also precede another Hit"), Critical.IsSet() && Critical->bCritical);
+    return true;
+}
+
+namespace LiveCoreAttackOutcomeTest
+{
+// All rows are synthetic. Begin with the Wound request from the Hit fixture.
+// A later successful Wound can open saves even if this first one failed.
+struct FWoundTrace
+{
+    Outcome::FRange Range;
+    Outcome::FChoice Choice;
+    FString Delta;
+    FString NextDigest;
+
+    bool Load(bool bSuccess = true, bool bCritical = true)
+    {
+        FHitTrace Hits;
+        TSharedPtr<FJsonObject> Envelope, Next;
+        Boundary::FReadError Error;
+        if (!Hits.Load(true) || !Boundary::ParseObject(Hits.Delta, Envelope, Error)) { return false; }
+        const auto Previous = Envelope->GetArrayField(TEXT("events")).Last()->AsObject()->GetObjectField(TEXT("payload"));
+        const auto Option = Previous->GetArrayField(TEXT("options"))[0]->AsObject();
+        const auto Paid = Option->GetObjectField(TEXT("payload"));
+        Paid->GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition"))
+            ->SetStringField(TEXT("source_id"), TEXT("Rule-Test"));
+        const auto Context = Paid->GetObjectField(TEXT("context"));
+        const auto State = Context->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"));
+        const auto Initial = State->GetObjectField(TEXT("original_result"));
+        Choice.OptionId = Option->GetStringField(TEXT("option_id"));
+        Choice.RequestDigest = Outcome::DecisionDigest(Previous);
+        Choice.bWoundUse = true;
+        const FString Request = Encode(Previous);
+        const FString FirstId = TEXT("Sequence:pool-001:attack-001");
+        const FString LaterId = TEXT("Sequence:pool-001:attack-003");
+        const FString SaveId = bSuccess ? FirstId : LaterId;
+        FString Following = Request;
+        Following.ReplaceInline(TEXT("Request-B"), TEXT("Request-S"));
+        Following.ReplaceInline(TEXT("Roll-B"), TEXT("Roll-S"));
+        Following.ReplaceInline(TEXT("Event-B"), TEXT("Event-S"));
+        Following.ReplaceInline(TEXT("Window-B"), TEXT("Window-S"));
+        Following.ReplaceInline(TEXT("Unit-A"), TEXT("Defender"));
+        Following.ReplaceInline(TEXT("player-b"), TEXT("player-a"));
+        Following.ReplaceInline(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+        Following.ReplaceInline(TEXT(R"("acting_player_id":"player-a")"), TEXT(R"("acting_player_id":"player-b")"));
+        Following.ReplaceInline(TEXT("attack_sequence.wound"), TEXT("attack_sequence.save.invulnerable"));
+        Following.ReplaceInline(TEXT("wound_roll"), TEXT("save_roll"));
+        Following.ReplaceInline(*(TEXT("Wound roll for Strike attack ") + FirstId),
+            *(TEXT("invulnerable save for DefenderModel from ") + SaveId));
+        if (!Boundary::ParseObject(Following, Next, Error)) { return false; }
+        NextDigest = Outcome::DecisionDigest(Next);
+        if (NextDigest.IsEmpty() || Choice.RequestDigest.IsEmpty()) { return false; }
+
+        FString Use = TEXT(R"({"request_id":"Request-B","result_id":"Result-B","selected_option_id":"$option",
+            "active_player_id":"player-b","player_id":"player-b","battle_round":1,"phase":"fight",
+            "timing_window_id":"Window-B","stratagem_id":"command-reroll","handler_id":"core:command-reroll",
+            "source_id":"Rule-Test","use_id":"Use-B","effects_resolved":true,"unresolved_reason":null,
+            "effect_payload":null,"effect_selection":null,"target_binding":$binding,
+            "targeted_unit_instance_ids":["Unit-A"],"affected_unit_instance_ids":["Unit-A"],
+            "command_point_cost":1,"command_point_modifier_ids":[],"command_point_modifier_source_ids":[],
+            "command_point_transaction_id":"Spend-B"})");
+        Use.ReplaceInline(TEXT("$option"), *Choice.OptionId);
+        Use.ReplaceInline(TEXT("$binding"), *Encode(Paid->GetObjectField(TEXT("target_binding"))));
+        FString Replacement = Encode(Initial).Replace(TEXT("Roll-B"), TEXT("Roll-New"))
+            .Replace(TEXT("attack_sequence.wound"), TEXT("attack_sequence.wound.reroll"))
+            .Replace(TEXT("Wound roll for"), TEXT("Reroll selected dice for Wound roll for"));
+        FString Updated = TEXT(R"({"current_values":[$face],"current_total":$face,"original_result":$original,
+            "result_override":null,"rerolls":[{"decision_id":"AutoResult","request_id":"AutoRequest",
+                "replacement_result":$new,"selected_indices":[0]}]})");
+        // The non-critical case deliberately repeats Core's original face.
+        const TCHAR* Face = bCritical ? TEXT("6") : TEXT("5");
+        Replacement.ReplaceInline(TEXT("[5]"), *FString::Printf(TEXT("[%s]"), Face));
+        Replacement.ReplaceInline(TEXT(R"("total":5)"), *FString::Printf(TEXT("\"total\":%s"), Face));
+        Updated.ReplaceInline(TEXT("$face"), Face);
+        Updated.ReplaceInline(TEXT("$original"), *Encode(Initial));
+        Updated.ReplaceInline(TEXT("$new"), *Replacement);
+        FString Command = TEXT(R"({"game_id":"game-Test","player_id":"player-b","battle_round":1,"phase":"fight",
+            "stratagem_use":$use,"updated_roll_state":$updated,
+            "reroll_request":{"actor_id":"player-b","decision_type":"select_dice_reroll","request_id":"AutoRequest",
+                "options":[{"option_id":"Die-Z","label":"Replace","payload":{"selected_indices":[0]}},
+                    {"option_id":"decline","label":"Pass","payload":{"selected_indices":[]}}],
+                "payload":{"roll_id":"Roll-B","roll_type":"attack_sequence.wound","current_values":[5],
+                    "allowed_selections":[[0]],"command_reroll_context":{"stratagem_use":$use,
+                        "stratagem_context":$context,"roll_state":$state},
+                    "permission":{"owning_player_id":"player-b","source_id":"Rule-Test","timing_window":"Window-B",
+                        "eligible_roll_type":"attack_sequence.wound","allowed_component_selections":null,
+                        "component_selection_policy":"whole_roll"}}},
+            "reroll_result":{"actor_id":"player-b","decision_type":"select_dice_reroll","request_id":"AutoRequest",
+                "result_id":"AutoResult","selected_option_id":"Die-Z","payload":{"selected_indices":[0]}}})");
+        Command.ReplaceInline(TEXT("$use"), *Use);
+        Command.ReplaceInline(TEXT("$updated"), *Updated);
+        Command.ReplaceInline(TEXT("$context"), *Encode(Context));
+        Command.ReplaceInline(TEXT("$state"), *Encode(State));
+
+        TArray<FString> Events;
+        const auto Add = [&](const TCHAR* Type, const TCHAR* Id, const FString& Payload)
+        {
+            const int32 Sequence = static_cast<int32>(Hits.Range.ToRevision) + Events.Num() + 1;
+            Events.Add(FString::Printf(TEXT(R"({"sequence_number":%d,"event_type":"%s","event_id":"%s","payload":%s})"),
+                Sequence, Type, Id, *Payload));
+        };
+        FString Record = TEXT(R"({"record_id":"Recorded","request":$request,"result":{
+            "actor_id":"player-b","decision_type":"use_stratagem","request_id":"Request-B","result_id":"Result-B",
+            "selected_option_id":"$option","payload":$paid}})");
+        Record.ReplaceInline(TEXT("$request"), *Request);
+        Record.ReplaceInline(TEXT("$option"), *Choice.OptionId);
+        Record.ReplaceInline(TEXT("$paid"), *Encode(Paid));
+        Add(TEXT("decision_recorded"), TEXT("Record"), Record);
+        Add(TEXT("command_points_spent"), TEXT("Debit"), TEXT(R"({
+            "requested_amount":1,"applied_amount":1,"player_id":"player-b","battle_round":1,"source_id":"Use-B",
+            "source_kind":"stratagem_spend","status":"applied","insufficient_reason":null,
+            "transaction":{"transaction_id":"Spend-B","player_id":"player-b","battle_round":1,"source_id":"Use-B",
+                "source_kind":"stratagem_spend","amount":-1,"cap_exempt":false}})"));
+        Add(TEXT("stratagem_used"), TEXT("Use"), Use);
+        Add(TEXT("dice_rolled"), TEXT("Die"), Replacement);
+        Add(TEXT("dice_reroll_resolved"), TEXT("Update"), Updated);
+        Add(TEXT("command_reroll_resolved"), TEXT("Command"), Command);
+        const auto Step = [](int32 Index, const FString& Id, const FString& Roll, const TCHAR* Value, bool bOK, bool bCrit)
+        {
+            return FString::Printf(TEXT(R"({"step":"wound","sequence_id":"Sequence","pool_index":0,
+                "attack_index":%d,"attack_context_id":"%s","payload":{"weapon_profile_id":"Strike",
+                "is_psychic_attack":false,"selected_weapon_ability_ids":[],"skipped":false,
+                "successful":%s,"critical":%s,"unmodified_roll":%s,"roll_state":%s}})"),
+                Index, *Id, bOK ? TEXT("true") : TEXT("false"), bCrit ? TEXT("true") : TEXT("false"), Value, *Roll);
+        };
+        const FString Wound = Step(0, FirstId, Updated, Face, bSuccess, bCritical);
+        Add(TEXT("attack_sequence_step"), TEXT("First"), Wound);
+        if (bCritical)
+        {
+            Add(TEXT("attack_sequence_step"), TEXT("Critical"),
+                Wound.Replace(TEXT(R"("step":"wound")"), TEXT(R"("step":"critical_wound")")));
+        }
+        const FString Other = Encode(State).Replace(TEXT("Roll-B"), TEXT("Roll-C")).Replace(*FirstId, *LaterId);
+        Add(TEXT("attack_sequence_step"), TEXT("Later"), Step(2, LaterId, Other, TEXT("5"), true, false));
+        FString Allocation = TEXT(R"({"step":"allocate","sequence_id":"Sequence","pool_index":0,"attack_index":0,
+            "attack_context_id":"Sequence:pool-001:grouped","payload":{"forced":true,"grouped_save_before_allocation":true,
+            "allocation_context":{"target_unit_instance_id":"Defender"},"allocation_group":$group,"allocation_groups":[$group],
+            "allocation_order_group_ids":["Group-1"],"attack_context_ids":[$ids]}})");
+        Allocation.ReplaceInline(TEXT("$group"), TEXT(R"({"group_id":"Group-1","target_unit_instance_id":"Defender",
+            "model_ids":["DefenderModel"]})"));
+        Allocation.ReplaceInline(TEXT("$ids"), bSuccess ? TEXT(R"("Sequence:pool-001:attack-001","Sequence:pool-001:attack-003")")
+            : TEXT(R"("Sequence:pool-001:attack-003")"));
+        Add(TEXT("attack_sequence_step"), TEXT("Group"), Allocation);
+        const FString Save = Encode(Next->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"))
+            ->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"))->GetObjectField(TEXT("original_result")));
+        Add(TEXT("dice_rolled"), TEXT("Event-S"), Save);
+        if (bSuccess)
+        {
+            Add(TEXT("dice_rolled"), TEXT("AnotherSave"), Save.Replace(TEXT("Roll-S"), TEXT("Roll-T")).Replace(*FirstId, *LaterId));
+        }
+        Add(TEXT("decision_requested"), TEXT("Pending"), Following);
+        Range = {Hits.Range.Session, Hits.Range.Game, Hits.Range.Viewer, Hits.Range.ToCursor,
+            FString::ChrN(64, TEXT('U')), FString::ChrN(64, TEXT('b')),
+            Hits.Range.ToRevision, Hits.Range.ToRevision + Events.Num()};
+        Delta = TEXT(R"({"schema_version":"event-delta-v6-viewer-identities","visibility_role":"player",
+            "session_id":"session-Test","game_id":"game-Test","from_revision":$begin,"to_revision":$end,
+            "supplied_cursor":"$from","next_cursor":"$to","projection_state_hash":"$hash",
+            "has_more":false,"resync_required":false,"resync_reason":null,"command_id":null,"events":[$events]})");
+        Delta.ReplaceInline(TEXT("$begin"), *LexToString(Range.FromRevision));
+        Delta.ReplaceInline(TEXT("$end"), *LexToString(Range.ToRevision));
+        Delta.ReplaceInline(TEXT("$from"), *Range.FromCursor);
+        Delta.ReplaceInline(TEXT("$to"), *Range.ToCursor);
+        Delta.ReplaceInline(TEXT("$hash"), *Range.ProjectionHash);
+        Delta.ReplaceInline(TEXT("$events"), *FString::Join(Events, TEXT(",")));
+        return true;
+    }
+
+    TOptional<Outcome::FWoundResult> Read(const FString& Wire) const
+    {
+        return Outcome::ReadWound(Wire, Range, Choice, NextDigest);
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightWoundOutcomeTest,
+    "Warhammer.LiveCore.Unit.Fight.WoundOutcome", LiveCoreAttackOutcomeTest::Flags)
+bool FLiveCoreFightWoundOutcomeTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackOutcomeTest;
+    FWoundTrace Trace;
+    if (!TestTrue(TEXT("Paid Wound fixture"), Trace.Load())) { return false; }
+    const auto Critical = Trace.Read(Trace.Delta);
+    TestTrue(TEXT("Only B's first Wound and its actual debit"), Critical.IsSet() && Critical->Original == 5 &&
+        Critical->Replacement == 6 && Critical->Cost == 1 && Critical->bSuccessful && Critical->bCritical);
+    if (!TestTrue(TEXT("Repeated face fixture"), Trace.Load(true, false))) { return false; }
+    const auto Same = Trace.Read(Trace.Delta);
+    TestTrue(TEXT("A new roll may show the old face"), Same.IsSet() && Same->Original == 5 &&
+        Same->Replacement == 5 && Same->bSuccessful && !Same->bCritical);
+    if (!TestTrue(TEXT("Miss followed by a successful Wound"), Trace.Load(false, false))) { return false; }
+    const auto Failed = Trace.Read(Trace.Delta);
+    TestTrue(TEXT("Later success cannot replace the original failure"), Failed.IsSet() &&
+        Failed->Replacement == 5 && !Failed->bSuccessful && !Failed->bCritical);
+
+    auto Other = Trace.Range;
+    Other.Viewer = TEXT("player-a");
+    TestFalse(TEXT("Wrong viewer"), Outcome::ReadWound(Trace.Delta, Other, Trace.Choice, Trace.NextDigest).IsSet());
+    Other = Trace.Range;
+    Other.ToCursor = Other.FromCursor;
+    TestFalse(TEXT("Stale cursor"), Outcome::ReadWound(Trace.Delta, Other, Trace.Choice, Trace.NextDigest).IsSet());
+    TestFalse(TEXT("Stale pending offer"), Outcome::ReadWound(Trace.Delta, Trace.Range, Trace.Choice, Trace.Choice.RequestDigest).IsSet());
+    const auto Paid = Trace.Choice;
+    Trace.Choice.bHitDecline = true;
+    TestFalse(TEXT("Ambiguous command"), Trace.Read(Trace.Delta).IsSet());
+    Trace.Choice = Paid;
+    Trace.Choice.bWoundUse = false;
+    TestFalse(TEXT("No Wound command"), Trace.Read(Trace.Delta).IsSet());
+    Trace.Choice = Paid;
+    Trace.Choice.OptionId = TEXT("decline_stratagem_window");
+    TestFalse(TEXT("Wrong submitted option"), Trace.Read(Trace.Delta).IsSet());
+    Trace.Choice = Paid;
+    Trace.Choice.RequestDigest = Trace.NextDigest;
+    TestFalse(TEXT("Stale submitted decision"), Trace.Read(Trace.Delta).IsSet());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightWoundTransitionTest,
+    "Warhammer.LiveCore.Unit.Fight.WoundTransition", LiveCoreAttackOutcomeTest::Flags)
+bool FLiveCoreFightWoundTransitionTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreAttackOutcomeTest;
+    FWoundTrace Trace;
+    if (!TestTrue(TEXT("Grouped saves fixture"), Trace.Load() && Trace.Read(Trace.Delta).IsSet())) { return false; }
+    const auto Reject = [&](const TCHAR* Label, const TCHAR* From, const TCHAR* To, bool bAll = false)
+    {
+        const int32 Index = Trace.Delta.Find(From, ESearchCase::CaseSensitive);
+        if (!TestTrue(Label, Index != INDEX_NONE)) { return; }
+        const FString Wire = bAll ? Trace.Delta.Replace(From, To, ESearchCase::CaseSensitive) :
+            Trace.Delta.Left(Index) + To + Trace.Delta.Mid(Index + FCString::Strlen(From));
+        TestFalse(Label, Trace.Read(Wire).IsSet());
+    };
+    Reject(TEXT("Other debit"), TEXT(R"("applied_amount":1)"), TEXT(R"("applied_amount":0)"));
+    Reject(TEXT("Wrong transaction sign"), TEXT(R"("amount":-1)"), TEXT(R"("amount":1)"));
+    Reject(TEXT("Wrong transaction"), TEXT(R"("transaction_id":"Spend-B")"), TEXT(R"("transaction_id":"Foreign")"));
+    Reject(TEXT("Unresolved use"), TEXT(R"("effects_resolved":true)"), TEXT(R"("effects_resolved":false)"), true);
+    Reject(TEXT("Stale automatic result"), TEXT("AutoResult"), TEXT("Unrelated"));
+    Reject(TEXT("Wrong automatic selection"), TEXT(R"("selected_indices":[0])"), TEXT(R"("selected_indices":[1])"), true);
+    Reject(TEXT("Wrong permission"), TEXT("whole_roll"), TEXT("component_selection"));
+    Reject(TEXT("Mismatched die"), TEXT("Roll-New"), TEXT("Roll-X"));
+    Reject(TEXT("Reused roll ID"), TEXT("Roll-New"), TEXT("Roll-B"), true);
+    Reject(TEXT("Wrong type"), TEXT("attack_sequence.wound.reroll"), TEXT("attack_sequence.hit.reroll"), true);
+    Reject(TEXT("Wrong face"), TEXT(R"("unmodified_roll":6)"), TEXT(R"("unmodified_roll":4)"), true);
+    Reject(TEXT("Malformed flag"), TEXT(R"("successful":true)"), TEXT(R"("successful":1)"));
+    Reject(TEXT("Missing critical step"), TEXT("critical_wound"), TEXT("wound"));
+    Reject(TEXT("Duplicate Wound"), TEXT("Roll-C"), TEXT("Roll-B"));
+    Reject(TEXT("Different pool"), TEXT("Sequence:pool-001:grouped"), TEXT("Sequence:pool-002:grouped"));
+    Reject(TEXT("Unrelated action"), TEXT("attack_sequence_step"), TEXT("decision_recorded"));
+    Reject(TEXT("Wrong first save"), TEXT("Roll-S"), TEXT("Roll-X"));
+    Reject(TEXT("Wrong save anchor"), TEXT("Event-S"), TEXT("Event-X"));
+    Reject(TEXT("Replayed save"), TEXT("Roll-T"), TEXT("Roll-S"));
+    Reject(TEXT("Stale handoff"), TEXT("Request-S"), TEXT("Request-X"));
+    Reject(TEXT("Incomplete page"), TEXT(R"("has_more":false)"), TEXT(R"("has_more":true)"));
     return true;
 }
 #endif

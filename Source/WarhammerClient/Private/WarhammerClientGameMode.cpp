@@ -418,9 +418,18 @@ public:
         return SNew(SVerticalBox)
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(STextBlock).Font(Font(11, true)).AutoWrapText(true).ColorAndOpacity(Brass)
-                .Visibility_Lambda([this]() { return Visible(State().AttackOutcome.IsSet() || State().ChargeOutcome.IsSet() || State().ShockOutcome.IsSet() || State().HitOutcome.IsSet()); })
+                .Visibility_Lambda([this]() { return Visible(State().AttackOutcome.IsSet() || State().ChargeOutcome.IsSet() || State().ShockOutcome.IsSet() || State().HitOutcome.IsSet() || State().WoundOutcome.IsSet()); })
                 .Text_Lambda([this]()
                 {
+                    if (State().WoundOutcome.IsSet())
+                    {
+                        const auto& Wound = State().WoundOutcome.GetValue();
+                        const TCHAR* LabelText = Wound.bCritical ? TEXT("Critical wound") :
+                            (Wound.bSuccessful ? TEXT("Wound") : TEXT("Failed wound"));
+                        return FText::FromString(FString::Printf(
+                            TEXT("Wound re-roll   /   %d to %d   /   %s   /   %d CP spent"),
+                            Wound.Original, Wound.Replacement, LabelText, Wound.Cost));
+                    }
                     if (State().HitOutcome.IsSet())
                     {
                         const auto& Hit = State().HitOutcome.GetValue();
@@ -478,6 +487,7 @@ public:
                     { return FText::FromString(V.FightStratagem->bClarity ? TEXT("Apoplectic Clarity") : TEXT("Hack and Slash")); }
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
+                    if (V.SaveRoll.IsSet()) { return FText::FromString(TEXT("Invulnerable save")); }
                     if (V.WoundRoll.IsSet()) { return FText::FromString(TEXT("Melee wound roll")); }
                     if (V.HitRoll.IsSet()) { return FText::FromString(TEXT("Melee hit roll")); }
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
@@ -619,6 +629,13 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("Charging   /   %s\nRoll   /   %d     Move limit   /   %.2f in\n\nTarget   /   %s\nDistance   /   %.2f in\n\nChoose the target to proceed to movement, or decline."),
                                     *Target.UnitId, Target.Roll, Target.Limit, *Target.TargetId, Target.Distance));
+                            }
+                            if (Value.SaveRoll.IsSet())
+                            {
+                                const auto& Save = Value.SaveRoll.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Defender   /   %s\nSave die   /   %d\n\nCommand Re-roll   /   Offered cost %d CP. Decline to keep this die."),
+                                    *Save.UnitId, Save.First, Save.Cost));
                             }
                             if (Value.HitRoll.IsSet() || Value.WoundRoll.IsSet())
                             {

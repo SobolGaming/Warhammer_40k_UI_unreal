@@ -176,7 +176,7 @@ class FightWoundTests(unittest.TestCase):
         if wrong_die:
             requests[1] = offer(die(20, 1))
         revisions = {A: 70, B: 45}
-        rows = {p: dict(row(requests[0], revisions[p]), strike=STRIKE, face=1, cost=1, summary={"viewer": p})
+        rows = {p: dict(row(requests[0], revisions[p]), strike=STRIKE, face=1, cost=1, defender_offered=True, summary={"viewer": p})
                 for p in (A, B)}
         commands, reads, histories = [], [], []
         for i, result in enumerate(results):
@@ -207,6 +207,7 @@ class FightWoundTests(unittest.TestCase):
             for p in (A, B):
                 before = saved["baseline"][p]
                 self.assertEqual(before["summary"], {"viewer": p})
+                self.assertIs(before["defender_offered"], True)
                 self.assertEqual(before["successes"], [2, 3, 5])
                 self.assertEqual(before["revision"], revisions[p])
                 self.assertEqual(before["decision"], check.digest(check.roll.decision_fields(requests[6])))

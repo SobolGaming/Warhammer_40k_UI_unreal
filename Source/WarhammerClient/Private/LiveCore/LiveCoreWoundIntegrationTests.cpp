@@ -12,8 +12,8 @@ namespace LiveCoreWoundIntegration
 class FWoundSessionCheck final : public IAutomationLatentCommand
 {
 public:
-    FWoundSessionCheck(FAutomationTestBase* InTest, FString InId)
-        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()) {}
+    FWoundSessionCheck(FAutomationTestBase* InTest, FString InId, bool bInPaid = false)
+        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()), bPaid(bInPaid) {}
 
     virtual bool Update() override
     {
@@ -28,8 +28,8 @@ public:
 
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
-        if (State.bUnknown || State.bCanReconcile) { return Finish(TEXT("The decline is unresolved.")); }
-        const TCHAR* Viewer = Step == EStep::OpenA ? TEXT("player-a") : TEXT("player-b");
+        if (State.bUnknown || State.bCanReconcile) { return Finish(TEXT("The Command Re-roll choice is unresolved.")); }
+        const TCHAR* Viewer = (Step == EStep::OpenA || Step == EStep::DefenderA) ? TEXT("player-a") : TEXT("player-b");
         if (!Warhammer::LiveCore::CanInspect(State) || State.LastHttpStatus != 200 || !State.Error.IsEmpty() ||
             !State.RecordedCommandError.IsEmpty() || !State.SessionId.Equals(Id, ESearchCase::CaseSensitive) ||
             !State.ViewerPlayerId.Equals(Viewer, ESearchCase::CaseSensitive) || State.RequestId.IsEmpty())
@@ -50,8 +50,23 @@ public:
                 !Target->Id.Equals(TargetId, ESearchCase::CaseSensitive))
             { return Finish(TEXT("A vehicle identity changed in B's view.")); }
         }
-        if (Step == EStep::ReceiptB) { return CheckFight(State); }
-        if (State.HitOutcome.IsSet() || State.WoundRoll.IsSet())
+        if (Step == EStep::DefenderA)
+        {
+            const auto* UseSave = Offered(State, TEXT("Command Re-roll"));
+            if (State.WoundRoll.IsSet() || State.HitRoll.IsSet() || State.WoundOutcome.IsSet() || State.HitOutcome.IsSet() ||
+                !State.SaveRoll.IsSet() || State.Options.Num() != 2 || !UseSave || !Offered(State, TEXT("Decline Stratagem Window")) ||
+                State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || State.AcceptedActionCount != 0 ||
+                !State.RequestType.Equals(TEXT("use_stratagem"), ESearchCase::CaseSensitive) ||
+                !State.SaveRoll->UnitId.Equals(TEXT("vehicles-a:khorne-lord-of-skulls"), ESearchCase::CaseSensitive) ||
+                !State.SaveRoll->RerollOption.Equals(UseSave->Id, ESearchCase::CaseSensitive) || State.SaveRoll->Cost != 1 ||
+                State.SaveRoll->First < 1 || State.SaveRoll->First > 6 || State.SaveRoll->First != State.SaveRoll->Total)
+            { return Finish(TEXT("Expected A's first saving throw without B's history or controls.")); }
+            Test->AddInfo(FString::Printf(TEXT("A save face %d"), State.SaveRoll->First));
+            return Finish(nullptr);
+        }
+        if (Step == EStep::ReceiptB) { return bPaid ? CheckReplacement(State) : CheckFight(State); }
+        if (State.WoundOutcome.IsSet() || State.SaveRoll.IsSet() || State.HitOutcome.IsSet() ||
+            (bPaid ? State.HitRoll.IsSet() : State.WoundRoll.IsSet()))
         { return Finish(TEXT("Unexpected carried hit history or wound summary.")); }
         if (State.AcceptedActionCount != 0 || State.bLastCommandHasOutcome ||
             !State.Phase.Equals(TEXT("battle / fight"), ESearchCase::CaseSensitive) ||
@@ -60,7 +75,7 @@ public:
         if (Step == EStep::OpenA)
         {
             if (State.DecisionPresentation != ELiveCoreDecisionPresentation::OtherActor ||
-                !State.Options.IsEmpty() || State.HitRoll.IsSet())
+                !State.Options.IsEmpty() || State.HitRoll.IsSet() || State.WoundRoll.IsSet())
             { return Finish(TEXT("A received B's Command Re-roll offer.")); }
             if (!Session->BeginPlayerHandoff() || !State.bHandoffPending || !Cleared(State) ||
                 !State.HandoffTargetPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) ||
@@ -77,15 +92,16 @@ public:
         if (State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
             State.Options.Num() != 2 || !Use || !Decline || Use->Id.Equals(Decline->Id, ESearchCase::CaseSensitive) ||
             !Decline->Id.Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive) ||
-            !ValidHit(State))
+            !(bPaid ? ValidWound(State) : ValidHit(State)))
         { return Finish(TEXT("Expected B's 1 CP Command Re-roll on B's vehicle and the decline choice.")); }
+        const int32 Die = bPaid ? State.WoundRoll->First : State.HitRoll->First;
         if (Step == EStep::FirstB)
         {
             FighterId = Fighter->Id;
             TargetId = Target->Id;
             RequestId = State.RequestId;
             UseId = Use->Id;
-            FirstFace = State.HitRoll->First;
+            FirstFace = Die;
             Revision = State.ProjectionRevision;
             Delivery = State.ProjectionVersion;
             Step = EStep::RefreshedB;
@@ -95,7 +111,7 @@ public:
         }
         if (State.ProjectionVersion <= Delivery || State.ProjectionRevision != Revision ||
             !State.RequestId.Equals(RequestId, ESearchCase::CaseSensitive) ||
-            !Use->Id.Equals(UseId, ESearchCase::CaseSensitive) || State.HitRoll->First != FirstFace)
+            !Use->Id.Equals(UseId, ESearchCase::CaseSensitive) || Die != FirstFace)
         { return Finish(TEXT("Refresh did not return the same Command Re-roll offer.")); }
 
         // Capture the POST status before the projection GET replaces it.
@@ -105,7 +121,7 @@ public:
             if (ReceiptStatus < 0 && Current.bBusy && Current.bLastCommandHasOutcome)
             { ReceiptStatus = Current.LastHttpStatus; }
         });
-        const FString OptionId = Decline->Id;
+        const FString OptionId = bPaid ? Use->Id : Decline->Id;
         Step = EStep::ReceiptB;
         Session->SelectOfferedOption(OptionId);
         if (!State.bBusy || !Cleared(State)) { return Finish(TEXT("Dispatch retained Command Re-roll.")); }
@@ -113,7 +129,7 @@ public:
     }
 
 private:
-    enum class EStep { OpenA, FirstB, RefreshedB, ReceiptB };
+    enum class EStep { OpenA, FirstB, RefreshedB, ReceiptB, DefenderA };
 
     static const FLiveCoreModel* Vehicle(const FLiveCoreState& State, const TCHAR* Owner, double X, double Facing)
     {
@@ -147,7 +163,30 @@ private:
     static bool Cleared(const FLiveCoreState& State)
     {
         return State.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable &&
-            State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && State.Options.IsEmpty() && !State.FightStratagem.IsSet() && !State.HitRoll.IsSet() && !State.HitOutcome.IsSet() && !State.WoundRoll.IsSet();
+            State.RequestId.IsEmpty() && State.RequestType.IsEmpty() && State.Options.IsEmpty() && !State.FightStratagem.IsSet() && !State.HitRoll.IsSet() && !State.HitOutcome.IsSet() && !State.WoundRoll.IsSet() &&
+            !State.WoundOutcome.IsSet() && !State.SaveRoll.IsSet();
+    }
+
+    bool CheckReplacement(const FLiveCoreState& State)
+    {
+        if (ReceiptStatus != 200 || !State.bLastCommandHasOutcome || !State.bLastCommandAccepted ||
+            !State.bLastCommandCommitted || State.AcceptedActionCount != 1 || State.ProjectionRevision <= Revision ||
+            State.RequestId.Equals(RequestId, ESearchCase::CaseSensitive) || !State.Options.IsEmpty() ||
+            State.HitRoll.IsSet() || State.HitOutcome.IsSet() || State.WoundRoll.IsSet() || State.SaveRoll.IsSet() ||
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::OtherActor || !State.WoundOutcome.IsSet() ||
+            State.WoundOutcome->Original != FirstFace || State.WoundOutcome->Cost != 1 ||
+            State.WoundOutcome->Replacement < 1 || State.WoundOutcome->Replacement > 6)
+        { return Finish(TEXT("Expected B's single paid replacement and a wait for the defender.")); }
+        const auto& Result = State.WoundOutcome.GetValue();
+        Test->AddInfo(FString::Printf(TEXT("Wound %d to %d, successful %d, critical %d, spent %d CP"),
+            Result.Original, Result.Replacement, int32(Result.bSuccessful), int32(Result.bCritical), Result.Cost));
+        if (!Session->BeginPlayerHandoff() || !State.bHandoffPending || !Cleared(State) ||
+            !State.HandoffTargetPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) ||
+            !State.ViewerPlayerId.IsEmpty() || !State.SessionId.IsEmpty() || !State.Models.IsEmpty())
+        { return Finish(TEXT("The handoff to A did not clear the wound result.")); }
+        Step = EStep::DefenderA;
+        Session->ContinuePlayerHandoff();
+        return false;
     }
 
     bool CheckFight(const FLiveCoreState& State)
@@ -192,6 +231,7 @@ private:
     FAutomationTestBase* Test;
     FString Id;
     double Started;
+    bool bPaid;
     TSharedPtr<FLiveCoreSession> Session;
     EStep Step = EStep::OpenA;
     FString FighterId, TargetId, RequestId, UseId;
@@ -218,6 +258,21 @@ bool FLiveCoreWoundRealTest::RunTest(const FString& Parameters)
         !Id.Equals(Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower(), ESearchCase::CaseSensitive))
     { AddError(TEXT("Prepare a disposable Command Re-roll game on loopback port 19159.")); return false; }
     ADD_LATENT_AUTOMATION_COMMAND(LiveCoreWoundIntegration::FWoundSessionCheck(this, Id));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRerollRealTest,
+    "Warhammer.LiveCore.Fight.RerollSession", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreRerollRealTest::RunTest(const FString& Parameters)
+{
+    const FString Id = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P5REROLL_DISPOSABLE_SESSION"));
+    const FString Prefix = TEXT("session-p3rect-");
+    FGuid Suffix;
+    if (!Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
+        !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
+        !Id.Equals(Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower(), ESearchCase::CaseSensitive))
+    { AddError(TEXT("Prepare a disposable Command Re-roll game on loopback port 19159.")); return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreWoundIntegration::FWoundSessionCheck(this, Id, true));
     return true;
 }
 #endif
