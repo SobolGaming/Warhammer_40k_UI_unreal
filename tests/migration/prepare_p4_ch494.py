@@ -144,7 +144,9 @@ def decline(proposal):
                 movement_mode=proposal["context"]["movement_mode"], charge_target_unit_instance_ids=[])
 
 
-def check_history(events, before, frame):
+def check_history(events, before, frame, *, blessings_targets=None):
+    if blessings_targets is None:
+        blessings_targets = [units[A]]
     game, key = frame.view["game_id"], before["request"]
     ending = fight.consolidate.KINDS[2:]
     if frame.viewer == B:
@@ -191,7 +193,7 @@ def check_history(events, before, frame):
             and type(payload["battle_round"]) is int and payload["battle_round"] == 2
             and payload["effect_kind"] == die["spec"]["roll_type"] == fight.consolidate.BLESSINGS
             and die["spec"]["actor_id"] == A and digest(payload["roll_state"]) == digest(fight.roll_state(events[-3]))
-            and payload["target_unit_instance_ids"] == [units[A]] and payload["idol_source_model_ids"] == [models[A]]
+            and payload["target_unit_instance_ids"] == blessings_targets and payload["idol_source_model_ids"] == [models[A]]
             and fight.distinct(ids) and co.rect.CHOICES[NEXT] in ids and ui["submission_kind"] == "finite"
             and ui["interaction_kind"] == "opportunity_window" and ui["constraints"]["candidate_option_ids"] == ids,
             "wrong unanswered Blessings offer")
@@ -227,25 +229,31 @@ def credentials(actors):
         require(0 < len(token) <= 256 and all(32 < ord(c) < 127 for c in token), "invalid credentials")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+def run_cli(description, prefix, make_receipt, verify_receipt):
+    parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--prepare", type=Path)
     mode.add_argument("--verify", type=Path)
     args = parser.parse_args()
     path = args.prepare or args.verify
-    require(path.is_absolute() and re.fullmatch(PREFIX + r"[0-9a-f]{32}\.json", path.name)
+    require(path.is_absolute() and re.fullmatch(prefix + r"[0-9a-f]{32}\.json", path.name)
             and path.parent == core.LOCAL == core.LOCAL.resolve() and path.resolve() == path, "expected a private receipt")
     credentials(PLAYERS if args.verify else (core.ADMIN, *PLAYERS))
     if args.prepare:
         with path.open("x", encoding="utf-8") as stream:
-            private = json.dumps(prepare(), allow_nan=False)
+            private = json.dumps(make_receipt(), allow_nan=False)
             require(len(private.encode()) <= 8192, "oversized receipt")
             stream.write(private)
+        return True
+    require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
+    verify_receipt(json.loads(path.read_bytes()))
+    return False
+
+
+def main():
+    if run_cli(__doc__, PREFIX, prepare, verify):
         print("Decline B's optional Charge Move once. Stop before A's round-two Blessings decision.")
     else:
-        require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        verify(json.loads(path.read_bytes()))
         print("PASS - both histories confirm one decline, unchanged vehicles, no Fights First and A's next offer.")
 
 

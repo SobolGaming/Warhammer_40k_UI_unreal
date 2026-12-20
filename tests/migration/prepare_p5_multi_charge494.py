@@ -280,6 +280,12 @@ def snapshot(session, viewer, kind):
             and req["decision_type"] == kind and req["is_parameterized"] is (kind == MOVE)
             and view["nested_interaction_requests"] == [] and view["public_stratagem_use_records"] == [],
             "wrong Charge phase, actor or decision")
+    return capture_board(frame)
+
+
+def capture_board(frame):
+    """Check all three models at their pre-Charge positions and capture the viewer's public ledgers."""
+    view, req, viewer = frame.view, frame.request, frame.viewer
     board = view["battlefield_view"]["authoritative"]
     rows, display = board["models_by_id"], view["model_display_by_id"]
     require(set(display) == set(rows) == set(MODELS.values()), "wrong battlefield inventory")

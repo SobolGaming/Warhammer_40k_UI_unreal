@@ -6764,6 +6764,193 @@ bool BuildMove(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargePairDecline494Test,
+    "Warhammer.LiveCore.Unit.Charge.PairDecline494", LiveSessionTestFlags)
+bool FLiveCoreChargePairDecline494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreProtocol;
+    using namespace Warhammer::LiveCore;
+    using FIds = TArray<TSharedPtr<FJsonValue>>;
+    using Presentation = ELiveCoreDecisionPresentation;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreChargePairTest::BuildMove(*this, Root)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Proposal = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    const auto Selection = Context->GetObjectField(TEXT("target_selection"));
+    const auto Pair = Context->GetArrayField(TEXT("reachable_target_unit_instance_ids"));
+    if (!TestEqual(TEXT("Two reachable enemies"), Pair.Num(), 2)) { return false; }
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    const FString Game = Root->GetStringField(TEXT("game_id"));
+    const FString Request = Pending->GetStringField(TEXT("request_id"));
+    const FString Id = TEXT("pair-decline-494");
+    const TArray<FDeploymentRow> Partial = {{TEXT("m1"), TEXT("unfinished"), TEXT(""), TEXT("0")}};
+    const TArray<FDeploymentRow> Path = {{TEXT("m1"), TEXT("8.25"), TEXT("5"), TEXT("0")}};
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Session;
+    FString Error;
+    const auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494)
+    {
+        return ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error,
+            TEXT("player-a"), Game, nullptr, nullptr, Profile);
+    };
+    FDeploymentDraft Draft;
+    const auto Check = [&](const FIds& Selected)
+    {
+        Selection->SetArrayField(TEXT("target_ids"), Selected);
+        Draft = FDeploymentDraft();
+        if (!Read(ECoreProfile::Core493) || State.Deployment || Draft.ReviewChargeDecline(State, Partial) ||
+            !Read() || State.DecisionPresentation != Presentation::Deployment || !State.Deployment ||
+            !State.Options.IsEmpty() || State.ChargeTarget || State.ChargeRoll) { return false; }
+        const auto& Offer = *State.Deployment;
+        const FString Second = Selected.Num() == 2 ? Selected[1]->AsString() : FString();
+        if (!Offer.IsChargeMove() || !Offer.bTwoReachable || !Offer.HasPlacementContext() ||
+            !Offer.ChargeDelivery || Offer.ChargeDelivery->ProjectionVersion != State.ProjectionVersion ||
+            !Offer.ChargeDecline || Offer.ChargeDecline->ProjectionVersion != State.ProjectionVersion ||
+            !Offer.ChargeTargetId.Equals(Selected[0]->AsString(), ESearchCase::CaseSensitive) ||
+            !Offer.SecondChargeTargetId.Equals(Second, ESearchCase::CaseSensitive) ||
+            !CanDeclineChargeMove(State, Offer) || Draft.ReviewStay(Offer, Partial) ||
+            Draft.ReviewChargeDecline(State, {}) ||
+            Draft.ReviewChargeDecline(State, {{TEXT("m2"), TEXT(""), TEXT(""), TEXT("0")}}) ||
+            !Draft.ReviewChargeDecline(State, Partial) || Draft.Stage != FDeploymentDraft::EStage::Review ||
+            Draft.PlacementChoice() != ELiveCorePlacementChoice::DeclineCharge || !Draft.Poses.IsEmpty() ||
+            !Draft.Offer || !Draft.Offer->Matches(Offer) || Draft.ReviewChargeDecline(State, Path)) { return false; }
+
+        E01::FCommandEnvelope Command;
+        E01::FReadError ParseError;
+        if (!E01::ReadCommandEnvelope(MakeChargeMoveDecline(State, *Draft.Offer, Id), Command, ParseError,
+            E01::EWireProfile::Contract49) || !Command.SessionId.Equals(Session, ESearchCase::CaseSensitive) ||
+            !Command.CommandId.Equals(Id, ESearchCase::CaseSensitive) || !Command.ResultId ||
+            !Command.ResultId->Equals(Id + TEXT("-result"), ESearchCase::CaseSensitive) ||
+            !Command.RequestId || !Command.RequestId->Equals(Request, ESearchCase::CaseSensitive) ||
+            Command.ExpectedSessionRevision != State.ProjectionRevision ||
+            !Command.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive)) { return false; }
+        const auto Submission = Command.Json->GetObjectField(TEXT("submission"));
+        const auto Body = Submission->GetObjectField(TEXT("payload"));
+        return Submission->Values.Num() == 2 && Body->Values.Num() == 6 && !Body->HasField(TEXT("witness")) &&
+            Body->GetStringField(TEXT("proposal_request_id")).Equals(Request, ESearchCase::CaseSensitive) &&
+            Body->GetStringField(TEXT("unit_instance_id")).Equals(TEXT("Alpha"), ESearchCase::CaseSensitive) &&
+            Body->GetStringField(TEXT("proposal_kind")).Equals(TEXT("charge_move"), ESearchCase::CaseSensitive) &&
+            Body->GetStringField(TEXT("movement_phase_action")).Equals(TEXT("charge_move"), ESearchCase::CaseSensitive) &&
+            Body->GetStringField(TEXT("movement_mode")).Equals(TEXT("charge"), ESearchCase::CaseSensitive) &&
+            Body->HasTypedField<EJson::Array>(TEXT("charge_target_unit_instance_ids")) &&
+            Body->GetArrayField(TEXT("charge_target_unit_instance_ids")).IsEmpty();
+    };
+    TestTrue(TEXT("First enemy committed, decline sends no targets or path"), Check({Pair[0]}));
+    TestTrue(TEXT("Second enemy committed, decline sends no targets or path"), Check({Pair[1]}));
+    if (!TestTrue(TEXT("Both enemies committed, decline sends no targets or path"), Check(Pair))) { return false; }
+
+    Draft = FDeploymentDraft(); // Cancel in the panel.
+    if (!TestTrue(TEXT("Cancel restores path review without accepting a decline"),
+        !Draft.Offer && Draft.Rows.IsEmpty() && State.AcceptedActionCount == 0 &&
+        Draft.Review(*State.Deployment, Path) && Draft.Offer && Draft.Poses.Num() == 1 &&
+        Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered && !Draft.ReviewChargeDecline(State, Partial) &&
+        !MakeDeploymentCommand(*Draft.Offer, Id, Draft.Poses).IsEmpty() &&
+        MakeDeploymentCommand(*Draft.Offer, Id, Draft.Poses, ELiveCorePlacementChoice::DeclineCharge).IsEmpty()))
+    { return false; }
+    Draft.Edit();
+    if (!TestTrue(TEXT("Editing permits a separate decline without carrying over the path"),
+        Draft.ReviewChargeDecline(State, Partial) && Draft.Offer && Draft.Poses.IsEmpty())) { return false; }
+    const auto Reviewed = *Draft.Offer;
+    const auto Block = [&](const TCHAR* Label, auto Change)
+    {
+        auto Changed = State;
+        Change(Changed);
+        TestTrue(Label, !CanDeclineChargeMove(Changed, Reviewed) &&
+            MakeChargeMoveDecline(Changed, Reviewed, Id).IsEmpty());
+    };
+    Block(TEXT("Wrong viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Block(TEXT("Wrong game"), [](auto& S) { S.Deployment->GameId += TEXT("-other"); });
+    Block(TEXT("Wrong session"), [](auto& S) { S.SessionId += TEXT("-other"); });
+    Block(TEXT("Wrong request"), [](auto& S) { S.RequestId = TEXT("view-request-Targets"); });
+    Block(TEXT("Wrong phase"), [](auto& S) { S.Phase = TEXT("battle / fight"); });
+    Block(TEXT("Wrong revision"), [](auto& S) { ++S.ProjectionRevision; });
+    Block(TEXT("Changed second commitment"), [](auto& S) { S.Deployment->SecondChargeTargetId.Reset(); });
+    Block(TEXT("Changed board"), [](auto& S) { S.Deployment->ChargeBoardDigest.Reset(); });
+    Block(TEXT("Changed proposal"), [](auto& S) { S.Deployment->ProposalDigest.Reset(); });
+    Block(TEXT("Missing decline authority"), [](auto& S) { S.Deployment->ChargeDecline.Reset(); });
+    Block(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Block(TEXT("Uncertain command"), [](auto& S) { S.bCanReconcile = true; });
+
+    if (!TestTrue(TEXT("An unchanged refresh invalidates the reviewed decline"),
+        Read() && State.Deployment && State.Deployment->Matches(Reviewed) &&
+        State.ProjectionVersion > Reviewed.ChargeDelivery->ProjectionVersion &&
+        CanDeclineChargeMove(State, *State.Deployment) && !CanDeclineChargeMove(State, Reviewed) &&
+        MakeChargeMoveDecline(State, Reviewed, Id).IsEmpty())) { return false; }
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Refresh clears the draft and requires a fresh review"),
+        Draft.Stage == FDeploymentDraft::EStage::Editing && !Draft.Offer && Draft.Poses.IsEmpty() &&
+        Draft.Rows.IsEmpty() && Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered &&
+        Draft.ReviewChargeDecline(State, Partial));
+    State.ProjectionVersion = Reviewed.ChargeDelivery->ProjectionVersion - 1;
+    if (!TestTrue(TEXT("Reopening at the same delivery number cannot revive an old decline"),
+        Read() && State.Deployment && State.ProjectionVersion == Reviewed.ChargeDelivery->ProjectionVersion &&
+        CanDeclineChargeMove(State, *State.Deployment) && !CanDeclineChargeMove(State, Reviewed))) { return false; }
+    auto Mixed = *State.Deployment;
+    Mixed.ChargeDelivery = Reviewed.ChargeDelivery;
+    TestTrue(TEXT("Old path authority with a current decline is unusable"),
+        !CanDeclineChargeMove(State, Mixed) && MakeChargeMoveDecline(State, Mixed, Id).IsEmpty());
+    Mixed = *State.Deployment;
+    Mixed.ChargeDecline = Reviewed.ChargeDecline;
+    TestTrue(TEXT("Old decline authority with a current path is unusable"),
+        !CanDeclineChargeMove(State, Mixed) && MakeChargeMoveDecline(State, Mixed, Id).IsEmpty());
+
+    const auto Reject = [&](const TCHAR* Label)
+    {
+        FDeploymentDraft Fresh;
+        TestTrue(Label, Read() && State.DecisionPresentation == Presentation::ParameterizedUnsupported &&
+            !State.Deployment && !Fresh.ReviewChargeDecline(State, Partial) &&
+            MakeChargeMoveDecline(State, Reviewed, Id).IsEmpty());
+    };
+    const TCHAR* Required = TEXT("charge_move_required_target_unit_instance_ids");
+    Context->SetArrayField(Required, {Pair[1]});
+    Reject(TEXT("A required target forbids declining"));
+    Context->SetField(Required, MakeShared<FJsonValueNull>());
+    Reject(TEXT("Null requirements cannot imply optionality"));
+    Context->RemoveField(Required);
+    Reject(TEXT("Missing requirements cannot imply optionality"));
+    Context->SetArrayField(Required, {});
+    Selection->SetArrayField(TEXT("target_ids"), {Pair[0], Pair[0]});
+    Reject(TEXT("Duplicate commitments cannot be declined"));
+    Selection->SetArrayField(TEXT("target_ids"), {Pair[1]});
+    TSharedPtr<FJsonObject> Other;
+    E01::FReadError ParseError;
+    if (!E01::ParseObject(Serialize(Proposal.ToSharedRef()), Other, ParseError)) { return false; }
+    Other->GetObjectField(TEXT("context"))->GetObjectField(TEXT("target_selection"))->
+        SetArrayField(TEXT("target_ids"), {Pair[0]});
+    View->SetObjectField(TEXT("pending_proposal"), Other);
+    Reject(TEXT("Two valid but conflicting commitments cannot be declined"));
+    View->SetObjectField(TEXT("pending_proposal"), Proposal);
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    FLiveCoreState Waiting;
+    Waiting.bHasSession = true;
+    Waiting.SessionId = Session;
+    FDeploymentDraft Observer;
+    TestTrue(TEXT("The waiting player has no decline or path editor"),
+        ReadProjection(Serialize(Root.ToSharedRef()), Session, Waiting, Error, TEXT("player-b"), Game,
+            nullptr, nullptr, ECoreProfile::Core494) && Waiting.DecisionPresentation == Presentation::OtherActor &&
+        !Waiting.Deployment && !Observer.ReviewChargeDecline(Waiting, Partial) &&
+        MakeChargeMoveDecline(Waiting, Reviewed, Id).IsEmpty());
+
+    // A's ordinary one-enemy editor does not qualify for the separate two-Lord decline.
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    Selection->SetArrayField(TEXT("target_ids"), {Pair[0]});
+    Context->SetArrayField(TEXT("reachable_target_unit_instance_ids"), {Pair[0]});
+    Context->GetObjectField(TEXT("reachable_target_distances_inches"))->RemoveField(TEXT("sentinel"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Point = Models->GetObjectField(TEXT("m2"))->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"));
+    Point->SetNumberField(TEXT("x_inches"), 2);
+    Point->SetNumberField(TEXT("y_inches"), 20);
+    TestTrue(TEXT("One reachable enemy preserves A's path editor alone"),
+        Read() && State.Deployment && State.Deployment->IsChargeMove() && !State.Deployment->bTwoReachable &&
+        !State.Deployment->ChargeDecline && !CanDeclineChargeMove(State, *State.Deployment) &&
+        MakeChargeMoveDecline(State, *State.Deployment, Id).IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargePairMove494Test,
     "Warhammer.LiveCore.Unit.Charge.PairMove494", LiveSessionTestFlags)
 bool FLiveCoreChargePairMove494Test::RunTest(const FString& Parameters)
@@ -6813,7 +7000,7 @@ bool FLiveCoreChargePairMove494Test::RunTest(const FString& Parameters)
         const FString Other = Ids.Num() == 2 ? Ids[1]->AsString() : FString();
         if (!Offer.IsChargeMove() || !Offer.bTwoReachable || Offer.ChargeLimitInches != 7.0 ||
             !Offer.ChargeTargetId.Equals(Ids[0]->AsString(), ESearchCase::CaseSensitive) ||
-            !Offer.SecondChargeTargetId.Equals(Other, ESearchCase::CaseSensitive) || Offer.ChargeDecline ||
+            !Offer.SecondChargeTargetId.Equals(Other, ESearchCase::CaseSensitive) || !Offer.ChargeDecline ||
             !Draft.Review(Offer, {{TEXT("m1"), X, Y, TEXT("0")}}) || !Draft.Offer || !Draft.Offer->Matches(Offer))
         { return false; }
         E01::FCommandEnvelope Command;

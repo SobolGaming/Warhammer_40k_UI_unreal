@@ -1550,7 +1550,7 @@ bool SinglePlacedModel(const TSharedPtr<FJsonObject>& Models, const FString& Uni
     return !Id.IsEmpty();
 }
 
-// One ordinary ground charge against the one target Core already committed.
+// A ground charge against the one or two targets Core already committed.
 // Treat the earlier charger choice and later target decision as distinct sources.
 bool ChargeMoveContext(const TSharedPtr<FJsonObject>& Proposal, FLiveCoreDeploymentRequest& Offer,
     int64 Round, const TSharedPtr<FJsonObject>& Models, const FLiveCoreState* PairView)
@@ -7137,7 +7137,8 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
     else if (!FallBackMode.IsEmpty() || !RetreatBoardDigest.IsEmpty()) { return false; }
     if (bTwoReachable)
     {
-        if (!IsChargeMove() || !ChargeDelivery || ChargeDelivery->ProjectionVersion == 0 || ChargeDecline || !Members[0].Rectangle ||
+        if (!IsChargeMove() || !ChargeDelivery || ChargeDelivery->ProjectionVersion == 0 ||
+            (ChargeDecline && ChargeDecline->ProjectionVersion != ChargeDelivery->ProjectionVersion) || !Members[0].Rectangle ||
             !SafeId(ChargeTargetId) || !SafeId(UnitId) || !SafeId(Members[0].ModelId) ||
             (!SecondChargeTargetId.IsEmpty() && (!SafeId(SecondChargeTargetId) || Exact(SecondChargeTargetId, UnitId) ||
                 ChargeTargetId.Compare(SecondChargeTargetId, ESearchCase::CaseSensitive) >= 0))) { return false; }
@@ -9711,10 +9712,13 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                          ((Candidate.Deployment->RequiresOrdinaryBoard() || Candidate.Deployment->IsFurySurge()) &&
                           (ExpectedGameId.IsEmpty() || !IsString(O, TEXT("game_id"), *ExpectedGameId)))))
                     { Candidate.Deployment.Reset(); }
-                    if (Candidate.Deployment && Candidate.Deployment->IsChargeMove() && !Candidate.Deployment->bTwoReachable &&
-                        Profile == ECoreProfile::Core494 &&
-                        !ExpectedGameId.IsEmpty() && IsString(O, TEXT("game_id"), *ExpectedGameId) &&
-                        OptionalVehicleCharge(P, Pending, Models, Candidate, *Candidate.Deployment))
+                    // ChargeMoveContext already checked the pair's empty required-target list,
+                    // roll, commitments and delivery. The original vehicle route has separate checks.
+                    if (bAllow494 && Candidate.Deployment && Candidate.Deployment->IsChargeMove() &&
+                        (Candidate.Deployment->bTwoReachable
+                            ? Candidate.Deployment->ChargeDelivery &&
+                                Candidate.Deployment->ChargeDelivery->ProjectionVersion == Candidate.ProjectionVersion
+                            : OptionalVehicleCharge(P, Pending, Models, Candidate, *Candidate.Deployment)))
                     {
                         Candidate.Deployment->ChargeDecline = MakeShared<FLiveCoreChargeDecline>(
                             FLiveCoreChargeDecline{Candidate.ProjectionVersion});
@@ -10478,19 +10482,31 @@ static TSharedRef<FJsonObject> GroundPose(const FVector2D& PositionInches, doubl
 
 bool CanDeclineChargeMove(const FLiveCoreState& State, const FLiveCoreDeploymentRequest& Offer)
 {
-    const auto& Points = State.PublicPoints;
+    if (Offer.bTwoReachable)
+    {
+        // The same delivery may carry either a path or a separate no-move choice.
+        // A fresh projection at the same revision must retire both.
+        if (!State.Deployment || !KnownPlayer(Offer.PlayerId) || !Offer.ChargeDelivery ||
+            Offer.ChargeDelivery != State.Deployment->ChargeDelivery ||
+            Offer.ChargeDelivery->ProjectionVersion != State.ProjectionVersion) { return false; }
+    }
+    else
+    {
+        const auto& Points = State.PublicPoints;
+        if (!Exact(Offer.PlayerId, TEXT("player-b")) || !Points || Points->CommandA != 2 || Points->CommandB != 2 ||
+            Points->Revision != Offer.Revision || Points->ProjectionVersion != State.ProjectionVersion ||
+            !Exact(Points->SessionId, Offer.SessionId) || !Exact(Points->ViewerPlayerId, Offer.PlayerId)) { return false; }
+    }
     return State.bHasSession && !State.bBusy && !State.bUnknown && !State.bCanReconcile && !State.bHandoffPending &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Deployment &&
         Offer.IsChargeMove() && Offer.ChargeDecline && Offer.ChargeDecline == State.Deployment->ChargeDecline &&
         Offer.ChargeDecline->ProjectionVersion == State.ProjectionVersion && State.Deployment->Matches(Offer) &&
         State.ProjectionVersion != 0 && Exact(State.Phase, TEXT("battle / charge")) &&
-        Exact(Offer.PlayerId, TEXT("player-b")) && Exact(State.ViewerPlayerId, Offer.PlayerId) &&
+        Exact(State.ViewerPlayerId, Offer.PlayerId) &&
         Exact(State.RequestId, Offer.RequestId) && Exact(State.RequestType, Offer.DecisionType()) &&
         Exact(State.SessionId, Offer.SessionId) && State.SessionRevision == Offer.Revision &&
         State.ProjectionRevision == Offer.Revision && Offer.Revision >= 0 && Offer.Revision < E01::MaximumExactRevision &&
-        Points && Points->CommandA == 2 && Points->CommandB == 2 && Points->Revision == Offer.Revision &&
-        Points->ProjectionVersion == State.ProjectionVersion && Exact(Points->SessionId, Offer.SessionId) &&
-        Exact(Points->ViewerPlayerId, Offer.PlayerId) && SafeId(Offer.SessionId) && SafeId(Offer.RequestId) &&
+        SafeId(Offer.SessionId) && SafeId(Offer.RequestId) &&
         SafeId(Offer.UnitId) && SafeId(Offer.ChargeTargetId) && SafeId(Offer.GameId) &&
         !Offer.ProposalDigest.IsEmpty() && Offer.HasPlacementContext() && Offer.Members[0].Rectangle.IsSet();
 }
