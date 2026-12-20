@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 451, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 452, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -16,16 +16,28 @@ The separate [two-Ranger shooting diagnostic](https://github.com/SobolGaming/War
 
 ### Implementation
 
-- [ ] Test the setup reveal with A choosing first and with B choosing first in fresh games. Compare each player’s and the delayed spectator’s independent snapshots and histories through reserves. Reject premature disclosure, leaks on later reads or retroactive history changes. End before deployment.
-- [ ] After the setup proof passes, support read-only delayed metadata for created and active setup on the exact 49.4.0 pair. Reject mixed identities, regressions and unsupported states. Keep credentials isolated, IDs masked and player controls absent. Retain the 49.3.0 observer and both player profiles.
+- [x] Test the setup reveal with A choosing first and with B choosing first in fresh games. Compare each player’s and the delayed spectator’s independent snapshots and histories through reserves. Reject premature disclosure, leaks on later reads or retroactive history changes. End before deployment.
+- [x] After the setup proof passes, support read-only delayed metadata for created and active setup on the exact 49.4.0 pair. Reject mixed identities, regressions and unsupported states. Keep credentials isolated, IDs masked and player controls absent. Retain the 49.3.0 observer and both player profiles.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run fixture and launcher controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and default player regressions. Verify the disclosure proof, both native observer profiles, connection failure privacy and normal host shutdown.
+- [x] Obtain independent CODE and requirements reviews. Run fixture and launcher controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and default player regressions. Verify the disclosure proof, both native observer profiles, connection failure privacy and normal host shutdown.
 - [ ] **P7-WATCH2-V1 — Open.** In a compact window check the delayed, read-only mode. Enter the prepared active ID, check masking and open. Match the setup status and revision to the delayed viewer. Check that private choices, orders, handoff and board controls are absent.
 - [ ] **P7-WATCH2-V2 — Refresh and exit.** Refresh once. Verify unchanged status and revision, no player controls and no mission data. Close normally. Compare both player snapshots and the delayed status with the baselines for both games. Confirm the separately owned host survives until stopped by its owner.
 
 Codex runs both merge-blocking checks on the Windows x64 Development package with one visible game for up to ten minutes. Follow the [preparation, build and launch instructions](../development/p7-delayed-setup-494.md). Record UTC time, tester, source, executable hash, exact Core, observations and private capture location. No owner verification is required. Linux remains untested.
+
+### Windows verification
+
+[PR #100](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/100) uses runtime `a01509029223c8d964688778498c12a8f72f1c5a` on Windows x64 with UE 5.8.3. Codex verified [all 1071 automated checks and both independent reviews](evidence/2026-12-20-p7status494-native.json) on 2026-12-20 UTC. Core 49.4.0 passed both secondary choice orders at `1e5a9f7` before client support was enabled. Review found an active setup could appear to return to created. The client now rejects that transition even after failed reads. The final run repeated both orders with extra pre-reveal checks for the other player. The counts include the two final disclosure games, two native observer profiles and both simulated connection failures with log inspection. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 995,030,193 bytes. The executable SHA-256 is `74b9dacc418d701760dd174069c3423f4a6031019f622e09e9d06f1efa609747`. After the [dedicated game setup](../development/p7-delayed-setup-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -DelayedSpectator -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p7status494\a015090\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-CH2 — Decline an optional Charge Move
 

@@ -28,6 +28,14 @@ try {
 
 Require two games, reversing who chooses Fixed first. The other player chooses Tactical. The delayed view must hide the private choice and cards until the reveal becomes visible after A completes reserves. Confirm each reader’s earlier history is unchanged and stop before deployment. Use a fresh terminal after this verifier.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 995,030,193 bytes. The executable SHA-256 is `74b9dacc418d701760dd174069c3423f4a6031019f622e09e9d06f1efa609747`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -DelayedSpectator -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p7status494\a015090\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
