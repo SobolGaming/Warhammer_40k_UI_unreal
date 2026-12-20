@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 505, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 506, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Validate the authenticated delivery, both proposal copies, public interaction and ordered reserve members. Present the direct position editor with Strategic Reserves identified. Do not offer a Deep Strike selector or infer placement legality. Preserve existing single models, dual-method offers, prebattle setup, Deep Strike and the default 49.3.0 behavior.
-- [ ] Bind review and confirmation to the same offer. Preserve the exact issued model order and chosen poses, clear stale drafts and isolate viewers. Exercise stale, malformed and uncertain outcomes without resubmission.
-- [ ] Verify one five-model arrival via Unreal in each fresh disposable game. Check one committed receipt, both player histories, five new poses, eleven unchanged models and unchanged balances. Stop at A’s next unit choice.
+- [x] Validate the authenticated delivery, both proposal copies, public interaction and ordered reserve members. Present the direct position editor with Strategic Reserves identified. Do not offer a Deep Strike selector or infer placement legality. Preserve existing single models, dual-method offers, prebattle setup, Deep Strike and the default 49.3.0 behavior.
+- [x] Bind review and confirmation to the same offer. Preserve the exact issued model order and chosen poses, clear stale drafts and isolate viewers. Exercise stale, malformed and uncertain outcomes without resubmission.
+- [x] Verify one five-model arrival via Unreal in each fresh disposable game. Check one committed receipt, both player histories, five new poses, eleven unchanged models and unchanged balances. Stop at A’s next unit choice.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run the verifier and launcher suites, both Windows builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and a live squad arrival.
+- [x] Obtain independent CODE and requirements reviews. Run the verifier and launcher suites, both Windows builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and a live squad arrival.
 - [ ] **P4-IN5-V1 — Review the squad.** Open as A. Verify five placed and eleven unplaced and a five-row Strategic Reserves editor with no method selector. Enter (2,56), (4,56), (6,56), (2,58), (4,58) in inches in order with facing 0°. Review all five positions, check the preview and zero accepted actions.
 - [ ] **P4-IN5-V2 — Confirm once.** Confirm the reviewed placement once. Verify HTTP 200, one accepted action, the committed receipt, ten placed and six unplaced. Pass to B, verify the private handoff and B’s board without A’s controls. Leave the next request unanswered. Close and check both histories.
 
 Codex runs both graphical checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p4-reserve-squad-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #118](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/118) uses runtime `7ccc0b2ad1f9bd4491e96b2d53684a53d7a58c2e` on Windows x64 with UE 5.8.3. Codex verified [all 1290 automated checks and both independent reviews](evidence/2026-12-20-p4squad494-native.json) on 2026-12-20 UTC. The native run placed the five models in order with no method selection and one committed POST. PASS - both histories confirm one arrival, eleven unchanged models, unchanged CP and VP and A's unanswered choice of Scouts or Deep Strike Unit. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 998,977,713 bytes. The executable SHA-256 is `0bf147bc9a73ec419a7d2e7e38f187c0f33832e974b73aa2dc280aebbf1bd5b7`. After the [dedicated game setup](../development/p4-reserve-squad-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4squad494\7ccc0b2\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-IN4 — Place a group from Strategic Reserves
 

@@ -118,7 +118,7 @@ $report = Join-Path (Get-Location).Path ('.local/reserve-method-' + [guid]::NewG
 try {
     $env:WH_P4METHOD494_DISPOSABLE_SESSION = (Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).session_id
     & 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' (Join-Path (Get-Location).Path 'WarhammerClient.uproject') -NullRHI -RenderOffScreen -unattended -nosplash -nosound -NoCrashDialog -NoLiveCoding "-ReportExportPath=$report" '-WarhammerCoreVersion=49.4.0' '-ExecCmds=Automation RunTests Warhammer.LiveCore.Movement.ReserveMethod494' '-TestExit=Automation Test Queue Empty'
-    if ($LASTEXITCODE -ne 0) { throw 'Overwatch test process failed.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Reserve arrival test process failed.' }
     $result = Get-Content -LiteralPath (Join-Path $report 'index.json') -Raw | ConvertFrom-Json
     if ($result.succeeded -ne 1 -or $result.tests.Count -ne 1 -or $result.tests[0].fullTestPath -cne 'Warhammer.LiveCore.Movement.ReserveMethod494' -or $result.tests[0].state -cne 'Success') { throw 'Check the Reserve method report.' }
 } finally { $env:WH_P4METHOD494_DISPOSABLE_SESSION = $null }

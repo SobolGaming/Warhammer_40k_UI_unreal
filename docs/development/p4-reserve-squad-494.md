@@ -2,6 +2,14 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 998,977,713 bytes. The executable SHA-256 is `0bf147bc9a73ec419a7d2e7e38f187c0f33832e974b73aa2dc280aebbf1bd5b7`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4squad494\7ccc0b2\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -118,7 +126,7 @@ $report = Join-Path (Get-Location).Path ('.local/reserve-squad-' + [guid]::NewGu
 try {
     $env:WH_P4SQUAD494_DISPOSABLE_SESSION = (Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).session_id
     & 'C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' (Join-Path (Get-Location).Path 'WarhammerClient.uproject') -NullRHI -RenderOffScreen -unattended -nosplash -nosound -NoCrashDialog -NoLiveCoding "-ReportExportPath=$report" '-WarhammerCoreVersion=49.4.0' '-ExecCmds=Automation RunTests Warhammer.LiveCore.Movement.ReserveSquad494' '-TestExit=Automation Test Queue Empty'
-    if ($LASTEXITCODE -ne 0) { throw 'Overwatch test process failed.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Reserve arrival test process failed.' }
     $result = Get-Content -LiteralPath (Join-Path $report 'index.json') -Raw | ConvertFrom-Json
     if ($result.succeeded -ne 1 -or $result.tests.Count -ne 1 -or $result.tests[0].fullTestPath -cne 'Warhammer.LiveCore.Movement.ReserveSquad494' -or $result.tests[0].state -cne 'Success') { throw 'Check the Reserve squad report.' }
 } finally { $env:WH_P4SQUAD494_DISPOSABLE_SESSION = $null }
