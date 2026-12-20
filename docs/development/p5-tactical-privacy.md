@@ -86,6 +86,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5privacy-client-executable.txt -Raw).
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5privacy-native.json) and [P5-TAC4-V1 and V2](../plans/evidence/2026-12-20-p5privacy-visible.json) passed. Reproduction is optional.
+
 ## P5-TAC4-V1 — Check the hand
 
 1. Enter the printed session ID and choose **Open existing session** as A. Check Command, 1 CP and 0 VP each. Check that each **Replace** action names a different active card and shows the 1 CP cost. Check **Keep both missions**. Scroll over the description if needed. Leave paid choices untouched. A card with an owner-only Beacon or Burden of Trust selection must have an unavailable action with a privacy explanation. The free choice must remain usable. Record whether the actual draw included such a choice. The Unit tests supply repeatable protected and mixed hands.
