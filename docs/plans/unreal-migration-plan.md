@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 501, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 502, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-IN4 — Place a group from Strategic Reserves
+
+[PR #116](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/116) merged at 2026-12-20 18:14:10 UTC as `4aaee979763fe5131aceb675c7b04bcce46687fe`. Branch `codex/p4-reserve-arrivals-494` starts there. Verify submission of the P4-IN3 choice on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. The default remains 49.3.0.
+
+### Implementation
+
+- [ ] Extend the round-two three-model fixture through one committed arrival. Use separate fresh games for Deep Strike and Strategic Reserves. Review each method and send exactly one placement per game from Unreal. Preserve the issued Strategic Reserves proposal and model order. Never retry an uncertain submission.
+- [ ] Check both player histories for the issued method, receipt, model identities and positions, all 11 unaffected models and public balances. Verify that the next Movement choice remains unanswered. Exercise changed or missing evidence synthetically.
+- [ ] Test both methods through the native client and Strategic Reserves through the packaged UI. Use A’s offered unit only. Do not change the other placement workflows or expand into later actions.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and both live arrivals.
+- [ ] **P4-IN4-V1 — Review the group.** Open as A. Check five placed and nine unplaced, then select Strategic Reserves. Enter (2,56), (4,56), (6,56) in inches with facing 0° in order. Review, edit, verify the retained method and fields and review again. Check the preview and zero accepted actions.
+- [ ] **P4-IN4-V2 — Confirm once.** Submit the reviewed placement once. Check HTTP 200, one accepted action, eight placed and six unplaced and the next pending choice. Check the receipt, pass to B and verify that B sees the group without A’s controls. Close and verify both histories.
+
+Codex runs both graphical checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p4-reserve-arrivals-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
 
 ## P4-IN3 — Choose a reserve arrival method
 
