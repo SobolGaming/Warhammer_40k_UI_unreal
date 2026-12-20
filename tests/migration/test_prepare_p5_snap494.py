@@ -241,6 +241,16 @@ class SnapTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             snap.verify(self.saved)
 
+    def test_same_rifle_after_reordering_copies_and_candidates(self):
+        for viewer in (A, B):
+            view = deepcopy(self.views[viewer][1])
+            expected = snap.expected_declaration(view)
+            proposal = view["pending_proposal"]
+            proposal["available_weapons"].reverse()
+            choices = proposal["target_candidates"]
+            choices.append(choices.pop(0))
+            self.assertEqual(snap.expected_declaration(view), expected)
+
     def test_reject_bad_rifle_inventory_or_sight(self):
         view = self.views[B][1]
         p = view["pending_proposal"]

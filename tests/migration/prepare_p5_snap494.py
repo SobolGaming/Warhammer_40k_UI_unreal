@@ -102,8 +102,16 @@ def expected_declaration(view):
             "wrong allocation descriptor or additional choices")
     groups = use.board(view, moved=True)
     candidates = {c["weapon_instance_id"]: c for c in p["target_candidates"]}
+    # Core may return each viewer's copies and candidates in different orders.
+    # Match the expected visibility and range counts to the fixed setup poses.
+    rifles = p["available_weapons"]
+    by_position = {groups[B][w["model_instance_id"]]: w for w in rifles}
+    positions = use.positions(B, True)
+    require(len(rifles) == len(by_position) == len(candidates) == 5 and set(by_position) == set(positions)
+            and {w["weapon_instance_id"] for w in rifles} == set(candidates), "wrong physical rifle inventory")
     counts = [(5, 4), (5, 2), None, (2, 4), (3, 2)]
-    for weapon, expected in zip(p["available_weapons"], counts, strict=True):
+    for position, expected in zip(positions, counts, strict=True):
+        weapon = by_position[position]
         key, model, profile = weapon["weapon_instance_id"], weapon["model_instance_id"], weapon["weapon_profile"]
         c = candidates[key]
         target = dict(target_unit_instance_id=TARGET, weapon_profile=profile)
@@ -120,15 +128,14 @@ def expected_declaration(view):
             require(c["is_legal"] is False and c["violation_code"] == "out_of_range"
                     and c["observer_model_id"] is c["line_of_sight_witness"] is None
                     and c["target_visible_model_ids"] == c["target_in_range_model_ids"] == [],
-                    "unexpected third rifle availability")
+                    "unexpected out-of-range rifle availability")
         else:
             require(c["is_legal"] is True and c["shooting_types"] == ["snap"], "wrong Snap choice")
             sight(p, model, c, groups[A], expected)
-    first = p["available_weapons"][0]
-    require(groups[B][first["model_instance_id"]] == (1, 17), "wrong first bearer")
-    candidate = candidates[first["weapon_instance_id"]]
-    shot = dict(attacker_model_instance_id=first["model_instance_id"], weapon_instance_id=first["weapon_instance_id"],
-                wargear_id=first["wargear_id"], weapon_profile_id=first["weapon_profile_id"],
+    selected = by_position[(1, 17)]
+    candidate = candidates[selected["weapon_instance_id"]]
+    shot = dict(attacker_model_instance_id=selected["model_instance_id"], weapon_instance_id=selected["weapon_instance_id"],
+                wargear_id=selected["wargear_id"], weapon_profile_id=selected["weapon_profile_id"],
                 target_unit_instance_id=candidate["target_unit_instance_id"], shooting_type=candidate["shooting_types"][0],
                 selected_weapon_ability_ids=[], firing_deck_source_unit_instance_id=None, firing_deck_source_model_instance_id=None)
     keys = ("proposal_kind", "battle_round", "unit_instance_id", "source_decision_request_id",
