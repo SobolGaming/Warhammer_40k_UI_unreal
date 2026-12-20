@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 508, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 509, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,19 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Bind five physical bolt rifles to five A Scouts and one opposing squad using the issued inventory, model and target IDs. Keep range and visibility independent. Show the bearer position for each eligible copy and the reason for the unavailable fifth rifle.
-- [ ] Allow any nonempty subset of the four eligible rifles. Preserve explicit Hold fire review, cancel and refresh. Require the issued Assault type on the proposal and each eligible candidate. Guard current game, viewer, request, revision and physical selections. Send one confirmed Assault declaration in issued order. Require committed same-game advance and preserve rejection and uncertain outcome handling.
-- [ ] Check both public histories through the first unanswered group request for the selected pair. Check Core’s Assault rule on the accepted pools. Confirm both players retain 1 CP and that neither rifle fires before the choice. Preserve existing Normal and Snap routes. Keep the group choice on the generic finite controls.
+- [x] Bind five physical bolt rifles to five A Scouts and one opposing squad using the issued inventory, model and target IDs. Keep range and visibility independent. Show the bearer position for each eligible copy and the reason for the unavailable fifth rifle.
+- [x] Allow any nonempty subset of the four eligible rifles. Preserve explicit Hold fire review, cancel and refresh. Require the issued Assault type on the proposal and each eligible candidate. Guard current game, viewer, request, revision and physical selections. Send one confirmed Assault declaration in issued order. Require committed same-game advance and preserve rejection and uncertain outcome handling.
+- [x] Check both public histories through the first unanswered group request for the selected pair. Check Core’s Assault rule on the accepted pools. Confirm both players retain 1 CP and that neither rifle fires before the choice. Preserve existing Normal and Snap routes. Keep the group choice on the generic finite controls.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live two-rifle declaration on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live two-rifle declaration on 49.4.0.
 - [ ] **P5-ASSAULT1-V1 — Inspect and revise.** Open as A. Verify four available positions and one out of range. Exercise a toggle, refresh, handoff to B and back, review holding fire and cancel. Verify no submissions.
 - [ ] **P5-ASSAULT1-V2 — Confirm two rifles.** Choose the Scouts at X 1, Y 40.8 and X 1, Y 39. Review, cancel and review again. Confirm once. Verify one committed HTTP 200 action and A’s next choice with two groups. Leave it unanswered. Close and check both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-assault-squad-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. Only the two-rifle declaration is exercised live. Hold fire, single and larger selections have separate controls. No owner retest is required. Linux remains untested.
 
 
+
+### Windows verification
+
+[PR #119](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/119) uses runtime `5d8655e1cca7a76d2b4b7b0cb57f6a633a685d31` on Windows x64 with UE 5.8.3. Codex verified [all 1312 automated checks and both independent reviews](evidence/2026-12-20-p5assault494-native.json) on 2026-12-20 UTC. PASS - both histories confirm one Assault declaration, two Scout rifles, unchanged CP and A's unanswered groups. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 999,036,081 bytes. The executable SHA-256 is `afc4f921559b94af85fee0e7fff74e3383acc7a66dc47fd8f191a8fedb9570bf`. After the [dedicated game setup](../development/p5-assault-squad-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5assault494\5d8655e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-IN5 — Place a squad offered only Strategic Reserves
 
