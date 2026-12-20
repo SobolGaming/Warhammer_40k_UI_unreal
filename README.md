@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active or completed game on a running service.
 
+**[Reserve arrival methods](docs/development/p4-reserve-method-494.md)** on Core 49.4.0 let you choose Deep Strike or Strategic Reserves when Core offers both for a supported group. Choose before entering positions. Switching methods clears the positions and facing values. Verification covers local editing only. Leave the live arrival unanswered.
+
 **[Tactical discard privacy](docs/development/p5-tactical-privacy.md)** applies on 49.3.0 and 49.4.0. If discarding a card could reveal a private choice, the client disables the affected options. You can still keep the cards in New Orders and at the end of Command. A discard-only request with no safe options will remain blocked. This cannot protect games played through other clients.
 
 **[End of Command](docs/development/p5-mission-replace-494.md)** can offer a separate 1 CP replacement under the Event Companion pack. Choose **Keep both missions** for free to enter Movement in the prepared game. Use disposable local games and avoid both paid redraws while [Core #877](https://github.com/SobolGaming/Warhammer_40k_AI/issues/877) remains unresolved. A discarded card’s event can contain a choice hidden in the opponent’s card view.

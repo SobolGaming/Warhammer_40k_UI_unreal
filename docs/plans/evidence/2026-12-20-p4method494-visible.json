@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "073f3c67e521a6f5fcdf6c83daa6171a40b5c06e",
+  "criteria": "dac761c11795408b71d3be39a638dfb10d455e23",
+  "runtimeSource": "118f6e387534a94cdfb746d651ecfd716888de62",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 998823601,
+    "executableSha256": "9de81516fe4006a91a255a572a7c0a6fe8b6ebe5b153dee1e9beee9cfdf6b8e7",
+    "inventory": {
+      "privatePath": ".local/development/p4method494-outside-copy.json",
+      "sha256": "08de753c603487ada663b1b099248161740d820adc5b8e8e56c8a059acefa76c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4method494-package-result.json",
+      "sha256": "8284347ea4dabcfd094ac2e0ad19da49105f3cf3e653230545bbc2430579f350"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "4c99dbfe0f6affb5ba76211cbf2a71c52436537d",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4method494-visible-20261220T180917Z-b92324824fe348788b1b12d20bd3af31/result.json",
+    "sha256": "f2990cdf6ebf36f1cd4d0dc7ad81737b03e0813f0cc81fb4bf4f197c28b5bd09"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T18:09:17.3471113Z",
+    "finishedUtc": "2026-12-20T18:13:19.8230693Z",
+    "gameLifetimeSeconds": 239.8199041,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 16,
+    "index": {
+      "privatePath": ".local/development/p4method494-visible-captures/index.json",
+      "sha256": "b2ba08191a2dfb93e5ed7fea556f913a770c2c9ce6021b551a7112b98f233de8"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4method494-screen-verify.json",
+    "sha256": "adc229b0288e5661688c68bc724392885d132b189588b3ebe2ef40daa6787c50"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4method494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T18:13:21.5032683Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4method494-visible-20261220T180917Z-b92324824fe348788b1b12d20bd3af31/native.log",
+    "sha256": "3e0319ac52936ef7ecde2c803ee4f50fb3927d8fc14b6b7eb567a368a745c02a"
+  },
+  "closeMarkers": 1,
+  "P4-IN3-V1": "A chose Deep Strike, entered 15 in the first X field and switched to Strategic Reserves. All three rows cleared, with five models placed, nine unplaced and zero actions accepted.",
+  "P4-IN3-V2": "Refresh cleared the method. B saw a waiting view without controls. Back with A, both methods were available again, with no selection or draft, revision 219, HTTP 200 and zero actions accepted.",
+  "limits": "Windows x64, 49.4.0. Live round-two three-model offer, selection and editing only. Both encodings and receipt handling use synthetic tests. No live arrival submission, new single-method support or Linux run."
+}

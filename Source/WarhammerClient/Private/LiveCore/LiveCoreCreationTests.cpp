@@ -2024,6 +2024,126 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace LiveCoreDeploymentTest
+{
+FString ArrivalProjection494(int32 Count);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreArrivalReceipts494Test,
+    "Warhammer.LiveCore.Unit.StrategicReserves.Receipts494", CreationFlags)
+bool FLiveCoreArrivalReceipts494Test::RunTest(const FString& Parameters)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    using Choice = ELiveCorePlacementChoice;
+    using LiveCoreDeclarationTest::DeclarationWire;
+    namespace Wire = Warhammer::Migration::E01;
+    FString Legacy, Id;
+    TSharedPtr<FJsonObject> Metadata;
+    Wire::FReadError Error;
+    if (!LoadActivePlayerMetadata(*this, Legacy, Id) ||
+        !TestTrue(TEXT("Synthetic player metadata"), Wire::ParseObject(Legacy, Metadata, Error))) { return false; }
+    const FString Game = Metadata->GetStringField(TEXT("game_id"));
+    const FString Cursor = Metadata->GetStringField(TEXT("event_cursor"));
+    Metadata->SetStringField(TEXT("server_contract_version"), TEXT("49.4.0"));
+    Metadata->SetStringField(TEXT("engine_build_id"),
+        TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+    const FString Active = DeclarationWire(Metadata);
+    const FString Projection = LiveCoreDeploymentTest::ArrivalProjection494(3)
+        .Replace(TEXT("session-test"), *Id).Replace(TEXT("game-1"), *Game);
+
+    FScopedOpenCredentials Credentials;
+    for (const auto Method : {Choice::DeepStrike, Choice::StrategicReserves})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-a"));
+        Access::ExistingReply(Client.Get(), 200, Active, Id);
+        Access::ProjectionReply(Client.Get(), 200, Projection);
+        const auto& State = Client->GetState();
+        if (!TestTrue(TEXT("Only player metadata and projection reads"), Attempts.Num() == 2 &&
+            State.Deployment && State.Deployment->ArrivalMethods)) { return false; }
+        const auto Old = *State.Deployment;
+        const auto Poses = DeploymentPoses(Old);
+        Client->Refresh();
+        Access::ProjectionReply(Client.Get(), 200, Projection);
+        if (!TestTrue(TEXT("Refresh retires even an identical review"),
+            State.Deployment && State.Deployment->Matches(Old) && !Client->SubmitDeployment(Old, Poses, Method) &&
+            !Client->SubmitDeployment(*State.Deployment, Poses) && Attempts.Num() == 3 &&
+            Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
+
+        const auto Offer = *State.Deployment;
+        const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
+        Access::RecordAndBlockRequests(Default.Get(), Attempts);
+        Default->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-a"));
+        Access::ExistingReply(Default.Get(), 200, Legacy, Id);
+        Access::MutableState(Default.Get()) = State;
+        TestTrue(TEXT("Even an injected current offer cannot dispatch on 49.3"),
+            !Default->SubmitDeployment(Offer, Poses, Method) && Attempts.Num() == 5 &&
+            Access::PendingBody(Default.Get()).IsEmpty());
+        Default->Shutdown();
+        Attempts.Reset();
+        if (!TestTrue(TEXT("One explicit arrival"), Client->SubmitDeployment(Offer, Poses, Method))) { return false; }
+        const FString Original = Access::PendingBody(Client.Get());
+        Wire::FCommandEnvelope Command;
+        if (!TestTrue(TEXT("One player POST retires the offer and excludes duplicate confirmation"),
+            !State.Deployment && !Client->SubmitDeployment(Offer, Poses, Method) && Attempts.Num() == 1 &&
+            Attempts[0].Verb == TEXT("POST") && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+            Attempts[0].Path == TEXT("/sessions/") + Id + TEXT("/commands") &&
+            Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
+            Command.RequestId && Command.RequestId->Equals(Offer.RequestId, ESearchCase::CaseSensitive) &&
+            Command.ExpectedSessionRevision == Offer.Revision)) { return false; }
+        const bool bDrift = Method == Choice::StrategicReserves;
+        if (bDrift)
+        {
+            // Repeated bare rejection allows a check of the original scope. Drift
+            // rules out restoring that draft, but cannot relax receipt identity.
+            Access::CommandReply(Client.Get(), 422, InvalidDeploymentReply);
+            Client->ReconcileUnknown();
+            Access::CommandReply(Client.Get(), 422, InvalidDeploymentReply);
+            if (!TestTrue(TEXT("Only explicit replay can trigger a verification read"),
+                Attempts.Num() == 3 && Attempts.Last().Verb == TEXT("GET") && !Attempts.Last().bAdministrator &&
+                State.bUnknown && !State.Deployment)) { return false; }
+            Access::ProjectionReply(Client.Get(), 200, Projection.Replace(TEXT("max_x_inches\":44"), TEXT("max_x_inches\":45")));
+            if (!TestTrue(TEXT("Changed board keeps the command unresolved"), State.bUnknown &&
+                State.bCanReconcile && !State.Deployment && !State.bLastCommandHasOutcome)) { return false; }
+            Client->ReconcileUnknown();
+        }
+        const auto Receipt = [&](const FString& GameId, int32 Revision)
+        {
+            Metadata->SetNumberField(TEXT("session_revision"), Revision);
+            Metadata->SetStringField(TEXT("game_id"), GameId);
+            Access::CommandReply(Client.Get(), 200, FString::Printf(TEXT(R"({
+                "schema_version":"session-command-outcome-v47-contract","operation":"submit_parameterized_decision",
+                "command_id":"%s","accepted":true,"committed":true,"outcome_code":"command_committed","session":%s,
+                "checkpoint":{"session_revision":%d,"visibility_role":"player","viewer_player_id":"player-a",
+                    "event_cursor":"%s","projection_state_hash":"%s"},
+                "event_range":{"from_cursor":"synthetic-cursor","to_cursor":"%s"}
+            })"), *Command.CommandId, *DeclarationWire(Metadata), Revision, *Cursor,
+                *Metadata->GetStringField(TEXT("projection_state_hash")), *Cursor));
+        };
+        if (bDrift) { Receipt(TEXT("other-game"), 37); }
+        else { Receipt(Game, 29); }
+        const int32 Sent = bDrift ? 4 : 1;
+        TestTrue(TEXT("Wrong game or missing visible advance cannot resolve the command"),
+            Attempts.Num() == Sent && State.bUnknown && State.bCanReconcile && !State.bLastCommandHasOutcome &&
+            State.SessionRevision == Offer.Revision && State.AcceptedActionCount == 0 && !Client->BeginPlayerHandoff());
+        Client->ReconcileUnknown();
+        TestTrue(TEXT("Explicit replay preserves the chosen method and original command ID"),
+            Attempts.Num() == Sent + 1 && Attempts.Last().bMutation && !Attempts.Last().bAdministrator &&
+            Attempts.Last().Path == Attempts[0].Path && Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+        Receipt(Game, 37);
+        Receipt(Game, 37);
+        TestTrue(TEXT("A matching visible advance counts once and reads the next player projection"),
+            Attempts.Num() == Sent + 2 && Attempts.Last().Verb == TEXT("GET") && !Attempts.Last().bAdministrator &&
+            Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/projection") && !State.bUnknown &&
+            State.bLastCommandAccepted && State.bLastCommandCommitted && State.AcceptedActionCount == 1 &&
+            State.SessionRevision == 37 && !State.Deployment && Access::PendingBody(Client.Get()).IsEmpty());
+        Client->Shutdown();
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDeploymentReconcileTest,
     "Warhammer.LiveCore.Unit.Deployment.ConfirmAndReconcile", CreationFlags)
 bool FLiveCoreDeploymentReconcileTest::RunTest(const FString& Parameters)
