@@ -45,7 +45,7 @@ struct FDelayedSpectatorTestAccess
 {
     static TSharedRef<FDelayedSpectatorSession> Offline(const FString& Credential = TEXT("synthetic-observer"))
     {
-        auto Session = FDelayedSpectatorSession::Create();
+        auto Session = MakeShared<FDelayedSpectatorSession>(TEXT(""));
         Session->SyntheticCredential = Credential;
         return Session;
     }
@@ -97,6 +97,10 @@ bool FDelayedSpectatorPolicyTest::RunTest(const FString&)
     };
     Reject(TEXT("session-metadata-v47-contract"), TEXT("session-metadata-v46-contract"));
     Reject(TEXT("49.3.0"), TEXT("49.2.0"));
+    TestFalse(TEXT("Even a matched 49.4 player build is unsupported by the observer"),
+        Read(Change(TEXT("49.3.0"), TEXT("49.4.0")).Replace(
+            TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
+            TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"))));
     Reject(TEXT("c139c8bd"), TEXT("c139c8bD"));
     Reject(TEXT("session-synthetic-watch"), TEXT("session-Synthetic-watch"));
     Reject(TEXT("\"game_id\":\"synthetic-watch\""), TEXT("\"game_id\":\"other\""));
@@ -133,6 +137,12 @@ bool FDelayedSpectatorMetadataTest::RunTest(const FString&)
 {
     using namespace DelayedSpectatorTests;
     using Access = FDelayedSpectatorTestAccess;
+    for (const TCHAR* Invalid : {TEXT("-WarhammerCoreVersion=49.4.0"), TEXT("-WarhammerCoreVersion=")})
+    {
+        const auto Blocked = MakeShared<FDelayedSpectatorSession>(Invalid);
+        TestTrue(TEXT("Incompatible observer stops before opening"), !Blocked->CanOpen() &&
+            !Blocked->CanRefresh() && !Access::Pending(Blocked.Get()) && !Blocked->GetState().Error.IsEmpty());
+    }
     const auto Session = Access::Offline();
     for (const TCHAR* BadOrigin : {TEXT("http://example.invalid:8765"), TEXT("http://127.0.0.1:80"),
         TEXT("http://127.0.0.1:8765/path"), TEXT("http://127.0.0.1:8765@elsewhere")})

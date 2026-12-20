@@ -32,7 +32,7 @@ bool ReadCanonicalSessionCreate(const FString& Path, TSharedPtr<FJsonObject>& Ou
     // Keep the existing portable Core checksum. The installed Windows SHA256
     // hook asserts; independent SHA256 provenance is recorded beside the data.
     // This detects consistency errors, not authentication. Runtime/session
-    // identities continue to be checked separately against selected Core 49.3.0.
+    // identities are checked separately. Core 49.3.0 and 49.4.0 publish identical create bytes.
     if (Bytes.Num() != ExpectedBytes || !FSHA1::HashBuffer(Bytes.GetData(), Bytes.Num()).ToString().Equals(
         TEXT("73385BBA0A5F3D6A201C59AAB03F741AC7C7D22B"), ESearchCase::IgnoreCase))
     { OutError = TEXT("Canonical session-create fixture checksum differs from the selected Core fixture."); return false; }

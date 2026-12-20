@@ -1,12 +1,67 @@
 # Unreal client migration and development plan
 
-**Revision 432, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 435, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P10-C494 — Choose an exact Core build for player sessions
+
+[PR #93](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/93) merged at 2026-12-20 07:51:44 UTC as `d15ea3d136956b6dd8e78c01388f1ee4888a5f25`. Branch `codex/p10-core494-client` starts there. Extend the [host profiles](../development/p10-core494-runtime.md) to player sessions. Use [49.4.0 at 743670f](https://github.com/SobolGaming/Warhammer_40k_AI/commit/743670faed17002c2dfbb846c682e4aa34f8c23e) explicitly. Omission keeps 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep earlier proof executables and sessions bound to their original versions.
+
+### Implementation
+
+- [x] Forward explicit 49.4.0 selection through the Windows interactive and package-test launchers and the Python launcher. Preserve legacy invocations. Reject invalid or repeated native selectors before traffic. Leave delayed spectator on 49.3.0 Attach only.
+- [x] Bind each native session to one version and build pair. Enforce it on creation, player metadata across handoff and reopen, command receipts and reconciliation. Fail closed on malformed, mixed or unexpected identities. Retain the original command on uncertainty and prevent duplicate submission.
+- [x] Reuse the identical creation fixture with fresh private randomness. Keep 49.3.0 diagnostic declines isolated. Leave 49.4.0 parameterized stratagem targets read-only pending dedicated adaptation. Exclude new gameplay, remote hosting and default promotion.
+
+### Verification
+
+- [x] Run fresh CODE and requirements reviews, launcher and fixture controls, Windows Editor and Game builds, Unit and Camera including cross-version and selector failures, copied resources, 49.4.0 Managed and Attach create/reopen/handoff workflows and a default 49.3.0 regression.
+- [x] **P10-C494-V1 — Managed 49.4.0.** Create a fresh game, inspect the public roster and first option, submit one fixed choice, refresh and hand off privately. Verify B can act and the owned server closes normally.
+- [x] **P10-C494-V2 — Attach 49.4.0.** Create on a separate server, hand off before answering and verify B cannot submit for A. Hand back, refresh, verify A’s original choice, close and check that the server survives until its owner stops it.
+- [x] **P10-C494-V3 — Default 49.3.0.** Omit the version argument. Create once, verify the first decision and successful refresh without answering, then close. Confirm the original build and normal cleanup.
+
+Codex runs the three merge-blocking graphical checks in separate Windows x64 packaged launches, one at a time for up to ten minutes each. Use the [full prerequisites, compile, copy, launch and evidence instructions](../development/p10-core494-client.md). Record UTC date, tester, exact package and Core identities, visible outcomes and private reports. No new visual decision or owner-only step is required. Linux remains untested.
+
+### Windows verification
+
+[PR #94](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/94) uses runtime `61246ab3832208229779933dca17f47a0b64b186` on Windows x64 with UE 5.8.3. Codex verified [all 982 automated checks and both independent reviews](evidence/2026-12-20-client494-native.json) on 2026-12-20 UTC. The first reviews passed at `91f5ac4`. After those reviews the Python launcher gained a guard against repeated version arguments and the startup notes were clarified. The new candidate was rebuilt and reviewed again. Both 49.4.0 launch modes and default 49.3.0 passed creation, reopen and handoff. Linux remains untested. Track two existing limitations for P7 recovery. The receipt check could compare the returned game ID in addition to the command, session, viewer and build. The projection used after a repeated deployment HTTP 422 has no version fields and cannot independently attest the service build.
+
+### Verified Windows copy
+
+The whole Development package has 50 files and 994,003,633 bytes. The executable SHA-256 is `665185fe1e2ffb16dad883bf582a9f40855c48f7a07ecc70a40d3303e9a5cf71`. On this machine the [verified launch commands](../development/p10-core494-client.md#verified-windows-copy) below use the actual copied executable.
+
+**V1** Managed 49.4.0
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.4.0 -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\client494\61246ab\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+**V2** Attach 49.4.0 with the separate server already running
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\client494\61246ab\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+**V3** Managed default
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\client494\61246ab\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged result
+
+Codex verified [all three graphical checks](evidence/2026-12-20-client494-visible.json) on 2026-12-20 UTC with Computer Use, Windows x64 runtime `61246ab` and launch checkpoint `5b9fba8`. The evidence records each run, its Core build, timings, package hash, private reports and 19 screenshots.
+
+- **V1** On 49.4.0 Managed, A inspected the public armies and 14 unplaced models and chose Assassination and Bring It Down once. A’s revision advanced from 9 to 11 with HTTP 200 and one acceptance. Refresh preserved the selection and the hidden pending decision. Handoff hid the previous screen. B saw four choices and no disclosure of A’s selection.
+- **V2** On 49.4.0 Attach, A handed off without acting. Both privacy screens hid the session. B waited without submission controls. Returning to A and refreshing restored the same four choices at A’s revision 9 with zero acceptances.
+- **V3** With no selector the owned host ran 49.3.0. A created once and refreshed. HTTP 200, revision 9, all four secondary choices and zero accepted decisions persisted.
+
+All three games and launchers exited normally. The attached host stayed healthy after client exit. All servers stopped normally via their own receipts. No owner retest is required.
 
 ## P10-R494 — Prepare Core 49.4.0 separately
 

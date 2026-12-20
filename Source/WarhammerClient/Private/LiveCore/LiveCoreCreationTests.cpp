@@ -62,6 +62,7 @@ struct FLiveCoreSessionCreationTestAccess
             FLiveCoreSession::ECredential::Administrator, FString(), false,
             [](int32, const FString&) {});
     }
+    static void ExpectCreation(FLiveCoreSession& Client, const FString& GameId) { Client.CreatingGameId = GameId; }
     static void CreationReply(FLiveCoreSession& Client, int32 Status, const FString& Body)
     {
         Client.HandleCreateReply(Status, Body);
@@ -148,7 +149,7 @@ bool DisplayClearedForHandoff(const FLiveCoreState& Value)
         Value.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable;
 }
 
-bool LoadActivePlayerMetadata(FAutomationTestBase& Test, FString& Out, FString& SessionId)
+bool LoadActivePlayerMetadata(FAutomationTestBase& Test, FString& Out, FString& SessionId, FString* Created = nullptr)
 {
     FString Text;
     const FString Path = FPaths::Combine(FPaths::ProjectDir(),
@@ -158,6 +159,11 @@ bool LoadActivePlayerMetadata(FAutomationTestBase& Test, FString& Out, FString& 
     if (!Warhammer::Migration::E01::ParseObject(Text, Root, Error)) { Test.AddError(TEXT("Selected metadata control is invalid.")); return false; }
     // Published examples intentionally carry an illustrative build identity.
     Root->SetStringField(TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"));
+    if (Created)
+    {
+        const auto Writer = TJsonWriterFactory<>::Create(Created);
+        FJsonSerializer::Serialize(Root.ToSharedRef(), Writer);
+    }
     SessionId = Root->GetStringField(TEXT("session_id"));
     Root->SetStringField(TEXT("session_state"), TEXT("active")); Root->SetNumberField(TEXT("session_revision"), 1);
     Root->SetField(TEXT("last_activity_at"), MakeShared<FJsonValueNull>());
@@ -169,6 +175,172 @@ bool LoadActivePlayerMetadata(FAutomationTestBase& Test, FString& Out, FString& 
     Test.AddInfo(TEXT("Synthetic callback control derives active player metadata from the selected committed example; no real service is contacted."));
     return true;
 }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreProfileSelectionTest,
+    "Warhammer.LiveCore.Unit.Profile.LaunchSelection", CreationFlags)
+bool FLiveCoreProfileSelectionTest::RunTest(const FString&)
+{
+    using namespace LiveCoreProtocol;
+    TestTrue(TEXT("Omission keeps 49.3"), ParseCoreProfile(TEXT("-game -CoreUrl=http://127.0.0.1:8765")) == ECoreProfile::Core493);
+    TestTrue(TEXT("Explicit 49.3"), ParseCoreProfile(TEXT("-WarhammerCoreVersion=49.3.0")) == ECoreProfile::Core493);
+    for (const TCHAR* Valid : {TEXT("-game -WarhammerCoreVersion=49.4.0 -windowed"),
+        TEXT("\"c:/editor route/client.uproject\" \"-WarhammerCoreVersion=49.4.0\" -game"),
+        TEXT("-NullRHI -WarhammerCoreVersion=\"49.4.0\" -unattended")})
+    {
+        TestTrue(TEXT("Player launch formats select 49.4"), ParseCoreProfile(Valid) == ECoreProfile::Core494);
+    }
+    FScopedOpenCredentials Credentials;
+    for (const TCHAR* Invalid : {TEXT("-WarhammerCoreVersion"), TEXT("-WarhammerCoreVersion="),
+        TEXT("-WarhammerCoreVersion 49.4.0"), TEXT("--WarhammerCoreVersion=49.4.0"), TEXT("/WarhammerCoreVersion=49.4.0"),
+        TEXT("-WarhammerCoreVersion=49.4"), TEXT("-WarhammerCoreVersion=49.4.0.1"), TEXT("-WarhammerCoreVersion=49.5.0"),
+        TEXT("-WarhammerCoreVersion=\"49.4.0"), TEXT("\"-WarhammerCoreVersion=49.4.0"),
+        TEXT("-WarhammerCoreVersion=49.4.0 -warhammercoreversion=49.3.0"),
+        TEXT("\"-WarhammerCoreVersion=49.4.0\" -game -WarhammerCoreVersion=\"49.4.0\"")})
+    {
+        TestTrue(TEXT("Invalid or duplicated selection rejected"), ParseCoreProfile(Invalid) == ECoreProfile::Invalid);
+        int32 Requests = 0;
+        const auto Client = MakeShared<FLiveCoreSession>(Invalid);
+        FLiveCoreSessionCreationTestAccess::BlockRequests(Client.Get(), Requests);
+        Client->CreateAndStart(TEXT("http://127.0.0.1:8765"));
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), TEXT("session-test"));
+        TestTrue(TEXT("Invalid selection remains offline with a visible reason"),
+            Requests == 0 && !Client->GetState().Error.IsEmpty() && !Client->GetState().bUnknown &&
+            FLiveCoreSessionCreationTestAccess::CredentialsCleared(Client.Get()));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreProfileBindingTest,
+    "Warhammer.LiveCore.Unit.Profile.ExactRuntime", CreationFlags)
+bool FLiveCoreProfileBindingTest::RunTest(const FString&)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    using namespace LiveCoreProtocol;
+    namespace Wire = Warhammer::Migration::E01;
+    AddInfo(TEXT("Synthetic callbacks use the 49.3 example with the two manifest identities. All HTTP is intercepted."));
+    FString Active, Created, Id, Error;
+    if (!LoadActivePlayerMetadata(*this, Active, Id, &Created)) { return false; }
+    const TCHAR* OldBuild = TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f");
+    const TCHAR* NewBuild = TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021");
+    const auto WithIdentity = [&](FString Body, bool bNewVersion, bool bNewBuild)
+    {
+        if (bNewVersion) { Body.ReplaceInline(TEXT("49.3.0"), TEXT("49.4.0")); }
+        if (bNewBuild) { Body.ReplaceInline(OldBuild, NewBuild); }
+        return Body;
+    };
+    for (const auto Selected : {ECoreProfile::Core493, ECoreProfile::Core494})
+    {
+        for (bool bVersion : {false, true})
+        {
+            for (bool bBuild : {false, true})
+            {
+                FMetadata Metadata;
+                const bool bExpected = bVersion == bBuild && bVersion == (Selected == ECoreProfile::Core494);
+                TestEqual(TEXT("Creation binds the exact selected pair"),
+                    ReadCreatedSession(WithIdentity(Created, bVersion, bBuild), Metadata, Error, Selected), bExpected);
+                const FString Player = WithIdentity(Active, bVersion, bBuild);
+                TestEqual(TEXT("Reopening binds the exact selected pair"),
+                    ReadExistingSession(Player, Id, Metadata, Error, TEXT("player-a"), Selected), bExpected);
+                TestEqual(TEXT("The second viewer verifies the same pair"),
+                    ReadExistingSession(Player.Replace(TEXT("player-a"), TEXT("player-b")), Id, Metadata, Error,
+                        TEXT("player-b"), Selected), bExpected);
+            }
+        }
+    }
+
+    TSharedPtr<FJsonObject> Source;
+    Wire::FReadError ReadError;
+    if (!Wire::ParseObject(Created, Source, ReadError)) { AddError(TEXT("Invalid metadata control.")); return false; }
+    const FString Game = Source->GetStringField(TEXT("game_id"));
+    const FString Cursor = Source->GetStringField(TEXT("event_cursor"));
+    const FString Hash = Source->GetStringField(TEXT("projection_state_hash"));
+    Source->SetStringField(TEXT("session_state"), TEXT("active"));
+    Source->SetNumberField(TEXT("session_revision"), 1);
+    FString Started;
+    { const auto Writer = TJsonWriterFactory<>::Create(&Started); FJsonSerializer::Serialize(Source.ToSharedRef(), Writer); }
+    const TCHAR* Selection = TEXT("-WarhammerCoreVersion=49.4.0");
+    TArray<FOpenRequestAttempt> Attempts;
+    const auto Mismatch = MakeShared<FLiveCoreSession>(Selection);
+    Access::RecordAndBlockRequests(Mismatch.Get(), Attempts);
+    Access::ExpectCreation(Mismatch.Get(), Game);
+    Access::CreationReply(Mismatch.Get(), 201, Created);
+    Mismatch->ReconcileUnknown();
+    TestTrue(TEXT("Mismatched creation stays UNKNOWN without a retry or start"),
+        Mismatch->GetState().bUnknown && !Mismatch->GetState().bCanReconcile &&
+        !Mismatch->GetState().bHasSession && Attempts.IsEmpty());
+
+    FScopedOpenCredentials Credentials;
+    for (bool bAdmin : {true, false})
+    {
+        Attempts.Reset();
+        const auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        auto& State = Access::MutableState(Client.Get());
+        if (bAdmin)
+        {
+            Access::ExpectCreation(Client.Get(), Game);
+            Access::CreationReply(Client.Get(), 201, WithIdentity(Created, true, true));
+        }
+        else
+        {
+            Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id);
+            Access::ExistingReply(Client.Get(), 200, Active, Id);
+            TestTrue(TEXT("A foreign build cannot trigger the projection"), Attempts.Num() == 1 &&
+                !State.bHasSession && !State.Error.IsEmpty() && !State.bUnknown);
+            Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id);
+            Access::ExistingReply(Client.Get(), 200, WithIdentity(Active, true, true), Id);
+            if (!TestTrue(TEXT("The selected build permits a scoped read"), State.bHasSession && Attempts.Num() == 3 &&
+                !Attempts.Last().bAdministrator && Attempts.Last().Path.EndsWith(TEXT("/projection")))) { return false; }
+            Attempts.Reset();
+            State.RequestId = TEXT("synthetic-request");
+            State.Options.AddDefaulted_GetRef().Id = TEXT("synthetic-choice");
+            Client->SubmitOption(TEXT("synthetic-choice"));
+        }
+        Wire::FCommandEnvelope Command;
+        const FString Body = Access::PendingBody(Client.Get());
+        if (!TestTrue(TEXT("Exactly one command with the original role"), Attempts.Num() == 1 &&
+            Attempts[0].bMutation && Attempts[0].bAdministrator == bAdmin &&
+            Wire::ReadCommandEnvelope(Body, Command, ReadError, Wire::EWireProfile::Contract49))) { return false; }
+        const FString Reply = FString::Printf(TEXT(R"({
+            "schema_version":"session-command-outcome-v47-contract","operation":"%s","command_id":"%s",
+            "accepted":true,"committed":true,"outcome_code":"command_committed","session":%s,
+            "checkpoint":{"session_revision":1,"visibility_role":"%s","viewer_player_id":%s,
+                "event_cursor":"%s","projection_state_hash":"%s"},
+            "event_range":{"from_cursor":"synthetic-cursor","to_cursor":"%s"}
+        })"), bAdmin ? TEXT("start_session") : TEXT("submit_finite_decision"), *Command.CommandId,
+            bAdmin ? *Started : *Active, bAdmin ? TEXT("administrator") : TEXT("player"),
+            bAdmin ? TEXT("null") : TEXT("\"player-a\""), *Cursor, *Hash, *Cursor);
+        const auto DefaultAccepts = [&](const FString& Receipt)
+        {
+            LiveCoreProtocol::FOutcome Outcome;
+            return ReadOutcome(Receipt, 200, Command.CommandId, Id, Command.ExpectedSessionRevision, bAdmin,
+                bAdmin ? TEXT("start_session") : TEXT("submit_finite_decision"), Outcome, Error);
+        };
+        TestTrue(TEXT("The default profile still accepts its own receipt"), DefaultAccepts(Reply));
+        TestFalse(TEXT("The default profile refuses a matched 49.4 receipt"), DefaultAccepts(WithIdentity(Reply, true, true)));
+        for (const FString& Foreign : {Reply, WithIdentity(Reply, true, false), WithIdentity(Reply, false, true)})
+        {
+            Attempts.Reset();
+            Access::CommandReply(Client.Get(), 200, Foreign);
+            Client->Refresh();
+            TestTrue(TEXT("A foreign or mixed receipt leaves the exact command UNKNOWN"),
+                State.bUnknown && State.bCanReconcile && State.AcceptedActionCount == 0 && Attempts.IsEmpty() &&
+                Access::PendingBody(Client.Get()).Equals(Body, ESearchCase::CaseSensitive));
+            Client->ReconcileUnknown();
+            TestTrue(TEXT("Only explicit reconciliation resends the same command and role"),
+                Attempts.Num() == 1 && Attempts[0].bMutation && Attempts[0].bAdministrator == bAdmin &&
+                Access::PendingBody(Client.Get()).Equals(Body, ESearchCase::CaseSensitive));
+        }
+        Attempts.Reset();
+        Access::CommandReply(Client.Get(), 200, WithIdentity(Reply, true, true));
+        TestTrue(TEXT("Only the selected receipt clears UNKNOWN and requests the player projection"),
+            !State.bUnknown && !State.bCanReconcile && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+            State.AcceptedActionCount == (bAdmin ? 0 : 1) && Access::PendingBody(Client.Get()).IsEmpty() &&
+            Attempts.Num() == 1 && !Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+            Attempts[0].Path.EndsWith(TEXT("/projection")));
+    }
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInvalidCreateEndpointTest,
@@ -267,7 +439,7 @@ bool FLiveCoreOpenReadOnlyFlowTest::RunTest(const FString& Parameters)
     FString Metadata, SessionId;
     if (!LoadActivePlayerMetadata(*this, Metadata, SessionId)) { return false; }
     TArray<FOpenRequestAttempt> Attempts;
-    const auto Client = FLiveCoreSession::Create();
+    const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
     FLiveCoreSessionCreationTestAccess::RecordAndBlockRequests(Client.Get(), Attempts);
     const FString ErrorBody(TEXT("{\"schema_version\":\"error-envelope-v2-diagnostics\",\"error\":{\"code\":\"session_not_found\",\"message\":\"Session was not found.\"}}"));
     for (int32 Status : {401, 403, 404, 500})
@@ -352,7 +524,7 @@ bool FLiveCoreDirectOpenPlayersTest::RunTest(const FString& Parameters)
         FPlatformMisc::SetEnvironmentVar(bAsB ? TEXT("WH_CORE_PLAYER_TOKEN") : TEXT("WH_CORE_PLAYER_B_TOKEN"), TEXT(""));
         const FString Player = bAsB ? TEXT("player-b") : TEXT("player-a");
         TArray<FOpenRequestAttempt> Requests;
-        const auto Client = FLiveCoreSession::Create();
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
         Access::RecordAndBlockRequests(Client.Get(), Requests);
         Client->OpenExistingSession(Views.Endpoint, Views.Id, Player);
         const auto& State = Client->GetState();
@@ -395,7 +567,7 @@ bool FLiveCoreDirectOpenFailureTest::RunTest(const FString& Parameters)
     FDirectOpenViews Views;
     if (!Views.Load(*this)) { return false; }
     TArray<FOpenRequestAttempt> Requests;
-    const auto Client = FLiveCoreSession::Create();
+    const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
     Access::RecordAndBlockRequests(Client.Get(), Requests);
     const auto& State = Client->GetState();
     for (const TCHAR* Invalid : {TEXT(""), TEXT("PLAYER-B"), TEXT("player-c"), TEXT("administrator"), TEXT("delayed_spectator")})
@@ -445,7 +617,7 @@ bool FLiveCoreDirectOpenIsolationTest::RunTest(const FString& Parameters)
     FDirectOpenViews Views;
     if (!Views.Load(*this)) { return false; }
     TArray<FOpenRequestAttempt> Requests;
-    const auto Client = FLiveCoreSession::Create();
+    const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
     Access::RecordAndBlockRequests(Client.Get(), Requests);
     const auto& State = Client->GetState();
     Client->OpenExistingSession(Views.Endpoint, Views.Id, TEXT("player-b"));
@@ -604,7 +776,7 @@ bool FLiveCoreHandoffRetryTest::RunTest(const FString& Parameters)
     { const auto Writer = TJsonWriterFactory<>::Create(&ProjectionA); FJsonSerializer::Serialize(Projection.ToSharedRef(), Writer); }
     // These are synthetic callback controls, not a claim about live Core's private fields.
     const FString ProjectionB = ProjectionA.Replace(TEXT("player-a"), TEXT("player-b"));
-    TArray<FOpenRequestAttempt> Attempts; const auto Client = FLiveCoreSession::Create();
+    TArray<FOpenRequestAttempt> Attempts; const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
     FLiveCoreSessionCreationTestAccess::SeedPrivateDisplay(Client.Get());
     FLiveCoreSessionCreationTestAccess::MutableState(Client.Get()).SessionId = SessionId;
     FLiveCoreSessionCreationTestAccess::MutableState(Client.Get()).SessionRevision = 87;
@@ -699,7 +871,7 @@ bool FLiveCoreCounterRetainedTest::RunTest(const FString& Parameters)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
     TArray<FOpenRequestAttempt> Attempts;
-    const auto Client = FLiveCoreSession::Create();
+    const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
     Access::RecordAndBlockRequests(Client.Get(), Attempts);
     Access::SeedPrivateDisplay(Client.Get());
     auto& State = Access::MutableState(Client.Get());
@@ -710,6 +882,11 @@ bool FLiveCoreCounterRetainedTest::RunTest(const FString& Parameters)
         {State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion},
         TEXT("Alpha"), 2});
     State.Counteroffensive = Offer;
+    const auto NewCore = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+    Access::RecordAndBlockRequests(NewCore.Get(), Attempts);
+    Access::MutableState(NewCore.Get()) = State;
+    TestFalse(TEXT("A stale 49.3 decline control cannot send a real 49.4 decision"), NewCore->DeclineStratagem(*Offer));
+    TestTrue(TEXT("No 49.4 decline request"), Attempts.IsEmpty());
     if (!TestTrue(TEXT("Single diagnostic submission"), Client->DeclineStratagem(*Offer))) { return false; }
     const FString Original = Access::PendingBody(Client.Get());
     TestTrue(TEXT("Dispatch invalidates the offer"), !State.Counteroffensive && !Client->DeclineStratagem(*Offer));
@@ -738,7 +915,7 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
     for (const bool bSchemaError : {true, false})
     {
         TArray<FOpenRequestAttempt> Attempts;
-        const auto Client = FLiveCoreSession::Create();
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT(""));
         Access::RecordAndBlockRequests(Client.Get(), Attempts);
         Access::SeedPrivateDisplay(Client.Get());
         auto& State = Access::MutableState(Client.Get());

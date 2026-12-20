@@ -9,6 +9,8 @@
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include <initializer_list>
@@ -18,8 +20,6 @@ namespace
 namespace E01 = Warhammer::Migration::E01;
 constexpr int32 MaximumResponseBytes = 4 * 1024 * 1024;
 constexpr int32 MaximumEntities = 4096;
-const TCHAR* CoreBuild = TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f");
-const TCHAR* Contract = TEXT("49.3.0");
 
 bool Exact(const FString& A, const FString& B) { return A.Equals(B, ESearchCase::CaseSensitive); }
 TSharedPtr<FJsonValue> Field(const TSharedPtr<FJsonObject>& O, const TCHAR* Name)
@@ -79,10 +79,20 @@ bool Parse(const FString& Text, TSharedPtr<FJsonObject>& Out, FString& Error)
     if (!E01::ParseObject(Text, Out, E)) { Error = TEXT("Invalid bounded JSON: ") + E.Code; return false; }
     return true;
 }
-bool Identity(const TSharedPtr<FJsonObject>& O)
+bool Identity(const TSharedPtr<FJsonObject>& O, LiveCoreProtocol::ECoreProfile Profile)
 {
-    return IsString(O, TEXT("schema_version"), TEXT("session-metadata-v47-contract")) &&
-        IsString(O, TEXT("engine_build_id"), CoreBuild) && IsString(O, TEXT("server_contract_version"), Contract);
+    if (!IsString(O, TEXT("schema_version"), TEXT("session-metadata-v47-contract"))) { return false; }
+    switch (Profile)
+    {
+    case LiveCoreProtocol::ECoreProfile::Core493:
+        return IsString(O, TEXT("server_contract_version"), TEXT("49.3.0")) &&
+            IsString(O, TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"));
+    case LiveCoreProtocol::ECoreProfile::Core494:
+        return IsString(O, TEXT("server_contract_version"), TEXT("49.4.0")) &&
+            IsString(O, TEXT("engine_build_id"), TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+    default:
+        return false;
+    }
 }
 bool KnownPlayer(const FString& Player)
 {
@@ -6739,6 +6749,32 @@ bool FLiveCoreFinalResult::HasPublicOutcome() const
 
 namespace LiveCoreProtocol
 {
+ECoreProfile ParseCoreProfile(const TCHAR* CommandLine)
+{
+    // FParse::Value alone would accept the first occurrence and hide conflicting selections.
+    if (!CommandLine) { return ECoreProfile::Invalid; }
+    ECoreProfile Selected = ECoreProfile::Core493;
+    bool bSeen = false;
+    while (*CommandLine)
+    {
+        while (FChar::IsWhitespace(*CommandLine)) { ++CommandLine; }
+        const bool bQuoted = *CommandLine == TEXT('"');
+        FString Argument;
+        FParse::Token(CommandLine, Argument, false);
+        if (!Argument.StartsWith(TEXT("-WarhammerCoreVersion")) && !Argument.StartsWith(TEXT("WarhammerCoreVersion")) &&
+            !Argument.StartsWith(TEXT("/WarhammerCoreVersion")) && !Argument.StartsWith(TEXT("--WarhammerCoreVersion")))
+        { continue; }
+        // Token strips quotes around a whole argument but retains quotes around a value.
+        if (bSeen || (bQuoted && (CommandLine[-1] != TEXT('"') || (*CommandLine && !FChar::IsWhitespace(*CommandLine)))) ||
+            !Argument.RemoveFromStart(TEXT("-WarhammerCoreVersion=")))
+        { return ECoreProfile::Invalid; }
+        bSeen = true;
+        if (Argument == TEXT("49.4.0") || Argument == TEXT("\"49.4.0\"")) { Selected = ECoreProfile::Core494; }
+        else if (Argument != TEXT("49.3.0") && Argument != TEXT("\"49.3.0\"")) { return ECoreProfile::Invalid; }
+    }
+    return Selected;
+}
+
 bool ValidateEndpoint(const FString& Input, FString& OutEndpoint, FString& OutError)
 {
     FString S = Input;
@@ -6763,15 +6799,15 @@ bool ValidateSessionId(const FString& Input, FString& OutError)
     OutError.Reset(); return true;
 }
 
-bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& OutError)
+bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& OutError, ECoreProfile Profile)
 {
     TSharedPtr<FJsonObject> O; FMetadata Candidate;
     if (!Parse(Text, O, OutError)) { return false; }
-    if (!Identity(O) || !String(O, TEXT("session_id"), Candidate.SessionId) || !SafeId(Candidate.SessionId) ||
+    if (!Identity(O, Profile) || !String(O, TEXT("session_id"), Candidate.SessionId) || !SafeId(Candidate.SessionId) ||
         !String(O, TEXT("game_id"), Candidate.GameId) || Candidate.GameId.TrimStartAndEnd().IsEmpty() || !Revision(O, TEXT("session_revision"), Candidate.Revision) ||
         Candidate.Revision != 0 || !IsString(O, TEXT("session_state"), TEXT("created")) || !Scope(Object(O, TEXT("visibility")), true))
     {
-        OutError = TEXT("Created session identity, revision or administrator scope differs from the selected Core 49.3.0 build."); return false;
+        OutError = TEXT("Created session identity, revision or administrator scope differs from the selected Core build."); return false;
     }
     OutMetadata = MoveTemp(Candidate); OutError.Reset(); return true;
 }
@@ -6845,7 +6881,7 @@ bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSess
     TSharedPtr<FJsonObject> Root;
     FDelayedSpectatorDetails Candidate;
     if (!ValidateSessionId(ExpectedSessionId, Error) || !DecodeUtf8(Body, Text) || !Parse(Text, Root, Error) ||
-        !Identity(Root) || !IsString(Root, TEXT("session_id"), *ExpectedSessionId) ||
+        !Identity(Root, ECoreProfile::Core493) || !IsString(Root, TEXT("session_id"), *ExpectedSessionId) ||
         !String(Root, TEXT("game_id"), GameId) || !Exact(TEXT("session-") + GameId, ExpectedSessionId) ||
         !Revision(Root, TEXT("session_revision"), Candidate.Revision) || Candidate.Revision < MinimumRevision ||
         !Null(Root, TEXT("last_activity_at"))) { return false; }
@@ -6890,7 +6926,7 @@ bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSess
 }
 
 bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, FMetadata& OutMetadata, FString& OutError,
-    const FString& ExpectedViewerPlayerId)
+    const FString& ExpectedViewerPlayerId, ECoreProfile Profile)
 {
     if (!KnownPlayer(ExpectedViewerPlayerId)) { OutError = TEXT("Unsupported expected player identity."); return false; }
     if (!ValidateSessionId(ExpectedSessionId, OutError)) { return false; }
@@ -6899,14 +6935,14 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
     const auto Visibility = Object(O, TEXT("visibility"));
     bool bMayMutateLifecycle, bMaySubmitDecision, bOmniscient;
     int64 DelayRevisions;
-    if (!Identity(O) || !String(O, TEXT("session_id"), Candidate.SessionId) || !Exact(Candidate.SessionId, ExpectedSessionId) ||
+    if (!Identity(O, Profile) || !String(O, TEXT("session_id"), Candidate.SessionId) || !Exact(Candidate.SessionId, ExpectedSessionId) ||
         !String(O, TEXT("game_id"), Candidate.GameId) || Candidate.GameId.TrimStartAndEnd().IsEmpty() || !Revision(O, TEXT("session_revision"), Candidate.Revision) ||
         !Scope(Visibility, false, ExpectedViewerPlayerId) || !Revision(Visibility, TEXT("delay_revisions"), DelayRevisions) || DelayRevisions != 0 ||
         !Boolean(Visibility, TEXT("may_mutate_lifecycle"), bMayMutateLifecycle) || bMayMutateLifecycle ||
         !Boolean(Visibility, TEXT("may_submit_decision"), bMaySubmitDecision) || !bMaySubmitDecision ||
         !Boolean(Visibility, TEXT("omniscient"), bOmniscient) || bOmniscient || !Null(O, TEXT("last_activity_at")))
     {
-        OutError = TEXT("Existing session identity, revision or expected authenticated player scope differs from the selected Core 49.3.0 build.");
+        OutError = TEXT("Existing session identity, revision or expected authenticated player scope differs from the selected Core build.");
         return false;
     }
     FString Lifecycle;
@@ -6929,7 +6965,7 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
 
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId, LiveCoreAttackOutcome::FRead* History,
-    TOptional<FCompletedView>* OutCompletedView)
+    TOptional<FCompletedView>* OutCompletedView, ECoreProfile Profile)
 {
     if (!KnownPlayer(ExpectedViewerPlayerId)) { OutError = TEXT("Unsupported expected player identity."); return false; }
     TSharedPtr<FJsonObject> O;
@@ -7173,7 +7209,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             {
                 Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
                 const bool bFight = IsString(P, TEXT("current_battle_phase"), TEXT("fight"));
-                if (Parameterized && !ExpectedGameId.IsEmpty() && IsDeclineWindow(P, Pending, Candidate, bFight))
+                // The 49.3 decline is a diagnostic. Core 49.4 accepts real submissions for this window.
+                if (Profile == ECoreProfile::Core493 && Parameterized && !ExpectedGameId.IsEmpty() &&
+                    IsDeclineWindow(P, Pending, Candidate, bFight))
                 {
                     if (bFight)
                     {
@@ -7434,7 +7472,7 @@ void InvalidateProjectionPresentation(FLiveCoreState& State)
 
 bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId, const FString& SessionId,
     int64 ExpectedRevision, bool bAdministrator, const FString& Operation, FOutcome& OutOutcome, FString& OutError,
-    const FString& ExpectedViewerPlayerId, bool bHitDecline)
+    const FString& ExpectedViewerPlayerId, bool bHitDecline, ECoreProfile Profile)
 {
     if (!KnownPlayer(ExpectedViewerPlayerId)) { OutError = TEXT("Unsupported expected player identity."); return false; }
     E01::FOutcome Parsed; E01::FReadError Error;
@@ -7478,7 +7516,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
         const auto Metadata = Object(Parsed.Json, TEXT("session"));
         FString ActualSession, ActualOperation;
         if (!Exact(Parsed.CommandId, CommandId) || !String(Metadata, TEXT("session_id"), ActualSession) || !Exact(ActualSession, SessionId) ||
-            !String(Parsed.Json, TEXT("operation"), ActualOperation) || !Exact(ActualOperation, Operation) || !Identity(Metadata) ||
+            !String(Parsed.Json, TEXT("operation"), ActualOperation) || !Exact(ActualOperation, Operation) || !Identity(Metadata, Profile) ||
             !Scope(Object(Metadata, TEXT("visibility")), bAdministrator, ExpectedViewerPlayerId) || !Parsed.SessionRevision.IsSet() ||
             (!bAdministrator && !Null(Metadata, TEXT("last_activity_at"))) ||
             ExpectedRevision < 0 || ExpectedRevision >= E01::MaximumExactRevision ||
@@ -7847,7 +7885,20 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
 }
 }
 
-TSharedRef<FLiveCoreSession> FLiveCoreSession::Create() { return MakeShared<FLiveCoreSession>(); }
+TSharedRef<FLiveCoreSession> FLiveCoreSession::Create()
+{
+    return MakeShared<FLiveCoreSession>(FCommandLine::Get());
+}
+FLiveCoreSession::FLiveCoreSession(const TCHAR* CommandLine)
+    : Profile(LiveCoreProtocol::ParseCoreProfile(CommandLine))
+{
+    if (Profile == LiveCoreProtocol::ECoreProfile::Invalid)
+    {
+        bStopped = true;
+        State.Status = TEXT("Core connection disabled.");
+        State.Error = TEXT("Relaunch with one -WarhammerCoreVersion=49.3.0 or -WarhammerCoreVersion=49.4.0 option.");
+    }
+}
 FLiveCoreSession::~FLiveCoreSession() { Shutdown(); }
 void FLiveCoreSession::Changed() { check(IsInGameThread()); OnChanged.ExecuteIfBound(); }
 void FLiveCoreSession::Fail(const FString& Message)
@@ -7989,13 +8040,13 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     {
         LiveCoreProtocol::FOutcome Received; FString Error;
         if (LiveCoreProtocol::ReadOutcome(Response, Status, FString(), FString(), 0, false, FString(), Received, Error,
-            ExpectedViewerPlayerId) && Received.bError)
+            ExpectedViewerPlayerId, false, Profile) && Received.bError)
         { Fail(ErrorText(Status, Received.Code, Received.Message)); }
         else { Fail(ErrorText(Status, TEXT("session_read_failed"), TEXT("No usable authenticated session metadata was supplied."))); }
         return;
     }
     LiveCoreProtocol::FMetadata Metadata; FString Error;
-    if (!LiveCoreProtocol::ReadExistingSession(Response, ExpectedSessionId, Metadata, Error, ExpectedViewerPlayerId)) { Fail(Error); return; }
+    if (!LiveCoreProtocol::ReadExistingSession(Response, ExpectedSessionId, Metadata, Error, ExpectedViewerPlayerId, Profile)) { Fail(Error); return; }
     if (!VerifiedGameId.IsEmpty() && !Exact(VerifiedGameId, Metadata.GameId))
     { Fail(TEXT("Player metadata changed the verified game identity.")); return; }
     if ((bCompletedSession || PendingFinalView) && !Metadata.FinalResult.IsSet())
@@ -8055,7 +8106,8 @@ void FLiveCoreSession::NewSession()
                 if (Status != 200)
                 {
                     LiveCoreProtocol::FOutcome Received; FString ParseError;
-                    if (LiveCoreProtocol::ReadOutcome(Text, Status, FString(), FString(), 0, true, FString(), Received, ParseError) && Received.bError)
+                    if (LiveCoreProtocol::ReadOutcome(Text, Status, FString(), FString(), 0, true, FString(), Received, ParseError,
+                        Self->ExpectedViewerPlayerId, false, Self->Profile) && Received.bError)
                     { Self->Fail(ErrorText(Status, Received.Code, Received.Message)); }
                     else { Self->Fail(ErrorText(Status, TEXT("readiness_failed"), TEXT("No usable authenticated Core catalog response was supplied."))); }
                     return;
@@ -8156,12 +8208,13 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
     if (Status != 201)
     {
         LiveCoreProtocol::FOutcome Received;
-        if (LiveCoreProtocol::ReadOutcome(Response, Status, FString(), FString(), 0, true, FString(), Received, Error) && Received.bError)
+        if (LiveCoreProtocol::ReadOutcome(Response, Status, FString(), FString(), 0, true, FString(), Received, Error,
+            ExpectedViewerPlayerId, false, Profile) && Received.bError)
         { MarkUnknown(ErrorText(Status, Received.Code, Received.Message), true); }
         else { MarkUnknown(ErrorText(Status, TEXT("creation_unknown"), TEXT("Session creation has no retry identity.")), true); }
         return;
     }
-    if (!LiveCoreProtocol::ReadCreatedSession(Response, Metadata, Error) || !Exact(Metadata.GameId, CreatingGameId))
+    if (!LiveCoreProtocol::ReadCreatedSession(Response, Metadata, Error, Profile) || !Exact(Metadata.GameId, CreatingGameId))
     { MarkUnknown(Error.IsEmpty() ? TEXT("Created game identity does not match the submitted configuration.") : Error, true); return; }
     VerifiedGameId = Metadata.GameId;
     State.SessionId = Metadata.SessionId; State.SessionRevision = Metadata.Revision; State.bHasSession = true;
@@ -8282,7 +8335,7 @@ bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index
 bool FLiveCoreSession::DeclineStratagem(const FLiveCoreDeclineOffer& Offer)
 {
     check(IsInGameThread());
-    if (bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
+    if (Profile != LiveCoreProtocol::ECoreProfile::Core493 || bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
     FPendingCommand Command;
     Command.Id = TEXT("unreal-decline-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
@@ -8347,7 +8400,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     LiveCoreProtocol::FOutcome Outcome; FString Error;
     if (!LiveCoreProtocol::ReadOutcome(Text, Status, Retained.Id, State.SessionId, Retained.ExpectedRevision,
         bAdministrator, Retained.Operation, Outcome, Error, Retained.ViewerPlayerId,
-        Retained.RollChoice.IsSet() && Retained.RollChoice->bHitDecline))
+        Retained.RollChoice.IsSet() && Retained.RollChoice->bHitDecline, Profile))
     { MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"), Error), false); return; }
     if (Outcome.bError)
     {
@@ -8400,7 +8453,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     {
         LiveCoreProtocol::FOutcome Error; FString ParseError;
         if (LiveCoreProtocol::ReadOutcome(Text, Status, FString(), FString(), 0, false, FString(), Error, ParseError,
-            ExpectedViewerPlayerId) && Error.bError)
+            ExpectedViewerPlayerId, false, Profile) && Error.bError)
         { Fail(ErrorText(Status, Error.Code, Error.Message)); }
         else { Fail(ErrorText(Status, TEXT("projection_failed"), TEXT("No usable authenticated projection was supplied."))); }
         return;
@@ -8415,7 +8468,7 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
     }
     TOptional<LiveCoreProtocol::FCompletedView> Completed;
     if (!LiveCoreProtocol::ReadProjection(Text, Candidate.SessionId, Candidate, Error, ExpectedViewerPlayerId, VerifiedGameId,
-        History.IsSet() ? &History.GetValue() : nullptr, &Completed))
+        History.IsSet() ? &History.GetValue() : nullptr, &Completed, Profile))
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); Fail(Error); return; }
     if (State.bUnknown)
     {

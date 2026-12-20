@@ -6103,6 +6103,12 @@ bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
     FString Error;
     auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error, TEXT("player-b"), TEXT("game-1")) && State.Overwatch.IsValid(); };
     if (!TestTrue(TEXT("Initial offer"), Read())) { return false; }
+    FLiveCoreState Unsupported = State;
+    TestTrue(TEXT("The 49.4 projection clears the diagnostic and keeps the target proposal read-only"),
+        LiveCoreProtocol::ReadProjection(Text, State.SessionId, Unsupported, Error, TEXT("player-b"), TEXT("game-1"),
+            nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core494) &&
+        Unsupported.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+        !Unsupported.CurrentDecline() && Unsupported.Options.IsEmpty());
     const auto Previous = State.Overwatch;
     if (!TestTrue(TEXT("Identical projection refresh"), Read())) { return false; }
     TestTrue(TEXT("Old control is stale at the same revision"), LiveCoreProtocol::MakeStratagemDecline(State, *Previous, CommandId).IsEmpty());

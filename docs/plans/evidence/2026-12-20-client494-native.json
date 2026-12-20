@@ -1,0 +1,162 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "d15ea3d136956b6dd8e78c01388f1ee4888a5f25",
+  "criteria": "732a105bc7ad0cb0071a33177104f15ac16e14cd",
+  "runtimeSource": "61246ab3832208229779933dca17f47a0b64b186",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 994003633,
+    "executableSha256": "665185fe1e2ffb16dad883bf582a9f40855c48f7a07ecc70a40d3303e9a5cf71",
+    "inventory": {
+      "privatePath": ".local/development/client494-outside-copy.json",
+      "sha256": "113d36a8d006c32b7e45ba76d5de8ba2a041fdfaba65d0c96f98781a33293b0a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/client494-package-result.json",
+      "sha256": "7787f092743e4843ce812e87eb0969d306bd3bbfb9bf377109a39214dac3ffd5"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T075918Z-66b5a383/uat-stdout.log",
+      "sha256": "12ceefb321cc6bd7963d7e65b21e38930783e721654b99c3fe3dc2c19e880b57"
+    },
+    "startedUtc": "2026-12-20T07:59:18.1282743Z",
+    "finishedUtc": "2026-12-20T07:59:38.9901490Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 38,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 31,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/client494-offline.json",
+    "sha256": "de1df2fb97093eec6baddd55bbe18ef36d47e94ad0514c50de5e97a5efb9f117"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T080030Z-3cdf3fbf34c04d1ba54d2874d4b679b2/result.json",
+        "sha256": "26283e0dde2ee9634dba9727ecbd3ec894c50da8996d682e059fb3c410c3e26b"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T080046Z-cb6f8fa3d5c44bd6a061fa4dcc7b7c85/result.json",
+        "sha256": "14498c24f1f0133cebf0e62495c9c125ef8b003573e55a9cf1f352bd66c5886d"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T080046Z-1474b211cb9a4fc7b87944410a93ae9d/receipt.json",
+        "sha256": "aa70494167e69a60def71b768bd1ebf5fbc532b59e6bbbe893828d4d10afb061"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 207,
+      "report": {
+        "privatePath": ".local/development/client494-unit-20261220T075944Z/result.json",
+        "sha256": "a8731a047dff6b9381a3355bacd3d8a091ef4815845c331760d48e1db9222e25"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T080137Z-6ab4aa7601b54ceeac059f53fee34c1b/result.json",
+        "sha256": "e60c6ee77f5a4706e3ef132b8ad637e570f4baf182b0999e4681ed5e7a0bbb66"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/client494-attach-result.json",
+        "sha256": "05481961b81c5abc6e684af91d11146515e504e0552208fdf9d5011a749d043a"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T080124Z-d68aedf2bfde4f27bc7dc97c3e138e40/receipt.json",
+        "sha256": "5437140ca7af3cc0bc159cf8470d1c4ab6fdcbf83d48b41059398410cf117297"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T080202Z-116b17deb9294ff9b10fe7af1cabf461/result.json",
+        "sha256": "31fba847cbadf719a6cb193bde1113036d407b5de4985ab004e344a85513d420"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T080203Z-ec1c176b6dc94305889c29f66f69dabe/receipt.json",
+        "sha256": "0705f5c4eeced333aeb7fde231be95bd111f49568e207af292ddebb89d57f397"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 528,
+    "report": {
+      "privatePath": ".local/development/client494-verifier.json",
+      "sha256": "2d141694da784a8b7db72ba4da5d0cf41ee79e79a602105ef819e372f7e01818"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 982,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/client494-code.md",
+      "sha256": "1eeed678e39a08baea7f1e8375d385f86dd262caf2346b8afb1f59ef484e3c97"
+    },
+    "requirements": {
+      "privatePath": ".local/development/client494-req.md",
+      "sha256": "4403b9decbbe0b274c99a6a867e329ddab6bc3cfffba498d9e1fd2e63177a50c"
+    }
+  },
+  "commands": [
+    "See docs/development/p10-core494-client.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "49.4.0 player session boundary only. The Python launcher ran with test doubles. Linux is untested. No delayed spectator or stratagem submission on 49.4.",
+  "earlier": {
+    "source": "91f5ac4885ee8f33a640e8c9ee7e346a939bcb34",
+    "notes": "Both source reviews passed. Applied two nonblocking suggestions for the Python launcher and documentation. Rebuilt and reran the checks for the final source.",
+    "records": [
+      {
+        "privatePath": ".local/development/client494-initial-91f5ac4/client494-offline.json",
+        "sha256": "e284072ed1098de05b0c0e612f795db71f87e7c6c66bb4b1e974b3fb96639937"
+      },
+      {
+        "privatePath": ".local/development/client494-initial-91f5ac4/client494-unit-summary.json",
+        "sha256": "f55ee63cb0d4b4ee5c9be4c08cff07875e4e1836ec7079484bfe5e0b82967498"
+      },
+      {
+        "privatePath": ".local/development/client494-initial-91f5ac4/client494-package-result.json",
+        "sha256": "dfc6458b938c5f8bddc2144798836caa8a65a5031f1adecf1b27ddeb7e306b6d"
+      },
+      {
+        "privatePath": ".local/development/client494-initial-91f5ac4/client494-resource-result.json",
+        "sha256": "8f7e12f8db8c2ef5fbc2ca3055519f9a3465ae89c95c34216f506b5c3946e52d"
+      },
+      {
+        "privatePath": ".local/development/client494-initial-91f5ac4/client494-code.md",
+        "sha256": "b19cf27d15d33c30741e9f48a0d272056eeeebbe3a2df1038d7baa83cab6fb50"
+      },
+      {
+        "privatePath": ".local/development/client494-initial-91f5ac4/client494-req.md",
+        "sha256": "e71ccdae3c158c7720c57677e17d1fd875ea8f04ea47d056b86ef7b732e08947"
+      }
+    ]
+  }
+}

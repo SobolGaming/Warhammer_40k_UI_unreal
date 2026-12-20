@@ -10,7 +10,7 @@ function Assert-True([bool]$Condition, [string]$Message) { if (!$Condition) { th
 $current = Get-CoreRuntimeProfile
 $candidate = Get-CoreRuntimeProfile '49.4.0'
 Assert-True ($candidate.version -ceq '49.4.0' -and $candidate.commit -ceq '743670faed17002c2dfbb846c682e4aa34f8c23e' -and $candidate.resourceCount -eq 3512 -and
-    $candidate.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021') 'Host-only Core profile changed'
+    $candidate.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021') 'Opt-in Core profile changed'
 $retained = Get-CoreRuntimeProfile '44.5.0'
 $previous = Get-CoreRuntimeProfile '44.3.33'
 $roster = Get-CoreRuntimeProfile '46.0.0'
@@ -42,10 +42,30 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
     $allowed = @($validation.PositionalArguments | ForEach-Object { $_.SafeGetValue() })
     $expectedVersions = switch ($leaf) {
         'Prepare-CoreDevelopmentRuntime.ps1' { @('49.4.0', '49.3.0', '46.0.0', '44.5.0') }
-        'Start-CoreDevelopmentServer.ps1' { @('49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33') }
-        default { @('49.3.0', '46.0.0', '44.5.0', '44.3.33') }
+        default { @('49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33') }
     }
     Assert-True ($validation.Count -eq 1 -and ($allowed -join ',') -ceq ($expectedVersions -join ',')) ('Unexpected Core version choices in ' + $leaf)
+    if ($leaf -ceq 'Test-ClientPackage.ps1') {
+        # Evaluate only the package runner's argument list, with inert log and report paths.
+        $bindings = @($parameterAst.FindAll({ param($node)
+            $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -ceq '$arguments'
+        }, $true))
+        Assert-True ($bindings.Count -eq 1) 'Expected one package automation argument list'
+        $packageArguments = [scriptblock]::Create($bindings[0].Right.Extent.Text)
+        $run = $repo; $nativeLog = 'synthetic.log'; $reportRoot = 'synthetic-report'
+        foreach ($Mode in @('Core', 'Resources')) {
+            $selector = if ($Mode -eq 'Core') { 'Warhammer.LiveCore.Integration' } else { 'Warhammer.RuntimeData' }
+            foreach ($CoreVersion in $expectedVersions) {
+                $arguments = @(& $packageArguments)
+                $flags = @($arguments | Where-Object { $_ -like '-WarhammerCoreVersion*' })
+                $expectedFlag = if ($CoreVersion -ceq '49.4.0') { '-WarhammerCoreVersion=49.4.0' } else { '' }
+                Assert-True (($flags -join ',') -ceq $expectedFlag) ("Unexpected $Mode package profile for $CoreVersion")
+                Assert-True ($arguments -ccontains '-NullRHI' -and $arguments -ccontains '-RenderOffScreen' -and
+                    $arguments -ccontains ('-ExecCmds=Automation RunTests ' + $selector)) 'Package automation arguments changed'
+                $cases++
+            }
+        }
+    }
     if ($leaf -in @('Prepare-CoreDevelopmentRuntime.ps1', 'Start-CoreDevelopmentServer.ps1')) {
         $bindings = @($parameterAst.FindAll({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -ceq '$runtimeProfile' }, $true))
         Assert-True ($bindings.Count -eq 1 -and $bindings[0].Right.Extent.Text -ceq 'Get-CoreRuntimeProfile $CoreVersion') ('Profile consumer must bind the requested profile: ' + $leaf)

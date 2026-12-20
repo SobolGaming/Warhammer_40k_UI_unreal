@@ -727,6 +727,10 @@ struct FLiveCoreState
 
 namespace LiveCoreProtocol
 {
+// The payload schemas are shared. A live session trusts exactly one runtime.
+enum class ECoreProfile : uint8 { Invalid, Core493, Core494 };
+ECoreProfile ParseCoreProfile(const TCHAR* CommandLine);
+
 struct FMetadata
 {
     FString SessionId;
@@ -762,13 +766,16 @@ struct FOutcome
 bool ValidateEndpoint(const FString& Input, FString& OutEndpoint, FString& OutError);
 // User-entered identifiers are used as one literal URL path segment, never normalized.
 bool ValidateSessionId(const FString& Input, FString& OutError);
-bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& OutError);
+bool ReadCreatedSession(const FString& Text, FMetadata& OutMetadata, FString& OutError,
+    ECoreProfile Profile = ECoreProfile::Core493);
 // Reopening is bound to the explicitly expected development player.
 bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, FMetadata& OutMetadata, FString& OutError,
-    const FString& ExpectedViewerPlayerId = TEXT("player-a"));
+    const FString& ExpectedViewerPlayerId = TEXT("player-a"),
+    ECoreProfile Profile = ECoreProfile::Core493);
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString(),
-    LiveCoreAttackOutcome::FRead* History = nullptr, TOptional<FCompletedView>* OutCompletedView = nullptr);
+    LiveCoreAttackOutcome::FRead* History = nullptr, TOptional<FCompletedView>* OutCompletedView = nullptr,
+    ECoreProfile Profile = ECoreProfile::Core493);
 // An unpaired complete view is unavailable. Publish only after matching player metadata.
 bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
     const FLiveCoreFinalResult& Result, FString& OutError);
@@ -781,7 +788,8 @@ void InvalidateProjectionPresentation(FLiveCoreState& State);
 bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId,
     const FString& SessionId, int64 ExpectedRevision, bool bAdministrator,
     const FString& Operation, FOutcome& OutOutcome, FString& OutError,
-    const FString& ExpectedViewerPlayerId = TEXT("player-a"), bool bHitDecline = false);
+    const FString& ExpectedViewerPlayerId = TEXT("player-a"), bool bHitDecline = false,
+    ECoreProfile Profile = ECoreProfile::Core493);
 // Applies a validated known receipt without advancing the applied projection identity.
 bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bPlayerAction, FLiveCoreState& State);
 FString MakeStartCommand(const FString& SessionId, const FString& CommandId);
@@ -802,6 +810,7 @@ class FLiveCoreSession : public TSharedFromThis<FLiveCoreSession>
 {
 public:
     static TSharedRef<FLiveCoreSession> Create();
+    explicit FLiveCoreSession(const TCHAR* CommandLine);
     ~FLiveCoreSession();
     void InitializeEndpoint(const FString& Endpoint);
     void NewSession();
@@ -850,6 +859,8 @@ private:
         TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;
+    // Separate from the replaceable viewer snapshot, including during handoff and reconciliation.
+    const LiveCoreProtocol::ECoreProfile Profile;
     FLiveCoreState State;
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> ActiveRequest;
     TOptional<FPendingCommand> PendingCommand;
