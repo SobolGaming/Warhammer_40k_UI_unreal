@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p4ch494-client-executable.txt -Raw).Tr
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p4ch494-native.json) and [P4-CH2-V1 and V2](../plans/evidence/2026-12-20-p4ch494-visible.json) passed. Reproduction is optional.
+
 ## P4-CH2-V1 — Inspect the offer
 
 1. Choose Open as B with the printed session ID. Inspect the Charge Move, charger, committed enemy and limit. Scroll the Action panel if needed. Choose Review decline. Check that B would stay in place without gaining Fights First from this charge. Cancel. Verify the path editor returns, no action has been accepted, both vehicles remain and each player has 2 CP.
