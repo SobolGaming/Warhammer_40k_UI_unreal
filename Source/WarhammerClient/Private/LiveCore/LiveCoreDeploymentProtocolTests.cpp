@@ -1355,6 +1355,15 @@ bool FLiveCoreArrivalBindings494Test::RunTest(const FString& Parameters)
     TestTrue(TEXT("An offer cannot establish its own game"), LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"),
         State, Error, TEXT("player-a"), FString(), nullptr, nullptr, Profile::Core494) && !State.Deployment);
     TestTrue(TEXT("No single model or oversized group"), Withheld(ArrivalProjection494(1)) && Withheld(ArrivalProjection494(6)));
+    for (const int32 Count : {2, 5})
+    {
+        FLiveCoreState Boundary;
+        TestTrue(TEXT("Both supported group size limits preserve every member and both arrival choices"),
+            ReadArrival494(Boundary, ArrivalProjection494(Count)) && Boundary.Deployment &&
+            Boundary.Deployment->Members.Num() == Count && Boundary.UnplacedModelCount == Count &&
+            Boundary.Deployment->AllowsArrivalMethod(ELiveCorePlacementChoice::DeepStrike) &&
+            Boundary.Deployment->AllowsArrivalMethod(ELiveCorePlacementChoice::StrategicReserves));
+    }
     auto Block = [&](const TCHAR* Before, const TCHAR* After)
     {
         const FString Changed = Body.Replace(Before, After, ESearchCase::CaseSensitive);
