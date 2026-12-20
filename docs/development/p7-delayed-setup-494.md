@@ -124,6 +124,8 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p7status494-client-executable.tx
 & ./scripts/Start-Client.ps1 -DelayedSpectator -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p7status494-native.json) and [P7-WATCH2-V1 and V2](../plans/evidence/2026-12-20-p7status494-visible.json) passed. Reproduction is optional.
+
 ## P7-WATCH2-V1 — Open
 
 Resize to about 1200 × 720. Verify the delayed mode and read-only controls. Enter the active game ID, confirm masking and choose Open. Check the active setup status and delayed revision against preparation. Look for any exposed actor, roll, order, card, board or handoff controls. None should appear.

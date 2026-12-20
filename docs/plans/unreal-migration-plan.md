@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 452, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 453, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -22,8 +22,8 @@ The separate [two-Ranger shooting diagnostic](https://github.com/SobolGaming/War
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run fixture and launcher controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and default player regressions. Verify the disclosure proof, both native observer profiles, connection failure privacy and normal host shutdown.
-- [ ] **P7-WATCH2-V1 — Open.** In a compact window check the delayed, read-only mode. Enter the prepared active ID, check masking and open. Match the setup status and revision to the delayed viewer. Check that private choices, orders, handoff and board controls are absent.
-- [ ] **P7-WATCH2-V2 — Refresh and exit.** Refresh once. Verify unchanged status and revision, no player controls and no mission data. Close normally. Compare both player snapshots and the delayed status with the baselines for both games. Confirm the separately owned host survives until stopped by its owner.
+- [x] **P7-WATCH2-V1 — Open.** In a compact window check the delayed, read-only mode. Enter the prepared active ID, check masking and open. Match the setup status and revision to the delayed viewer. Check that private choices, orders, handoff and board controls are absent.
+- [x] **P7-WATCH2-V2 — Refresh and exit.** Refresh once. Verify unchanged status and revision, no player controls and no mission data. Close normally. Compare both player snapshots and the delayed status with the baselines for both games. Confirm the separately owned host survives until stopped by its owner.
 
 Codex runs both merge-blocking checks on the Windows x64 Development package with one visible game for up to ten minutes. Follow the [preparation, build and launch instructions](../development/p7-delayed-setup-494.md). Record UTC time, tester, source, executable hash, exact Core, observations and private capture location. No owner verification is required. Linux remains untested.
 
@@ -38,6 +38,12 @@ The whole Windows x64 Development package has 50 files and 995,030,193 bytes. Th
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -DelayedSpectator -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p7status494\a015090\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+The initial supervisor check omitted the version and stopped before launch because the 49.3.0 default rejected the 49.4.0 checkout. The host stopped normally. Codex retained that blocked attempt and used fresh games with the correct explicit supervisor version. The client and package were unchanged.
+
+[P7-WATCH2-V1 and P7-WATCH2-V2 passed](evidence/2026-12-20-p7status494-visible.json) using Computer Use from 11:37:35 to 11:38:21 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `a015090` at checkpoint `c1a0517` with a separate Core 49.4.0 host. At 1201 × 721 the read-only delayed spectator screen masked the supplied ID. Open showed active setup at spectator revision 8, matching the preparation receipt. Refresh kept revision 8 with no board, cards, player details, orders or handoff controls. Close exited the game. Neither private session ID appeared in the game log. Both players’ projections and the delayed metadata matched each game’s baseline. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 6 screenshots. No owner retest is required.
 
 ## P4-CH2 — Decline an optional Charge Move
 
@@ -3776,7 +3782,7 @@ Verification:
 
 ### P7 — Required viewer modes, reconnect and exact-Core continuity
 
-[P7-WATCH1](#p7-watch1--watch-delayed-session-status-without-player-controls) verified local delayed metadata. [Core #870](https://github.com/SobolGaming/Warhammer_40k_AI/issues/870) tracks full public projection coverage.
+[P7-WATCH1](#p7-watch1--watch-delayed-session-status-without-player-controls) verified local delayed metadata. [P7-WATCH2](#p7-watch2--delayed-setup-status-on-core-494) verified both secondary selection orders and read-only setup status on Core 49.4.0. A full delayed board, tactical draw, scoring, remote connections and recovery remain open. [Core #870](https://github.com/SobolGaming/Warhammer_40k_AI/issues/870) tracks full public projection coverage.
 
 Implementation:
 
