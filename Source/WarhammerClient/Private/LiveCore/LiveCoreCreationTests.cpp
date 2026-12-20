@@ -1204,33 +1204,42 @@ bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, in
 bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
 }
 
-enum class ESnapReceipt { Group, Keep, Allocate };
+enum class ESnapReceipt { Group, Keep, Reroll, Allocate };
 static bool CheckSnapReceipt(FAutomationTestBase& Test, ESnapReceipt Path)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
     using namespace LiveCoreDeclarationTest;
     namespace Wire = Warhammer::Migration::E01;
-    const bool bKeep = Path == ESnapReceipt::Keep;
+    const bool bPay = Path == ESnapReceipt::Reroll;
+    const bool bSave = bPay || Path == ESnapReceipt::Keep;
     const bool bAllocate = Path == ESnapReceipt::Allocate;
-    const bool bDefender = bKeep || bAllocate;
+    const bool bDefender = bSave || bAllocate;
     FString Legacy, Id;
     TSharedPtr<FJsonObject> Metadata, Root;
     Wire::FReadError Error;
     if (!LoadActivePlayerMetadata(Test, Legacy, Id) ||
         !Test.TestTrue(TEXT("Synthetic paid Scout decision"),
-            (bAllocate ? LoadScoutAllocation(Test, Root, 5) : bKeep ? LoadSnapArmour(Test, Root, 4) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
+            (bAllocate ? LoadScoutAllocation(Test, Root, 5) : bSave ? LoadSnapArmour(Test, Root, 4) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
     { return false; }
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
-    const auto& Options = Pending->GetArrayField(TEXT("options"));
-    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), bAllocate ? 5 : bKeep ? 2 : 4)) { return false; }
-    // The fixture offers the decline first. Pool zero is the third group.
-    const int32 Selection = bAllocate ? 3 : bKeep ? 0 : 2;
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), bAllocate ? 5 : bSave ? 2 : 4)) { return false; }
+    // Exercise both option orders. The original offer lists the decline first.
+    if (bPay)
+    {
+        const auto Limits = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+        const auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
+        if (!Test.TestEqual(TEXT("Two candidate IDs"), Ids.Num(), 2)) { return false; }
+        Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
+        Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
+    }
+    const int32 Selection = bAllocate ? 3 : bSave ? 0 : 2;
     const TCHAR* Viewer = bDefender ? TEXT("player-a") : TEXT("player-b");
-    const FString Issued = Options[Selection]->AsObject()->GetStringField(TEXT("option_id"));
+    const FString Issued = Options[bPay ? 1 : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
-    const int32 Advanced = Before + (bKeep ? 5 : 7);
+    const int32 Advanced = Before + (bPay ? 9 : bSave ? 5 : 7);
     Metadata->SetStringField(TEXT("game_id"), Game);
     Metadata->SetNumberField(TEXT("session_revision"), Before);
     Metadata->SetStringField(TEXT("server_contract_version"), TEXT("49.4.0"));
@@ -1260,12 +1269,12 @@ static bool CheckSnapReceipt(FAutomationTestBase& Test, ESnapReceipt Path)
                 Access::UsesPlayerACredential(Client.Get()) &&
                 State.FiniteOptionLabel(Selection).Equals(TEXT("X 6.80   Y 51.00"), ESearchCase::CaseSensitive))) { return false; }
         }
-        else if (bKeep)
+        else if (bSave)
         {
-            if (!Test.TestTrue(TEXT("A can keep the die at no charge"), State.OverwatchArmour &&
+            if (!Test.TestTrue(TEXT("A sees the paid and free options in the issued order"), State.OverwatchArmour &&
                 Access::UsesPlayerACredential(Client.Get()) &&
-                State.FiniteOptionLabel(0).Equals(TEXT("Keep die"), ESearchCase::CaseSensitive) &&
-                State.FiniteOptionLabel(1).Equals(TEXT("Command Re-roll (1 CP)"), ESearchCase::CaseSensitive))) { return false; }
+                State.FiniteOptionLabel(bPay ? 1 : 0).Equals(TEXT("Keep die"), ESearchCase::CaseSensitive) &&
+                State.FiniteOptionLabel(bPay ? 0 : 1).Equals(TEXT("Command Re-roll (1 CP)"), ESearchCase::CaseSensitive))) { return false; }
         }
         else if (!Test.TestTrue(TEXT("B selects the group"), Access::UsesPlayerBCredential(Client.Get()) &&
             State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)) { return false; }
@@ -1278,7 +1287,7 @@ static bool CheckSnapReceipt(FAutomationTestBase& Test, ESnapReceipt Path)
                 Client->SelectOfferedOption(Selected);
                 return Test.TestTrue(TEXT("Stale authority cannot send the command"), Attempts.IsEmpty() &&
                     Access::PendingBody(Client.Get()).IsEmpty() && State.ScoutAllocation.IsSet() == bAllocate &&
-                    State.OverwatchArmour.IsSet() == bKeep);
+                    State.OverwatchArmour.IsSet() == bSave);
             };
             State.ViewerPlayerId = TEXT("player-b");
             if (!RejectStale()) { return false; }
@@ -1392,6 +1401,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchKeepReceiptsTest,
 bool FLiveCoreOverwatchKeepReceiptsTest::RunTest(const FString&)
 {
     return CheckSnapReceipt(*this, ESnapReceipt::Keep);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchRerollReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.OverwatchRerollReceipts494", CreationFlags)
+bool FLiveCoreOverwatchRerollReceiptsTest::RunTest(const FString&)
+{
+    return CheckSnapReceipt(*this, ESnapReceipt::Reroll);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutAllocationReceiptsTest,

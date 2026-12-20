@@ -907,9 +907,13 @@ public:
                             }
                             if (Value.ScoutAllocation.IsSet())
                             {
+                                const auto& Choice = Value.ScoutAllocation.GetValue();
+                                const FString Save = Choice.OriginalDie > 0
+                                    ? FString::Printf(TEXT("Command Re-roll\nArmour die %d re-rolled to %d"), Choice.OriginalDie, Choice.Die)
+                                    : FString::Printf(TEXT("Armour die %d"), Choice.Die);
                                 return FText::FromString(FString::Printf(
-                                    TEXT("Fire Overwatch   /   Armour die %d\n\nChoose one Scout by board position in inches. Submit now sends your choice immediately. Core then resolves the save."),
-                                    Value.ScoutAllocation->Die));
+                                    TEXT("Fire Overwatch   /   %s\n\nChoose one Scout by board position in inches. Submit now sends your choice immediately. Core then resolves the save."),
+                                    *Save));
                             }
                             if (Value.OverwatchArmour.IsSet())
                             {

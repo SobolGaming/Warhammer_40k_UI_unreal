@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "dee9bbb43728e0ec9d1deb2d5d583e53f48463ec",
+  "criteria": "4d460b0bf1b05bdca2c655d7d73f7067d58e8671",
+  "runtimeSource": "d0822d6ec3834dafece84648708461b7b616bfbe",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 996732081,
+    "executableSha256": "e631e4ca625b260cf2e1a5d1faf7051266ca8804d44c004c98ad8d869f0e9ef2",
+    "inventory": {
+      "privatePath": ".local/development/p5reroll494-outside-copy.json",
+      "sha256": "696fdbec339a838aebd4d9ad9a322c12b789c7186db8753585bbb7cfad7f9b51"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5reroll494-package-result.json",
+      "sha256": "2bcf8ae73226947dc51c6a20625a6f0d2761342d75a8abaa8d027a75a4469345"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "d444886244d7e8658671341fb0f896ce61771323",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5reroll494-visible-20261220T150326Z-bcbb79b602ab474680986b95538a8a9f/result.json",
+    "sha256": "5c8b34c32aa3019f1e67e221cc7d1357b89fdd9fa60c87cc9e2decbe85164fe0"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T15:03:26.3422170Z",
+    "finishedUtc": "2026-12-20T15:05:01.5941800Z",
+    "gameLifetimeSeconds": 92.4724472,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 15,
+    "index": {
+      "privatePath": ".local/development/p5reroll494-visible-captures/index.json",
+      "sha256": "047df255fd4322a9ebe7d6f50459a6a67dea208456353cd2d1c64c7071462afe"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5reroll494-screen-verify.json",
+    "sha256": "11f657093d84809df4b2e727fdd39398f8b4bc7ac4077b130d70cd8afaae45e4"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5reroll494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T15:05:03.9138620Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5reroll494-visible-20261220T150326Z-bcbb79b602ab474680986b95538a8a9f/native.log",
+    "sha256": "12bad0de665ee090ceca18f2dd848bc4d56e0a558c9bcbe07261c202cf62d45c"
+  },
+  "closeMarkers": 1,
+  "P5-SNAP8-V1": "A saw the prepared 1, the free Keep die choice and Command Re-roll for 1 CP. Refresh and both privacy curtains preserved the offer at revision 140 without submission. B saw only the waiting view.",
+  "P5-SNAP8-V2": "A clicked Command Re-roll once. The footer and Session panel showed one accepted and committed action, HTTP 200 and revision 149. Each player had 0 CP. The HUD displayed the change from 1 to 6 and all five Scout positions. A left the model choice unanswered. Equal faces were checked in synthetic tests.",
+  "limits": "Windows x64, Core 49.4.0, a single armour die in a two-rifle Fire Overwatch. No model submission or second re-roll. Linux remains untested."
+}

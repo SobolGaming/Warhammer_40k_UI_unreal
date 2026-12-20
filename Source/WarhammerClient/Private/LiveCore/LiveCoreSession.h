@@ -485,6 +485,8 @@ struct FLiveCoreRollOffer
 // Model IDs and position labels use the issued option order.
 struct FLiveCoreScoutAllocation
 {
+    // A replacement can land on the original face. Zero means the die was kept.
+    int32 OriginalDie = 0;
     int32 Die = 0;
     FString GameId;
     FString RequestId;
@@ -940,7 +942,7 @@ private:
         bool bOverwatchUse = false;
         bool bOverwatchSnap = false;
         bool bScoutAllocation = false;
-        bool bOverwatchKeep = false;
+        bool bOverwatchSave = false;
         TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;
