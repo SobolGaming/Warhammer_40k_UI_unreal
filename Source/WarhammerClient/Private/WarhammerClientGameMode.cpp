@@ -12,6 +12,7 @@
 #include "LiveCore/LiveCoreGrid.h"
 #include "LiveCore/LiveCoreZones.h"
 #include "LiveCore/LiveCoreHudLayout.h"
+#include "LiveCore/SLiveActionScrollBox.h"
 #include "LiveCore/SLiveHudMark.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Widgets/Layout/SDPIScaler.h"
@@ -1261,7 +1262,7 @@ public:
             + SVerticalBox::Slot().FillHeight(1).Padding(16, 14, 7, 10)
             [SNew(SOverlay)
                 + SOverlay::Slot()
-                [SAssignNew(OrdersScroll, SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
+                [SAssignNew(OrdersScroll, SLiveActionScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
                     .Visibility_Lambda([this]() { return Visible(State().bHasSession && Page == EPage::Orders); })
                     + SScrollBox::Slot().Padding(0, 0, 9, 0)[Orders()]]
                 + SOverlay::Slot()

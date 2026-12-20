@@ -1,9 +1,51 @@
 #include "LiveCore/LiveCoreHudLayout.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Framework/Application/SlateApplication.h"
+#include "LiveCore/SLiveActionScrollBox.h"
 #include "Misc/AutomationTest.h"
+#include "Widgets/Layout/SSpacer.h"
 
 #include <limits>
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreActionScrollTest,
+    "Warhammer.LiveCore.Unit.Hud.ActionScroll", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreActionScrollTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    if (!FSlateApplication::IsInitialized())
+    {
+        AddError(TEXT("The Action scroll check needs Slate."));
+        return false;
+    }
+
+    // Keep the child size fixed to isolate the width consumed by the scrollbar.
+    EVisibility Bar = EVisibility::Collapsed;
+    const auto Scroll = SNew(SLiveActionScrollBox)
+        .ConsumeMouseWheel(EConsumeMouseWheel::Always)
+        .OnScrollBarVisibilityChanged_Lambda([&Bar](EVisibility Value) { Bar = Value; })
+        + SScrollBox::Slot().Padding(0, 0, 9, 0)[SNew(SSpacer).Size(FVector2D(160, 450))];
+    const auto Layout = [&Scroll](float Height)
+    {
+        const FGeometry Area = FGeometry::MakeRoot(FVector2f(317.f, Height), FSlateLayoutTransform());
+        Scroll->SlatePrepass(1.f);
+        Scroll->Tick(Area, 0.0, 1.f / 60.f);
+        Scroll->SlatePrepass(1.f);
+        return Scroll->GetDesiredSize().X;
+    };
+
+    const auto Width = Layout(520.f);
+    TestTrue(TEXT("Short content keeps an inactive scrollbar slot"),
+        Bar == EVisibility::Hidden && Scroll->GetViewFraction() == 1.f);
+    Scroll->ScrollToEnd();
+    TestEqual(TEXT("Overflow keeps the same reserved width"), Layout(320.f), Width);
+    TestTrue(TEXT("Long content scrolls to the last row"), Bar == EVisibility::Visible &&
+        Scroll->GetScrollOffset() > 0.f && Scroll->GetScrollOffset() == Scroll->GetScrollOffsetOfEnd());
+    TestEqual(TEXT("Returning to a short form keeps that width"), Layout(520.f), Width);
+    TestTrue(TEXT("No visible bar or effective offset remains"),
+        Bar == EVisibility::Hidden && Scroll->GetViewOffsetFraction() == 0.f);
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreHudLayoutTest,
     "Warhammer.LiveCore.Unit.Hud.Layout", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
