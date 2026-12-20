@@ -5118,11 +5118,10 @@ bool FLiveCoreClarityOfferTest::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreImpactOfferTest, "Warhammer.LiveCore.Unit.Charge.ImpactOffer", LiveSessionTestFlags)
-bool FLiveCoreImpactOfferTest::RunTest(const FString& Parameters)
+static FString ImpactDecisionFixture()
 {
     // Synthetic finite offer. The option ID is deliberately opaque to the client.
-    const FString Decision = TEXT(R"({
+    return TEXT(R"({
         "schema_version":"decision-request-view-v6-viewer-identities","request_id":"view-request-Impact",
         "actor_id":"player-a","decision_type":"use_stratagem","is_parameterized":false,
         "payload":{"finite":true,"timing_participant_id":"participant-A","stratagem_context":{
@@ -5151,6 +5150,12 @@ bool FLiveCoreImpactOfferTest::RunTest(const FString& Parameters)
                         "target_spec":{"target_kind":"friendly_unit","target_policy_id":"crushing_impact_unit","enumerable":true}}}}},
             {"option_id":"decline_stratagem_window","label":"Decline Stratagem Window",
                 "payload":{"submission_kind":"decline_stratagem_window"}}]})");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreImpactOfferTest, "Warhammer.LiveCore.Unit.Charge.ImpactOffer", LiveSessionTestFlags)
+bool FLiveCoreImpactOfferTest::RunTest(const FString& Parameters)
+{
+    const FString Decision = ImpactDecisionFixture();
     TSharedPtr<FJsonObject> Root, Pending;
     if (!LoadUnitSelectionControl(*this, Decision, TEXT("charge"), Root, Pending)) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
@@ -6559,6 +6564,231 @@ bool FLiveCoreChargePairMove494Test::RunTest(const FString& Parameters)
     Distances->SetNumberField(TEXT("third"), 5.75);
     Context->SetArrayField(Reachable, {First, Second, Str(TEXT("third"))});
     TestTrue(TEXT("Three reachable enemies stay unsupported even with one selected"), Read() && Unsupported());
+    return true;
+}
+
+namespace LiveCoreImpactPairTest
+{
+// Synthetic 49.4 player view for the parser and finite receipt tests.
+bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    TSharedPtr<FJsonObject> Pending;
+    E01::FReadError Error;
+    if (!LiveCoreChargePairTest::Build(Test, Root) ||
+        !Test.TestTrue(TEXT("Synthetic Crushing Impact request"), E01::ParseObject(ImpactDecisionFixture(), Pending, Error)))
+    { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto BoardUI = Board->GetObjectField(TEXT("interaction"));
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    Models->GetObjectField(TEXT("m5"))->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"))
+        ->SetNumberField(TEXT("x_inches"), 4.25);
+    Models->GetObjectField(TEXT("m2"))->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"))
+        ->SetNumberField(TEXT("y_inches"), 6.25);
+    Pending->SetStringField(TEXT("request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('a')));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Context = Payload->GetObjectField(TEXT("stratagem_context"));
+    const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+    Context->SetField(TEXT("game_id"), Root->TryGetField(TEXT("game_id")));
+    Trigger->SetStringField(TEXT("trigger_event_id"), TEXT("view-event-") + FString::ChrN(64, TEXT('b')));
+    Context->SetStringField(TEXT("timing_window_id"), TEXT("view-window-") + FString::ChrN(64, TEXT('c')));
+    Payload->SetStringField(TEXT("timing_participant_id"), TEXT("view-derived-") + FString::ChrN(64, TEXT('d')));
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    BoardUI->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    BoardUI->SetField(TEXT("selected_or_acting_entity_ids"), UI->TryGetField(TEXT("selected_entity_ids")));
+    BoardUI->SetArrayField(TEXT("legal_candidate_refs"), {});
+    View->SetArrayField(TEXT("nested_interaction_requests"), {});
+
+    auto Options = Pending->GetArrayField(TEXT("options"));
+    if (!Test.TestEqual(TEXT("One original use and decline"), Options.Num(), 2)) { return false; }
+    const auto First = Options[0]->AsObject();
+    First->SetStringField(TEXT("option_id"), TEXT("use-stratagem:crushing-impact:target:Alpha:effect:enemy:carrier:model:m1"));
+    const auto Use = First->GetObjectField(TEXT("payload"));
+    Use->SetObjectField(TEXT("context"), Context);
+    Use->GetObjectField(TEXT("catalog_record"))->SetStringField(TEXT("record_id"),
+        TEXT("view-record-") + FString::ChrN(64, TEXT('e')));
+    // Detach the context, catalog and selection in each option before mutating any one copy.
+    TSharedPtr<FJsonObject> Carrier, Sentinel;
+    const FString Choice = Serialize(First.ToSharedRef());
+    if (!Test.TestTrue(TEXT("Independent use options"),
+        E01::ParseObject(Choice, Carrier, Error) && E01::ParseObject(Choice, Sentinel, Error))) { return false; }
+    Sentinel->SetStringField(TEXT("option_id"), TEXT("use-stratagem:crushing-impact:target:Alpha:effect:enemy:sentinel:model:m1"));
+    Sentinel->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("effect_selection"))
+        ->SetStringField(TEXT("enemy_target_unit_instance_id"), TEXT("sentinel"));
+    Options[0] = MakeShared<FJsonValueObject>(Carrier);
+    Options.Insert(MakeShared<FJsonValueObject>(Sentinel), 1);
+    TArray<TSharedPtr<FJsonValue>> Ids;
+    for (const auto& Option : Options) { Ids.Add(Option->AsObject()->TryGetField(TEXT("option_id"))); }
+    Pending->SetArrayField(TEXT("options"), Options);
+    UI->GetObjectField(TEXT("constraints"))->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreImpactPair494Test,
+    "Warhammer.LiveCore.Unit.Charge.ImpactPair494", LiveSessionTestFlags)
+bool FLiveCoreImpactPair494Test::RunTest(const FString& Parameters)
+{
+    using Presentation = ELiveCoreDecisionPresentation;
+    using Profile = LiveCoreProtocol::ECoreProfile;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreImpactPairTest::Build(*this, Root)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Context = Payload->GetObjectField(TEXT("stratagem_context"));
+    const auto Constraints = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Ids = Constraints->GetArrayField(TEXT("candidate_option_ids"));
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    const FString Game = Root->GetStringField(TEXT("game_id"));
+    const FString Request = Pending->GetStringField(TEXT("request_id"));
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Session;
+    FString Error;
+    const auto Read = [&](Profile Version = Profile::Core494)
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error,
+            TEXT("player-a"), Game, nullptr, nullptr, Version);
+    };
+    const auto Matches = [&]()
+    {
+        if (!Read() || State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 3 ||
+            !State.Impact || State.ChargeTarget || State.ChargeRoll || State.Deployment) { return false; }
+        const auto& Offer = *State.Impact;
+        return Offer.UnitId.Equals(TEXT("Alpha"), ESearchCase::CaseSensitive) &&
+            Offer.ModelId.Equals(TEXT("m1"), ESearchCase::CaseSensitive) &&
+            Offer.TargetId.Equals(TEXT("carrier"), ESearchCase::CaseSensitive) &&
+            Offer.SecondTargetId.Equals(TEXT("sentinel"), ESearchCase::CaseSensitive) &&
+            Offer.OptionId.Equals(Ids[0]->AsString(), ESearchCase::CaseSensitive) &&
+            Offer.SecondOptionId.Equals(Ids[1]->AsString(), ESearchCase::CaseSensitive) && Offer.Cost == 1 &&
+            Offer.GameId.Equals(Game, ESearchCase::CaseSensitive) &&
+            Offer.Viewer.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+            Offer.RequestId.Equals(Request, ESearchCase::CaseSensitive) && Offer.Revision == State.ProjectionRevision;
+    };
+    const auto Button = [&](int32 Row, int32 Issued, const TCHAR* Label)
+    {
+        const auto& Item = State.Options[Row];
+        return Item.bAvailable && Item.Id.Equals(Ids[Issued]->AsString(), ESearchCase::CaseSensitive) &&
+            Item.Label.Equals(Options[Issued]->AsObject()->GetStringField(TEXT("label")), ESearchCase::CaseSensitive) &&
+            State.FiniteOptionLabel(Row).Equals(Label, ESearchCase::CaseSensitive);
+    };
+    if (!TestTrue(TEXT("One charging model can choose either enemy or decline for free"), Matches() &&
+        Button(0, 0, TEXT("Enemy 1 (1 CP)")) && Button(1, 1, TEXT("Enemy 2 (1 CP)")) &&
+        Button(2, 2, TEXT("Decline (free)")))) { return false; }
+    Pending->SetArrayField(TEXT("options"), {Options[2], Options[1], Options[0]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[2], Ids[1], Ids[0]});
+    TestTrue(TEXT("Enemy numbers follow target identities when Core reorders the buttons"), Matches() &&
+        Button(0, 2, TEXT("Decline (free)")) && Button(1, 1, TEXT("Enemy 2 (1 CP)")) && Button(2, 0, TEXT("Enemy 1 (1 CP)")));
+    Pending->SetArrayField(TEXT("options"), Options);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    TestTrue(TEXT("49.3 preserves the three original finite choices"), Read(Profile::Core493) &&
+        State.DecisionPresentation == Presentation::FiniteOptions && !State.Impact && State.Options.Num() == 3 &&
+        Button(0, 0, TEXT("Crushing Impact")) && Button(1, 1, TEXT("Crushing Impact")) &&
+        Button(2, 2, TEXT("Decline Stratagem Window")));
+
+    const auto Blocked = [&]()
+    {
+        return Read() && State.DecisionPresentation == Presentation::UnsupportedImpactTargets &&
+            !State.Impact && State.Options.IsEmpty() && State.FiniteOptionLabel(0).IsEmpty();
+    };
+    const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key,
+        const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Row->TryGetField(Key);
+        Row->SetField(Key, Value);
+        TestTrue(Label, Blocked());
+        Row->SetField(Key, Saved);
+    };
+    const auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    const auto List = [](TArray<TSharedPtr<FJsonValue>> Items) { return MakeShared<FJsonValueArray>(MoveTemp(Items)); };
+    Pending->SetArrayField(TEXT("options"), {Options[0], Options[2]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0], Ids[2]});
+    TestTrue(TEXT("A matching single-target offer keeps its existing control"), Read() &&
+        State.Impact && State.Impact->SecondTargetId.IsEmpty() && State.Options.Num() == 2 &&
+        Button(0, 0, TEXT("Crushing Impact")) && Button(1, 2, TEXT("Decline Stratagem Window")));
+    Pending->SetArrayField(TEXT("options"), Options);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    if (!TestTrue(TEXT("Current pair restored before stale projection checks"), Matches())) { return false; }
+    Block(TEXT("Other game"), Root, TEXT("game_id"), Str(TEXT("other-game")));
+    Block(TEXT("Other active player"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Stale board request"), Board->GetObjectField(TEXT("interaction")), TEXT("request_id"),
+        MakeShared<FJsonValueString>(TEXT("view-request-") + FString::ChrN(64, TEXT('f'))));
+    Block(TEXT("Nested request"), View, TEXT("nested_interaction_requests"), List({MakeShared<FJsonValueObject>(Pending)}));
+    Block(TEXT("Unbound participant"), Payload, TEXT("timing_participant_id"), Str(TEXT(" ")));
+    Block(TEXT("Stale round"), Context, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Missing decline"), Pending, TEXT("options"), List({Options[0], Options[1]}));
+    Pending->SetArrayField(TEXT("options"), {Options[0], Options[1]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0], Ids[1]});
+    TestTrue(TEXT("Losing the decline in both copies cannot expose two generic paid buttons"), Blocked());
+    Constraints->RemoveField(TEXT("candidate_option_ids"));
+    TestTrue(TEXT("Two paid options without a candidate list must also stay unavailable"), Blocked());
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    Pending->SetArrayField(TEXT("options"), Options);
+    Block(TEXT("Stale three-choice descriptor cannot expose a singleton"), Pending, TEXT("options"), List({Options[0], Options[2]}));
+    Block(TEXT("Truncated candidate list"), Constraints, TEXT("candidate_option_ids"), List({Ids[0], Ids[2]}));
+    Block(TEXT("Candidate order differs"), Constraints, TEXT("candidate_option_ids"), List({Ids[1], Ids[0], Ids[2]}));
+    const auto First = Options[0]->AsObject();
+    const auto Second = Options[1]->AsObject();
+    First->SetField(TEXT("option_id"), Ids[1]);
+    Second->SetField(TEXT("option_id"), Ids[0]);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0], Ids[2]});
+    TestTrue(TEXT("Swapping both candidate and option IDs cannot transfer payment to the other enemy"), Blocked());
+    First->SetField(TEXT("option_id"), Ids[0]);
+    Second->SetField(TEXT("option_id"), Ids[1]);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+
+    const auto Use = Second->GetObjectField(TEXT("payload"));
+    const auto Selection = Use->GetObjectField(TEXT("effect_selection"));
+    const auto Catalog = Use->GetObjectField(TEXT("catalog_record"));
+    const auto Definition = Catalog->GetObjectField(TEXT("definition"));
+    Block(TEXT("Stale window in one use"), Use->GetObjectField(TEXT("context")), TEXT("timing_window_id"),
+        MakeShared<FJsonValueString>(TEXT("view-window-") + FString::ChrN(64, TEXT('f'))));
+    Block(TEXT("Wrong charger"), Use->GetObjectField(TEXT("target_binding")), TEXT("target_unit_instance_id"), Str(TEXT("alpha")));
+    Block(TEXT("Different source model"), Selection, TEXT("model_instance_id"), Str(TEXT("m2")));
+    Block(TEXT("Duplicate enemy"), Selection, TEXT("enemy_target_unit_instance_id"), Str(TEXT("carrier")));
+    Block(TEXT("Changed target case"), Selection, TEXT("enemy_target_unit_instance_id"), Str(TEXT("Sentinel")));
+    Block(TEXT("Changed record"), Catalog, TEXT("record_id"),
+        MakeShared<FJsonValueString>(TEXT("view-record-") + FString::ChrN(64, TEXT('f'))));
+    Block(TEXT("Conflicting cost"), Definition, TEXT("command_point_cost"), MakeShared<FJsonValueNumber>(0));
+    const auto FirstCatalog = First->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("catalog_record"));
+    const auto FirstDefinition = FirstCatalog->GetObjectField(TEXT("definition"));
+    const auto Record = Catalog->TryGetField(TEXT("record_id"));
+    const auto Source = Definition->TryGetField(TEXT("source_id"));
+    FirstDefinition->SetField(TEXT("source_id"), Record);
+    Block(TEXT("Record aliases cannot stand for the rule in both copies"), Definition, TEXT("source_id"), Record);
+    FirstDefinition->SetField(TEXT("source_id"), Source);
+    FirstCatalog->SetField(TEXT("record_id"), Source);
+    Block(TEXT("Rule sources cannot stand for the record in both copies"), Catalog, TEXT("record_id"), Source);
+    FirstCatalog->SetField(TEXT("record_id"), Record);
+    Block(TEXT("Mislabeled use"), First, TEXT("label"), Str(TEXT("Decline Stratagem Window")));
+    Block(TEXT("Decline cannot represent a paid use"), Options[2]->AsObject()->GetObjectField(TEXT("payload")),
+        TEXT("submission_kind"), Str(TEXT("use_stratagem")));
+    Block(TEXT("Source no longer placed"), Models->GetObjectField(TEXT("m1")), TEXT("state"), Str(TEXT("destroyed")));
+    Block(TEXT("Second enemy is friendly"), Models->GetObjectField(TEXT("m2")), TEXT("owner_player_id"), Str(TEXT("player-a")));
+    const auto Display = View->GetObjectField(TEXT("model_display_by_id"));
+    for (const TCHAR* Id : {TEXT("m1"), TEXT("m2"), TEXT("m5")})
+    {
+        const auto Card = Display->GetObjectField(Id);
+        Block(TEXT("Zero visible wounds contradict a living source or enemy"), Card,
+            TEXT("wounds_remaining"), MakeShared<FJsonValueNumber>(0));
+        Block(TEXT("Unknown health cannot bind the last model of a target or the source"), Card,
+            TEXT("wounds_remaining"), MakeShared<FJsonValueNull>());
+        Card->SetNumberField(TEXT("wounds_remaining"), 1);
+        TestTrue(TEXT("A living wounded model remains available"), Matches());
+        Card->SetNumberField(TEXT("wounds_remaining"), 2);
+    }
+    if (!TestTrue(TEXT("Restoring the original copies restores the pair"), Matches())) { return false; }
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Invalidation drops both paid choices and decline"), !State.Impact && State.Options.IsEmpty() &&
+        State.DecisionPresentation == Presentation::Unavailable);
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    TestTrue(TEXT("Only the acting player can see the choices"), Read() &&
+        State.DecisionPresentation == Presentation::OtherActor && !State.Impact && State.Options.IsEmpty());
     return true;
 }
 

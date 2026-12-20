@@ -815,6 +815,8 @@ public:
                             return FText::FromString(TEXT("Cannot verify New Orders. Refresh to check your missions."));
                         case ELiveCoreDecisionPresentation::UnsupportedTacticalDraw:
                             return FText::FromString(TEXT("Cannot verify the mission draw. Refresh to check the current choice."));
+                        case ELiveCoreDecisionPresentation::UnsupportedImpactTargets:
+                            return FText::FromString(TEXT("Cannot verify these Crushing Impact choices. Refresh to check the offered targets."));
                         case ELiveCoreDecisionPresentation::UnsupportedChargeTargets:
                             return FText::FromString(TEXT("Cannot verify these Charge targets. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedScoutAttackRoll:
@@ -935,6 +937,12 @@ public:
                             if (Value.Impact.IsSet())
                             {
                                 const auto& Impact = Value.Impact.GetValue();
+                                if (!Impact.SecondTargetId.IsEmpty())
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("After Charge Move   /   Base cost %d CP\nUnit   /   %s\nModel   /   %s\n\nEnemy 1   /   %s\nEnemy 2   /   %s\n\nChoose one enemy or decline for free. Submit now sends the choice to Core."),
+                                        Impact.Cost, *Impact.UnitId, *Impact.ModelId, *Impact.TargetId, *Impact.SecondTargetId));
+                                }
                                 return FText::FromString(FString::Printf(
                                     TEXT("After Charge Move    /    Base cost %d CP\nUnit    %s\nModel    %s\nEnemy    %s\nSubmit now sends the choice to Core."),
                                     Impact.Cost, *Impact.UnitId, *Impact.ModelId, *Impact.TargetId));

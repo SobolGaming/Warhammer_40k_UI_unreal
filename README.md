@@ -56,6 +56,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Fight start](docs/development/p5-fight-start.md)** shows which unit can use Terror of Khorne and which enemy would take a Battle-shock test at -1. Selecting the enemy sends the choice immediately. In the two-vehicle game B can use the ability, then hand off for A’s own choice during B’s turn.
 
+**[Two Crushing Impact choices on 49.4.0](docs/development/p5-impact-pair-494.md)** identifies both enemies and the friendly model that just charged. Match each numbered button to the enemy above it. Either paid choice has a base cost of 1 CP. Choose **Decline (free)** to skip both. Each button submits immediately.
+
 **[Crushing Impact](docs/development/p5-crushing-impact.md)** shows the charging unit and model, the enemy and the base CP cost for one post-Charge offer. Submit now sends the selected option immediately. Declining in the two-vehicle example starts Fight with a Terror of Khorne choice.
 
 **[Decline a Charge Move on Core 49.4.0](docs/development/p4-charge-decline-494.md)** after committing a target in the two-vehicle game. B can plan the ordinary move or review a decline. Confirming the decline leaves the charger in place without Fights First from this charge. Cancel only clears the local draft.
