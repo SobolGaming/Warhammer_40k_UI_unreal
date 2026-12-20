@@ -4081,7 +4081,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             !ExactStrings(Candidate, TEXT("target_visible_model_ids"), {*Offer.TargetModelId}))) { return false; }
         Offer.EligibleIndex = Offer.EligibleCount == 1 ? Index : INDEX_NONE;
     }
-    return Indices.IsEmpty() && (Offer.UsesScoutRifles() ? Offer.EligibleCount == Offer.EligibleLimit() : Offer.EligibleCount > 0);
+    return Indices.IsEmpty() && Offer.HasSupportedEligibleCount();
 }
 
 bool ScoutShootingSnapshot(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer);

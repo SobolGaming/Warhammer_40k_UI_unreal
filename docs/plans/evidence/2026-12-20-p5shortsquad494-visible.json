@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "b8a2a6021ae93c1e2ebdfdfdce8329057efe3fd5",
+  "criteria": "1a589b4e1bcadec107dfb86d856ee977685c7cc9",
+  "runtimeSource": "51aa65a9b249d25b7fc5cd2d4311de8bfe2f693e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000426161,
+    "executableSha256": "7a2549a009f2c7af19b378ba88aaa802ea260f822ba37bece229c4ef2c1c5d73",
+    "inventory": {
+      "privatePath": ".local/development/p5shortsquad494-outside-copy.json",
+      "sha256": "6ec979a6ea21cfc4d4559b8f535a46e3427621754ec0873dba9d99ec9a2cc771"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5shortsquad494-package-result.json",
+      "sha256": "9857d65a342e2039285b76369313b7dba9244db8a057ac9ce7f80a9d566d9182"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "43450b17108bdbb9cb2ad2a713cb399a679e4f8c",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5shortsquad494-visible-20261220T214527Z-394480ac0f6748ce90efc7438f6b8549/result.json",
+    "sha256": "0e32094798f4dcf62c48ac4e4075f48067fb87a2cab8f76193d7376eda7df3ad"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T21:45:27.8396428Z",
+    "finishedUtc": "2026-12-20T21:48:02.2420698Z",
+    "gameLifetimeSeconds": 151.6986274,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 28,
+    "index": {
+      "privatePath": ".local/development/p5shortsquad494-visible-captures/index.json",
+      "sha256": "9db00dc01d806e81e67dc7eb73d9711752c950501dd757829c17e2f2b0173d81"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5shortsquad494-screen-verify.json",
+    "sha256": "d9e8fa8b1c32a888f826e49ec430043d1e9c60f86e0c902d74bf3789510c2374"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5shortsquad494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T21:48:04.1216882Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5shortsquad494-visible-20261220T214527Z-394480ac0f6748ce90efc7438f6b8549/native.log",
+    "sha256": "0214e0d11712273d55c046b9d908c293936d66d9117e73463d0f98e143f7dcc0"
+  },
+  "closeMarkers": 1,
+  "P5-SQUAD5-V1": "At 1201 × 721, A had three selectable rifles and two out of range at Y 42.6. Toggling the fourth copy changed the selected count. Refresh cleared it. The privacy curtains hid both handoffs, B waited and A returned with no selection. Cancelling Hold fire left zero accepted at revision 122.",
+  "P5-SQUAD5-V2": "A selected (1, 40.8) then (1, 39). The review showed both distinct physical copies in inventory order and cancel kept the pair. One confirmation after a second review produced HTTP 200 and one committed acceptance at revision 128. Both players kept 1 CP and 0 VP. The two pending groups each showed two attacks and five visible targets, with four and two in range respectively in inventory order.",
+  "limits": "Windows x64 on Core 49.4.0. A’s round-one Normal shooting with five Scout bearers and five opposing Scouts. Three eligible rifles in the live proof, two eligible synthetically. No group is resolved. Single, all five, mixed weapons, other exclusion reasons and Linux remain separate."
+}

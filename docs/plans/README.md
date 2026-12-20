@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-SQUAD5** in [PR #127](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/127) covers [Two or three eligible Scout rifles on Core 49.4](../development/p5-short-squad-494.md). [1412 automated checks](evidence/2026-12-20-p5shortsquad494-native.json) and [both screen checks](evidence/2026-12-20-p5shortsquad494-visible.json) passed.
+
 **P3-SEL6** in [PR #126](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/126) covers [Inspect overlapping models on the board](../development/p3-overlap-selection.md). [1400 automated checks](evidence/2026-12-20-p3overlap-native.json) and [both screen checks](evidence/2026-12-20-p3overlap-visible.json) passed.
 
 **P5-FI15** in [PR #125](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/125) covers [Terror of Khorne against two enemies on Core 49.4](../development/p5-fight-pair-494.md). [1399 automated checks](evidence/2026-12-20-p5fightpair494-native.json) and [both screen checks](evidence/2026-12-20-p5fightpair494-visible.json) passed.

@@ -6,11 +6,14 @@
 
 namespace LiveCoreSnap494Integration
 {
+enum class EScoutSquadFixture { Normal, Assault, ShortNormal };
+
 class FScoutSquadCheck final : public IAutomationLatentCommand
 {
 public:
-    FScoutSquadCheck(FAutomationTestBase* InTest, FString InId, bool bInAssault)
-        : Test(InTest), Id(MoveTemp(InId)), bAssault(bInAssault), Started(FPlatformTime::Seconds()) {}
+    FScoutSquadCheck(FAutomationTestBase* InTest, FString InId, EScoutSquadFixture Fixture)
+        : Test(InTest), Id(MoveTemp(InId)), bAssault(Fixture == EScoutSquadFixture::Assault),
+          bShortSquad(Fixture == EScoutSquadFixture::ShortNormal), Started(FPlatformTime::Seconds()) {}
 
     virtual bool Update() override
     {
@@ -32,7 +35,8 @@ public:
         if (State.bBusy) { return false; }
         const bool bA = Step != EStep::WaitB && Step != EStep::ResultB;
         const bool bAfter = Step == EStep::ResultA || Step == EStep::ResultB;
-        if (!Requests.CurrentNormal(State, Id, bA, bAfter))
+        if (!Requests.CurrentNormal(State, Id, bA, bAfter) ||
+            (Previous && !FLiveCoreSnap494TestAccess::SameGame(*Session, Previous->SquadGameId)))
         { return Finish(TEXT("Expected the current Shooting view with both Scout squads and 1 CP each.")); }
         if (bAfter) { return Result(State, bA); }
 
@@ -48,10 +52,13 @@ public:
             return Handoff(State, PlayerA, EStep::ReturnA);
         }
 
-        TArray<int32> Selected;
-        int32 Unavailable = INDEX_NONE;
+        TArray<int32> Selected, Unavailable;
         if (!Inventory(State, Selected, Unavailable))
-        { return Finish(TEXT("Expected A's five distinct rifles, with only (1, 42.6) out of range.")); }
+        {
+            return Finish(bShortSquad
+                ? TEXT("Expected three available rifles with (1, 42.6) and (2.8, 42.6) out of range.")
+                : TEXT("Expected A's five distinct rifles, with only (1, 42.6) out of range."));
+        }
         const auto Offer = State.Shooting;
         if (Previous && (Offer->Revision != Previous->Revision || !Exact(Offer->RequestId, Previous->RequestId) ||
             !Exact(Offer->SourceRequestId, Previous->SourceRequestId) || !Exact(Offer->SourceResultId, Previous->SourceResultId) ||
@@ -62,12 +69,13 @@ public:
         Pair = MoveTemp(Selected);
         if (Step == EStep::OpenA && !LocalChecks(State, Unavailable))
         { return Finish(TEXT("Invalid, cleared or cancelled selections must leave A's offer untouched.")); }
-        if (!Review.Begin(Offer, Pair) || !Review.Matches(Offer) || Review.Holding() || Requests.Posts)
+        if (!ReviewPair())
         { return Finish(TEXT("Expected a local review of two selected rifles.")); }
-        for (int32 Index = 0; Index < Offer->Weapons.Num(); ++Index)
+        if (Step == EStep::ReturnA)
         {
-            if (Review.Includes(Index) != Pair.Contains(Index))
-            { return Finish(TEXT("Review did not match the selected physical copies.")); }
+            Review.Cancel();
+            if (!ReviewCleared() || !ReviewPair())
+            { return Finish(TEXT("Expected to cancel and review the same two rifles without submitting.")); }
         }
         Stale = Review;
         if (Step == EStep::OpenA)
@@ -90,13 +98,14 @@ public:
 private:
     enum class EStep { OpenA, RefreshedA, WaitB, ReturnA, ResultA, ResultB };
 
-    bool Inventory(const FLiveCoreState& State, TArray<int32>& Selected, int32& Unavailable) const
+    bool Inventory(const FLiveCoreState& State, TArray<int32>& Selected, TArray<int32>& Unavailable) const
     {
         if (State.DecisionPresentation != Presentation::Shooting || !State.Shooting) { return false; }
         const auto& Offer = *State.Shooting;
         if (!Offer.IsInPhaseSquad() || Offer.IsAssault() != bAssault || Offer.bOverwatchSnap || Offer.bRangerRifle ||
             !Exact(Offer.ShootingType(), bAssault ? TEXT("assault") : TEXT("normal")) ||
-            Offer.Round != 1 || Offer.EligibleCount != 4 || Offer.EligibleLimit() != 4 ||
+            !FLiveCoreSnap494TestAccess::SameGame(*Session, Offer.SquadGameId) || Offer.Round != 1 ||
+            Offer.EligibleCount != (bShortSquad ? 3 : 4) || Offer.EligibleLimit() != 4 ||
             Offer.EligibleIndex != INDEX_NONE || Offer.Weapons.Num() != 5 || !Exact(Offer.SessionId, Id) ||
             !Exact(Offer.ViewerId, PlayerA) || !Exact(Offer.RequestId, State.RequestId) ||
             Offer.Revision != State.ProjectionRevision || Offer.ProjectionVersion != State.ProjectionVersion ||
@@ -105,7 +114,9 @@ private:
             !Exact(Offer.TargetUnitId, TEXT("army-beta:scout-redeploy-unit"))) { return false; }
 
         // The fixture positions identify the physical copies. Use Core's eligibility on each row.
-        const FVector Positions[] = {{1, 39, 0}, {1, 40.8, 0}, {2.8, 39, 0}, {2.8, 40.8, 0}, {1, 42.6, 0}};
+        const FVector Positions[] = {
+            {1, 39, 0}, {1, 40.8, 0}, {2.8, 39, 0}, {2.8, bShortSquad ? 42.6 : 40.8, 0}, {1, 42.6, 0}
+        };
         TSet<FString> Copies;
         for (const FVector& Position : Positions)
         {
@@ -125,30 +136,44 @@ private:
                 { return Exact(Old.WeaponId, Shot.WeaponId) && Exact(Old.AttackerModelId, Shot.AttackerModelId); })))
             { return false; }
             Copies.Add(Shot.WeaponId);
-            if (Position == Positions[4])
+            if (Position == Positions[4] || (bShortSquad && Position == Positions[3]))
             {
                 if (!Exact(Shot.UnavailableReason, TEXT("out_of_range"))) { return false; }
-                Unavailable = Index;
+                Unavailable.Add(Index);
             }
             else if (!Shot.UnavailableReason.IsEmpty()) { return false; }
             // Select (1, 40.8) then (1, 39). The history check compares Core's original order.
             if (Position == Positions[0] || Position == Positions[1]) { Selected.Insert(Index, 0); }
         }
-        return Selected.Num() == 2 && Unavailable != INDEX_NONE;
+        return Selected.Num() == 2 && Unavailable.Num() == 5 - Offer.EligibleCount;
     }
 
-    bool LocalChecks(const FLiveCoreState& State, int32 Unavailable)
+    bool LocalChecks(const FLiveCoreState& State, const TArray<int32>& Unavailable)
     {
         const auto Rejected = [this](const TArray<int32>& Indices,
             ELiveCoreShootingChoice Intent = ELiveCoreShootingChoice::Fire)
         {
             return !Review.Begin(Previous, Indices, Intent) && !Session->SubmitShooting(*Previous, Indices, Intent);
         };
-        if (Session->SubmitShooting(*Previous) || !Rejected({}) || !Rejected({Unavailable}) ||
-            !Rejected({Pair[0], Unavailable}) || !Rejected({Pair[0], Pair[0]}) ||
+        for (int32 Index : Unavailable)
+        {
+            if (!Rejected({Index}) || !Rejected({Pair[0], Index})) { return false; }
+        }
+        if (Session->SubmitShooting(*Previous) || !Rejected({}) || !Rejected({Pair[0], Pair[0]}) ||
             !Rejected(Pair, ELiveCoreShootingChoice::HoldFire) ||
             !Review.Begin(Previous, {Pair[0]}) || !Review.Includes(Pair[0]) || Review.Includes(Pair[1]))
         { return false; }
+        Review.Cancel();
+        TArray<int32> AllEligible;
+        for (int32 Index = 0; Index < Previous->Weapons.Num(); ++Index)
+        {
+            if (!Unavailable.Contains(Index)) { AllEligible.Add(Index); }
+        }
+        if (!ReviewCleared() || !Review.Begin(Previous, AllEligible)) { return false; }
+        for (int32 Index : AllEligible)
+        {
+            if (!Review.Includes(Index)) { return false; }
+        }
         Review.Cancel();
         if (!ReviewCleared() || !Review.Begin(Previous, {}, ELiveCoreShootingChoice::HoldFire) ||
             !Review.Matches(Previous) || !Review.Holding() || Review.Includes(Pair[0]) || Review.Includes(Pair[1]))
@@ -158,10 +183,24 @@ private:
             !State.AcceptedActionCount && Requests.Posts == 0;
     }
 
+    bool ReviewPair()
+    {
+        if (!Review.Begin(Previous, Pair) || !Review.Matches(Previous) || Review.Holding() || Requests.Posts)
+        { return false; }
+        for (int32 Index = 0; Index < Previous->Weapons.Num(); ++Index)
+        {
+            if (Review.Includes(Index) != Pair.Contains(Index)) { return false; }
+        }
+        return true;
+    }
+
     bool ReviewCleared() const
     {
-        return !Review.Matches(Previous) && !Review.Holding() && !Review.Includes(Pair[0]) &&
-            !Review.Includes(Pair[1]) && !Review.Confirm(*Session);
+        for (int32 Index = 0; Index < Previous->Weapons.Num(); ++Index)
+        {
+            if (Review.Includes(Index)) { return false; }
+        }
+        return !Review.Matches(Previous) && !Review.Holding() && !Review.Confirm(*Session);
     }
 
     bool StaleBlocked() const
@@ -191,7 +230,12 @@ private:
         {
             if (State.ProjectionVersion <= Previous->ProjectionVersion ||
                 State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
-                (!State.WeaponGroups || !State.WeaponGroups->IsInPhaseSquad() || State.WeaponGroups->IsAssault() != bAssault) ||
+                !State.WeaponGroups || !State.WeaponGroups->IsInPhaseSquad() || State.WeaponGroups->IsAssault() != bAssault ||
+                State.WeaponGroups->bOverwatchSnap || !Exact(State.WeaponGroups->SquadGameId, Previous->SquadGameId) ||
+                !Exact(State.WeaponGroups->RequestId, State.RequestId) || State.WeaponGroups->Revision != State.ProjectionRevision ||
+                !Exact(State.WeaponGroups->ShooterId, Previous->UnitId) || !Exact(State.WeaponGroups->TargetId, Previous->TargetUnitId) ||
+                State.WeaponGroups->OptionIds.Num() != 2 || !Exact(State.WeaponGroups->OptionIds[0], State.Options[0].Id) ||
+                !Exact(State.WeaponGroups->OptionIds[1], State.Options[1].Id) ||
                 Exact(State.Options[0].Id, State.Options[1].Id) ||
                 State.Options.ContainsByPredicate([](const FLiveCoreOption& Option)
                 { return !Option.bAvailable || Option.Id.IsEmpty() || Option.Label.IsEmpty(); }))
@@ -216,6 +260,7 @@ private:
     FAutomationTestBase* Test;
     FString Id;
     bool bAssault;
+    bool bShortSquad;
     double Started;
     TSharedPtr<FLiveCoreSession> Session;
     FLiveCoreSnap494TestAccess Requests;
@@ -234,7 +279,8 @@ bool FLiveCoreNormalSquad494RealTest::RunTest(const FString& Parameters)
 {
     FString Id;
     if (!LiveCoreSnap494Integration::ReadGame(*this, LiveCoreSnap494Integration::SquadGame, Id)) { return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutSquadCheck(this, Id, false));
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutSquadCheck(
+        this, Id, LiveCoreSnap494Integration::EScoutSquadFixture::Normal));
     return true;
 }
 
@@ -244,7 +290,19 @@ bool FLiveCoreAssaultSquad494RealTest::RunTest(const FString&)
 {
     FString Id;
     if (!LiveCoreSnap494Integration::ReadGame(*this, LiveCoreSnap494Integration::AssaultGame, Id)) { return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutSquadCheck(this, Id, true));
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutSquadCheck(
+        this, Id, LiveCoreSnap494Integration::EScoutSquadFixture::Assault));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShortSquad494RealTest,
+    "Warhammer.LiveCore.Shooting.ShortSquad494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreShortSquad494RealTest::RunTest(const FString&)
+{
+    FString Id;
+    if (!LiveCoreSnap494Integration::ReadGame(*this, LiveCoreSnap494Integration::ShortSquadGame, Id)) { return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutSquadCheck(
+        this, Id, LiveCoreSnap494Integration::EScoutSquadFixture::ShortNormal));
     return true;
 }
 #endif

@@ -39,17 +39,21 @@ def require(ok, reason):
         raise SystemExit(f"P5 Fire Overwatch use failed - {reason}")
 
 
-def positions(actor, moved):
+def positions(actor, moved, *, short=False):
     # Keep the canonical roster, terrain and reserves. Deploy near the left edge.
     y = (39 if moved else 43) if actor == A else 17
-    return [(1.0 + 1.8 * (i // 3), y + (1.8 if actor == A else -1.8) * (i % 3)) for i in range(5)]
+    points = [(1.0 + 1.8 * (i // 3), y + (1.8 if actor == A else -1.8) * (i % 3)) for i in range(5)]
+    if short and moved and actor == A:
+        # Only the Scout starting at (2.8, 44.8) takes a shorter Normal Move.
+        points[4] = (2.8, 42.6)
+    return points
 
 
 def pose(x, y, facing):
     return dict(position=dict(x=x, y=y, z=0), facing=dict(degrees=facing))
 
 
-def board(view, *, moved):
+def board(view, *, moved, short=False):
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
     groups = {player: {} for player in PLAYERS}
     reserves = []
@@ -70,7 +74,7 @@ def board(view, *, moved):
         groups[owner][model] = (x, y)
     deep, strategic = ow.p4.normal.RESERVES
     require(sorted(reserves) == sorted([(deep, "deep_strike")] * 3 + [(strategic, "strategic_reserves")])
-            and all(sorted(groups[p].values()) == sorted(positions(p, moved)) for p in PLAYERS),
+            and all(sorted(groups[p].values()) == sorted(positions(p, moved, short=short)) for p in PLAYERS),
             "wrong deployment, movement or reserves")
     return groups
 
@@ -140,7 +144,7 @@ def advance_pass(view):
     return window["default_action_id"], digest(state)
 
 
-def move(view, source, *, advance=False, kept=None):
+def move(view, source, *, advance=False, kept=None, short=False):
     p = view["pending_proposal"]
     action = ADVANCE if advance else NORMAL
     ctx = dict(movement_mode=ADVANCE if advance else "normal", source_selected_option_id=action,
@@ -155,14 +159,17 @@ def move(view, source, *, advance=False, kept=None):
             and p["source_decision_request_id"] == source and p["source_decision_result_id"].strip()
             and p["proposal_kind"] == p["movement_phase_action"] == action and p["context"] == ctx
             and re.fullmatch(ow.SHA, p["spatial_context_hash"]), "unexpected movement proposal")
-    paths = [dict(model_id=model, poses=[pose(x, y, 0), pose(x, y - 4, 0)])
-             for model, (x, y) in board(view, moved=False)[A].items()]
+    # Bind endpoints to public start poses even when Core permutes the model inventory.
+    endpoints = dict(zip(positions(A, False), positions(A, True, short=short), strict=True))
+    paths = [dict(model_id=model, poses=[pose(*start, 0), pose(*endpoints[start], 0)])
+             for model, start in board(view, moved=False)[A].items()]
     body = dict(proposal_request_id=p["request_id"], proposal_kind=action, movement_phase_action=action,
                 movement_mode=ctx["movement_mode"], unit_instance_id=p["unit_instance_id"], witness=dict(model_paths=paths))
     return dict(submission_kind="parameterized_payload", payload=body)
 
 
-def start(*, advance=False):
+def start(*, advance=False, short=False):
+    require(not (short and advance), "the shorter path requires a Normal Move")
     raw = (core.ROOT / "Content/RuntimeData/Core" / core.PIN / "session-create.json").read_bytes()
     require(hashlib.sha256(raw).hexdigest() == core.FIXTURE_SHA256, "unexpected creation bytes")
     body = json.loads(raw)
@@ -214,7 +221,7 @@ def start(*, advance=False):
                     and p["decision_type"] == kind and digest(p) == digest(request["payload"]["proposal_request"])
                     and [o["option_id"] for o in request["options"]] == [ow.SUBMIT], "wrong setup proposal")
             if kind == MOVE:
-                submission = move(view, action, advance=advance, kept=kept)
+                submission = move(view, action, advance=advance, kept=kept, short=short)
             else:
                 submission = setup.placement(actor, p)
                 placements = submission["payload"]["model_placements"]
@@ -231,10 +238,10 @@ def target(proposal, unit):
                 context=proposal["context"], effect_selection=proposal["effect_selection"], target_binding=binding)
 
 
-def before_use(session, viewer):
+def before_use(session, viewer, *, short=False):
     row, view = ow.snapshot(session, viewer)
     ow.offer(view)
-    board(view, moved=True)
+    board(view, moved=True, short=short)
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
     shooter, = {m["rules_unit_instance_id"] for m in rows.values() if m["owner_player_id"] == B}
     vp = view["public_victory_point_ledgers"]
@@ -244,9 +251,9 @@ def before_use(session, viewer):
     return dict(row, vp=digest(vp), expected=digest(proposal)), proposal
 
 
-def prepare(*, advance=False):
-    session = start(advance=True) if advance else start()
-    baseline = {viewer: before_use(session, viewer)[0] for viewer in PLAYERS}
+def prepare(*, advance=False, short=False):
+    session = start(advance=advance, short=short)
+    baseline = {viewer: before_use(session, viewer, short=short)[0] for viewer in PLAYERS}
     return dict(session_id=session, version=ow.VERSION, build=ow.BUILD, baseline=baseline)
 
 
