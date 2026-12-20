@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "cae08ebac7434475cf8367172a004dec4f781940",
+  "criteria": "07e2684f966f97628fecbb610d4a159b45c108bc",
+  "runtimeSource": "cb14ef1472304bf836541cca0ce677ec537bd95c",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000538289,
+    "executableSha256": "1c41a509e7014fc6232c73e1f9350e78037885d88024928c5b97213fe4a3a58d",
+    "inventory": {
+      "privatePath": ".local/development/p5soloscout494-outside-copy.json",
+      "sha256": "2a83174006548bd040723db953b3807d1905af8fc63cc919bdec0136cbdf6a06"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5soloscout494-package-result.json",
+      "sha256": "29c0ace4d6dba204e646870de3febb50801c1e37a4946e79f304a776f679fef9"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "92e45b5b212d92b4f1bfd3699752019588feb4e0",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5soloscout494-visible-20261220T220451Z-090f43b287084b058d100851608ddadb/result.json",
+    "sha256": "98e229be2888e952b7e9513bbab5e145db3f06a476bc8afdaba2989d48efc484"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T22:04:51.6583244Z",
+    "finishedUtc": "2026-12-20T22:06:59.0476846Z",
+    "gameLifetimeSeconds": 124.6084788,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 26,
+    "index": {
+      "privatePath": ".local/development/p5soloscout494-visible-captures/index.json",
+      "sha256": "676cd474484223efa8d3659982c0db49b6221288165f13bb71782fbe3f08849a"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5soloscout494-screen-verify.json",
+    "sha256": "95c4bea0e7d2c7437b1b2db19bc20ff72effd98b4ff347e2eb50616ca7824956"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5soloscout494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T22:07:01.1005867Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5soloscout494-visible-20261220T220451Z-090f43b287084b058d100851608ddadb/native.log",
+    "sha256": "a98efef1837ff99279aae19fd7a5c6dc1dee022baefa4faa1adf521892dfacc4"
+  },
+  "closeMarkers": 1,
+  "P5-SQUAD6-V1": "At revision 122 A saw rifle 1 at (1, 40.8) unchecked, four out of range at Y 42.6 and 44.4, and a disabled Review selected (0). A toggled on, off and on. Refresh cleared the choice. Both handoffs hid the board, B waited and A returned with the rifle unchecked. The Hold fire review said no weapons would fire. Cancel left zero accepted actions.",
+  "P5-SQUAD6-V2": "Both reviews showed the same Normal rifle and opposing Scout squad. Cancel preserved the selection. One confirmation returned HTTP 200 and one accepted, committed action at revision 133. The HUD showed attack 1 with a 4, Keep die and Command Re-roll (1 CP). Both players retained 1 CP. The two public histories recorded separate hit dice of 4 and 4, with the first 4 still awaiting a decision as displayed.",
+  "limits": "Windows x64 on Core 49.4.0. A’s round-one Normal declaration when one of five Scout rifles can fire against five opposing Scouts. No re-roll decision is submitted. All five eligible, other exclusion reasons, mixed weapons and Linux remain separate."
+}
