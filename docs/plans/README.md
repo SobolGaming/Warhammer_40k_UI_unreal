@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-SNAP1** covers [One Fire Overwatch rifle on Core 49.4](../development/p5-overwatch-snap-494.md).
+
 **P7-WATCH2** in [PR #100](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/100) covers [Delayed setup status on Core 49.4](../development/p7-delayed-setup-494.md). [1071 automated checks](evidence/2026-12-20-p7status494-native.json) and [both screen checks](evidence/2026-12-20-p7status494-visible.json) passed.
 
 **P4-CH2** in [PR #99](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/99) covers [Optional Charge Move on Core 49.4](../development/p4-charge-decline-494.md). [1035 automated checks](evidence/2026-12-20-p4ch494-native.json) and [both screen checks](evidence/2026-12-20-p4ch494-visible.json) passed.
