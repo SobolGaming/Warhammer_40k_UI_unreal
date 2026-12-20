@@ -4079,7 +4079,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             !IsString(Candidate, TEXT("observer_model_id"), *Shot.AttackerModelId)) { return false; }
         if (!Offer.UsesScoutRifles() && (!ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {*Offer.TargetModelId}) ||
             !ExactStrings(Candidate, TEXT("target_visible_model_ids"), {*Offer.TargetModelId}))) { return false; }
-        Offer.EligibleIndex = Offer.EligibleCount == 1 ? Index : INDEX_NONE;
+        Offer.EligibleIndex = Offer.UsesExplicitSelection() ? INDEX_NONE : Index;
     }
     return Indices.IsEmpty() && Offer.HasSupportedEligibleCount();
 }
@@ -10329,7 +10329,7 @@ FString MakeMeleeCommand(const FLiveCoreState& State, const FLiveCoreMeleeOffer&
 
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId)
 {
-    if (Offer.EligibleCount != 1) { return {}; }
+    if (Offer.EligibleCount != 1 || Offer.UsesExplicitSelection()) { return {}; }
     return MakeShootingCommand(State, Offer, CommandId, {Offer.EligibleIndex});
 }
 
@@ -11289,7 +11289,7 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
 }
 bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer)
 {
-    if (Offer.EligibleCount != 1) { return false; }
+    if (Offer.EligibleCount != 1 || Offer.UsesExplicitSelection()) { return false; }
     return SubmitShooting(Offer, {Offer.EligibleIndex});
 }
 
