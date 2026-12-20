@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 469, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 470, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Label the decline with its meaning and the paid alternative with its price. Keep the immediate interaction and issued option IDs. Bind A’s response to the current verified offer, viewer, game and revision. Clear the previous controls while sending.
-- [ ] Require a matching committed success with a visible advance. Keep an uncertain command for explicit reconciliation only. Do not replay a known rejection. Refresh from Core without awarding a save or applying damage locally.
-- [ ] Verify both public histories through the new request after one decline. Check the kept die and unchanged points, board and paid Overwatch record. Distinguish a second already-rolled save from a damage allocation request. Cover both in controls. Only claim live results for outcomes actually seen. Leave the next request unanswered.
+- [x] Label the decline with its meaning and the paid alternative with its price. Keep the immediate interaction and issued option IDs. Bind A’s response to the current verified offer, viewer, game and revision. Clear the previous controls while sending.
+- [x] Require a matching committed success with a visible advance. Keep an uncertain command for explicit reconciliation only. Do not replay a known rejection. Refresh from Core without awarding a save or applying damage locally.
+- [x] Verify both public histories through the new request after one decline. Check the kept die and unchanged points, board and paid Overwatch record. Distinguish a second already-rolled save from a damage allocation request. Cover both in controls. Only claim live results for outcomes actually seen. Leave the next request unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, the default launch and the live decline on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, the default launch and the live decline on 49.4.0.
 - [ ] **P5-SNAP6-V1 — Keep the die.** Open as A. Match the armour die to the preparation output. Check both choices. Click the decline once. Check HTTP 200, one committed action and a new decision with A at 1 CP and B at 0.
 - [ ] **P5-SNAP6-V2 — Inspect the next decision.** Check A’s new save opportunity or allocation choice without answering it. Refresh and verify it persists. Hand off to B and back to A. Check B waits and A gets the same new decision. Close normally and verify both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-keep-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #106](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/106) uses runtime `e84123f7b52a8556f95ea6f8332fd540cfb0cc0a` on Windows x64 with UE 5.8.3. Codex verified [all 1150 automated checks and both independent reviews](evidence/2026-12-20-p5keep494-native.json) on 2026-12-20 UTC. After A kept the die, both viewer histories confirmed the result. PASS - both histories confirm one decline. Armour die 6 kept. A has 1 CP, B has 0. A's model selection is unanswered. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 996,244,145 bytes. The executable SHA-256 is `aaa27d6bbd62ab9a70aae5a9995893a684fc69236cd1b8ebee8070e30ce5752f`. After the [dedicated game setup](../development/p5-overwatch-keep-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5keep494\e84123f\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SNAP5 — Inspect a Command Re-roll on an armour save
 
