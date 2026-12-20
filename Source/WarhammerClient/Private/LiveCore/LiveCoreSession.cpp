@@ -4275,7 +4275,8 @@ bool ScoutBoardHasComponents(const TSharedPtr<FJsonObject>& Projection, const TS
             int64 Index = 0;
             if (!String(Origin, TEXT("source_unit_instance_id"), Source) || !SafeId(Source) ||
                 !String(Origin, TEXT("split_id"), Split) || !SafeId(Split) ||
-                !Revision(Origin, TEXT("successor_index"), Index)) { return false; }
+                Origin->Values.Num() != 3 || !Revision(Origin, TEXT("successor_index"), Index) ||
+                (Index != 0 && Index != 1)) { return false; }
             bAlternate = true;
         }
         if (Exact(Rules, Physical)) { continue; }

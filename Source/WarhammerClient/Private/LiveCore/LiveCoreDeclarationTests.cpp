@@ -1841,6 +1841,16 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
             State.Options[0].Id.Equals(Ids[0]->AsString(), ESearchCase::CaseSensitive) &&
             State.Options[1].Id.Equals(Ids[1]->AsString(), ESearchCase::CaseSensitive);
     };
+    const auto Token = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"))->GetObjectField(Id);
+    const auto Origin = MakeShared<FJsonObject>();
+    Origin->SetStringField(TEXT("split_id"), TEXT("Split.1"));
+    Origin->SetStringField(TEXT("source_unit_instance_id"), TEXT("PreviousUnit"));
+    Origin->SetNumberField(TEXT("successor_index"), 2);
+    Token->SetObjectField(TEXT("split_origin"), Origin);
+    TestTrue(TEXT("An invalid split index does not confirm a formation"), Blocked(DeclarationWire(Root)));
+    Token->RemoveField(TEXT("split_origin"));
+
     // A different roster can use a larger squad with the same unit ID.
     // Preserve finite actions only for full, consistent membership.
     for (const TCHAR* Unit : {TEXT("army-alpha:scout-redeploy-unit"), TEXT("army-beta:scout-redeploy-unit")})
