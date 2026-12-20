@@ -1,0 +1,149 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "ec647f5505a2e7ff5fd68a8d85e8113a6ede8b1d",
+  "criteria": "ecac73acdf5d9d88eb494329dac20b5324e529ce",
+  "runtimeSource": "1aa96baba86a5986a12651ba6ea16e8f99a6f5f7",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 996967089,
+    "executableSha256": "01228ce2502fb2281cefcf0eea9240af7914f935d9e174382efb764bfe9ff71d",
+    "inventory": {
+      "privatePath": ".local/development/p5squad494-outside-copy.json",
+      "sha256": "ecadba4b0afd5ac2acdf1f4d6a872adc8aba5ba7e219a2b31744d8516336311f"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5squad494-package-result.json",
+      "sha256": "eb4ec4b6f83c3f25fc10e5fd7a400964553992aef32ea9c760e7d49ec490623a"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T151546Z-4d1e3a1f/uat-stdout.log",
+      "sha256": "9266cdcec743b375b97e02db1db1414a3159f65f58fdcdbbd148dc23ffd2264c"
+    },
+    "startedUtc": "2026-12-20T15:15:46.7244978Z",
+    "finishedUtc": "2026-12-20T15:17:47.6253169Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5squad494-offline.json",
+    "sha256": "9047823965f8abb0cca63d7898c35235a5f08b53cff703c722e8fa3787331c70"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T151847Z-8c06dd2cdfe2443689f0835041d758aa/result.json",
+        "sha256": "e36de3e8d2e8090a093acbfd688aca43fa393021b5dffea06e6b931b42774ddb"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T151924Z-03b401501f494688a479d30452737041/result.json",
+        "sha256": "8add1bf51eb6dfd99778cb1b09f4359fb58af752c8abe56cb6a8067ef52847a0"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T151924Z-c15efec287ed493b98ff9ff7c9621199/receipt.json",
+        "sha256": "28dccee6695aeb2e0a1621f870e0605f98c2e5eb8184f588ea7255bb120d89a1"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 233,
+      "report": {
+        "privatePath": ".local/development/p5squad494-unit-20261220T151751Z/result.json",
+        "sha256": "52fe012e2c0feeffe150d6baa630ded4cd4d87bfc2d3269360b0b2cfeaac1f2e"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T152014Z-a31619590b5e4a16b23a626a408d4674/result.json",
+        "sha256": "c947190dc3ff92be046444993d5b42edce3f32fc0de76df913b625f77cb73054"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5squad494-attach-result.json",
+        "sha256": "2caedc81bccbdce18b41ff9978ab3f6edf48aa4f40b485f8574d9edc5121792e"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T152002Z-668b25ac9e654b8d9e00301a7e614585/receipt.json",
+        "sha256": "d112f79cb7358ac471dce55da7d2beeeaf56d3b6a9071d283face91eebe218e9"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T152039Z-86fd974b2f4f49b5a489a48bd3b3ce5b/result.json",
+        "sha256": "951bcc4b080f33dc95ae8f25d3e66dcbf2fafc041eac413b8d3b050334456578"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T152040Z-0487ca24683c4dc898ece29c008ea331/receipt.json",
+        "sha256": "d7fabae2adc5728534b5a6f2befcf7f0088e67fc6fc284bfb07c9e1e816a76ec"
+      }
+    },
+    "NormalSquad494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5squad494-ingress-20261220T152243Z/result.json",
+        "sha256": "4de16bd290229351b988f8456e32835cb6456c0f277a3561d441033ab8ed0129"
+      },
+      "resultSummary": "PASS - both histories confirm one Normal declaration, two Scout rifles, unchanged CP and A's unanswered groups.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5squad494-real-recovery-check.json",
+        "sha256": "cef42cd89bcf3440f84d17fb8f1b5257de0a4ea7f223f2dde64a6aafad11946c"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T152117Z-777024c9df1c4593b1b32e24dcc1b20a/receipt.json",
+        "sha256": "a64057b9720296fad02f6dc9cd8e7b358e348cd4d9d7fd361587670265f17bb4"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 691,
+    "report": {
+      "privatePath": ".local/development/p5squad494-verifier.json",
+      "sha256": "a5cd5b62535efc3f8f6f124e5310b57b46ee78843786930c60a341e47068ab21"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1188,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5squad494-code.md",
+      "sha256": "d83af4bfd81821726a4d852cd06de52f9ffd0237f441d040403c6ccb124d49c2"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5squad494-req.md",
+      "sha256": "9960719c98d5b6e2b394031e33912f151f4f27f32fe7264ebc3f3404665b1f92"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-normal-squad-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64, Core 49.4.0, two five-model Scout squads after B declines Fire Overwatch. No group submission, further rolls or conclusion on the separate Ranger timeout. Linux remains untested.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}

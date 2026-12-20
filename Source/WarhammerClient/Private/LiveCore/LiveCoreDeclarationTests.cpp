@@ -282,6 +282,9 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FStri
 
 namespace LiveCoreDeclarationTest
 {
+bool ScoutRifles(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Proposal,
+    const FString& Enemy, const TCHAR* Type);
+
 // Synthetic 49.4 controls. Use the same public board as the paid activation test.
 // Reverse candidate order and keep one unavailable bearer between eligible rows.
 bool LoadSnap(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game)
@@ -345,7 +348,50 @@ bool LoadSnap(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FS
     Proposal->SetField(TEXT("selected_shooting_type"), MakeShared<FJsonValueNull>());
     Proposal->SetStringField(TEXT("source_decision_request_id"), Origin);
     Proposal->SetStringField(TEXT("source_decision_result_id"), Result);
+    return ScoutRifles(View, Proposal, Enemy, TEXT("snap"));
+}
 
+// Synthetic alternative after B declines. Both ledgers still show one CP.
+bool LoadNormalSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game)
+{
+    TSharedPtr<FJsonObject> Fixture;
+    if (!LiveCoreOverwatchTest::Build(Test, Root, Game) || !LoadDeclaration(Fixture)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = Fixture->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    const auto Proposal = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+    const FString Shooter = TEXT("army-alpha:scout-redeploy-unit");
+    const FString Request = TEXT("view-request-") + FString::ChrN(64, TEXT('a'));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("shooting"));
+    View->SetArrayField(TEXT("public_stratagem_use_records"), {});
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    View->SetObjectField(TEXT("pending_proposal"), Proposal);
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    Board->SetStringField(TEXT("request_id"), Request);
+    Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {MakeShared<FJsonValueString>(Shooter)});
+    Pending->GetObjectField(TEXT("interaction"))->SetArrayField(TEXT("selected_entity_ids"), {MakeShared<FJsonValueString>(Shooter)});
+    Pending->SetStringField(TEXT("request_id"), Request);
+    Proposal->SetStringField(TEXT("request_id"), Request);
+    Proposal->SetStringField(TEXT("game_id"), Game);
+    Proposal->SetNumberField(TEXT("battle_round"), 1);
+    Proposal->SetStringField(TEXT("unit_instance_id"), Shooter);
+    Proposal->SetStringField(TEXT("source_decision_request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('b')));
+    Proposal->SetStringField(TEXT("source_decision_result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('c')));
+    if (!ScoutRifles(View, Proposal, TEXT("army-beta:scout-redeploy-unit"), TEXT("normal"))) { return false; }
+    const auto& Candidates = Proposal->GetArrayField(TEXT("target_candidates"));
+    for (int32 I : {0, 1})
+    {
+        Candidates[I]->AsObject()->SetArrayField(TEXT("targeting_rule_ids"),
+            {MakeShared<FJsonValueString>(TEXT("core-rules:benefit-of-cover"))});
+    }
+    return true;
+}
+
+bool ScoutRifles(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Proposal,
+    const FString& Enemy, const TCHAR* Type)
+{
+    const FString Shooter = Proposal->GetStringField(TEXT("unit_instance_id"));
+    const FString Request = Proposal->GetStringField(TEXT("request_id"));
     const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
     const auto& Members = Units->GetObjectField(Shooter)->GetArrayField(TEXT("model_instance_ids"));
     const auto& Targets = Units->GetObjectField(Enemy)->GetArrayField(TEXT("model_instance_ids"));
@@ -384,7 +430,7 @@ bool LoadSnap(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FS
         if (bLegal)
         {
             Shot->SetStringField(TEXT("observer_model_id"), Id);
-            Shot->SetArrayField(TEXT("shooting_types"), {MakeShared<FJsonValueString>(TEXT("snap"))});
+            Shot->SetArrayField(TEXT("shooting_types"), {MakeShared<FJsonValueString>(FString(Type))});
             Shot->SetArrayField(TEXT("target_in_range_model_ids"), {Targets[0], Targets[4]});
             Shot->SetArrayField(TEXT("target_visible_model_ids"), {Targets[0], Targets[1]});
             const auto Witness = MakeShared<FJsonObject>(*Shot->GetObjectField(TEXT("line_of_sight_witness")));
@@ -414,6 +460,191 @@ bool LoadSnap(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FS
     Proposal->SetArrayField(TEXT("target_candidates"), MoveTemp(Candidates));
     return true;
 }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalSquadTest,
+    "Warhammer.LiveCore.Unit.Shooting.NormalSquad494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreNormalSquadTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic Normal offer"), LoadNormalSquad(*this, Root, TEXT("game-Test")))) { return false; }
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    const auto Read = [&]() { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error,
+        TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
+    if (!TestTrue(TEXT("A may choose four of five bearers after B declines"), Read() && State.Shooting &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::Shooting && State.Options.IsEmpty() &&
+        !State.Overwatch && State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
+        State.Shooting->bNormalSquad && !State.Shooting->bOverwatchSnap && !State.Shooting->bRangerRifle &&
+        State.Shooting->NormalGameId.Equals(TEXT("game-Test"), ESearchCase::CaseSensitive) && State.Shooting->SnapGameId.IsEmpty() &&
+        State.Shooting->Weapons.Num() == 5 && State.Shooting->EligibleCount == 4 && State.Shooting->EligibleIndex == INDEX_NONE))
+    { return false; }
+    const auto Offer = State.Shooting;
+    const auto Proposal = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));
+    const auto& Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
+    TestEqualSensitive(TEXT("A shoots"), Offer->UnitId, FString(TEXT("army-alpha:scout-redeploy-unit")));
+    TestEqualSensitive(TEXT("B is targeted"), Offer->TargetUnitId, FString(TEXT("army-beta:scout-redeploy-unit")));
+    TestEqualSensitive(TEXT("Third copy stays unavailable"), Offer->Weapons[2].UnavailableReason, FString(TEXT("out_of_range")));
+    for (int32 I = 0; I < Weapons.Num(); ++I)
+    {
+        const FString Id = Weapons[I]->AsObject()->GetStringField(TEXT("model_instance_id"));
+        TestEqualSensitive(TEXT("Number and bearer follow inventory order"), Offer->WeaponLabel(I),
+            FString::Printf(TEXT("%s\n%d. Core bolt rifle"), *Id, I + 1));
+    }
+    const FString Command = TEXT("normal-squad-test");
+    constexpr auto Hold = ELiveCoreShootingChoice::HoldFire;
+    FLiveCoreShootingReview Review;
+    TestTrue(TEXT("No default selection or combined Hold Fire"), MakeShootingCommand(State, *Offer, Command).IsEmpty() &&
+        !Review.Begin(Offer, {0}, Hold) && MakeShootingCommand(State, *Offer, Command, {0}, Hold).IsEmpty());
+    for (const TArray<int32>& Invalid : TArray<TArray<int32>>{{}, {0, 0}, {2}, {1, 2}, {-1}, {5}, {0, 1, 2, 3, 4}})
+    {
+        TestTrue(TEXT("Invalid or empty Fire selection cannot be reviewed or serialized"),
+            !Review.Begin(Offer, Invalid) && MakeShootingCommand(State, *Offer, Command, Invalid).IsEmpty());
+    }
+
+    // Explicit Hold Fire and all 15 nonempty subsets, selected in reverse order.
+    const TArray<int32> Eligible = {0, 1, 3, 4};
+    for (int32 Mask = 0; Mask < (1 << Eligible.Num()); ++Mask)
+    {
+        TArray<int32> Selected;
+        for (int32 Bit = Eligible.Num() - 1; Bit >= 0; --Bit)
+        {
+            if (Mask & (1 << Bit)) { Selected.Add(Eligible[Bit]); }
+        }
+        const auto Choice = Mask == 0 ? Hold : ELiveCoreShootingChoice::Fire;
+        Boundary::FCommandEnvelope Wire;
+        Boundary::FReadError ReadError;
+        if (!TestTrue(TEXT("Review one explicit choice against the issued request"),
+            Review.Begin(Offer, Selected, Choice) && Review.Matches(Offer) && Review.Holding() == (Mask == 0) &&
+            !Review.Begin(Offer, {0}) && Boundary::ReadCommandEnvelope(
+                MakeShootingCommand(State, *Offer, Command, Selected, Choice), Wire, ReadError, Boundary::EWireProfile::Contract49) &&
+            Wire.RequestId && Wire.RequestId->Equals(Proposal->GetStringField(TEXT("request_id")), ESearchCase::CaseSensitive) &&
+            Wire.ExpectedSessionRevision == Offer->Revision && Wire.SubmissionKind == TEXT("parameterized_payload"))) { return false; }
+        const auto Body = Wire.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+        const auto& Rows = Body->GetArrayField(TEXT("declarations"));
+        if (!TestTrue(TEXT("Only the reviewed rifles, no payment or deck selection"),
+            Body->Values.Num() == 10 && Body->GetStringField(TEXT("proposal_kind")) == TEXT("shooting_declaration") &&
+            Body->GetStringField(TEXT("proposal_request_id")).Equals(*Wire.RequestId, ESearchCase::CaseSensitive) &&
+            Body->GetStringField(TEXT("player_id")) == TEXT("player-a") && Body->GetNumberField(TEXT("battle_round")) == 1 &&
+            Body->HasTypedField<EJson::Null>(TEXT("firing_deck_selection")) && Rows.Num() == Selected.Num())) { return false; }
+        for (const TCHAR* Key : {TEXT("unit_instance_id"), TEXT("source_decision_request_id"),
+            TEXT("source_decision_result_id"), TEXT("visibility_cache_key")})
+        { TestEqualSensitive(TEXT("Exact issued context"), Body->GetStringField(Key), Proposal->GetStringField(Key)); }
+        int32 Next = 0;
+        for (int32 I = 0; I < Weapons.Num(); ++I)
+        {
+            TestEqual(TEXT("Review reflects each chosen bearer"), Review.Includes(I), Selected.Contains(I));
+            if (!Selected.Contains(I)) { continue; }
+            const auto Rifle = Weapons[I]->AsObject();
+            const auto Row = Rows[Next++]->AsObject();
+            TestEqualSensitive(TEXT("Bearer in issued order"), Row->GetStringField(TEXT("attacker_model_instance_id")),
+                Rifle->GetStringField(TEXT("model_instance_id")));
+            for (const TCHAR* Key : {TEXT("weapon_instance_id"), TEXT("wargear_id"), TEXT("weapon_profile_id")})
+            { TestEqualSensitive(TEXT("Exact rifle and profile"), Row->GetStringField(Key), Rifle->GetStringField(Key)); }
+            TestEqualSensitive(TEXT("One opposing squad"), Row->GetStringField(TEXT("target_unit_instance_id")), Offer->TargetUnitId);
+            TestTrue(TEXT("Only Normal shooting"), Row->Values.Num() == 9 &&
+                Row->GetStringField(TEXT("shooting_type")).Equals(TEXT("normal"), ESearchCase::CaseSensitive) &&
+                Row->GetArrayField(TEXT("selected_weapon_ability_ids")).IsEmpty() &&
+                Row->HasTypedField<EJson::Null>(TEXT("firing_deck_source_unit_instance_id")) &&
+                Row->HasTypedField<EJson::Null>(TEXT("firing_deck_source_model_instance_id")));
+        }
+        Review.Cancel();
+        TestTrue(TEXT("Cancel clears the review"), !Review.Matches(Offer) && !Review.Holding());
+    }
+    TestTrue(TEXT("Same-revision refresh invalidates both choices"), Review.Begin(Offer, {}, Hold) && Read() &&
+        State.Shooting && State.Shooting->Revision == Offer->Revision && !Review.Matches(State.Shooting) &&
+        MakeShootingCommand(State, *Offer, Command, {}, Hold).IsEmpty() && MakeShootingCommand(State, *Offer, Command, {0}).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalSquadScopeTest,
+    "Warhammer.LiveCore.Unit.Shooting.NormalSquadScope494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreNormalSquadScopeTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic Normal scope"), LoadNormalSquad(*this, Root, TEXT("game-Test")))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    const auto& Rifles = Proposal->GetArrayField(TEXT("available_weapons"));
+    const auto Candidates = Proposal->GetArrayField(TEXT("target_candidates"));
+    const auto Shot = Candidates[0]->AsObject();
+    const auto Witness = Shot->GetObjectField(TEXT("line_of_sight_witness"));
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    const auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494, const TCHAR* Viewer = TEXT("player-a"))
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Unsupported = [&]()
+    {
+        return !State.Shooting && !State.Overwatch && State.Options.IsEmpty() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+    };
+    TestTrue(TEXT("49.3 cannot use the five-rifle editor"), Read(ECoreProfile::Core493) && Unsupported());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("B cannot answer for A"), Read(ECoreProfile::Core494, TEXT("player-b")) && !State.Shooting &&
+        State.Options.IsEmpty() && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    if (!TestTrue(TEXT("Valid 49.4 offer"), Read() && State.Shooting)) { return false; }
+    const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key,
+        const TSharedPtr<FJsonValue>& Bad)
+    {
+        const auto Saved = Object->TryGetField(Key);
+        Object->SetField(Key, Bad);
+        TestTrue(Label, Read() && Unsupported());
+        Object->SetField(Key, Saved);
+    };
+    const auto Str = [](const TCHAR* S) { return MakeShared<FJsonValueString>(FString(S)); };
+    const auto List = [](TArray<TSharedPtr<FJsonValue>> Rows) { return MakeShared<FJsonValueArray>(MoveTemp(Rows)); };
+    Block(TEXT("Outer game mismatch"), Root, TEXT("game_id"), Str(TEXT("other")));
+    Block(TEXT("Only A's turn"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("No Movement context"), View, TEXT("current_battle_phase"), Str(TEXT("movement")));
+    Block(TEXT("No earlier use"), View, TEXT("public_stratagem_use_records"), List({MakeShared<FJsonValueObject>(MakeShared<FJsonObject>())}));
+    for (const auto& Ledger : View->GetArrayField(TEXT("public_command_point_ledgers")))
+    { Block(TEXT("Both players retain one CP"), Ledger->AsObject(), TEXT("command_points"), MakeShared<FJsonValueNumber>(0)); }
+    Block(TEXT("Selected type must be Normal"), Proposal, TEXT("selected_shooting_type"), Str(TEXT("snap")));
+    Block(TEXT("Earlier request is distinct"), Proposal, TEXT("source_decision_request_id"), Proposal->TryGetField(TEXT("request_id")));
+    Block(TEXT("One rifle per bearer"), Rifles[0]->AsObject(), TEXT("model_instance_id"), Rifles[1]->AsObject()->TryGetField(TEXT("model_instance_id")));
+    Block(TEXT("Distinct copies"), Rifles[0]->AsObject(), TEXT("weapon_instance_id"), Rifles[1]->AsObject()->TryGetField(TEXT("weapon_instance_id")));
+    Block(TEXT("No friendly target"), Shot, TEXT("target_unit_instance_id"), Proposal->TryGetField(TEXT("unit_instance_id")));
+    Block(TEXT("No Snap row"), Shot, TEXT("shooting_types"), List({Str(TEXT("snap"))}));
+    Block(TEXT("No unknown targeting rule"), Shot, TEXT("targeting_rule_ids"), List({Str(TEXT("other"))}));
+    Block(TEXT("Unsupported reason"), Candidates[2]->AsObject(), TEXT("violation_code"), Str(TEXT("other")));
+    Block(TEXT("Observer follows its rifle"), Witness, TEXT("observer_model_id"), Candidates[1]->AsObject()->TryGetField(TEXT("observer_model_id")));
+    Block(TEXT("Stale visibility key"), Witness, TEXT("los_cache_key"), Str(TEXT("other")));
+    Block(TEXT("Unseen member"), Shot, TEXT("target_visible_model_ids"), Witness->TryGetField(TEXT("target_model_ids")));
+    Block(TEXT("Friendly model in range"), Shot, TEXT("target_in_range_model_ids"), List({Shot->TryGetField(TEXT("observer_model_id"))}));
+    Block(TEXT("Conflicting evidence"), Witness->GetArrayField(TEXT("model_records"))[0]->AsObject()->GetObjectField(TEXT("evidence")),
+        TEXT("model_visible"), MakeShared<FJsonValueBoolean>(false));
+    auto Fewer = Candidates;
+    const auto Unavailable = MakeShared<FJsonObject>(*Candidates[2]->AsObject());
+    for (const TCHAR* Key : {TEXT("weapon_instance_id"), TEXT("weapon_ability_selection_context")})
+    { Unavailable->SetField(Key, Shot->TryGetField(Key)); }
+    Fewer[0] = MakeShared<FJsonValueObject>(Unavailable);
+    Block(TEXT("Three eligible copies cannot fall back to single-model shooting"), Proposal, TEXT("target_candidates"), List(MoveTemp(Fewer)));
+
+    if (!TestTrue(TEXT("Restored Normal offer"), Read() && State.Shooting && State.PublicPoints)) { return false; }
+    const auto Offer = State.Shooting;
+    const auto Stale = [&]()
+    {
+        return MakeShootingCommand(State, *Offer, TEXT("normal"), {0, 4}).IsEmpty() &&
+            MakeShootingCommand(State, *Offer, TEXT("normal"), {}, ELiveCoreShootingChoice::HoldFire).IsEmpty();
+    };
+    State.PublicPoints->CommandB = 0;
+    TestTrue(TEXT("Stale payment blocks Fire and Hold Fire"), Stale());
+    State.PublicPoints->CommandB = 1;
+    State.bHandoffPending = true;
+    TestTrue(TEXT("Handoff blocks both choices"), Stale());
+    State.bHandoffPending = false;
+    State.Models.RemoveAt(0);
+    TestTrue(TEXT("Stale squad blocks both choices"), Stale());
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchSnapTest,

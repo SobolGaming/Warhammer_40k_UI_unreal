@@ -1086,26 +1086,26 @@ FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FS
 namespace LiveCoreDeclarationTest
 {
 bool LoadSnap(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game);
+bool LoadNormalSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game);
 FString DeclarationWire(const TSharedPtr<FJsonObject>& Root);
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchSnapReceiptsTest,
-    "Warhammer.LiveCore.Unit.Shooting.OverwatchSnapReceipts494", CreationFlags)
-bool FLiveCoreOverwatchSnapReceiptsTest::RunTest(const FString& Parameters)
+static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, bool bNormal)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
     namespace Wire = Warhammer::Migration::E01;
     FString Legacy, Id;
-    if (!LoadActivePlayerMetadata(*this, Legacy, Id)) { return false; }
-    Legacy.ReplaceInline(TEXT("player-a"), TEXT("player-b"));
+    if (!LoadActivePlayerMetadata(Test, Legacy, Id)) { return false; }
+    const TCHAR* Viewer = bNormal ? TEXT("player-a") : TEXT("player-b");
+    if (!bNormal) { Legacy.ReplaceInline(TEXT("player-a"), Viewer); }
     FString Active = Legacy.Replace(TEXT("49.3.0"), TEXT("49.4.0"));
     Active.ReplaceInline(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
         TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
     TSharedPtr<FJsonObject> Metadata, Root;
     Wire::FReadError Error;
-    if (!TestTrue(TEXT("Synthetic B metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
+    if (!Test.TestTrue(TEXT("Synthetic Scout session metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
     const FString Game = Metadata->GetStringField(TEXT("game_id"));
-    if (!LiveCoreDeclarationTest::LoadSnap(*this, Root, Game)) { return false; }
+    if (!(bNormal ? LiveCoreDeclarationTest::LoadNormalSquad(Test, Root, Game) : LiveCoreDeclarationTest::LoadSnap(Test, Root, Game))) { return false; }
     Root->SetStringField(TEXT("session_id"), Id);
     const FString Projection = LiveCoreDeclarationTest::DeclarationWire(Root);
     FScopedOpenCredentials Credentials;
@@ -1116,32 +1116,32 @@ bool FLiveCoreOverwatchSnapReceiptsTest::RunTest(const FString& Parameters)
         TArray<FOpenRequestAttempt> Attempts;
         const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
         Access::RecordAndBlockRequests(Client.Get(), Attempts);
-        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-b"));
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, Viewer);
         Access::ExistingReply(Client.Get(), 200, Active, Id);
         Access::ProjectionReply(Client.Get(), 200, Projection);
         const auto& State = Client->GetState();
         const auto Offer = State.Shooting;
         FLiveCoreShootingReview Review;
-        if (!TestTrue(TEXT("Current Snap selection"), Attempts.Num() == 2 && Offer && Offer->bOverwatchSnap &&
+        if (!Test.TestTrue(TEXT("Current Scout selection"), Attempts.Num() == 2 && Offer && Offer->bOverwatchSnap != bNormal && Offer->bNormalSquad == bNormal &&
             !Review.Confirm(*Client) && Review.Begin(Offer, {4}))) { return false; }
         if (Reply == EReply::Transport)
         {
             const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
             Access::RecordAndBlockRequests(Default.Get(), Attempts);
-            Default->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-b"));
+            Default->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, Viewer);
             Access::ExistingReply(Default.Get(), 200, Legacy, Id);
             Access::MutableState(Default.Get()) = State;
-            TestTrue(TEXT("Default session blocks injected review"), !Review.Confirm(*Default) && Attempts.Num() == 4);
+            Test.TestTrue(TEXT("Default session blocks injected review"), !Review.Confirm(*Default) && Attempts.Num() == 4);
             Default->Shutdown();
         }
         Attempts.Reset();
-        if (!TestTrue(TEXT("One B command clears the review"), Review.Confirm(*Client) &&
+        if (!Test.TestTrue(TEXT("One player command clears the review"), Review.Confirm(*Client) &&
             !Review.Confirm(*Client) && !State.Shooting && !State.PublicPoints && !Client->BeginPlayerHandoff() &&
             Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator && Attempts[0].Verb == TEXT("POST")))
         { return false; }
         const FString Original = Access::PendingBody(Client.Get());
         Wire::FCommandEnvelope Command;
-        if (!TestTrue(TEXT("Retained original"), Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
+        if (!Test.TestTrue(TEXT("Retained original"), Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.ExpectedSessionRevision == Offer->Revision && Command.RequestId &&
             Command.RequestId->Equals(Offer->RequestId, ESearchCase::CaseSensitive))) { return false; }
         const bool bRejected = Reply == EReply::Recorded || Reply == EReply::Rejected;
@@ -1156,17 +1156,17 @@ bool FLiveCoreOverwatchSnapReceiptsTest::RunTest(const FString& Parameters)
             Access::CommandReply(Client.Get(), bRejected ? 422 : 200, FString::Printf(TEXT(R"({
                 "schema_version":"session-command-outcome-v47-contract","operation":"submit_parameterized_decision",
                 "command_id":"%s","accepted":%s,"committed":%s,"outcome_code":"%s","session":%s,
-                "checkpoint":{"session_revision":%d,"visibility_role":"player","viewer_player_id":"player-b",
+                "checkpoint":{"session_revision":%d,"visibility_role":"player","viewer_player_id":"%s",
                     "event_cursor":"%s","projection_state_hash":"%s"},
                 "event_range":{"from_cursor":"synthetic-cursor","to_cursor":"%s"}
             })"), *Command.CommandId, bRejected ? TEXT("false") : TEXT("true"),
                 Reply == EReply::Rejected ? TEXT("false") : TEXT("true"),
-                bRejected ? TEXT("proposal_invalid") : TEXT("command_committed"), *Session, Revision, *Cursor,
+                bRejected ? TEXT("proposal_invalid") : TEXT("command_committed"), *Session, Revision, Viewer, *Cursor,
                 *Metadata->GetStringField(TEXT("projection_state_hash")), *Cursor));
         }
         if (Reply == EReply::Accepted)
         {
-            TestTrue(TEXT("Committed advance retires the shot and reads B's projection"),
+            Test.TestTrue(TEXT("Committed advance retires the shot and reads the player projection"),
                 State.bLastCommandAccepted && State.bLastCommandCommitted && State.AcceptedActionCount == 1 &&
                 State.SessionRevision == Revision && Access::PendingBody(Client.Get()).IsEmpty() && Attempts.Num() == 2 &&
                 Attempts.Last().Verb == TEXT("GET") && !Attempts.Last().bAdministrator &&
@@ -1175,19 +1175,19 @@ bool FLiveCoreOverwatchSnapReceiptsTest::RunTest(const FString& Parameters)
         else
         {
             Client->Refresh();
-            TestTrue(TEXT("No automatic retry or replacement"), Attempts.Num() == 1 && !Client->BeginPlayerHandoff() &&
+            Test.TestTrue(TEXT("No automatic retry or replacement"), Attempts.Num() == 1 && !Client->BeginPlayerHandoff() &&
                 !Review.Confirm(*Client) && !State.Shooting && State.AcceptedActionCount == 0 &&
                 Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
             Client->ReconcileUnknown();
             if (bRejected)
             {
-                TestTrue(TEXT("Known refusals stay locked"), State.bLastCommandHasOutcome && !State.bLastCommandAccepted &&
+                Test.TestTrue(TEXT("Known refusals stay locked"), State.bLastCommandHasOutcome && !State.bLastCommandAccepted &&
                     !State.bUnknown && !State.bCanReconcile && State.bLastCommandCommitted == (Reply == EReply::Recorded) &&
-                    State.Status.Contains(TEXT("Snap Shooting")) && State.LastHttpStatus == 422 && Attempts.Num() == 1);
+                    State.Status.Contains(bNormal ? TEXT("Normal shooting") : TEXT("Snap Shooting")) && State.LastHttpStatus == 422 && Attempts.Num() == 1);
             }
             else
             {
-                TestTrue(TEXT("Only explicit reconciliation can repeat identical bytes"), State.bUnknown &&
+                Test.TestTrue(TEXT("Only explicit reconciliation can repeat identical bytes"), State.bUnknown &&
                     State.SessionRevision == Offer->Revision && Attempts.Num() == 2 && Attempts.Last().bMutation &&
                     Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
             }
@@ -1195,6 +1195,20 @@ bool FLiveCoreOverwatchSnapReceiptsTest::RunTest(const FString& Parameters)
         Client->Shutdown();
     }
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchSnapReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.OverwatchSnapReceipts494", CreationFlags)
+bool FLiveCoreOverwatchSnapReceiptsTest::RunTest(const FString& Parameters)
+{
+    return CheckScoutShootingReceipts(*this, false);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalSquadReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.NormalSquadReceipts494", CreationFlags)
+bool FLiveCoreNormalSquadReceiptsTest::RunTest(const FString& Parameters)
+{
+    return CheckScoutShootingReceipts(*this, true);
 }
 
 namespace LiveCoreDeclarationTest
