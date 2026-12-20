@@ -1,12 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 492, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 493, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-TAC3 — Keep Tactical missions into Movement
+
+[PR #113](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/113) merged at 2026-12-20 17:34:39 UTC as `ad7f86518428094959b69d8de579e938c0963808`. Branch `codex/p5-mission-replace-494` starts there. On **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`, distinguish the Event Companion end-of-Command replacement from New Orders. Keep 49.3.0 as default.
+
+**Paid redraws remain unverified.** A synthetic check on Core 49.4.0 showed that a selection hidden in the opponent’s card view was present in the opponent’s discard and replacement event projections. See [Core #877](https://github.com/SobolGaming/Warhammer_40k_AI/issues/877). Use disposable local games and the free choice only. Before accepting either paid path, verify owner-only choices stay private across current state, events and both player histories, and verify any required setup on the newly drawn card.
+
+### Implementation
+
+- [ ] Show each issued card title and the cost of replacing that card. Explain that keeping both is free. Check the active hand, viewer, game, phase, source, request and visible revision. Keep New Orders separate and preserve unrelated options.
+- [ ] Test stale controls, issued free and paid option IDs, guarded receipt handling and the switch from New Orders. A button must act only on the current decision.
+- [ ] Keep A’s two missions once in the real client and verify both histories through A’s first Movement unit choice. Check B’s Fixed missions and unchanged points and models. Paid replacement and Movement commands are separate work.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live replacement decline on 49.4.0.
+- [ ] **P5-TAC3-V1 — Check the replacement.** Open as A. Check both card names, the 1 CP cost and the free choice. Refresh and pass to B and back. Check B’s Fixed missions and that only A can act.
+- [ ] **P5-TAC3-V2 — Enter Movement.** Keep both cards once. Check the committed HTTP 200 receipt, one accepted action, the same hand and 1 CP and 0 VP each. Leave the first unit choice unanswered. Close and compare both histories.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-mission-replace-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
 
 ## P5-TAC2 — Identify New Orders targets and keep both cards
 
