@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "ad7f86518428094959b69d8de579e938c0963808",
+  "criteria": "be2cf6e0cbb0736786ad91246355879ae8697b83",
+  "runtimeSource": "2bf981416e29c4d016ae6f97a9845bb51b3cc6e9",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 998398641,
+    "executableSha256": "9931b4a50421dfed8b94466a1de14d67f6d53c30830001757404f6b4d7c5a245",
+    "inventory": {
+      "privatePath": ".local/development/p5replace494-outside-copy.json",
+      "sha256": "a3af31b3850b220862ed00f17d287b771a3fd8fcc70d6fd8262367c10bf2b3a2"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5replace494-package-result.json",
+      "sha256": "987fef3b15c206bf6fc019a059697208da24dfbfffa2f354f508320bc028ba16"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "d2e54f41cdd93691295d5dd7e91ea35a1bfa3688",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5replace494-visible-20261220T174416Z-9368288472cc4823a6f8f29b9b93c6cc/result.json",
+    "sha256": "e4fcbec674c11cb1f090a6449453d60314cbd7b5029ad231904f72c5820a1cc7"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T17:44:16.4237353Z",
+    "finishedUtc": "2026-12-20T17:45:46.9689084Z",
+    "gameLifetimeSeconds": 87.7110722,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 14,
+    "index": {
+      "privatePath": ".local/development/p5replace494-visible-captures/index.json",
+      "sha256": "5fc0b72154fb80d98b62208dcc855e0e8daf35583666003d913264f346399771"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5replace494-screen-verify.json",
+    "sha256": "37c06d0856315f3e6442f7f25382a4c3c6e6e7100ad5c80e52815afd4a8ed5ac"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5replace494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T17:45:48.7123896Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5replace494-visible-20261220T174416Z-9368288472cc4823a6f8f29b9b93c6cc/native.log",
+    "sha256": "8f401d54da7c22e6b8698c3ac2eaa8eeeb8637d98c20f79b4b26f2e43e2e6441"
+  },
+  "closeMarkers": 1,
+  "P5-TAC3-V1": "At 1201×721 A saw End of Command, free Keep both missions and separate replacement offers for Beacon and Display of Might at 1 CP apiece. Refresh and A → B → A left zero accepted actions. B waited with Fixed missions and no replacement buttons.",
+  "P5-TAC3-V2": "A chose Keep both missions once. HTTP 200 and one accepted action led to Movement with 1 CP and 0 VP each. Session confirmed both active titles and a committed receipt. Action still offered one deployed unit and two reserve units. No Movement choice was submitted.",
+  "limits": "Windows x64 on Core 49.4.0. Two active Tactical missions for A and Fixed for B. One live decline of end-of-Command replacement. No live payment, Movement command or scoring choice. Linux remains untested."
+}

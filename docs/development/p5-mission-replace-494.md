@@ -86,6 +86,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5replace494-client-executable.txt -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5replace494-native.json) and [P5-TAC3-V1 and V2](../plans/evidence/2026-12-20-p5replace494-visible.json) passed. Reproduction is optional.
+
 ## P5-TAC3-V1 — Check the replacement
 
 1. Enter the printed session ID and choose **Open existing session** as A. Check the end-of-Command replacement, 1 CP and 0 VP each. Check each **Replace** action against the corresponding active card. It should cost 1 CP. Check **Keep both missions**. Scroll over the description if needed.
