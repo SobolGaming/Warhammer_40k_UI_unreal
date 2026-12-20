@@ -124,8 +124,12 @@ public:
             Offer->EligibleUnitId.IsEmpty() || !Offer->RequestId.Equals(State.RequestId, ESearchCase::CaseSensitive) ||
             Offer->Revision != State.SessionRevision || Offer->ProjectionVersion != State.ProjectionVersion)
         { return Finish(TEXT("A needs a bound Counteroffensive offer for 2 CP.")); }
+        if (bUse && !Offer->Binding)
+        { return Finish(TEXT("The live Counteroffensive catalog or CP did not bind a paid target.")); }
+        if (bUse && !LiveCoreProtocol::CanReviewCounteroffensive(State))
+        { return Finish(TEXT("The bound target did not match the current player, points or request.")); }
         if (bUse && !ReviewOnA(State))
-        { return Finish(TEXT("Expected only local review and cancellation of A's current offer.")); }
+        { return Finish(TEXT("Local review, cancellation or stale action checks failed.")); }
         if (Step == EStep::OpenA)
         {
             Original = Offer;

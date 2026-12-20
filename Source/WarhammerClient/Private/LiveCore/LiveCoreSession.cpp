@@ -3902,7 +3902,9 @@ TSharedPtr<const FLiveCoreCounterOffer> CounterOffer(const TSharedPtr<FJsonObjec
         return Boolean(Policy, Key, Value) && Value == Expected;
     };
     if (!bDiagnostic && State.PublicPoints && State.PublicPoints->CommandA == 2 &&
-        IsString(Definition, TEXT("source_id"), *Record) && Definition->Values.Num() == 15 &&
+        // Core projects record_id into the viewer’s namespace. The definition’s
+        // source_id stays public and is checked independently above.
+        ScoringAlias(Record, TEXT("view-record-")) && Definition->Values.Num() == 15 &&
         IsString(Definition, TEXT("when_descriptor"),
             TEXT("Fight step of your opponent's Fight phase, just after an enemy unit has resolved its attacks.")) &&
         IsString(Definition, TEXT("target_descriptor"), TEXT("one eligible unit from the player's army that can fight")) &&

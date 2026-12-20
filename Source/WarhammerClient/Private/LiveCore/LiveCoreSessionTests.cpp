@@ -6199,7 +6199,7 @@ bool BuildCounterUseControl(FAutomationTestBase& Test, FPileInControl& C)
     }
     const auto Catalog = C.Proposal->GetObjectField(TEXT("catalog_record"));
     const auto Definition = Catalog->GetObjectField(TEXT("definition"));
-    Catalog->SetStringField(TEXT("record_id"), Definition->GetStringField(TEXT("source_id")));
+    Catalog->SetStringField(TEXT("record_id"), TEXT("view-record-") + FString::ChrN(64, TEXT('e')));
     Definition->SetStringField(TEXT("when_descriptor"),
         TEXT("Fight step of your opponent's Fight phase, just after an enemy unit has resolved its attacks."));
     Definition->SetStringField(TEXT("target_descriptor"), TEXT("one eligible unit from the player's army that can fight"));
@@ -6321,11 +6321,34 @@ bool FLiveCoreCounterBinding494Test::RunTest(const FString& Parameters)
     const auto Balance = C.View->GetArrayField(TEXT("public_command_point_ledgers"))[0]->AsObject();
     Balance->SetNumberField(TEXT("command_points"), 1);
     TestTrue(TEXT("Unreviewed balance keeps only decline"), Read() && C.State.CurrentDecline() && !Review.Begin(C.State));
+    Balance->SetNumberField(TEXT("command_points"), 3);
+    TestTrue(TEXT("Only the exact 2 CP case can be reviewed"), Read() && C.State.CurrentDecline() && !Review.Begin(C.State));
     Balance->SetNumberField(TEXT("command_points"), 2);
     const auto Catalog = C.Proposal->GetObjectField(TEXT("catalog_record"));
-    Catalog->SetStringField(TEXT("record_id"), TEXT("other"));
-    TestTrue(TEXT("Unrecognized catalog cannot be sent"), Read() && !Review.Begin(C.State));
-    Catalog->SetStringField(TEXT("record_id"), Catalog->GetObjectField(TEXT("definition"))->GetStringField(TEXT("source_id")));
+    const auto Definition = Catalog->GetObjectField(TEXT("definition"));
+    const auto Policy = Definition->GetObjectField(TEXT("restriction_policy"));
+    Policy->SetBoolField(TEXT("once_per_target_per_phase"), true);
+    TestTrue(TEXT("An unexpected restriction blocks payment"), Read() && C.State.CurrentDecline() && !Review.Begin(C.State));
+    Policy->SetBoolField(TEXT("once_per_target_per_phase"), false);
+    const FString TriggerText = Definition->GetStringField(TEXT("when_descriptor"));
+    Definition->SetStringField(TEXT("when_descriptor"), TEXT("Different timing"));
+    TestTrue(TEXT("Changed timing text blocks payment"), Read() && C.State.CurrentDecline() && !Review.Begin(C.State));
+    Definition->SetStringField(TEXT("when_descriptor"), TriggerText);
+    TestTrue(TEXT("The original offer still binds"), Read() && CanReviewCounteroffensive(C.State));
+    const FString IssuedRecord = Catalog->GetStringField(TEXT("record_id"));
+    const FString SourceId = Definition->GetStringField(TEXT("source_id"));
+    for (const FString& Invalid : {SourceId, TEXT("view-record-") + FString::ChrN(63, TEXT('e')),
+        TEXT("view-request-") + FString::ChrN(64, TEXT('e')), TEXT("view-record-") + FString::ChrN(64, TEXT('G'))})
+    {
+        Catalog->SetStringField(TEXT("record_id"), Invalid);
+        TestTrue(TEXT("A source ID or malformed record cannot be sent"), Read() &&
+            C.State.CurrentDecline() && !Review.Begin(C.State));
+    }
+    Catalog->SetStringField(TEXT("record_id"), IssuedRecord);
+    Definition->SetStringField(TEXT("source_id"), IssuedRecord);
+    TestTrue(TEXT("The catalog alias cannot replace the rule source"), Read() && !Review.Begin(C.State));
+    Definition->SetStringField(TEXT("source_id"), SourceId);
+    TestTrue(TEXT("The two issued identities restore review"), Read() && CanReviewCounteroffensive(C.State));
     const auto Trigger = C.Proposal->GetObjectField(TEXT("context"))->GetObjectField(TEXT("trigger_payload"));
     Trigger->SetArrayField(TEXT("eligible_unit_instance_ids"),
         {MakeShared<FJsonValueString>(C.Unit), MakeShared<FJsonValueString>(C.Target)});
