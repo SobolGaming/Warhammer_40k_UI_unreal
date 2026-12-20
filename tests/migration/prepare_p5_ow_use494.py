@@ -39,15 +39,25 @@ def require(ok, reason):
         raise SystemExit(f"P5 Fire Overwatch use failed - {reason}")
 
 
-def positions(actor, moved, *, short=False, solo=False):
+def scout_layout(*, layout="standard", short=False, solo=False):
+    # Keep the existing short and solo callers. New fixtures pass a single layout name.
+    require(layout in ("standard", "short", "solo", "full") and sum((layout != "standard", short, solo)) <= 1,
+            "unknown or conflicting Scout layout")
+    return "solo" if solo else "short" if short else layout
+
+
+def positions(actor, moved, **formation):
     # Keep the canonical roster, terrain and reserves. Deploy near the left edge.
-    require(not (short and solo), "conflicting Scout positions")
-    if solo and moved and actor == A:
+    layout = scout_layout(**formation)
+    if layout == "full" and moved and actor == A:
+        # The first column moves 5.8 inches. The second keeps its four-inch move.
+        return [(1, 37.2), (1, 39), (1, 40.8), (2.8, 39), (2.8, 40.8)]
+    if layout == "solo" and moved and actor == A:
         # A's first column moves 2.2 inches, the second moves 0.4.
         return [(1, 40.8), (1, 42.6), (1, 44.4), (2.8, 42.6), (2.8, 44.4)]
     y = (39 if moved else 43) if actor == A else 17
     points = [(1.0 + 1.8 * (i // 3), y + (1.8 if actor == A else -1.8) * (i % 3)) for i in range(5)]
-    if short and moved and actor == A:
+    if layout == "short" and moved and actor == A:
         # Only the Scout starting at (2.8, 44.8) takes a shorter Normal Move.
         points[4] = (2.8, 42.6)
     return points
@@ -57,7 +67,7 @@ def pose(x, y, facing):
     return dict(position=dict(x=x, y=y, z=0), facing=dict(degrees=facing))
 
 
-def board(view, *, moved, short=False, solo=False):
+def board(view, *, moved, **formation):
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
     groups = {player: {} for player in PLAYERS}
     reserves = []
@@ -78,7 +88,7 @@ def board(view, *, moved, short=False, solo=False):
         groups[owner][model] = (x, y)
     deep, strategic = ow.p4.normal.RESERVES
     require(sorted(reserves) == sorted([(deep, "deep_strike")] * 3 + [(strategic, "strategic_reserves")])
-            and all(sorted(groups[p].values()) == sorted(positions(p, moved, short=short, solo=solo)) for p in PLAYERS),
+            and all(sorted(groups[p].values()) == sorted(positions(p, moved, **formation)) for p in PLAYERS),
             "wrong deployment, movement or reserves")
     return groups
 
@@ -148,7 +158,7 @@ def advance_pass(view):
     return window["default_action_id"], digest(state)
 
 
-def move(view, source, *, advance=False, kept=None, short=False, solo=False):
+def move(view, source, *, advance=False, kept=None, **formation):
     p = view["pending_proposal"]
     action = ADVANCE if advance else NORMAL
     ctx = dict(movement_mode=ADVANCE if advance else "normal", source_selected_option_id=action,
@@ -164,7 +174,7 @@ def move(view, source, *, advance=False, kept=None, short=False, solo=False):
             and p["proposal_kind"] == p["movement_phase_action"] == action and p["context"] == ctx
             and re.fullmatch(ow.SHA, p["spatial_context_hash"]), "unexpected movement proposal")
     # Bind endpoints to public start poses even when Core permutes the model inventory.
-    endpoints = dict(zip(positions(A, False), positions(A, True, short=short, solo=solo), strict=True))
+    endpoints = dict(zip(positions(A, False), positions(A, True, **formation), strict=True))
     paths = [dict(model_id=model, poses=[pose(*start, 0), pose(*endpoints[start], 0)])
              for model, start in board(view, moved=False)[A].items()]
     body = dict(proposal_request_id=p["request_id"], proposal_kind=action, movement_phase_action=action,
@@ -172,8 +182,9 @@ def move(view, source, *, advance=False, kept=None, short=False, solo=False):
     return dict(submission_kind="parameterized_payload", payload=body)
 
 
-def start(*, advance=False, short=False, solo=False):
-    require(sum((advance, short, solo)) <= 1, "conflicting Scout movement choices")
+def start(*, advance=False, **formation):
+    layout = scout_layout(**formation)
+    require(not advance or layout == "standard", "conflicting Scout movement choices")
     raw = (core.ROOT / "Content/RuntimeData/Core" / core.PIN / "session-create.json").read_bytes()
     require(hashlib.sha256(raw).hexdigest() == core.FIXTURE_SHA256, "unexpected creation bytes")
     body = json.loads(raw)
@@ -225,7 +236,7 @@ def start(*, advance=False, short=False, solo=False):
                     and p["decision_type"] == kind and digest(p) == digest(request["payload"]["proposal_request"])
                     and [o["option_id"] for o in request["options"]] == [ow.SUBMIT], "wrong setup proposal")
             if kind == MOVE:
-                submission = move(view, action, advance=advance, kept=kept, short=short, solo=solo)
+                submission = move(view, action, advance=advance, kept=kept, layout=layout)
             else:
                 submission = setup.placement(actor, p)
                 placements = submission["payload"]["model_placements"]
@@ -242,10 +253,10 @@ def target(proposal, unit):
                 context=proposal["context"], effect_selection=proposal["effect_selection"], target_binding=binding)
 
 
-def before_use(session, viewer, *, short=False, solo=False):
+def before_use(session, viewer, **formation):
     row, view = ow.snapshot(session, viewer)
     ow.offer(view)
-    board(view, moved=True, short=short, solo=solo)
+    board(view, moved=True, **formation)
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
     shooter, = {m["rules_unit_instance_id"] for m in rows.values() if m["owner_player_id"] == B}
     vp = view["public_victory_point_ledgers"]
@@ -255,9 +266,9 @@ def before_use(session, viewer, *, short=False, solo=False):
     return dict(row, vp=digest(vp), expected=digest(proposal)), proposal
 
 
-def prepare(*, advance=False, short=False, solo=False):
-    session = start(advance=advance, short=short, solo=solo)
-    baseline = {viewer: before_use(session, viewer, short=short, solo=solo)[0] for viewer in PLAYERS}
+def prepare(*, advance=False, **formation):
+    session = start(advance=advance, **formation)
+    baseline = {viewer: before_use(session, viewer, **formation)[0] for viewer in PLAYERS}
     return dict(session_id=session, version=ow.VERSION, build=ow.BUILD, baseline=baseline)
 
 

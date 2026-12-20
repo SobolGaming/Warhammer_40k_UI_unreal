@@ -484,6 +484,7 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     const auto Proposal = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));
     auto Candidates = Proposal->GetArrayField(TEXT("target_candidates"));
     TArray<int32> Eligible = {0, 1, 3, 4};
+    if (EligibleCount == 5) { Eligible.Insert(2, 2); }
     while (Eligible.Num() > EligibleCount)
     {
         const int32 Index = 4 - Eligible.Pop();
@@ -499,7 +500,15 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     FString Error;
     const auto Read = [&]() { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error,
         TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
-    if (EligibleCount == 0 || EligibleCount == 5 || (bAssault && EligibleCount < 4))
+    if (!bAssault && EligibleCount > 0)
+    {
+        FLiveCoreState Legacy;
+        Test.TestTrue(TEXT("No Normal Scout squad editor on 49.3 at any eligible count"),
+            ReadProjection(DeclarationWire(Root), State.SessionId, Legacy, Error, TEXT("player-a"),
+                TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core493) && !Legacy.Shooting &&
+            Legacy.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
+    }
+    if (EligibleCount == 0 || (bAssault && EligibleCount != 4))
     {
         return Test.TestTrue(TEXT("Excluded counts cannot use the Normal editor"), Read() && !State.Shooting &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
@@ -515,7 +524,8 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     const auto Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
     Test.TestEqualSensitive(TEXT("A shoots"), Offer->UnitId, FString(TEXT("army-alpha:scout-redeploy-unit")));
     Test.TestEqualSensitive(TEXT("B is targeted"), Offer->TargetUnitId, FString(TEXT("army-beta:scout-redeploy-unit")));
-    Test.TestEqualSensitive(TEXT("Third copy stays unavailable"), Offer->Weapons[2].UnavailableReason, FString(TEXT("out_of_range")));
+    Test.TestEqualSensitive(TEXT("Third copy follows the issued availability"), Offer->Weapons[2].UnavailableReason,
+        EligibleCount == 5 ? FString() : FString(TEXT("out_of_range")));
     for (int32 I = 0; I < Weapons.Num(); ++I)
     {
         const FString Id = Weapons[I]->AsObject()->GetStringField(TEXT("model_instance_id"));
@@ -527,13 +537,20 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     FLiveCoreShootingReview Review;
     Test.TestTrue(TEXT("No default selection or combined Hold Fire"), MakeShootingCommand(State, *Offer, Command).IsEmpty() &&
         !Review.Begin(Offer, {0}, Hold) && MakeShootingCommand(State, *Offer, Command, {0}, Hold).IsEmpty());
-    for (const TArray<int32>& Invalid : TArray<TArray<int32>>{{}, {0, 0}, {2}, {1, 2}, {-1}, {5}, {0, 1, 2, 3, 4}})
+    TArray<TArray<int32>> InvalidSelections = {{}, {0, 0}, {-1}, {5}, {0, 1, 2, 3, 4, 4}};
+    if (EligibleCount < 5)
+    {
+        InvalidSelections.Add(TArray<int32>{2});
+        InvalidSelections.Add(TArray<int32>{1, 2});
+        InvalidSelections.Add(TArray<int32>{0, 1, 2, 3, 4});
+    }
+    for (const TArray<int32>& Invalid : InvalidSelections)
     {
         Test.TestTrue(TEXT("Invalid or empty Fire selection cannot be reviewed or serialized"),
             !Review.Begin(Offer, Invalid) && MakeShootingCommand(State, *Offer, Command, Invalid).IsEmpty());
     }
 
-    if (EligibleCount < 4)
+    if (EligibleCount != 4)
     {
         TArray<int32> Toggled;
         Test.TestTrue(TEXT("One or more eligible Scouts always require a toggle"),
@@ -648,7 +665,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShortSquadTest,
 bool FLiveCoreShortSquadTest::RunTest(const FString&)
 {
     return CheckInPhaseSquadDeclaration(*this, false, 2) && CheckInPhaseSquadDeclaration(*this, false, 3) &&
-        CheckInPhaseSquadDeclaration(*this, true, 3) && CheckInPhaseSquadDeclaration(*this, false, 5);
+        CheckInPhaseSquadDeclaration(*this, true, 3);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFullSquadTest,
+    "Warhammer.LiveCore.Unit.Shooting.FullSquad494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreFullSquadTest::RunTest(const FString&)
+{
+    return CheckInPhaseSquadDeclaration(*this, false, 5) && CheckInPhaseSquadDeclaration(*this, true, 5);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSoloScoutTest,
