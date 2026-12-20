@@ -1,0 +1,193 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "2630f8197fb4492fb0014bde92ed8c4e3e461556",
+  "criteria": "a89ef1a4955654fe1f2d89c69ece822f5075b9a2",
+  "runtimeSource": "e813d64e69204f9e93bb1d853280bb893326d93e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 995456177,
+    "executableSha256": "d1872bf6ababe28f281d58d6291527c72ee7020b6dc79c0fb5f6a050ce0c1be2",
+    "inventory": {
+      "privatePath": ".local/development/p5snap494-outside-copy.json",
+      "sha256": "5298f67394b8d42b683d9f184d2786f371ec1ef82199f210fd2df079199a7f2f"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5snap494-package-result.json",
+      "sha256": "d6051671f612fa487c6c511bebc3600c92b62a8cedc1d426b1ad18d7b20a17b9"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T114539Z-815d3ab7/uat-stdout.log",
+      "sha256": "c165cf931204091f5971f49cbbcded3ded98eb0444ec325b3056f147c4d6036c"
+    },
+    "startedUtc": "2026-12-20T11:45:39.0719413Z",
+    "finishedUtc": "2026-12-20T11:45:59.6456890Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5snap494-offline.json",
+    "sha256": "f0d9ddf47185aa5be6fd6ee4dfd857de247cb32973d96e774bd06a67d234b6fd"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T114656Z-ea50a32c8769453fa50091cf47f4ee37/result.json",
+        "sha256": "a3cfdde0ee42ec82ba7e66c850e1bb9b4dafeacf6ebba513e1a24f2a74fdd697"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T114832Z-9b9e806956d844fb865f5d190de3939f/result.json",
+        "sha256": "4b77628493ea29344797cb023b699f90a64f1e68b553104f53b9e8d4195aa7f5"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T114833Z-5d21f8f2b263452e9cb13e39ba1b0e85/receipt.json",
+        "sha256": "037c922d91ac49902524d178afc22822d084de6393be905d1fec5479f408d6df"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 221,
+      "report": {
+        "privatePath": ".local/development/p5snap494-unit-20261220T114604Z/result.json",
+        "sha256": "82a791a9a8fc42c725dda4ce13c6130cf780b0388133ac54cf582dfe6b116379"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T114923Z-56bd9377a32c4b70a5ede8636fa263e9/result.json",
+        "sha256": "87ca6092005f42721fa0e9f37c48718cbdebca0d45bca3b8e139ca71b115d788"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5snap494-attach-result.json",
+        "sha256": "dbd1068b2af7c01b9303005effeb00b9cda76c0916f9da54b8172a8be161c97e"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T114911Z-8a02fb38fe514a109af456843b9622e6/receipt.json",
+        "sha256": "b33d1841a981e8460743e22b52f0b7a123a03e465d2ca686505e947cc38ce6ad"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T114949Z-8919f574117c41f787710b2d2cad532f/result.json",
+        "sha256": "d8e43503471e7286f4ae5d24d1b126e9f60b6bb1b6c95ac38fa7b7a2911c3f6c"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T114950Z-bc0c3543702f48f59ba1b83a1811315e/receipt.json",
+        "sha256": "4597aa6bacdce338eb347b32e5d281b049e260bb5f958fc8603983b284433ccf"
+      }
+    },
+    "RangerRifleSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5snap494-legacy-ingress-20261220T115233Z/result.json",
+        "sha256": "1b950ea385479589d4adb3f42d26f6365edf78e04ed8acdd81e764ffe8d33489"
+      },
+      "resultSummary": "PASS - both histories confirm the one Ranger rifle against B's Forgefiend and the unanswered hit offer",
+      "viewCheck": {
+        "privatePath": ".local/development/p5snap494-legacy-real-recovery-check.json",
+        "sha256": "c8fa556e13f2b1532f9062326fb5260c4f7c51278e4d8fed737d79b2c62a03df"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T115028Z-ebd3630711a140ea8724d93e32eec456/receipt.json",
+        "sha256": "c2d5d95aee939b03d75e00b7a0a76dbc8e5282580e0fd48a469767dc23d59324"
+      }
+    },
+    "OverwatchUse494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5snap494-paid-ingress-20261220T115415Z/result.json",
+        "sha256": "922b05fd3790be95bde0ee7547bb44c2ab370efd9d63f0114ad6939c1afc152a"
+      },
+      "resultSummary": "PASS - both views confirm one Fire Overwatch, one CP spent and B's pending Snap declaration.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5snap494-paid-real-recovery-check.json",
+        "sha256": "6ce8f192e4d4cae066d00c734c1102f8d7016bb30f6d19be2e8d627f5c20310c"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T115311Z-347a52d79af14aaa84af8ca744689113/receipt.json",
+        "sha256": "0915c7ad2b8a76e0224ce21f7ab6527b21ba8cf39aebb82366a427bce2a30c23"
+      }
+    },
+    "OverwatchSnap494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5snap494-ingress-20261220T115602Z/result.json",
+        "sha256": "d3f2a1510c050c702457bca812c33f3d57ca1440c3fdf6f04c9fa8ec7ee86cad"
+      },
+      "resultSummary": "PASS - both histories confirm one Snap declaration, one attack pool and the next unanswered request.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5snap494-real-recovery-check.json",
+        "sha256": "afb4a9a413d4e484b78c664995751af1a62ed96b2f0ea431898a978641e58e57"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T115449Z-319ffea651f742198dd9511bec41fa3a/receipt.json",
+        "sha256": "c5b1bbc02726b2f1a9718e99f76c10c236497fab177b335a7d6235cc050a8bef"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 595,
+    "report": {
+      "privatePath": ".local/development/p5snap494-verifier.json",
+      "sha256": "36d10befecf32d0f56720fa9c27196ad45773ab02c3cc78fbd0e1e4620674281"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1082,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5snap494-code.md",
+      "sha256": "0d0b9275b415aef676b096ff56708d13a7674ea3d60b5734459ce266720e47f2"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5snap494-req.md",
+      "sha256": "f9e4919421b2c61a4208cbcc3a708524871d2f08de688be562769062c3281f1e"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-overwatch-snap-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64. One of four eligible Scout rifles against one enemy after Fire Overwatch. No multiple-rifle fire, empty declaration, other reactions or subsequent decisions. Linux remains untested.",
+  "compiler": "No C4701 in this build log.",
+  "earlierReview": {
+    "runtimeSource": "03dee34990ed6db8b8426039a39418eec2ad0ee3",
+    "code": {
+      "privatePath": ".local/development/p5snap494-initial-03dee34/p5snap494-code.md",
+      "sha256": "9fa259c3d95bc2dd6933131bf208dc57b3ef7d935aa918a8d5bc81387b531ae8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5snap494-initial-03dee34/p5snap494-req.md",
+      "sha256": "db656dbd08a6566fd659ce98855ca4bc9924652ff010fe599cba780fa6dbe5ef"
+    },
+    "result": "Both passed. Corrected synthetic verifier ordering assumption, added shuffled inventory controls. Rebuilt and repeated both reviews on final candidate."
+  }
+}

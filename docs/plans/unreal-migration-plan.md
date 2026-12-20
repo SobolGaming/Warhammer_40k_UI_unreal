@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 454, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 455, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Bind the 49.4.0 Movement request to the verified actor, paid reaction, target, issued weapon copies and visibility evidence. Keep the ordinary Normal declaration, its existing limits and hold-fire path intact.
-- [ ] Show all five bearers with positions and the unavailable reason. Let B choose one offered rifle and change the selection. Review the specific copy, target and Snap Shooting mode. Cancel locally and clear stale reviews on refresh, private handoff or dispatch. Prevent empty and multiple selections.
-- [ ] Send a single confirmed declaration with the issued source, rifle and visibility key. Check a committed same-game receipt with a newer B revision. Preserve uncertainty without automatic retry. Verify the accepted declaration and attack pool in each player’s public history and leave the following decision unanswered.
+- [x] Bind the 49.4.0 Movement request to the verified actor, paid reaction, target, issued weapon copies and visibility evidence. Keep the ordinary Normal declaration, its existing limits and hold-fire path intact.
+- [x] Show all five bearers with positions and the unavailable reason. Let B choose one offered rifle and change the selection. Review the specific copy, target and Snap Shooting mode. Cancel locally and clear stale reviews on refresh, private handoff or dispatch. Prevent empty and multiple selections.
+- [x] Send a single confirmed declaration with the issued source, rifle and visibility key. Check a committed same-game receipt with a newer B revision. Preserve uncertainty without automatic retry. Verify the accepted declaration and attack pool in each player’s public history and leave the following decision unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline fixtures, launcher controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and default player workflows. Recheck the 49.3.0 Normal Ranger rifle and 49.4.0 paid Fire Overwatch activation. Exercise B’s Snap declaration in a fresh game.
+- [x] Obtain independent CODE and requirements reviews. Run offline fixtures, launcher controls, Editor and Game builds, Unit and Camera, Resources, Managed, Attach and default player workflows. Recheck the 49.3.0 Normal Ranger rifle and 49.4.0 paid Fire Overwatch activation. Exercise B’s Snap declaration in a fresh game.
 - [ ] **P5-SNAP1-V1 — Select and cancel.** Open as B. Check four eligible rifles, the unavailable fifth copy, no hold-fire control, A at 1 CP and B at 0. Select a different eligible rifle then the Scout at X 1, Y 17. Review the single rifle and target. Cancel with zero acceptances. Review again, hand off to A and back and check that B must start a fresh review.
 - [ ] **P5-SNAP1-V2 — Fire once.** Choose the rifle at X 1, Y 17 again. Review and confirm once. Check one HTTP 200 acceptance, no stale controls and the next decision or waiting state. Switch privately to A to inspect the other view. Leave any new decision unanswered and verify both histories.
 
 Codex runs both merge-blocking checks on the Windows x64 packaged candidate in a single game window for up to ten minutes. Follow the [build, launch and verification procedure](../development/p5-overwatch-snap-494.md). Record UTC time, tester, source, Core identity, executable hash, actual results and private captures. No owner verification is required. Linux remains untested.
+
+### Windows verification
+
+[PR #101](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/101) uses runtime `e813d64e69204f9e93bb1d853280bb893326d93e` on Windows x64 with UE 5.8.3. Codex verified [all 1082 automated checks and both independent reviews](evidence/2026-12-20-p5snap494-native.json) on 2026-12-20 UTC. The default 49.3.0 Ranger Normal declaration and 49.4.0 paid activation passed in their own games. Both histories confirmed the single Snap declaration and one attack pool. The next request was left unanswered. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 995,456,177 bytes. The executable SHA-256 is `d1872bf6ababe28f281d58d6291527c72ee7020b6dc79c0fb5f6a050ce0c1be2`. After the [dedicated game setup](../development/p5-overwatch-snap-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5snap494\e813d64\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P7-WATCH2 — Delayed setup status on Core 49.4
 
