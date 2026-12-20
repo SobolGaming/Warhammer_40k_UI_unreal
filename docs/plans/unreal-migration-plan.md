@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 435, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 436, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-OW494 — Decline Fire Overwatch and continue to Shooting
+
+[PR #94](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/94) merged at 2026-12-20 08:08:58 UTC as `3227d7e3efd6bc97048b123324998e9114ce13ce`. Branch `codex/p5-overwatch-494` starts there. Exercise [Core’s fix for #868](https://github.com/SobolGaming/Warhammer_40k_AI/issues/868) on **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. The existing 49.3.0 [diagnostic result](../development/p4-overwatch-decline.md) stays tied to the old pin. Exclude accepting a target, Counteroffensive, Charge, spectators and default promotion.
+
+### Implementation
+
+- [ ] Offer a normal decline only to the current responder at the reviewed end-of-Movement window. Require both updated 49.4.0 schema references, the original binding identifiers, a declinable proposal and an exact game, actor, request and revision. Keep other or malformed requests read-only.
+- [ ] Send one existing single-key decline on deliberate input. Retire only after a matched acceptance, then refresh the current viewer. Preserve the original command and HTTP diagnostic on uncertainty. Hide stale controls and retain the 49.3.0 diagnostic behavior.
+- [ ] Prepare a disposable two-player game and verify both independent public histories for exactly one decline, no use or CP spend, unchanged models and A’s unanswered Shooting choice.
+
+### Verification
+
+- [ ] Obtain fresh CODE and requirements reviews, run fixture and launcher checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed and Attach. Run the dedicated live 49.4.0 decline test and verify both players. Retain coverage for the earlier diagnostic.
+- [ ] **P5-OW494-V1 — Inspect the offer.** Open the prepared game as A and verify ten placed and four unplaced models. Hand off through the blank privacy screen. Check B sees one ordinary decline, refresh and verify the offer persists without a 49.3.0 error forecast.
+- [ ] **P5-OW494-V2 — Decline once.** Click once as B. Expect HTTP 200, one new acceptance, no CP change, no moved models and no repeat action. Hand back privately to A and check the Shooting unit choice. Leave it unanswered. Verify both public histories and normal server cleanup.
+
+Codex runs both merge-blocking checks on the Windows x64 packaged candidate, one visible game for up to ten minutes. Follow the [prerequisites, complete build, copy, launch and evidence procedure](../development/p5-overwatch-494.md). Record UTC date, tester, source, Core identity, executable hash, results and private evidence. No owner judgment is required. Linux remains untested.
 
 ## P10-C494 — Choose an exact Core build for player sessions
 
