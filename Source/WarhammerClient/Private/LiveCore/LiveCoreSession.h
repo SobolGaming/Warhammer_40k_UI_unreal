@@ -495,9 +495,8 @@ struct FLiveCoreScoutAllocation
     TArray<FString> Labels;
 };
 
-// The defender's current finite opportunity. A save during Fire Overwatch
-// has no Fight roll history or follow-up dice editor.
-struct FLiveCoreOverwatchArmour
+// Scout hit and armour offers are bound to a specific current roll.
+struct FLiveCoreScoutRoll
 {
     int32 Die = 0;
     int32 Cost = 0;
@@ -507,6 +506,7 @@ struct FLiveCoreOverwatchArmour
     FString GameId;
     FString RequestId;
     int64 Revision = -1;
+    int32 Attack = 0;
 };
 
 // IDs and faces are indexed by position in the roll, independent of option order.
@@ -668,6 +668,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedNormalGroups,
     UnsupportedScoutAllocation,
     UnsupportedOverwatchArmour,
+    UnsupportedNormalHit,
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
@@ -772,7 +773,8 @@ struct FLiveCoreState
     TOptional<FLiveCoreRollOffer> WoundRoll;
     TOptional<FLiveCoreRollOffer> SaveRoll;
     TOptional<FLiveCoreScoutAllocation> ScoutAllocation;
-    TOptional<FLiveCoreOverwatchArmour> OverwatchArmour;
+    TOptional<FLiveCoreScoutRoll> OverwatchArmour;
+    TOptional<FLiveCoreScoutRoll> NormalHit;
     TOptional<LiveCoreAttackOutcome::FSaveResult> SaveOutcome;
     TOptional<LiveCoreAttackOutcome::FWoundResult> WoundOutcome;
     TOptional<LiveCoreAttackOutcome::FHitResult> HitOutcome;

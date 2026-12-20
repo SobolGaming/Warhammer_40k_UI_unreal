@@ -1534,14 +1534,15 @@ bool FLiveCoreSnapRemainingUnitTest::RunTest(const FString& Parameters)
 
 namespace LiveCoreDeclarationTest
 {
-// Synthetic Core 49.4 player projection. Keep the two Scout squads and B's paid
-// reaction. The Stratagem belongs to Movement, the attack and die to Shooting.
-bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face)
+// Both 49.4 Scout opportunities target A's own squad. A Normal hit uses
+// Shooting throughout. A Snap armour save belongs to B's paid reaction in Movement.
+static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 HitAttack)
 {
-    if (!LoadSnapOrder(Test, Root)) { return false; }
+    const bool bHit = HitAttack != 0;
+    if (!(bHit ? LoadNormalOrder(Test, Root, 2) : LoadSnapOrder(Test, Root))) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Order = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
-    const FString Target = Order->GetStringField(TEXT("target_unit_instance_id"));
+    const FString Target = Order->GetStringField(bHit ? TEXT("attacking_unit_instance_id") : TEXT("target_unit_instance_id"));
     const auto& Members = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Target)
         ->GetArrayField(TEXT("model_instance_ids"));
     if (Members.Num() != 5) { return false; }
@@ -1583,20 +1584,20 @@ bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, in
                 "required_inputs":["selected_option"],"display_label":"Resolve Opportunity","proposal_schema_ref":null}]},
         "payload":{"finite":true,"stratagem_context":$context,"submission_family":"opportunity_window",
             "opportunity_window_id":"view-window-$window","legal_action_fingerprint":"$fingerprint",
-            "opportunity_window":{"window_id":"view-window-$window","state_hash":"$state","sequence_number":131,"revision":1,
+            "opportunity_window":{"window_id":"view-window-$window","state_hash":"$state","sequence_number":$number,"revision":1,
                 "anchor_event_ids":["view-event-$event"],"acting_player_id":"player-a","priority_order":["player-a"],
                 "eligible_player_ids":["player-a"],"default_action_id":"$decline","legal_actions":[$pass,$reroll],
                 "closes_on":"all_players_pass_current_revision",
-                "metadata":{"roll_id":"view-roll-$die","roll_type":"attack_sequence.save.armour","phase":"shooting"},
+                "metadata":{"roll_id":"view-roll-$die","roll_type":"$kind","phase":"shooting"},
                 "timing_window":{"window_id":"view-window-$window","game_id":"game-Test","battle_round":1,
                     "phase":"shooting","active_player_id":"player-a","trigger_event_id":"view-event-$event",
                     "descriptor":{"descriptor_id":"view-derived-$descriptor","trigger_kind":"after_dice_roll","phase":"shooting",
-                        "source_rule_id":"core:command-reroll","source_step":"attack_sequence.save.armour","metadata":{$target}}}
+                        "source_rule_id":"core:command-reroll","source_step":"$kind","metadata":{$target}}}
             }
         }
     })");
     Json.ReplaceInline(TEXT("$submission"), TEXT(R"("submission_kind":"opportunity_action","window_id":"view-window-$window",
-        "legal_action_fingerprint":"$fingerprint","sequence_number":131,"revision":1,"state_hash":"$state")"));
+        "legal_action_fingerprint":"$fingerprint","sequence_number":$number,"revision":1,"state_hash":"$state")"));
     Json.ReplaceInline(TEXT("$pass"), TEXT(R"({"action_id":"$decline","action_kind":"pass","controller_id":null,
         "source_id":"core:pass","label":"Decline Command Re-roll","cost":[],"target_ids":[],"target_spec":null,
         "batching_mode":"none","payload":{"pass":true}})"));
@@ -1605,33 +1606,41 @@ bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, in
         "target_ids":["$unit"],"target_spec":{$target},"batching_mode":"one_of",
         "payload":{"stratagem_id":"command-reroll","option_id":"$use","roll_state":$roll}})"));
     Json.ReplaceInline(TEXT("$context"), TEXT(R"({"player_id":"player-a","game_id":"game-Test","battle_round":1,
-        "phase":"movement","active_player_id":"player-a","trigger_kind":"after_dice_roll","timing_window_id":"view-window-$window",
+        "phase":"$parent","active_player_id":"player-a","trigger_kind":"after_dice_roll","timing_window_id":"view-window-$window",
         "trigger_payload":{$target,"source_phase":"shooting","dice_roll_state":$roll}})"));
     Json.ReplaceInline(TEXT("$target"), TEXT(R"("affected_unit_instance_id":"$unit","roll_id":"view-roll-$die",
-        "roll_type":"attack_sequence.save.armour")"));
+        "roll_type":"$kind")"));
     Json.ReplaceInline(TEXT("$roll"), TEXT(R"({"original_result":{"roll_id":"view-roll-$die","source":"rng",
         "values":[$face],"total":$face,"spec":{"expression":{"quantity":1,"sides":6,"modifier":0},
-            "actor_id":"player-a","roll_type":"attack_sequence.save.armour","reroll_forbidden_rule_ids":[],
-            "reason":"armour save for $member from $sequence:pool-002:attack-001"}},
+            "actor_id":"player-a","roll_type":"$kind","reroll_forbidden_rule_ids":[],
+            "reason":"$reason"}},
         "current_values":[$face],"current_total":$face,"rerolls":[],"result_override":null})"));
     Json.ReplaceInline(TEXT("$use"), TEXT("use-stratagem:command-reroll:target:$unit"));
     Json.ReplaceInline(TEXT("$decline"), TEXT("decline_stratagem_window"));
+    const FString Reason = bHit
+        ? FString::Printf(TEXT("Hit roll for core-bolt-rifle:standard attack $sequence:pool-001:attack-%03d"), HitAttack)
+        : FString(TEXT("armour save for $member from $sequence:pool-002:attack-001"));
+    Json.ReplaceInline(TEXT("$reason"), *Reason);
+    Json.ReplaceInline(TEXT("$kind"), bHit ? TEXT("attack_sequence.hit") : TEXT("attack_sequence.save.armour"));
+    Json.ReplaceInline(TEXT("$parent"), bHit ? TEXT("shooting") : TEXT("movement"));
     Json.ReplaceInline(TEXT("$unit"), *Target);
     Json.ReplaceInline(TEXT("$member"), *Members[0]->AsString());
     Json.ReplaceInline(TEXT("$sequence"), *Sequence);
     Json.ReplaceInline(TEXT("$face"), *FString::FromInt(Face));
-    Json.ReplaceInline(TEXT("$request"), *FString::ChrN(64, TEXT('1')));
+    const bool bSecond = HitAttack == 2;
+    Json.ReplaceInline(TEXT("$number"), bSecond ? TEXT("136") : TEXT("131"));
+    Json.ReplaceInline(TEXT("$request"), *FString::ChrN(64, bSecond ? TEXT('9') : TEXT('1')));
     Json.ReplaceInline(TEXT("$record"), *FString::ChrN(64, TEXT('2')));
-    Json.ReplaceInline(TEXT("$window"), *FString::ChrN(64, TEXT('3')));
-    Json.ReplaceInline(TEXT("$descriptor"), *FString::ChrN(64, TEXT('4')));
-    Json.ReplaceInline(TEXT("$event"), *FString::ChrN(64, TEXT('5')));
-    Json.ReplaceInline(TEXT("$die"), *FString::ChrN(64, TEXT('6')));
-    Json.ReplaceInline(TEXT("$state"), *FString::ChrN(64, TEXT('7')));
-    Json.ReplaceInline(TEXT("$fingerprint"), *FString::ChrN(64, TEXT('8')));
+    Json.ReplaceInline(TEXT("$window"), *FString::ChrN(64, bSecond ? TEXT('a') : TEXT('3')));
+    Json.ReplaceInline(TEXT("$descriptor"), *FString::ChrN(64, bSecond ? TEXT('b') : TEXT('4')));
+    Json.ReplaceInline(TEXT("$event"), *FString::ChrN(64, bSecond ? TEXT('c') : TEXT('5')));
+    Json.ReplaceInline(TEXT("$die"), *FString::ChrN(64, bSecond ? TEXT('d') : TEXT('6')));
+    Json.ReplaceInline(TEXT("$state"), *FString::ChrN(64, bSecond ? TEXT('e') : TEXT('7')));
+    Json.ReplaceInline(TEXT("$fingerprint"), *FString::ChrN(64, bSecond ? TEXT('f') : TEXT('8')));
     TSharedPtr<FJsonObject> Pending;
     Boundary::FReadError Error;
     if (!Boundary::ParseObject(Json, Pending, Error)) { return false; }
-    Root->SetNumberField(TEXT("session_revision"), 132);
+    Root->SetNumberField(TEXT("session_revision"), bSecond ? 137 : 132);
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
     View->SetObjectField(TEXT("pending_decision"), Pending);
     const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
@@ -1639,6 +1648,308 @@ bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, in
     Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
     return true;
 }
+
+bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face)
+{
+    return LoadScoutReroll(Test, Root, Face, 0);
+}
+
+bool LoadNormalHit(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack)
+{
+    return Attack > 0 && LoadScoutReroll(Test, Root, Face, Attack);
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalHitUnitTest,
+    "Warhammer.LiveCore.Unit.Shooting.NormalHit494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreNormalHitUnitTest::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    using Presentation = ELiveCoreDecisionPresentation;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic Normal hit"), LoadNormalHit(*this, Root, 6, 1))) { return false; }
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    const auto Read = [&](const TCHAR* Viewer = TEXT("player-a"), ECoreProfile Profile = ECoreProfile::Core494)
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Decline = Options[0]->AsObject()->GetStringField(TEXT("option_id"));
+    const auto Reroll = Options[1]->AsObject()->GetStringField(TEXT("option_id"));
+    const auto Choices = [&](int32 Attack, int32 Keep)
+    {
+        const auto& Hit = State.NormalHit;
+        return State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
+            State.Options[0].bAvailable && State.Options[1].bAvailable && Hit && Hit->Attack == Attack &&
+            Hit->Die == 6 && Hit->Cost == 1 && Hit->Revision == State.ProjectionRevision &&
+            Hit->GameId.Equals(TEXT("game-Test"), ESearchCase::CaseSensitive) &&
+            Hit->RequestId.Equals(State.RequestId, ESearchCase::CaseSensitive) &&
+            Hit->TargetId.Equals(TEXT("army-alpha:scout-redeploy-unit"), ESearchCase::CaseSensitive) &&
+            Hit->DeclineId.Equals(Decline, ESearchCase::CaseSensitive) && Hit->RerollId.Equals(Reroll, ESearchCase::CaseSensitive) &&
+            State.Options[Keep].Id.Equals(Decline, ESearchCase::CaseSensitive) &&
+            State.Options[1 - Keep].Id.Equals(Reroll, ESearchCase::CaseSensitive) &&
+            State.FiniteOptionLabel(Keep).Equals(TEXT("Keep die"), ESearchCase::CaseSensitive) &&
+            State.FiniteOptionLabel(1 - Keep).Equals(TEXT("Command Re-roll (1 CP)"), ESearchCase::CaseSensitive) &&
+            State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
+            !State.WeaponGroups && !State.Shooting && !State.OverwatchArmour && !State.ScoutAllocation &&
+            !State.HitRoll && !State.SaveRoll && !State.WoundRoll && !State.AttackDice && !State.AttackCount;
+    };
+    if (!TestTrue(TEXT("A can keep or reroll even a six"), Read() && Choices(1, 0))) { return false; }
+    const FString First = State.RequestId;
+    const auto Limits = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
+    Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
+    Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
+    TestTrue(TEXT("Permuting options alone leaves the price with its issued ID"), Read() && Choices(1, 1));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("B waits without A's choices or die"), Read(TEXT("player-b")) &&
+        State.DecisionPresentation == Presentation::OtherActor && !State.NormalHit && State.Options.IsEmpty());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("49.3 keeps the generic finite buttons in the issued order"), Read(TEXT("player-a"), ECoreProfile::Core493) &&
+        State.DecisionPresentation == Presentation::FiniteOptions && !State.NormalHit && State.Options.Num() == 2 &&
+        State.Options[0].bAvailable && State.Options[1].bAvailable &&
+        State.Options[0].Id.Equals(Reroll, ESearchCase::CaseSensitive) && State.Options[1].Id.Equals(Decline, ESearchCase::CaseSensitive) &&
+        State.FiniteOptionLabel(0).Equals(TEXT("Command Re-roll"), ESearchCase::CaseSensitive) &&
+        State.FiniteOptionLabel(1).Equals(TEXT("Decline Stratagem Window"), ESearchCase::CaseSensitive));
+    if (!TestTrue(TEXT("The same face and option IDs belong to a new attack and request"),
+        LoadNormalHit(*this, Root, 6, 2) && Read() && Choices(2, 0) && !First.Equals(State.RequestId, ESearchCase::CaseSensitive)))
+    { return false; }
+    InvalidateProjectionPresentation(State);
+    return TestTrue(TEXT("Invalidation clears the die and both buttons without submission"),
+        !State.NormalHit && State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.AcceptedActionCount == 0);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalHitMalformedTest,
+    "Warhammer.LiveCore.Unit.Shooting.NormalHitMalformed494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    using Presentation = ELiveCoreDecisionPresentation;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic first hit"), LoadNormalHit(*this, Root, 3, 1))) { return false; }
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    const auto Read = [&](const FString& Wire)
+    { return ReadProjection(Wire, State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
+    const auto Blocked = [&](const FString& Wire)
+    {
+        return Read(Wire) && State.DecisionPresentation == Presentation::UnsupportedNormalHit &&
+            !State.NormalHit && State.Options.IsEmpty() && !State.OverwatchArmour && !State.HitRoll;
+    };
+    const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, TSharedPtr<FJsonValue> Bad)
+    {
+        const auto Saved = Object->TryGetField(Key);
+        Object->SetField(Key, Bad);
+        TestTrue(Label, Blocked(DeclarationWire(Root)));
+        Object->SetField(Key, Saved);
+    };
+    const auto Str = [](const TCHAR* S) { return MakeShared<FJsonValueString>(FString(S)); };
+    const auto List = [](TArray<TSharedPtr<FJsonValue>> Values) { return MakeShared<FJsonValueArray>(MoveTemp(Values)); };
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Context = Payload->GetObjectField(TEXT("stratagem_context"));
+    const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+    const auto Roll = Trigger->GetObjectField(TEXT("dice_roll_state"));
+    const auto Spec = Roll->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec"));
+    const auto Window = Payload->GetObjectField(TEXT("opportunity_window"));
+    const auto Timing = Window->GetObjectField(TEXT("timing_window"));
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Use = Options[1]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Submission = Use->GetObjectField(TEXT("opportunity_submission"));
+    const auto Action = Submission->GetObjectField(TEXT("action"));
+    const auto Definition = Use->GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition"));
+    const auto Limits = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
+    const FString Original = DeclarationWire(Root);
+    if (!TestTrue(TEXT("Original hit offer"), Read(Original) && State.NormalHit && State.NormalHit->Die == 3)) { return false; }
+
+    Block(TEXT("Options identify the hit even without the outer details"), Pending, TEXT("payload"),
+        MakeShared<FJsonValueObject>(MakeShared<FJsonObject>()));
+    const auto Cards = View->GetObjectField(TEXT("model_display_by_id"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Id = Units->GetObjectField(TEXT("army-beta:scout-redeploy-unit"))
+        ->GetArrayField(TEXT("model_instance_ids"))[0]->AsString();
+    const auto Card = Cards->TryGetField(Id);
+    Cards->RemoveField(Id);
+    TestTrue(TEXT("A missing model card cannot expose ordinary hit buttons"), Blocked(DeclarationWire(Root)));
+    Cards->SetField(Id, Card);
+    Block(TEXT("Missing timing descriptor identity"), Timing->GetObjectField(TEXT("descriptor")),
+        TEXT("descriptor_id"), Str(TEXT("")));
+
+    Block(TEXT("Wrong outer game"), Root, TEXT("game_id"), Str(TEXT("other")));
+    Block(TEXT("Wrong decision type"), Pending, TEXT("decision_type"), Str(TEXT("other")));
+    Block(TEXT("Stale board request"), Board, TEXT("request_id"), Str(TEXT("old")));
+    Block(TEXT("Changed option order without descriptor"), Limits, TEXT("candidate_option_ids"), List({Ids[1], Ids[0]}));
+    Block(TEXT("Wrong turn"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Wrong parent phase"), Context, TEXT("phase"), Str(TEXT("movement")));
+    Block(TEXT("Wrong source phase"), Trigger, TEXT("source_phase"), Str(TEXT("movement")));
+    Block(TEXT("Wrong opportunity phase"), Timing, TEXT("phase"), Str(TEXT("fight")));
+    Block(TEXT("Wrong game in opportunity"), Timing, TEXT("game_id"), Str(TEXT("other")));
+    Block(TEXT("Wrong event"), Timing, TEXT("trigger_event_id"), Str(TEXT("old")));
+    Block(TEXT("Unexpected Stratagem use"), View, TEXT("public_stratagem_use_records"),
+        List({MakeShared<FJsonValueObject>(MakeShared<FJsonObject>())}));
+    for (const auto& Ledger : View->GetArrayField(TEXT("public_command_point_ledgers")))
+    { Block(TEXT("Both players have one CP"), Ledger->AsObject(), TEXT("command_points"), MakeShared<FJsonValueNumber>(0)); }
+    Block(TEXT("Wrong affected squad"), Trigger, TEXT("affected_unit_instance_id"), Str(TEXT("army-beta:scout-redeploy-unit")));
+    Block(TEXT("Wrong roll class in one copy"), Trigger, TEXT("roll_type"), Str(TEXT("attack_sequence.wound")));
+    Block(TEXT("Wrong roll actor"), Spec, TEXT("actor_id"), Str(TEXT("player-b")));
+    Block(TEXT("Stale roll identity"), Window->GetObjectField(TEXT("metadata")), TEXT("roll_id"), Str(TEXT("old")));
+    Block(TEXT("Replaced die"), Roll, TEXT("result_override"), MakeShared<FJsonValueObject>(MakeShared<FJsonObject>()));
+    Block(TEXT("Mismatched face"), Roll, TEXT("current_values"), List({MakeShared<FJsonValueNumber>(2)}));
+    Block(TEXT("Changed reason in one copy"), Spec, TEXT("reason"), Str(TEXT("other")));
+    Block(TEXT("Wrong action target"), Use->GetObjectField(TEXT("target_binding")),
+        TEXT("target_unit_instance_id"), Str(TEXT("army-beta:scout-redeploy-unit")));
+    Block(TEXT("Not eligible for hits"), Definition, TEXT("eligible_roll_types"), List({Str(TEXT("save_roll"))}));
+    Block(TEXT("Wrong catalog price"), Definition, TEXT("command_point_cost"), MakeShared<FJsonValueNumber>(0));
+    Block(TEXT("Stale submission"), Submission, TEXT("sequence_number"), MakeShared<FJsonValueNumber>(130));
+    Block(TEXT("Stale fingerprint"), Submission, TEXT("legal_action_fingerprint"), Window->TryGetField(TEXT("state_hash")));
+    Block(TEXT("Paid pass"), Options[0]->AsObject()->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("opportunity_submission"))
+        ->GetObjectField(TEXT("action")), TEXT("cost"), Action->TryGetField(TEXT("cost")));
+    const auto LegalCost = Window->GetArrayField(TEXT("legal_actions"))[1]->AsObject()->GetArrayField(TEXT("cost"))[0]->AsObject();
+    const auto UseCost = Action->GetArrayField(TEXT("cost"))[0]->AsObject();
+    Block(TEXT("Different price in legal action"), LegalCost, TEXT("amount"), MakeShared<FJsonValueNumber>(0));
+    UseCost->SetNumberField(TEXT("amount"), 0);
+    Block(TEXT("Both prices are zero"), LegalCost, TEXT("amount"), MakeShared<FJsonValueNumber>(0));
+    UseCost->SetNumberField(TEXT("amount"), 1);
+
+    // Corrupt every copy together so consistency alone cannot authorize the die.
+    const auto ReplaceAll = [&](const TCHAR* From, const TCHAR* To)
+    { return Original.Replace(From, To, ESearchCase::CaseSensitive); };
+    TestTrue(TEXT("Zero attack index"), Blocked(ReplaceAll(TEXT(":attack-001"), TEXT(":attack-000"))));
+    TestTrue(TEXT("Invalid attack index"), Blocked(ReplaceAll(TEXT(":attack-001"), TEXT(":attack-01X"))));
+    TestTrue(TEXT("Rapid Fire third attack stays usable"), Read(ReplaceAll(TEXT(":attack-001"), TEXT(":attack-003"))) &&
+        State.NormalHit && State.NormalHit->Attack == 3 && State.Options.Num() == 2);
+    TestTrue(TEXT("Gathered rifle attack uses the issued ordinal"), Read(ReplaceAll(TEXT(":attack-001"), TEXT(":attack-012"))) &&
+        State.NormalHit && State.NormalHit->Attack == 12 && State.Options.Num() == 2);
+    TestTrue(TEXT("Invalid pool"), Blocked(ReplaceAll(TEXT(":pool-001"), TEXT(":pool-000"))));
+    TestTrue(TEXT("Unsafe sequence"), Blocked(ReplaceAll(TEXT("attack-sequence:view-result-"), TEXT("attack-sequence:bad/"))));
+    TestTrue(TEXT("Out-of-phase sequence"), Blocked(ReplaceAll(TEXT("attack-sequence:"), TEXT("out-of-phase-attack-sequence:"))));
+    TSharedPtr<FJsonObject> InvalidDie;
+    TestTrue(TEXT("Consistently out of range"), LoadNormalHit(*this, InvalidDie, 7, 1) && Blocked(DeclarationWire(InvalidDie)));
+    const auto Generic = [&](const FString& Wire)
+    {
+        return Read(Wire) && State.DecisionPresentation == Presentation::FiniteOptions && !State.NormalHit &&
+            State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable &&
+            State.Options[0].Id.Equals(Ids[0]->AsString(), ESearchCase::CaseSensitive) &&
+            State.Options[1].Id.Equals(Ids[1]->AsString(), ESearchCase::CaseSensitive);
+    };
+    const auto Token = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"))->GetObjectField(Id);
+    const auto Origin = MakeShared<FJsonObject>();
+    Origin->SetStringField(TEXT("split_id"), TEXT("Split.1"));
+    Origin->SetStringField(TEXT("source_unit_instance_id"), TEXT("PreviousUnit"));
+    Origin->SetNumberField(TEXT("successor_index"), 2);
+    Token->SetObjectField(TEXT("split_origin"), Origin);
+    TestTrue(TEXT("An invalid split index does not confirm a formation"), Blocked(DeclarationWire(Root)));
+    Origin->SetNumberField(TEXT("successor_index"), 0);
+    TestTrue(TEXT("An unrelated split on a Scout cannot enable ordinary actions"), Blocked(DeclarationWire(Root)));
+    Token->RemoveField(TEXT("split_origin"));
+    TestTrue(TEXT("Split checks use the original valid die"), Read(DeclarationWire(Root)) &&
+        State.NormalHit && State.NormalHit->Die == 3);
+
+    // Add a separate physical unit with two members from PreviousUnit.
+    // The expected ID is independent of the client implementation.
+    for (int32 Index : {0, 1})
+    {
+        TSharedPtr<FJsonObject> WithSplit;
+        if (!LoadNormalHit(*this, WithSplit, 3, 1)) { return false; }
+        const auto Alt = WithSplit->GetObjectField(TEXT("projection"));
+        const auto AltBoard = Alt->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+            ->GetObjectField(TEXT("models_by_id"));
+        const auto AltCards = Alt->GetObjectField(TEXT("model_display_by_id"));
+        const auto AltUnits = Alt->GetObjectField(TEXT("unit_display_by_id"));
+        const auto Unit = MakeShared<FJsonObject>(*AltUnits->GetObjectField(TEXT("army-beta:scout-redeploy-unit")));
+        const FString Physical = FString(TEXT("PreviousUnit:split:c9f5d5e4835233d1770dc6ce4a86be511b395127f1bcba4c31867a9e96324a8e:")) +
+            FString::FromInt(Index);
+        Unit->SetStringField(TEXT("unit_instance_id"), Physical);
+        TArray<TSharedPtr<FJsonValue>> Members;
+        Origin->SetNumberField(TEXT("successor_index"), Index);
+        for (const TCHAR* Name : {TEXT("PreviousUnit:1"), TEXT("PreviousUnit:2")})
+        {
+            const auto Model = MakeShared<FJsonObject>(*Token);
+            const auto Detail = MakeShared<FJsonObject>(*Cards->GetObjectField(Id));
+            for (const auto& Part : {Model, Detail})
+            {
+                Part->SetStringField(TEXT("model_instance_id"), Name);
+                Part->SetStringField(TEXT("unit_instance_id"), Physical);
+            }
+            Model->SetStringField(TEXT("rules_unit_instance_id"), Physical);
+            Model->SetObjectField(TEXT("split_origin"), MakeShared<FJsonObject>(*Origin));
+            AltBoard->SetObjectField(Name, Model);
+            AltCards->SetObjectField(Name, Detail);
+            Members.Add(Str(Name));
+        }
+        Unit->SetArrayField(TEXT("model_instance_ids"), Members);
+        AltUnits->SetObjectField(Physical, Unit);
+        TestTrue(TEXT("Core split identity preserves the original finite options"), Generic(DeclarationWire(WithSplit)));
+        AltBoard->GetObjectField(TEXT("PreviousUnit:2"))->RemoveField(TEXT("split_origin"));
+        TestTrue(TEXT("A partial split is not a formation"), Blocked(DeclarationWire(WithSplit)));
+    }
+
+    // A different roster can use a larger squad with the same unit ID.
+    // Preserve finite actions only for full, consistent membership.
+    for (const TCHAR* Unit : {TEXT("army-alpha:scout-redeploy-unit"), TEXT("army-beta:scout-redeploy-unit")})
+    {
+        TSharedPtr<FJsonObject> Expanded;
+        if (!LoadNormalHit(*this, Expanded, 3, 1)) { return false; }
+        const auto ExpandedView = Expanded->GetObjectField(TEXT("projection"));
+        const auto ExpandedCards = ExpandedView->GetObjectField(TEXT("model_display_by_id"));
+        const auto Models = ExpandedView->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+            ->GetObjectField(TEXT("models_by_id"));
+        const auto Squad = ExpandedView->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Unit);
+        auto Members = Squad->GetArrayField(TEXT("model_instance_ids"));
+        const FString FirstId = Members[0]->AsString();
+        const FString Extra = TEXT("AdditionalScout");
+        const auto Member = MakeShared<FJsonObject>(*Models->GetObjectField(FirstId));
+        const auto Pose = MakeShared<FJsonObject>(*Member->GetObjectField(TEXT("pose")));
+        const auto Point = MakeShared<FJsonObject>(*Pose->GetObjectField(TEXT("position")));
+        Point->SetNumberField(TEXT("x_inches"), 4.6);
+        Pose->SetObjectField(TEXT("position"), Point);
+        Member->SetObjectField(TEXT("pose"), Pose);
+        Member->SetStringField(TEXT("model_instance_id"), Extra);
+        Models->SetObjectField(Extra, Member);
+        Members.Add(Str(*Extra));
+        Squad->SetArrayField(TEXT("model_instance_ids"), Members);
+        TestTrue(TEXT("An incomplete sixth member cannot enable hit actions"), Blocked(DeclarationWire(Expanded)));
+        const auto ExtraCard = MakeShared<FJsonObject>(*ExpandedCards->GetObjectField(FirstId));
+        ExtraCard->SetStringField(TEXT("model_instance_id"), Extra);
+        ExpandedCards->SetObjectField(Extra, ExtraCard);
+        TestTrue(TEXT("A larger verified squad keeps both choices"), Generic(DeclarationWire(Expanded)));
+
+        // Reuse the sixth token as a separate physical component. Both
+        // components have their own cards but the same rules identity.
+        const FString Joined = TEXT("JoinedFormation");
+        const FString Component = TEXT("LeaderComponent");
+        for (const auto& Name : Members)
+        { Models->GetObjectField(Name->AsString())->SetStringField(TEXT("rules_unit_instance_id"), Joined); }
+        Members.Pop();
+        Squad->SetArrayField(TEXT("model_instance_ids"), Members);
+        const auto Leader = MakeShared<FJsonObject>(*Squad);
+        Leader->SetStringField(TEXT("unit_instance_id"), Component);
+        Leader->SetArrayField(TEXT("model_instance_ids"), {Str(*Extra)});
+        ExpandedView->GetObjectField(TEXT("unit_display_by_id"))->SetObjectField(Component, Leader);
+        ExtraCard->SetStringField(TEXT("unit_instance_id"), Component);
+        Member->SetStringField(TEXT("unit_instance_id"), Component);
+        TestTrue(TEXT("A joined formation keeps its existing choices"), Generic(DeclarationWire(Expanded)));
+        ExpandedCards->RemoveField(Extra);
+        TestTrue(TEXT("A missing component card does not confirm a formation"), Blocked(DeclarationWire(Expanded)));
+    }
+    FString Wound = ReplaceAll(TEXT("attack_sequence.hit"), TEXT("attack_sequence.wound"));
+    Wound.ReplaceInline(TEXT("Hit roll for"), TEXT("Wound roll for"), ESearchCase::CaseSensitive);
+    TestTrue(TEXT("The same rifle's wound roll remains generic"), Generic(Wound));
+    TestTrue(TEXT("An unrelated opponent retains both ordinary actions"),
+        Generic(ReplaceAll(TEXT("army-beta:scout-redeploy-unit"), TEXT("army-beta:other-unit"))));
+    TestTrue(TEXT("A restored hit rebinds the die"), Read(Original) && State.NormalHit && State.NormalHit->Attack == 1);
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchArmourUnitTest,

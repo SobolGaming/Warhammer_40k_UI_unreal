@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "8fd77b5fd1eed8df9e560957296b11a0248cef04",
+  "criteria": "5e8b15f7bd93b944339545ddaca682399bafcc0a",
+  "runtimeSource": "619aad4c66f96791523d7320469211f6b121437f",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 997503153,
+    "executableSha256": "21a9181cb9ad34d891c9b81106bad170cc9d39cfe08172e28689ad9059116de9",
+    "inventory": {
+      "privatePath": ".local/development/p5normalhit494-outside-copy.json",
+      "sha256": "1ccdf2866760bf6ba34a70b119506fb1de9618c28c90e48932be408dc7dffb0d"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5normalhit494-package-result.json",
+      "sha256": "d71ab44c179da4fb8bc56e3d6a6f9c3ab69e8d9187d5ab697a292771ce8915f0"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "db88db8e451cec2bc3eccf7c4c99e375915c3f56",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5normalhit494-visible-20261220T165334Z-7fa2b852d93b44e6aca48e411ef0b656/result.json",
+    "sha256": "04a95bcbb25d9cc51fdf9aa6a44b2d975f733a37b5519688d043375df017d05d"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T16:53:34.4014288Z",
+    "finishedUtc": "2026-12-20T16:55:02.9408201Z",
+    "gameLifetimeSeconds": 85.8374835,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 15,
+    "index": {
+      "privatePath": ".local/development/p5normalhit494-visible-captures/index.json",
+      "sha256": "da1ac4a1ae0cfe187ee4885d7afcf8f5efeb5bfa82adbfdb4583f9a8f6268cd9"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5normalhit494-screen-verify.json",
+    "sha256": "6dc78a3d93c5925bd5f18a4e229e4ff166540029fdc47eef3a1eb574848265cc"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5normalhit494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T16:55:05.2223512Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5normalhit494-visible-20261220T165334Z-7fa2b852d93b44e6aca48e411ef0b656/native.log",
+    "sha256": "9f98f1ae26baeca2096832436168c03c0820040f7105593f1891369477cf7dcf"
+  },
+  "closeMarkers": 1,
+  "P5-SQUAD3-V1": "In Shooting, A saw the first prepared face of 1 for attack one, Keep die and Command Re-roll (1 CP). Refresh and two private handoffs preserved revision 132 for A with zero accepted actions. B waited without dice controls.",
+  "P5-SQUAD3-V2": "A chose Keep die once. Session showed one accepted action at revision 136 with HTTP 200 and a committed receipt. Both players retained 1 CP and 0 VP. Attack two showed the second prepared face of 3 and remained unanswered.",
+  "limits": "Windows x64 on Core 49.4.0. First and second hit offers, one live decline, no paid submission or second answer. Linux remains untested."
+}

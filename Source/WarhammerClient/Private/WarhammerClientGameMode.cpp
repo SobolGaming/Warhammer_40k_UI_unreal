@@ -560,6 +560,7 @@ public:
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
                     if (V.ScoutAllocation.IsSet()) { return FText::FromString(TEXT("Choose a defending Scout")); }
+                    if (V.NormalHit.IsSet()) { return FText::FromString(TEXT("Bolt rifle hit roll")); }
                     if (V.OverwatchArmour.IsSet()) { return FText::FromString(TEXT("Armour save")); }
                     if (V.SaveRoll.IsSet()) { return FText::FromString(TEXT("Invulnerable save")); }
                     if (V.WoundRoll.IsSet()) { return FText::FromString(TEXT("Melee wound roll")); }
@@ -793,6 +794,8 @@ public:
                             return FText::FromString(TEXT("Unsupported or incomplete Goaded to Fury reaction. Refresh to check the choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedScoutAllocation:
                             return FText::FromString(TEXT("Cannot verify these Scouts. Refresh to check the current model choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedNormalHit:
+                            return FText::FromString(TEXT("Cannot verify this Scout hit roll. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour:
                             return FText::FromString(TEXT("Cannot verify this armour save. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedNormalGroups:
@@ -928,6 +931,13 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("Fire Overwatch   /   %s\n\nChoose one Scout by board position in inches. Submit now sends your choice immediately. Core then resolves the save."),
                                     *Save));
+                            }
+                            if (Value.NormalHit.IsSet())
+                            {
+                                const auto& Hit = Value.NormalHit.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Shooter   /   %s\nAttack %d   /   Hit die   /   %d\n\nKeep this die for free or spend %d CP to re-roll it. Submit now applies the choice immediately."),
+                                    *Hit.TargetId, Hit.Attack, Hit.Die, Hit.Cost));
                             }
                             if (Value.OverwatchArmour.IsSet())
                             {
