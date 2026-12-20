@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 495, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 496, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-TAC4 — Protect private choices when discarding missions
+
+[PR #114](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/114) merged at 2026-12-20 17:46:33 UTC as `8c7a375f6f1dd7620276b4a71edad46fc1fde7d2`. Branch `codex/p5-tactical-privacy` starts there. A synthetic adapter comparison on **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e` and default **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` confirmed that a selection absent from an opponent’s card view survived in discard and replacement events. [Core #877](https://github.com/SobolGaming/Warhammer_40k_AI/issues/877) tracks this. Both pins stay unchanged.
+
+### Implementation
+
+- [ ] On both profiles disable New Orders, replacement and single or multiple discard options that would expose an owner-only selection. Block uncertain targets. Explain the unavailable control without displaying a selection. Leave free choices, known public targets and unrelated actions intact.
+- [ ] Exercise synthetic hands, reordered options, missing data, mixed discard sets and direct attempts to submit disabled options. Reevaluate on a fresh projection. Do not store selection details in UI state.
+- [ ] Verify a real free New Orders decline on 49.4.0, both player histories and the separate replacement offer. Never send a paid choice or discard during this check. Private hands depend on the random draw. Identify which cases were synthetic.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline, launcher, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live New Orders decline.
+- [ ] **P5-TAC4-V1 — Check the hand.** Open as A, check both targets and the free choice. Check that any protected option explains why it is unavailable. Refresh, hand off to B and return. B sees Fixed missions without A’s controls.
+- [ ] **P5-TAC4-V2 — Keep both.** Keep both missions once. Check the committed HTTP 200 receipt, one accepted action, the same hand and 1 CP and 0 VP each. Confirm the same restrictions on the separate pending replacement. Close and verify both histories.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-tactical-privacy.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested. Other clients can still trigger the Core bug. An all-private discard-only offer can remain blocked until Core fixes its projection.
 
 ## P5-TAC3 — Keep Tactical missions into Movement
 
