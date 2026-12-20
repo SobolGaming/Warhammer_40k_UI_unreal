@@ -157,7 +157,9 @@ private:
             const auto& Option = State.Options[Index];
             const auto& Title = Orders->Titles[Index];
             const FString Label = State.FiniteOptionLabel(Index);
-            if (!Option.bAvailable || !Exact(Orders->OptionIds[Index], Option.Id)) { return false; }
+            if (!Exact(Orders->OptionIds[Index], Option.Id) ||
+                (Exact(Title, TEXT("Beacon")) ? Option.bAvailable :
+                    !Option.bAvailable && !Exact(Title, TEXT("Burden of Trust")))) { return false; }
             if (Exact(Option.Id, TEXT("decline_stratagem_window")))
             {
                 if (!Title.IsEmpty() || !Exact(Label, TEXT("Keep both missions"))) { return false; }
@@ -181,8 +183,9 @@ private:
         bool bKeep = false;
         for (const auto& Option : State.Options)
         {
-            if (!Option.bAvailable) { return false; }
-            if (Exact(Option.Id, TEXT("decline_tactical_secondary_replacement"))) { bKeep = true; continue; }
+            if (Exact(Option.Id, TEXT("decline_tactical_secondary_replacement"))) { bKeep = Option.bAvailable; continue; }
+            if (Exact(Option.Id, TEXT("replace:beacon")) ? Option.bAvailable :
+                !Option.bAvailable && !Exact(Option.Id, TEXT("replace:burden-of-trust"))) { return false; }
             const int32 Card = Remaining.IndexOfByPredicate([&Option](const FString& Name)
             { return Targets(Option.Id, TEXT("replace:"), Name); });
             if (Card == INDEX_NONE) { return false; }

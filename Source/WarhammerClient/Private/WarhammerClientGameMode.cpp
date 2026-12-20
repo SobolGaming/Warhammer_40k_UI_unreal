@@ -1870,6 +1870,11 @@ public:
         {
             const auto& Option = State().Options[Index];
             const bool bAvailable = Option.bAvailable;
+            const bool bBlockedDiscard = !bAvailable && (
+                State().RequestType.Equals(TEXT("use_stratagem"), ESearchCase::CaseSensitive) ||
+                State().RequestType.Equals(TEXT("replace_tactical_secondary_mission"), ESearchCase::CaseSensitive) ||
+                State().RequestType.Equals(TEXT("discard_tactical_secondary_mission"), ESearchCase::CaseSensitive));
+            const TCHAR* Prefix = bBlockedDiscard ? TEXT("Unavailable because Core may reveal private choices\n") : TEXT("Submit now: ");
             if (Option.OfferedUnit.IsSet())
             {
                 AddUnitChoice(Option, Index);
@@ -1879,7 +1884,7 @@ public:
             [SNew(SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
                 .IsEnabled_Lambda([this, bAvailable]() { return bAvailable && !State().bBusy && !State().bUnknown; })
                 .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion)
-                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice).Text(FText::FromString(TEXT("Submit now: ") + State().FiniteOptionLabel(Index)))]];
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice).Text(FText::FromString(Prefix + State().FiniteOptionLabel(Index)))]];
         }
     }
 

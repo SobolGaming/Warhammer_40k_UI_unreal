@@ -96,6 +96,19 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FStri
     return true;
 }
 
+TSharedPtr<FJsonObject> BeaconSelection()
+{
+    auto Selection = MakeShared<FJsonObject>();
+    Selection->SetField(TEXT("tempting_objective_id"), MakeShared<FJsonValueNull>());
+    Selection->SetStringField(TEXT("beacon_unit_instance_id"), TEXT("private-unit"));
+    Selection->SetArrayField(TEXT("guarded_objective_unit_ids"), {});
+    Selection->SetArrayField(TEXT("resolved_guard_objective_ids"), {});
+    Selection->SetBoolField(TEXT("when_drawn_resolved"), false);
+    Selection->SetField(TEXT("guard_selection_battle_round"), MakeShared<FJsonValueNull>());
+    Selection->SetArrayField(TEXT("resolved_objective_control_record_ids"), {});
+    return Selection;
+}
+
 static bool ReadView(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer = TEXT("player-a"),
     ECoreProfile Profile = ECoreProfile::Core494)
 {
@@ -175,6 +188,59 @@ bool FLiveCoreMissionReplaceTest::RunTest(const FString& Parameters)
         Waiting.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && !Waiting.MissionReplacement &&
         Waiting.TacticalCards.IsEmpty() && Waiting.Options.IsEmpty());
     TestEqualSensitive(TEXT("B keeps Fixed missions"), Waiting.MissionSummary, FString(TEXT("fixed: assassination, bring_it_down")));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreTacticalPrivacyTest,
+    "Warhammer.LiveCore.Unit.Command.TacticalPrivacy494", LiveCoreMissionReplaceTest::ReplaceFlags)
+bool FLiveCoreTacticalPrivacyTest::RunTest(const FString&)
+{
+    using namespace LiveCoreMissionReplaceTest;
+    TSharedPtr<FJsonObject> Root;
+    FLiveCoreState State;
+    if (!LiveCoreOrdersTest::Build(*this, Root, TEXT("game-Test"))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Cards = View->GetArrayField(TEXT("public_secondary_mission_card_states"));
+    const auto Public = BeaconSelection();
+    Public->SetField(TEXT("beacon_unit_instance_id"), MakeShared<FJsonValueNull>());
+    Public->SetBoolField(TEXT("when_drawn_resolved"), true);
+    Cards[2]->AsObject()->SetObjectField(TEXT("selection_payload"), Public);
+    const auto Beacon = Cards[3]->AsObject();
+    Beacon->SetObjectField(TEXT("selection_payload"), BeaconSelection());
+    const auto Rows = Pending->GetArrayField(TEXT("options"));
+    SetOptions(Pending, {Rows[2], Rows[0], Rows[1]});
+    TestTrue(TEXT("Reordered New Orders blocks Beacon only"), ReadView(Root, State) && State.NewOrders &&
+        State.Options.Num() == 3 && !State.Options[0].bAvailable && State.Options[1].bAvailable &&
+        State.Options[2].bAvailable && State.FiniteOptionLabel(0).Equals(TEXT("Replace Beacon (1 CP)"), ESearchCase::CaseSensitive));
+    FLiveCoreState Legacy;
+    TestTrue(TEXT("49.3 generic New Orders uses the same target guard"), ReadView(Root, Legacy, TEXT("player-a"), ECoreProfile::Core493) &&
+        !Legacy.NewOrders && Legacy.TacticalCards.IsEmpty() && Legacy.Options.Num() == 3 &&
+        !Legacy.Options[0].bAvailable && Legacy.Options[1].bAvailable && Legacy.Options[2].bAvailable);
+    ReplaceRequest(Root, TEXT("game-Test"));
+    const auto Check = [&](bool bBeacon)
+    {
+        return ReadView(Root, State) && State.MissionReplacement && State.Options.Num() == 3 &&
+            State.Options[0].bAvailable && State.Options[1].bAvailable && State.Options[2].bAvailable == bBeacon;
+    };
+    TestTrue(TEXT("Replacement checks the same card in its new position"), Check(false));
+    TestTrue(TEXT("49.3 generic replacement preserves the free and public choices"),
+        ReadView(Root, Legacy, TEXT("player-a"), ECoreProfile::Core493) && !Legacy.MissionReplacement &&
+        Legacy.TacticalCards.IsEmpty() && Legacy.Options.Num() == 3 &&
+        Legacy.Options[0].bAvailable && Legacy.Options[1].bAvailable && !Legacy.Options[2].bAvailable);
+    Beacon->RemoveField(TEXT("selection_payload"));
+    TestTrue(TEXT("The missing selection blocks only that target"), Check(false));
+    Beacon->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("A fresh public card clears the old restriction"), Check(true));
+    const auto NewRows = Pending->GetArrayField(TEXT("options"));
+    Beacon->SetObjectField(TEXT("selection_payload"), BeaconSelection());
+    View->SetArrayField(TEXT("public_secondary_mission_card_states"), {Cards[0], Cards[1], Cards[3]});
+    Pending->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("legal_secondary_mission_ids"),
+        {MakeShared<FJsonValueString>(TEXT("beacon"))});
+    SetOptions(Pending, {NewRows[2], NewRows[0]});
+    TestTrue(TEXT("An owner can keep a single protected mission"), ReadView(Root, State) && State.MissionReplacement &&
+        State.Options.Num() == 2 && !State.Options[0].bAvailable && State.Options[1].bAvailable &&
+        State.FiniteOptionLabel(1).Equals(TEXT("Keep mission"), ESearchCase::CaseSensitive));
     return true;
 }
 
@@ -263,6 +329,50 @@ bool FLiveCoreMissionReplaceValidationTest::RunTest(const FString& Parameters)
         !State.NewOrders && State.Options.Num() == 1 && State.Options[0].bAvailable &&
         State.Options[0].Id.Equals(TEXT("discard:beacon"), ESearchCase::CaseSensitive) &&
         State.FiniteOptionLabel(0).Equals(TEXT("Discard beacon"), ESearchCase::CaseSensitive));
+    const auto Guard = BeaconSelection();
+    Guard->SetField(TEXT("beacon_unit_instance_id"), MakeShared<FJsonValueNull>());
+    Guard->SetNumberField(TEXT("guard_selection_battle_round"), 1);
+    Guard->SetArrayField(TEXT("resolved_guard_objective_ids"), {MakeShared<FJsonValueString>(TEXT("private-skip"))});
+    const auto Public = BeaconSelection();
+    Public->SetField(TEXT("beacon_unit_instance_id"), MakeShared<FJsonValueNull>());
+    Public->SetStringField(TEXT("tempting_objective_id"), TEXT("public-target"));
+    Cards[2]->AsObject()->SetStringField(TEXT("secondary_mission_id"), TEXT("a-tempting-target"));
+    Cards[2]->AsObject()->SetObjectField(TEXT("selection_payload"), Public);
+    Cards[3]->AsObject()->SetStringField(TEXT("secondary_mission_id"), TEXT("burden-of-trust"));
+    Cards[3]->AsObject()->SetObjectField(TEXT("selection_payload"), Guard);
+    View->SetArrayField(TEXT("public_secondary_mission_card_states"), Cards);
+    const auto A = MakeShared<FJsonValueString>(TEXT("a-tempting-target"));
+    const auto B = MakeShared<FJsonValueString>(TEXT("burden-of-trust"));
+    TArray<TSharedPtr<FJsonValue>> Sets, Offers;
+    const auto Add = [&](const TCHAR* Id, const TArray<TSharedPtr<FJsonValue>>& Targets)
+    {
+        auto Option = MakeShared<FJsonObject>(*Row);
+        auto Data = MakeShared<FJsonObject>(*Choice);
+        Data->SetArrayField(TEXT("secondary_mission_ids"), Targets);
+        Option->SetObjectField(TEXT("payload"), Data);
+        Option->SetStringField(TEXT("option_id"), Id);
+        Option->SetStringField(TEXT("label"), Id);
+        Offers.Add(MakeShared<FJsonValueObject>(Option));
+        Sets.Add(MakeShared<FJsonValueArray>(Targets));
+    };
+    Add(TEXT("discard:a-tempting-target"), {A});
+    Add(TEXT("discard:burden-of-trust"), {B});
+    Add(TEXT("discard:a-tempting-target+burden-of-trust"), {A, B});
+    Discard->SetArrayField(TEXT("legal_secondary_mission_ids"), {A, B});
+    Discard->SetArrayField(TEXT("legal_secondary_mission_id_sets"), Sets);
+    SetOptions(Pending, Offers);
+    TestTrue(TEXT("A guard skip protects every set containing it, public choices remain available"),
+        ReadView(Root, State) && State.Options.Num() == 3 &&
+        State.Options[0].bAvailable && !State.Options[1].bAvailable && !State.Options[2].bAvailable);
+    TestTrue(TEXT("49.3 generic discard also guards mixed sets"),
+        ReadView(Root, State, TEXT("player-a"), ECoreProfile::Core493) && State.Options.Num() == 3 &&
+        State.Options[0].bAvailable && !State.Options[1].bAvailable && !State.Options[2].bAvailable);
+    Cards[3]->AsObject()->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("A wholly public set remains available"),
+        ReadView(Root, State) && State.Options.Num() == 3 && State.Options[2].bAvailable);
+    Offers[2]->AsObject()->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("secondary_mission_ids"), {A});
+    TestTrue(TEXT("A different target set cannot authorize the issued ID"),
+        ReadView(Root, State) && State.Options.Num() == 3 && !State.Options[2].bAvailable);
     return true;
 }
 

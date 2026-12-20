@@ -1,0 +1,149 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "8c7a375f6f1dd7620276b4a71edad46fc1fde7d2",
+  "criteria": "8aae8b556631c699254313f70d63c3b242d3254e",
+  "runtimeSource": "e5895c791182a9074ee576f1fcee3b4a49f61d77",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 998480561,
+    "executableSha256": "330c3e8e60ec54db30a0fdbe3c4da7310e7a86cfc1324b22c11853d2b683c03d",
+    "inventory": {
+      "privatePath": ".local/development/p5privacy-outside-copy.json",
+      "sha256": "8f7d667e8c7a6491512e640406ca64ea7e3c7af9d59f47fff8ff266b06a7051b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5privacy-package-result.json",
+      "sha256": "f8d1d9ad2a0a68c261c147a4eb4e85b71535ed8c6f6459d3eb2b067b31d9636a"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T174805Z-46ae0e32/uat-stdout.log",
+      "sha256": "4b2009a7bafdce69d07a1393886527ddb608933aa6fcc247d1d714d9c926b7ab"
+    },
+    "startedUtc": "2026-12-20T17:48:05.3223287Z",
+    "finishedUtc": "2026-12-20T17:50:14.7642792Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5privacy-offline.json",
+    "sha256": "8024c9ee4558c15e16eb41c2369e85da6412dec6dd696714da506d2b6d7e88d6"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T175124Z-943882b19443474db598644d08c88b1f/result.json",
+        "sha256": "44c43fe45824fdf7e1630d846eb5dbc2a80b165bbe2f172c79820f77101fe556"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T175139Z-6ceb55fc07ab47d6a1da6597010ed7f9/result.json",
+        "sha256": "7d7122a31ec89a7c74aef43bb761d6ac61a2265abe355772cc26b194f19cd604"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T175139Z-96ce682c4bea4bffb0f023c3d272aac1/receipt.json",
+        "sha256": "3c471b87c352a4a32dfcf898f89993a0c5322456eb982fbad6e765a6baf79adb"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 249,
+      "report": {
+        "privatePath": ".local/development/p5privacy-unit-20261220T175019Z/result.json",
+        "sha256": "0d6b45f1f52650b194dcd39dc22be8753e197ce359f9977f1ba19b7d78b8655d"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T175230Z-5476b0c3eb634d5d9c6b3db9a8b131d8/result.json",
+        "sha256": "c265307fd929fb9d6b4f45a7fc8647bbc6c816d16a7649be7aaab443a8dee98b"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5privacy-attach-result.json",
+        "sha256": "ebd0b970db7a47519d3ddc60f1f4132b6a09a594bffb9b7b4e4dfc47ec5f0d44"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T175218Z-5f476afb4b42495485bc4cd277c6c335/receipt.json",
+        "sha256": "bd5e40e95859f121dbc047e1061af47b09b0ac781d45b70ca4766609bb62e5e7"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T175256Z-b87373a2e2444e19a581db5d55ba8cd8/result.json",
+        "sha256": "47528927f7fb62618545f3698cbe616f416b810c3d9c367a9e7ce7e2f2ae1572"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T175256Z-af83e34bbda741168c1e5812796291ad/receipt.json",
+        "sha256": "afd39d18974b14fa707a462c1a92b573997ccc07e888d8428c2759c57cd92380"
+      }
+    },
+    "NewOrders494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5privacy-ingress-20261220T175432Z/result.json",
+        "sha256": "38584b1ac86eabdfac4cc8d48b5fe32f09d309be1fc05ffcddc2676672fc3703"
+      },
+      "resultSummary": "PASS - both histories confirm one free New Orders decline, unchanged models, cards, 1 CP and 0 VP each, and A's pending replacement.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5privacy-real-recovery-check.json",
+        "sha256": "416249c66af37efbb052e1b0b82ba5904f1c907c84217575b46ed6f3c0251c92"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T175341Z-4211cfe3e8dc4ed9b56aa44ed80ddf4a/receipt.json",
+        "sha256": "e31eeee213fa4e54277ca3960441f86c62dfc4c432d7c4bf601c3b187daaab79"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 741,
+    "report": {
+      "privatePath": ".local/development/p5privacy-verifier.json",
+      "sha256": "12b02a60a08e87fdb50f88a582d49e97054365d9ad7d258c9dd215d7269c43e3"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1254,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5privacy-code.md",
+      "sha256": "a4ff42bf6f4cac96d71e1e779d292f56f0c8b61bf7d469d4ad966c50126b067c"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5privacy-req.md",
+      "sha256": "ec57f04806d216f6b640ced83813cf2953d10ab26bfcba3a8d046ea1826a3873"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-tactical-privacy.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64. The New Orders decline and pending replacement run on 49.4.0. No paid action or ordinary discard sent. The 49.3.0 privacy guard and ordinary discard cases use synthetic projections. This client safeguard does not repair Core or control other clients. Linux remains untested.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}

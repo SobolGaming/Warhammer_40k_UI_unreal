@@ -2,6 +2,8 @@
 
 This repository is a C++ Unreal Engine 5.8 presentation client for the separately maintained Python rules Core. It displays authenticated projections and collects player intent; **Core alone validates rules and changes authoritative game state**.
 
+[Tactical discard privacy](docs/development/p5-tactical-privacy.md) uses the acting viewer’s current projection on both Core profiles. The parser checks discard targets against active cards without retaining the selections. The HUD and finite submission path both honor the resulting option availability. [Core #877](https://github.com/SobolGaming/Warhammer_40k_AI/issues/877) still requires upstream action.
+
 [End-of-Command replacement](docs/development/p5-mission-replace-494.md) verifies the procedure against the current Event Companion mission source. It shares the title and hand checks with New Orders. Its confirmation uses a different decision type, request and option IDs. Both paths retire their controls on dispatch and use the guarded finite receipt path. The fresh player projection determines the next phase.
 
 [New Orders](docs/development/p5-new-orders-494.md) pairs each issued option with the active Tactical mission in its target binding. The reader matches the viewer’s timing window, catalog, phase and cost before exposing the choice. The free decline and card targets share the guarded finite receipt path. Only Core decides when the separate end-of-Command replacement is available.

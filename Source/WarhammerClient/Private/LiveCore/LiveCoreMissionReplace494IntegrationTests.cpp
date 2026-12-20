@@ -141,7 +141,9 @@ private:
             const auto& Option = State.Options[Index];
             const auto& Title = Offer->Titles[Index];
             const FString Label = State.FiniteOptionLabel(Index);
-            if (!Option.bAvailable || !Exact(Offer->OptionIds[Index], Option.Id)) { return false; }
+            if (!Exact(Offer->OptionIds[Index], Option.Id) ||
+                (Exact(Title, TEXT("Beacon")) ? Option.bAvailable :
+                    !Option.bAvailable && !Exact(Title, TEXT("Burden of Trust")))) { return false; }
             if (Exact(Option.Id, TEXT("decline_tactical_secondary_replacement")))
             {
                 if (!Title.IsEmpty() || !Exact(Label, TEXT("Keep both missions"))) { return false; }

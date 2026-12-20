@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-TAC4** in [PR #115](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/115) covers [Tactical discard privacy on both Core profiles](../development/p5-tactical-privacy.md). [1254 automated checks](evidence/2026-12-20-p5privacy-native.json) and [both screen checks](evidence/2026-12-20-p5privacy-visible.json) passed.
+
 **P5-TAC3** in [PR #114](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/114) covers [End-of-Command Tactical replacement on Core 49.4](../development/p5-mission-replace-494.md). [1253 automated checks](evidence/2026-12-20-p5replace494-native.json) and [both screen checks](evidence/2026-12-20-p5replace494-visible.json) passed.
 
 **P5-TAC2** in [PR #113](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/113) covers [New Orders for Tactical missions on Core 49.4](../development/p5-new-orders-494.md). [1239 automated checks](evidence/2026-12-20-p5orders494-native.json) and [both screen checks](evidence/2026-12-20-p5orders494-visible.json) passed.
