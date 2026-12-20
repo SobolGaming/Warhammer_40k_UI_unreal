@@ -96,6 +96,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p6compact-client-executable.txt' 
 
 Codex performs both required checks in this one packaged Windows x64 game with a visible desktop, mouse and keyboard. Allow up to ten minutes. Both checks block merge. Record the tester, UTC date, candidate SHA, package path and executable SHA-256, Core revision, each result and private capture location. Keep credentials and private session data out of the reports. Compare revisions only within one viewer’s history.
 
+[Automated checks](../plans/evidence/2026-12-20-p6compact-native.json) and [P6-HUD2-V1 and V2](../plans/evidence/2026-12-20-p6compact-visible.json) passed. Reproduction is optional.
+
 ## P6-HUD2-V1 — Keep Review draft stable after editing
 
 1. Size the game to 1201 × 721 pixels including the window border on this workstation. Keep that size until the test is complete. Open the prepared session as A. Check Shooting, five Rangers and one Forgefiend. A should be waiting with no Surge controls. Hand off privately to B and verify the curtain hides the board and actions until B continues.

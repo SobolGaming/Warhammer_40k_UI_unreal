@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P6-HUD2** in [PR #92](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/92) covers [Compact Action panel](../development/p6-compact-actions.md). [941 automated checks](evidence/2026-12-20-p6compact-native.json) passed.
+**P6-HUD2** in [PR #92](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/92) covers [Compact Action panel](../development/p6-compact-actions.md). [941 automated checks](evidence/2026-12-20-p6compact-native.json) and [both screen checks](evidence/2026-12-20-p6compact-visible.json) passed.
 
 **P4-BF3** in [PR #91](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/91) covers [Swift as the Wind](../development/p4-swift-as-the-wind.md). [940 automated checks](evidence/2026-12-20-p4swift-native.json) and [both screen checks](evidence/2026-12-20-p4swift-visible.json) passed.
 

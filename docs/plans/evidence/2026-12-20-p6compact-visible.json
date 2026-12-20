@@ -1,0 +1,81 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "92303c796375b03c3fff129ca5ee5ee5fe4d3abe",
+  "criteria": "9ba47bf2cd88c6a31f570e7a0bb1b4956b659f65",
+  "runtimeSource": "3699249737c38c35e0d01cd0cfd48c3871d4d876",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 993906865,
+    "executableSha256": "7abc9e81126e13e92bc82ee9b5be35938b6ce33a9a6bf85d245dddf38d31a2a8",
+    "inventory": {
+      "privatePath": ".local/development/p6compact-outside-copy.json",
+      "sha256": "e1257b0caa074eed72af4c9b1fad54d3be9fe6ac774b7d74f6ae1d484b2affc6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6compact-package-result.json",
+      "sha256": "dba049b0ae1242669df0e2fb575c9f1531c6ec213943bebc7d20953417ba6a58"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "e8e082a80b74685b1906302d39f0a6bf47cfddcf",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p6compact-visible-20261220T074225Z-383650ffd5494a23be21d7f49812fa91/result.json",
+    "sha256": "be40ea4001907885cf498714e774d7ad386f53c0e0cbdcd3e435f61bd06a4026"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T07:42:25.6617261Z",
+    "finishedUtc": "2026-12-20T07:45:10.9212418Z",
+    "gameLifetimeSeconds": 162.521181,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 29,
+    "index": {
+      "privatePath": ".local/development/p6compact-visible-captures/index.json",
+      "sha256": "5ccca8874587ff2230bcd4747b66b66f48e955cfda51f85e2568079a156acf93"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p6compact-screen-verify.json",
+    "sha256": "135e75b39ca6ac6d80b01451e4045911417202da6f95790659b475c0147b5996"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p6compact-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T07:45:13.8004022Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p6compact-visible-20261220T074225Z-383650ffd5494a23be21d7f49812fa91/native.log",
+    "sha256": "fe79e9e18b0fa552514cd5adfa1efd7dcebc27bd2fae08a61e67a3db074e14c7"
+  },
+  "closeMarkers": 1,
+  "P6-HUD2-V1": "At 1201 × 721, A waited and B refreshed the five-inch Surge offer. B chose the Rangers once. At B revision 158 and one acceptance, the editor retained X 36, Y 58 and facing 180° after Edit draft. Three stationary-pointer captures over 7.6 seconds showed the same wrapping, scrollbar and Review draft position near (98, 645). One click restored the same pink preview without submitting. Panel scrolling including at the lower limit left the board camera unchanged.",
+  "P6-HUD2-V2": "Without resizing, B confirmed once and saw HTTP 200, revision 214, two acceptances, A at 2 CP and B at 1 CP. Inspection showed the Forgefiend at (36, 58, 0) facing 180° after one five-inch move. The preview cleared and the five Rangers stayed put. B left the sole Movement choice unanswered. The private handoff hid the session and A could only wait.",
+  "limits": "Other resolutions, accessibility settings, unrelated panels and Linux remain unverified in this slice."
+}
