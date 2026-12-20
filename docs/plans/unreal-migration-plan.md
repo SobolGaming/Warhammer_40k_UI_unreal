@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 442, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 443, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] On A’s current issued response to B’s completed Fight activation, show the sole eligible Lord of Skulls and the 2 CP cost. Restrict the paid choice to the verified Core profile, visible target, catalog, matching context, A’s balance of 2 CP and current player revision. Keep the earlier diagnostic separate.
-- [ ] Require review and explicit confirmation. Cancel without a command. Invalidate old controls on a new projection, handoff or dispatch. Bind the unit to Core’s original proposal, send one command, check the game and advanced viewer revision on acceptance and preserve the exact command on uncertainty.
-- [ ] Verify both public histories independently for one accepted proposal, one spend and one use, A’s interrupt activation and the next melee declaration. A has 0 CP left and B keeps 2. Neither model moves or suffers additional wounds.
+- [x] On A’s current issued response to B’s completed Fight activation, show the sole eligible Lord of Skulls and the 2 CP cost. Restrict the paid choice to the verified Core profile, visible target, catalog, matching context, A’s balance of 2 CP and current player revision. Keep the earlier diagnostic separate.
+- [x] Require review and explicit confirmation. Cancel without a command. Invalidate old controls on a new projection, handoff or dispatch. Bind the unit to Core’s original proposal, send one command, check the game and advanced viewer revision on acceptance and preserve the exact command on uncertainty.
+- [x] Verify both public histories independently for one accepted proposal, one spend and one use, A’s interrupt activation and the next melee declaration. A has 0 CP left and B keeps 2. Neither model moves or suffers additional wounds.
 
 ### Verification
 
-- [ ] Obtain fresh CODE and requirements reviews. Run fixtures and launcher tests, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach, default version, the 49.4 decline regression and the dedicated paid response workflow.
+- [x] Obtain fresh CODE and requirements reviews. Run fixtures and launcher tests, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach, default version, the 49.4 decline regression and the dedicated paid response workflow.
 - [ ] **P5-COUSE494-V1 — Review without spending.** Open as A. Inspect the eligible unit and price. Review and cancel, then verify no CP or acceptance changed. Hand off privately and check B cannot see A’s controls. Return to A and check confirmation requires another review.
 - [ ] **P5-COUSE494-V2 — Confirm once.** Review again, confirm one use, and wait for HTTP 200 and one acceptance. Verify A has 0 CP and B has 2. Check both vehicles remain, the old choice is gone and Core requests the next declaration. Leave it unanswered. Verify both histories and normal host cleanup.
 
 Codex runs both merge-blocking checks on the Windows x64 packaged candidate, one visible game for up to ten minutes. Follow the [build, launch and verification procedure](../development/p5-counteroffensive-use-494.md). Record the time, tester, source, Core identity, executable hash, results and private captures. No owner judgment is required. Linux remains untested.
+
+### Windows verification
+
+[PR #97](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/97) uses runtime `76f1ae69ce51254b0142fc0bfd7a58d31ffed84d` on Windows x64 with UE 5.8.3. Codex verified [all 1017 automated checks and both independent reviews](evidence/2026-12-20-p5couse494-native.json) on 2026-12-20 UTC. The first candidate `5ffbb53` failed on opening the live offer before sending a command. It equated the viewer’s catalog record with the public rule source. The client now uses Core’s viewer-scoped record ID and separately verifies the rule source. Tests reject raw or malformed IDs, wrong source, balance, descriptor and policy. The repaired Unreal test verified one confirmed Counteroffensive. Both viewers saw one spend and use and the subsequent request. A separate 49.4.0 decline left both balances intact. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 994,537,649 bytes. The executable SHA-256 is `893d2d9ae516bab45a0d1b384b1ce7dd975114bb19fc0f78aac165ab783dbab4`. After the [dedicated game setup](../development/p5-counteroffensive-use-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5couse494\76f1ae6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-CO494 — Decline Counteroffensive and return to Fight
 
