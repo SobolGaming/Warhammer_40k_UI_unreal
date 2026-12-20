@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 517, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 518, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,18 +14,30 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show the charging unit, settled roll, movement limit and both enemy IDs with their issued distances. Identify each single target, both together and the choice to decline. Bind by issued option ID even if rows change order. Keep one-target and constrained or larger lists working as before.
-- [ ] Check the two-target context, roll, membership, labels, choices and decline across the public copies. Prevent submission on contradictory supported offers. Bind to the authenticated actor, game, revision and request. Require a committed same-game advance and keep the original command for uncertain outcomes.
-- [ ] In a fresh disposable game B selects both targets once. Verify both public histories and the matching move request, unchanged units, VP and CP. Do not choose a path or submit the move. Multi-target path editing remains separate.
+- [x] Show the charging unit, settled roll, movement limit and both enemy IDs with their issued distances. Identify each single target, both together and the choice to decline. Bind by issued option ID even if rows change order. Keep one-target and constrained or larger lists working as before.
+- [x] Check the two-target context, roll, membership, labels, choices and decline across the public copies. Prevent submission on contradictory supported offers. Bind to the authenticated actor, game, revision and request. Require a committed same-game advance and keep the original command for uncertain outcomes.
+- [x] In a fresh disposable game B selects both targets once. Verify both public histories and the matching move request, unchanged units, VP and CP. Do not choose a path or submit the move. Multi-target path editing remains separate.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the dedicated target selection on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the dedicated target selection on 49.4.0.
 - [ ] **P5-CH6-V1 — Inspect the choices.** Open as A and verify no target controls. Pass to B and check the charging unit, roll, movement limit, both distances, two individual choices, both targets and decline against preparation. Refresh and verify no submission.
 - [ ] **P5-CH6-V2 — Select both.** Choose both targets once. Check a single committed HTTP 200 action, unchanged points and no leftover target buttons. Check that the move stays unanswered and multi-target movement is unavailable. Close and verify the two targets in both histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-charge-pair-494.md). Both block merge. Record the UTC date, tester, exact source, Core and package identities, outcomes and private capture index. No owner retest is required. Linux remains untested.
 
+
+### Windows verification
+
+[PR #122](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/122) uses runtime `4b0e8c5359e258431058b6c8d434192f5cd37b6e` on Windows x64 with UE 5.8.3. Both reviewers identified a truncated list that could bypass validation in `12899b6`. Codex added checks for conflicting lists and regression cases for mandatory choices, then fixed three more findings in `0c4f0ad` covering the roll bound, historical target lists and casualties alongside surviving models. The final version also checks the selected option by ID if buttons are reordered. Review of `2afb269` found invalid modifier records could leave controls enabled. The client now checks the records and applied IDs while Core resolves their effects. Changed budgets or reachability on reissued pairs remain outside this proof. Codex verified [all 1361 automated checks and both independent reviews](evidence/2026-12-20-p5chargepair494-native.json) on 2026-12-20 UTC. PASS - both views confirm one target pair, unchanged models and points, and an unanswered Charge Move. The dedicated game rolled 1 and 4. Both 3.96 and 3.75 inch gaps fit the 5 inch limit. Both players retained 2 CP and 0 VP. Two early rules catalog GET connections closed while the server was writing responses. The subsequent live command and both history checks completed. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 999,465,137 bytes. The executable SHA-256 is `bcfd52bc3c12d5d66f326dd340fcdf47cc8456942029f250a07773934aed0aeb`. After the [dedicated game setup](../development/p5-charge-pair-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5chargepair494\4b0e8c5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SQUAD4 — Keep the second Scout hit and identify the next die
 
