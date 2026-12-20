@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-SNAP6** covers [Keep an armour save during Fire Overwatch on Core 49.4](../development/p5-overwatch-keep-494.md).
+
 **P5-SNAP5** in [PR #105](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/105) covers [Fire Overwatch armour save details on Core 49.4](../development/p5-overwatch-armour-494.md). [1142 automated checks](evidence/2026-12-20-p5armour494-native.json) and [both screen checks](evidence/2026-12-20-p5armour494-visible.json) passed.
 
 **P5-SNAP4** in [PR #104](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/104) covers [Short Fire Overwatch volleys on Core 49.4](../development/p5-overwatch-remaining-494.md). [1131 automated checks](evidence/2026-12-20-p5pair494-native.json) and [both screen checks](evidence/2026-12-20-p5pair494-visible.json) passed.

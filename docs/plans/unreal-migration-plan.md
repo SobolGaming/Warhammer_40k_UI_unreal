@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 468, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 469, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SNAP6 — Keep the original armour die in Fire Overwatch
+
+[PR #105](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/105) merged at 2026-12-20 13:48:38 UTC as `72f72e344df5d6aa29f11aa1ae14cf3ff06774c0`. Branch `codex/p5-overwatch-keep-494` starts there. On Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`, let A decline the first armour re-roll after B fires during Movement. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Label the decline with its meaning and the paid alternative with its price. Keep the immediate interaction and issued option IDs. Bind A’s response to the current verified offer, viewer, game and revision. Clear the previous controls while sending.
+- [ ] Require a matching committed success with a visible advance. Keep an uncertain command for explicit reconciliation only. Do not replay a known rejection. Refresh from Core without awarding a save or applying damage locally.
+- [ ] Verify both public histories through the new request after one decline. Check the kept die and unchanged points, board and paid Overwatch record. Distinguish a second already-rolled save from a damage allocation request. Cover both in controls. Only claim live results for outcomes actually seen. Leave the next request unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, the default launch and the live decline on 49.4.0.
+- [ ] **P5-SNAP6-V1 — Keep the die.** Open as A. Match the armour die to the preparation output. Check both choices. Click the decline once. Check HTTP 200, one committed action and a new decision with A at 1 CP and B at 0.
+- [ ] **P5-SNAP6-V2 — Inspect the next decision.** Check A’s new save opportunity or allocation choice without answering it. Refresh and verify it persists. Hand off to B and back to A. Check B waits and A gets the same new decision. Close normally and verify both histories.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-keep-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
 
 ## P5-SNAP5 — Inspect a Command Re-roll on an armour save
 
