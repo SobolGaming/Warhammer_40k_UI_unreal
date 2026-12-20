@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 511, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 512, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,18 +14,30 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Identify two to four Assault Scout groups on A’s turn with 1 CP each. Bind every group to its own physical rifle, bearer, pool, target and signature. Require a consistent Assault type and the matching targeting rule on each group. Show position in inches, attacks and separate visible and in-range counts. Preserve option order even if the pool order differs.
-- [ ] Send only the current issued choice. Reject malformed groups, stale choices and wrong viewers. Check for a committed same-game advance. Keep explicit rejection and uncertain-command reconciliation. Preserve existing Normal, Snap and other finite choices.
-- [ ] Verify both histories through both hit dice for A’s chosen rifle and the resulting unanswered Command Re-roll offer. Confirm the chosen rifle, unchanged CP, victory points and models, and no further submissions.
+- [x] Identify two to four Assault Scout groups on A’s turn with 1 CP each. Bind every group to its own physical rifle, bearer, pool, target and signature. Require a consistent Assault type and the matching targeting rule on each group. Show position in inches, attacks and separate visible and in-range counts. Preserve option order even if the pool order differs.
+- [x] Send only the current issued choice. Reject malformed groups, stale choices and wrong viewers. Check for a committed same-game advance. Keep explicit rejection and uncertain-command reconciliation. Preserve existing Normal, Snap and other finite choices.
+- [x] Verify both histories through both hit dice for A’s chosen rifle and the resulting unanswered Command Re-roll offer. Confirm the chosen rifle, unchanged CP, victory points and models, and no further submissions.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live group selection on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live group selection on 49.4.0.
 - [ ] **P5-ASSAULT2-V1 — Identify the rifles.** Open as A. Check both positions and their counts. Refresh and pass to B and back. Verify B waits and no choice is submitted.
 - [ ] **P5-ASSAULT2-V2 — Fire one rifle.** Choose X 1, Y 39 once. Check HTTP 200, committed and accepted, one action, 1 CP each and the new offer for A. Leave it unanswered. Close and check both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-assault-order-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. Two groups are exercised live. Three and four use synthetic controls. No owner retest is required. Linux remains untested.
 
+
+### Windows verification
+
+[PR #120](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/120) uses runtime `e87893bf8da4c6c7d21544f3ab60c8a3b63409a8` on Windows x64 with UE 5.8.3. Codex verified [all 1330 automated checks and both independent reviews](evidence/2026-12-20-p5assaultorder494-native.json) on 2026-12-20 UTC. PASS - both histories confirm one Assault group at (1, 39), hits rolled 6 and 3, 1 CP each and A's unanswered Command Re-roll on 6. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 999,087,793 bytes. The executable SHA-256 is `01553d54bda4042533b8d9c2fd41d42ecf2a8b7aacd7484b02a8ff6067d4343f`. After the [dedicated game setup](../development/p5-assault-order-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5assaultorder494\e87893b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-ASSAULT1 — Declare Assault shooting with multiple Scouts
 
