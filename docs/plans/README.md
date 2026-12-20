@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-OWUSE494** covers [Fire Overwatch activation on Core 49.4](../development/p5-overwatch-use-494.md).
+**P5-OWUSE494** in [PR #98](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/98) covers [Fire Overwatch activation on Core 49.4](../development/p5-overwatch-use-494.md). [1027 automated checks](evidence/2026-12-20-p5owuse494-native.json) passed.
 
 **P5-COUSE494** in [PR #97](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/97) covers [Counteroffensive activation on Core 49.4](../development/p5-counteroffensive-use-494.md). [1017 automated checks](evidence/2026-12-20-p5couse494-native.json) and [both screen checks](evidence/2026-12-20-p5couse494-visible.json) passed.
 

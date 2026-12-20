@@ -1,0 +1,206 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "4c8211c6fee5996f2ff89968635610e984f1c2f7",
+  "criteria": "232eda14ccdcd36278be3c84fa0f697625fc3500",
+  "runtimeSource": "acf2df25636ee8014cfd89bd00e0f93e456df5a2",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 994694833,
+    "executableSha256": "4701e9cdab072688b1248e2235062d295a211ffb19cf8a8be89b7171e6400d93",
+    "inventory": {
+      "privatePath": ".local/development/p5owuse494-outside-copy.json",
+      "sha256": "0db40e8023883e967dab9939c5400fe1bb06bf8ff37b49dddcf8c298fe9bbf7a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5owuse494-package-result.json",
+      "sha256": "ce8ea7e6d0c1c02c3ab73cb61f834e829c205e7684983bf44595e49ac8bd3a68"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T103524Z-a6a64fd4/uat-stdout.log",
+      "sha256": "48a31f5324796b81d850fc39f52a44118fd45f4b0d13dc740e298b18c73ec6f3"
+    },
+    "startedUtc": "2026-12-20T10:35:24.3827600Z",
+    "finishedUtc": "2026-12-20T10:37:15.9200760Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 38,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 31,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5owuse494-offline.json",
+    "sha256": "96b498126ea38a5cc0de29c742932ed7bc7fd24c06fba0e3ccb9ab281c4da8aa"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T103805Z-776ca11eee6842d198a775920705d094/result.json",
+        "sha256": "4061f33de16483a012ce3ca3a3cb3f589496be977a1394b28110fcac157f0dbd"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T103835Z-759f3cc3955a4ea19fb30ca109a9eff3/result.json",
+        "sha256": "7ae0a1bc8c3a6caed567542b7efb3bf855c905a6eead3d69c98f58886959c3ef"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T103836Z-dd5087f9c5514ee39f890b37c0c24461/receipt.json",
+        "sha256": "27a6105b59292ef5fc0de9c9346ab54f4f14ac1a5bcd2c2a070a610b4031a3b2"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 215,
+      "report": {
+        "privatePath": ".local/development/p5owuse494-unit-20261220T103720Z/result.json",
+        "sha256": "cc47e506a0ad0436b2e6cb28ce348ccea8844770f6e021c600ee9fd7c5ee68ae"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T103926Z-f471ce0fe5ee4fa3b3369e4021e12f3b/result.json",
+        "sha256": "7c73284042c95896fd12b6ca51efb88eb9ba4432bae53ddc830101a25dc7a61b"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5owuse494-attach-result.json",
+        "sha256": "ebf7df6c38cdb0488ff0b0985a2614252a77bfa826f3ed72350f445a4e2baba6"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T103914Z-46945817feff4479bebb54ea92fb9771/receipt.json",
+        "sha256": "3254429131e2b6829f6485cee434111a0db08ece1c7cc89abb5f24193de70a38"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T103952Z-977c6fb481ad41a69f20f8f0b2a1b00a/result.json",
+        "sha256": "62e5b5df450e24bddb521121a187a9acadf76272306de99b2ca704ad7676a938"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T103952Z-641d41d70764466798712087aef49a06/receipt.json",
+        "sha256": "05e6d00aee3f41ffe6d9b542c0b8d0f1902a500c5a78ef0b1ed85b57d1da7eeb"
+      }
+    },
+    "OverwatchDecline494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5owuse494-legacy-ingress-20261220T104132Z/result.json",
+        "sha256": "2b9724fe49691804c02673f9a4ab114c450f4e0a7d10c3357d4f99a62d0ec7f7"
+      },
+      "resultSummary": "PASS - both views confirm one decline, no use, unchanged CP and models, and A's pending Shooting choice.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5owuse494-legacy-real-recovery-check.json",
+        "sha256": "4357ad844555076694b2531073c62ec043e2289e6fd2b0b728cddaa7e40256d6"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T104032Z-4de36cc5e42e4bcb902523c4fdaa66f6/receipt.json",
+        "sha256": "cbf6e0e96ca57e58d41155b0e38b84e7bd02fc23cc43b5ab53e9cf6bd6a8e760"
+      }
+    },
+    "OverwatchUse494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5owuse494-ingress-20261220T104300Z/result.json",
+        "sha256": "df8de083b6b199db8d942fc8fb025e1d6b793e498c7cd71ff25c8f2655c12476"
+      },
+      "resultSummary": "PASS - both views confirm one Fire Overwatch, one CP spent and B's pending Snap declaration.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5owuse494-real-recovery-check.json",
+        "sha256": "a38f1923a532be1435421bba6a6a152ac9bf28c74dad423251eb8a83b7bcc680"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T104157Z-ab18e81c4bc149f6a6a205b9ee974cee/receipt.json",
+        "sha256": "81fe6b3c330e4cf6651a4e22c9a8c82c732875d1c1607e09451cc7c8a8fdee1c"
+      }
+    },
+    "CounterUse494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5owuse494-counter-ingress-20261220T105216Z/result.json",
+        "sha256": "7e5c0f223988d65763d62c910e08d8ea4ef0ac46b13b2e73a71b01ea82d949e8"
+      },
+      "resultSummary": "PASS - both histories confirm one 2 CP use, unchanged vehicles and A's pending melee declaration.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5owuse494-counter-real-recovery-check.json",
+        "sha256": "8de2defc28f8b0904fcdd9afbf03e3441a5e7285ecde71fd93eaf415e6705fe3"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T104521Z-476e0b64a814489099c411f03a27e1dc/receipt.json",
+        "sha256": "2ce9081331a8c8de4bb304a8909e19a45b29a78c9294299a2a09600f859f4ab5"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 562,
+    "report": {
+      "privatePath": ".local/development/p5owuse494-verifier.json",
+      "sha256": "bab530f59a2f7e0adb9ec5e247ff3f73639e47a0b6e3ce5b9d31ec02786d1c45"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1027,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5owuse494-code.md",
+      "sha256": "9bb8f7a06101a55e78b3b77488abdaa523999390998df4ee0f95ee5f92b66c80"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5owuse494-req.md",
+      "sha256": "d35255530253a463706ae6ab7835b6801b5804b00346b9c76c82b22b2ee5afe5"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-overwatch-use-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "The successful 49.4.0 path covers Fire Overwatch activation and decline, plus a Counteroffensive regression. No subsequent shooting submission or Linux.",
+  "compiler": "Existing E02 C4701 warning repeated.",
+  "contractProbe": {
+    "result": "One proposal accepted in a fresh game. Both views showed the debit, use, nine events and Movement shooting declaration. Four of five candidates allowed Snap. No declaration submitted.",
+    "owner": {
+      "privatePath": ".local/development/core-host/20261220T103343Z-94b9cd18e29b4a59a6554049a01800cc/receipt.json",
+      "sha256": "b5490b1c3bda5e0122f016a72c8c06e9c2385b2b5d7f4d810ba01a7451c836a6"
+    },
+    "script": {
+      "privatePath": ".local/development/ending-draft/ow494-target-fixture/probe.py",
+      "sha256": "789b185e0c15baece993dd1eb3f30c172e2573ab5c3766dd573881286e43fa75"
+    }
+  },
+  "counterPrerequisites": [
+    {
+      "status": "UNTESTED",
+      "reason": "B rolled 2 before the required Charge. No Counteroffensive offer or client submission.",
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T104330Z-adb199c9ccc2420e8fdf7b67d666f283/receipt.json",
+        "sha256": "35a154d8ff8db92ba0ac1255f04f415faeb4bb8f77b14461c964776c79301c8b"
+      },
+      "record": {
+        "privatePath": ".local/development/p5owuse494-counter-real-outer-stop-untested-1.json",
+        "sha256": "36a3deb0e356aaba59b3e876aec2e0acd6a2ddc165219c540ef7a9fe42791db1"
+      }
+    }
+  ]
+}
