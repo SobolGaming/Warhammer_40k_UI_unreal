@@ -1,0 +1,253 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "c921641c477e39a8247b6f0a5354eb645f23c72c",
+  "criteria": "4906f74dd1f3e6126987f607041a733a62f3065f",
+  "runtimeSource": "e8ab9cd0051a48cf44261b46f6b3130f0f5092dd",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 993546417,
+    "executableSha256": "ce31a036b617adab7b19db5f188283bf701b77d662363c65c6a806cca2caf139",
+    "inventory": {
+      "privatePath": ".local/development/p4fury-outside-copy.json",
+      "sha256": "cdc0d253d6e77b681231803a2c16bb06e1723328ae1efbd19484c69d50aa227d"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4fury-package-result.json",
+      "sha256": "8d3c586b521e91db2a638e0d7bb671b7308ceeac88ed355a3fd09ef17f870e2e"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T063649Z-4ac288de/uat-stdout.log",
+      "sha256": "0cf9024b1f62c78033f3e27486fab722063ff8be43cfe7838bba86badae39b47"
+    },
+    "startedUtc": "2026-12-20T06:36:49.4023795Z",
+    "finishedUtc": "2026-12-20T06:37:41.6650449Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 33,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 29,
+    "test_start_client.py": 26
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4fury-offline.json",
+    "sha256": "bf5bd980d5cd3944937297effc4d039d2e0cdfbe947525248ec11e7cbc3fee38"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T063831Z-1bb34565cdc64fc8a734871630a7c5e8/result.json",
+        "sha256": "5e67661c54f841128cbbdf525bd58292939056de825ed968536bd30f2985d014"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T063838Z-158fff5d94f5476b8ffc81d79fd589c6/result.json",
+        "sha256": "4d06e1b7b6b4b6a13947f88e912bba2e0f420f9a17d9cae6aef195431f5e22b3"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 199,
+      "report": {
+        "privatePath": ".local/development/p4fury-unit-20261220T063746Z/result.json",
+        "sha256": "85527503cf24e892ed8000d506d64bf14d80c0e49b8b8e6aa46da302b00c3ef9"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T063933Z-d6fbaf8bf97a438483da1d18d2269bec/result.json",
+        "sha256": "e8f5519e2946530597382162e3706d8fe6f6f4eabb3567221b90a983c2b1c7ce"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4fury-attach-result.json",
+        "sha256": "c4a5560f7469b50c02cc5153df7dbbccbd925302e11a3b85fe6faf6e1ee1abc2"
+      }
+    },
+    "P4FurySession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4fury-ingress-20261220T064312Z/result.json",
+        "sha256": "0acc616f870a21cc5710ceaabe040188b3084113cb9c023457a57fd23ca44a1b"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 514,
+    "report": {
+      "privatePath": ".local/development/p4fury-verifier.json",
+      "sha256": "d7099ecd35774bd72806583b31e6a911c9141777c81c8e6fc3df8def49e918ac"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261220T063959Z-91995e89adae46e1988c3655d90329f0/receipt.json",
+      "sha256": "750e71a3420a3d21967436723669b7f076c218a5391f2da423acbe4c319c5235"
+    },
+    "normalExitSeconds": 4.407842,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4fury-real-outer-stop.json",
+    "sha256": "57de1baa5216038abd059dc2ab73e72647a29ca78ca90e92a460d1ec860dc2b8"
+  },
+  "testsFinishedUtc": "2026-12-20T06:43:47.6671406Z",
+  "liveVerification": {
+    "privatePath": ".local/development/p4fury-real-recovery-check.json",
+    "sha256": "739ada294af3f89968b16357a68f39aa3695ba933ed2cd90df4f594711470d75"
+  },
+  "observations": "PASS - both players confirm one 1 CP spend, six unchanged models and an unanswered 1-inch Surge.",
+  "buildNotes": "The incremental build emitted no C4701 warnings.",
+  "automatedPassed": 921,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4fury-code.md",
+      "sha256": "3308a099417cb483cac1b96df82032569a0b067037a1e5890e09807eb1f515e4"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4fury-req.md",
+      "sha256": "771b27e8946df38382825c5655f62579616f9188aef9e01d6dd71ac167d8d0be"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-goaded-to-fury.md for the Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long dedicated live test only the server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the separate owner receipt."
+  ],
+  "limits": "Decline, target selection, movement, alternative participants and Linux remain unverified in this milestone.",
+  "superseded": [
+    {
+      "source": "07a6b49b7c78571ea6137a47a109b2f01bf290f1",
+      "result": "Both source reviews requested changes to reject broken board joins and inconsistent replay grants. The separate diagnostic stopped before payment on a missing completion event ID in the public view.",
+      "code.md": {
+        "privatePath": ".local/development/p4fury-initial-07a6b49/p4fury-code.md",
+        "sha256": "1796a6f135134d4416618198472124596d47d27245eed2398aa77ec15bf631a4"
+      },
+      "req.md": {
+        "privatePath": ".local/development/p4fury-initial-07a6b49/p4fury-req.md",
+        "sha256": "617373a646b21d7437ff2da028eceab42751dd327224aabbdb31107578a29f28"
+      },
+      "offline.json": {
+        "privatePath": ".local/development/p4fury-initial-07a6b49/p4fury-offline.json",
+        "sha256": "da719a7ce0edcf2abe4c70273991369569ff7aba501b2c109352ab78a975e523"
+      },
+      "unit-summary.json": {
+        "privatePath": ".local/development/p4fury-initial-07a6b49/p4fury-unit-summary.json",
+        "sha256": "143d8e98fe1ab18fbc2ff93ed984836da842296185d5b6155ae9e095ea4d3883"
+      },
+      "managed-result.json": {
+        "privatePath": ".local/development/p4fury-initial-07a6b49/p4fury-managed-result.json",
+        "sha256": "d28ebb67f2322d97d9ec448c204889091f17e77e12836d94e11418b2aca671df"
+      }
+    },
+    {
+      "source": "7da5d83dff29856690e45af2559d1c95ea228f3b",
+      "result": "Both reviews flagged duplicate roster claims and an unchecked beneficiary. Managed Core startup blocked a second server during a separate diagnostic. The unchanged package passed in isolation.",
+      "code.md": {
+        "privatePath": ".local/development/p4fury-initial-7da5d83/p4fury-code.md",
+        "sha256": "143839c3f6ec1bf67fe965e76b6d55fcd451a3a31dab9b8c1f18f8b0a4265ed3"
+      },
+      "req.md": {
+        "privatePath": ".local/development/p4fury-initial-7da5d83/p4fury-req.md",
+        "sha256": "deb06e01911cef82bdee20379048e6bb928da485aab1cc1e70f3afc1a4bba5b0"
+      },
+      "offline.json": {
+        "privatePath": ".local/development/p4fury-initial-7da5d83/p4fury-offline.json",
+        "sha256": "c848b266f288962a07c96fc4f4348e1d69ab5094bd9d016aa5d32adf4627cec0"
+      },
+      "unit-summary.json": {
+        "privatePath": ".local/development/p4fury-initial-7da5d83/p4fury-unit-summary.json",
+        "sha256": "2085386460d8f84abcc5a5ce8460b5e111931d9bea4d6c8fa5444fbf5ca821ac"
+      },
+      "managed-result.json": {
+        "privatePath": ".local/development/p4fury-initial-7da5d83/p4fury-managed-result.json",
+        "sha256": "e94665050ce7f7bdc32ae4067b657690b1c5d78c4b7127dc7b5e354cd27ee91c"
+      },
+      "managedBlocked": {
+        "privatePath": ".local/testpackage/20261219T212127Z-b37877846fe54ee4a9e8d4b401653fd5/result.json",
+        "sha256": "30ececc58ad82b8b116e8242e52c160750b25b249fad61a915d108fe14eb4d02"
+      }
+    },
+    {
+      "source": "30b86848fb686d93ecc7a32e5a6082a822860065",
+      "result": "Both reviews found a surviving decline with a missing payment row. No graphical checks on this revision.",
+      "code.md": {
+        "privatePath": ".local/development/p4fury-initial-30b8684/p4fury-code.md",
+        "sha256": "5d3baf3f416271d0b75f53f619d1c8fa652662f0ea58325b7b275a0a9dc84808"
+      },
+      "req.md": {
+        "privatePath": ".local/development/p4fury-initial-30b8684/p4fury-req.md",
+        "sha256": "4a8c3998f842c7ef4c43bc90587d3db4d8ea6a7299ed2201d785cba6a5bee9f3"
+      },
+      "offline.json": {
+        "privatePath": ".local/development/p4fury-initial-30b8684/p4fury-offline.json",
+        "sha256": "f2d248f2b55daaccbec8c2cd9074c470e905c37d3e19416db80989e2b6a73795"
+      },
+      "unit-summary.json": {
+        "privatePath": ".local/development/p4fury-initial-30b8684/p4fury-unit-summary.json",
+        "sha256": "8c3f645bd740744ab17e48d4ac19afa08a737ef4b525e1f4383d2e40224110d8"
+      },
+      "managed-result.json": {
+        "privatePath": ".local/development/p4fury-initial-30b8684/p4fury-managed-result.json",
+        "sha256": "63c753e56645bf4fac46b5367a0735cbd3bd310ac01405061f2a12abe967a208"
+      },
+      "ingress-summary.json": {
+        "privatePath": ".local/development/p4fury-initial-30b8684/p4fury-ingress-summary.json",
+        "sha256": "f0c0ac9c16f77fdf99e662d12c128004e7dec93e1a0a0ca4242a71bed220a735"
+      },
+      "real-outer-stop.json": {
+        "privatePath": ".local/development/p4fury-initial-30b8684/p4fury-real-outer-stop.json",
+        "sha256": "65d70b72949688ff63b1ae8820bb93166a44d63400780db79f5bcc21db0add22"
+      }
+    },
+    {
+      "source": "3884cf22365ead16ce0680cc2b8387ccbba8eadb",
+      "result": "Source review identified conflicting model and unit datasheets, unsupported grant diagnostics and failure to match the original attack sequence in the verifier. Both histories passed for the unmodified live offer. No graphical run.",
+      "code.md": {
+        "privatePath": ".local/development/p4fury-initial-3884cf2/p4fury-code.md",
+        "sha256": "9a6665a138ae6e28be8dea07db250ede832664d42778b0ebaebe82e6a57ea6f3"
+      },
+      "req.md": {
+        "privatePath": ".local/development/p4fury-initial-3884cf2/p4fury-req.md",
+        "sha256": "ed19cbaf3312bc163d702530234056697073c8fca58812087f75148c322a244a"
+      },
+      "offline.json": {
+        "privatePath": ".local/development/p4fury-initial-3884cf2/p4fury-offline.json",
+        "sha256": "5027f8b862529e7640d66c9c2b3850727c9f031076e2c7534bd30121d8ed1519"
+      },
+      "unit-summary.json": {
+        "privatePath": ".local/development/p4fury-initial-3884cf2/p4fury-unit-summary.json",
+        "sha256": "58406ef2e77f502a32e2ca6b7536d5499bdc700bd50dd854924ff39a9fc55f42"
+      },
+      "managed-result.json": {
+        "privatePath": ".local/development/p4fury-initial-3884cf2/p4fury-managed-result.json",
+        "sha256": "61b158fdaf23d4ce6f4fb4290f5dbd84a7019d6c77610cdacb85596ddda775d8"
+      },
+      "ingress-summary.json": {
+        "privatePath": ".local/development/p4fury-initial-3884cf2/p4fury-ingress-summary.json",
+        "sha256": "c75ebe661a60ce0e570dea7b6ec0b79db60086fbb0f9635a8840a53520e65fc6"
+      },
+      "real-outer-stop.json": {
+        "privatePath": ".local/development/p4fury-initial-3884cf2/p4fury-real-outer-stop.json",
+        "sha256": "5a6e1dc42cff40e85d0daafdb74e98899a8db447067172babbbe57daa00635ec"
+      }
+    }
+  ]
+}

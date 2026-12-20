@@ -2,6 +2,14 @@
 
 Use the head of `codex/p4-goaded-to-fury` and Core 49.3.0. The [canonical plan](../plans/unreal-migration-plan.md) owns the checklist. Have B pay for the reaction after A fires. Leave the following Surge decision unanswered. Keep this host running until verification finishes. The development server has no persistent game store.
 
+## Verified Windows copy
+
+The Windows x64 Development Game built from `e8ab9cd` has 50 files (993,546,417 bytes). The nested executable SHA-256 is `ce31a036b617adab7b19db5f188283bf701b77d662363c65c6a806cca2caf139`. On this workstation, start Core and prepare a fresh disposable game using the two-terminal setup below. Use this absolute command in place of the final two launcher lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4fury\e8ab9cd\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch the selected commit into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.
