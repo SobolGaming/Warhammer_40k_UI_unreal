@@ -77,7 +77,8 @@ def check_history(events, old, view):
     # are separate inventories and neither may be inferred from the other.
     visible, ranged = (sorted(positions[B][model] for model in pool[field])
                        for field in ("target_visible_model_ids", "target_in_range_model_ids"))
-    return faces, visible, ranged
+    rules = {key: value for key, value in squad.signature(pool).items() if key not in snap.GROUP_POOL_FIELDS}
+    return faces, visible, ranged, digest(rules)
 
 
 def verify(saved):
@@ -87,7 +88,7 @@ def verify(saved):
         old = baseline[viewer]
         _, view, events = hits.first.history(session, viewer, old)
         observed[viewer] = check_history(events, old, view)
-    require(observed[A] == observed[B], "players disagree on dice or target inventories")
+    require(observed[A] == observed[B], "players disagree on dice, targeting or weapon rules")
     return observed[A][0]
 
 

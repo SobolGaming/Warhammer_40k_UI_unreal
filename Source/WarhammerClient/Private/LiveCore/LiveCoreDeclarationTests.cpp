@@ -604,6 +604,7 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     Test.TestTrue(TEXT("Same-revision refresh invalidates both choices"), Review.Begin(Offer, {}, Hold) && Read() &&
         State.Shooting && State.Shooting->Revision == Offer->Revision && !Review.Matches(State.Shooting) &&
         MakeShootingCommand(State, *Offer, Command, {}, Hold).IsEmpty() && MakeShootingCommand(State, *Offer, Command, {0}).IsEmpty());
+    Review.Cancel();
     if (EligibleCount == 1)
     {
         // Only the inventory order changes. The last row is now the only available copy.
