@@ -111,7 +111,7 @@ A long Fight can leave enough history in the reference process that its normal e
 
 ### Preserved previews
 
-P3a and P2c use `-CoreVersion 46.0.0` with their matching packaged clients. Use the [P3a manual guide](p3a-manual-testing.md) or [P2c manual guide](p2c-manual-testing.md) for the prepared workstation commands. They keep separate client copies and share the older `.local/core-source-46.0.0` and `.local/core-46.0.0` profile. Rebuilding current source produces a 49.3.0 client.
+P3a and P2c use `-CoreVersion 46.0.0` with their matching packaged clients. Use the [P3a manual guide](p3a-manual-testing.md) or [P2c manual guide](p2c-manual-testing.md) for the prepared workstation commands. They keep separate client copies and share the older `.local/core-source-46.0.0` and `.local/core-46.0.0` profile. A current build defaults to 49.3.0 and accepts 49.4.0 for players. Choose the version once. Repeated selections are rejected.
 
 The old `.local/core-source-44.5.0` / `.local/core-44.5.0` pair and prepared P2b package remain separate. The already prepared workstation command is:
 

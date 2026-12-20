@@ -70,6 +70,26 @@ class ManualClientTests(unittest.TestCase):
                     "-windowed", "-CoreUrl=" + endpoint, "-WarhammerCoreVersion=49.4.0",
                 ])
 
+    def test_repeated_profile_is_rejected_before_startup(self):
+        for other in ("49.3.0", "49.4.0"):
+            with (
+                self.subTest(other=other),
+                patch.object(launcher, "packaged_path") as packaged,
+                patch.object(launcher, "verify_installed_core") as installed,
+                patch.object(launcher.subprocess, "run") as run,
+                contextlib.redirect_stderr(io.StringIO()) as errors,
+                self.assertRaises(SystemExit) as failure,
+            ):
+                launcher.main([
+                    "--client-executable", "synthetic.exe", "--endpoint", "http://127.0.0.1:19159/",
+                    "--core-version", "49.4.0", "--core-version=" + other,
+                ])
+            self.assertEqual(failure.exception.code, 2)
+            self.assertIn("--core-version may be specified only once", errors.getvalue())
+            packaged.assert_not_called()
+            installed.assert_not_called()
+            run.assert_not_called()
+
     def test_explicit_retained_profiles_keep_original_arguments(self):
         for version in ("49.3.0", "46.0.0", "44.5.0", "44.3.33"):
             with self.subTest(version=version), patch.object(launcher, "packaged_path", return_value=Path("synthetic.exe")), patch.object(launcher, "verify_installed_core") as check, patch.object(launcher, "development_environment", return_value={}), patch.object(launcher.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run, contextlib.redirect_stdout(io.StringIO()):

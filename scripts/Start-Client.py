@@ -124,8 +124,11 @@ def main(argv: list[str] | None = None) -> int:
     selection.add_argument("--client-executable", type=Path, help="Explicit packaged native client executable; ignores UE_ROOT and runs from its containing folder.")
     parser.add_argument("--endpoint", required=True, type=local_endpoint, help="Already running http://127.0.0.1:<port> origin; no credentials in URLs.")
     parser.add_argument("--core-root", type=Path, help="Optional pinned clean checkout to verify as the manual server's script reference.")
-    parser.add_argument("--core-version", choices=tuple(CORE_PROFILES), default="49.3.0", help="Defaults to 49.3.0. Select 49.4.0 only with a matching player client and host. Older profiles require their matching older preview executable.")
+    parser.add_argument("--core-version", action="append", choices=tuple(CORE_PROFILES), help="Defaults to 49.3.0. Select 49.4.0 only with a matching player client and host. Older profiles require their matching older preview executable.")
     args = parser.parse_args(argv)
+    if args.core_version and len(args.core_version) > 1:
+        parser.error("--core-version may be specified only once")
+    version = args.core_version[0] if args.core_version else "49.3.0"
     try:
         if args.client_executable is not None:
             executable = packaged_path(args.client_executable.expanduser().resolve())
@@ -142,13 +145,13 @@ def main(argv: list[str] | None = None) -> int:
             arguments = [str(executable), str(project), "-game"]
             working_directory = REPO_ROOT
         if args.core_root:
-            verify_core_reference(args.core_root.expanduser().resolve(), args.core_version)
-        verify_installed_core(args.core_version)  # Verify before importing development credential constants.
+            verify_core_reference(args.core_root.expanduser().resolve(), version)
+        verify_installed_core(version)  # Verify before importing development credential constants.
         environment = development_environment(args.endpoint)
         print(f"Opening Unreal client at {args.endpoint}. Core remains running when the client closes.")
         arguments.extend(["-windowed", "-CoreUrl=" + args.endpoint])
-        if args.core_version == "49.4.0":
-            arguments.append("-WarhammerCoreVersion=" + args.core_version)
+        if version == "49.4.0":
+            arguments.append("-WarhammerCoreVersion=" + version)
         result = subprocess.run(arguments, cwd=working_directory, env=environment, check=False)
         if result.returncode:
             print(f"Unreal client exited with code {result.returncode}.", file=sys.stderr)
