@@ -15,6 +15,7 @@ inline constexpr TCHAR PlayerA[] = TEXT("player-a");
 inline constexpr TCHAR PlayerB[] = TEXT("player-b");
 inline constexpr TCHAR SingleGame[] = TEXT("WH_P5SNAP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
+inline constexpr TCHAR KeepGame[] = TEXT("WH_P5KEEP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ArmourGame[] = TEXT("WH_P5ARMOUR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR PairGame[] = TEXT("WH_P5PAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR TrioGame[] = TEXT("WH_P5TRIO494_DISPOSABLE_SESSION");
@@ -33,7 +34,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
         !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
     { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh paid Overwatch game on port 19159.")); return false; }
-    const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame};
+    const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame};
     for (const TCHAR* Other : Games)
     {
         if (!Exact(Variable, Other) && Exact(Id, FPlatformMisc::GetEnvironmentVariable(Other)))

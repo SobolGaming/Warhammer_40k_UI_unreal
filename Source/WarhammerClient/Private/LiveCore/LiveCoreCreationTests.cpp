@@ -1200,11 +1200,10 @@ bool FLiveCoreOverwatchSnapReceiptsTest::RunTest(const FString& Parameters)
 namespace LiveCoreDeclarationTest
 {
 bool LoadSnapOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
+bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOrderReceiptsTest,
-    "Warhammer.LiveCore.Unit.Shooting.OverwatchOrderReceipts494", CreationFlags)
-bool FLiveCoreOverwatchOrderReceiptsTest::RunTest(const FString&)
+static bool CheckSnapReceipt(FAutomationTestBase& Test, bool bKeep)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
     using namespace LiveCoreDeclarationTest;
@@ -1212,24 +1211,27 @@ bool FLiveCoreOverwatchOrderReceiptsTest::RunTest(const FString&)
     FString Legacy, Id;
     TSharedPtr<FJsonObject> Metadata, Root;
     Wire::FReadError Error;
-    if (!LoadActivePlayerMetadata(*this, Legacy, Id) ||
-        !TestTrue(TEXT("Synthetic paid Snap groups"), LoadSnapOrder(*this, Root) && Wire::ParseObject(Legacy, Metadata, Error)))
+    if (!LoadActivePlayerMetadata(Test, Legacy, Id) ||
+        !Test.TestTrue(TEXT("Synthetic paid Scout decision"),
+            (bKeep ? LoadSnapArmour(Test, Root, 4) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
     { return false; }
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto& Options = Pending->GetArrayField(TEXT("options"));
-    if (!TestEqual(TEXT("Four issued groups"), Options.Num(), 4)) { return false; }
-    // Pool zero is the third option. Read its opaque ID directly from the fixture.
-    const FString Issued = Options[2]->AsObject()->GetStringField(TEXT("option_id"));
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), bKeep ? 2 : 4)) { return false; }
+    // The fixture offers the decline first. Pool zero is the third group.
+    const int32 Selection = bKeep ? 0 : 2;
+    const TCHAR* Viewer = bKeep ? TEXT("player-a") : TEXT("player-b");
+    const FString Issued = Options[Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
-    constexpr int32 Advanced = 107;
+    const int32 Advanced = Before + (bKeep ? 5 : 7);
     Metadata->SetStringField(TEXT("game_id"), Game);
     Metadata->SetNumberField(TEXT("session_revision"), Before);
     Metadata->SetStringField(TEXT("server_contract_version"), TEXT("49.4.0"));
     Metadata->SetStringField(TEXT("engine_build_id"),
         TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
-    Metadata->GetObjectField(TEXT("visibility"))->SetStringField(TEXT("player_id"), TEXT("player-b"));
+    Metadata->GetObjectField(TEXT("visibility"))->SetStringField(TEXT("player_id"), Viewer);
     const FString Active = DeclarationWire(Metadata), Projection = DeclarationWire(Root);
     const FString Cursor = Metadata->GetStringField(TEXT("event_cursor"));
     FScopedOpenCredentials Credentials;
@@ -1239,19 +1241,49 @@ bool FLiveCoreOverwatchOrderReceiptsTest::RunTest(const FString&)
         TArray<FOpenRequestAttempt> Attempts;
         const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
         Access::RecordAndBlockRequests(Client.Get(), Attempts);
-        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-b"));
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, Viewer);
         Access::ExistingReply(Client.Get(), 200, Active, Id);
         Access::ProjectionReply(Client.Get(), 200, Projection);
         auto& State = Access::MutableState(Client.Get());
-        if (!TestTrue(TEXT("B has the current paid choice"), Attempts.Num() == 2 && Access::UsesPlayerBCredential(Client.Get()) &&
-            State.WeaponGroups && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
-            State.WeaponGroups->bOverwatchSnap && State.Options.Num() == 4 && State.Options[2].bAvailable &&
+        if (!Test.TestTrue(TEXT("Player has the bound choice"), Attempts.Num() == 2 &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            State.Options.Num() == Options.Num() && State.Options[Selection].bAvailable &&
             State.ProjectionRevision == Before && State.SessionRevision == Before)) { return false; }
+        if (bKeep)
+        {
+            if (!Test.TestTrue(TEXT("A can keep the die at no charge"), State.OverwatchArmour &&
+                Access::UsesPlayerACredential(Client.Get()) &&
+                State.FiniteOptionLabel(0).Equals(TEXT("Keep die"), ESearchCase::CaseSensitive) &&
+                State.FiniteOptionLabel(1).Equals(TEXT("Command Re-roll (1 CP)"), ESearchCase::CaseSensitive))) { return false; }
+        }
+        else if (!Test.TestTrue(TEXT("B selects the group"), Access::UsesPlayerBCredential(Client.Get()) &&
+            State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)) { return false; }
         Attempts.Reset();
-        const FString Selected = State.Options[2].Id;
+        const FString Selected = State.Options[Selection].Id;
+        if (bKeep)
+        {
+            State.ViewerPlayerId = TEXT("player-b");
+            Client->SelectOfferedOption(Selected);
+            if (!Test.TestTrue(TEXT("Wrong viewer cannot submit"), Attempts.IsEmpty() && State.OverwatchArmour.IsSet())) { return false; }
+            State.ViewerPlayerId = Viewer;
+            auto& Save = State.OverwatchArmour.GetValue();
+            const auto Valid = Save;
+            Save.RequestId = TEXT("old");
+            Client->SelectOfferedOption(Selected);
+            if (!Test.TestTrue(TEXT("Stale authority leaves controls intact"), Attempts.IsEmpty() && State.OverwatchArmour.IsSet())) { return false; }
+            Save = Valid;
+            Save.GameId = TEXT("other");
+            Client->SelectOfferedOption(Selected);
+            if (!Test.TestTrue(TEXT("Stale authority leaves controls intact"), Attempts.IsEmpty() && State.OverwatchArmour.IsSet())) { return false; }
+            Save = Valid;
+            --Save.Revision;
+            Client->SelectOfferedOption(Selected);
+            if (!Test.TestTrue(TEXT("Stale authority leaves controls intact"), Attempts.IsEmpty() && State.OverwatchArmour.IsSet())) { return false; }
+            Save = Valid;
+        }
         State.ProjectionRevision = INDEX_NONE;
         Client->SelectOfferedOption(Selected);
-        if (!TestTrue(TEXT("Stale projection cannot dispatch"), Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty()))
+        if (!Test.TestTrue(TEXT("Stale projection cannot dispatch"), Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty()))
         { return false; }
         State.ProjectionRevision = Before;
         Client->SelectOfferedOption(Selected);
@@ -1260,8 +1292,8 @@ bool FLiveCoreOverwatchOrderReceiptsTest::RunTest(const FString&)
         const auto PlayerPost = [&]() { return Attempts.Last().bMutation && !Attempts.Last().bAdministrator &&
             Attempts.Last().Verb == TEXT("POST") && Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/commands"); };
         Wire::FCommandEnvelope Command;
-        if (!TestTrue(TEXT("One finite POST retires all group controls"), Attempts.Num() == 1 && PlayerPost() &&
-            !State.WeaponGroups && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
+        if (!Test.TestTrue(TEXT("One finite POST retires all controls"), Attempts.Num() == 1 && PlayerPost() &&
+            !State.WeaponGroups && !State.OverwatchArmour && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.SubmissionKind.Equals(TEXT("finite_option"), ESearchCase::CaseSensitive) &&
             Command.SessionId.Equals(Id, ESearchCase::CaseSensitive) && Command.ExpectedSessionRevision == Before &&
@@ -1279,39 +1311,39 @@ bool FLiveCoreOverwatchOrderReceiptsTest::RunTest(const FString&)
             Access::CommandReply(Client.Get(), bRejected ? 422 : 200, FString::Printf(TEXT(R"({
                 "schema_version":"session-command-outcome-v47-contract","operation":"submit_finite_decision",
                 "command_id":"%s","accepted":%s,"committed":%s,"outcome_code":"%s","session":%s,
-                "checkpoint":{"session_revision":%d,"visibility_role":"player","viewer_player_id":"player-b",
+                "checkpoint":{"session_revision":%d,"visibility_role":"player","viewer_player_id":"%s",
                     "event_cursor":"%s","projection_state_hash":"%s"},
                 "event_range":{"from_cursor":"synthetic-cursor","to_cursor":"%s"}
             })"), *Command.CommandId, bRejected ? TEXT("false") : TEXT("true"),
                 Kind == EReply::Rejected ? TEXT("false") : TEXT("true"),
-                bRejected ? TEXT("proposal_invalid") : TEXT("command_committed"), *DeclarationWire(Metadata), Revision,
+                bRejected ? TEXT("proposal_invalid") : TEXT("command_committed"), *DeclarationWire(Metadata), Revision, Viewer,
                 *Cursor, *Metadata->GetStringField(TEXT("projection_state_hash")), *Cursor));
         };
         Reply(First);
         Client->Refresh();
         Client->SelectOfferedOption(Selected);
-        TestTrue(TEXT("No automatic retry, replacement or handoff"), Attempts.Num() == 1 && !Client->CanRefresh() &&
-            !Client->CanBeginPlayerHandoff() && !State.WeaponGroups && State.Options.IsEmpty() &&
+        Test.TestTrue(TEXT("No automatic retry, replacement or handoff"), Attempts.Num() == 1 && !Client->CanRefresh() &&
+            !Client->CanBeginPlayerHandoff() && !State.WeaponGroups && !State.OverwatchArmour && State.Options.IsEmpty() &&
             State.AcceptedActionCount == 0 && Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
         if (First == EReply::Rejected || First == EReply::Recorded)
         {
             Client->ReconcileUnknown();
-            TestTrue(TEXT("A known 422 cannot replay, even when recorded"), Attempts.Num() == 1 && !State.bUnknown &&
+            Test.TestTrue(TEXT("A known 422 cannot replay, even when recorded"), Attempts.Num() == 1 && !State.bUnknown &&
                 !State.bCanReconcile && State.bLastCommandHasOutcome && !State.bLastCommandAccepted &&
                 State.bLastCommandCommitted == (First == EReply::Recorded) && State.LastHttpStatus == 422 &&
                 State.SessionRevision == (First == EReply::Recorded ? Advanced : Before) && State.Error.Contains(TEXT("proposal_invalid")));
         }
         else
         {
-            TestTrue(TEXT("Unusable receipt leaves B at the original revision"), State.bUnknown && State.bCanReconcile &&
+            Test.TestTrue(TEXT("Unusable receipt leaves the player at the original revision"), State.bUnknown && State.bCanReconcile &&
                 !State.bLastCommandHasOutcome && State.SessionRevision == Before);
             Client->ReconcileUnknown();
-            TestTrue(TEXT("Explicit reconciliation keeps the original command"), Attempts.Num() == 2 && PlayerPost() &&
+            Test.TestTrue(TEXT("Explicit reconciliation keeps the original command"), Attempts.Num() == 2 && PlayerPost() &&
                 Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
             Reply(EReply::Accepted);
             Reply(EReply::Accepted); // Late duplicate callback must not count twice or start another read.
             Client->ReconcileUnknown();
-            TestTrue(TEXT("Only a matching committed advance clears the lock and reads B's view"), !State.bUnknown &&
+            Test.TestTrue(TEXT("Only a matching committed advance clears the lock and reads the player's view"), !State.bUnknown &&
                 !State.bCanReconcile && State.bLastCommandAccepted && State.bLastCommandCommitted && State.AcceptedActionCount == 1 &&
                 State.SessionRevision == Advanced && State.ProjectionRevision == Before && Access::PendingBody(Client.Get()).IsEmpty() &&
                 Attempts.Num() == 3 && Attempts.Last().Verb == TEXT("GET") && !Attempts.Last().bAdministrator &&
@@ -1320,6 +1352,20 @@ bool FLiveCoreOverwatchOrderReceiptsTest::RunTest(const FString&)
         Client->Shutdown();
     }
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOrderReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.OverwatchOrderReceipts494", CreationFlags)
+bool FLiveCoreOverwatchOrderReceiptsTest::RunTest(const FString&)
+{
+    return CheckSnapReceipt(*this, false);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchKeepReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.OverwatchKeepReceipts494", CreationFlags)
+bool FLiveCoreOverwatchKeepReceiptsTest::RunTest(const FString&)
+{
+    return CheckSnapReceipt(*this, true);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeDeclineReceiptTest,
