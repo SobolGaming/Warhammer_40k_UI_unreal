@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p4chargepair494-client-executable.txt 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p4chargepair494-native.json) and [P4-CH3-V1 and V2](../plans/evidence/2026-12-20-p4chargepair494-visible.json) passed. Reproduction is optional.
+
 ## P4-CH3-V1 — Review both targets
 
 1. Enter the printed session ID and choose **Open existing session** as A. Check Charge and no movement controls. Hand off through the privacy curtain to B.

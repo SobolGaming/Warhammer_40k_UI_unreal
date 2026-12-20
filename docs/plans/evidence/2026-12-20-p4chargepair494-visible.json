@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "48c94112863366d976314e6dd239840555b1a5fd",
+  "criteria": "71b73f117910f0b5c508953afe0992deb7f7f0a6",
+  "runtimeSource": "2b63197c929d2b0cb5cfb3d2468ccc473aa012e4",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 999688881,
+    "executableSha256": "7a4d26afcbb0fe2f0a445f2c1aab05ef108d8ff14db81b40228bf04010fb7f8a",
+    "inventory": {
+      "privatePath": ".local/development/p4chargepair494-outside-copy.json",
+      "sha256": "5810dd966d4136c82f7c955c7423e2779a07419bbaf0f684508b40b4e3beb360"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4chargepair494-package-result.json",
+      "sha256": "200ef2fee6aee6a32921be51f24d8db1735a23577945f35fea920b08387c6465"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "210dad7a7b60ce29f119f319dd1b996f49a4f853",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4chargepair494-visible-20261220T202159Z-b379704d385049c8aa0d3c35742a616c/result.json",
+    "sha256": "1d65436a1ce2d0e39be62fc265653208c21327458438a267fb78e0130eb5bafe"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T20:21:59.6744323Z",
+    "finishedUtc": "2026-12-20T20:26:45.2382185Z",
+    "gameLifetimeSeconds": 282.870931,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 28,
+    "index": {
+      "privatePath": ".local/development/p4chargepair494-visible-captures/index.json",
+      "sha256": "f656c405d5de236f46dad69711eb15fc1a406ccff01a7a64b4e2eb2b078c1055"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4chargepair494-screen-verify.json",
+    "sha256": "c084d0a66cc34576ceb5af8497507ecb92e50b270ec36c9287aefe3b71b019d5"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4chargepair494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T20:26:47.9817904Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4chargepair494-visible-20261220T202159Z-b379704d385049c8aa0d3c35742a616c/native.log",
+    "sha256": "0131578ccaee83a62380899eda2eb97d7ca0c082e7f040db4594381ecdbec287"
+  },
+  "closeMarkers": 1,
+  "P4-CH3-V1": "A had no move controls. After the privacy handoff B saw both targets and the prepared 8.00 in limit. The pink destination at (26.25, 57.46) and 180 degrees cleared on cancel. Refresh retained (29.50, 57.46), both targets and zero accepted actions.",
+  "P4-CH3-V2": "B reviewed again and confirmed once. Session showed HTTP 200, one accepted action and a committed receipt. The inspector placed B’s Lord at (26.250, 57.460, 0). Each player retained 2 CP and 0 VP. The two identically labelled Crushing Impact buttons and decline stayed unanswered.",
+  "limits": "Windows x64 on 49.4.0. One grounded charging vehicle and two reachable enemy units. One or both targets committed, both live. No mandatory target, flight, multi-model unit path or follow-up stratagem submission. Linux remains untested."
+}
