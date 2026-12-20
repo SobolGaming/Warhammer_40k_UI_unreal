@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5fullsquad494-client-executable.txt -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5fullsquad494-native.json) and [P5-SQUAD7-V1 and V2](../plans/evidence/2026-12-20-p5fullsquad494-visible.json) passed. Reproduction is optional.
+
 ## P5-SQUAD7-V1 — Inspect and revise
 
 1. Enter the printed session ID and choose **Open existing session** as A. Verify Shooting and 1 CP each. Scroll through the Action panel. A has five selectable rifles at (1, 37.2), (1, 39), (1, 40.8), (2.8, 39) and (2.8, 40.8) inches. There are no out-of-range rows.
