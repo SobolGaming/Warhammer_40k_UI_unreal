@@ -1,0 +1,153 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "dee9bbb43728e0ec9d1deb2d5d583e53f48463ec",
+  "criteria": "4d460b0bf1b05bdca2c655d7d73f7067d58e8671",
+  "runtimeSource": "d0822d6ec3834dafece84648708461b7b616bfbe",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 996732081,
+    "executableSha256": "e631e4ca625b260cf2e1a5d1faf7051266ca8804d44c004c98ad8d869f0e9ef2",
+    "inventory": {
+      "privatePath": ".local/development/p5reroll494-outside-copy.json",
+      "sha256": "696fdbec339a838aebd4d9ad9a322c12b789c7186db8753585bbb7cfad7f9b51"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5reroll494-package-result.json",
+      "sha256": "2bcf8ae73226947dc51c6a20625a6f0d2761342d75a8abaa8d027a75a4469345"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T144807Z-1979061d/uat-stdout.log",
+      "sha256": "e2ba6e29ffb894d687a42d62a2afcedc8bc4f75b82c09172267910990c5fe516"
+    },
+    "startedUtc": "2026-12-20T14:48:07.5068409Z",
+    "finishedUtc": "2026-12-20T14:50:12.5614905Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5reroll494-offline.json",
+    "sha256": "fc909481a9f949175b64c75dabb5564b062f7cf1a61bff0bf6c6942e1254c2da"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T145132Z-3031b5af43a1498d81cb1cc0afd4b481/result.json",
+        "sha256": "417e4c43626638ca58c18371170d7aaa46e03840908b54653819b22008104c1e"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T145251Z-e29594538ce5446593b4fa956e2435e5/result.json",
+        "sha256": "9f158ee3f2e23cbb9111d1b9b32e11fc8954057c1dbd087286fe316cbd50b510"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T145251Z-97be27f673464032a5ec20b2d28681c8/receipt.json",
+        "sha256": "c76f6851005820c5f5ef7387f7c5e70ef8007d1c9240c1bb9ed6959f3dedaf94"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 230,
+      "report": {
+        "privatePath": ".local/development/p5reroll494-unit-20261220T145016Z/result.json",
+        "sha256": "fc24719677e1a215fdbd92f28817b80c8f2aa5f0ed45a9d66a4abf505652c1a1"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T145341Z-596f770d1c6345f8ad4cf75a514a819e/result.json",
+        "sha256": "a2e3ac96323db7a8870bf3ec3cfbf50d4e06f012c0fd3f4e95a6ddb3b5ee035e"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5reroll494-attach-result.json",
+        "sha256": "e176d6080d37d90c3403037d3dd431268892257c0694e4c5571995b23528c3c4"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T145329Z-f7fe8c7dae5f47928df24b6b28783246/receipt.json",
+        "sha256": "77fb483e5a42b0adbdf7dc058b19622331e52e3bb31b73887698905bb1a7fbf4"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T145407Z-1956bf238e9e4741985fd8a8404b3332/result.json",
+        "sha256": "8762f35e643876d7f349a641e63b43bd0841cc533b2a3241cd0ab3b821610399"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T145408Z-24271bbf52e94b0ca64b658dd84b0f12/receipt.json",
+        "sha256": "aba05747b6da0ebd042be8057cc2f7287b2d6a0e73974a03ec9317dcb115f16d"
+      }
+    },
+    "OverwatchReroll494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5reroll494-ingress-20261220T145840Z/result.json",
+        "sha256": "10a739ffb5f6e0c3f7024a7c3aef32e70ed6f6905c7e31294c1804fee60e476c"
+      },
+      "resultSummary": "PASS - both histories confirm one payment by A. Armour die 2 re-rolled to 1. Both players have 0 CP. A's five Scout choices are unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5reroll494-real-recovery-check.json",
+        "sha256": "675956dff6961149e42d53e40c5bb09c02c20845d46bffbec35c456184a73c72"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T145459Z-6bac2330f6e54d8b9bed4efe57c7256e/receipt.json",
+        "sha256": "337c727fcba47c1b3745d0bf96ea73cbeaaa74357273e7bad7fd4c2b4538a766"
+      },
+      "verifiedDice": [
+        2,
+        1
+      ]
+    }
+  },
+  "offlineVerifier": {
+    "passed": 678,
+    "report": {
+      "privatePath": ".local/development/p5reroll494-verifier.json",
+      "sha256": "d29914eb7925a5c86e7a3cd6dbd2725af178cde74ced5176dfe0172f41c4f3bb"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1172,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5reroll494-code.md",
+      "sha256": "9900e430fd66ddca74f547de422e082853ed28da0657024cb15233f46b82ccff"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5reroll494-req.md",
+      "sha256": "f3ac1c8cf09168e5edfa74784ecfcfe1dbee7f21d8ba211fd37a882038ba8711"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-overwatch-reroll-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64, Core 49.4.0, a single armour die in a two-rifle Fire Overwatch. No model submission or second re-roll. Linux remains untested.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}

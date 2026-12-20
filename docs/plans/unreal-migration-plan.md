@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 475, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 476, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Submit the current issued paid option once as A. Guard the player, request, game and revision. Clear choices on dispatch. Require a committed same-game advance. Retain uncertain outcomes for explicit reconciliation and prevent replay of a known rejection.
-- [ ] Show the replacement die, even if it has the same value, and the five Scout positions. Bind the roll and payments to public evidence. Disable inconsistent offers in the supported path. Preserve the kept die, unrelated finite choices and existing Fight saves.
-- [ ] Check both public histories through the new model request. Verify the one paid choice, one replacement, unchanged B payment, A’s debit to 0 CP and no damage or model choice. Use one original die for the live proof. Cover equal faces, mismatched identities and unrelated offers in controls.
+- [x] Submit the current issued paid option once as A. Guard the player, request, game and revision. Clear choices on dispatch. Require a committed same-game advance. Retain uncertain outcomes for explicit reconciliation and prevent replay of a known rejection.
+- [x] Show the replacement die, even if it has the same value, and the five Scout positions. Bind the roll and payments to public evidence. Disable inconsistent offers in the supported path. Preserve the kept die, unrelated finite choices and existing Fight saves.
+- [x] Check both public histories through the new model request. Verify the one paid choice, one replacement, unchanged B payment, A’s debit to 0 CP and no damage or model choice. Use one original die for the live proof. Cover equal faces, mismatched identities and unrelated offers in controls.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live paid save on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live paid save on 49.4.0.
 - [ ] **P5-SNAP8-V1 — Check the offer.** Open as A. Compare the original die to the prepared value, confirm 1 CP and the two choices. Refresh. Pass to B and back. B waits and A’s choices return with no submissions.
 - [ ] **P5-SNAP8-V2 — Pay once.** Choose Command Re-roll once. Check HTTP 200, one committed action, 0 CP for each player, the replacement die and five Scout positions. Leave the model request unanswered. Close and compare both histories with the screen.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-reroll-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #108](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/108) uses runtime `d0822d6ec3834dafece84648708461b7b616bfbe` on Windows x64 with UE 5.8.3. Codex verified [all 1172 automated checks and both independent reviews](evidence/2026-12-20-p5reroll494-native.json) on 2026-12-20 UTC. A separate live diagnostic confirmed a re-roll from 4 to 6 on the automatic second rifle. The first attempt to start the dedicated Unreal check stopped because the local harness script was missing. No game opened for that check. Codex generated the script and ran it against the unchanged candidate. PASS - both histories confirm one payment by A. Armour die 2 re-rolled to 1. Both players have 0 CP. A's five Scout choices are unanswered. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 996,732,081 bytes. The executable SHA-256 is `e631e4ca625b260cf2e1a5d1faf7051266ca8804d44c004c98ad8d869f0e9ef2`. After the [dedicated game setup](../development/p5-overwatch-reroll-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5reroll494\d0822d6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SNAP7 — Choose a defending Scout by position
 
