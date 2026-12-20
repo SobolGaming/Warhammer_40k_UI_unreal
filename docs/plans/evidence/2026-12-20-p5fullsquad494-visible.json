@@ -1,0 +1,143 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "d72163fd3fca893d8ff905ad6110a529edaf2fd1",
+  "criteria": "2fc28d7efb86ec5a3b8340b3bd6a52a9f05a6378",
+  "runtimeSource": "c1c19a5c7a8a1c90c2f6fa0a632edc3d2e194acb",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000567985,
+    "executableSha256": "f263f45cd2c9bd651bfcc84cd1e938d3a0717caf5f416c62a8b89e621d8802ec",
+    "inventory": {
+      "privatePath": ".local/development/p5fullsquad494-outside-copy.json",
+      "sha256": "cc33f7cd94c23851f8aec27ea65298bbd07cde6c6e7b67acb22ddc0c7296fd40"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5fullsquad494-package-result.json",
+      "sha256": "3bfbbc71c98fdf6ac3e53b609bf2e20aad439eecab3e7763ca866bf3d6a35674"
+    }
+  },
+  "Keys": {
+    "tester": "Codex coordinator using Computer Use with private captures",
+    "launchCheckpoint": "87b8370c901a510b09a001af441930b6fb7b1973",
+    "mode": "Attach",
+    "launch": {
+      "privatePath": ".local/development/p5fullsquad494-visible-20261220T221857Z-57eff25f5aa944d889db11d9f2e7b653/result.json",
+      "sha256": "6a33d5058a20d3741b673cfa98c82d86904007d04c4f316b80a206bbf64ecca4"
+    },
+    "observation": {
+      "startedUtc": "2026-12-20T22:18:57.9156452Z",
+      "finishedUtc": "2026-12-20T22:26:43.5329627Z",
+      "gameLifetimeSeconds": 463.069103,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "captures": {
+      "count": 82,
+      "index": {
+        "privatePath": ".local/development/p5fullsquad494-visible-captures/index.json",
+        "sha256": "b835cdb0914d3f767a0c360e0c497afbcf840dc3aa81051d92b07b1b25c7a584"
+      },
+      "initial": [
+        2882,
+        1668
+      ],
+      "resized": [
+        1142,
+        688
+      ]
+    },
+    "verification": {
+      "privatePath": ".local/development/p5fullsquad494-screen-verify.json",
+      "sha256": "e811231c144e5778496ea95bb798cae371c1c3cd823750404e394a606e805d40"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5fullsquad494-screen-stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "attachedHostSurvived": true,
+    "screenResult": {
+      "status": "PASS",
+      "confirmedViews": 2,
+      "health": "ATTACHED_HEALTHY",
+      "verifiedUtc": "2026-12-20T22:26:45.5555113Z"
+    },
+    "log": {
+      "privatePath": ".local/development/p5fullsquad494-visible-20261220T221857Z-57eff25f5aa944d889db11d9f2e7b653/native.log",
+      "sha256": "8129563ea378415708025fc1828042dc427305a40a7ac281a1b175d531a40755"
+    },
+    "closeMarkers": 1
+  },
+  "Click": {
+    "tester": "Codex coordinator using Computer Use with private captures",
+    "launchCheckpoint": "87b8370c901a510b09a001af441930b6fb7b1973",
+    "mode": "Attach",
+    "launch": {
+      "privatePath": ".local/development/p5fullclick494-visible-20261220T222828Z-39edf6652a464fb2a00f692e6b891822/result.json",
+      "sha256": "6d1669e95d4f430aac26e65eec5fb250b9726954083e54217b599f918413a0d5"
+    },
+    "observation": {
+      "startedUtc": "2026-12-20T22:28:28.0863830Z",
+      "finishedUtc": "2026-12-20T22:31:02.1156051Z",
+      "gameLifetimeSeconds": 151.5200194,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "captures": {
+      "count": 36,
+      "index": {
+        "privatePath": ".local/development/p5fullclick494-visible-captures/index.json",
+        "sha256": "3e8a88e6303d9e5fa556e41fbae88540b257119f58b4101d0698707dc88d3489"
+      },
+      "initial": [
+        1142,
+        688
+      ],
+      "resized": [
+        1142,
+        688
+      ]
+    },
+    "verification": {
+      "privatePath": ".local/development/p5fullclick494-screen-verify.json",
+      "sha256": "349c331fc3241ed9baee3c9b298c7c3e604a7aefd4bc2795da9e64b45e4fbac0"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p5fullclick494-screen-stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "attachedHostSurvived": true,
+    "screenResult": {
+      "status": "PASS",
+      "confirmedViews": 2,
+      "health": "ATTACHED_HEALTHY",
+      "verifiedUtc": "2026-12-20T22:31:04.1860978Z"
+    },
+    "log": {
+      "privatePath": ".local/development/p5fullclick494-visible-20261220T222828Z-39edf6652a464fb2a00f692e6b891822/native.log",
+      "sha256": "c04c49cafff6ec874c366e57065119f6ac82a120c037fd9c629bb3b8acf4c7ca"
+    },
+    "closeMarkers": 1
+  },
+  "P5-SQUAD7-V1": "In the first game clicks focused buttons without activating them, so I used Space to activate them. The cause is unresolved. Direct clicks worked throughout a fresh game with the same executable. In both games A reviewed five distinct rifle positions and copies, cancelled, toggled a rifle off and on and refreshed to zero selected. Both privacy curtains worked. B waited and A returned with zero selected. Cancelling Hold fire left zero accepted.",
+  "P5-SQUAD7-V2": "In each game A chose (1, 40.8) then (1, 39). The review preserved Core’s order and distinct copies. Cancel preserved both selections. One confirmation per game produced HTTP 200, accepted and committed true, one accepted action, 1 CP each and two unanswered groups at revision 128.",
+  "limits": "Windows x64 on Core 49.4.0. All five eligible for round-one Normal Scout fire. All 31 nonempty subsets and Hold fire checked synthetically. Two selected live. No group or die resolved. Detailed group labels for five separate groups, mixed weapons, Assault or Snap extensions and Linux remain separate."
+}

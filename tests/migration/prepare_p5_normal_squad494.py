@@ -30,6 +30,7 @@ EVENTS = ["decision_recorded", "shooting_declaration_accepted", *snap.AUTO, "dec
 COUNTS = {(1, 39): (5, 4), (1, 40.8): (5, 2), (1, 42.6): None, (2.8, 39): (3, 4), (2.8, 40.8): (3, 2)}
 SHORT_COUNTS = {(1, 39): (5, 4), (1, 40.8): (5, 2), (1, 42.6): None, (2.8, 39): (3, 4), (2.8, 42.6): None}
 SOLO_COUNTS = {(1, 40.8): (5, 2), (1, 42.6): None, (1, 44.4): None, (2.8, 42.6): None, (2.8, 44.4): None}
+FULL_COUNTS = {(1, 37.2): (5, 5), (1, 39): (5, 4), (1, 40.8): (5, 2), (2.8, 39): (3, 4), (2.8, 40.8): (3, 2)}
 SELECTED = {(1, 39), (1, 40.8)}
 
 
@@ -48,11 +49,17 @@ def snapshot(session, viewer, before):
     return row, view
 
 
-def inventory(view, *, shooting_type="normal", short=False, solo=False):
-    require(shooting_type == "normal" or (not short and not solo and shooting_type == "assault"), "unexpected shooting type")
+def shooting_layout(shooting_type, **formation):
+    layout = use.scout_layout(**formation)
+    require(shooting_type == "normal" or (layout == "standard" and shooting_type == "assault"), "unexpected shooting type")
+    return layout
+
+
+def inventory(view, *, shooting_type="normal", **formation):
+    layout = shooting_layout(shooting_type, **formation)
     p = view["pending_proposal"]
-    positions = use.board(view, moved=True, short=short, solo=solo)
-    counts = SOLO_COUNTS if solo else SHORT_COUNTS if short else COUNTS
+    positions = use.board(view, moved=True, layout=layout)
+    counts = {"standard": COUNTS, "short": SHORT_COUNTS, "solo": SOLO_COUNTS, "full": FULL_COUNTS}[layout]
     weapons, candidates = p["available_weapons"], p["target_candidates"]
     by_copy = {c["weapon_instance_id"]: c for c in candidates}
     require(len(weapons) == len(candidates) == len(by_copy) == 5
@@ -77,7 +84,7 @@ def inventory(view, *, shooting_type="normal", short=False, solo=False):
                 and type(c["hit_roll_modifier"]) is int and c["hit_roll_modifier"] == 0,
                 "wrong rifle, target or selection context")
         position = positions[A][model]
-        if short or solo:
+        if layout != "standard":
             require(c["targeting_rule_ids"] == [] or
                     (counts[position] is not None and c["targeting_rule_ids"] == ["core-rules:benefit-of-cover"]),
                     "unexpected targeting rule")
@@ -99,7 +106,7 @@ def inventory(view, *, shooting_type="normal", short=False, solo=False):
     return eligible
 
 
-def declaration(view, source, order=None, *, shooting_type="normal", short=False, solo=False):
+def declaration(view, source, order=None, *, shooting_type="normal", **formation):
     request, p = view["pending_decision"], view["pending_proposal"]
     ow.multi.context(p, view["game_id"])
     ui = request["interaction"]
@@ -124,8 +131,9 @@ def declaration(view, source, order=None, *, shooting_type="normal", short=False
             and limits["submission_schema_ref"] == "parameterized-submission.schema.json"
             and limits["proposal_schema_ref"] == variants[0]["proposal_schema_ref"] == snap.SCHEMA
             and limits["minimum_selections"] is limits["maximum_selections"] is None, "wrong allocation descriptor")
-    eligible = inventory(view, shooting_type=shooting_type, short=short, solo=solo)
-    selected = {(1, 40.8)} if solo else SELECTED
+    layout = use.scout_layout(**formation)
+    eligible = inventory(view, shooting_type=shooting_type, layout=layout)
+    selected = {(1, 40.8)} if layout == "solo" else SELECTED
     # Only A submits. Preserve A's issued order, but use each viewer's own physical IDs.
     if order is None:
         order = tuple(position for position in eligible if position in selected)
@@ -144,8 +152,8 @@ def prepare(*, assault=False):
     return begin_shooting(saved, prefix, shooting_type)
 
 
-def begin_shooting(saved, prefix, shooting_type, *, short=False, solo=False):
-    require(not solo or (not short and shooting_type == "normal"), "solo Scouts require ordinary Normal shooting")
+def begin_shooting(saved, prefix, shooting_type, **formation):
+    layout = shooting_layout(shooting_type, **formation)
     session, before = saved["session_id"], saved["baseline"]
     require(re.fullmatch(use.SESSION, session) and saved["version"] == ow.VERSION and saved["build"] == ow.BUILD,
             "unexpected setup")
@@ -181,7 +189,7 @@ def begin_shooting(saved, prefix, shooting_type, *, short=False, solo=False):
     baseline, order = {}, None
     for viewer in PLAYERS:
         row, view = snapshot(session, viewer, types[viewer])
-        body, order = declaration(view, sources[viewer], order, shooting_type=shooting_type, short=short, solo=solo)
+        body, order = declaration(view, sources[viewer], order, shooting_type=shooting_type, layout=layout)
         baseline[viewer] = dict(row, expected=digest(body))
     return dict(saved, baseline=baseline)
 
@@ -255,7 +263,7 @@ def signature(pool):
                 weapon_rule_tokens=sorted(tokens))
 
 
-def pending_groups(view, offered, context, shots, pools, *, short=False):
+def pending_groups(view, offered, context, shots, pools, **formation):
     request = view["pending_decision"]
     ids = [option["option_id"] for option in offered["options"]]
     expected = dict(context, submission_kind=snap.GROUP, target_unit_instance_id=TARGET, group_ids=ids)
@@ -273,7 +281,7 @@ def pending_groups(view, offered, context, shots, pools, *, short=False):
             and variants[0]["proposal_schema_ref"] is limits["proposal_schema_ref"] is None
             and limits["submission_schema_ref"] == "finite-submission.schema.json" and limits["candidate_option_ids"] == ids
             and limits["entity_kinds"] == ["weapon_group"], "wrong finite group descriptor")
-    positions = use.board(view, moved=True, short=short)
+    positions = use.board(view, moved=True, **formation)
     observed = {}
     for option in offered["options"]:
         selection = option["payload"]
@@ -301,7 +309,7 @@ def pending_groups(view, offered, context, shots, pools, *, short=False):
     return observed
 
 
-def check_history(events, old, view, *, shooting_type="normal", short=False):
+def check_history(events, old, view, *, shooting_type="normal", **formation):
     require([e["event_type"] for e in events] == EVENTS and len({e["event_id"] for e in events}) == len(EVENTS)
             and all(e["event_id"].strip() for e in events), "unexpected declaration history, extra choice or dice")
     record, accepted, choice, auto, evidence, offered = (e["payload"] for e in events)
@@ -313,7 +321,7 @@ def check_history(events, old, view, *, shooting_type="normal", short=False):
     records = [record["record_id"], auto["record_id"]]
     require(all(len(set(keys)) == len(keys) and all(k.strip() for k in keys) for keys in (requests, results, records)),
             "reused decision identity")
-    return pending_groups(view, offered, context, shots, accepted["attack_pools"], short=short)
+    return pending_groups(view, offered, context, shots, accepted["attack_pools"], **formation)
 
 
 def verify(saved, *, assault=False):
@@ -337,15 +345,19 @@ def check_receipt(saved, variable):
     return session, baseline
 
 
-def verify_shooting(saved, variable, shooting_type, *, short=False):
+def verify_shooting(saved, variable, shooting_type, **formation):
+    layout = shooting_layout(shooting_type, **formation)
+    require(layout != "solo", "the solo Scout has no pending group choice")
     session, baseline = check_receipt(saved, variable)
     observed = {}
     for viewer in PLAYERS:
         old = baseline[viewer]
         row, view = snapshot(session, viewer, old)
         events = ow.multi.viewer_events(session, viewer, old, row, view)
-        observed[viewer] = check_history(events, old, view, shooting_type=shooting_type, short=short)
+        observed[viewer] = check_history(events, old, view, shooting_type=shooting_type, layout=layout)
     require(observed[A] == observed[B], "players disagree on public weapon groups")
+    if layout == "full":
+        require({group[0] for group in observed[A].values()} == SELECTED, "wrong pair of Scout bearers")
 
 
 def receipt_path(args, prefix):

@@ -666,7 +666,11 @@ struct FLiveCoreShootingOffer
     bool IsInPhaseSquad() const { return InPhaseSquad != EInPhaseSquad::None; }
     bool IsAssault() const { return InPhaseSquad == EInPhaseSquad::Assault; }
     bool UsesScoutRifles() const { return bOverwatchSnap || IsInPhaseSquad(); }
-    int32 EligibleLimit() const { return UsesScoutRifles() ? 4 : MaxEligibleWeapons; }
+    int32 EligibleLimit() const
+    {
+        if (bOverwatchSnap || IsAssault()) { return 4; }
+        return IsInPhaseSquad() ? 5 : MaxEligibleWeapons;
+    }
     bool UsesExplicitSelection() const { return UsesScoutRifles() || EligibleCount > 1; }
     bool ToggleSelection(TArray<int32>& Selected, int32 Index) const
     {

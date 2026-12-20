@@ -6,14 +6,15 @@
 
 namespace LiveCoreSnap494Integration
 {
-enum class EScoutSquadFixture { Normal, Assault, ShortNormal };
+enum class EScoutSquadFixture { Normal, Assault, ShortNormal, FullNormal };
 
 class FScoutSquadCheck final : public IAutomationLatentCommand
 {
 public:
     FScoutSquadCheck(FAutomationTestBase* InTest, FString InId, EScoutSquadFixture Fixture)
         : Test(InTest), Id(MoveTemp(InId)), bAssault(Fixture == EScoutSquadFixture::Assault),
-          bShortSquad(Fixture == EScoutSquadFixture::ShortNormal), Started(FPlatformTime::Seconds()) {}
+          bShortSquad(Fixture == EScoutSquadFixture::ShortNormal),
+          bFullSquad(Fixture == EScoutSquadFixture::FullNormal), Started(FPlatformTime::Seconds()) {}
 
     virtual bool Update() override
     {
@@ -55,6 +56,7 @@ public:
         TArray<int32> Selected, Unavailable;
         if (!Inventory(State, Selected, Unavailable))
         {
+            if (bFullSquad) { return Finish(TEXT("Expected five different Normal rifles, all available.")); }
             return Finish(bShortSquad
                 ? TEXT("Expected three available rifles with (1, 42.6) and (2.8, 42.6) out of range.")
                 : TEXT("Expected A's five distinct rifles, with only (1, 42.6) out of range."));
@@ -105,7 +107,7 @@ private:
         if (!Offer.IsInPhaseSquad() || Offer.IsAssault() != bAssault || Offer.bOverwatchSnap || Offer.bRangerRifle ||
             !Exact(Offer.ShootingType(), bAssault ? TEXT("assault") : TEXT("normal")) ||
             !FLiveCoreSnap494TestAccess::SameGame(*Session, Offer.SquadGameId) || Offer.Round != 1 ||
-            Offer.EligibleCount != (bShortSquad ? 3 : 4) || Offer.EligibleLimit() != 4 ||
+            Offer.EligibleCount != (bShortSquad ? 3 : bFullSquad ? 5 : 4) || Offer.EligibleLimit() != (bAssault ? 4 : 5) ||
             Offer.EligibleIndex != INDEX_NONE || Offer.Weapons.Num() != 5 || !Exact(Offer.SessionId, Id) ||
             !Exact(Offer.ViewerId, PlayerA) || !Exact(Offer.RequestId, State.RequestId) ||
             Offer.Revision != State.ProjectionRevision || Offer.ProjectionVersion != State.ProjectionVersion ||
@@ -115,7 +117,7 @@ private:
 
         // The fixture positions identify the physical copies. Use Core's eligibility on each row.
         const FVector Positions[] = {
-            {1, 39, 0}, {1, 40.8, 0}, {2.8, 39, 0}, {2.8, bShortSquad ? 42.6 : 40.8, 0}, {1, 42.6, 0}
+            {1, 39, 0}, {1, 40.8, 0}, {2.8, 39, 0}, {2.8, bShortSquad ? 42.6 : 40.8, 0}, {1, bFullSquad ? 37.2 : 42.6, 0}
         };
         TSet<FString> Copies;
         for (const FVector& Position : Positions)
@@ -136,7 +138,7 @@ private:
                 { return Exact(Old.WeaponId, Shot.WeaponId) && Exact(Old.AttackerModelId, Shot.AttackerModelId); })))
             { return false; }
             Copies.Add(Shot.WeaponId);
-            if (Position == Positions[4] || (bShortSquad && Position == Positions[3]))
+            if ((!bFullSquad && Position == Positions[4]) || (bShortSquad && Position == Positions[3]))
             {
                 if (!Exact(Shot.UnavailableReason, TEXT("out_of_range"))) { return false; }
                 Unavailable.Add(Index);
@@ -261,6 +263,7 @@ private:
     FString Id;
     bool bAssault;
     bool bShortSquad;
+    bool bFullSquad;
     double Started;
     TSharedPtr<FLiveCoreSession> Session;
     FLiveCoreSnap494TestAccess Requests;
@@ -303,6 +306,17 @@ bool FLiveCoreShortSquad494RealTest::RunTest(const FString&)
     if (!LiveCoreSnap494Integration::ReadGame(*this, LiveCoreSnap494Integration::ShortSquadGame, Id)) { return false; }
     ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutSquadCheck(
         this, Id, LiveCoreSnap494Integration::EScoutSquadFixture::ShortNormal));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFullSquad494RealTest,
+    "Warhammer.LiveCore.Shooting.FullSquad494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreFullSquad494RealTest::RunTest(const FString&)
+{
+    FString Id;
+    if (!LiveCoreSnap494Integration::ReadGame(*this, LiveCoreSnap494Integration::FullSquadGame, Id)) { return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutSquadCheck(
+        this, Id, LiveCoreSnap494Integration::EScoutSquadFixture::FullNormal));
     return true;
 }
 #endif
