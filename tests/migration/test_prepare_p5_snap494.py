@@ -5,6 +5,7 @@ import json
 import runpy
 import unittest
 from copy import deepcopy
+from itertools import permutations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -22,7 +23,7 @@ PROFILE = dict(profile_id="core-bolt-rifle:standard", attack_profile=dict(fixed_
 SUBMIT = "submit_parameterized_payload"
 
 
-def matrix(viewer):
+def matrix(viewer, *, grouped=False):
     before, view, activation = prior.fixture(viewer)
     request, p = view["pending_decision"], view["pending_proposal"]
     schema = "proposal-payload.schema.json#/$defs/shooting_declaration"
@@ -45,37 +46,78 @@ def matrix(viewer):
                    ruleset_descriptor_hash=p["ruleset_descriptor_hash"], los_cache_key=p["visibility_cache_key"])
         c.update(weapon_instance_id=key, is_legal=bool(v), violation_code=None if v else "out_of_range",
                  observer_model_id=model if v else None, shooting_types=["snap"] if v else [], hit_roll_modifier=0,
+                 targeting_rule_ids=[],
                  weapon_ability_selection_context=context, line_of_sight_witness=los if v else None,
                  target_visible_model_ids=SCOUTS[A][:v], target_in_range_model_ids=SCOUTS[A][:r])
+    if grouped:
+        # Neither the candidate order nor A's weapon order is B's projection order.
+        order = (0, 3, 1, 2, 4) if viewer == A else (4, 2, 1, 3, 0)
+        p["available_weapons"] = [p["available_weapons"][i] for i in order]
+        p["target_candidates"] = [p["target_candidates"][i] for i in (3, 4, 0, 1, 2)]
     request["payload"]["proposal_request"] = deepcopy(p)
     activation[5]["payload"] = deepcopy(snap.ow.decision(request))
     return before, view, activation
 
 
-def history(viewer, view, activation, *, interrupted=False):
+def group_request(viewer, identity, context, selected, shots, pools):
+    options = []
+    for index in ((1, 3, 2, 0) if viewer == A else (2, 0, 3, 1)):
+        pool = pools[index]
+        key = f"{viewer}-weapon-group-{index}"
+        contribution = dict(shots[index], pool_index=index, attacks=2)
+        del contribution["shooting_type"], contribution["selected_weapon_ability_ids"]
+        signature = dict(attacker_model_instance_id=pool["attacker_model_instance_id"],
+                         target_visible_model_ids=pool["target_visible_model_ids"],
+                         target_in_range_model_ids=pool["target_in_range_model_ids"],
+                         hit_roll_modifier=0, shooting_type="snap", targeting_rule_ids=sorted(pool["targeting_rule_ids"]),
+                         firing_deck_source_unit_instance_id=None, firing_deck_source_model_instance_id=None)
+        group = dict(group_id=key, target_unit_instance_id=TARGET, target_has_character=False, signature=signature,
+                     contributions=[contribution], total_attacks=2, pool_indices=[index])
+        options.append(dict(option_id=key, label=key, payload=dict(selected, gathered_group=group)))
+    ids = [option["option_id"] for option in options]
+    limits = dict(candidate_option_ids=ids, entity_kinds=["weapon_group"], minimum_selections=None, maximum_selections=None,
+                  proposal_schema_ref=None, submission_schema_ref="finite-submission.schema.json")
+    variant = dict(variant_id="finite_option", interaction_kind="weapon_allocation_matrix", proposal_schema_ref=None,
+                   required_inputs=["weapon_allocations", "target_allocations"])
+    ui = dict(schema_version="interaction-descriptor-v2-variants", submission_kind="finite", proposal_kind=None,
+              interaction_kind="weapon_allocation_matrix", required_inputs=["weapon_allocations", "target_allocations"],
+              constraints=limits, selected_entity_ids=[TARGET], submission_variants=[variant])
+    return dict(identity, payload=dict(context, target_unit_instance_id=TARGET, group_ids=ids),
+                options=deepcopy(options), is_parameterized=False, interaction=deepcopy(ui),
+                schema_version="decision-request-view-v6-viewer-identities")
+
+
+def history(viewer, view, activation, *, interrupted=False, grouped=False):
     # Build the submitted body independently from the verifier.
     proposal = view["pending_proposal"]
     issued = snap.ow.decision(view["pending_decision"])
-    shot = dict(weapon_instance_id=viewer + "-copy-0", attacker_model_instance_id=SCOUTS[B][0],
-                weapon_profile_id="core-bolt-rifle:standard", wargear_id="core-bolt-rifle", target_unit_instance_id=TARGET,
-                shooting_type="snap", selected_weapon_ability_ids=[], firing_deck_source_unit_instance_id=None,
-                firing_deck_source_model_instance_id=None)
+    candidates = {c["weapon_instance_id"]: c for c in proposal["target_candidates"]}
+    shots, pools = [], []
+    # B's projected order with out-of-range copy 2 omitted, in each viewer's own IDs.
+    for i in ((4, 1, 3, 0) if grouped else (0,)):
+        key = f"{viewer}-copy-{i}"
+        c = candidates[key]
+        shot = dict(weapon_instance_id=key, attacker_model_instance_id=SCOUTS[B][i],
+                    weapon_profile_id="core-bolt-rifle:standard", wargear_id="core-bolt-rifle", target_unit_instance_id=TARGET,
+                    shooting_type="snap", selected_weapon_ability_ids=[], firing_deck_source_unit_instance_id=None,
+                    firing_deck_source_model_instance_id=None)
+        shots.append(shot)
+        pools.append(dict(shot, attacks=2, targeting_rule_ids=["core:fire-overwatch", "core:snap-shooting"],
+                          weapon_selection_context=c["weapon_ability_selection_context"],
+                          target_visible_model_ids=c["target_visible_model_ids"], target_in_range_model_ids=c["target_in_range_model_ids"],
+                          weapon_profile=PROFILE, hit_roll_modifier=0))
     body = dict(proposal_kind="shooting_declaration", player_id=B, battle_round=1, unit_instance_id=SHOOTER,
                 proposal_request_id=viewer + "-declare", source_decision_request_id=viewer + "-offer",
                 source_decision_result_id=viewer + "-result", visibility_cache_key="visible",
-                firing_deck_selection=None, declarations=[shot])
+                firing_deck_selection=None, declarations=shots)
     ids = dict(request_id=viewer + "-declare", result_id=viewer + "-shot")
     result = dict(ids, actor_id=B, decision_type="submit_shooting_declaration", selected_option_id=SUBMIT, payload=body)
     record = dict(record_id=viewer + "-declaration", request=issued, result=result)
     sequence = viewer + "-sequence"
-    pool = dict(shot, attacks=2, targeting_rule_ids=["core:fire-overwatch", "core:snap-shooting"],
-                weapon_selection_context=proposal["target_candidates"][0]["weapon_ability_selection_context"],
-                target_visible_model_ids=SCOUTS[A][:], target_in_range_model_ids=SCOUTS[A][:4], weapon_profile=PROFILE,
-                hit_roll_modifier=0)
     ranged = dict(ids, player_id=B, active_player_id=A, phase="movement", battle_round=1, unit_instance_id=SHOOTER)
     source = dict(game_id=GAME, player_id=B, parent_phase="movement", source_rule_id="core:fire-overwatch", battle_round=1)
     accepted = dict(source, **ids, unit_instance_id=SHOOTER, proposal_request_id=ids["request_id"], visibility_cache_key="visible",
-                    attack_sequence_id=sequence, attack_pools=[pool], one_shot_weapon_use_records=[], ranged_attack_history_record=ranged)
+                    attack_sequence_id=sequence, attack_pools=pools, one_shot_weapon_use_records=[], ranged_attack_history_record=ranged)
     events = []
 
     def emit(kind, payload):
@@ -90,9 +132,16 @@ def history(viewer, view, activation, *, interrupted=False):
         selected = dict(submission_kind=kind, sequence_id=sequence, target_unit_instance_id=TARGET)
         if key == "target":
             ctx.update(target_unit_instance_ids=[TARGET])
+        elif grouped:
+            request = group_request(viewer, identity, ctx, selected, shots, pools)
+            emit("decision_requested", snap.ow.decision(request))
+            emit("reaction_window_continued", dict(activation[-1]["payload"], decision_record=record,
+                                                   next_request_id=request["request_id"]))
+            end = dict(deepcopy(view), pending_decision=request, pending_proposal=None, projection_state_hash="d" * 64)
+            return end, events
         else:
             ctx.update(group_ids=[key], target_unit_instance_id=TARGET)
-            contribution = dict(shot, pool_index=0, attacks=2)
+            contribution = dict(shots[0], pool_index=0, attacks=2)
             del contribution["shooting_type"], contribution["selected_weapon_ability_ids"]
             selected.update(gathered_group=dict(target_unit_instance_id=TARGET, group_id=key, pool_indices=[0],
                                                 total_attacks=2, contributions=[contribution]))
@@ -140,23 +189,26 @@ def history(viewer, view, activation, *, interrupted=False):
     return end, events
 
 
-class SnapTests(unittest.TestCase):
+class SnapCase(unittest.TestCase):
+    grouped = False
+
     def setUp(self):
         self.base = {A: 88, B: 61}
         self.stage = 0
         self.views, self.events = {}, {}
         for viewer in (A, B):
-            before, view, activation = matrix(viewer)
-            end, events = history(viewer, view, activation)
+            before, view, activation = matrix(viewer, grouped=self.grouped)
+            end, events = history(viewer, view, activation, grouped=self.grouped)
             self.views[viewer] = [before, view, end]
             self.events[viewer] = [[], activation, events]
         self.delta = {}
-        self.enterContext(patch.dict(snap.os.environ, WH_P5SNAP494_DISPOSABLE_SESSION=SESSION))
+        variable = "WH_P5VOLLEY494_DISPOSABLE_SESSION" if self.grouped else "WH_P5SNAP494_DISPOSABLE_SESSION"
+        self.enterContext(patch.dict(snap.os.environ, {variable: SESSION}))
         self.enterContext(patch.object(snap.use, "start", return_value=SESSION))
         self.projections = self.enterContext(patch.object(snap.core, "projection", side_effect=self.projection))
         self.reads = self.enterContext(patch.object(snap.core, "request", side_effect=self.read))
         self.sent = self.enterContext(patch.object(snap.ow, "command", side_effect=self.activate))
-        self.saved = json.loads(json.dumps(snap.prepare()))
+        self.saved = json.loads(json.dumps(snap.prepare(grouped=self.grouped)))
         self.stage = 2
         self.reads.reset_mock()
         self.projections.reset_mock()
@@ -188,6 +240,8 @@ class SnapTests(unittest.TestCase):
                      projection_state_hash=view["projection_state_hash"], has_more=False, resync_required=False, events=events)
         return dict(delta, **self.delta) if viewer == B else delta
 
+
+class SnapTests(SnapCase):
     def interrupt(self, viewer):
         end, events = history(viewer, self.views[viewer][1], self.events[viewer][1], interrupted=True)
         self.views[viewer][2], self.events[viewer][2] = end, events
@@ -308,6 +362,172 @@ class SnapTests(unittest.TestCase):
                        dict(events=[]), dict(projection_state_hash="e" * 64)):
             with self.subTest(keys=list(change)), patch.dict(self.delta, change), self.assertRaises(SystemExit):
                 snap.verify(self.saved)
+
+
+class VolleyTests(SnapCase):
+    grouped = True
+
+    def test_four_rifles_follow_b_inventory_with_independent_viewer_aliases(self):
+        snap.verify(self.saved, grouped=True)
+        self.sent.assert_called_once()
+        self.assertEqual(self.sent.call_args.kwargs["prefix"], "p5volley494-")
+        self.assertEqual([call.args[0] for call in self.reads.call_args_list], [A, A, B, B])
+        self.assertNotIn("weapon_instance_id", json.dumps(self.saved))
+        for viewer in (A, B):
+            row = self.saved["baseline"][viewer]
+            self.assertEqual(row["revision"], self.base[viewer] + 9)
+            body = self.events[viewer][2][0]["payload"]["result"]["payload"]
+            self.assertEqual([s["weapon_instance_id"] for s in body["declarations"]],
+                             [f"{viewer}-copy-{i}" for i in (4, 1, 3, 0)])
+            self.assertEqual(snap.digest(body), row["expected"])
+
+    def test_cli_verification_reads_private_receipt_and_reports_only_success(self):
+        receipt = json.dumps(self.saved).encode()
+        local = SimpleNamespace()
+        local.resolve = lambda: local
+        path = SimpleNamespace(name="p5volley494-" + "a" * 32 + ".json", parent=local,
+                               is_absolute=lambda: True, is_file=lambda: True, read_bytes=lambda: receipt,
+                               stat=lambda: SimpleNamespace(st_size=len(receipt)))
+        path.resolve = lambda: path
+        self.enterContext(patch.object(snap, "Path", return_value=path))
+        self.enterContext(patch.object(snap.core, "LOCAL", local))
+        self.enterContext(patch.object(snap.core, "TOKENS", {A: "FAKE_A", B: "FAKE_B"}))
+        self.enterContext(patch.object(snap.os, "environ", {"FAKE_A": "a", "FAKE_B": "b"}))
+        output = self.enterContext(patch("builtins.print"))
+        snap.main(["--verify-group", "private-argument"])
+        output.assert_called_once()
+        message = output.call_args.args[0]
+        self.assertTrue(message.startswith("PASS"))
+        self.assertNotIn(SESSION, message)
+        self.assertNotIn(path.name, message)
+        self.sent.assert_called_once()
+
+    def test_every_inventory_permutation_uses_the_same_bearers_in_b_order(self):
+        acting = deepcopy(self.views[B][1])
+        proposal = acting["pending_proposal"]
+        for weapons in permutations(proposal["available_weapons"]):
+            proposal["available_weapons"] = list(weapons)
+            expected = [w["model_instance_id"] for w in weapons if w["model_instance_id"] != SCOUTS[B][2]]
+            order = snap.volley_order(acting)
+            for view in (acting, self.views[A][1]):
+                declarations = snap.expected_declaration(view, order)["declarations"]
+                self.assertEqual([shot["attacker_model_instance_id"] for shot in declarations], expected)
+
+    def test_wrong_mode_session_and_prefix_stop_before_reads(self):
+        with self.assertRaises(SystemExit):
+            snap.verify(self.saved)
+        with patch.dict(snap.os.environ, WH_P5VOLLEY494_DISPOSABLE_SESSION="other"), self.assertRaises(SystemExit):
+            snap.verify(self.saved, grouped=True)
+        for mode, prefix in (("--verify", "p5volley494-"), ("--prepare-group", "p5snap494-")):
+            path = snap.core.LOCAL / (prefix + "a" * 32 + ".json")
+            with self.subTest(mode=mode), self.assertRaises(SystemExit) as stopped:
+                snap.main([mode, str(path)])
+            self.assertNotIn(str(path), str(stopped.exception))
+        self.projections.assert_not_called()
+        self.reads.assert_not_called()
+        self.sent.assert_called_once()
+
+    def test_no_missing_reordered_duplicate_or_later_events(self):
+        events = self.events[B][2]
+        changed = [events[:i] + events[i + 1:] for i in range(len(events))]
+        changed.append(events[:2] + [events[3], events[2]] + events[4:])
+        for kind in ("decision_recorded", "out_of_phase_shooting_declaration_accepted", "dice_rolled",
+                     "attack_sequence_step", "attack_sequence_auto_selection_recorded"):
+            changed.append(events + [dict(event_id="extra", event_type=kind, payload={})])
+        for replacement in changed:
+            self.events[B][2] = replacement
+            with self.subTest(kinds=[e["event_type"] for e in replacement]), self.assertRaises(SystemExit):
+                snap.verify(self.saved, grouped=True)
+        self.sent.assert_called_once()
+
+    def test_no_missing_reordered_or_ineligible_shots_or_pools(self):
+        for viewer in (A, B):
+            record, accepted = (e["payload"] for e in self.events[viewer][2][:2])
+            body = record["result"]["payload"]
+            shots, pools = body["declarations"], accepted["attack_pools"]
+            for obj, change in ((body, dict(declarations=shots[:3])), (body, dict(declarations=shots[::-1])),
+                                (body, dict(declarations=shots[:3] + shots[:1])),
+                                (shots[3], dict(weapon_instance_id=viewer + "-copy-2")),
+                                (shots[2], dict(shooting_type="normal")), (accepted, dict(attack_pools=pools[::-1])),
+                                (accepted, dict(attack_pools=pools[:3])), (accepted, dict(attack_pools=pools[:3] + pools[:1])),
+                                (pools[1], dict(weapon_selection_context=pools[2]["weapon_selection_context"])),
+                                (pools[2], dict(target_visible_model_ids=SCOUTS[A][:3])),
+                                (pools[3], dict(hit_roll_modifier=False)), (pools[1], dict(attacks=1)),
+                                (pools[2], dict(targeting_rule_ids=pools[2]["targeting_rule_ids"] + ["other"]))):
+                with self.subTest(viewer=viewer, change=list(change)), patch.dict(obj, change), self.assertRaises(SystemExit):
+                    snap.verify(self.saved, grouped=True)
+
+    def test_wrong_view_automatic_selection_or_continuation(self):
+        events = self.events[A][2]
+        record, accepted, target, auto, evidence, offered, resumed = (e["payload"] for e in events)
+        view = self.views[A][2]
+        for obj, change in ((view, dict(current_battle_phase="shooting")), (view, dict(active_player_id=B)),
+                            (view, dict(pending_proposal={})), (view, dict(public_command_point_ledgers=[])),
+                            (view["battlefield_view"]["authoritative"], dict(models_by_id={})),
+                            (accepted, dict(attack_sequence_id=B + "-sequence")), (target["payload"], dict(phase="movement")),
+                            (auto, dict(record_id=record["record_id"])), (auto["result"], dict(actor_id=A)),
+                            (evidence, dict(selected_option_id="other")), (offered, dict(request_id=B + "-group")),
+                            (resumed, dict(decision_record=auto)), (resumed, dict(reaction_window={})),
+                            (resumed, dict(next_request_id=B + "-group")), (events[-1], dict(event_id=events[0]["event_id"]))):
+            with self.subTest(change=list(change)), patch.dict(obj, change), self.assertRaises(SystemExit):
+                snap.verify(self.saved, grouped=True)
+
+    def test_self_consistent_but_wrong_group_evidence(self):
+        request = self.views[B][2]["pending_decision"]
+        ctx, ui = request["payload"], request["interaction"]
+        options = request["options"]
+        selection = options[0]["payload"]
+        group = selection["gathered_group"]
+        contribution = group["contributions"][0]
+        signature = group["signature"]
+        for obj, change in ((request, dict(actor_id=A)), (request, dict(is_parameterized=True)),
+                            (request, dict(decision_type="select_resolve_target_unit")),
+                            (ctx, dict(phase="movement")), (ctx, dict(attacker_player_id=A)), (ctx, dict(battle_round=True)),
+                            (ctx, dict(attacking_unit_instance_id=TARGET)), (ctx, dict(target_unit_instance_id=SHOOTER)),
+                            (ctx, dict(sequence_id=A + "-sequence")), (ctx, dict(group_ids=ctx["group_ids"][::-1])),
+                            (ui, dict(submission_kind="parameterized")), (ui, dict(selected_entity_ids=[SHOOTER])),
+                            (ui["constraints"], dict(candidate_option_ids=ctx["group_ids"][:3])),
+                            (ui["submission_variants"][0], dict(variant_id="shooting_declaration")),
+                            (options[0], dict(option_id=options[1]["option_id"])), (options[0], dict(label="other")),
+                            (selection, dict(sequence_id="other")), (selection, dict(target_unit_instance_id=SHOOTER)),
+                            (group, dict(group_id=options[1]["option_id"])), (group, dict(pool_indices=[True])),
+                            (group, dict(pool_indices=[2, 3])), (group, dict(pool_indices=[4])), (group, dict(total_attacks=8)),
+                            (group, dict(native_snapshots=[])), (group, dict(contributions=[contribution, contribution])),
+                            (contribution, dict(pool_index=1)), (contribution, dict(attacks=True)),
+                            (contribution, dict(weapon_instance_id=A + "-copy-3")),
+                            (signature, dict(shooting_type="normal")), (signature, dict(attacker_model_instance_id=SCOUTS[B][0])),
+                            (signature, dict(target_in_range_model_ids=[])), (signature, dict(targeting_rule_ids=[]))):
+            # Give the event and projection the same forgery so equality alone cannot pass.
+            with self.subTest(change=list(change)), patch.dict(obj, change):
+                with patch.dict(self.events[B][2][5], payload=deepcopy(snap.ow.decision(request))), self.assertRaises(SystemExit):
+                    snap.verify(self.saved, grouped=True)
+
+    def test_duplicate_pool_with_its_matching_contribution_and_signature(self):
+        request = self.views[B][2]["pending_decision"]
+        first, second = request["options"][:2]
+        group = deepcopy(second["payload"]["gathered_group"])
+        group["group_id"] = first["option_id"]
+        first["payload"]["gathered_group"] = group
+        self.events[B][2][5]["payload"] = deepcopy(snap.ow.decision(request))
+        with self.assertRaises(SystemExit):
+            snap.verify(self.saved, grouped=True)
+
+    def test_both_histories_must_agree_on_target_models_even_when_counts_match(self):
+        record, accepted, _, _, _, _, continued = (e["payload"] for e in self.events[A][2])
+        proposal = record["request"]["payload"]["proposal_request"]
+        candidate, = (c for c in proposal["target_candidates"] if c["weapon_instance_id"] == A + "-copy-4")
+        different = SCOUTS[A][1:3]
+        candidate["target_in_range_model_ids"] = different
+        self.saved["baseline"][A]["issued"] = snap.digest(record["request"])
+        continued["decision_record"] = deepcopy(record)
+        accepted["attack_pools"][0]["target_in_range_model_ids"] = different
+        request = self.views[A][2]["pending_decision"]
+        group, = (o["payload"]["gathered_group"] for o in request["options"]
+                  if o["payload"]["gathered_group"]["pool_indices"] == [0])
+        group["signature"]["target_in_range_model_ids"] = different
+        self.events[A][2][5]["payload"] = deepcopy(snap.ow.decision(request))
+        with self.assertRaisesRegex(SystemExit, "players disagree"):
+            snap.verify(self.saved, grouped=True)
 
 
 if __name__ == "__main__":

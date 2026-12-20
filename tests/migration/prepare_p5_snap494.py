@@ -1,8 +1,10 @@
 """One Fire Overwatch Snap declaration on disposable Core 49.4.0 at 127.0.0.1:19159.
 
---prepare spends B's CP and stops with B's declaration open. Only the client
-declares the single rifle at (1, 17). --verify reads both players' histories
-up to the first unanswered choice. Keep receipts private and never retry.
+--prepare / --verify cover one rifle at (1, 17) using a p5snap494- receipt.
+--prepare-group / --verify-group cover all four eligible rifles using a
+p5volley494- receipt. Each preparation spends B's CP and stops at the Snap
+declaration. Only the client declares. Verification reads both players'
+histories to the first unanswered choice. Keep receipts private and never retry.
 """
 
 import http.client
@@ -20,13 +22,17 @@ A, B = PLAYERS = use.PLAYERS
 SHOOTER, TARGET = use.setup.UNITS[B], use.setup.UNITS[A]
 PREFIX = "p5snap494-"
 VARIABLE = "WH_P5SNAP494_DISPOSABLE_SESSION"
+GROUP_PREFIX = "p5volley494-"
+GROUP_VARIABLE = "WH_P5VOLLEY494_DISPOSABLE_SESSION"
 SCHEMA = "proposal-payload.schema.json#/$defs/shooting_declaration"
 RULE, SNAP = "core:fire-overwatch", "core:snap-shooting"
 RIFLE = "core-bolt-rifle:standard"
 ACCEPT = "out_of_phase_shooting_declaration_accepted"
 RESOLVE, GROUP = "select_resolve_target_unit", "select_attack_weapon_group"
 AUTO = ["decision_requested", "decision_recorded", "attack_sequence_auto_selection_recorded"]
-OPENING = ["decision_recorded", ACCEPT, *AUTO, *AUTO]
+TARGET_SELECTION = ["decision_recorded", ACCEPT, *AUTO]
+OPENING = [*TARGET_SELECTION, *AUTO]
+GROUP_EVENTS = [*TARGET_SELECTION, "decision_requested", "reaction_window_continued"]
 COMPLETION = ["attack_sequence_models_attacked", "attack_sequence_completed", "out_of_phase_shooting_completed",
               "reaction_window_resolved", "reaction_parent_resumed", "timing_window_resolved", "battle_phase_completed",
               "timing_window_opened", "timing_window_resolved", "decision_requested"]
@@ -84,7 +90,18 @@ def sight(p, model, candidate, targets, counts):
             and set(ranged) <= set(targets), "wrong visible or in-range models")
 
 
-def expected_declaration(view):
+def volley_order(view):
+    # Only B submits. Join the two views by public bearer position, never by
+    # another viewer's alias, candidate order or finite group order.
+    p = view["pending_proposal"]
+    poses = use.board(view, moved=True)[B]
+    legal = {c["weapon_instance_id"] for c in p["target_candidates"] if c["is_legal"] is True}
+    order = [poses[w["model_instance_id"]] for w in p["available_weapons"] if w["weapon_instance_id"] in legal]
+    require(len(order) == len(set(order)) == len(legal) == 4, "wrong eligible rifle count")
+    return order
+
+
+def expected_declaration(view, order=((1, 17),)):
     # use.check_history already joins the paid use, both proposal copies and
     # the five physical rifles to the models and candidates in this viewer.
     p, ui = view["pending_proposal"], view["pending_decision"]["interaction"]
@@ -110,6 +127,7 @@ def expected_declaration(view):
     require(len(rifles) == len(by_position) == len(candidates) == 5 and set(by_position) == set(positions)
             and {w["weapon_instance_id"] for w in rifles} == set(candidates), "wrong physical rifle inventory")
     counts = [(5, 4), (5, 2), None, (2, 4), (3, 2)]
+    eligible = {}
     for position, expected in zip(positions, counts, strict=True):
         weapon = by_position[position]
         key, model, profile = weapon["weapon_instance_id"], weapon["model_instance_id"], weapon["weapon_profile"]
@@ -132,50 +150,52 @@ def expected_declaration(view):
         else:
             require(c["is_legal"] is True and c["shooting_types"] == ["snap"], "wrong Snap choice")
             sight(p, model, c, groups[A], expected)
-    selected = by_position[(1, 17)]
-    candidate = candidates[selected["weapon_instance_id"]]
-    shot = dict(attacker_model_instance_id=selected["model_instance_id"], weapon_instance_id=selected["weapon_instance_id"],
-                wargear_id=selected["wargear_id"], weapon_profile_id=selected["weapon_profile_id"],
-                target_unit_instance_id=candidate["target_unit_instance_id"], shooting_type=candidate["shooting_types"][0],
-                selected_weapon_ability_ids=[], firing_deck_source_unit_instance_id=None, firing_deck_source_model_instance_id=None)
+            eligible[position] = dict(attacker_model_instance_id=model, weapon_instance_id=key,
+                                      wargear_id=weapon["wargear_id"], weapon_profile_id=weapon["weapon_profile_id"],
+                                      target_unit_instance_id=c["target_unit_instance_id"], shooting_type=c["shooting_types"][0],
+                                      selected_weapon_ability_ids=[], firing_deck_source_unit_instance_id=None,
+                                      firing_deck_source_model_instance_id=None)
+    require(tuple(order) == ((1, 17),) or (len(order) == 4 and set(order) == set(eligible)),
+            "unexpected rifle selection")
     keys = ("proposal_kind", "battle_round", "unit_instance_id", "source_decision_request_id",
             "source_decision_result_id", "visibility_cache_key")
     return dict({k: p[k] for k in keys}, proposal_request_id=p["request_id"], player_id=p["actor_id"],
-                firing_deck_selection=None, declarations=[shot])
+                firing_deck_selection=None, declarations=[eligible[position] for position in order])
 
 
-def prepare():
+def prepare(*, grouped=False):
     session = use.start()
     require(re.fullmatch(use.SESSION, session), "wrong disposable game")
     before = {A: use.before_use(session, A)[0]}
     before[B], proposal = use.before_use(session, B)
     body = dict(submission_kind="parameterized_payload", payload=dict(proposal=proposal))
-    ow.command(session, B, before[B]["revision"], body, before[B]["request"], prefix=PREFIX)
-    baseline = {}
+    ow.command(session, B, before[B]["revision"], body, before[B]["request"], prefix=GROUP_PREFIX if grouped else PREFIX)
+    baseline, views = {}, {}
     for viewer, old in before.items():
         row, view, events = read_view(session, viewer, old)
         require(view["current_battle_phase"] == "movement" and row["vp"] == old["vp"]
                 and digest(view["battlefield_view"]["authoritative"]["models_by_id"]) == old["models"],
                 "activation changed the phase, scores or board")
         use.check_history(events, old, view)
+        views[viewer] = view
         baseline[viewer] = dict(row, issued=digest(ow.decision(view["pending_decision"])),
-                                window=digest(events[-1]["payload"]["reaction_window"]),
-                                expected=digest(expected_declaration(view)))
+                                window=digest(events[-1]["payload"]["reaction_window"]))
+        if grouped:
+            baseline[viewer]["models"] = old["models"]
+    order = volley_order(views[B]) if grouped else ((1, 17),)
+    for viewer, view in views.items():
+        baseline[viewer]["expected"] = digest(expected_declaration(view, order))
     return dict(session_id=session, version=ow.VERSION, build=ow.BUILD, baseline=baseline)
 
 
-def acceptance(record, accepted, old, game):
+def acceptance(record, accepted, old, game, count):
     issued, result = record["request"], record["result"]
     body = result["payload"]
     require(record["record_id"].strip() and digest(issued) == old["issued"] and digest(body) == old["expected"]
             and issued["request_id"] == result["request_id"] == body["proposal_request_id"] == old["request"]
             and issued["actor_id"] == result["actor_id"] == B and issued["decision_type"] == result["decision_type"] == use.DECLARE
             and result["selected_option_id"] == ow.SUBMIT and result["result_id"].strip()
-            and len(body["declarations"]) == 1, "wrong recorded Snap declaration")
-    shot = body["declarations"][0]
-    proposal = issued["payload"]["proposal_request"]
-    candidate, = (c for c in proposal["target_candidates"] if c["weapon_instance_id"] == shot["weapon_instance_id"])
-    binding = candidate["weapon_ability_selection_context"]
+            and len(body["declarations"]) == count, "wrong recorded Snap declaration")
     history = dict(player_id=B, active_player_id=A, phase="movement", battle_round=1, unit_instance_id=SHOOTER,
                    request_id=old["request"], result_id=result["result_id"])
     require(accepted["game_id"] == game and accepted["parent_phase"] == "movement" and accepted["source_rule_id"] == RULE
@@ -186,21 +206,35 @@ def acceptance(record, accepted, old, game):
             and accepted["visibility_cache_key"] == body["visibility_cache_key"]
             and digest(accepted["ranged_attack_history_record"]) == digest(history)
             and accepted["one_shot_weapon_use_records"] == accepted.get("weapons_without_attacks", []) == []
-            and type(accepted["attack_pools"]) is list and len(accepted["attack_pools"]) == 1,
+            and type(accepted["attack_pools"]) is list and len(accepted["attack_pools"]) == count,
             "wrong out-of-phase acceptance")
-    pool = accepted["attack_pools"][0]
+    proposal = issued["payload"]["proposal_request"]
+    candidates = {c["weapon_instance_id"]: c for c in proposal["target_candidates"]}
+    for shot, pool in zip(body["declarations"], accepted["attack_pools"], strict=True):
+        check_pool(shot, pool, candidates[shot["weapon_instance_id"]])
+    return body["declarations"]
+
+
+def check_pool(shot, pool, candidate):
+    binding = candidate["weapon_ability_selection_context"]
+    rules = pool["targeting_rule_ids"]
     require(digest({k: pool[k] for k in shot}) == digest(shot) and type(pool["attacks"]) is int and pool["attacks"] == 2
-            and "pending_attack_count_bonus" not in pool and type(pool["targeting_rule_ids"]) is list
-            and {RULE, SNAP} <= set(pool["targeting_rule_ids"])
+            and "pending_attack_count_bonus" not in pool and type(rules) is list and len(rules) == len(set(rules))
+            and type(candidate["targeting_rule_ids"]) is list and set(rules) == set(candidate["targeting_rule_ids"]) | {RULE, SNAP}
+            and type(pool["hit_roll_modifier"]) is int and pool["hit_roll_modifier"] == candidate["hit_roll_modifier"]
             and pool["target_visible_model_ids"] == candidate["target_visible_model_ids"]
             and pool["target_in_range_model_ids"] == candidate["target_in_range_model_ids"]
             and digest(pool["weapon_selection_context"]) == digest(binding)
             and digest(pool["weapon_profile"]) == digest(binding["target_profiles"][0]["weapon_profile"]),
             "wrong rifle, target or attack pool")
-    return shot
 
 
-def automatic(events, kind, accepted, shot):
+def contribution(shot, index):
+    fields = {k: v for k, v in shot.items() if k not in ("shooting_type", "selected_weapon_ability_ids")}
+    return dict(fields, pool_index=index, attacks=2)
+
+
+def automatic(events, kind, accepted, shot=None):
     choice, record, attestation = (e["payload"] for e in events)
     result, ctx = record["result"], choice["payload"]
     require(record["record_id"].strip() and digest(record["request"]) == digest(choice)
@@ -221,14 +255,90 @@ def automatic(events, kind, accepted, shot):
         require(ctx["target_unit_instance_ids"] == [TARGET], "wrong automatic target")
     else:
         group = selected["gathered_group"]
-        contribution = {k: v for k, v in shot.items() if k not in ("shooting_type", "selected_weapon_ability_ids")}
         require(ctx["group_ids"] == [group["group_id"]] == [option["option_id"]]
                 and ctx["target_unit_instance_id"] == group["target_unit_instance_id"] == TARGET
                 and digest(group["pool_indices"]) == digest([0]) and type(group["total_attacks"]) is int
                 and group["total_attacks"] == 2
-                and digest(group["contributions"]) == digest([dict(contribution, pool_index=0, attacks=2)]),
+                and digest(group["contributions"]) == digest([contribution(shot, 0)]),
                 "wrong automatic weapon contribution")
     return result
+
+
+def check_reaction(resume, old, record):
+    require(resume["parent_phase"] == "movement" and resume["parent_step"] == ow.STEP
+            and digest(resume["reaction_window"]) == old["window"] and digest(resume["decision_record"]) == digest(record),
+            "unrelated reaction or declaration")
+
+
+def group_offer(view, offered, sequence):
+    request = view["pending_decision"]
+    require(view["current_battle_phase"] == "movement" and view["pending_proposal"] is None
+            and view["nested_interaction_requests"] == [] and request["is_parameterized"] is False
+            and request["decision_type"] == GROUP and request["actor_id"] == B
+            and digest(offered) == digest(ow.decision(request)), "wrong pending weapon group request")
+    ids = [option["option_id"] for option in offered["options"]]
+    context = dict(game_id=view["game_id"], battle_round=1, phase="shooting", sequence_id=sequence,
+                   attacker_player_id=B, attacking_unit_instance_id=SHOOTER, submission_kind=GROUP,
+                   target_unit_instance_id=TARGET, group_ids=ids)
+    require(len(ids) == len(set(ids)) == 4 and all(i.strip() for i in ids)
+            and digest(offered["payload"]) == digest(context), "wrong attack context or group identities")
+    ui = request["interaction"]
+    limits, variants = ui["constraints"], ui["submission_variants"]
+    require(ui["schema_version"] == "interaction-descriptor-v2-variants"
+            and ui["interaction_kind"] == "weapon_allocation_matrix" and ui["submission_kind"] == "finite"
+            and ui["selected_entity_ids"] == [TARGET] and ui["required_inputs"] == ["weapon_allocations", "target_allocations"]
+            and limits["candidate_option_ids"] == ids and limits["entity_kinds"] == ["weapon_group"]
+            and limits["minimum_selections"] is limits["maximum_selections"] is None
+            and limits["submission_schema_ref"] == "finite-submission.schema.json"
+            and len(variants) == 1 and variants[0]["variant_id"] == "finite_option"
+            and variants[0]["interaction_kind"] == ui["interaction_kind"]
+            and variants[0]["required_inputs"] == ui["required_inputs"]
+            and ui["proposal_kind"] is limits["proposal_schema_ref"] is variants[0]["proposal_schema_ref"] is None,
+            "wrong finite group descriptor")
+
+
+def pending_groups(events, old, view, record, accepted, shots):
+    offered, continued = (e["payload"] for e in events[-2:])
+    sequence = accepted["attack_sequence_id"]
+    group_offer(view, offered, sequence)
+    require(continued["next_request_id"] == offered["request_id"], "wrong reaction continuation")
+    check_reaction(continued, old, record)
+
+    # Option order is independent of declaration order. Each physical pool
+    # must be represented once, by its own two-attack group in this setup.
+    positions = use.board(view, moved=True)
+    inventory = {}
+    for option in offered["options"]:
+        selection = option["payload"]
+        group = selection["gathered_group"]
+        indices = group["pool_indices"]
+        require(type(indices) is list and len(indices) == 1 and type(indices[0]) is int
+                and 0 <= indices[0] < len(shots) and indices[0] not in inventory, "missing or repeated physical pool")
+        index = indices[0]
+        pool = accepted["attack_pools"][index]
+        require(option["option_id"] == option["label"] == group["group_id"]
+                and selection["submission_kind"] == GROUP and selection["sequence_id"] == sequence
+                and selection["target_unit_instance_id"] == group["target_unit_instance_id"] == TARGET
+                and group["target_has_character"] is False and "native_snapshots" not in group
+                and type(group["total_attacks"]) is int and group["total_attacks"] == pool["attacks"]
+                and digest(group["contributions"]) == digest([contribution(shots[index], index)]),
+                "wrong weapon group contribution")
+        signature = group["signature"]
+        fields = ("attacker_model_instance_id", "target_visible_model_ids", "target_in_range_model_ids",
+                  "shooting_type", "hit_roll_modifier", "firing_deck_source_unit_instance_id",
+                  "firing_deck_source_model_instance_id")
+        require(digest({k: signature[k] for k in fields}) == digest({k: pool[k] for k in fields})
+                and signature["targeting_rule_ids"] == sorted(pool["targeting_rule_ids"]),
+                "group signature does not match its pool")
+        # Compare public evidence in physical terms only. Never compare one
+        # viewer's opaque group, weapon, sequence or request IDs to the other.
+        inventory[index] = (
+            positions[B][pool["attacker_model_instance_id"]],
+            sorted(positions[A][model] for model in pool["target_visible_model_ids"]),
+            sorted(positions[A][model] for model in pool["target_in_range_model_ids"]),
+            digest({k: v for k, v in signature.items() if k not in fields}),
+        )
+    return inventory
 
 
 def follow_up(events, old, view, record, accepted, shot):
@@ -280,35 +390,49 @@ def follow_up(events, old, view, record, accepted, shot):
                 "wrong interrupted Movement reaction")
         resume = events[-1]["payload"]
         require(resume["next_request_id"] == request["request_id"], "wrong continuation request")
-    require(resume["parent_phase"] == "movement" and resume["parent_step"] == ow.STEP
-            and digest(resume["reaction_window"]) == old["window"] and digest(resume["decision_record"]) == digest(record),
-            "unrelated reaction or declaration")
+    check_reaction(resume, old, record)
     # Compare public facts only. Each viewer retains their own aliases and event counts.
     outcomes = [(r["total"], h["payload"]["successful"]) for r, h in zip(rolls, hits, strict=True)]
     return phase, request["actor_id"], request["decision_type"], outcomes
 
 
-def check_history(events, old, view):
-    require([e["event_type"] for e in events[:len(OPENING)]] == OPENING, "missing declaration or automatic choices")
+def check_history(events, old, view, *, grouped=False):
+    kinds = [e["event_type"] for e in events]
+    if grouped:
+        require(kinds == GROUP_EVENTS, "expected exactly one declaration and unanswered weapon groups before any dice")
+    else:
+        require(kinds[:len(OPENING)] == OPENING, "missing declaration or automatic choices")
     record, accepted = events[0]["payload"], events[1]["payload"]
-    shot = acceptance(record, accepted, old, view["game_id"])
-    target = automatic(events[2:5], RESOLVE, accepted, shot)
-    weapon = automatic(events[5:8], GROUP, accepted, shot)
+    shots = acceptance(record, accepted, old, view["game_id"], 4 if grouped else 1)
+    choices = [automatic(events[2:5], RESOLVE, accepted)]
+    if not grouped:
+        choices.append(automatic(events[5:8], GROUP, accepted, shots[0]))
     body = record["result"]["payload"]
-    requests = [body["source_decision_request_id"], old["request"], target["request_id"], weapon["request_id"],
-                view["pending_decision"]["request_id"]]
-    results = [body["source_decision_result_id"], record["result"]["result_id"], target["result_id"], weapon["result_id"]]
-    require(len(set(requests)) == 5 and len(set(results)) == 4 and all(k.strip() for k in requests + results),
+    requests = [body["source_decision_request_id"], old["request"], view["pending_decision"]["request_id"]]
+    results = [body["source_decision_result_id"], record["result"]["result_id"]]
+    requests.extend(c["request_id"] for c in choices)
+    results.extend(c["result_id"] for c in choices)
+    # Inspect only the known records. follow_up rejects any additional reply
+    # by event kind before trusting any of the unexpected reply's fields.
+    records = [record["record_id"], events[3]["payload"]["record_id"]]
+    if not grouped:
+        records.append(events[6]["payload"]["record_id"])
+    require(all(len(set(keys)) == len(keys) and all(key.strip() for key in keys) for keys in (requests, results, records)),
             "stale or repeated decision")
-    return follow_up(events[len(OPENING):], old, view, record, accepted, shot)
+    if grouped:
+        return pending_groups(events, old, view, record, accepted, shots)
+    return follow_up(events[len(OPENING):], old, view, record, accepted, shots[0])
 
 
-def verify(saved):
+def verify(saved, *, grouped=False):
     session, baseline = saved["session_id"], saved["baseline"]
+    variable = GROUP_VARIABLE if grouped else VARIABLE
     require(set(saved) == {"session_id", "version", "build", "baseline"} and re.fullmatch(use.SESSION, session)
-            and os.environ.get(VARIABLE, session) == session and saved["version"] == ow.VERSION
+            and os.environ.get(variable, session) == session and saved["version"] == ow.VERSION
             and saved["build"] == ow.BUILD and set(baseline) == set(PLAYERS), "wrong session or receipt")
     hashes = ("issued", "expected", "window", "vp", "cp", "uses")
+    if grouped:
+        hashes += ("models",)
     for viewer in PLAYERS:
         old = baseline[viewer]
         require(set(old) == {"viewer", "revision", "request", "cursor", *hashes} and old["viewer"] == viewer
@@ -320,7 +444,10 @@ def verify(saved):
         old = baseline[viewer]
         row, view, events = read_view(session, viewer, old)
         require(all(row[k] == old[k] for k in ("vp", "cp", "uses")), "changed public balances or stratagem use")
-        observed[viewer] = check_history(events, old, view)
+        if grouped:
+            require(digest(view["battlefield_view"]["authoritative"]["models_by_id"]) == old["models"],
+                    "board changed before group choice")
+        observed[viewer] = check_history(events, old, view, grouped=grouped)
     require(observed[A] == observed[B], "players disagree on public results or next choice")
 
 
@@ -329,20 +456,30 @@ def main(args):
     if args in (["-h"], ["--help"]):
         print(__doc__)
         return
-    require(len(args) == 2 and args[0] in ("--prepare", "--verify"), "expected --prepare or --verify and a path")
+    require(len(args) == 2 and args[0] in ("--prepare", "--verify", "--prepare-group", "--verify-group"),
+            "expected a preparation or verification mode and a path")
+    grouped = args[0].endswith("-group")
+    preparing = args[0].startswith("--prepare")
+    prefix = GROUP_PREFIX if grouped else PREFIX
     path = Path(args[1])
-    require(path.is_absolute() and re.fullmatch(PREFIX + r"[0-9a-f]{32}\.json", path.name)
+    require(path.is_absolute() and re.fullmatch(prefix + r"[0-9a-f]{32}\.json", path.name)
             and path.parent == core.LOCAL == core.LOCAL.resolve() and path.resolve() == path, "expected private receipt")
-    for actor in (PLAYERS if args[0] == "--verify" else (core.ADMIN, *PLAYERS)):
+    for actor in ((core.ADMIN, *PLAYERS) if preparing else PLAYERS):
         require(re.fullmatch(r"[!-~]{1,256}", os.environ.get(core.TOKENS[actor], "")), "invalid credentials")
-    if args[0] == "--prepare":
+    if preparing:
         with path.open("x", encoding="utf-8") as stream:
-            json.dump(prepare(), stream, allow_nan=False)
-        print("Declare only B's rifle at (1, 17) against A. Leave the next request unanswered.")
+            json.dump(prepare(grouped=grouped), stream, allow_nan=False)
+        if grouped:
+            print("Declare all four eligible rifles together as B. Leave the weapon group request unanswered.")
+        else:
+            print("Declare only B's rifle at (1, 17) against A. Leave the next request unanswered.")
     else:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        verify(json.loads(path.read_bytes()))
-        print("PASS - both histories confirm one Snap declaration, one attack pool and the next unanswered request.")
+        verify(json.loads(path.read_bytes()), grouped=grouped)
+        if grouped:
+            print("PASS - both histories confirm one four-rifle Snap declaration, four pools and B's unanswered groups before dice.")
+        else:
+            print("PASS - both histories confirm one Snap declaration, one attack pool and the next unanswered request.")
 
 
 if __name__ == "__main__":

@@ -597,8 +597,10 @@ public:
                             if (Value.Shooting && Value.Shooting->bOverwatchSnap)
                             {
                                 return FText::FromString(ReviewingShot.Matches(Value.Shooting)
-                                    ? TEXT("Fire Overwatch   /   Confirm to fire this rifle using Snap Shooting.")
-                                    : TEXT("Fire Overwatch   /   Choose one rifle for Snap Shooting. Choosing another replaces your selection."));
+                                    ? FString::Printf(TEXT("Snap Shooting   /   Check your selection (%d of %d) before confirming."),
+                                        SelectedShots.Num(), Value.Shooting->EligibleCount)
+                                    : FString::Printf(TEXT("Fire Overwatch   /   Toggle rifles for Snap Shooting. Selected %d of %d."),
+                                        SelectedShots.Num(), Value.Shooting->EligibleCount));
                             }
                             return FText::FromString(ReviewingShot.Matches(Value.Shooting)
                                 ? (ReviewingShot.Holding()
@@ -1472,7 +1474,6 @@ public:
                 !Offer->Weapons[WeaponIndex].UnavailableReason.IsEmpty()) { return FReply::Handled(); }
             if (!SelectedShots.Remove(WeaponIndex))
             {
-                if (Offer->bOverwatchSnap) { SelectedShots.Reset(); }
                 SelectedShots.Add(WeaponIndex);
             }
         }
@@ -1564,7 +1565,7 @@ public:
             }
         }
         const FString ConfirmLabel = Offer.bOverwatchSnap ? TEXT("Confirm Snap Shooting") : bHolding ? TEXT("Confirm hold fire") : bMultiple ? TEXT("Confirm shooting") : TEXT("Confirm shot");
-        const FString ReviewLabel = Offer.bOverwatchSnap ? TEXT("Review Snap Shooting") : bMultiple ? FString::Printf(TEXT("Review selected (%d)"), SelectedShots.Num())
+        const FString ReviewLabel = Offer.bOverwatchSnap ? FString::Printf(TEXT("Review Snap Shooting (%d)"), SelectedShots.Num()) : bMultiple ? FString::Printf(TEXT("Review selected (%d)"), SelectedShots.Num())
             : TEXT("Review ") + Offer.Weapons[Offer.EligibleIndex].WeaponName;
         TSharedPtr<SButton> SendButton;
         Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
