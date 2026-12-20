@@ -28,6 +28,97 @@ FLiveCoreState InspectionState()
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverlapCycleTest,
+    "Warhammer.LiveCore.Unit.Inspection.OverlapCycle", InspectionFlags)
+bool FLiveCoreOverlapCycleTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    FLiveCoreModel Box = State.Models[0];
+    Box.Id = TEXT("model:Z/Issued");
+    Box.FacingDegrees = 0;
+    Box.RadiusInches = 0;
+    Box.Rectangle = FLiveCoreRectangle{1, 4, 0};
+    State.Models.Add(Box);
+    FLiveCoreModel Oval = State.Models[0];
+    Oval.Id = TEXT("model:z/Issued");
+    Oval.PositionInches.Z += 1;
+    Oval.FacingDegrees = 0;
+    Oval.RadiusInches = 0;
+    Oval.Ellipse = FLiveCoreEllipse{4, 2, 0};
+    State.Models.Add(Oval);
+
+    // The shifted board centre is (25, 35) inches. The ray enters the raised oval
+    // first, then both lower caps at X = 0.7 cm relative to their shared centre.
+    const FVector Base(10.795, 8.89, 6.985);
+    const FVector Origin = Base + FVector(5, 0, 10);
+    const FVector Direction(-1, 0, -2);
+    FModelPickCycle Cycle;
+    auto Click = [&](const FVector& From) { return Cycle.Pick(State, From, Direction); };
+    TestEqual(TEXT("Hover sees the raised oval"), PickModel(State, Origin, Direction), 2);
+    TestEqual(TEXT("First click agrees with hover"), Click(Origin), 2);
+    TestEqual(TEXT("Tied caps use Z before a"), Click(Origin), 1);
+    TestEqual(TEXT("Hover stays nearest"), PickModel(State, Origin, Direction), 2);
+    TestEqual(TEXT("Same ordered hits after a small pointer move"), Click(Origin + FVector(0, 0.1, 0)), 0);
+    TestEqual(TEXT("Wrap back to the nearest"), Click(Origin), 2);
+
+    // At X = 1.6 cm the lower circle is hit before the box side at X = 1.27 cm.
+    const FVector Shifted = Origin + FVector(0.9, 0, 0);
+    TestEqual(TEXT("Same members in a new order restart at the oval"), Click(Shifted), 2);
+    TestEqual(TEXT("The circle is now second"), Click(Shifted), 0);
+    const FVector WithoutCircle = Origin + FVector(0, 2.1, 0);
+    TestEqual(TEXT("Losing only the circle restarts at the oval"), Click(WithoutCircle), 2);
+    TestEqual(TEXT("The box is still under the pointer"), Click(WithoutCircle), 1);
+    TestEqual(TEXT("Returning to the original list starts fresh"), Click(Origin), 2);
+    TestEqual(TEXT("Inspection stays local"), State.AcceptedActionCount, 0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverlapResetTest,
+    "Warhammer.LiveCore.Unit.Inspection.OverlapReset", InspectionFlags)
+bool FLiveCoreOverlapResetTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State = InspectionState();
+    FLiveCoreModel Other = State.Models[0];
+    Other.Id = TEXT("model:b/Issued");
+    State.Models.Add(Other);
+    const FVector Origin(10.795, 8.89, 100);
+    FModelPickCycle Cycle;
+    auto Click = [&]() { return Cycle.Pick(State, Origin, FVector::DownVector); };
+    int32 Hits = INDEX_NONE;
+    const int32 Front = PickModel(State, Origin, FVector::DownVector, &Hits);
+    FBoardHover Hover;
+    TestTrue(TEXT("Hover explains the overlap"), Hits == 2 && Hover.Update(State, Front, INDEX_NONE, Hits) &&
+        Hover.Details(State).Contains(TEXT("2 models here.")));
+    TestTrue(TEXT("Same front model, no longer overlapping"), Hover.Update(State, Front) &&
+        !Hover.Details(State).Contains(TEXT("cycle")));
+    TestEqual(TEXT("First circle"), Click(), 0);
+    TestEqual(TEXT("Second circle"), Click(), 1);
+    TestEqual(TEXT("Wrap"), Click(), 0);
+    Cycle.Reset();
+    TestEqual(TEXT("Explicit reset"), Click(), 0);
+    TestEqual(TEXT("Empty ground"), Cycle.Pick(State, FVector(0, 0, 100), FVector::DownVector), INDEX_NONE);
+    TestEqual(TEXT("Miss discards the cycle"), Click(), 0);
+    State.bHandoffPending = true;
+    TestEqual(TEXT("No stale picks during handoff"), Click(), INDEX_NONE);
+    State.bHandoffPending = false;
+    TestEqual(TEXT("Handoff cleared the cycle even for the same viewer"), Click(), 0);
+    State.ViewerPlayerId = TEXT("player-b");
+    TestEqual(TEXT("Different viewer"), Click(), 0);
+    ++State.ProjectionVersion;
+    TestEqual(TEXT("Same revision delivered again"), Click(), 0);
+    ++State.SessionRevision;
+    ++State.ProjectionRevision;
+    TestEqual(TEXT("New visible revision"), Click(), 0);
+    State.SessionId = State.SessionId.ToUpper();
+    TestEqual(TEXT("Different session ID by case"), Click(), 0);
+    State.Models[1].Id = TEXT("model:b/ISSUED");
+    TestEqual(TEXT("Different hit ID at the same index"), Click(), 0);
+    TestEqual(TEXT("Fresh list still cycles"), Click(), 1);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInspectionFocusTest,
     "Warhammer.LiveCore.Unit.Inspection.MovementFocus", InspectionFlags)
 bool FLiveCoreInspectionFocusTest::RunTest(const FString& Parameters)

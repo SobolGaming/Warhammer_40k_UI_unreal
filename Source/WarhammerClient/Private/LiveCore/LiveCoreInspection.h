@@ -34,7 +34,22 @@ FString PublicPointsSummary(const FLiveCoreState& State);
 bool ShowDeclineSnapshot(const FLiveCoreState& State, const FString& RenderedSession,
     const FString& RenderedViewer, uint64 RenderedVersion);
 // Return a local index into this projection only. The display token has no rules significance.
-int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction);
+int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction, int32* HitCount = nullptr);
+
+// Repeated primary clicks follow Arcade's default. A hover never enters this state.
+class FModelPickCycle
+{
+public:
+    int32 Pick(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction);
+    void Reset();
+
+private:
+    FString Session, Viewer;
+    uint64 Version = 0;
+    int64 Revision = INDEX_NONE;
+    TArray<FString> LastIds;
+    int32 Position = INDEX_NONE;
+};
 // Only used for hover when the pointer misses all model tokens.
 int32 PickObjective(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction);
 // These indices are local to the current projection. A reserve or cargo choice
@@ -61,7 +76,7 @@ class FBoardHover
 {
 public:
     // A model always takes priority. Return true only when the readout needs to change.
-    bool Update(const FLiveCoreState& State, int32 ModelHit, int32 ObjectiveHit = INDEX_NONE);
+    bool Update(const FLiveCoreState& State, int32 ModelHit, int32 ObjectiveHit = INDEX_NONE, int32 ModelHits = 1);
     bool Clear();
     bool IsCurrent(const FLiveCoreState& State) const;
     FString Details(const FLiveCoreState& State) const;
@@ -73,6 +88,7 @@ private:
     FString SessionId;
     FString ViewerId;
     bool bObjective = false;
+    int32 HitCount = 0;
     FString EntityId;
     FString OwnerId;
     FString ObjectiveRole;

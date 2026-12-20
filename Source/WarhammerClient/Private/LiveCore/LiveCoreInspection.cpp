@@ -128,14 +128,21 @@ bool TokenHit(const FVector& Offset, const FVector& Ray, const FLiveCoreModel& M
 }
 }
 
-int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction)
+namespace
 {
-    if (!CanInspect(State) || OriginCm.ContainsNaN() || Direction.ContainsNaN()) { return INDEX_NONE; }
-    const FVector Ray = Direction.GetSafeNormal();
-    if (Ray.IsNearlyZero()) { return INDEX_NONE; }
+struct FTokenHit
+{
+    int32 Index;
+    double Entry;
+};
 
-    int32 Selected = INDEX_NONE;
-    double Nearest = TNumericLimits<double>::Max();
+// Keep hover allocation-free. Only explicit clicks need the entire ordered list.
+template<typename FVisit>
+void ForEachTokenHit(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction, FVisit Visit)
+{
+    if (!CanInspect(State) || OriginCm.ContainsNaN() || Direction.ContainsNaN()) { return; }
+    const FVector Ray = Direction.GetSafeNormal();
+    if (Ray.IsNearlyZero()) { return; }
     const FVector2D Centre = State.BoardBoundsInches.GetCenter();
     for (int32 Index = 0; Index < State.Models.Num(); ++Index)
     {
@@ -144,14 +151,68 @@ int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVec
         double Entry;
         if (!TokenHit(OriginCm - DisplayPoint(Model.PositionInches, Centre), Ray, Model, Entry))
         { continue; }
-        if (Selected == INDEX_NONE || Entry < Nearest || (Entry == Nearest &&
-            Model.Id.Compare(State.Models[Selected].Id, ESearchCase::CaseSensitive) < 0))
-        {
-            Selected = Index;
-            Nearest = Entry;
-        }
+        Visit(FTokenHit{Index, Entry});
     }
-    return Selected;
+}
+
+bool BeforeToken(const FLiveCoreState& State, const FTokenHit& A, const FTokenHit& B)
+{
+    return A.Entry < B.Entry || (A.Entry == B.Entry &&
+        State.Models[A.Index].Id.Compare(State.Models[B.Index].Id, ESearchCase::CaseSensitive) < 0);
+}
+}
+
+int32 PickModel(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction, int32* HitCount)
+{
+    int32 Count = 0;
+    FTokenHit First{INDEX_NONE, 0};
+    ForEachTokenHit(State, OriginCm, Direction, [&](const FTokenHit& Hit)
+    {
+        ++Count;
+        if (First.Index == INDEX_NONE || BeforeToken(State, Hit, First)) { First = Hit; }
+    });
+    if (HitCount) { *HitCount = Count; }
+    return First.Index;
+}
+
+void FModelPickCycle::Reset()
+{
+    Session.Reset();
+    Viewer.Reset();
+    Version = 0;
+    Revision = Position = INDEX_NONE;
+    LastIds.Reset();
+}
+
+int32 FModelPickCycle::Pick(const FLiveCoreState& State, const FVector& OriginCm, const FVector& Direction)
+{
+    TArray<FTokenHit, TInlineAllocator<4>> Hits;
+    ForEachTokenHit(State, OriginCm, Direction, [&](const FTokenHit& Hit) { Hits.Add(Hit); });
+    if (Hits.Num() < 2)
+    {
+        Reset();
+        return Hits.IsEmpty() ? INDEX_NONE : Hits[0].Index;
+    }
+    Hits.Sort([&](const FTokenHit& A, const FTokenHit& B) { return BeforeToken(State, A, B); });
+    bool bSame = Version == State.ProjectionVersion && Revision == State.ProjectionRevision &&
+        Session.Equals(State.SessionId, ESearchCase::CaseSensitive) &&
+        Viewer.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) && LastIds.Num() == Hits.Num();
+    for (int32 Index = 0; bSame && Index < Hits.Num(); ++Index)
+    {
+        bSame = LastIds[Index].Equals(State.Models[Hits[Index].Index].Id, ESearchCase::CaseSensitive);
+    }
+    if (bSame) { Position = (Position + 1) % Hits.Num(); }
+    else
+    {
+        Session = State.SessionId;
+        Viewer = State.ViewerPlayerId;
+        Version = State.ProjectionVersion;
+        Revision = State.ProjectionRevision;
+        LastIds.Reset(Hits.Num());
+        for (const FTokenHit& Hit : Hits) { LastIds.Add(State.Models[Hit.Index].Id); }
+        Position = 0;
+    }
+    return Hits[Position].Index;
 }
 
 namespace
@@ -356,11 +417,12 @@ bool FBoardHover::IsCurrent(const FLiveCoreState& State) const
         OwnerId.Equals(Model.OwnerPlayerId, ESearchCase::CaseSensitive) && Position == Model.PositionInches;
 }
 
-bool FBoardHover::Update(const FLiveCoreState& State, int32 ModelHit, int32 ObjectiveHit)
+bool FBoardHover::Update(const FLiveCoreState& State, int32 ModelHit, int32 ObjectiveHit, int32 ModelHits)
 {
     const bool bMarker = ModelHit == INDEX_NONE;
     const int32 Hit = bMarker ? ObjectiveHit : ModelHit;
-    if (Hit == Index && bMarker == bObjective && IsCurrent(State)) { return false; }
+    const int32 Count = bMarker ? 0 : FMath::Clamp(ModelHits, 1, FMath::Max(1, State.Models.Num()));
+    if (Hit == Index && bMarker == bObjective && HitCount == Count && IsCurrent(State)) { return false; }
     if (bMarker ? !CanHoverObjective(State, Hit) : !CanHoverModel(State, Hit)) { return Clear(); }
 
     Clear();
@@ -370,6 +432,7 @@ bool FBoardHover::Update(const FLiveCoreState& State, int32 ModelHit, int32 Obje
     SessionId = State.SessionId;
     ViewerId = State.ViewerPlayerId;
     bObjective = bMarker;
+    HitCount = Count;
     if (bObjective)
     {
         const auto& Marker = State.Objectives[Hit];
@@ -403,8 +466,10 @@ FString FBoardHover::Details(const FLiveCoreState& State) const
         return FString::Printf(TEXT("Objective   %s\nRole   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f\nDiameter (in)   %.3f"),
             *EntityId, *ObjectiveRole, Position.X, Position.Y, Position.Z, RadiusInches * 2.0);
     }
-    return FString::Printf(TEXT("Model   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f"),
+    FString Text = FString::Printf(TEXT("Model   %s\nOwner   %s\nPosition (in)   X %.3f   Y %.3f   Z %.3f"),
         *EntityId, *OwnerId, Position.X, Position.Y, Position.Z);
+    if (HitCount > 1) { Text += FString::Printf(TEXT("\n%d models here. Click again to cycle."), HitCount); }
+    return Text;
 }
 
 FString ModelSummary(const FLiveCoreState& State, int32 SelectedIndex)
