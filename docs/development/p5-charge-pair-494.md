@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5chargepair494-client-executable.txt 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5chargepair494-native.json) and [P5-CH6-V1 and V2](../plans/evidence/2026-12-20-p5chargepair494-visible.json) passed. Reproduction is optional.
+
 ## P5-CH6-V1 — Inspect the choices
 
 1. Enter the printed session ID and choose **Open existing session** as A. Check Charge and unchanged points. Confirm A waits and cannot choose targets.
