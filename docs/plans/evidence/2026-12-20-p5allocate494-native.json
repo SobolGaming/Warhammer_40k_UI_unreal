@@ -1,0 +1,150 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "050f20cb9adc28b581a88aabcfa6682da061b455",
+  "criteria": "75493c41ebf51d8fd9780c621f685f84dfa2a2e2",
+  "runtimeSource": "641ec8b01bf2e770f099f864598141a88cd3965f",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 996563633,
+    "executableSha256": "35ddf18b9cb02ede69a5e4e6d987c2f1ffd9ac5de3f20ee60f937008cdd8fd7e",
+    "inventory": {
+      "privatePath": ".local/development/p5allocate494-outside-copy.json",
+      "sha256": "c9c56beb2cfe8e8f2bc6b2a2e23c1b3f8a2612c2b2cf9d7c7aa8f87b27fd9ffa"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5allocate494-package-result.json",
+      "sha256": "541490ca3830c03fea5a567a5ce850ccbe9bd8ec2d83581883d4da3b50f1ddaa"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T142514Z-f93f3931/uat-stdout.log",
+      "sha256": "fc87f00e07b30599ba829b26d66259e85728e274cafde19921b3d10a22c9cf03"
+    },
+    "startedUtc": "2026-12-20T14:25:14.8123243Z",
+    "finishedUtc": "2026-12-20T14:27:17.7459736Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5allocate494-offline.json",
+    "sha256": "04d6df0c6f1c2d8bf2a212476418eab8133d7f15bc9b427b7590ad3d54b19f98"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T142817Z-7e40387382784d0897c419a23a9daad0/result.json",
+        "sha256": "774c6a399ef165eb91b4a7a93a888b8f7ac54f872ec48ac5618244d5f124280a"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T142841Z-003a9864aa3c4098a27239e0646d011c/result.json",
+        "sha256": "a5cc7c5c40984ab9b2d9abd1965e532b4f732cb031784f69cfbd603c2ba5c351"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T142841Z-27f8dc78413148bd9d44600de43d8bf9/receipt.json",
+        "sha256": "ab2119e4accf15e3fce6f77ed236fb5532aa0030cb4ac67ca4c5e1380476f361"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 228,
+      "report": {
+        "privatePath": ".local/development/p5allocate494-unit-20261220T142721Z/result.json",
+        "sha256": "e12df834e6d5660518d3cb685b02ae19499ba6b25e563bb9c4773dbc0cbe0a0a"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T142931Z-c7e22107684b4a96848b0fb708b33c56/result.json",
+        "sha256": "873d6a59f5d68f5805b0b226448981d3cd98416da31dfae1a27e71f9ec6dbc67"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5allocate494-attach-result.json",
+        "sha256": "ea4605615da3b5f048affd9c5e73222534433f2e804bcd250b1483592990a4ad"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T142919Z-08fd7ee468d74a6dad44ffb1ed6ade4d/receipt.json",
+        "sha256": "18c5dcc3491d8f586801fdd664c20710905a3b3f842a1e39a6a9c30479e116d4"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T142957Z-7a03a1b21d7f4d98a6bacded72f99a0a/result.json",
+        "sha256": "585ab01ce4c850dcb7d3b8aa458c6ac4924405743cc5125bf4813a57d28d7379"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T142957Z-b1a6e679d46a483c8b7d524c6b6f746c/receipt.json",
+        "sha256": "9ca3a8314fccbf9fddb3234457a98b71a2ca305d4929d98c8e52e3a99630013c"
+      }
+    },
+    "OverwatchAllocate494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5allocate494-ingress-20261220T144024Z/result.json",
+        "sha256": "62d4d5651634fbcccb46b02829fa2502d4069bbcf011ebb57706b21d56f2faeb"
+      },
+      "resultSummary": "PASS - both histories confirm one selection. Scout (1, 39), armour die 4 saved, 2 wounds remain. A has 1 CP, B has 0. A's next armour re-roll offer (die 1) is unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5allocate494-real-recovery-check.json",
+        "sha256": "ed5aa88c84d478337f00957a2701e7d68fef031b48399fdcfc4786202bf37f7b"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T143035Z-e65d9ed4aae142308419d2513c06fb06/receipt.json",
+        "sha256": "fc74f7275bf3752cdd27d268e983a9942acd20f4bb43dcddc4041a3f1a8e91b3"
+      },
+      "verifiedDie": 4
+    }
+  },
+  "offlineVerifier": {
+    "passed": 671,
+    "report": {
+      "privatePath": ".local/development/p5allocate494-verifier.json",
+      "sha256": "c5e5370034919f59d4bc930f3d299b3ad58fa16d43db5e874bef26cbc1cb2a94"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1163,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5allocate494-code.md",
+      "sha256": "8087dfa546a668dba0c64281387f4def166e71f24c4fb83d614d5cc258b3bb16"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5allocate494-req.md",
+      "sha256": "195d12588c4c024a4e80ab87a68477d9c0fd0ce3310ce34f3428d0f094967e9e"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-overwatch-allocation-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64, Core 49.4.0, a five-model Scout choice after one kept armour die. No second allocation, paid re-roll or later response. Linux remains untested.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}

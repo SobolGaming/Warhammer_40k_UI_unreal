@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 472, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 473, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Present the kept die and five offered Scouts by current board position. Match each offered model ID, unit, owner and board data without relying on order. Preserve unrelated finite choices. Disable inconsistent offers within the supported path.
-- [ ] Submit one current issued option as A. Clear the controls on dispatch. Require the same game and a committed success with visible advance. Retain an uncertain command for explicit reconciliation only. Block replay of a known rejection. Let Core determine whether the model loses a wound.
-- [ ] Check both public histories from the prepared offer to the next request, including the chosen model, save and damage, unchanged points and any further rolls from the automatic second rifle. Cover different results in controls and identify which occurred live. Leave the next request unanswered.
+- [x] Present the kept die and five offered Scouts by current board position. Match each offered model ID, unit, owner and board data without relying on order. Preserve unrelated finite choices. Disable inconsistent offers within the supported path.
+- [x] Submit one current issued option as A. Clear the controls on dispatch. Require the same game and a committed success with visible advance. Retain an uncertain command for explicit reconciliation only. Block replay of a known rejection. Let Core determine whether the model loses a wound.
+- [x] Check both public histories from the prepared offer to the next request, including the chosen model, save and damage, unchanged points and any further rolls from the automatic second rifle. Cover different results in controls and identify which occurred live. Leave the next request unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live allocation on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live allocation on 49.4.0.
 - [ ] **P5-SNAP7-V1 — Identify the Scout.** Open as A, compare the displayed die to preparation, and check all five position labels. Refresh. Pass to B and back. Confirm B waits, A’s choices return and no command was sent.
 - [ ] **P5-SNAP7-V2 — Allocate once.** Select the Scout at X 1, Y 39 once. Check HTTP 200, one committed action, unchanged command points and the next Core decision. Close without further play and compare the result with both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-allocation-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #107](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/107) uses runtime `641ec8b01bf2e770f099f864598141a88cd3965f` on Windows x64 with UE 5.8.3. Codex verified [all 1163 automated checks and both independent reviews](evidence/2026-12-20-p5allocate494-native.json) on 2026-12-20 UTC. An early diagnostic incorrectly looked for a changed request before selection. It stopped without submitting a model. A fresh diagnostic compared the unchanged request and verified a failed save with one wound remaining. Seven valid games reached other outcomes. The eighth supplied a single die. After A selected the Scout at X 1, Y 39, both viewer histories confirmed the result. PASS - both histories confirm one selection. Scout (1, 39), armour die 4 saved, 2 wounds remain. A has 1 CP, B has 0. A's next armour re-roll offer (die 1) is unanswered. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 996,563,633 bytes. The executable SHA-256 is `35ddf18b9cb02ede69a5e4e6d987c2f1ffd9ac5de3f20ee60f937008cdd8fd7e`. After the [dedicated game setup](../development/p5-overwatch-allocation-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5allocate494\641ec8b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SNAP6 — Keep the original armour die in Fire Overwatch
 
