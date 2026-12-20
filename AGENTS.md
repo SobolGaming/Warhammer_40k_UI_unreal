@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P10-R494** on `codex/p10-core494-runtime` from PR #92 merge `b6b3f7b`. Follow the [Core 49.4.0 development host](docs/development/p10-core494-runtime.md) procedure. Keep 49.4.0 opt-in for standalone host tools only. Keep launchers and default sessions on 49.3.0.
+
 Completed **[P6-HUD2 / PR #92](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/92)** on `codex/p6-compact-actions` from PR #91 merge `92303c7`. Follow [Compact Action panel](docs/development/p6-compact-actions.md) with Core 49.3.0. Acceptance ends at B’s unanswered Movement choice after the compact layout check. [941 checks](docs/plans/evidence/2026-12-20-p6compact-native.json) and [both graphical checks](docs/plans/evidence/2026-12-20-p6compact-visible.json) passed. No owner retest is required.
 
 Completed **[P4-BF3 / PR #91](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/91)** on `codex/p4-swift-as-the-wind` from PR #90 merge `8d7ad3a`. Follow [Swift as the Wind](docs/development/p4-swift-as-the-wind.md) with Core 49.3.0. Acceptance ends at B’s unanswered Fire Overwatch offer. [940 checks](docs/plans/evidence/2026-12-20-p4swift-native.json) and [both graphical checks](docs/plans/evidence/2026-12-20-p4swift-visible.json) passed. No owner retest is required.
