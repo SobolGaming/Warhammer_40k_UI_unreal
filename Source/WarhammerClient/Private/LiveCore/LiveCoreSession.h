@@ -568,7 +568,8 @@ struct FLiveCoreShootingOffer
     {
         if (bOverwatchSnap)
         {
-            return Intent == ELiveCoreShootingChoice::Fire && Count == 1 && EligibleCount == EligibleLimit() &&
+            return Intent == ELiveCoreShootingChoice::Fire && Count > 0 && Count <= EligibleCount &&
+                EligibleCount == EligibleLimit() &&
                 EligibleIndex == INDEX_NONE && Weapons.Num() == 5 && !bRangerRifle && !SnapGameId.IsEmpty();
         }
         if (EligibleCount < 1 || EligibleCount > MaxEligibleWeapons || Count > EligibleCount) { return false; }

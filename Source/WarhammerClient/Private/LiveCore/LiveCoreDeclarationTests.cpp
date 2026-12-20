@@ -439,10 +439,10 @@ bool FLiveCoreOverwatchSnapTest::RunTest(const FString& Parameters)
     const auto& Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
     const FString Command = TEXT("snap-test");
     FLiveCoreShootingReview Review;
-    TestTrue(TEXT("No default, hold, empty, multiple, unavailable or invalid selection"),
+    TestTrue(TEXT("No default or Hold fire for Snap"),
         MakeShootingCommand(State, *Offer, Command).IsEmpty() && !Review.Begin(Offer, {}, ELiveCoreShootingChoice::HoldFire) &&
         MakeShootingCommand(State, *Offer, Command, {}, ELiveCoreShootingChoice::HoldFire).IsEmpty());
-    for (const TArray<int32>& Invalid : TArray<TArray<int32>>{{}, {1, 1}, {0, 4}, {2}, {-1}, {5}})
+    for (const TArray<int32>& Invalid : TArray<TArray<int32>>{{}, {1, 1}, {0, 2}, {0, 1, 3, 4, 0}, {2}, {-1}, {5}})
     {
         TestTrue(TEXT("Review and builder agree"), !Review.Begin(Offer, Invalid) &&
             MakeShootingCommand(State, *Offer, Command, Invalid).IsEmpty());
@@ -477,8 +477,41 @@ bool FLiveCoreOverwatchSnapTest::RunTest(const FString& Parameters)
             Shot->GetArrayField(TEXT("selected_weapon_ability_ids")).IsEmpty());
         Review.Cancel();
     }
-    TestTrue(TEXT("Same-revision refresh discards the old offer and review"), Review.Begin(Offer, {4}) &&
-        Read() && State.Shooting && !Review.Matches(State.Shooting) && MakeShootingCommand(State, *Offer, Command, {4}).IsEmpty());
+    // Click in reverse. Declaration rows must follow Core's inventory even for sparse subsets.
+    const TArray<int32> Eligible = {0, 1, 3, 4};
+    for (int32 Mask = 1; Mask < (1 << Eligible.Num()); ++Mask)
+    {
+        TArray<int32> Selected;
+        for (int32 Bit = Eligible.Num() - 1; Bit >= 0; --Bit)
+        {
+            if (Mask & (1 << Bit)) { Selected.Add(Eligible[Bit]); }
+        }
+        Boundary::FCommandEnvelope Wire;
+        Boundary::FReadError ReadError;
+        if (!TestTrue(TEXT("Every eligible subset can be reviewed and submitted once"),
+            Review.Begin(Offer, Selected) && !Review.Begin(Offer, Selected) &&
+            Boundary::ReadCommandEnvelope(MakeShootingCommand(State, *Offer, Command, Selected), Wire, ReadError,
+                Boundary::EWireProfile::Contract49))) { return false; }
+        const auto& Rows = Wire.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"))->GetArrayField(TEXT("declarations"));
+        if (!TestEqual(TEXT("One declaration row per rifle"), Rows.Num(), Selected.Num())) { return false; }
+        int32 RowIndex = 0;
+        for (int32 Index : Eligible)
+        {
+            TestEqual(TEXT("Review exactly the selected copies"), Review.Includes(Index), Selected.Contains(Index));
+            if (!Selected.Contains(Index)) { continue; }
+            const auto Row = Rows[RowIndex++]->AsObject();
+            const auto Rifle = Weapons[Index]->AsObject();
+            TestEqualSensitive(TEXT("Physical rifle in offer order"), Row->GetStringField(TEXT("weapon_instance_id")),
+                Rifle->GetStringField(TEXT("weapon_instance_id")));
+            TestEqualSensitive(TEXT("Bearer in offer order"), Row->GetStringField(TEXT("attacker_model_instance_id")),
+                Rifle->GetStringField(TEXT("model_instance_id")));
+            TestEqualSensitive(TEXT("Snap on every row"), Row->GetStringField(TEXT("shooting_type")), FString(TEXT("snap")));
+            TestEqualSensitive(TEXT("Same target"), Row->GetStringField(TEXT("target_unit_instance_id")), Offer->TargetUnitId);
+        }
+        Review.Cancel();
+    }
+    TestTrue(TEXT("Same-revision refresh discards the old offer and review"), Review.Begin(Offer, {0, 4}) &&
+        Read() && State.Shooting && !Review.Matches(State.Shooting) && MakeShootingCommand(State, *Offer, Command, {0, 4}).IsEmpty());
     return true;
 }
 
@@ -525,6 +558,7 @@ bool FLiveCoreOverwatchSnapScopeTest::RunTest(const FString& Parameters)
     Block(TEXT("Other reaction"), Context, TEXT("source_rule_id"), Str(TEXT("other")));
     Block(TEXT("Wrong trigger"), Source, TEXT("trigger_kind"), Str(TEXT("after_move")));
     Block(TEXT("Unresolved use"), Use, TEXT("effects_resolved"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Activation reused as declaration"), Proposal, TEXT("source_decision_request_id"), Proposal->TryGetField(TEXT("request_id")));
     Block(TEXT("Other result"), Use, TEXT("result_id"), Str(TEXT("other")));
     Block(TEXT("Missing public use"), View, TEXT("public_stratagem_use_records"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{}));
     Block(TEXT("Wrong debit"), Use, TEXT("command_point_transaction_id"), Str(TEXT("other")));
