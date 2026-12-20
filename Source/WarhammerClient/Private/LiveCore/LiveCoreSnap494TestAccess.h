@@ -1,0 +1,128 @@
+#pragma once
+
+#include "LiveCore/LiveCoreSession.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "HAL/PlatformMisc.h"
+#include "LiveCore/LiveCoreInspection.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+
+namespace LiveCoreSnap494Integration
+{
+using Presentation = ELiveCoreDecisionPresentation;
+inline constexpr TCHAR PlayerA[] = TEXT("player-a");
+inline constexpr TCHAR PlayerB[] = TEXT("player-b");
+inline constexpr TCHAR SingleGame[] = TEXT("WH_P5SNAP494_DISPOSABLE_SESSION");
+inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
+inline constexpr TCHAR OrderGame[] = TEXT("WH_P5ORDER494_DISPOSABLE_SESSION");
+
+inline bool Exact(const FString& Left, const FString& Right)
+{ return Left.Equals(Right, ESearchCase::CaseSensitive); }
+
+inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& Id)
+{
+    Id = FPlatformMisc::GetEnvironmentVariable(Variable);
+    const FString Prefix = TEXT("session-p5owuse494-");
+    FGuid Suffix;
+    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core494 ||
+        !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
+        !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
+        !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
+    { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh paid Overwatch game on port 19159.")); return false; }
+    const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame};
+    for (const TCHAR* Other : Games)
+    {
+        if (!Exact(Variable, Other) && Exact(Id, FPlatformMisc::GetEnvironmentVariable(Other)))
+        { Test.AddError(TEXT("Prepare separate disposable games for each Snap test.")); return false; }
+    }
+    return true;
+}
+
+inline bool ClearedOffer(const FLiveCoreState& State)
+{
+    return State.DecisionPresentation == Presentation::Unavailable && !State.Shooting && !State.PublicPoints &&
+        !State.WeaponGroups && !State.AttackCount && !State.AttackDice && State.Options.IsEmpty() &&
+        State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
+}
+
+inline bool PrivateHandoff(FLiveCoreSession& Session, const FLiveCoreState& State, const TCHAR* Target)
+{
+    return Session.BeginPlayerHandoff() && State.bHandoffPending && Exact(State.HandoffTargetPlayerId, Target) &&
+        ClearedOffer(State) && State.SessionId.IsEmpty() && State.ViewerPlayerId.IsEmpty() && State.Models.IsEmpty() &&
+        State.PublicArmyRosters.IsEmpty() && State.MissionSummary.IsEmpty();
+}
+
+inline bool PendingWeaponGroups(const FLiveCoreState& State, bool bA, int32 Count = 4)
+{
+    if (!Exact(State.Phase, TEXT("battle / movement")) ||
+        !Exact(State.RequestType, TEXT("select_attack_weapon_group"))) { return false; }
+    if (bA) { return State.DecisionPresentation == Presentation::OtherActor && !State.WeaponGroups && State.Options.IsEmpty(); }
+    if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != Count) { return false; }
+    TSet<FString> Groups;
+    for (const auto& Option : State.Options)
+    {
+        if (!Option.bAvailable || Option.Id.IsEmpty() || Option.Label.IsEmpty() || Groups.Contains(Option.Id))
+        { return false; }
+        Groups.Add(Option.Id);
+    }
+    return true;
+}
+}
+
+struct FLiveCoreSnap494TestAccess
+{
+    int32 Posts = 0;
+    int32 ProjectionsAfterPost = 0;
+    int32 ReceiptStatus = -1;
+    int64 ReceiptRevision = -1;
+    bool bUnexpected = false;
+
+    void Observe(FLiveCoreSession& Client, const FString& Id)
+    {
+        const FString Base = TEXT("/sessions/") + Id;
+        Client.RequestObserverForTests = [this, Base](const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
+        {
+            if (bAdmin) { bUnexpected = true; }
+            if (bMutation)
+            {
+                ++Posts;
+                if (Verb != TEXT("POST") || Path != Base + TEXT("/commands")) { bUnexpected = true; }
+            }
+            else if (Verb != TEXT("GET") || (Path != Base && Path != Base + TEXT("/projection"))) { bUnexpected = true; }
+            else if (Posts && Path == Base + TEXT("/projection")) { ++ProjectionsAfterPost; }
+        };
+    }
+
+    void CaptureReceipt(const FLiveCoreState& State)
+    {
+        // Capture the actual POST status before the projection GET replaces it.
+        if (Posts == 1 && ReceiptStatus < 0 && State.bBusy && State.bLastCommandHasOutcome)
+        {
+            ReceiptStatus = State.LastHttpStatus;
+            ReceiptRevision = State.SessionRevision;
+        }
+    }
+
+    bool Current(const FLiveCoreState& State, const FString& Id, bool bA, bool bAfter) const
+    {
+        using LiveCoreSnap494Integration::Exact;
+        using LiveCoreSnap494Integration::PlayerA;
+        using LiveCoreSnap494Integration::PlayerB;
+        if (bUnexpected || Posts != (bAfter ? 1 : 0) || !Warhammer::LiveCore::CanInspect(State) ||
+            State.bCanReconcile || State.LastHttpStatus != 200 || !State.Error.IsEmpty() || !State.RecordedCommandError.IsEmpty() ||
+            !Exact(State.SessionId, Id) || !Exact(State.ViewerPlayerId, bA ? PlayerA : PlayerB) ||
+            State.RequestId.IsEmpty() || State.RequestType.IsEmpty() || !State.PublicPoints ||
+            State.PublicPoints->CommandA != 1 || State.PublicPoints->CommandB != 0 ||
+            State.PublicPoints->VictoryA != 0 || State.PublicPoints->VictoryB != 0)
+        { return false; }
+        if (bAfter && (ReceiptStatus != 200 || ProjectionsAfterPost != (bA ? 2 : 1))) { return false; }
+        if (bAfter && !bA)
+        {
+            return State.bLastCommandHasOutcome && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+                State.AcceptedActionCount == 1 && ReceiptRevision == State.ProjectionRevision;
+        }
+        return !State.bLastCommandHasOutcome && State.AcceptedActionCount == 0;
+    }
+};
+#endif

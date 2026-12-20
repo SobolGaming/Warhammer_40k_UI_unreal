@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "f4de3acb4c9fcbb61a11d6c23f7377524a46ad62",
+  "criteria": "ab4415c0d9856812fdda106fa14ed84c1d31ce33",
+  "runtimeSource": "d500eccaeb219628a40e6afe9d5cdfa97c866585",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 995757233,
+    "executableSha256": "50720ba1f1e133e9f42eeae96c59d35e4e23f6d2d22190c4032562a2e6edd479",
+    "inventory": {
+      "privatePath": ".local/development/p5order494-outside-copy.json",
+      "sha256": "4353079b0b0ccb00ee1fa6fd797e22d7fb436760eedaae34de05fe7dca104a37"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5order494-package-result.json",
+      "sha256": "e0564d56932f8176ea59af04b8e68792f010b037f56b24d17f67a2050534806b"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "62b62c66c8532e5807c9d35264a5502f6012749c",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5order494-visible-20261220T125638Z-11b602a0a8894c17acb0a40c409c5c19/result.json",
+    "sha256": "540220f10e985111c7931bccb719e68e9b15adf529ad3e038f692fc12b35fb7b"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T12:56:38.1765656Z",
+    "finishedUtc": "2026-12-20T12:58:37.5541939Z",
+    "gameLifetimeSeconds": 116.6238743,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 15,
+    "index": {
+      "privatePath": ".local/development/p5order494-visible-captures/index.json",
+      "sha256": "1593c2b5fa947961ce10892741cd0b33b2ad8395f247666663ee6e67e8ed3ec8"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5order494-screen-verify.json",
+    "sha256": "6e4b047e97fb19aa058eb7238f6a110860b5ef1b386242d732b0c08fe91191be"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5order494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T12:58:39.7653464Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5order494-visible-20261220T125638Z-11b602a0a8894c17acb0a40c409c5c19/native.log",
+    "sha256": "21744d681578a16c21b62228402f3ebdf775e94f059d9d802abd7dba776d1627"
+  },
+  "closeMarkers": 1,
+  "P5-SNAP3-V1": "At 1201 × 721 B saw the shooter, target and four distinct two-attack rifle positions. Scrolling showed visible and in-range counts of 5/2, 5/4, 2/4 and 3/2 in that order. Refresh and the private handoff through A’s waiting view returned B to revision 114 with zero accepted actions.",
+  "P5-SNAP3-V2": "The second button selected X 1, Y 17. One click advanced B to revision 129 with HTTP 200, one acceptance, A at 1 CP and B at 0. B waited with no rifle controls. After handoff A saw Decline Stratagem Window and Command Re-roll at revision 136. Both options were left unanswered.",
+  "limits": "Windows x64. First group from a verified four-rifle Scout declaration during Movement on Core 49.4.0. Subsequent decisions and defender replies remain open. Linux remains untested."
+}

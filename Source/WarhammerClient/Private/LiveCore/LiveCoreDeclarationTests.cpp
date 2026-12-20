@@ -587,6 +587,251 @@ bool FLiveCoreOverwatchSnapScopeTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace LiveCoreDeclarationTest
+{
+// Synthetic successor to LoadSnap. Pool order follows the eligible inventory.
+// Neither the reversed declaration candidates nor the finite options do.
+bool LoadSnapOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    if (!LoadSnap(Test, Root, TEXT("game-Test"))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    const auto Limits = UI->GetObjectField(TEXT("constraints"));
+    const auto Variant = UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject();
+    TSet<FString> Legal;
+    for (const auto& Candidate : Proposal->GetArrayField(TEXT("target_candidates")))
+    {
+        const auto Shot = Candidate->AsObject();
+        if (Shot->GetBoolField(TEXT("is_legal"))) { Legal.Add(Shot->GetStringField(TEXT("weapon_instance_id"))); }
+    }
+    TArray<TSharedPtr<FJsonObject>> Rifles;
+    for (const auto& Value : Proposal->GetArrayField(TEXT("available_weapons")))
+    {
+        const auto Rifle = Value->AsObject();
+        if (Legal.Contains(Rifle->GetStringField(TEXT("weapon_instance_id")))) { Rifles.Add(Rifle); }
+    }
+    const FString Target = TEXT("army-alpha:scout-redeploy-unit");
+    const auto& Members = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Target)
+        ->GetArrayField(TEXT("model_instance_ids"));
+    if (Rifles.Num() != 4 || Members.Num() != 5) { return false; }
+    const FString Sequence = TEXT("out-of-phase-attack-sequence:view-result-") + FString::ChrN(64, TEXT('e'));
+    const FString Kind = TEXT("select_attack_weapon_group");
+    const auto Context = MakeShared<FJsonObject>();
+    Context->SetStringField(TEXT("submission_kind"), Kind);
+    Context->SetStringField(TEXT("game_id"), TEXT("game-Test"));
+    Context->SetNumberField(TEXT("battle_round"), 1);
+    Context->SetStringField(TEXT("phase"), TEXT("shooting"));
+    Context->SetStringField(TEXT("sequence_id"), Sequence);
+    Context->SetStringField(TEXT("attacker_player_id"), TEXT("player-b"));
+    Context->SetField(TEXT("attacking_unit_instance_id"), Proposal->TryGetField(TEXT("unit_instance_id")));
+    Context->SetStringField(TEXT("target_unit_instance_id"), Target);
+
+    const FString GroupTemplate = TEXT(R"({
+        "target_has_character":false,"total_attacks":2,
+        "signature":{"shooting_type":"snap","hit_basis":"hit_target:3","hit_roll_modifier":0,
+            "wound_roll_modifiers":[],
+            "strength":"{\"applied_modifier_ids\":[],\"base\":4,\"characteristic\":\"strength\",\"final\":4,\"raw\":4,\"value_kind\":\"numeric\"}",
+            "armor_penetration":"{\"applied_modifier_ids\":[],\"base\":-1,\"characteristic\":\"armor_penetration\",\"final\":-1,\"raw\":-1,\"value_kind\":\"numeric\"}",
+            "damage":"{\"dice_expression\":null,\"fixed_damage\":1}",
+            "weapon_rule_tokens":[
+                "ability:{\"ability_id\":\"rapid-fire:1\",\"ability_kind\":\"rapid_fire\",\"condition\":null,\"name\":\"Rapid Fire 1\",\"parameters\":[{\"name\":\"value\",\"value\":1}],\"target_keywords\":[],\"timing\":\"attack_sequence\"}",
+                "keyword:Assault","keyword:Rapid Fire"],
+            "targeting_rule_ids":["core:fire-overwatch","core:snap-shooting"],
+            "firing_deck_source_unit_instance_id":null,"firing_deck_source_model_instance_id":null},
+        "contributions":[{"attacks":2,"firing_deck_source_unit_instance_id":null,"firing_deck_source_model_instance_id":null}]
+    })");
+    const int32 Visible[] = {5, 5, 2, 3};
+    const int32 InRange[] = {4, 2, 4, 2};
+    TArray<TSharedPtr<FJsonValue>> Options, Ids;
+    for (int32 Pool : {1, 3, 0, 2})
+    {
+        TSharedPtr<FJsonObject> Group;
+        Boundary::FReadError Error;
+        if (!Boundary::ParseObject(GroupTemplate, Group, Error)) { return false; }
+        const auto Rifle = Rifles[Pool];
+        const auto Signature = Group->GetObjectField(TEXT("signature"));
+        const auto Row = Group->GetArrayField(TEXT("contributions"))[0]->AsObject();
+        const FString Id = TEXT("attack-group:") + FString::ChrN(16, static_cast<TCHAR>(TEXT('a') + Pool));
+        Group->SetStringField(TEXT("group_id"), Id);
+        Group->SetArrayField(TEXT("pool_indices"), {MakeShared<FJsonValueNumber>(Pool)});
+        Row->SetNumberField(TEXT("pool_index"), Pool);
+        for (const TCHAR* Key : {TEXT("weapon_instance_id"), TEXT("wargear_id"), TEXT("weapon_profile_id")})
+        { Row->SetField(Key, Rifle->TryGetField(Key)); }
+        for (const auto& Part : {Row, Signature})
+        { Part->SetField(TEXT("attacker_model_instance_id"), Rifle->TryGetField(TEXT("model_instance_id"))); }
+        // Different, independently reported inventories. Some in-range models are not visible.
+        using FValues = TArray<TSharedPtr<FJsonValue>>;
+        Signature->SetArrayField(TEXT("target_visible_model_ids"), FValues(Members.GetData(), Visible[Pool]));
+        Signature->SetArrayField(TEXT("target_in_range_model_ids"), FValues(Members.GetData() + Members.Num() - InRange[Pool], InRange[Pool]));
+        const TSharedPtr<FJsonObject> Selection = MakeShared<FJsonObject>();
+        Selection->SetStringField(TEXT("submission_kind"), Kind);
+        Selection->SetStringField(TEXT("sequence_id"), Sequence);
+        Selection->SetObjectField(TEXT("gathered_group"), Group);
+        for (const auto& Part : {Selection, Group, Row}) { Part->SetStringField(TEXT("target_unit_instance_id"), Target); }
+        const auto Option = MakeShared<FJsonObject>();
+        Option->SetStringField(TEXT("option_id"), Id);
+        Option->SetStringField(TEXT("label"), Id);
+        Option->SetObjectField(TEXT("payload"), Selection);
+        Options.Add(MakeShared<FJsonValueObject>(Option));
+        Ids.Add(MakeShared<FJsonValueString>(Id));
+    }
+    Context->SetArrayField(TEXT("group_ids"), Ids);
+    View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
+    Pending->SetStringField(TEXT("request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('f')));
+    const auto BoardUI = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    BoardUI->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    BoardUI->SetArrayField(TEXT("selected_or_acting_entity_ids"), {MakeShared<FJsonValueString>(Target)});
+    BoardUI->SetArrayField(TEXT("legal_candidate_refs"), {});
+    Pending->SetStringField(TEXT("decision_type"), Kind);
+    Pending->SetBoolField(TEXT("is_parameterized"), false);
+    Pending->SetObjectField(TEXT("payload"), Context);
+    Pending->SetArrayField(TEXT("options"), MoveTemp(Options));
+    UI->SetStringField(TEXT("submission_kind"), TEXT("finite"));
+    UI->SetField(TEXT("proposal_kind"), MakeShared<FJsonValueNull>());
+    UI->SetArrayField(TEXT("selected_entity_ids"), {MakeShared<FJsonValueString>(Target)});
+    Limits->SetArrayField(TEXT("candidate_option_ids"), MoveTemp(Ids));
+    Limits->SetArrayField(TEXT("entity_kinds"), {MakeShared<FJsonValueString>(FString(TEXT("weapon_group")))});
+    Limits->SetStringField(TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json"));
+    Variant->SetStringField(TEXT("variant_id"), TEXT("finite_option"));
+    for (const auto& Part : {Limits, Variant}) { Part->SetField(TEXT("proposal_schema_ref"), MakeShared<FJsonValueNull>()); }
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOrderUnitTest,
+    "Warhammer.LiveCore.Unit.Shooting.OverwatchOrder494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreOverwatchOrderUnitTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic paid Snap groups"), LoadSnapOrder(*this, Root))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Context = Pending->GetObjectField(TEXT("payload"));
+    const auto& Options = Pending->GetArrayField(TEXT("options"));
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    const auto Read = [&](const TCHAR* Viewer = TEXT("player-b"))
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
+    if (!TestTrue(TEXT("B can submit any one of four groups"), Read() && State.WeaponGroups.IsSet() &&
+        State.WeaponGroups->bOverwatchSnap && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+        State.Options.Num() == 4 && !State.Shooting && !State.Overwatch)) { return false; }
+    TestEqualSensitive(TEXT("Shooter"), State.WeaponGroups->ShooterId, FString(TEXT("army-beta:scout-redeploy-unit")));
+    TestEqualSensitive(TEXT("Target"), State.WeaponGroups->TargetId, FString(TEXT("army-alpha:scout-redeploy-unit")));
+    TestEqualSensitive(TEXT("Current request"), State.RequestId, Pending->GetStringField(TEXT("request_id")));
+    for (int32 I = 0; I < Options.Num(); ++I)
+    {
+        const auto Issued = Options[I]->AsObject();
+        const auto Group = Issued->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("gathered_group"));
+        const auto Signature = Group->GetObjectField(TEXT("signature"));
+        const auto Bearer = Group->GetArrayField(TEXT("contributions"))[0]->AsObject()->GetStringField(TEXT("attacker_model_instance_id"));
+        const auto Position = Models->GetObjectField(Bearer)->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"));
+        const auto& Option = State.Options[I];
+        TestTrue(TEXT("Immediate finite choice"), Option.bAvailable);
+        TestEqualSensitive(TEXT("Keep the issued option ID"), Option.Id, Issued->GetStringField(TEXT("option_id")));
+        TestEqualSensitive(TEXT("Use this bearer's position and both independent counts"), Option.Label, FString::Printf(
+            TEXT("X %.2f   Y %.2f\n2 attacks   /   %d visible   /   %d in range"),
+            Position->GetNumberField(TEXT("x_inches")), Position->GetNumberField(TEXT("y_inches")),
+            Signature->GetArrayField(TEXT("target_visible_model_ids")).Num(), Signature->GetArrayField(TEXT("target_in_range_model_ids")).Num()));
+    }
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("A waits without B's controls"), Read(TEXT("player-a")) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && State.Options.IsEmpty() && !State.WeaponGroups);
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    if (!TestTrue(TEXT("Return to B"), Read() && State.WeaponGroups && State.Options.Num() == 4)) { return false; }
+
+    const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key,
+        const TSharedPtr<FJsonValue>& Bad)
+    {
+        const auto Saved = Object->TryGetField(Key);
+        Object->SetField(Key, Bad);
+        TestTrue(Label, Read() && State.Options.IsEmpty() && !State.WeaponGroups);
+        Object->SetField(Key, Saved);
+    };
+    const auto Str = [](const TCHAR* S) { return MakeShared<FJsonValueString>(FString(S)); };
+    const auto List = [](TArray<TSharedPtr<FJsonValue>> Values) { return MakeShared<FJsonValueArray>(MoveTemp(Values)); };
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    const auto Use = View->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
+    const auto Selection = Options.Last()->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Group = Selection->GetObjectField(TEXT("gathered_group"));
+    const auto Other = Options[0]->AsObject()->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("gathered_group"));
+    const auto Signature = Group->GetObjectField(TEXT("signature"));
+    const auto& Contributions = Group->GetArrayField(TEXT("contributions"));
+    const auto Row = Contributions[0]->AsObject();
+    const auto Peer = Other->GetArrayField(TEXT("contributions"))[0]->AsObject();
+    const auto& Visible = Signature->GetArrayField(TEXT("target_visible_model_ids"));
+    const auto& Ids = Context->GetArrayField(TEXT("group_ids"));
+    Block(TEXT("Wrong debit"), Use, TEXT("command_point_transaction_id"), Str(TEXT("Debit.2")));
+    Block(TEXT("Wrong stratagem"), Use, TEXT("handler_id"), Str(TEXT("other")));
+    const auto BoardUI = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    Block(TEXT("Stale board request"), BoardUI, TEXT("request_id"),
+        MakeShared<FJsonValueString>(TEXT("view-request-") + FString::ChrN(64, TEXT('a'))));
+    Block(TEXT("Stale board target"), BoardUI, TEXT("selected_or_acting_entity_ids"), List({Str(TEXT("other"))}));
+    Block(TEXT("Nested choice"), View, TEXT("nested_interaction_requests"), List({Str(TEXT("other"))}));
+    for (const auto& Part : {Pending, Options[0]->AsObject(), UI, UI->GetObjectField(TEXT("display_hints")),
+        UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject()})
+    {
+        const TCHAR* Key = Part == UI ? TEXT("additional") : TEXT("submission_kind");
+        Part->SetStringField(Key, TEXT("parameterized"));
+        TestTrue(TEXT("Conflicting finite descriptor"), Read() && State.Options.IsEmpty() && !State.WeaponGroups);
+        Part->RemoveField(Key);
+    }
+    Block(TEXT("Outer decision contradicts weapon groups"), Pending, TEXT("decision_type"), Str(TEXT("select_resolve_target_unit")));
+    Block(TEXT("Wrong group submission"), Context, TEXT("submission_kind"), Str(TEXT("select_resolve_target_unit")));
+    for (const TCHAR* Key : {TEXT("hit_basis"), TEXT("strength"), TEXT("armor_penetration"), TEXT("damage"),
+        TEXT("weapon_rule_tokens"), TEXT("wound_roll_modifiers")})
+    {
+        Block(TEXT("Invalid Snap profile field"), Signature, Key, MakeShared<FJsonValueNull>());
+    }
+    Block(TEXT("Malformed encoded damage"), Signature, TEXT("damage"), Str(TEXT("bad")));
+    Block(TEXT("Invalid rule token"), Signature, TEXT("weapon_rule_tokens"), List({MakeShared<FJsonValueNull>()}));
+    Block(TEXT("Wrong Movement turn"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Shooting context required"), Context, TEXT("phase"), Str(TEXT("movement")));
+    Block(TEXT("Wrong target"), Context, TEXT("target_unit_instance_id"), Context->TryGetField(TEXT("attacking_unit_instance_id")));
+    Block(TEXT("Wrong group inventory"), Context, TEXT("group_ids"), List({Ids[0], Ids[1], Ids[2], Ids[0]}));
+    Block(TEXT("Wrong descriptor"), UI->GetObjectField(TEXT("constraints")), TEXT("candidate_option_ids"), List({Ids[0]}));
+    Block(TEXT("Wrong display hint"), UI->GetObjectField(TEXT("display_hints")), TEXT("confirm_label"), Str(TEXT("Other")));
+    Block(TEXT("Wrong variant label"), UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject(), TEXT("display_label"), Str(TEXT("Other")));
+    Block(TEXT("Wrong sequence"), Selection, TEXT("sequence_id"), Str(TEXT("other")));
+    Block(TEXT("Wrong group identity"), Group, TEXT("group_id"), Ids[0]);
+    Block(TEXT("Wrong attack total"), Group, TEXT("total_attacks"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Duplicate contribution"), Group, TEXT("contributions"), List({Contributions[0], Contributions[0]}));
+    Block(TEXT("Wrong contribution count"), Row, TEXT("attacks"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Wrong contribution target"), Row, TEXT("target_unit_instance_id"), Context->TryGetField(TEXT("attacking_unit_instance_id")));
+    Block(TEXT("Duplicate physical rifle"), Row, TEXT("weapon_instance_id"), Peer->TryGetField(TEXT("weapon_instance_id")));
+    Block(TEXT("Different weapon profile"), Row, TEXT("weapon_profile_id"), Str(TEXT("other:standard")));
+    Block(TEXT("Wrong bearer"), Row, TEXT("attacker_model_instance_id"), Peer->TryGetField(TEXT("attacker_model_instance_id")));
+    Block(TEXT("Normal shot"), Signature, TEXT("shooting_type"), Str(TEXT("normal")));
+    Signature->SetField(TEXT("targeting_rule_ids"), List({Str(TEXT("core-rules:benefit-of-cover")),
+        Str(TEXT("core:fire-overwatch")), Str(TEXT("core:snap-shooting"))}));
+    TestTrue(TEXT("Core can apply cover to some rifles"), Read() && State.WeaponGroups && State.Options.Num() == 4);
+    Block(TEXT("Unrelated targeting rule"), Signature, TEXT("targeting_rule_ids"),
+        List({Str(TEXT("other")), Str(TEXT("core:fire-overwatch")), Str(TEXT("core:snap-shooting"))}));
+    Block(TEXT("Missing Snap source"), Signature, TEXT("targeting_rule_ids"), List({Str(TEXT("core:fire-overwatch"))}));
+    Block(TEXT("Repeated visible model"), Signature, TEXT("target_visible_model_ids"), List({Visible[0], Visible[0]}));
+    Block(TEXT("Unplaced target"), Signature, TEXT("target_in_range_model_ids"), List({Str(TEXT("other"))}));
+    Block(TEXT("No visible models"), Signature, TEXT("target_visible_model_ids"), List({}));
+    Block(TEXT("No models in range"), Signature, TEXT("target_in_range_model_ids"), List({}));
+    Block(TEXT("Pool and contribution disagree"), Row, TEXT("pool_index"), Peer->TryGetField(TEXT("pool_index")));
+    // Agree within the group, but repeat an identity already used by another group.
+    const auto Index = Row->TryGetField(TEXT("pool_index"));
+    Row->SetField(TEXT("pool_index"), Peer->TryGetField(TEXT("pool_index")));
+    Block(TEXT("Duplicate pool"), Group, TEXT("pool_indices"), Other->TryGetField(TEXT("pool_indices")));
+    Row->SetField(TEXT("pool_index"), Index);
+    const auto Bearer = Row->TryGetField(TEXT("attacker_model_instance_id"));
+    Row->SetField(TEXT("attacker_model_instance_id"), Peer->TryGetField(TEXT("attacker_model_instance_id")));
+    Block(TEXT("Duplicate bearer"), Signature, TEXT("attacker_model_instance_id"), Peer->TryGetField(TEXT("attacker_model_instance_id")));
+    Row->SetField(TEXT("attacker_model_instance_id"), Bearer);
+    return TestTrue(TEXT("Only a complete offer restores the four controls"), Read() && State.WeaponGroups && State.Options.Num() == 4);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRangerRifleTest,
     "Warhammer.LiveCore.Unit.Shooting.RangerRifle", LiveCoreDeclarationTest::DeclarationFlags)
 bool FLiveCoreRangerRifleTest::RunTest(const FString& Parameters)

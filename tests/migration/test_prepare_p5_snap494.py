@@ -4,6 +4,7 @@ import importlib.util
 import json
 import runpy
 import unittest
+from contextlib import ExitStack
 from copy import deepcopy
 from itertools import permutations
 from pathlib import Path
@@ -18,9 +19,21 @@ prior = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("test_prep
 A, B, GAME, SESSION = prior.A, prior.B, prior.GAME, prior.SESSION
 SHOOTER, TARGET = prior.UNITS[B], prior.UNITS[A]
 SCOUTS = prior.SCOUTS
-PROFILE = dict(profile_id="core-bolt-rifle:standard", attack_profile=dict(fixed_attacks=2, dice_expression=None),
-               range_profile=dict(kind="distance", distance_inches=24))
 SUBMIT = "submit_parameterized_payload"
+
+
+def numeric(characteristic, value):
+    return dict(characteristic=characteristic, value_kind="numeric", base=value, raw=value, final=value,
+                applied_modifier_ids=[])
+
+
+PROFILE = dict(profile_id="core-bolt-rifle:standard", name="Core bolt rifle", source_ids=[],
+               attack_profile=dict(fixed_attacks=2, dice_expression=None), range_profile=dict(kind="distance", distance_inches=24),
+               skill=numeric("ballistic_skill", 3), strength=numeric("strength", 4),
+               armor_penetration=numeric("armor_penetration", -1), damage_profile=dict(fixed_damage=1, dice_expression=None),
+               keywords=["Assault", "Rapid Fire"], abilities=[
+                   dict(ability_id="rapid-fire:1", ability_kind="rapid_fire", name="Rapid Fire 1", condition=None,
+                        parameters=[dict(name="value", value=1)], target_keywords=[], timing="attack_sequence")])
 
 
 def matrix(viewer, *, grouped=False):
@@ -60,6 +73,13 @@ def matrix(viewer, *, grouped=False):
 
 
 def group_request(viewer, identity, context, selected, shots, pools):
+    # Literal wire strings keep this synthetic offer independent of the verifier.
+    strength = ('{"applied_modifier_ids":[],"base":4,"characteristic":"strength",'
+                '"final":4,"raw":4,"value_kind":"numeric"}')
+    penetration = ('{"applied_modifier_ids":[],"base":-1,"characteristic":"armor_penetration",'
+                   '"final":-1,"raw":-1,"value_kind":"numeric"}')
+    rapid_fire = ('ability:{"ability_id":"rapid-fire:1","ability_kind":"rapid_fire","condition":null,"name":"Rapid Fire 1",'
+                  '"parameters":[{"name":"value","value":1}],"target_keywords":[],"timing":"attack_sequence"}')
     options = []
     for index in ((1, 3, 2, 0) if viewer == A else (2, 0, 3, 1)):
         pool = pools[index]
@@ -69,18 +89,24 @@ def group_request(viewer, identity, context, selected, shots, pools):
         signature = dict(attacker_model_instance_id=pool["attacker_model_instance_id"],
                          target_visible_model_ids=pool["target_visible_model_ids"],
                          target_in_range_model_ids=pool["target_in_range_model_ids"],
-                         hit_roll_modifier=0, shooting_type="snap", targeting_rule_ids=sorted(pool["targeting_rule_ids"]),
+                         hit_basis="hit_target:3", hit_roll_modifier=0, wound_roll_modifiers=[],
+                         strength=strength, armor_penetration=penetration, damage='{"dice_expression":null,"fixed_damage":1}',
+                         weapon_rule_tokens=[rapid_fire, "keyword:Assault", "keyword:Rapid Fire"],
+                         shooting_type="snap", targeting_rule_ids=["core:fire-overwatch", "core:snap-shooting"],
                          firing_deck_source_unit_instance_id=None, firing_deck_source_model_instance_id=None)
         group = dict(group_id=key, target_unit_instance_id=TARGET, target_has_character=False, signature=signature,
                      contributions=[contribution], total_attacks=2, pool_indices=[index])
         options.append(dict(option_id=key, label=key, payload=dict(selected, gathered_group=group)))
     ids = [option["option_id"] for option in options]
     limits = dict(candidate_option_ids=ids, entity_kinds=["weapon_group"], minimum_selections=None, maximum_selections=None,
+                  exact_model_count=None, maximum_distance_in=None, minimum_enemy_distance_in=None, placement_kinds=[],
+                  may_enter_engagement_range=None, must_preserve_coherency=None,
                   proposal_schema_ref=None, submission_schema_ref="finite-submission.schema.json")
     variant = dict(variant_id="finite_option", interaction_kind="weapon_allocation_matrix", proposal_schema_ref=None,
-                   required_inputs=["weapon_allocations", "target_allocations"])
+                   required_inputs=["weapon_allocations", "target_allocations"], display_label="Submit Allocations")
     ui = dict(schema_version="interaction-descriptor-v2-variants", submission_kind="finite", proposal_kind=None,
               interaction_kind="weapon_allocation_matrix", required_inputs=["weapon_allocations", "target_allocations"],
+              display_hints=dict(confirm_label="Submit Allocations", decline_label=None),
               constraints=limits, selected_entity_ids=[TARGET], submission_variants=[variant])
     return dict(identity, payload=dict(context, target_unit_instance_id=TARGET, group_ids=ids),
                 options=deepcopy(options), is_parameterized=False, interaction=deepcopy(ui),
@@ -501,6 +527,67 @@ class VolleyTests(SnapCase):
             with self.subTest(change=list(change)), patch.dict(obj, change):
                 with patch.dict(self.events[B][2][5], payload=deepcopy(snap.ow.decision(request))), self.assertRaises(SystemExit):
                     snap.verify(self.saved, grouped=True)
+
+    def reject_matching_corruption(self, fields, changes, reason):
+        # Forge the same field in both projections and both recorded offers.
+        # Each viewer keeps their own ordering and aliases for all other fields.
+        for viewer in (A, B):
+            self.assertEqual(set(fields[viewer]), set(changes))
+        for key, value in dict(changes, unexpected=True).items():
+            for omit in ((False, True) if key in changes else (False,)):
+                with self.subTest(key=key, omit=omit), ExitStack() as edits:
+                    for viewer in (A, B):
+                        target = fields[viewer]
+                        edits.enter_context(patch.dict(target))
+                        if omit:
+                            del target[key]
+                        else:
+                            target[key] = value
+                        request = self.views[viewer][2]["pending_decision"]
+                        edits.enter_context(patch.dict(self.events[viewer][2][5], payload=deepcopy(snap.ow.decision(request))))
+                    with self.assertRaisesRegex(SystemExit, reason):
+                        snap.verify(self.saved, grouped=True)
+
+    def test_cover_is_per_pool_and_only_the_issued_rules_apply(self):
+        pool = self.events[B][2][1]["payload"]["attack_pools"][2]
+        fire = [snap.RULE, snap.SNAP]
+        with patch.dict(pool, targeting_rule_ids=fire + ["core-rules:benefit-of-cover"]):
+            self.assertEqual(snap.group_signature(pool)["targeting_rule_ids"], ["core-rules:benefit-of-cover"] + fire)
+        for extra in ("other", snap.RULE, snap.SNAP):
+            with patch.dict(pool, targeting_rule_ids=fire + [extra]), self.assertRaises(SystemExit):
+                snap.group_signature(pool)
+
+    def test_complete_signature_matches_the_selected_pool_even_when_both_views_agree(self):
+        signatures = {}
+        for viewer in (A, B):
+            groups = [o["payload"]["gathered_group"] for o in self.views[viewer][2]["pending_decision"]["options"]]
+            group, = (g for g in groups if g["pool_indices"] == [0])
+            signatures[viewer] = group["signature"]
+        changes = dict(attacker_model_instance_id=SCOUTS[B][0], target_visible_model_ids=[], target_in_range_model_ids=[],
+                       hit_basis="hit_target:4", hit_roll_modifier=False, wound_roll_modifiers=["unexpected"],
+                       strength='{"final":4}', armor_penetration='{"final":-1}', damage='{"dice_expression":null,"fixed_damage":2}',
+                       weapon_rule_tokens=["ability:other", "keyword:Assault", "keyword:Rapid Fire"],
+                       shooting_type="normal", targeting_rule_ids=["core:fire-overwatch"],
+                       firing_deck_source_unit_instance_id=SHOOTER, firing_deck_source_model_instance_id=SCOUTS[B][4])
+        self.reject_matching_corruption(signatures, changes, "group signature")
+
+    def test_complete_finite_descriptor_required_even_when_both_views_agree(self):
+        ui = {viewer: self.views[viewer][2]["pending_decision"]["interaction"] for viewer in (A, B)}
+        reason = "finite group descriptor"
+        self.reject_matching_corruption(ui, dict(schema_version="old", interaction_kind="confirmation",
+                                               submission_kind="parameterized", proposal_kind="shooting_declaration",
+                                               required_inputs=[], selected_entity_ids=[SHOOTER], constraints={},
+                                               submission_variants=[], display_hints={}), reason)
+        constraints = dict(candidate_option_ids=[], entity_kinds=["unit"], minimum_selections=0, maximum_selections=1,
+                           exact_model_count=1, maximum_distance_in=0, minimum_enemy_distance_in=0, placement_kinds=["ground"],
+                           may_enter_engagement_range=False, must_preserve_coherency=True,
+                           proposal_schema_ref="other.schema.json", submission_schema_ref="parameterized-submission.schema.json")
+        self.reject_matching_corruption({v: d["constraints"] for v, d in ui.items()}, constraints, reason)
+        variant = dict(variant_id="other", interaction_kind="confirmation", required_inputs=[],
+                       proposal_schema_ref="other.schema.json", display_label="Other")
+        self.reject_matching_corruption({v: d["submission_variants"][0] for v, d in ui.items()}, variant, reason)
+        self.reject_matching_corruption({v: d["display_hints"] for v, d in ui.items()},
+                                        dict(confirm_label="Other", decline_label="Decline"), reason)
 
     def test_duplicate_pool_with_its_matching_contribution_and_signature(self):
         request = self.views[B][2]["pending_decision"]
