@@ -1,0 +1,136 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "8d7ad3a7299dbb596a61dd1c730a1993998271c7",
+  "criteria": "9615fe63f7fcc2e3e0bae5490a1df36069199f7f",
+  "runtimeSource": "fa7595732923f1a6be82494d3f539e07d71b8dad",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 993842865,
+    "executableSha256": "de2d35397aff4ca096010f41856ebc101ff152763c4b569595c9a756331b6d2a",
+    "inventory": {
+      "privatePath": ".local/development/p4swift-outside-copy.json",
+      "sha256": "0b798a43270717b435047d0256f54afe5bda1a54acea15ccea922f6068b539d4"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4swift-package-result.json",
+      "sha256": "d1913ada448251f55ffc9bd3df85841a90bf863a4e498216da6d8b27c95cd132"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T071053Z-dc05182b/uat-stdout.log",
+      "sha256": "9290330958593f245c56e0b278c52bb8c11d7e47d3747a2cffdfc844eaedb90f"
+    },
+    "startedUtc": "2026-12-20T07:10:53.7413882Z",
+    "finishedUtc": "2026-12-20T07:12:48.9036502Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 33,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 29,
+    "test_start_client.py": 26
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4swift-offline.json",
+    "sha256": "1e19623f8346967dcfac3243329a2e02f13a0ee6b702a5cc801f1886343bc0a0"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T071343Z-f66afa6c85004a85be4cb0f3f7ab7c3e/result.json",
+        "sha256": "fdcdf82d82592572f5b062adb89c278ee3fea01bd644e50779625faa07db47f3"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T071351Z-7f0df84b4ebd410dafd16362489460e5/result.json",
+        "sha256": "a1a0ef459964ddc72782ba8acb7f9606a20b8fd461c40a7b06f353bb66dc0765"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 204,
+      "report": {
+        "privatePath": ".local/development/p4swift-unit-20261220T071253Z/result.json",
+        "sha256": "632d8ee341a366119d91faa35aa5fa923a3b28b116e8639115e971ccec6d7602"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T071445Z-5045458cea804cbf9cb0a3c83921bde6/result.json",
+        "sha256": "fc7c6981a5eda5ba882feaa117ebf54eee09fc2dcc8a6863fa3cdd410e195b60"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4swift-attach-result.json",
+        "sha256": "30efd796a940ad40161b67e130887192d7100f56c725858e1a7778189be71c27"
+      }
+    },
+    "P4SwiftSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4swift-ingress-20261220T071634Z/result.json",
+        "sha256": "cfbdd69c858d77bbb31412cd2d0b86d35f7c69632d8510a455cf2e3b4febb024"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 528,
+    "report": {
+      "privatePath": ".local/development/p4swift-verifier.json",
+      "sha256": "b46f789acedc8ce82b89b96acd4da94761a85610062d05ff10b47e2dd8471e7d"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261220T071511Z-36f9d3f8b4cc410b8a8608677a1d28de/receipt.json",
+      "sha256": "3ca067cb66911dc855b4044a090ba1577f60b1e16366d74e799088959ee19207"
+    },
+    "normalExitSeconds": 2.078204,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4swift-real-outer-stop.json",
+    "sha256": "f0cbf0ff147a401ca3ba26fe530a9b123fefaa0ce80f84f9329877a4133426de"
+  },
+  "testsFinishedUtc": "2026-12-20T07:17:12.8827503Z",
+  "liveVerification": {
+    "privatePath": ".local/development/p4swift-real-recovery-check.json",
+    "sha256": "a53e54c861c1038d71ccdf40f12a1a257b80f666a35b6677f418ba5433935a27"
+  },
+  "observations": "PASS - both histories confirm one Swift token, five Ranger paths and B's unanswered Fire Overwatch.",
+  "buildNotes": "The build repeated C4701 warnings in the existing E02 proof.",
+  "automatedPassed": 940,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4swift-code.md",
+      "sha256": "9e386007542787bb14071035a42bac4f7ad792542971ff20ac22761eed121c64"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4swift-req.md",
+      "sha256": "bfe64c83f7e7189d55bdb378aaa90ab9cfec8e41a6847ad1e773eced2c233b39"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-swift-as-the-wind.md for the Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long dedicated live test only the server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the separate owner receipt."
+  ],
+  "limits": "Advance, other unit configurations, maximum movement distance, resolving Fire Overwatch and Linux remain unverified.",
+  "superseded": []
+}
