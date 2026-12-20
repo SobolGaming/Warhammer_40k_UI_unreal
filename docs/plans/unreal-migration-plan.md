@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 441, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 442, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-COUSE494 — Review and use Counteroffensive
+
+[PR #96](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/96) merged at 2026-12-20 09:18:46 UTC as `aaa5b8664d2d1a7961c5bcb83b0c115c6117465e`. Branch `codex/p5-counteroffensive-use-494` starts there. On **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e` add a deliberate paid response to the [two-vehicle Fight offer](../development/p5-counteroffensive-494.md). Keep declining available. Exclude different costs, alternative targets, submitting the resulting melee declaration, other reactions and changing the default version.
+
+### Implementation
+
+- [ ] On A’s current issued response to B’s completed Fight activation, show the sole eligible Lord of Skulls and the 2 CP cost. Restrict the paid choice to the verified Core profile, visible target, catalog, matching context, A’s balance of 2 CP and current player revision. Keep the earlier diagnostic separate.
+- [ ] Require review and explicit confirmation. Cancel without a command. Invalidate old controls on a new projection, handoff or dispatch. Bind the unit to Core’s original proposal, send one command, check the game and advanced viewer revision on acceptance and preserve the exact command on uncertainty.
+- [ ] Verify both public histories independently for one accepted proposal, one spend and one use, A’s interrupt activation and the next melee declaration. A has 0 CP left and B keeps 2. Neither model moves or suffers additional wounds.
+
+### Verification
+
+- [ ] Obtain fresh CODE and requirements reviews. Run fixtures and launcher tests, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach, default version, the 49.4 decline regression and the dedicated paid response workflow.
+- [ ] **P5-COUSE494-V1 — Review without spending.** Open as A. Inspect the eligible unit and price. Review and cancel, then verify no CP or acceptance changed. Hand off privately and check B cannot see A’s controls. Return to A and check confirmation requires another review.
+- [ ] **P5-COUSE494-V2 — Confirm once.** Review again, confirm one use, and wait for HTTP 200 and one acceptance. Verify A has 0 CP and B has 2. Check both vehicles remain, the old choice is gone and Core requests the next declaration. Leave it unanswered. Verify both histories and normal host cleanup.
+
+Codex runs both merge-blocking checks on the Windows x64 packaged candidate, one visible game for up to ten minutes. Follow the [build, launch and verification procedure](../development/p5-counteroffensive-use-494.md). Record the time, tester, source, Core identity, executable hash, results and private captures. No owner judgment is required. Linux remains untested.
 
 ## P5-CO494 — Decline Counteroffensive and return to Fight
 

@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P5-COUSE494** on `codex/p5-counteroffensive-use-494` from PR #96 merge `aaa5b86`. Follow [Counteroffensive activation on Core 49.4](docs/development/p5-counteroffensive-use-494.md). Keep 49.3.0 as default and preserve its diagnostic. Stop at A’s unanswered melee declaration.
+
 Completed **[P5-CO494 / PR #96](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/96)** on `codex/p5-counteroffensive-494` from PR #95 merge `8ee4d86`. Follow [Counteroffensive decline on Core 49.4](docs/development/p5-counteroffensive-494.md). Keep 49.3.0 as default and preserve its diagnostic. Acceptance ends at A’s unanswered Fight activation. [1006 checks](docs/plans/evidence/2026-12-20-p5co494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-20-p5co494-visible.json) passed. No owner retest is required.
 
 Completed **[P5-OW494 / PR #95](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/95)** on `codex/p5-overwatch-494` from PR #94 merge `3227d7e`. Follow [Fire Overwatch decline on Core 49.4](docs/development/p5-overwatch-494.md). Keep 49.3.0 as default and preserve its diagnostic. Acceptance ends at A’s unanswered Shooting choice. [994 checks](docs/plans/evidence/2026-12-20-p5ow494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-20-p5ow494-visible.json) passed. No owner retest is required.
