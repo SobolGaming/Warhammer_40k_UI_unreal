@@ -4198,8 +4198,63 @@ bool IsSnapGroupOffer(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
             Sequence.StartsWith(TEXT("out-of-phase-attack-sequence:"), ESearchCase::CaseSensitive));
 }
 
+// Opening A-first rifle controls assume a single Command grant each.
+// B can go first, or a different Command action can change a balance.
+// Preserve ordinary finite controls only with corroborating transactions.
+bool OtherOpeningLedger(const TSharedPtr<FJsonObject>& Projection)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Ledgers = nullptr;
+    if (!Array(Projection, TEXT("public_command_point_ledgers"), Ledgers) || Ledgers->Num() != 2) { return false; }
+    TSet<FString> Players, Seen;
+    FString SharedOrder;
+    bool bOtherTransaction = false;
+    for (const auto& Entry : *Ledgers)
+    {
+        if (Entry->Type != EJson::Object) { return false; }
+        const auto Ledger = Entry->AsObject();
+        const TArray<TSharedPtr<FJsonValue>>* History = nullptr;
+        FString Player, Turns;
+        if (!String(Ledger, TEXT("player_id"), Player) || !KnownPlayer(Player) || Players.Contains(Player) ||
+            !Array(Ledger, TEXT("transactions"), History)) { return false; }
+        Players.Add(Player);
+        int64 Balance = 0;
+        for (const auto& Item : *History)
+        {
+            if (Item->Type != EJson::Object) { return false; }
+            const auto Tx = Item->AsObject();
+            FString Id, Source, Kind;
+            double Amount = 0.0;
+            bool bExempt = false;
+            if (!IsString(Tx, TEXT("player_id"), *Player) || !MatchesInteger(Tx, TEXT("battle_round"), 1) ||
+                !String(Tx, TEXT("transaction_id"), Id) || !SafeId(Id) || Seen.Contains(Id) ||
+                !String(Tx, TEXT("source_id"), Source) || Source.IsEmpty() || !String(Tx, TEXT("source_kind"), Kind) ||
+                !Boolean(Tx, TEXT("cap_exempt"), bExempt) || !Number(Tx, TEXT("amount"), Amount) ||
+                Amount == 0 || Amount != static_cast<int64>(Amount)) { return false; }
+            Seen.Add(Id);
+            Balance += static_cast<int64>(Amount);
+            if (Balance < 0) { return false; }
+            if (Exact(Kind, TEXT("command_phase_start")))
+            {
+                if (!bExempt || Amount != 1) { return false; }
+                if (Exact(Source, TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-b"))) { Turns += TEXT("B"); }
+                else if (Exact(Source, TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a"))) { Turns += TEXT("A"); }
+                else { return false; }
+            }
+            else if (Exact(Kind, TEXT("stratagem_spend")) ? Amount < 0 :
+                (Exact(Kind, TEXT("other")) || Exact(Kind, TEXT("stratagem_refund"))) && Amount > 0)
+            { bOtherTransaction = true; }
+            else { return false; }
+        }
+        if (!MatchesInteger(Ledger, TEXT("command_points"), Balance) ||
+            (!Exact(Turns, TEXT("A")) && !Exact(Turns, TEXT("BA"))) ||
+            (!SharedOrder.IsEmpty() && !Exact(Turns, SharedOrder))) { return false; }
+        SharedOrder = Turns;
+    }
+    return bOtherTransaction || Exact(SharedOrder, TEXT("BA"));
+}
+
 // Later groups still have a valid generic finite path. A changed balance
-// alone is not evidence of a later choice. Require the matching public spend.
+// alone is not evidence of a later choice.
 bool BeyondOpeningGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
     const TSharedPtr<FJsonObject>& Models, const FLiveCoreState& State)
 {
@@ -4225,6 +4280,7 @@ bool BeyondOpeningGroups(const TSharedPtr<FJsonObject>& Projection, const TShare
     }
     const TArray<TSharedPtr<FJsonValue>>* Uses = nullptr;
     if (!State.PublicPoints || !Array(Projection, TEXT("public_stratagem_use_records"), Uses)) { return false; }
+    if (OtherOpeningLedger(Projection)) { return true; }
     for (const auto& Value : *Uses)
     {
         if (Value->Type != EJson::Object) { continue; }

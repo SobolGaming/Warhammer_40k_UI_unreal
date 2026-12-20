@@ -1246,6 +1246,39 @@ bool FLiveCoreNormalOrderScopeTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Later round keeps the original finite choices"), Generic());
     for (const auto& Part : {View, Context}) { Part->SetNumberField(TEXT("battle_round"), 1); }
 
+    // When B goes first, round one includes a second Command phase
+    // before A shoots. Two balances alone cannot establish that turn order.
+    const auto Ledgers = View->GetArrayField(TEXT("public_command_point_ledgers"));
+    const auto Left = Ledgers[0]->AsObject();
+    const auto Right = Ledgers[1]->AsObject();
+    const auto OldLeft = Left->TryGetField(TEXT("transactions"));
+    const auto OldRight = Right->TryGetField(TEXT("transactions"));
+    for (const auto& Ledger : {Left, Right}) { Ledger->SetNumberField(TEXT("command_points"), 2); }
+    TestTrue(TEXT("Unexplained two CP each"), Blocked(Presentation::UnsupportedNormalGroups));
+    for (const auto& Ledger : {Left, Right})
+    {
+        const auto Player = Ledger->GetStringField(TEXT("player_id"));
+        const auto Grant = [&](const TCHAR* Active)
+        {
+            const auto Tx = MakeShared<FJsonObject>();
+            Tx->SetStringField(TEXT("transaction_id"), Player + TEXT(":grant:") + Active);
+            Tx->SetStringField(TEXT("source_id"), FString(TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-")) + Active);
+            Tx->SetStringField(TEXT("source_kind"), TEXT("command_phase_start"));
+            Tx->SetStringField(TEXT("player_id"), Player);
+            Tx->SetNumberField(TEXT("battle_round"), 1);
+            Tx->SetNumberField(TEXT("amount"), 1);
+            Tx->SetBoolField(TEXT("cap_exempt"), true);
+            return MakeShared<FJsonValueObject>(Tx);
+        };
+        Ledger->SetArrayField(TEXT("transactions"), {Grant(TEXT("player-b")), Grant(TEXT("player-a"))});
+        if (Ledger == Left) { TestTrue(TEXT("One ledger is insufficient"), Blocked(Presentation::UnsupportedNormalGroups)); }
+    }
+    TestTrue(TEXT("B took the first turn and A retains both original rifle choices"), Generic());
+    Block(TEXT("Incomplete second balance"), Right, TEXT("command_points"), MakeShared<FJsonValueNumber>(1));
+    Left->SetField(TEXT("transactions"), OldLeft);
+    Right->SetField(TEXT("transactions"), OldRight);
+    for (const auto& Ledger : {Left, Right}) { Ledger->SetNumberField(TEXT("command_points"), 1); }
+
     // A can deploy its vehicle during setup. Only the two squads
     // participate in this volley. A casualty can retain its last pose.
     const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
