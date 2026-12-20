@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "aad028fbebf7751e9dc85a2e14963760d659c19d",
+  "criteria": "8a04488b2ed152e974c589f3625ba437031d4984",
+  "runtimeSource": "606727b1bcaf0e5ef7a16ee75f40d4f3e0986df1",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 999146673,
+    "executableSha256": "fd525bb8f1e34f1456eefe082403572af9b8e230923166c3b6e3d39aedfbef8a",
+    "inventory": {
+      "privatePath": ".local/development/p5secondhit494-outside-copy.json",
+      "sha256": "32da6e92ee62d8308809c1d1c0de476773612d59cd7af0ddf84ab559587bf740"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5secondhit494-package-result.json",
+      "sha256": "1cd9d9543494b9d7e060b2984f79e132c97c84c16a8b0a2fa923dc11cf56f883"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "e3bda650a995df8ea9cc42fbf12981f790c9f8cf",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5secondhit494-visible-20261220T193328Z-648c94fea65441faabf7665ce8d92b30/result.json",
+    "sha256": "058ab9e82b79cd4c98f9529b8ae06ab03332ca7fb0a2432a781cd1225a538ebc"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T19:33:28.9779897Z",
+    "finishedUtc": "2026-12-20T19:34:45.3159433Z",
+    "gameLifetimeSeconds": 73.6552529,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 14,
+    "index": {
+      "privatePath": ".local/development/p5secondhit494-visible-captures/index.json",
+      "sha256": "138865a6593acfb78a6e99b8d2c98be1cb410b5831b12e54f919e2c9e099b263"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5secondhit494-screen-verify.json",
+    "sha256": "c5c8e0d6e1440990b3406c5f1d84a0a920ee2eebbfae32df310943c6ad79a78f"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5secondhit494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T19:34:47.4805713Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5secondhit494-visible-20261220T193328Z-648c94fea65441faabf7665ce8d92b30/native.log",
+    "sha256": "a6446a1d24e3b4534e6ebea887fd36ddd845f4dcbf7b2e4ed882f7885a41d880"
+  },
+  "closeMarkers": 1,
+  "P5-SQUAD4-V1": "The prepared hits were 6 and 4. At revision 137 A saw attack two’s hit die 4, free Keep die and Command Re-roll for 1 CP. Refresh and handoff through both privacy curtains preserved the choice with zero accepted actions. B waited without dice controls.",
+  "P5-SQUAD4-V2": "A kept 4 once. Session showed one accepted and committed HTTP 200 action at revision 143 with 1 CP and 0 VP each. Both hits succeeded, including the first critical hit. Action changed to attack one’s wound die 4 and the next offer stayed unanswered.",
+  "limits": "Windows x64 on Core 49.4.0. One free second hit decline in Normal shooting between two Scout squads. No paid re-roll or follow-up submission. Linux remains untested."
+}
