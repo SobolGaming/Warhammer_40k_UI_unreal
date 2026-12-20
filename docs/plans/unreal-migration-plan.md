@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 434, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 435, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,9 +21,9 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run fresh CODE and requirements reviews, launcher and fixture controls, Windows Editor and Game builds, Unit and Camera including cross-version and selector failures, copied resources, 49.4.0 Managed and Attach create/reopen/handoff workflows and a default 49.3.0 regression.
-- [ ] **P10-C494-V1 — Managed 49.4.0.** Create a fresh game, inspect the public roster and first option, submit one fixed choice, refresh and hand off privately. Verify B can act and the owned server closes normally.
-- [ ] **P10-C494-V2 — Attach 49.4.0.** Create on a separate server, hand off before answering and verify B cannot submit for A. Hand back, refresh, verify A’s original choice, close and check that the server survives until its owner stops it.
-- [ ] **P10-C494-V3 — Default 49.3.0.** Omit the version argument. Create once, verify the first decision and successful refresh without answering, then close. Confirm the original build and normal cleanup.
+- [x] **P10-C494-V1 — Managed 49.4.0.** Create a fresh game, inspect the public roster and first option, submit one fixed choice, refresh and hand off privately. Verify B can act and the owned server closes normally.
+- [x] **P10-C494-V2 — Attach 49.4.0.** Create on a separate server, hand off before answering and verify B cannot submit for A. Hand back, refresh, verify A’s original choice, close and check that the server survives until its owner stops it.
+- [x] **P10-C494-V3 — Default 49.3.0.** Omit the version argument. Create once, verify the first decision and successful refresh without answering, then close. Confirm the original build and normal cleanup.
 
 Codex runs the three merge-blocking graphical checks in separate Windows x64 packaged launches, one at a time for up to ten minutes each. Use the [full prerequisites, compile, copy, launch and evidence instructions](../development/p10-core494-client.md). Record UTC date, tester, exact package and Core identities, visible outcomes and private reports. No new visual decision or owner-only step is required. Linux remains untested.
 
@@ -52,6 +52,16 @@ The whole Development package has 50 files and 994,003,633 bytes. The executable
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\client494\61246ab\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged result
+
+Codex verified [all three graphical checks](evidence/2026-12-20-client494-visible.json) on 2026-12-20 UTC with Computer Use, Windows x64 runtime `61246ab` and launch checkpoint `5b9fba8`. The evidence records each run, its Core build, timings, package hash, private reports and 19 screenshots.
+
+- **V1** On 49.4.0 Managed, A inspected the public armies and 14 unplaced models and chose Assassination and Bring It Down once. A’s revision advanced from 9 to 11 with HTTP 200 and one acceptance. Refresh preserved the selection and the hidden pending decision. Handoff hid the previous screen. B saw four choices and no disclosure of A’s selection.
+- **V2** On 49.4.0 Attach, A handed off without acting. Both privacy screens hid the session. B waited without submission controls. Returning to A and refreshing restored the same four choices at A’s revision 9 with zero acceptances.
+- **V3** With no selector the owned host ran 49.3.0. A created once and refreshed. HTTP 200, revision 9, all four secondary choices and zero accepted decisions persisted.
+
+All three games and launchers exited normally. The attached host stayed healthy after client exit. All servers stopped normally via their own receipts. No owner retest is required.
 
 ## P10-R494 — Prepare Core 49.4.0 separately
 
