@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 474, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 475, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SNAP8 — Re-roll one armour save during Fire Overwatch
+
+[PR #107](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/107) merged at 2026-12-20 14:45:36 UTC as `dee9bbb43728e0ec9d1deb2d5d583e53f48463ec`. Branch `codex/p5-overwatch-reroll-494` starts there. On Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`, let A spend 1 CP on the original armour die in B’s two-rifle Overwatch. Stop before allocating the attack. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Submit the current issued paid option once as A. Guard the player, request, game and revision. Clear choices on dispatch. Require a committed same-game advance. Retain uncertain outcomes for explicit reconciliation and prevent replay of a known rejection.
+- [ ] Show the replacement die, even if it has the same value, and the five Scout positions. Bind the roll and payments to public evidence. Disable inconsistent offers in the supported path. Preserve the kept die, unrelated finite choices and existing Fight saves.
+- [ ] Check both public histories through the new model request. Verify the one paid choice, one replacement, unchanged B payment, A’s debit to 0 CP and no damage or model choice. Use one original die for the live proof. Cover equal faces, mismatched identities and unrelated offers in controls.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live paid save on 49.4.0.
+- [ ] **P5-SNAP8-V1 — Check the offer.** Open as A. Compare the original die to the prepared value, confirm 1 CP and the two choices. Refresh. Pass to B and back. B waits and A’s choices return with no submissions.
+- [ ] **P5-SNAP8-V2 — Pay once.** Choose Command Re-roll once. Check HTTP 200, one committed action, 0 CP for each player, the replacement die and five Scout positions. Leave the model request unanswered. Close and compare both histories with the screen.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-reroll-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
 
 ## P5-SNAP7 — Choose a defending Scout by position
 
