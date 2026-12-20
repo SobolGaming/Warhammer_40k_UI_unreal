@@ -117,6 +117,8 @@ The selected player projection may include `public_army_rosters` with the same t
 
 [Flitting Shadows paths](docs/development/p4-flitting-shadows.md) reuse the ground editor for five Rangers with a verified Normal Move grant. Review the models together. Submit only the path witness against the current request. The grant remains part of Core’s request context.
 
+[Swift as the Wind](docs/development/p4-swift-as-the-wind.md) uses the same editor. Bind exactly one selected grant and its original action to the current five-model offer. The UI displays the issued effect and never computes movement legality. A new board, changed grant or fresh delivery invalidates the earlier preview.
+
 [Board grid](docs/development/p3-board-grid.md) uses the same public bounds and world transform as the table. One transient instanced mesh draws interior lines. It has no collision, picking or camera framing role. The scene owns the spacing and checks the rendered session, viewer and delivery before use. A change notification removes the batch. At distant or shallow camera angles the scene hides lines when the spacing at focus falls below three pixels.
 
 [Deployment zones](Source/WarhammerClient/Private/LiveCore/LiveCoreZones.cpp) use only the current player's public battlefield projection. The session reader retains both owners' rectangles together when each has one axis-aligned polygon without cutouts. Missing or unsupported geometry disables the display. The independent Session toggle starts off. Two transient mesh batches draw inside the supplied boundaries using the same colors as the player key. They have no role in picking, camera framing or placement validation. The scene clears both on any session change or teardown.

@@ -1966,7 +1966,7 @@ bool FLiveCoreBattleFocusPathTest::RunTest(const FString& Parameters)
 
 namespace
 {
-struct FFlittingPathControl : FBattleFocusControl
+struct FBattleFocusPathControl : FBattleFocusControl
 {
     bool OpenPath(FAutomationTestBase& Test)
     {
@@ -1975,6 +1975,28 @@ struct FFlittingPathControl : FBattleFocusControl
                 State.BattleFocus->bPathPending && State.Deployment->IsFlittingShadows() &&
                 State.Deployment->HasPlacementContext() && State.Deployment->Members.Num() == 5 &&
                 State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty());
+    }
+
+    bool OpenSwift(FAutomationTestBase& Test)
+    {
+        if (!Setup(Test) || !Test.TestTrue(TEXT("Swift offered for the original action"),
+            Read() && State.BattleFocus && !State.BattleFocus->bPathPending && !State.BattleFocus->SwiftDigest.IsEmpty()))
+        { return false; }
+        const auto Selected = Pending->GetObjectField(TEXT("payload"))->GetArrayField(TEXT("available_grants"))[1];
+        const FString Digest = State.BattleFocus->SwiftDigest;
+        if (!Setup(Test, true) || !DiscloseArmy(Test)) { return false; }
+        const auto Context = Projection->GetObjectField(TEXT("pending_proposal"))->GetObjectField(TEXT("context"));
+        Context->SetArrayField(TEXT("selected_movement_action_grants"), {Selected});
+        Context->SetArrayField(TEXT("selected_movement_action_grant_hook_ids"), {MakeShared<FJsonValueString>(Swift)});
+        return Test.TestTrue(TEXT("The current path binds the original Swift grant alone"),
+            Read() && State.Deployment && State.Deployment->IsSwiftAsTheWind() && !State.Deployment->IsFlittingShadows() &&
+            State.Deployment->HasPlacementContext() && State.Deployment->Members.Num() == 5 &&
+            State.Deployment->SwiftGrantDigest.Equals(Digest, ESearchCase::CaseSensitive) &&
+            State.Deployment->FlittingGrantDigest.IsEmpty() && State.BattleFocus && State.BattleFocus->bPathPending &&
+            State.BattleFocus->SwiftDigest.Equals(Digest, ESearchCase::CaseSensitive) && State.BattleFocus->ShadowsDigest.IsEmpty() &&
+            State.BattleFocus->ActionRequest.Equals(Action, ESearchCase::CaseSensitive) &&
+            State.BattleFocus->ActionResult.Equals(Result, ESearchCase::CaseSensitive) &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty());
     }
 
     static TArray<Warhammer::LiveCore::FDeploymentRow> Destinations(const FLiveCoreDeploymentRequest& Offer)
@@ -1995,12 +2017,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFlittingShadowsCommandTest,
 bool FLiveCoreFlittingShadowsCommandTest::RunTest(const FString& Parameters)
 {
     using namespace Warhammer::LiveCore;
-    FFlittingPathControl C;
+    FBattleFocusPathControl C;
     if (!C.OpenPath(*this)) { return false; }
     const auto& State = C.State;
     const auto Offer = *State.Deployment;
     TestTrue(TEXT("Five direct paths for the active player's granted Normal Move"), Offer.IsPathMove() &&
-        Offer.IsNormalMove() && !Offer.AllowsStay() && !Offer.SupportsWaypoints() && !Offer.FlittingBoardDigest.IsEmpty() &&
+        Offer.IsNormalMove() && !Offer.AllowsStay() && !Offer.SupportsWaypoints() && !Offer.BattleFocusBoardDigest.IsEmpty() &&
         Offer.FlittingGrantDigest.Equals(State.BattleFocus->ShadowsDigest, ESearchCase::CaseSensitive) &&
         Offer.PlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) &&
         Offer.UnitId.Equals(C.Unit, ESearchCase::CaseSensitive) && Offer.RequestId.Equals(C.PathRequest, ESearchCase::CaseSensitive));
@@ -2064,7 +2086,7 @@ bool FLiveCoreFlittingShadowsCommandTest::RunTest(const FString& Parameters)
     Bad[0].ModelId = Bad[1].ModelId;
     TestTrue(TEXT("Reject duplicate member"), LiveCoreProtocol::MakeDeploymentCommand(Offer, CommandId, Bad).IsEmpty());
     auto Changed = Offer;
-    Changed.FlittingBoardDigest.Reset();
+    Changed.BattleFocusBoardDigest.Reset();
     TestTrue(TEXT("No detached board"), !Changed.Matches(Offer) &&
         LiveCoreProtocol::MakeDeploymentCommand(Changed, CommandId, Draft.Poses).IsEmpty());
     Changed = Offer;
@@ -2084,11 +2106,147 @@ bool FLiveCoreFlittingShadowsCommandTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSwiftAsTheWindCommandTest,
+    "Warhammer.LiveCore.Unit.Movement.SwiftAsTheWindCommand", LiveSessionTestFlags)
+bool FLiveCoreSwiftAsTheWindCommandTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    FBattleFocusPathControl C;
+    if (!C.OpenSwift(*this)) { return false; }
+    const auto Offer = *C.State.Deployment;
+    const auto Rows = C.Destinations(Offer);
+    FDeploymentDraft Draft;
+    FDeploymentAim Aim;
+    TestTrue(TEXT("Direct Normal Move only"), Offer.IsNormalMove() && Offer.IsPathMove() && !Offer.IsAdvance() &&
+        !Offer.AllowsStay() && !Offer.SupportsWaypoints() && !Aim.Arm(C.State, 0, 0));
+    auto Indirect = Rows;
+    Indirect[0].Waypoints.Add(FWaypointRow{TEXT("40"), TEXT("10"), TEXT("180")});
+    TestFalse(TEXT("No waypoint review"), Draft.Review(Offer, Indirect));
+    if (!TestTrue(TEXT("Review the five Rangers together"),
+        Draft.Review(Offer, Rows) && Draft.Offer && Draft.Offer->Matches(Offer) && Draft.Poses.Num() == 5)) { return false; }
+    const FString Id = TEXT("cmd-swift");
+    const FString Wire = LiveCoreProtocol::MakeDeploymentCommand(*Draft.Offer, Id, Draft.Poses);
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError Error;
+    if (!TestTrue(TEXT("Only the current path request is answered"),
+        E01::ReadCommandEnvelope(Wire, Envelope, Error, E01::EWireProfile::Contract49) &&
+        Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(C.PathRequest, ESearchCase::CaseSensitive) &&
+        Envelope.ExpectedSessionRevision == 94 && Envelope.CommandId.Equals(Id, ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    TestTrue(TEXT("Normal movement witness without grants, bonus, Overwatch effects or token spend"),
+        Body->Values.Num() == 6 && Body->GetStringField(TEXT("unit_instance_id")).Equals(C.Unit, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("proposal_kind")).Equals(TEXT("normal_move"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_phase_action")).Equals(TEXT("normal_move"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_mode")).Equals(TEXT("normal"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("proposal_request_id")).Equals(C.PathRequest, ESearchCase::CaseSensitive) &&
+        Body->GetObjectField(TEXT("witness"))->GetArrayField(TEXT("model_paths")).Num() == 5 &&
+        !Wire.Contains(C.Swift) && !Wire.Contains(C.Shadows) && !Wire.Contains(TEXT("movement_bonus")) &&
+        !Wire.Contains(TEXT("battle_focus_token")) && !Wire.Contains(TEXT("fire_overwatch")));
+    auto Invalid = Draft.Poses;
+    Invalid[0].Waypoints.Add(FLiveCoreWaypoint{FVector2D(40, 10), 180});
+    TestTrue(TEXT("No waypoint on the wire"), LiveCoreProtocol::MakeDeploymentCommand(Offer, Id, Invalid).IsEmpty());
+    auto Reject = [&](const FLiveCoreDeploymentRequest& Altered)
+    {
+        return !Altered.HasPlacementContext() && !Offer.Matches(Altered) &&
+            LiveCoreProtocol::MakeDeploymentCommand(Altered, Id, Draft.Poses).IsEmpty();
+    };
+    auto Changed = Offer;
+    Changed.Action = ELiveCoreGroundAction::FlittingShadows;
+    TestTrue(TEXT("A Swift grant cannot suppress Overwatch"), Reject(Changed));
+    Changed = Offer;
+    Changed.FlittingGrantDigest = Offer.SwiftGrantDigest;
+    TestTrue(TEXT("No second grant on a reviewed path"), Reject(Changed));
+    Changed = Offer;
+    Changed.SwiftGrantDigest.Reset();
+    TestTrue(TEXT("No detached Swift grant"), Reject(Changed));
+    Changed = Offer;
+    Changed.BattleFocusBoardDigest.Reset();
+    TestTrue(TEXT("No detached board"), Reject(Changed));
+
+    // Keep the same viewer, revision, request and starts. Only the selected grant changes.
+    Draft.Stage = FDeploymentDraft::EStage::Submitted;
+    if (!C.OpenPath(*this)) { return false; }
+    const auto& Shadows = *C.State.Deployment;
+    TestTrue(TEXT("Switching grants invalidates the reviewed path"),
+        Shadows.Revision == Offer.Revision && Shadows.RequestId.Equals(Offer.RequestId, ESearchCase::CaseSensitive) &&
+        Shadows.Members == Offer.Members && !Offer.Matches(Shadows));
+    TestEqualSensitive(TEXT("Both grants use the same ordinary witness for identical inputs"), Wire,
+        LiveCoreProtocol::MakeDeploymentCommand(Shadows, Id, Draft.Poses));
+    Draft.OnSessionChanged(C.State);
+    TestTrue(TEXT("Discard the stale Swift draft"), !Draft.Offer && Draft.Poses.IsEmpty() && Draft.Rows.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSwiftAsTheWindScopeTest,
+    "Warhammer.LiveCore.Unit.Movement.SwiftAsTheWindScope", LiveSessionTestFlags)
+bool FLiveCoreSwiftAsTheWindScopeTest::RunTest(const FString& Parameters)
+{
+    FBattleFocusPathControl C;
+    if (!C.OpenSwift(*this)) { return false; }
+    const auto& State = C.State;
+    const auto Offer = *State.Deployment;
+    const auto Proposal = C.Projection->GetObjectField(TEXT("pending_proposal"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    const auto Grant = Context->GetArrayField(TEXT("selected_movement_action_grants"))[0]->AsObject();
+    const auto Effect = Grant->GetObjectField(TEXT("unit_effect_payload"));
+    const auto Spend = Grant->GetObjectField(TEXT("decision_effect_payload"));
+    auto Blocked = [&]()
+    {
+        return C.Read() && !State.BattleFocus && !State.Deployment && State.Options.IsEmpty() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+    };
+    const FString Unknown = C.Swift + TEXT("_other");
+    Context->SetArrayField(TEXT("selected_movement_action_grant_hook_ids"), {MakeShared<FJsonValueString>(Unknown)});
+    Grant->SetStringField(TEXT("hook_id"), Unknown);
+    TestTrue(TEXT("An unknown hook cannot borrow the Swift effect"), Blocked());
+    Grant->SetStringField(TEXT("hook_id"), C.Swift);
+    Context->SetArrayField(TEXT("selected_movement_action_grant_hook_ids"), {MakeShared<FJsonValueString>(C.Shadows)});
+    TestTrue(TEXT("The hook list and selected grant must match"), Blocked());
+    Context->SetArrayField(TEXT("selected_movement_action_grant_hook_ids"), {MakeShared<FJsonValueString>(C.Swift)});
+    Grant->SetNumberField(TEXT("movement_bonus_inches"), 0);
+    TestTrue(TEXT("Wrong grant bonus"), Blocked());
+    Grant->SetNumberField(TEXT("movement_bonus_inches"), 2);
+    Effect->SetNumberField(TEXT("movement_bonus_inches"), 3);
+    TestTrue(TEXT("Wrong unit bonus"), Blocked());
+    Effect->SetNumberField(TEXT("movement_bonus_inches"), 2);
+    Effect->SetBoolField(TEXT("fire_overwatch_forbidden"), true);
+    TestTrue(TEXT("Swift cannot include Flitting Shadows protection"), Blocked());
+    Effect->RemoveField(TEXT("fire_overwatch_forbidden"));
+    Grant->SetStringField(TEXT("unit_effect_expiration"), TEXT("end_turn"));
+    TestTrue(TEXT("Wrong duration"), Blocked());
+    Grant->SetStringField(TEXT("unit_effect_expiration"), TEXT("end_phase"));
+    Spend->SetNumberField(TEXT("battle_focus_token_cost"), 0);
+    TestTrue(TEXT("Wrong token cost"), Blocked());
+    Spend->SetNumberField(TEXT("battle_focus_token_cost"), 1);
+    Spend->SetStringField(TEXT("turn_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("Wrong payer"), Blocked());
+    Spend->SetStringField(TEXT("turn_player_id"), TEXT("player-b"));
+    Spend->SetStringField(TEXT("movement_action_request_id"), C.Selection);
+    TestTrue(TEXT("Wrong source request"), Blocked());
+    Spend->SetStringField(TEXT("movement_action_request_id"), C.Action);
+    const auto Hints = C.Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("display_hints"));
+    Hints->SetStringField(TEXT("confirm_label"), TEXT("Submit Placement"));
+    TestTrue(TEXT("Wrong interaction"), Blocked());
+    Hints->SetStringField(TEXT("confirm_label"), TEXT("Submit Paths"));
+    C.Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    TestTrue(TEXT("The other viewer has no controls"), C.Read() && !State.Deployment && !State.BattleFocus &&
+        State.Options.IsEmpty() && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
+    C.Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    if (!TestTrue(TEXT("Restoring the matching request restores the path"),
+        C.Read() && State.Deployment && Offer.Matches(*State.Deployment))) { return false; }
+    const auto Models = C.Projection->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    Models->GetObjectField(Offer.Members[0].ModelId)->SetStringField(TEXT("state"), TEXT("destroyed"));
+    TestTrue(TEXT("Five placed Rangers required"), Blocked());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFlittingShadowsScopeTest,
     "Warhammer.LiveCore.Unit.Movement.FlittingShadowsScope", LiveSessionTestFlags)
 bool FLiveCoreFlittingShadowsScopeTest::RunTest(const FString& Parameters)
 {
-    FFlittingPathControl C;
+    FBattleFocusPathControl C;
     if (!C.Setup(*this)) { return false; }
     const auto SwiftGrant = C.Pending->GetObjectField(TEXT("payload"))->GetArrayField(TEXT("available_grants"))[1];
     if (!C.OpenPath(*this)) { return false; }
@@ -2129,9 +2287,11 @@ bool FLiveCoreFlittingShadowsScopeTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Additional grant"), Blocked());
     Context->SetArrayField(TEXT("selected_movement_action_grants"), {SwiftGrant});
     Context->SetArrayField(TEXT("selected_movement_action_grant_hook_ids"), {MakeShared<FJsonValueString>(C.Swift)});
-    TestTrue(TEXT("Swift as the Wind remains read-only"), C.Read() && !State.Deployment && State.BattleFocus &&
-        State.BattleFocus->bPathPending && !State.BattleFocus->SwiftDigest.IsEmpty() && State.BattleFocus->ShadowsDigest.IsEmpty() &&
-        State.Options.IsEmpty() && State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
+    TestTrue(TEXT("Swift as the Wind has its own editor"), C.Read() && State.Deployment && State.BattleFocus &&
+        State.BattleFocus->bPathPending && State.Deployment->IsSwiftAsTheWind() && !State.Deployment->IsFlittingShadows() &&
+        State.Deployment->SwiftGrantDigest.Equals(State.BattleFocus->SwiftDigest, ESearchCase::CaseSensitive) &&
+        State.Deployment->FlittingGrantDigest.IsEmpty() && State.BattleFocus->ShadowsDigest.IsEmpty() &&
+        State.Options.IsEmpty() && State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment);
     Context->SetArrayField(TEXT("selected_movement_action_grants"), {Shadows});
     Context->SetArrayField(TEXT("selected_movement_action_grant_hook_ids"), {MakeShared<FJsonValueString>(C.Shadows)});
 
@@ -2166,7 +2326,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFlittingShadowsRecoveryTest,
 bool FLiveCoreFlittingShadowsRecoveryTest::RunTest(const FString& Parameters)
 {
     using namespace Warhammer::LiveCore;
-    FFlittingPathControl C;
+    FBattleFocusPathControl C;
     if (!C.OpenPath(*this)) { return false; }
     const auto& State = C.State;
     const auto Original = *State.Deployment;
@@ -2193,7 +2353,7 @@ bool FLiveCoreFlittingShadowsRecoveryTest::RunTest(const FString& Parameters)
         !TestTrue(TEXT("Unchanged revision and proposal"), Original.Revision == State.Deployment->Revision &&
             Original.ProposalDigest.Equals(State.Deployment->ProposalDigest, ESearchCase::CaseSensitive)) ||
         !TestTrue(TEXT("Opponent rotation changes the board digest"),
-            !Original.FlittingBoardDigest.Equals(State.Deployment->FlittingBoardDigest, ESearchCase::CaseSensitive)) ||
+            !Original.BattleFocusBoardDigest.Equals(State.Deployment->BattleFocusBoardDigest, ESearchCase::CaseSensitive)) ||
         !TestFalse(TEXT("Board drift at the same revision invalidates the reviewed offer"),
             Original.Matches(*State.Deployment))) { return false; }
     Draft.OnSessionChanged(State);

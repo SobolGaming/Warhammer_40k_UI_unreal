@@ -34,14 +34,14 @@ def require(condition, message):
         raise SystemExit(f"P4 Overwatch failed — {message}")
 
 
-def check_reaction(view):
+def check_reaction(view, *, require_offer=False):
     require(view["stage"] == "battle" and view["battle_round"] == 1 and view["current_setup_step"] is None
             and view["current_battle_phase"] == "movement" and view["active_player_id"] == A,
             "expected A's first Movement phase")
     pending = view["pending_decision"]
     request_id = setup.check_offer(view, B, "submit_stratagem_target_proposal", None)
     require(isinstance(request_id, str) and request_id.strip(), "missing reaction identity")
-    if view["viewer_player_id"] == B:
+    if require_offer or view["viewer_player_id"] == B:
         options = pending["options"]
         require(pending["payload"]["declinable"] is True and len(options) == 1
                 and options[0]["option_id"] == "submit_parameterized_payload"

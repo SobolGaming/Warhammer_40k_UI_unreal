@@ -49,7 +49,7 @@ def configuration(*, prefix="p4focus-"):
     from warhammer40k_core.engine.mission_setup import MissionSetup
     from warhammer40k_core.engine.tournament import current_tournament_muster
 
-    require(verified_engine_build_identity().build_id == core.BUILD and prefix in ("p4focus-", "p5rifle-", "p4fury-", "p4surgepath-"))
+    require(verified_engine_build_identity().build_id == core.BUILD and prefix in ("p4focus-", "p5rifle-", "p4fury-", "p4surgepath-", "p4swift-"))
     first = current_tournament_muster("anvanth-11th", army_id=ARMIES[A], player_id=A)
     second = current_tournament_muster("vehicle-zerkers", army_id=ARMIES[B], player_id=B)
     # Distinct development identity for a union of the two complete published
@@ -241,7 +241,8 @@ def check_grant(grant, action):
             and digest(grant["decision_effect_payload"]) == digest(spend), "wrong grant, price or effect")
 
 
-def offer(request, game):
+def offer(request, game, *, hook=GRANT):
+    require(hook in (GRANT, SWIFT), "unknown Battle Focus grant")
     p = request["payload"]
     require(request["decision_type"] == SELECT and request["actor_id"] == A and request["request_id"].strip()
             and p["unit_instance_id"] == UNITS[A] and p["movement_phase_action"] == "normal_move"
@@ -264,7 +265,7 @@ def offer(request, game):
         payload.update(submission_kind=SELECT, selected_movement_action_grants=selected)
         label = "Decline Movement Action Grant" if key == DECLINE else grants[key]["label"]
         require(option["label"] == label and digest(option["payload"]) == digest(payload), "wrong offered submission")
-    return options[GRANT]
+    return options[hook]
 
 
 def prepare():
@@ -287,7 +288,8 @@ def prepare():
     return dict(session_id=session, baseline=baseline)
 
 
-def check_events(events, before, view, request):
+def check_grant_history(events, before, game, *, hook):
+    """Check the granted action and the issued path from this viewer’s events."""
     require([e["event_type"] for e in events] == [
         "decision_recorded", "movement_action_grant_decision_resolved", "decision_requested",
         "movement_proposal_requested",
@@ -295,15 +297,15 @@ def check_events(events, before, view, request):
             "unexpected movement grant history")
     record, resolved, issued, path = (e["payload"] for e in events)
     old, result = record["request"], record["result"]
-    chosen = offer(old, view["game_id"])
+    chosen = offer(old, game, hook=hook)
     require(digest(old) == before["decision"] and result["actor_id"] == A and result["decision_type"] == SELECT
-            and old["request_id"] == result["request_id"] == resolved["request_id"] == before["request"] != request["request_id"]
+            and old["request_id"] == result["request_id"] == resolved["request_id"] == before["request"] != issued["request_id"]
             and chosen["option_id"] == before["option"] == result["selected_option_id"] == resolved["selected_option_id"]
             and digest(chosen["payload"]) == digest(result["payload"])
             and result["result_id"].strip() and resolved["result_id"] == result["result_id"]
             and resolved["timing_participant_id"] == old["payload"]["timing_participant_id"], "wrong recorded grant")
     selected = chosen["payload"]["selected_movement_action_grants"]
-    p = view["pending_proposal"]
+    p = issued["payload"]["proposal_request"]
     ctx = p["context"]
     for carrier in (resolved, path, p):
         require(all(carrier[k] == old["payload"][k] for k in (
@@ -312,7 +314,7 @@ def check_events(events, before, view, request):
             "lost the original movement action")
     require(resolved["active_player_id"] == path["active_player_id"] == A
             and digest(resolved["selected_grants"]) == digest(ctx["selected_movement_action_grants"]) == digest(selected)
-            and ctx["selected_movement_action_grant_hook_ids"] == [GRANT]
+            and ctx["selected_movement_action_grant_hook_ids"] == [hook]
             and ctx["source_selected_option_id"] == "normal_move" and ctx["movement_mode"] == "normal",
             "wrong selected grant or mode")
     effects = resolved["persisting_effects"]
@@ -320,22 +322,29 @@ def check_events(events, before, view, request):
             "missing or duplicate grant effects")
     for effect, expected, expiration, owner in (
         (effects[0], selected[0]["decision_effect_payload"], "end_battle_round", None),
-        (effects[1], selected[0]["unit_effect_payload"], "end_turn", A),
+        (effects[1], selected[0]["unit_effect_payload"], selected[0]["unit_effect_expiration"], A),
     ):
         require(effect["source_rule_id"] == SOURCE and effect["owner_player_id"] == A
                 and effect["target_unit_instance_ids"] == [UNITS[A]] and effect["started_phase"] == "movement"
                 and type(effect["started_battle_round"]) is int and effect["started_battle_round"] == 1
                 and digest(effect["expiration"]) == digest(dict(expiration_kind=expiration, battle_round=1,
-                                                                phase=None, player_id=owner))
-                and digest(effect["effect_payload"]) == digest(expected), "wrong token spend or Overwatch restriction")
-    require(digest(issued) == digest(ranger.decision(request)) and digest(p) == digest(request["payload"]["proposal_request"])
-            and p["request_id"] == request["request_id"] == path["request_id"]
-            and p["actor_id"] == request["actor_id"] == A and p["decision_type"] == request["decision_type"] == MOVE
+                                                                phase="movement" if expiration == "end_phase" else None,
+                                                                player_id=owner))
+                and digest(effect["effect_payload"]) == digest(expected), "wrong token spend or movement grant")
+    require(p["request_id"] == issued["request_id"] == path["request_id"] and issued["request_id"].strip()
+            and p["actor_id"] == issued["actor_id"] == A and p["decision_type"] == issued["decision_type"] == MOVE
             and p["proposal_kind"] == path["proposal_kind"] == "normal_move" and p["placement_kinds"] == []
             and path["phase_body_status"] == "movement_proposal_required"
-            and request["interaction"]["interaction_kind"] == "path_editor"
-            and [o["option_id"] for o in request["options"]] == ["submit_parameterized_payload"],
+            and [o["option_id"] for o in issued["options"]] == ["submit_parameterized_payload"],
             "wrong successor path")
+    return issued
+
+
+def check_events(events, before, view, request):
+    issued = check_grant_history(events, before, view["game_id"], hook=GRANT)
+    require(digest(issued) == digest(ranger.decision(request))
+            and digest(view["pending_proposal"]) == digest(request["payload"]["proposal_request"])
+            and request["interaction"]["interaction_kind"] == "path_editor", "wrong successor path")
 
 
 def verify(saved):
