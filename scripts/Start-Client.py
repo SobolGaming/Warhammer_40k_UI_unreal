@@ -14,6 +14,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CORE_PROFILES = {
+    "49.4.0": ("743670faed17002c2dfbb846c682e4aa34f8c23e", "warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021", 3512),
     "49.3.0": ("c343c5b43614dfe6b2c42a50818c38dbdf8d98d1", "warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f", 3480),
     "46.0.0": ("fc52e9166ff6380b606269ce362f4f1cbc6a2835", "warhammer40k-core-v2:runtime-tree-sha256-v1:ae914a56833e43a3bbf086730b354c7a18673ccc15ca93e4b474347b95380f19", 3256),
     "44.5.0": ("4f9bef0df2fb974d1285232a1009b8781926361d", "warhammer40k-core-v2:runtime-tree-sha256-v1:0443ce4bc405aad1737ec9a396948775010df933bd75144f6ab9ff54152118ba", 3130),
@@ -123,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     selection.add_argument("--client-executable", type=Path, help="Explicit packaged native client executable; ignores UE_ROOT and runs from its containing folder.")
     parser.add_argument("--endpoint", required=True, type=local_endpoint, help="Already running http://127.0.0.1:<port> origin; no credentials in URLs.")
     parser.add_argument("--core-root", type=Path, help="Optional pinned clean checkout to verify as the manual server's script reference.")
-    parser.add_argument("--core-version", choices=tuple(CORE_PROFILES), default="49.3.0", help="Exact development runtime profile. Older profiles require their matching older preview executable.")
+    parser.add_argument("--core-version", choices=tuple(CORE_PROFILES), default="49.3.0", help="Defaults to 49.3.0. Select 49.4.0 only with a matching player client and host. Older profiles require their matching older preview executable.")
     args = parser.parse_args(argv)
     try:
         if args.client_executable is not None:
@@ -145,7 +146,10 @@ def main(argv: list[str] | None = None) -> int:
         verify_installed_core(args.core_version)  # Verify before importing development credential constants.
         environment = development_environment(args.endpoint)
         print(f"Opening Unreal client at {args.endpoint}. Core remains running when the client closes.")
-        result = subprocess.run(arguments + ["-windowed", "-CoreUrl=" + args.endpoint], cwd=working_directory, env=environment, check=False)
+        arguments.extend(["-windowed", "-CoreUrl=" + args.endpoint])
+        if args.core_version == "49.4.0":
+            arguments.append("-WarhammerCoreVersion=" + args.core_version)
+        result = subprocess.run(arguments, cwd=working_directory, env=environment, check=False)
         if result.returncode:
             print(f"Unreal client exited with code {result.returncode}.", file=sys.stderr)
         return result.returncode if result.returncode >= 0 else 1

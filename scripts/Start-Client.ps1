@@ -7,7 +7,7 @@ param(
     [uri]$Endpoint,
     [Parameter(ParameterSetName = 'Editor')][string]$EngineRoot = 'C:/Program Files/Epic Games/UE_5.8',
     [Parameter(Mandatory, ParameterSetName = 'Packaged')][ValidateNotNullOrEmpty()][string]$ClientExecutable,
-    [ValidateSet('49.3.0', '46.0.0', '44.5.0', '44.3.33')][string]$CoreVersion = '49.3.0',
+    [ValidateSet('49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33')][string]$CoreVersion = '49.3.0',
     [string]$CoreRoot,
     [ValidateRange(5, 120)][int]$ReadinessSeconds = 60,
     [switch]$DelayedSpectator
@@ -65,6 +65,8 @@ try {
         $arguments += @('-DelayedSpectator', '-HttpNoProxy=127.0.0.1')
     } elseif ($null -ne $env:WH_CORE_SPECTATOR_TOKEN) {
         throw 'Player launch received a spectator credential.'
+    } elseif ($CoreVersion -ceq '49.4.0') {
+        $arguments += "-WarhammerCoreVersion=$CoreVersion"
     }
     $quoted = @($arguments | ForEach-Object { if ($_.Contains('"') -or $_.EndsWith('\')) { throw 'Unsupported quote/trailing separator in client argument.' }; '"' + $_ + '"' }) -join ' '
     Write-Host ('Opening client with ' + $CoreMode + ' Core at ' + $hostInfo.endpoint + '. Close the client window to finish.')

@@ -1,6 +1,6 @@
 # Core development startup
 
-Run commands from `Warhammer_40k_UI_unreal`. The client targets [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [canonical plan](../plans/unreal-migration-plan.md) records verification and the prepared workstation package. The [P3c guide](p3c-manual-testing.md) gives the complete build, copy and test commands. The launchers use Core’s existing `scripts/run_phase18m_reference_server.py`. Preparation leaves the reference sibling `../Warhammer_40k_AI` at its original 44.3.33 checkout and installs the selected source and runtime separately under the UI repository’s ignored `.local` directory.
+Run commands from `Warhammer_40k_UI_unreal`. The client defaults to [Core 49.3.0](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md) at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. The [canonical plan](../plans/unreal-migration-plan.md) records verification and the prepared workstation package. The [player guide](p10-core494-client.md) gives the complete build, copy and test commands. The launchers use Core’s existing `scripts/run_phase18m_reference_server.py`. Preparation leaves the reference sibling `../Warhammer_40k_AI` at its original 44.3.33 checkout and installs the selected source and runtime separately under the UI repository’s ignored `.local` directory.
 
 ## Choose a route
 
@@ -11,9 +11,9 @@ Run commands from `Warhammer_40k_UI_unreal`. The client targets [Core 49.3.0](ht
 | Earlier previews | Use explicit `-CoreVersion 46.0.0`, `44.5.0` or `44.3.33` with its matching old executable and environment. |
 | Native Linux x86-64 | Separate native Python/UE, foreground Core and `Start-Client.py`; **all Linux execution remains UNTESTED**. |
 
-For host development only, follow [the 49.4.0 opt-in procedure](p10-core494-runtime.md) to prepare a separate runtime and check Managed and Attach. Do not point this preview at that server. Attach authenticates catalog access without proving the remote build.
+For players, follow [the 49.4.0 opt-in procedure](p10-core494-runtime.md) to prepare a separate runtime. Use [the matching player package](p10-core494-client.md) with `-CoreVersion 49.4.0` on Windows. For Python Attach use the 49.4.0 interpreter, `--core-root .local/core-source-49.4.0` and `--core-version 49.4.0` with an independently identified endpoint on that build. The default and the only delayed spectator profile remain 49.3.0. Attach authenticates catalog access without proving the remote build.
 
-The current client requires the exact 49.3.0 Core build. Old sessions remain tied to their own build. Keep the complete copied Game folder together. Omit `-ClientExecutable` only for the built Editor route. See the [README](../../README.md) for Editor and package instructions.
+The client requires the exact selected Core build. Old sessions remain tied to their own build. Keep the complete copied Game folder together. Omit `-ClientExecutable` only for the built Editor route. See the [README](../../README.md) for Editor and package instructions.
 
 ## Prepare a fresh native Windows Core environment
 

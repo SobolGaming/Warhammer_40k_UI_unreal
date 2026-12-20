@@ -30,7 +30,8 @@ bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSess
 class FDelayedSpectatorSession final : public TSharedFromThis<FDelayedSpectatorSession>
 {
 public:
-    static TSharedRef<FDelayedSpectatorSession> Create() { return MakeShared<FDelayedSpectatorSession>(); }
+    static TSharedRef<FDelayedSpectatorSession> Create();
+    explicit FDelayedSpectatorSession(const TCHAR* CommandLine);
     ~FDelayedSpectatorSession();
 
     const FDelayedSpectatorState& GetState() const { return State; }

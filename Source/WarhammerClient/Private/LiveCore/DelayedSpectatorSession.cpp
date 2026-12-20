@@ -5,6 +5,7 @@
 #include "Http.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
+#include "Misc/CommandLine.h"
 
 namespace
 {
@@ -14,6 +15,20 @@ bool ValidSpectatorCredential(const FString& Token)
     for (TCHAR C : Token) { if (C <= 32 || C >= 127) { return false; } }
     return true;
 }
+}
+
+TSharedRef<FDelayedSpectatorSession> FDelayedSpectatorSession::Create()
+{
+    return MakeShared<FDelayedSpectatorSession>(FCommandLine::Get());
+}
+
+FDelayedSpectatorSession::FDelayedSpectatorSession(const TCHAR* CommandLine)
+{
+    if (LiveCoreProtocol::ParseCoreProfile(CommandLine) != LiveCoreProtocol::ECoreProfile::Core493)
+    {
+        bStopped = true;
+        State.Error = TEXT("Delayed spectator requires Core 49.3.0. Check the Core version option and relaunch.");
+    }
 }
 
 FDelayedSpectatorSession::~FDelayedSpectatorSession()

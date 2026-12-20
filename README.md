@@ -124,7 +124,9 @@ For [one rectangular model](docs/development/p4-rectangular-normal-move.md), **N
 
 **P3c adds read-only model inspection.** Left-click a blue model token to highlight it in green and inspect its supplied ID, owner, position in inches and facing in degrees. Click empty space to clear. Refresh or handoff also clears the selection. New games start with unplaced models. The [P3c guide](docs/development/p3c-manual-testing.md) includes a test position with five placed models.
 
-**The current preview uses Core 49.3.0** at [`c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md). The previous [P3b guide](docs/development/p3b-manual-testing.md) records the contract upgrade and its separate package. See the [canonical migration plan](docs/plans/unreal-migration-plan.md) for the current results and prepared workstation copy.
+**Player sessions can opt into Core 49.4.0.** Follow the [player guide](docs/development/p10-core494-client.md) to build and copy a matching package. Prepare a separate [49.4.0 development runtime](docs/development/p10-core494-runtime.md) and pass `-CoreVersion 49.4.0` for Managed or trusted Attach. Stay on one exact build per session. Catalog health alone cannot verify a service. Delayed spectator remains on 49.3.0 Attach. Parameterized stratagem target windows are read-only on 49.4.0 pending their own checks.
+
+**The preview defaults to Core 49.3.0** at [`c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md). The previous [P3b guide](docs/development/p3b-manual-testing.md) records the contract upgrade and its separate package. See the [canonical migration plan](docs/plans/unreal-migration-plan.md) for the current results and prepared workstation copy.
 
 Read [architecture.md](architecture.md) for the source tree, component boundaries and session flow. Native Linux testing, complete battles, broader battlefield selection and additional decision editors remain future work.
 
