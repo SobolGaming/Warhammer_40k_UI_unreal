@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P5-CO494** on `codex/p5-counteroffensive-494` from PR #95 merge `8ee4d86`. Follow [Counteroffensive decline on Core 49.4](docs/development/p5-counteroffensive-494.md). Keep 49.3.0 as default and preserve its diagnostic. Stop at A’s unanswered Fight activation.
+
 Completed **[P5-OW494 / PR #95](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/95)** on `codex/p5-overwatch-494` from PR #94 merge `3227d7e`. Follow [Fire Overwatch decline on Core 49.4](docs/development/p5-overwatch-494.md). Keep 49.3.0 as default and preserve its diagnostic. Acceptance ends at A’s unanswered Shooting choice. [994 checks](docs/plans/evidence/2026-12-20-p5ow494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-20-p5ow494-visible.json) passed. No owner retest is required.
 
 Completed **[P10-C494 / PR #94](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/94)** on `codex/p10-core494-client` from PR #93 merge `d15ea3d`. Follow [Core 49.4.0 player sessions](docs/development/p10-core494-client.md). Enable 49.4.0 player selection while retaining the default 49.3.0. [Automated checks](docs/plans/evidence/2026-12-20-client494-native.json) and [V1–V3](docs/plans/evidence/2026-12-20-client494-visible.json) passed. No owner retest is required.
