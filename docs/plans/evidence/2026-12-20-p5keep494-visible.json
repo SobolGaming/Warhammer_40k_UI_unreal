@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "72f72e344df5d6aa29f11aa1ae14cf3ff06774c0",
+  "criteria": "20264a0782ae56876de285daab2923dcbb121295",
+  "runtimeSource": "e84123f7b52a8556f95ea6f8332fd540cfb0cc0a",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 996244145,
+    "executableSha256": "aaa27d6bbd62ab9a70aae5a9995893a684fc69236cd1b8ebee8070e30ce5752f",
+    "inventory": {
+      "privatePath": ".local/development/p5keep494-outside-copy.json",
+      "sha256": "08df2444246e430f9baef7a407dba5d2e9ee3a1e66e2d7e3999327f697bd919a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5keep494-package-result.json",
+      "sha256": "68426dc90c5bc485a2211779e1b60c3a41f9f0496a1ea4ca1d303a7753f03f52"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "2a5105ab4105b890ff36096872ad246097137c87",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5keep494-visible-20261220T140812Z-f6d4b461955e460985c545a8577756fc/result.json",
+    "sha256": "b84a044b80f26a649222093e475173335c603bcb95159cbb72ad554e4d2fb1ab"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T14:08:12.5242698Z",
+    "finishedUtc": "2026-12-20T14:10:12.9539983Z",
+    "gameLifetimeSeconds": 117.6204301,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 17,
+    "index": {
+      "privatePath": ".local/development/p5keep494-visible-captures/index.json",
+      "sha256": "325603aa36a1cde25c3dfbe6e1ca345e090727e3960923796ad2e41158661d30"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5keep494-screen-verify.json",
+    "sha256": "2ca2fda3898be8a3f3c4ba361bf25282f48221fa7250f54920fe907ff57ff6b4"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5keep494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T14:10:15.2327891Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5keep494-visible-20261220T140812Z-f6d4b461955e460985c545a8577756fc/native.log",
+    "sha256": "79f4f555520fd54acd91c76694841031d9178f50ab0ef380c5c108a831d5a66e"
+  },
+  "closeMarkers": 1,
+  "P5-SNAP6-V1": "A saw the prepared armour die of 3 and both immediate actions, Keep die and Command Re-roll (1 CP). I clicked Keep die once. Both buttons cleared. The Session tab confirmed HTTP 200 and one accepted and committed action. A retained 1 CP and B had 0.",
+  "P5-SNAP6-V2": "Core asked A to select a model. The five choices used long model IDs. Refresh retained the request, the curtains hid both views and B saw only the waiting message. A returned to the same unanswered selection. Both live runs reached model selection. The second-die branch has synthetic coverage only.",
+  "limits": "Windows x64, Core 49.4.0, the first armour decline only. No model allocation, paid re-roll or subsequent response. Linux remains untested."
+}
