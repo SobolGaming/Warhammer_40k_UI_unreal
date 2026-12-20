@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 465, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 466, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SNAP5 — Inspect a Command Re-roll on an armour save
+
+[PR #104](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/104) merged at 2026-12-20 13:19:53 UTC as `78fe6f83d8bd97da93217e587890dc1d97d62cb9`. Branch `codex/p5-overwatch-armour-494` starts there. The first [Overwatch weapon order](../development/p5-overwatch-order-494.md) screen test reached A’s Command Re-roll after B fired. A saw “Choose an option” and two immediate buttons with no die or cost. Show what A is deciding on Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default. Preserve the existing Fight save.
+
+### Implementation
+
+- [ ] Identify A’s current armour save in response to B’s paid Scout Overwatch. Keep the active Movement phase distinct from the Shooting source. Check the offered actor, target, die and 1 CP cost. Disable inconsistent offers in this path and keep B waiting.
+- [ ] Show the unit and die, the price of Command Re-roll and what declining does. Preserve the issued choices and immediate submission semantics. Clear private details during refresh and handoff. No new response or outcome handling.
+- [ ] Verify both histories up to the save offer. Use fresh secure randomness for each game. A valid alternative outcome may use another fresh game within the cap. Stop on any error. Verify that inspection leaves the same decision and histories intact.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and live 49.4.0 inspection. Exercise the two-rifle regression separately.
+- [ ] **P5-SNAP5-V1 — Read the save.** In the dedicated game open as A. Match the displayed armour die to the preparation result. Check A’s defending Scout unit, Overwatch, 1 CP price, decline explanation and both response buttons. Refresh and verify the same die and zero accepted actions.
+- [ ] **P5-SNAP5-V2 — Check the private handoff.** Pass to B. Check the private curtain and B’s waiting view without A’s actions. Return to A and check the original die, actions and points. Leave the offer unanswered. Close normally and verify both histories.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-armour-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
 
 ## P5-SNAP4 — Choose among two or three remaining rifles
 
