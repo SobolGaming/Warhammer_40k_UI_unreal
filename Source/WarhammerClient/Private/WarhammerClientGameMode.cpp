@@ -606,11 +606,11 @@ public:
                                 ? TEXT("Confirm to send the selected profile and all its attacks to Core.")
                                 : TEXT("Choose one profile. All attacks go to the engaged target."));
                         case ELiveCoreDecisionPresentation::Shooting:
-                            if (Value.Shooting && Value.Shooting->bNormalSquad && !ReviewingShot.Matches(Value.Shooting))
+                            if (Value.Shooting && Value.Shooting->IsInPhaseSquad() && !ReviewingShot.Matches(Value.Shooting))
                             {
                                 return FText::FromString(FString::Printf(
-                                    TEXT("Normal shooting   /   Select rifles by position or hold fire. Selected %d of %d."),
-                                    SelectedShots.Num(), Value.Shooting->EligibleCount));
+                                    TEXT("%s shooting   /   Select rifles by position or hold fire. Selected %d of %d."),
+                                    Value.Shooting->IsAssault() ? TEXT("Assault") : TEXT("Normal"), SelectedShots.Num(), Value.Shooting->EligibleCount));
                             }
                             if (Value.Shooting && Value.Shooting->bOverwatchSnap)
                             {
@@ -649,7 +649,7 @@ public:
                                 Value.Phase.Equals(TEXT("battle / movement"), ESearchCase::CaseSensitive))
                             { return FText::FromString(TEXT("Core requests a shooting declaration during Movement. This editor cannot submit it.")); }
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
-                            { return FText::FromString(TEXT("Unsupported declaration. Normal shooting supports one to three weapons between single models, or one eligible long rifle from A’s five Rangers against B’s Forgefiend. Extra selections are unsupported.")); }
+                            { return FText::FromString(TEXT("Unsupported declaration. Normal shooting supports one to three weapons between single models, or one eligible long rifle from A’s five Rangers against B’s Forgefiend. On 49.4, a supported five-model Scout squad can also declare Normal or Assault shooting against another Scout squad.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. In round two, Deep Strike supports up to five models. Strategic Reserves supports one model on 49.3 and up to five on 49.4. Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
@@ -1610,7 +1610,7 @@ public:
             const FLiveCoreModel* Model = State().Models.FindByPredicate([&Bearer](const FLiveCoreModel& Row)
             { return Row.Id.Equals(Bearer, ESearchCase::CaseSensitive); });
             if (!Model) { return Name; }
-            if (Offer.bNormalSquad)
+            if (Offer.IsInPhaseSquad())
             {
                 return FString::Printf(TEXT("%d. %s\nPosition (in)   X %.2f   Y %.2f"), Index + 1,
                     *Offer.Weapons[Index].WeaponName, Model->PositionInches.X, Model->PositionInches.Y);
@@ -1635,7 +1635,7 @@ public:
             {
                 if (bSelected)
                 {
-                    Line(Name + (Offer.bOverwatchSnap ? TEXT("   /   Snap") : TEXT("   /   Normal")), Mint, true);
+                    Line(Name + (Offer.bOverwatchSnap ? TEXT("   /   Snap") : Offer.IsAssault() ? TEXT("   /   Assault") : TEXT("   /   Normal")), Mint, true);
                     if ((Offer.bRangerRifle || Offer.UsesScoutRifles()) && bReview) { Line(TEXT("Weapon copy   /   ") + Weapon.WeaponId, Ice); }
                 }
                 continue;

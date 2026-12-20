@@ -1,6 +1,8 @@
-"""Two Normal Scout rifles on disposable Core 49.4.0 at 127.0.0.1:19159.
+"""Two Scout rifles on disposable Core 49.4.0 at 127.0.0.1:19159.
 
 --prepare declines B's Fire Overwatch and stops at A's Normal declaration.
+Use --assault before --prepare or --verify for Assault after Advance.
+Use an absolute .local/p5assault494-<32 lowercase hex>.json receipt for Assault.
 Only the client declares. --verify reads both public histories through A's
 unanswered weapon groups. Keep receipts private and never retry a mutation.
 """
@@ -20,6 +22,9 @@ A, B = PLAYERS = use.PLAYERS
 UNIT, TARGET = use.setup.UNITS[A], use.setup.UNITS[B]
 PREFIX = "p5squad494-"
 VARIABLE = "WH_P5SQUAD494_DISPOSABLE_SESSION"
+ASSAULT_PREFIX = "p5assault494-"
+ASSAULT_VARIABLE = "WH_P5ASSAULT494_DISPOSABLE_SESSION"
+ASSAULT_RULE = "weapon-ability:assault"
 EVENTS = ["decision_recorded", "shooting_declaration_accepted", *snap.AUTO, "decision_requested"]
 # Public poses in this disposable setup. Core supplies each independent inventory.
 COUNTS = {(1, 39): (5, 4), (1, 40.8): (5, 2), (1, 42.6): None, (2.8, 39): (3, 4), (2.8, 40.8): (3, 2)}
@@ -28,7 +33,7 @@ SELECTED = {(1, 39), (1, 40.8)}
 
 def require(ok, reason):
     if not ok:
-        raise SystemExit(f"P5 Normal Scout shooting failed - {reason}")
+        raise SystemExit(f"P5 Scout shooting failed - {reason}")
 
 
 def snapshot(session, viewer, before):
@@ -41,7 +46,8 @@ def snapshot(session, viewer, before):
     return row, view
 
 
-def inventory(view):
+def inventory(view, *, shooting_type="normal"):
+    require(shooting_type in ("normal", "assault"), "unexpected shooting type")
     p = view["pending_proposal"]
     positions = use.board(view, moved=True)
     weapons, candidates = p["available_weapons"], p["target_candidates"]
@@ -60,6 +66,8 @@ def inventory(view):
                 and w.get("firing_deck_source_model_instance_id") is None
                 and digest(profile["attack_profile"]) == digest(dict(fixed_attacks=2, dice_expression=None))
                 and digest(profile["range_profile"]) == digest(dict(kind="distance", distance_inches=24))
+                and (shooting_type != "assault" or (type(profile["keywords"]) is list
+                                                    and profile["keywords"].count("Assault") == 1))
                 and c["attacker_unit_instance_id"] == UNIT and c["target_unit_instance_id"] == TARGET
                 and c["visibility_cache_key"] == p["visibility_cache_key"] and c["required_weapon_ability_selections"] == []
                 and digest(c["weapon_ability_selection_context"]) == digest(binding)
@@ -72,8 +80,10 @@ def inventory(view):
                     and c["target_visible_model_ids"] == c["target_in_range_model_ids"] == [],
                     "wrong unavailable rifle")
             continue
-        require(c["is_legal"] is True and c["shooting_types"] == ["normal"] and c["violation_code"] is None
-                and c["observer_model_id"] == model, "wrong Normal choice or observer")
+        require(c["is_legal"] is True and c["shooting_types"] == [shooting_type] and c["violation_code"] is None
+                and c["observer_model_id"] == model, "wrong shooting type or observer")
+        if position in SELECTED:
+            require(c["targeting_rule_ids"] == [], "unexpected targeting rule on the selected rifle")
         snap.sight(p, model, c, positions[B], COUNTS[position])
         eligible[position] = dict(attacker_model_instance_id=model, weapon_instance_id=key, wargear_id=w["wargear_id"],
                                   weapon_profile_id=w["weapon_profile_id"], target_unit_instance_id=c["target_unit_instance_id"],
@@ -82,14 +92,14 @@ def inventory(view):
     return eligible
 
 
-def declaration(view, source, order=None):
+def declaration(view, source, order=None, *, shooting_type="normal"):
     request, p = view["pending_decision"], view["pending_proposal"]
     ow.multi.context(p, view["game_id"])
     ui = request["interaction"]
     limits, variants = ui["constraints"], ui["submission_variants"]
     require(request["actor_id"] == p["actor_id"] == A and request["decision_type"] == p["decision_type"] == use.DECLARE
             and request["is_parameterized"] is True and request["request_id"] == p["request_id"]
-            and p["unit_instance_id"] == UNIT and p["selected_shooting_type"] == "normal"
+            and p["unit_instance_id"] == UNIT and p["selected_shooting_type"] == shooting_type
             and p["visibility_cache_key"].strip() and p["ruleset_descriptor_hash"].strip()
             and all(p[k] == v for k, v in source.items()) and p["request_id"] != source["source_decision_request_id"]
             and digest(request["payload"]) == digest(dict(proposal_request=p, request_context=None, nested_interaction_requests=[]))
@@ -107,7 +117,7 @@ def declaration(view, source, order=None):
             and limits["submission_schema_ref"] == "parameterized-submission.schema.json"
             and limits["proposal_schema_ref"] == variants[0]["proposal_schema_ref"] == snap.SCHEMA
             and limits["minimum_selections"] is limits["maximum_selections"] is None, "wrong allocation descriptor")
-    eligible = inventory(view)
+    eligible = inventory(view, shooting_type=shooting_type)
     # Only A submits. Preserve A's issued order, but use each viewer's own physical IDs.
     if order is None:
         order = tuple(position for position in eligible if position in SELECTED)
@@ -119,13 +129,15 @@ def declaration(view, source, order=None):
     return body, order
 
 
-def prepare():
-    saved = use.prepare()
+def prepare(*, assault=False):
+    shooting_type = "assault" if assault else "normal"
+    prefix = ASSAULT_PREFIX if assault else PREFIX
+    saved = use.prepare(advance=True) if assault else use.prepare()
     session, before = saved["session_id"], saved["baseline"]
     require(re.fullmatch(use.SESSION, session) and saved["version"] == ow.VERSION and saved["build"] == ow.BUILD,
             "unexpected setup")
     decline = dict(submission_kind="parameterized_payload", payload=dict(submission_kind="decline_stratagem_window"))
-    ow.command(session, B, before[B]["revision"], decline, before[B]["request"], prefix=PREFIX)
+    ow.command(session, B, before[B]["revision"], decline, before[B]["request"], prefix=prefix)
     units, types, sources = {}, {}, {}
     for viewer in PLAYERS:
         row, view = snapshot(session, viewer, before[viewer])
@@ -133,31 +145,35 @@ def prepare():
         row["option"] = ow.shoot.check_offer(view, ow.shoot.UNIT)
         units[viewer] = row
     ow.command(session, A, units[A]["revision"], dict(submission_kind="finite_option", option_id=units[A]["option"]),
-               units[A]["request"], prefix=PREFIX)
+               units[A]["request"], prefix=prefix)
     for viewer in PLAYERS:
         row, view = snapshot(session, viewer, units[viewer])
-        row["option"] = ow.shoot.check_offer(view, ow.shoot.TYPE)
         request = view["pending_decision"]
+        options = request["options"]
+        require(view["pending_proposal"] is None and request["actor_id"] == A
+                and request["decision_type"] == ow.shoot.TYPE and request["is_parameterized"] is False
+                and [o["option_id"] for o in options] == [shooting_type], "wrong shooting type offer")
+        row["option"] = options[0]["option_id"]
         source = dict(source_decision_request_id=units[viewer]["request"],
                       source_decision_result_id=request["payload"]["source_decision_result_id"])
         context = dict(source, game_id=view["game_id"], active_player_id=A, battle_round=1, phase="shooting",
                        unit_instance_id=UNIT)
         require(source["source_decision_result_id"].strip()
-                and digest(request["payload"]) == digest(dict(context, legal_shooting_types=["normal"]))
-                and digest(request["options"][0]["payload"]) == digest(
+                and digest(request["payload"]) == digest(dict(context, legal_shooting_types=[shooting_type]))
+                and digest(options[0]["payload"]) == digest(
                     dict(context, submission_kind=ow.shoot.TYPE, shooting_type=row["option"])), "wrong unit selection source")
         types[viewer], sources[viewer] = row, source
     ow.command(session, A, types[A]["revision"], dict(submission_kind="finite_option", option_id=types[A]["option"]),
-               types[A]["request"], prefix=PREFIX)
+               types[A]["request"], prefix=prefix)
     baseline, order = {}, None
     for viewer in PLAYERS:
         row, view = snapshot(session, viewer, types[viewer])
-        body, order = declaration(view, sources[viewer], order)
+        body, order = declaration(view, sources[viewer], order, shooting_type=shooting_type)
         baseline[viewer] = dict(row, expected=digest(body))
     return dict(saved, baseline=baseline)
 
 
-def acceptance(record, accepted, old, game):
+def acceptance(record, accepted, old, game, *, shooting_type="normal"):
     issued, result = record["request"], record["result"]
     body = result["payload"]
     shots = body["declarations"]
@@ -174,19 +190,24 @@ def acceptance(record, accepted, old, game):
                     one_shot_weapon_use_records=[], ineligible_unit_instance_ids=[], attack_pools=pools)
     require(digest(accepted) == digest(expected) and type(pools) is list and len(pools) == 2,
             "wrong acceptance or attack history")
-    candidates = {c["weapon_instance_id"]: c for c in issued["payload"]["proposal_request"]["target_candidates"]}
+    proposal = issued["payload"]["proposal_request"]
+    require(proposal["selected_shooting_type"] == shooting_type, "wrong issued declaration type")
+    candidates = {c["weapon_instance_id"]: c for c in proposal["target_candidates"]}
     for shot, pool in zip(shots, pools, strict=True):
         c = candidates[shot["weapon_instance_id"]]
         binding = c["weapon_ability_selection_context"]
-        fields = ("target_visible_model_ids", "target_in_range_model_ids", "targeting_rule_ids", "hit_roll_modifier")
+        fields = ("target_visible_model_ids", "target_in_range_model_ids", "hit_roll_modifier")
+        # Core appends the Assault rule when accepting the pool, after the offered candidate.
+        rules = [ASSAULT_RULE] if shooting_type == "assault" else []
         expected_pool = dict(shot, **{k: c[k] for k in fields}, attacks=2, weapon_selection_context=binding,
-                             weapon_profile=binding["target_profiles"][0]["weapon_profile"])
-        require(c["targeting_rule_ids"] == [] and digest(pool) == digest(expected_pool), "wrong physical attack pool")
+                             targeting_rule_ids=rules, weapon_profile=binding["target_profiles"][0]["weapon_profile"])
+        require(shot["shooting_type"] == shooting_type and c["shooting_types"] == [shooting_type]
+                and c["targeting_rule_ids"] == [] and digest(pool) == digest(expected_pool), "wrong physical attack pool")
     return shots
 
 
 def automatic(choice, record, evidence, game):
-    # Normal acceptance has no sequence ID. Core supplies it on the target decision.
+    # In-phase acceptance has no sequence ID. Core supplies it on the target decision.
     sequence = choice["payload"]["sequence_id"]
     context = dict(game_id=game, battle_round=1, phase="shooting", sequence_id=sequence,
                    attacker_player_id=A, attacking_unit_instance_id=UNIT)
@@ -267,11 +288,11 @@ def pending_groups(view, offered, context, shots, pools):
     return observed
 
 
-def check_history(events, old, view):
+def check_history(events, old, view, *, shooting_type="normal"):
     require([e["event_type"] for e in events] == EVENTS and len({e["event_id"] for e in events}) == len(EVENTS)
             and all(e["event_id"].strip() for e in events), "unexpected declaration history, extra choice or dice")
     record, accepted, choice, auto, evidence, offered = (e["payload"] for e in events)
-    shots = acceptance(record, accepted, old, view["game_id"])
+    shots = acceptance(record, accepted, old, view["game_id"], shooting_type=shooting_type)
     context = automatic(choice, auto, evidence, view["game_id"])
     body = record["result"]["payload"]
     requests = [body["source_decision_request_id"], old["request"], choice["request_id"], offered["request_id"]]
@@ -282,10 +303,12 @@ def check_history(events, old, view):
     return pending_groups(view, offered, context, shots, accepted["attack_pools"])
 
 
-def verify(saved):
+def verify(saved, *, assault=False):
+    shooting_type = "assault" if assault else "normal"
+    variable = ASSAULT_VARIABLE if assault else VARIABLE
     session, baseline = saved["session_id"], saved["baseline"]
     require(set(saved) == {"session_id", "version", "build", "baseline"} and re.fullmatch(use.SESSION, session)
-            and os.environ.get(VARIABLE, session) == session and saved["version"] == ow.VERSION
+            and os.environ.get(variable, session) == session and saved["version"] == ow.VERSION
             and saved["build"] == ow.BUILD and set(baseline) == set(PLAYERS), "wrong session or receipt")
     hashes = ("decision", "expected", "ledgers", "models", "vp")
     for viewer in PLAYERS:
@@ -299,7 +322,7 @@ def verify(saved):
         old = baseline[viewer]
         row, view = snapshot(session, viewer, old)
         events = ow.multi.viewer_events(session, viewer, old, row, view)
-        observed[viewer] = check_history(events, old, view)
+        observed[viewer] = check_history(events, old, view, shooting_type=shooting_type)
     require(observed[A] == observed[B], "players disagree on public weapon groups")
 
 
@@ -307,21 +330,26 @@ def main(args):
     if args in (["-h"], ["--help"]):
         print(__doc__)
         return
+    assault = args[:1] == ["--assault"]
+    if assault:
+        args = args[1:]
+    prefix = ASSAULT_PREFIX if assault else PREFIX
+    label = "Assault" if assault else "Normal"
     require(len(args) == 2 and args[0] in ("--prepare", "--verify"), "expected a mode and a path")
     preparing = args[0] == "--prepare"
     path = Path(args[1])
-    require(path.is_absolute() and re.fullmatch(PREFIX + r"[0-9a-f]{32}\.json", path.name)
+    require(path.is_absolute() and re.fullmatch(prefix + r"[0-9a-f]{32}\.json", path.name)
             and path.parent == core.LOCAL == core.LOCAL.resolve() and path.resolve() == path, "expected private receipt")
     for actor in ((core.ADMIN, *PLAYERS) if preparing else PLAYERS):
         require(re.fullmatch(r"[!-~]{1,256}", os.environ.get(core.TOKENS[actor], "")), "invalid credentials")
     if preparing:
         with path.open("x", encoding="utf-8") as stream:
-            json.dump(prepare(), stream, allow_nan=False)
-        print("Declare only A's rifles at (1, 39) and (1, 40.8). Leave A's weapon group choice unanswered.")
+            json.dump(prepare(assault=assault), stream, allow_nan=False)
+        print(f"Declare only A's {label} rifles at (1, 40.8) and (1, 39). Leave A's weapon group choice unanswered.")
     else:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        verify(json.loads(path.read_bytes()))
-        print("PASS - both histories confirm one Normal declaration, two Scout rifles, unchanged CP and A's unanswered groups.")
+        verify(json.loads(path.read_bytes()), assault=assault)
+        print(f"PASS - both histories confirm one {label} declaration, two Scout rifles, unchanged CP and A's unanswered groups.")
 
 
 if __name__ == "__main__":
@@ -329,4 +357,4 @@ if __name__ == "__main__":
         main(sys.argv[1:])
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError,
             IndexError, OverflowError, RecursionError) as error:
-        raise SystemExit(f"P5 Normal Scout shooting failed - {type(error).__name__}") from None
+        raise SystemExit(f"P5 Scout shooting failed - {type(error).__name__}") from None

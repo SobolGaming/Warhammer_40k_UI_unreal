@@ -226,14 +226,49 @@ class UseTests(unittest.TestCase):
                     use.declaration(view, source, origin)
 
 
+def settled(face):
+    unit = UNITS[A]
+    spec = dict(expression=dict(quantity=1, sides=6, modifier=0), reason="Advance roll for " + unit,
+                roll_type="advance_roll", actor_id=unit, reroll_forbidden_rule_ids=[])
+    issued = dict(request_id="advance-issued", game_id=GAME, battle_round=1, player_id=A, unit_instance_id=unit,
+                  spec=spec, roll_modifiers=[], reroll_permission=None)
+    die = dict(roll_id="die", spec=deepcopy(spec), source="rng", values=[face], total=face)
+    state = dict(original_result=die, current_values=[face], current_total=face, rerolls=[], result_override=None)
+    raw = dict(roll_id="die", roll_type="advance_roll", component_values=[face], value=face, result_override=None)
+    trace = dict(unmodified=raw, modifiers=[], applied_modifier_ids=[], intrinsic_offset=0,
+                 modified_value=face, unbounded_value=face, final_value=face)
+    return dict(request=issued, roll_state=state, value=face, modified_roll=trace)
+
+
+def opportunity(face):
+    # Reuse the same squad's Command Re-roll pass with a synthetic Advance trigger.
+    armour = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("test_prepare_p5_snap_armour494.py"))))
+    view = prior.fixture(A)[0]
+    view.update(game_id=GAME, battlefield_view=board(False), pending_proposal=None)
+    request = view["pending_decision"]
+    request.update(request_id="reroll", actor_id=A, decision_type="use_stratagem", is_parameterized=False)
+    die = settled(face)["roll_state"]["original_result"]
+    armour.offer(A, view, [dict(event_id="rolled", payload=die), {}, None], face)
+    text = json.dumps(request).replace(armour.ROLL, "advance_roll").replace('"shooting"', '"movement"')
+    request = json.loads(text.replace("synthetic save", "Advance roll for " + UNITS[A]))
+    request["options"][0]["payload"]["catalog_record"]["definition"]["eligible_roll_types"].append("advance_roll")
+    view["pending_decision"] = request
+    return view
+
+
 class SetupTests(unittest.TestCase):
-    def test_close_deployments_and_five_direct_paths_stop_at_reaction(self):
+    def replies(self, *, face=None, decline=False):
         replies = []
         for n, (actor, kind, option) in enumerate(use.STEPS):
+            if face is not None and option == "normal_move":
+                option = "advance"
             key = f"request-{n}"
             who = dict(request_id=key, actor_id=actor, decision_type=kind)
             request = dict(who, schema_version="decision-request-view-v6-viewer-identities",
                            is_parameterized=option is None, options=[dict(option_id=option or use.ow.SUBMIT)])
+            if option == "advance":
+                request["options"][0]["payload"] = dict(movement_mode="advance", movement_phase_action="advance",
+                                                       unit_instance_id=UNITS[A])
             p = None
             if kind == "submit_deployment_placement":
                 p = dict(who, game_id=GAME, player_id=actor, unit_instance_id=UNITS[actor],
@@ -245,21 +280,30 @@ class SetupTests(unittest.TestCase):
                 p = dict(who, **TURN, unit_instance_id=UNITS[A], movement_phase_action="normal_move",
                          proposal_kind="normal_move", context=ctx, source_decision_request_id=f"request-{n - 1}",
                          source_decision_result_id="chosen", spatial_context_hash="a" * 64)
+                if face is not None:
+                    ctx.update(movement_mode="advance", source_selected_option_id="advance", advance_roll=settled(face))
+                    p.update(movement_phase_action="advance", proposal_kind="advance")
+                    if decline:
+                        replies.append((70 + len(replies), opportunity(face)))
             if p is not None:
                 request["payload"] = dict(proposal_request=p)
-            view = dict(game_id=GAME, viewer_player_id=actor, pending_decision=request, pending_proposal=p,
+            view = dict(game_id=GAME, viewer_player_id=actor, pending_decision=request, pending_proposal=p, battle_round=1,
                         current_battle_phase="movement", active_player_id=A, battlefield_view=board(False))
-            replies.append(((70 if actor == A else 19) + n, view))
+            replies.append(((70 if actor == A else 19) + len(replies), view))
+        return replies
+
+    def run_setup(self, replies, *, advance=False):
         with (
             patch.object(use.secrets, "token_hex", side_effect=["a" * 32, "d" * 64]),
             patch.object(use.core, "request", return_value=metadata(ADMIN, 0, "created")) as create,
             patch.object(use.core, "projection", side_effect=replies),
             patch.object(use.ow, "command") as send,
         ):
-            self.assertEqual(use.start(), SESSION)
+            self.sent = send
+            self.assertEqual(use.start(advance=advance), SESSION)
         create.assert_called_once()
         self.assertEqual(create.call_args.args[2]["config"]["private_rng_seed"], "d" * 64)
-        self.assertEqual(send.call_count, 20)
+        self.assertEqual(send.call_count, len(replies) + 1)
         self.assertEqual(send.call_args_list[0].args, (SESSION, ADMIN, 0, dict(submission_kind="start_session")))
         for sent, (revision, view) in zip(send.call_args_list[1:], replies, strict=True):
             request = view["pending_decision"]
@@ -268,18 +312,74 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(sent.args[:3], (SESSION, actor, revision))
             self.assertEqual(sent.args[4], request["request_id"])
             if request["decision_type"] == use.MOVE:
-                paths = sent.args[3]["payload"]["witness"]["model_paths"]
+                body = sent.args[3]["payload"]
+                action = "advance" if advance else "normal_move"
+                self.assertEqual(set(body), {"proposal_request_id", "movement_phase_action", "movement_mode",
+                                             "proposal_kind", "unit_instance_id", "witness"})
+                self.assertEqual(body["proposal_request_id"], request["request_id"])
+                self.assertEqual(body["unit_instance_id"], UNITS[A])
+                self.assertEqual(body["proposal_kind"], action)
+                self.assertEqual(body["movement_phase_action"], action)
+                self.assertEqual(body["movement_mode"], "advance" if advance else "normal")
+                paths = body["witness"]["model_paths"]
                 self.assertEqual({path["model_id"] for path in paths}, set(SCOUTS[A]))
+                self.assertEqual(len(paths), 5)
                 for path in paths:
                     start, finish = path["poses"]
                     self.assertEqual(start["position"]["y"] - finish["position"]["y"], 4)
                     self.assertEqual(start["position"]["x"], finish["position"]["x"])
+            elif request["decision_type"] == "use_stratagem":
+                self.assertEqual(sent.args[3], dict(submission_kind="finite_option", option_id="decline_stratagem_window"))
             elif request["is_parameterized"]:
                 placements = sent.args[3]["payload"]["model_placements"]
                 self.assertEqual(len(placements), 5)
                 self.assertEqual(placements[0]["pose"]["position"], dict(x=1, y=43 if actor == A else 17, z=0))
             else:
                 self.assertEqual(sent.args[3]["option_id"], request["options"][0]["option_id"])
+
+    def test_close_deployments_and_five_direct_paths_stop_at_reaction(self):
+        self.run_setup(self.replies())
+        self.assertEqual(self.sent.call_count, 20)
+
+    def test_advance_uses_only_original_die_and_optional_free_pass(self):
+        for face in range(1, 7):
+            for decline in (False, True):
+                with self.subTest(face=face, decline=decline):
+                    self.run_setup(self.replies(face=face, decline=decline), advance=True)
+                    self.assertEqual(self.sent.call_count, 21 if decline else 20)
+
+    def test_reject_unknown_window_and_malformed_pass_before_answering(self):
+        replies = self.replies(face=3, decline=True)
+        index, = (i for i, (_, v) in enumerate(replies) if v["pending_decision"]["decision_type"] == "use_stratagem")
+        request = replies[index][1]["pending_decision"]
+        window = request["payload"]["opportunity_window"]
+        option = request["options"][1]["payload"]["opportunity_submission"]
+        for obj, change in ((request, dict(actor_id=B)), (request, dict(decision_type="reroll_dice")),
+                            (window, dict(default_action_id=request["options"][0]["option_id"])),
+                            (window, dict(anchor_event_ids=["different"])),
+                            (window["timing_window"]["descriptor"], dict(source_step="hit_roll")),
+                            (option["action"], dict(cost=[dict(resource="cp", amount=1)]))):
+            with self.subTest(keys=list(change)), patch.dict(obj, change):
+                with self.assertRaises(SystemExit):
+                    self.run_setup(replies, advance=True)
+                self.assertEqual(self.sent.call_count, index + 1)
+
+    def test_reject_stale_advance_or_unsettled_die_before_movement(self):
+        replies = self.replies(face=4, decline=True)
+        index, = (i for i, (_, v) in enumerate(replies) if v["pending_decision"]["decision_type"] == use.MOVE)
+        p = replies[index][1]["pending_proposal"]
+        roll = p["context"]["advance_roll"]
+        for obj, change in ((p, dict(source_decision_request_id="reroll")), (p, dict(proposal_kind="normal_move")),
+                            (p["context"], dict(advance_roll=settled(5))), (p["context"], dict(movement_mode="normal")),
+                            (roll, dict(value=True)), (roll["request"], dict(player_id=B)),
+                            (roll["roll_state"], dict(rerolls=[{}])), (roll["modified_roll"], dict(final_value=6))):
+            with self.subTest(keys=list(change)), patch.dict(obj, change):
+                with self.assertRaises(SystemExit):
+                    self.run_setup(replies, advance=True)
+                self.assertEqual(self.sent.call_count, index + 1)
+        for face in (0, 7, True):
+            with self.subTest(face=face), self.assertRaises(SystemExit):
+                self.run_setup(self.replies(face=face), advance=True)
 
 
 if __name__ == "__main__":

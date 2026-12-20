@@ -3557,6 +3557,13 @@ bool ScoutRifle(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer
 {
     const auto Attacks = Object(Profile, TEXT("attack_profile"));
     const auto Range = Object(Profile, TEXT("range_profile"));
+    if (Offer.IsAssault())
+    {
+        TArray<FString> Keywords;
+        if (!StringIds(Profile, TEXT("keywords"), Keywords) ||
+            !Keywords.ContainsByPredicate([](const FString& Token) { return Exact(Token, TEXT("Assault")); }))
+        { return false; }
+    }
     return Exact(Shot.WargearId, TEXT("core-bolt-rifle")) && Exact(Shot.ProfileId, TEXT("core-bolt-rifle:standard")) &&
         Exact(Shot.WeaponName, TEXT("Core bolt rifle")) && ScoringAlias(Shot.WeaponId, TEXT("weapon-instance:")) &&
         MatchesInteger(Attacks, TEXT("fixed_attacks"), 2) && Null(Attacks, TEXT("dice_expression")) && Attacks->Values.Num() == 2 &&
@@ -3623,7 +3630,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             !String(Candidate, TEXT("target_unit_instance_id"), Target) || Target.TrimStartAndEnd().IsEmpty() ||
             !IsString(Candidate, TEXT("visibility_cache_key"), *Offer.VisibilityKey) ||
             !ExactStrings(Candidate, TEXT("required_weapon_ability_selections"), {})) { return false; }
-        if (Offer.bNormalSquad && !ExactStrings(Candidate, TEXT("targeting_rule_ids"), {}) &&
+        if (Offer.IsInPhaseSquad() && !ExactStrings(Candidate, TEXT("targeting_rule_ids"), {}) &&
             (!bLegal || !ExactStrings(Candidate, TEXT("targeting_rule_ids"), {TEXT("core-rules:benefit-of-cover")}))) { return false; }
         if (Offer.TargetUnitId.IsEmpty())
         {
@@ -3722,8 +3729,7 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
     }
     else if (!IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")) ||
         !IsString(Projection, TEXT("active_player_id"), *Offer.ViewerId) || !Null(Context, TEXT("request_context")) ||
-        !IsString(Proposal, TEXT("phase"), TEXT("shooting")) ||
-        !IsString(Proposal, TEXT("selected_shooting_type"), TEXT("normal"))) { return {}; }
+        !IsString(Proposal, TEXT("phase"), TEXT("shooting"))) { return {}; }
     else if (bAllowScoutRifles && Models && Exact(Offer.UnitId, TEXT("army-alpha:scout-redeploy-unit")) &&
         !SinglePlacedModel(Models, Offer.UnitId, Offer.ViewerId, SingleScout))
     {
@@ -3736,9 +3742,15 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
             !IsString(Board, TEXT("request_id"), *Offer.RequestId) ||
             !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {*Offer.UnitId}) ||
             !ScoutBoard(Projection, Models, State, Enemy) || !Exact(Enemy, TEXT("army-beta:scout-redeploy-unit"))) { return {}; }
-        Offer.bNormalSquad = true;
-        Offer.NormalGameId = GameId;
+        // Only this authenticated squad workflow accepts an Assault declaration.
+        // The type comes from Core, never from the prior move or a weapon name.
+        using Squad = FLiveCoreShootingOffer::EInPhaseSquad;
+        if (IsString(Proposal, TEXT("selected_shooting_type"), TEXT("normal"))) { Offer.InPhaseSquad = Squad::Normal; }
+        else if (IsString(Proposal, TEXT("selected_shooting_type"), TEXT("assault"))) { Offer.InPhaseSquad = Squad::Assault; }
+        else { return {}; }
+        Offer.SquadGameId = GameId;
     }
+    else if (!IsString(Proposal, TEXT("selected_shooting_type"), TEXT("normal"))) { return {}; }
     if (!ReadShots(Proposal, Models, Offer, Ruleset, Projection, State) ||
         (Offer.UsesScoutRifles() && !ScoutShootingSnapshot(State, Offer))) { return {}; }
     return MakeShared<FLiveCoreShootingOffer>(MoveTemp(Offer));
@@ -4122,17 +4134,17 @@ bool SnapDebit(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJson
 bool ScoutShootingSnapshot(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer)
 {
     const auto& Points = State.PublicPoints;
-    const bool bNormal = Offer.bNormalSquad;
-    const FString& SquadA = bNormal ? Offer.UnitId : Offer.TargetUnitId;
-    const FString& SquadB = bNormal ? Offer.TargetUnitId : Offer.UnitId;
-    if (bNormal == Offer.bOverwatchSnap || Offer.Round != 1 ||
-        !Exact(Offer.ViewerId, bNormal ? TEXT("player-a") : TEXT("player-b")) ||
-        !Exact(State.Phase, bNormal ? TEXT("battle / shooting") : TEXT("battle / movement")) ||
+    const bool bInPhase = Offer.IsInPhaseSquad();
+    const FString& SquadA = bInPhase ? Offer.UnitId : Offer.TargetUnitId;
+    const FString& SquadB = bInPhase ? Offer.TargetUnitId : Offer.UnitId;
+    if (bInPhase == Offer.bOverwatchSnap || Offer.Round != 1 ||
+        !Exact(Offer.ViewerId, bInPhase ? TEXT("player-a") : TEXT("player-b")) ||
+        !Exact(State.Phase, bInPhase ? TEXT("battle / shooting") : TEXT("battle / movement")) ||
         !Exact(SquadA, TEXT("army-alpha:scout-redeploy-unit")) ||
         !Exact(SquadB, TEXT("army-beta:scout-redeploy-unit")) ||
         !Points || Points->Revision != Offer.Revision || Points->ProjectionVersion != Offer.ProjectionVersion ||
         !Exact(Points->SessionId, Offer.SessionId) || !Exact(Points->ViewerPlayerId, Offer.ViewerId) ||
-        Points->CommandA != 1 || Points->CommandB != (bNormal ? 1 : 0) || !ScoutSquads(State, SquadB)) { return false; }
+        Points->CommandA != 1 || Points->CommandB != (bInPhase ? 1 : 0) || !ScoutSquads(State, SquadB)) { return false; }
     for (const auto& Model : State.Models)
     {
         if (Exact(Model.OwnerPlayerId, TEXT("player-a")) && !Exact(Model.PlacedUnitId, SquadA)) { return false; }
@@ -10569,10 +10581,11 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const
     if (bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
     if (Offer.UsesScoutRifles() && (Profile != LiveCoreProtocol::ECoreProfile::Core494 ||
-        VerifiedGameId.IsEmpty() || !Exact(Offer.bNormalSquad ? Offer.NormalGameId : Offer.SnapGameId, VerifiedGameId))) { return false; }
+        VerifiedGameId.IsEmpty() || !Exact(Offer.IsInPhaseSquad() ? Offer.SquadGameId : Offer.SnapGameId, VerifiedGameId))) { return false; }
     FPendingCommand Command;
     Command.bOverwatchSnap = Offer.bOverwatchSnap;
-    Command.bNormalSquad = Offer.bNormalSquad;
+    Command.bNormalSquad = Offer.InPhaseSquad == FLiveCoreShootingOffer::EInPhaseSquad::Normal;
+    Command.bAssaultSquad = Offer.IsAssault();
     Command.Id = TEXT("unreal-shoot-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = State.SessionRevision;
     Command.Operation = TEXT("submit_parameterized_decision");
@@ -10752,7 +10765,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 TEXT("Decline receipt has a different game or no visible revision advance.")), false);
         return;
     }
-    const bool bGuardedChoice = Retained.bMissionReplacement || Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad ||
+    const bool bGuardedChoice = Retained.bMissionReplacement || Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad || Retained.bAssaultSquad ||
         Retained.bOverwatchSave ||
         Retained.bScoutAllocation;
     if (bGuardedChoice &&
@@ -10765,6 +10778,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             Retained.bTacticalDraw ? TEXT("Mission draw receipt has a different game or lacks a committed visible advance.") :
             Retained.bScoutAllocation ? TEXT("Scout allocation receipt has a different game or lacks a committed visible advance.") :
             Retained.bOverwatchSave ? TEXT("Armour choice receipt has a different game or lacks a committed visible advance.") :
+            Retained.bAssaultSquad ? TEXT("Assault shooting receipt has a different game or lacks a committed visible advance.") :
             Retained.bNormalSquad ? TEXT("Normal shooting receipt has a different game or lacks a committed visible advance.") :
             Retained.bOverwatchSnap ? TEXT("Snap Shooting receipt has a different game or lacks a committed visible advance.") :
                 TEXT("Charge Move decline receipt has a different game or lacks a committed visible advance.")), false);
@@ -10787,6 +10801,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             ? TEXT("Core rejected the Scout allocation. Reopen the session to inspect the current decision.")
             : Retained.bOverwatchSave
             ? TEXT("Core rejected the armour choice. Reopen the session to inspect the current decision.")
+            : Retained.bAssaultSquad
+            ? TEXT("Core rejected Assault shooting. Reopen the session to inspect the current decision.")
             : Retained.bNormalSquad
             ? TEXT("Core rejected Normal shooting. Reopen the session to inspect the current decision.")
             : Retained.bOverwatchSnap
