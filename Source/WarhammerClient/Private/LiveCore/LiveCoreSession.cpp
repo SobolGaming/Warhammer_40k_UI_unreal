@@ -4264,6 +4264,25 @@ bool BeyondOpeningGroups(const TSharedPtr<FJsonObject>& Projection, const TShare
         MatchesInteger(Context, TEXT("battle_round"), Round)) { return true; }
     if (IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) &&
         IsString(Context, TEXT("phase"), TEXT("fight"))) { return true; }
+    // Other formations keep their existing finite decisions. Count only
+    // members already joined to a visible card, a placed token and its
+    // unit. Incomplete cards clear PlacedUnitId and cannot qualify.
+    for (const TCHAR* Unit : {TEXT("army-alpha:scout-redeploy-unit"), TEXT("army-beta:scout-redeploy-unit")})
+    {
+        const auto Card = Object(Object(Projection, TEXT("unit_display_by_id")), Unit);
+        const auto Details = Object(Projection, TEXT("model_display_by_id"));
+        TArray<FString> Members;
+        FString Sheet;
+        if (!StringIds(Card, TEXT("model_instance_ids"), Members) || Members.IsEmpty() ||
+            !String(Card, TEXT("datasheet_id"), Sheet) || !SafeId(Sheet)) { continue; }
+        if (Exact(Sheet, TEXT("core-intercessor-like-infantry")) && Members.Num() <= 5) { continue; }
+        if (!Members.ContainsByPredicate([&](const FString& Id)
+        {
+            return !IsString(Object(Details, *Id), TEXT("datasheet_id"), *Sheet) ||
+                !State.Models.ContainsByPredicate([&](const FLiveCoreModel& M)
+                { return Exact(M.Id, Id) && Exact(M.PlacedUnitId, Unit); });
+        })) { return true; }
+    }
     if (Models)
     {
         for (const auto& Pair : Models->Values)
@@ -4760,8 +4779,9 @@ bool IsScoutHit(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJso
     for (const auto& Pair : Models->Values)
     {
         const auto Row = Pair.Value->AsObject();
-        if (IsString(Row, TEXT("rules_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit")) ||
-            IsString(Row, TEXT("unit_instance_id"), TEXT("army-beta:scout-redeploy-unit"))) { return true; }
+        if (IsString(Row, TEXT("state"), TEXT("placed")) &&
+            (IsString(Row, TEXT("rules_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit")) ||
+             IsString(Row, TEXT("unit_instance_id"), TEXT("army-beta:scout-redeploy-unit")))) { return true; }
     }
     return false;
 }
@@ -4830,6 +4850,9 @@ TOptional<FLiveCoreScoutRoll> ScoutRollOffer(bool bHit, const TSharedPtr<FJsonOb
         !(bHit ? NormalScoutEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"))
                : PaidSnapEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"), WindowId))) { return {}; }
 
+    FString Descriptor;
+    if (bHit && (!String(Object(Timing, TEXT("descriptor")), TEXT("descriptor_id"), Descriptor) ||
+        !SafeId(Descriptor))) { return {}; }
     int32 Attack = 0;
     const auto Roll = RerollOffer(bHit ? ScoutHitKind : OverwatchArmourKind, Projection, Request, Options, Game, State.ViewerPlayerId);
     if (!Roll || Roll->Cost != 1 || !SafeId(Roll->RerollOption) || !Exact(Roll->UnitId, TEXT("army-alpha:scout-redeploy-unit")) ||

@@ -1782,6 +1782,8 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
     Cards->RemoveField(Id);
     TestTrue(TEXT("A missing model card cannot expose ordinary hit buttons"), Blocked(DeclarationWire(Root)));
     Cards->SetField(Id, Card);
+    Block(TEXT("Missing timing descriptor identity"), Timing->GetObjectField(TEXT("descriptor")),
+        TEXT("descriptor_id"), Str(TEXT("")));
 
     Block(TEXT("Wrong outer game"), Root, TEXT("game_id"), Str(TEXT("other")));
     Block(TEXT("Wrong decision type"), Pending, TEXT("decision_type"), Str(TEXT("other")));
@@ -1839,6 +1841,36 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
             State.Options[0].Id.Equals(Ids[0]->AsString(), ESearchCase::CaseSensitive) &&
             State.Options[1].Id.Equals(Ids[1]->AsString(), ESearchCase::CaseSensitive);
     };
+    // A different roster can use a larger squad with the same unit ID.
+    // Preserve finite actions only for full, consistent membership.
+    for (const TCHAR* Unit : {TEXT("army-alpha:scout-redeploy-unit"), TEXT("army-beta:scout-redeploy-unit")})
+    {
+        TSharedPtr<FJsonObject> Expanded;
+        if (!LoadNormalHit(*this, Expanded, 3, 1)) { return false; }
+        const auto ExpandedView = Expanded->GetObjectField(TEXT("projection"));
+        const auto ExpandedCards = ExpandedView->GetObjectField(TEXT("model_display_by_id"));
+        const auto Models = ExpandedView->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+            ->GetObjectField(TEXT("models_by_id"));
+        const auto Squad = ExpandedView->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Unit);
+        auto Members = Squad->GetArrayField(TEXT("model_instance_ids"));
+        const FString FirstId = Members[0]->AsString();
+        const FString Extra = TEXT("AdditionalScout");
+        const auto Member = MakeShared<FJsonObject>(*Models->GetObjectField(FirstId));
+        const auto Pose = MakeShared<FJsonObject>(*Member->GetObjectField(TEXT("pose")));
+        const auto Point = MakeShared<FJsonObject>(*Pose->GetObjectField(TEXT("position")));
+        Point->SetNumberField(TEXT("x_inches"), 4.6);
+        Pose->SetObjectField(TEXT("position"), Point);
+        Member->SetObjectField(TEXT("pose"), Pose);
+        Member->SetStringField(TEXT("model_instance_id"), Extra);
+        Models->SetObjectField(Extra, Member);
+        Members.Add(Str(*Extra));
+        Squad->SetArrayField(TEXT("model_instance_ids"), Members);
+        TestTrue(TEXT("An incomplete sixth member cannot enable hit actions"), Blocked(DeclarationWire(Expanded)));
+        const auto ExtraCard = MakeShared<FJsonObject>(*ExpandedCards->GetObjectField(FirstId));
+        ExtraCard->SetStringField(TEXT("model_instance_id"), Extra);
+        ExpandedCards->SetObjectField(Extra, ExtraCard);
+        TestTrue(TEXT("A larger verified squad keeps both choices"), Generic(DeclarationWire(Expanded)));
+    }
     FString Wound = ReplaceAll(TEXT("attack_sequence.hit"), TEXT("attack_sequence.wound"));
     Wound.ReplaceInline(TEXT("Hit roll for"), TEXT("Wound roll for"), ESearchCase::CaseSensitive);
     TestTrue(TEXT("The same rifle's wound roll remains generic"), Generic(Wound));
