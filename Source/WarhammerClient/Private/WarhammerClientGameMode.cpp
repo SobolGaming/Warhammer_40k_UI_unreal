@@ -843,8 +843,9 @@ public:
                                 if (Groups.bOverwatchSnap)
                                 {
                                     return FText::FromString(FString::Printf(
-                                        TEXT("Fire Overwatch   /   Snap Shooting\nShooter   /   %s\nTarget   /   %s\n\nChoose a Core bolt rifle by position (in). Submit now resolves it immediately."),
-                                        *Groups.ShooterId, *Groups.TargetId));
+                                        TEXT("Fire Overwatch   /   Snap Shooting\nShooter   /   %s\nTarget   /   %s\n\n%d Core bolt rifles left. Choose by position (in). Submit now fires immediately.%s"),
+                                        *Groups.ShooterId, *Groups.TargetId, Value.Options.Num(),
+                                        Value.Options.Num() == 2 ? TEXT("\nCore handles the last rifle automatically if play continues.") : TEXT("")));
                                 }
                                 return FText::FromString(FString::Printf(
                                     TEXT("Shooter   /   %s\nTarget   /   %s\n\nPick the first weapon to resolve. Core handles the attack rolls."),

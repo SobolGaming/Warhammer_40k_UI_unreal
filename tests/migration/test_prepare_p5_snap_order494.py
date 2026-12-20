@@ -4,7 +4,9 @@ import importlib.util
 import json
 import runpy
 import unittest
+from contextlib import nullcontext
 from copy import deepcopy
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -61,37 +63,68 @@ def defender_request(viewer, kind, context, groups, allocation, save, anchor):
                 schema_version="decision-request-view-v6-viewer-identities", payload=body, options=options, interaction=ui)
 
 
-def resolved(viewer, start, volley, outcome="miss"):
+def resolved(viewer, start, volley, outcome="miss", last="miss"):
     events = []
 
     def emit(kind, payload):
         events.append(dict(event_type=kind, payload=deepcopy(payload), event_id=f"{viewer}-order-{len(events)}"))
 
     issued = order.ow.decision(start["pending_decision"])
-    # The rifle at (1, 17) was last in B's declaration. The two option lists
-    # in prior.history have different orders and each viewer has their own IDs.
-    chosen, = (o for o in issued["options"] if o["option_id"] == viewer + "-weapon-group-3")
+    # The rifle at (1, 17) is last in the synthetic four-rifle declaration
+    # and first in a pair or trio. The offered lists differ across viewers.
+    pool = 3 if len(issued["options"]) == 4 else 0
+    chosen, = (o for o in issued["options"] if o["option_id"] == f"{viewer}-weapon-group-{pool}")
     result = dict(request_id=viewer + "-group", actor_id=B, decision_type=GROUP, selected_option_id=chosen["option_id"],
                   result_id=viewer + "-group-result", payload=chosen["payload"])
     record = dict(record_id=viewer + "-selection", request=issued, result=result)
     emit("decision_recorded", record)
-    sequence = viewer + "-sequence"
-    base = dict(sequence_id=sequence, pool_index=3)
+    resume = dict(volley[-1]["payload"], decision_record=record)
+    phase = "movement"
+    request = resolve_pool(viewer, events, emit, outcome, pool, 0)
+    if request is None:
+        request = deepcopy(start["pending_decision"])
+        request["request_id"] = viewer + "-next-group"
+        request["options"] = [o for o in request["options"][::-1] if o["option_id"] != chosen["option_id"]]
+        sync_ids(request)
+        choice = order.ow.decision(request)
+        emit("decision_requested", choice)
+        if len(request["options"]) == 1:
+            option, = request["options"]
+            auto = dict(result, request_id=request["request_id"], result_id=viewer + "-last-result",
+                        selected_option_id=option["option_id"], payload=option["payload"])
+            emit("decision_recorded", dict(record_id=viewer + "-automatic", request=choice, result=auto))
+            emit("attack_sequence_auto_selection_recorded", {k: auto[k] for k in (
+                "request_id", "result_id", "decision_type", "selected_option_id")})
+            request = resolve_pool(viewer, events, emit, last, 1, 1)
+            if request is None:
+                phase = "shooting"
+                del resume["next_request_id"]
+                attack = dict(sequence_id=viewer + "-sequence", attacker_player_id=B, attacking_unit_instance_id=SHOOTER)
+                request = prior.shooting(viewer, emit, attack, resume)
+    if phase == "movement":
+        emit("reaction_window_continued", dict(resume, next_request_id=request["request_id"]))
+    return dict(deepcopy(start), current_battle_phase=phase, pending_decision=deepcopy(request),
+                projection_state_hash="e" * 64), events
+
+
+def resolve_pool(viewer, events, emit, outcome, pool, shooter):
+    base = dict(sequence_id=viewer + "-sequence", pool_index=pool)
+    key = viewer + "-last" if shooter else viewer
     hit = outcome != "miss"
     wound = outcome in (ORDER, REROLL, ALLOCATE)
-    rolls = [rolled(viewer, "hit", 0, 2), rolled(viewer, "hit", 1, 6 if hit else 4)]
+    rolls = [rolled(key, "hit", 0, 2), rolled(key, "hit", 1, 6 if hit else 4)]
     for roll in rolls:
         emit("dice_rolled", roll["original_result"])
     for i, roll in enumerate(rolls):
         passed = hit and i == 1
         payload = dict(weapon_profile_id=RIFLE, unmodified_roll=roll["current_total"], minimum_unmodified_success=6,
                        skipped=False, successful=passed, critical=passed, roll_state=roll)
-        step = dict(base, attack_index=i, attack_context_id=f"{viewer}-attack-{i}", step="hit", payload=payload)
+        step = dict(base, attack_index=i, attack_context_id=f"{key}-attack-{i}", step="hit", payload=payload)
         emit("attack_sequence_step", step)
         if passed:
             emit("attack_sequence_step", dict(step, step="critical_hit"))
     if hit:
-        roll = rolled(viewer, "wound", 1, 6 if wound else 1)
+        roll = rolled(key, "wound", 1, 6 if wound else 1)
         emit("dice_rolled", roll["original_result"])
         payload = dict(weapon_profile_id=RIFLE, unmodified_roll=roll["current_total"], skipped=False,
                        successful=wound, critical=wound, roll_state=roll)
@@ -100,25 +133,21 @@ def resolved(viewer, start, volley, outcome="miss"):
             emit("attack_sequence_step", dict(step, step="critical_wound", payload=payload))
     if not wound:
         emit("attack_sequence_models_attacked", dict(game_id=GAME, active_player_id=A, phase="movement", battle_round=1,
-                                                     sequence_id=sequence, attack_phase="shooting",
-                                                     attacking_unit_instance_id=SHOOTER, model_instance_ids=[SCOUTS[B][0]]))
-        request = deepcopy(start["pending_decision"])
-        request["request_id"] = viewer + "-next-group"
-        request["options"] = [o for o in request["options"][::-1] if o["option_id"] != chosen["option_id"]]
-        sync_ids(request)
-        emit("decision_requested", order.ow.decision(request))
+                                                     sequence_id=base["sequence_id"], attack_phase="shooting",
+                                                     attacking_unit_instance_id=SHOOTER, model_instance_ids=[SCOUTS[B][shooter]]))
+        return None
     else:
-        context = dict(base, attack_context_id=viewer + "-attack-1", attack_index=1, attacker_player_id=B,
-                       defender_player_id=A, attacker_model_instance_id=SCOUTS[B][0], attacking_unit_instance_id=SHOOTER,
-                       weapon_instance_id=viewer + "-copy-0", target_unit_instance_id=TARGET, weapon_profile_id=RIFLE)
+        context = dict(base, attack_context_id=key + "-attack-1", attack_index=1, attacker_player_id=B,
+                       defender_player_id=A, attacker_model_instance_id=SCOUTS[B][shooter], attacking_unit_instance_id=SHOOTER,
+                       weapon_instance_id=f"{viewer}-copy-{shooter}", target_unit_instance_id=TARGET, weapon_profile_id=RIFLE)
         allocation = dict(target_unit_instance_id=TARGET, alive_model_ids=SCOUTS[A][:])
         split = (SCOUTS[A][:2], SCOUTS[A][2:]) if outcome == ORDER else (SCOUTS[A][:],)
         groups = [dict(group_id=f"{viewer}-allocation-{i}", model_ids=ids, target_unit_instance_id=TARGET)
                   for i, ids in enumerate(split)]
-        evidence = dict(allocation_context=allocation, allocation_groups=groups, attack_context_ids=[viewer + "-attack-1"],
+        evidence = dict(allocation_context=allocation, allocation_groups=groups, attack_context_ids=[key + "-attack-1"],
                         forced=outcome != ORDER, grouped_save_before_allocation=True)
         allocate = dict(base, attack_index=0, attack_context_id=viewer + "-grouped", step="allocate", payload=evidence)
-        save = rolled(viewer, "save.armour", 1, 2)
+        save = rolled(key, "save.armour", 1, 2)
         if outcome != ORDER:
             emit("attack_sequence_step", allocate)
             emit("dice_rolled", save["original_result"])
@@ -126,8 +155,7 @@ def resolved(viewer, start, volley, outcome="miss"):
         emit("decision_requested", order.ow.decision(request))
         if outcome == ORDER:
             emit("attack_sequence_step", allocate)
-    emit("reaction_window_continued", dict(volley[-1]["payload"], decision_record=record, next_request_id=request["request_id"]))
-    return dict(deepcopy(start), pending_decision=deepcopy(request), projection_state_hash="e" * 64), events
+        return request
 
 
 def sync_ids(request):
@@ -136,27 +164,29 @@ def sync_ids(request):
     request["interaction"]["constraints"]["candidate_option_ids"] = ids[:]
 
 
-class OrderTests(unittest.TestCase):
+class OrderCase(unittest.TestCase):
     # Same synthetic viewer delta checks and independently increasing revisions
     # as the existing two-player volley fixtures, with one additional stage.
     projection = prior.SnapCase.projection
     read = prior.SnapCase.read
+    count, copies = 4, (4, 1, 3, 0)
+    variable = "WH_P5ORDER494_DISPOSABLE_SESSION"
 
     def setUp(self):
         self.base, self.stage = {A: 88, B: 61}, 0
         self.views, self.events, self.delta = {}, {}, {}
         for viewer in (A, B):
             before, view, activation = prior.matrix(viewer, grouped=True)
-            start, volley = prior.history(viewer, view, activation, grouped=True)
+            start, volley = prior.history(viewer, view, activation, grouped=True, copies=self.copies)
             end, events = resolved(viewer, start, volley)
             self.views[viewer] = [before, view, start, end]
             self.events[viewer] = [[], activation, volley, events]
-        self.enterContext(patch.dict(order.os.environ, {"WH_P5ORDER494_DISPOSABLE_SESSION": SESSION}))
+        self.enterContext(patch.dict(order.os.environ, {self.variable: SESSION}))
         self.enterContext(patch.object(order.snap.use, "start", return_value=SESSION))
         self.projections = self.enterContext(patch.object(order.core, "projection", side_effect=self.projection))
         self.reads = self.enterContext(patch.object(order.core, "request", side_effect=self.read))
         self.sent = self.enterContext(patch.object(order.ow, "command", side_effect=self.submit))
-        self.saved = json.loads(json.dumps(order.prepare()))
+        self.saved = json.loads(json.dumps(order.prepare(count=self.count)))
         self.assertEqual(self.stage, 2)
         self.stage = 3
         self.reads.reset_mock()
@@ -166,11 +196,13 @@ class OrderTests(unittest.TestCase):
         self.assertIn(self.stage, (0, 1), "only activation and volley may be sent")
         self.stage += 1
 
-    def change_outcome(self, outcome, viewers=(A, B)):
+    def change_outcome(self, outcome, viewers=(A, B), *, last="miss"):
         for viewer in viewers:
             self.views[viewer][3], self.events[viewer][3] = resolved(
-                viewer, self.views[viewer][2], self.events[viewer][2], outcome)
+                viewer, self.views[viewer][2], self.events[viewer][2], outcome, last)
 
+
+class OrderTests(OrderCase):
     def test_preparation_declares_in_b_order_and_verification_only_reads(self):
         order.verify(self.saved)
         self.assertEqual(self.sent.call_count, 2)
@@ -349,6 +381,224 @@ class OrderTests(unittest.TestCase):
         events[-2]["payload"]["payload"]["allocation_groups"] = deepcopy(groups)
         with self.assertRaisesRegex(SystemExit, "players disagree"):
             order.verify(self.saved)
+
+
+class ShortOrderChecks:
+    def verify(self):
+        order.verify(self.saved, count=self.count)
+
+    def test_declare_only_the_requested_bearers_then_verify_without_submitting(self):
+        self.verify()
+        activate, declare = self.sent.call_args_list
+        self.assertEqual(activate.args[:3], (SESSION, B, 61))
+        self.assertEqual(declare.args[:3], (SESSION, B, 70))
+        self.assertEqual(declare.args[4], B + "-declare")
+        self.assertEqual(declare.kwargs, dict(prefix=self.prefix))
+        body = declare.args[3]["payload"]
+        self.assertEqual(body, self.events[B][2][0]["payload"]["result"]["payload"])
+        self.assertEqual([s["weapon_instance_id"] for s in body["declarations"]], [f"{B}-copy-{i}" for i in self.copies])
+        self.assertEqual([call.args[0] for call in self.reads.call_args_list], [A, A, B, B])
+        self.assertEqual(self.saved["rifles"], self.count)
+        self.assertNotIn("weapon_instance_id", json.dumps(self.saved))
+
+    def test_cli_pair_and_trio_receipts_stay_separate(self):
+        stream = StringIO()
+        local = SimpleNamespace()
+        local.resolve = lambda: local
+        path = SimpleNamespace(name=self.prefix + "a" * 32 + ".json", parent=local, is_absolute=lambda: True,
+                               is_file=lambda: True, read_bytes=lambda: stream.getvalue().encode(),
+                               stat=lambda: SimpleNamespace(st_size=len(stream.getvalue())))
+        path.resolve = lambda: path
+
+        def create(mode, *, encoding):
+            self.assertEqual((mode, encoding), ("x", "utf-8"))
+            return nullcontext(stream)
+
+        path.open = create
+        self.enterContext(patch.object(order, "Path", return_value=path))
+        self.enterContext(patch.object(order.core, "LOCAL", local))
+        self.enterContext(patch.object(order.core, "TOKENS", {A: "FAKE_A", B: "FAKE_B", order.core.ADMIN: "FAKE_ADMIN"}))
+        self.enterContext(patch.object(order.os, "environ", {"FAKE_A": "a", "FAKE_B": "b", "FAKE_ADMIN": "c"}))
+        output = self.enterContext(patch("builtins.print"))
+        self.stage = 0
+        self.sent.reset_mock()
+        for other in ("", "-pair", "-trio"):
+            if other != self.suffix:
+                for operation in ("--prepare", "--verify"):
+                    with self.assertRaisesRegex(SystemExit, "private receipt"):
+                        order.main([operation + other, "private"])
+        self.sent.assert_not_called()
+        order.main(["--prepare" + self.suffix, "private"])
+        self.assertEqual(json.loads(stream.getvalue()), self.saved)
+        self.stage = 3
+        order.main(["--verify" + self.suffix, "private"])
+        self.assertEqual(self.sent.call_count, 2)
+        self.assertTrue(output.call_args.args[0].startswith("PASS"))
+        self.assertNotIn(SESSION, str(output.call_args_list))
+        self.assertNotIn(path.name, str(output.call_args_list))
+
+    def test_wrong_size_or_session_fails_before_reads(self):
+        for count in {2, 3, 4} - {self.count}:
+            with self.assertRaises(SystemExit):
+                order.verify(self.saved, count=count)
+        with patch.dict(order.os.environ, {self.variable: "other"}), self.assertRaises(SystemExit):
+            self.verify()
+        with patch.dict(self.saved, rifles=float(self.count)), self.assertRaises(SystemExit):
+            self.verify()
+        self.reads.assert_not_called()
+        self.projections.assert_not_called()
+
+    def test_declared_order_pool_and_offer_checked_for_each_viewer(self):
+        for viewer in (A, B):
+            volley = self.events[viewer][2]
+            body = volley[0]["payload"]["result"]["payload"]
+            accepted = volley[1]["payload"]
+            request = self.views[viewer][2]["pending_decision"]
+            signature = request["options"][0]["payload"]["gathered_group"]["signature"]
+            for obj, change in ((body, dict(declarations=body["declarations"][::-1])),
+                                (accepted, dict(attack_pools=accepted["attack_pools"][:-1])),
+                                (signature, dict(target_visible_model_ids=[])),
+                                (request["interaction"], dict(selected_entity_ids=[SHOOTER]))):
+                self.stage = 0
+                self.sent.reset_mock()
+                with self.subTest(viewer=viewer, field=list(change)), patch.dict(obj, change), \
+                        patch.dict(volley[5], payload=deepcopy(order.ow.decision(request))), self.assertRaises(SystemExit):
+                    order.prepare(count=self.count)
+                self.assertEqual(self.sent.call_count, 2)
+
+    def test_first_interruption_stops_before_any_other_group(self):
+        for outcome in (ORDER, REROLL, ALLOCATE):
+            self.change_outcome(outcome)
+            self.verify()
+            self.assertEqual(self.sent.call_count, 2)
+            self.events[A][3].append(dict(event_type="decision_recorded", payload={}, event_id="extra"))
+            with self.assertRaises(SystemExit):
+                self.verify()
+
+    def test_no_changed_board_second_payment_or_other_selected_rifle(self):
+        for viewer in (A, B):
+            view = self.views[viewer][3]
+            record = self.events[viewer][3][0]["payload"]
+            other, = (o for o in record["request"]["options"] if o["option_id"] == viewer + "-weapon-group-1")
+            for obj, change in ((view["battlefield_view"]["authoritative"], dict(models_by_id={})),
+                                (view, dict(public_command_point_ledgers=[])), (view, dict(public_stratagem_use_records=[])),
+                                (record["result"], dict(selected_option_id=other["option_id"], payload=other["payload"]))):
+                with self.subTest(viewer=viewer, field=list(change)), patch.dict(obj, change), self.assertRaises(SystemExit):
+                    self.verify()
+
+
+class TrioTests(ShortOrderChecks, OrderCase):
+    count, copies = 3, (0, 1, 3)
+    suffix, prefix, variable = "-trio", "p5trio494-", "WH_P5TRIO494_DISPOSABLE_SESSION"
+
+    def test_only_two_unchanged_groups_may_remain_even_after_a_failed_wound(self):
+        self.change_outcome("failed wound")
+        self.verify()
+        request = self.views[A][3]["pending_decision"]
+        options = request["options"]
+        self.assertEqual(len(options), 2)
+        initial = self.views[A][2]["pending_decision"]
+        chosen, = (o for o in initial["options"] if o["option_id"] == A + "-weapon-group-0")
+        for rows in (options[:1], options + [chosen], [options[0], chosen], options[:1] * 2,
+                     [options[0], dict(options[1], label="other")]):
+            changed = dict(deepcopy(request), options=deepcopy(rows))
+            sync_ids(changed)
+            with patch.dict(self.views[A][3], pending_decision=changed), \
+                    patch.dict(self.events[A][3][-2], payload=order.ow.decision(changed)), self.assertRaises(SystemExit):
+                self.verify()
+        with patch.dict(request["interaction"], proposal_kind="wrong"), self.assertRaises(SystemExit):
+            self.verify()
+
+
+class PairTests(ShortOrderChecks, OrderCase):
+    count, copies = 2, (0, 1)
+    suffix, prefix, variable = "-pair", "p5pair494-", "WH_P5PAIR494_DISPOSABLE_SESSION"
+
+    def test_interruption_on_the_automatic_rifle_is_not_answered(self):
+        for outcome in ("failed wound", ORDER, REROLL, ALLOCATE):
+            self.change_outcome("failed wound", last=outcome)
+            self.verify()
+            self.assertEqual(self.sent.call_count, 2)
+            events = self.events[B][3]
+            auto, = (e["payload"] for e in events if e["event_type"] == "decision_recorded" and
+                     e["payload"]["record_id"] == B + "-automatic")
+            for event in events:
+                if event["event_type"] in ("reaction_window_continued", "reaction_window_resolved", "reaction_parent_resumed"):
+                    event["payload"]["decision_record"] = deepcopy(auto)
+            with self.assertRaisesRegex(SystemExit, "unrelated reaction"):
+                self.verify()
+
+    def test_automatic_choice_must_be_the_exact_remaining_option_and_context(self):
+        for viewer in (A, B):
+            events = self.events[viewer][3]
+            user = events[0]["payload"]
+            asked, recorded, proof = (e["payload"] for e in events[6:9])
+            selected = next(o for o in user["request"]["options"] if o["option_id"] == viewer + "-weapon-group-0")
+            for option in (selected, dict(asked["options"][0], label="wrong")):
+                choice = dict(asked, options=[option], payload=dict(asked["payload"], group_ids=[option["option_id"]]))
+                result = dict(recorded["result"], selected_option_id=option["option_id"], payload=option["payload"])
+                with patch.dict(events[6], payload=choice), patch.dict(recorded, request=choice, result=result), \
+                        patch.dict(proof, selected_option_id=option["option_id"]), self.assertRaises(SystemExit):
+                    self.verify()
+            changed = dict(asked, payload=dict(asked["payload"], phase="movement"))
+            with patch.dict(events[6], payload=changed), patch.dict(recorded, request=changed), self.assertRaises(SystemExit):
+                self.verify()
+
+    def test_automatic_ids_cannot_reuse_a_previous_or_pending_choice(self):
+        events = self.events[A][3]
+        user = events[0]["payload"]
+        asked, recorded, proof = (e["payload"] for e in events[6:9])
+        for request_id in (user["request"]["request_id"], self.saved["baseline"][A]["request"],
+                           self.views[A][3]["pending_decision"]["request_id"], ""):
+            with patch.dict(asked, request_id=request_id), patch.dict(recorded["request"], request_id=request_id), \
+                    patch.dict(recorded["result"], request_id=request_id), patch.dict(proof, request_id=request_id), \
+                    self.assertRaises(SystemExit):
+                self.verify()
+        for result_id in (user["result"]["result_id"], ""):
+            with patch.dict(recorded["result"], result_id=result_id), patch.dict(proof, result_id=result_id), \
+                    self.assertRaises(SystemExit):
+                self.verify()
+        with patch.dict(recorded, record_id=user["record_id"]), self.assertRaises(SystemExit):
+            self.verify()
+
+    def test_each_event_and_only_one_automatic_selection_is_required(self):
+        events = self.events[A][3]
+        changes = [events[:i] + events[i + 1:] for i in range(len(events))]
+        changes.extend((events[:7] + [events[8], events[7]] + events[9:], events[:6] + events[9:]))
+        for kind in ("decision_recorded", "attack_sequence_auto_selection_recorded", "command_points_spent",
+                     "dice_rolled", "reaction_window_continued"):
+            extra = dict(event_id="extra", event_type=kind, payload={})
+            changes.extend((events[:9] + [extra] + events[9:], events + [extra]))
+        for changed in changes:
+            self.events[A][3] = changed
+            with self.subTest(types=[e["event_type"] for e in changed]), self.assertRaises(SystemExit):
+                self.verify()
+
+    def test_automatic_evidence_original_pool_and_shooting_transition_are_bound(self):
+        events = self.events[B][3]
+        auto, proof, first, second, hit, other, done, finished, closed, resume, resumed, movement, transition, opened, \
+            resolved, asked = (e["payload"] for e in events[7:])
+        for obj, change in ((auto["result"], dict(payload={})), (auto["result"], dict(actor_id=A)),
+                            (proof, dict(selected_option_id="other")), (proof, dict(result_id="other")),
+                            (first, dict(roll_id=events[1]["payload"]["roll_id"])), (second["spec"], dict(actor_id=A)),
+                            (hit, dict(pool_index=0)), (hit, dict(pool_index=True)), (other, dict(sequence_id="wrong")),
+                            (hit, dict(attack_context_id=events[3]["payload"]["attack_context_id"])),
+                            (done, dict(model_instance_ids=[SCOUTS[B][0]])), (done, dict(attack_phase="movement")),
+                            (finished, dict(attacker_player_id=A)), (closed, dict(source_rule_id="other")),
+                            (resume, dict(reaction_window={})), (resumed, dict(decision_record={})),
+                            (movement["timing_window"], dict(phase="shooting")), (transition, dict(next_phase="charge")),
+                            (opened["timing_window"], dict(phase="movement")), (resolved, dict(timing_window={})),
+                            (asked, dict(request_id=A + "-next"))):
+            with self.subTest(field=list(change)), patch.dict(obj, change), self.assertRaises(SystemExit):
+                self.verify()
+
+    def test_both_players_must_agree_about_the_second_pool(self):
+        self.change_outcome("miss", viewers=(B,), last=ORDER)
+        with self.assertRaisesRegex(SystemExit, "players disagree"):
+            self.verify()
+        self.change_outcome("miss", viewers=(B,), last="failed wound")
+        with self.assertRaisesRegex(SystemExit, "players disagree"):
+            self.verify()
 
 
 if __name__ == "__main__":

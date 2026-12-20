@@ -4147,12 +4147,10 @@ bool ReadOverwatchOrigin(const TSharedPtr<FJsonObject>& Projection, const TShare
 // Classify the offer before generic finite dispatch. A mismatched decision
 // type must not expose the raw option IDs without the paid Snap checks.
 bool IsSnapGroupOffer(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
-    const FString& Type, int32 Count)
+    const FString& Type)
 {
     if (!Exact(Type, TEXT("select_attack_weapon_group")) &&
         !IsString(Context, TEXT("submission_kind"), TEXT("select_attack_weapon_group"))) { return false; }
-    const TArray<TSharedPtr<FJsonValue>>* Ids = nullptr;
-    if (Count != 4 && !(Array(Context, TEXT("group_ids"), Ids) && Ids->Num() == 4)) { return false; }
     FString Sequence;
     return IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) ||
         (String(Context, TEXT("sequence_id"), Sequence) &&
@@ -4257,7 +4255,7 @@ bool BindSnapGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
     FLiveCoreWeaponGroups Groups;
     FString Sequence;
-    if (!Models || Game.IsEmpty() || Options.Num() != 4 || !Exact(State.ViewerPlayerId, TEXT("player-b")) ||
+    if (!Models || Game.IsEmpty() || Options.Num() < 2 || Options.Num() > 4 || !Exact(State.ViewerPlayerId, TEXT("player-b")) ||
         !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
         !IsString(Request, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
@@ -4295,7 +4293,7 @@ bool BindSnapGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     TSet<int64> Pools;
     TSet<FString> Weapons, Bearers;
     FString Labels[4];
-    for (int32 I = 0; I < 4; ++I)
+    for (int32 I = 0; I < Options.Num(); ++I)
     {
         if (!SnapGroupLabel(Options[I]->AsObject(), State.Options[I], Sequence, Groups, State,
             Pools, Weapons, Bearers, Labels[I])) { return false; }
@@ -4303,7 +4301,7 @@ bool BindSnapGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     Groups.bOverwatchSnap = true;
     Groups.SnapGameId = Game;
     State.WeaponGroups = MoveTemp(Groups);
-    for (int32 I = 0; I < 4; ++I) { State.Options[I].Label = MoveTemp(Labels[I]); }
+    for (int32 I = 0; I < Options.Num(); ++I) { State.Options[I].Label = MoveTemp(Labels[I]); }
     return true;
 }
 
@@ -7841,7 +7839,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 const bool bTriggered = Exact(Candidate.RequestType, TEXT("select_triggered_movement"));
                 const bool bMissingSource = bTriggered && (!String(FinitePayload, TEXT("source_rule_id"), TriggerSource) ||
                     TriggerSource.TrimStartAndEnd().IsEmpty());
-                if (IsSnapGroupOffer(P, FinitePayload, Candidate.RequestType, Options->Num()))
+                if (IsSnapGroupOffer(P, FinitePayload, Candidate.RequestType))
                 {
                     if (Profile != ECoreProfile::Core494 || !IsString(O, TEXT("game_id"), *ExpectedGameId) ||
                         !Exact(Candidate.RequestType, TEXT("select_attack_weapon_group")) ||
