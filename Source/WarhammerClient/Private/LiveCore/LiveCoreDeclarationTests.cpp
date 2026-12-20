@@ -467,27 +467,44 @@ bool ScoutRifles(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
 }
 }
 
-static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssault)
+static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssault, int32 EligibleCount = 4)
 {
     using namespace LiveCoreDeclarationTest;
     using namespace LiveCoreProtocol;
     TSharedPtr<FJsonObject> Root;
     if (!Test.TestTrue(TEXT("Synthetic Scout offer"), LoadInPhaseSquad(Test, Root, TEXT("game-Test"), bAssault))) { return false; }
+    // Candidates are reversed relative to the inventory in this fixture.
+    const auto Proposal = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));
+    auto Candidates = Proposal->GetArrayField(TEXT("target_candidates"));
+    TArray<int32> Eligible = {0, 1, 3, 4};
+    while (Eligible.Num() > EligibleCount)
+    {
+        const int32 Index = 4 - Eligible.Pop();
+        const auto Unavailable = MakeShared<FJsonObject>(*Candidates[2]->AsObject());
+        for (const TCHAR* Key : {TEXT("weapon_instance_id"), TEXT("weapon_ability_selection_context")})
+        { Unavailable->SetField(Key, Candidates[Index]->AsObject()->TryGetField(Key)); }
+        Candidates[Index] = MakeShared<FJsonValueObject>(Unavailable);
+    }
+    Proposal->SetArrayField(TEXT("target_candidates"), Candidates);
     FLiveCoreState State;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
     FString Error;
     const auto Read = [&]() { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error,
         TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
-    if (!Test.TestTrue(TEXT("A may choose four of five bearers after B declines"), Read() && State.Shooting &&
+    if (EligibleCount < 2 || (bAssault && EligibleCount < 4))
+    {
+        return Test.TestTrue(TEXT("Excluded counts cannot use the Normal editor"), Read() && !State.Shooting &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
+    }
+    if (!Test.TestTrue(TEXT("A may choose the eligible bearers after B declines"), Read() && State.Shooting &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::Shooting && State.Options.IsEmpty() &&
         !State.Overwatch && State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1 &&
         State.Shooting->IsInPhaseSquad() && State.Shooting->IsAssault() == bAssault && !State.Shooting->bOverwatchSnap && !State.Shooting->bRangerRifle &&
         State.Shooting->SquadGameId.Equals(TEXT("game-Test"), ESearchCase::CaseSensitive) && State.Shooting->SnapGameId.IsEmpty() &&
-        State.Shooting->Weapons.Num() == 5 && State.Shooting->EligibleCount == 4 && State.Shooting->EligibleIndex == INDEX_NONE))
+        State.Shooting->Weapons.Num() == 5 && State.Shooting->EligibleCount == EligibleCount && State.Shooting->EligibleIndex == INDEX_NONE))
     { return false; }
     const auto Offer = State.Shooting;
-    const auto Proposal = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));
     const auto& Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
     Test.TestEqualSensitive(TEXT("A shoots"), Offer->UnitId, FString(TEXT("army-alpha:scout-redeploy-unit")));
     Test.TestEqualSensitive(TEXT("B is targeted"), Offer->TargetUnitId, FString(TEXT("army-beta:scout-redeploy-unit")));
@@ -509,8 +526,20 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
             !Review.Begin(Offer, Invalid) && MakeShootingCommand(State, *Offer, Command, Invalid).IsEmpty());
     }
 
-    // Explicit Hold Fire and all 15 nonempty subsets, selected in reverse order.
-    const TArray<int32> Eligible = {0, 1, 3, 4};
+    if (EligibleCount < 4)
+    {
+        for (int32 Index = 0; Index < Weapons.Num(); ++Index)
+        {
+            if (Eligible.Contains(Index)) { continue; }
+            Test.TestTrue(TEXT("No review or command for any range exclusion"),
+                !Review.Begin(Offer, {Index}) && MakeShootingCommand(State, *Offer, Command, {Index}).IsEmpty());
+        }
+        auto Inconsistent = MakeShared<FLiveCoreShootingOffer>(*Offer);
+        ++Inconsistent->EligibleCount;
+        Test.TestTrue(TEXT("A count cannot enable a missing rifle or Hold Fire"),
+            !Review.Begin(Inconsistent, {0}) && !Review.Begin(Inconsistent, {}, Hold));
+    }
+    // Explicit Hold Fire and every nonempty subset, selected in reverse order.
     for (int32 Mask = 0; Mask < (1 << Eligible.Num()); ++Mask)
     {
         TArray<int32> Selected;
@@ -580,6 +609,14 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
         Test.TestTrue(TEXT("Normal candidates under an Assault proposal"), Read() && !State.Shooting);
     }
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShortSquadTest,
+    "Warhammer.LiveCore.Unit.Shooting.ShortSquad494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreShortSquadTest::RunTest(const FString&)
+{
+    return CheckInPhaseSquadDeclaration(*this, false, 2) && CheckInPhaseSquadDeclaration(*this, false, 3) &&
+        CheckInPhaseSquadDeclaration(*this, false, 1) && CheckInPhaseSquadDeclaration(*this, true, 3);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalSquadTest,
@@ -662,7 +699,13 @@ bool FLiveCoreNormalSquadScopeTest::RunTest(const FString& Parameters)
     for (const TCHAR* Key : {TEXT("weapon_instance_id"), TEXT("weapon_ability_selection_context")})
     { Unavailable->SetField(Key, Shot->TryGetField(Key)); }
     Fewer[0] = MakeShared<FJsonValueObject>(Unavailable);
-    Block(TEXT("Three eligible copies cannot fall back to single-model shooting"), Proposal, TEXT("target_candidates"), List(MoveTemp(Fewer)));
+    Proposal->SetArrayField(TEXT("target_candidates"), Fewer);
+    TestTrue(TEXT("Three eligible rifles remain on the 49.4 Normal route"), Read() && State.Shooting &&
+        State.Shooting->EligibleCount == 3 && State.Shooting->EligibleIndex == INDEX_NONE);
+    TestTrue(TEXT("No short list on 49.3"), Read(ECoreProfile::Core493) && Unsupported());
+    Block(TEXT("Excluded rows cannot claim a visible target"), Unavailable, TEXT("target_visible_model_ids"),
+        Shot->TryGetField(TEXT("target_visible_model_ids")));
+    Proposal->SetArrayField(TEXT("target_candidates"), Candidates);
 
     if (!TestTrue(TEXT("Restored Normal offer"), Read() && State.Shooting && State.PublicPoints)) { return false; }
     const auto Offer = State.Shooting;

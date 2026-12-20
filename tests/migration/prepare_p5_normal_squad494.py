@@ -28,6 +28,7 @@ ASSAULT_RULE = "weapon-ability:assault"
 EVENTS = ["decision_recorded", "shooting_declaration_accepted", *snap.AUTO, "decision_requested"]
 # Public poses in this disposable setup. Core supplies each independent inventory.
 COUNTS = {(1, 39): (5, 4), (1, 40.8): (5, 2), (1, 42.6): None, (2.8, 39): (3, 4), (2.8, 40.8): (3, 2)}
+SHORT_COUNTS = {(1, 39): (5, 4), (1, 40.8): (5, 2), (1, 42.6): None, (2.8, 39): (3, 4), (2.8, 42.6): None}
 SELECTED = {(1, 39), (1, 40.8)}
 
 
@@ -46,10 +47,11 @@ def snapshot(session, viewer, before):
     return row, view
 
 
-def inventory(view, *, shooting_type="normal"):
-    require(shooting_type in ("normal", "assault"), "unexpected shooting type")
+def inventory(view, *, shooting_type="normal", short=False):
+    require(shooting_type == "normal" or (not short and shooting_type == "assault"), "unexpected shooting type")
     p = view["pending_proposal"]
-    positions = use.board(view, moved=True)
+    positions = use.board(view, moved=True, short=short)
+    counts = SHORT_COUNTS if short else COUNTS
     weapons, candidates = p["available_weapons"], p["target_candidates"]
     by_copy = {c["weapon_instance_id"]: c for c in candidates}
     require(len(weapons) == len(candidates) == len(by_copy) == 5
@@ -74,7 +76,11 @@ def inventory(view, *, shooting_type="normal"):
                 and type(c["hit_roll_modifier"]) is int and c["hit_roll_modifier"] == 0,
                 "wrong rifle, target or selection context")
         position = positions[A][model]
-        if COUNTS[position] is None:
+        if short:
+            require(c["targeting_rule_ids"] == [] or
+                    (counts[position] is not None and c["targeting_rule_ids"] == ["core-rules:benefit-of-cover"]),
+                    "unexpected targeting rule")
+        if counts[position] is None:
             require(c["is_legal"] is False and c["violation_code"] == "out_of_range" and c["shooting_types"] == []
                     and c["observer_model_id"] is c["line_of_sight_witness"] is None
                     and c["target_visible_model_ids"] == c["target_in_range_model_ids"] == [],
@@ -84,7 +90,7 @@ def inventory(view, *, shooting_type="normal"):
                 and c["observer_model_id"] == model, "wrong shooting type or observer")
         if position in SELECTED:
             require(c["targeting_rule_ids"] == [], "unexpected targeting rule on the selected rifle")
-        snap.sight(p, model, c, positions[B], COUNTS[position])
+        snap.sight(p, model, c, positions[B], counts[position])
         eligible[position] = dict(attacker_model_instance_id=model, weapon_instance_id=key, wargear_id=w["wargear_id"],
                                   weapon_profile_id=w["weapon_profile_id"], target_unit_instance_id=c["target_unit_instance_id"],
                                   shooting_type=c["shooting_types"][0], selected_weapon_ability_ids=[],
@@ -92,7 +98,7 @@ def inventory(view, *, shooting_type="normal"):
     return eligible
 
 
-def declaration(view, source, order=None, *, shooting_type="normal"):
+def declaration(view, source, order=None, *, shooting_type="normal", short=False):
     request, p = view["pending_decision"], view["pending_proposal"]
     ow.multi.context(p, view["game_id"])
     ui = request["interaction"]
@@ -117,7 +123,7 @@ def declaration(view, source, order=None, *, shooting_type="normal"):
             and limits["submission_schema_ref"] == "parameterized-submission.schema.json"
             and limits["proposal_schema_ref"] == variants[0]["proposal_schema_ref"] == snap.SCHEMA
             and limits["minimum_selections"] is limits["maximum_selections"] is None, "wrong allocation descriptor")
-    eligible = inventory(view, shooting_type=shooting_type)
+    eligible = inventory(view, shooting_type=shooting_type, short=short)
     # Only A submits. Preserve A's issued order, but use each viewer's own physical IDs.
     if order is None:
         order = tuple(position for position in eligible if position in SELECTED)
@@ -133,6 +139,10 @@ def prepare(*, assault=False):
     shooting_type = "assault" if assault else "normal"
     prefix = ASSAULT_PREFIX if assault else PREFIX
     saved = use.prepare(advance=True) if assault else use.prepare()
+    return begin_shooting(saved, prefix, shooting_type)
+
+
+def begin_shooting(saved, prefix, shooting_type, *, short=False):
     session, before = saved["session_id"], saved["baseline"]
     require(re.fullmatch(use.SESSION, session) and saved["version"] == ow.VERSION and saved["build"] == ow.BUILD,
             "unexpected setup")
@@ -168,7 +178,7 @@ def prepare(*, assault=False):
     baseline, order = {}, None
     for viewer in PLAYERS:
         row, view = snapshot(session, viewer, types[viewer])
-        body, order = declaration(view, sources[viewer], order, shooting_type=shooting_type)
+        body, order = declaration(view, sources[viewer], order, shooting_type=shooting_type, short=short)
         baseline[viewer] = dict(row, expected=digest(body))
     return dict(saved, baseline=baseline)
 
@@ -242,7 +252,7 @@ def signature(pool):
                 weapon_rule_tokens=sorted(tokens))
 
 
-def pending_groups(view, offered, context, shots, pools):
+def pending_groups(view, offered, context, shots, pools, *, short=False):
     request = view["pending_decision"]
     ids = [option["option_id"] for option in offered["options"]]
     expected = dict(context, submission_kind=snap.GROUP, target_unit_instance_id=TARGET, group_ids=ids)
@@ -260,7 +270,7 @@ def pending_groups(view, offered, context, shots, pools):
             and variants[0]["proposal_schema_ref"] is limits["proposal_schema_ref"] is None
             and limits["submission_schema_ref"] == "finite-submission.schema.json" and limits["candidate_option_ids"] == ids
             and limits["entity_kinds"] == ["weapon_group"], "wrong finite group descriptor")
-    positions = use.board(view, moved=True)
+    positions = use.board(view, moved=True, short=short)
     observed = {}
     for option in offered["options"]:
         selection = option["payload"]
@@ -288,7 +298,7 @@ def pending_groups(view, offered, context, shots, pools):
     return observed
 
 
-def check_history(events, old, view, *, shooting_type="normal"):
+def check_history(events, old, view, *, shooting_type="normal", short=False):
     require([e["event_type"] for e in events] == EVENTS and len({e["event_id"] for e in events}) == len(EVENTS)
             and all(e["event_id"].strip() for e in events), "unexpected declaration history, extra choice or dice")
     record, accepted, choice, auto, evidence, offered = (e["payload"] for e in events)
@@ -300,12 +310,16 @@ def check_history(events, old, view, *, shooting_type="normal"):
     records = [record["record_id"], auto["record_id"]]
     require(all(len(set(keys)) == len(keys) and all(k.strip() for k in keys) for keys in (requests, results, records)),
             "reused decision identity")
-    return pending_groups(view, offered, context, shots, accepted["attack_pools"])
+    return pending_groups(view, offered, context, shots, accepted["attack_pools"], short=short)
 
 
 def verify(saved, *, assault=False):
     shooting_type = "assault" if assault else "normal"
     variable = ASSAULT_VARIABLE if assault else VARIABLE
+    verify_shooting(saved, variable, shooting_type)
+
+
+def verify_shooting(saved, variable, shooting_type, *, short=False):
     session, baseline = saved["session_id"], saved["baseline"]
     require(set(saved) == {"session_id", "version", "build", "baseline"} and re.fullmatch(use.SESSION, session)
             and os.environ.get(variable, session) == session and saved["version"] == ow.VERSION
@@ -322,8 +336,21 @@ def verify(saved, *, assault=False):
         old = baseline[viewer]
         row, view = snapshot(session, viewer, old)
         events = ow.multi.viewer_events(session, viewer, old, row, view)
-        observed[viewer] = check_history(events, old, view, shooting_type=shooting_type)
+        observed[viewer] = check_history(events, old, view, shooting_type=shooting_type, short=short)
     require(observed[A] == observed[B], "players disagree on public weapon groups")
+
+
+def receipt_path(args, prefix):
+    require(len(args) == 2 and args[0] in ("--prepare", "--verify"), "expected a mode and a path")
+    preparing = args[0] == "--prepare"
+    path = Path(args[1])
+    require(path.is_absolute() and re.fullmatch(prefix + r"[0-9a-f]{32}\.json", path.name)
+            and path.parent == core.LOCAL == core.LOCAL.resolve() and path.resolve() == path, "expected private receipt")
+    for actor in ((core.ADMIN, *PLAYERS) if preparing else PLAYERS):
+        require(re.fullmatch(r"[!-~]{1,256}", os.environ.get(core.TOKENS[actor], "")), "invalid credentials")
+    if not preparing:
+        require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
+    return path, preparing
 
 
 def main(args):
@@ -333,21 +360,13 @@ def main(args):
     assault = args[:1] == ["--assault"]
     if assault:
         args = args[1:]
-    prefix = ASSAULT_PREFIX if assault else PREFIX
     label = "Assault" if assault else "Normal"
-    require(len(args) == 2 and args[0] in ("--prepare", "--verify"), "expected a mode and a path")
-    preparing = args[0] == "--prepare"
-    path = Path(args[1])
-    require(path.is_absolute() and re.fullmatch(prefix + r"[0-9a-f]{32}\.json", path.name)
-            and path.parent == core.LOCAL == core.LOCAL.resolve() and path.resolve() == path, "expected private receipt")
-    for actor in ((core.ADMIN, *PLAYERS) if preparing else PLAYERS):
-        require(re.fullmatch(r"[!-~]{1,256}", os.environ.get(core.TOKENS[actor], "")), "invalid credentials")
+    path, preparing = receipt_path(args, ASSAULT_PREFIX if assault else PREFIX)
     if preparing:
         with path.open("x", encoding="utf-8") as stream:
             json.dump(prepare(assault=assault), stream, allow_nan=False)
         print(f"Declare only A's {label} rifles at (1, 40.8) and (1, 39). Leave A's weapon group choice unanswered.")
     else:
-        require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
         verify(json.loads(path.read_bytes()), assault=assault)
         print(f"PASS - both histories confirm one {label} declaration, two Scout rifles, unchanged CP and A's unanswered groups.")
 

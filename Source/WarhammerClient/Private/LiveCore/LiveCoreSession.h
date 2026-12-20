@@ -667,17 +667,32 @@ struct FLiveCoreShootingOffer
     bool IsAssault() const { return InPhaseSquad == EInPhaseSquad::Assault; }
     bool UsesScoutRifles() const { return bOverwatchSnap || IsInPhaseSquad(); }
     int32 EligibleLimit() const { return UsesScoutRifles() ? 4 : MaxEligibleWeapons; }
+    bool HasSupportedEligibleCount() const
+    {
+        // Keep the single-rifle route separate. Only an ordinary Normal
+        // declaration can use the shorter Scout lists.
+        const int32 Minimum = InPhaseSquad == EInPhaseSquad::Normal && !bOverwatchSnap ? 2 :
+            UsesScoutRifles() ? 4 : 1;
+        return EligibleCount >= Minimum && EligibleCount <= EligibleLimit();
+    }
     const TCHAR* ShootingType() const { return bOverwatchSnap ? TEXT("snap") : IsAssault() ? TEXT("assault") : TEXT("normal"); }
 
     bool AllowsSelection(ELiveCoreShootingChoice Intent, int32 Count) const
     {
         if (UsesScoutRifles())
         {
-            if (bOverwatchSnap == IsInPhaseSquad() || EligibleCount != EligibleLimit() || EligibleIndex != INDEX_NONE ||
+            if (bOverwatchSnap == IsInPhaseSquad() || EligibleIndex != INDEX_NONE ||
                 Weapons.Num() != 5 || bRangerRifle || (IsInPhaseSquad() ? SquadGameId : SnapGameId).IsEmpty()) { return false; }
+            int32 Available = 0;
+            for (const auto& Rifle : Weapons)
+            {
+                if (Rifle.UnavailableReason.IsEmpty()) { ++Available; }
+                else if (!Rifle.UnavailableReason.Equals(TEXT("out_of_range"), ESearchCase::CaseSensitive)) { return false; }
+            }
+            if (Available != EligibleCount) { return false; }
             if (bOverwatchSnap && Intent != ELiveCoreShootingChoice::Fire) { return false; }
         }
-        if (EligibleCount < 1 || EligibleCount > EligibleLimit() || Count > EligibleCount) { return false; }
+        if (!HasSupportedEligibleCount() || Count > EligibleCount) { return false; }
         // Only explicit Hold Fire can send an empty in-phase declaration.
         return Intent == ELiveCoreShootingChoice::HoldFire ? Count == 0 :
             Intent == ELiveCoreShootingChoice::Fire && Count > 0;
