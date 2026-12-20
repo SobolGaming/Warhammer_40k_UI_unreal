@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P4-CH4** covers [Optional two-target Charge Move on Core 49.4](../development/p4-pair-decline-494.md).
+
 **P5-SQUAD7** in [PR #129](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/129) covers [Five eligible Scout rifles on Core 49.4](../development/p5-full-squad-494.md). [1436 automated checks](evidence/2026-12-20-p5fullsquad494-native.json) and [both screen checks](evidence/2026-12-20-p5fullsquad494-visible.json) passed.
 
 **P5-SQUAD6** in [PR #128](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/128) covers [One eligible Scout rifle on Core 49.4](../development/p5-solo-scout-494.md). [1425 automated checks](evidence/2026-12-20-p5soloscout494-native.json) and [both screen checks](evidence/2026-12-20-p5soloscout494-visible.json) passed.
