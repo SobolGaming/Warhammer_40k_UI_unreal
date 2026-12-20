@@ -540,14 +540,18 @@ struct FLiveCoreAttackDice
     int32 Faces[2] = {};
 };
 
+enum class ELiveCoreInPhaseSquad { None, Normal, Assault };
+
 struct FLiveCoreWeaponGroups
 {
     FString ShooterId;
     FString TargetId;
     bool bOverwatchSnap = false;
     FString SnapGameId;
-    bool bNormalSquad = false;
-    FString NormalGameId;
+    ELiveCoreInPhaseSquad InPhaseSquad = ELiveCoreInPhaseSquad::None;
+    FString SquadGameId;
+    bool IsInPhaseSquad() const { return InPhaseSquad != ELiveCoreInPhaseSquad::None; }
+    bool IsAssault() const { return InPhaseSquad == ELiveCoreInPhaseSquad::Assault; }
     FString RequestId;
     int64 Revision = -1;
     TArray<FString> OptionIds;
@@ -611,7 +615,7 @@ struct FLiveCoreShootingOffer
     // A Scout declaration binds one physical bearer on every row.
     bool bRangerRifle = false;
     bool bOverwatchSnap = false;
-    enum class EInPhaseSquad { None, Normal, Assault };
+    using EInPhaseSquad = ELiveCoreInPhaseSquad;
     EInPhaseSquad InPhaseSquad = EInPhaseSquad::None;
     FString SnapGameId;
     FString SquadGameId;

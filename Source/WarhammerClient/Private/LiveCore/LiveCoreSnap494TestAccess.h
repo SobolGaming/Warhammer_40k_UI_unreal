@@ -23,6 +23,7 @@ inline constexpr TCHAR TacticalGame[] = TEXT("WH_P5TACTICAL494_DISPOSABLE_SESSIO
 inline constexpr TCHAR SingleGame[] = TEXT("WH_P5SNAP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
 inline constexpr TCHAR NormalHitGame[] = TEXT("WH_P5NORMALHIT494_DISPOSABLE_SESSION");
+inline constexpr TCHAR AssaultOrderGame[] = TEXT("WH_P5ASSAULTORDER494_DISPOSABLE_SESSION");
 inline constexpr TCHAR NormalOrderGame[] = TEXT("WH_P5NORMALORDER494_DISPOSABLE_SESSION");
 inline constexpr TCHAR AssaultGame[] = TEXT("WH_P5ASSAULT494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SquadGame[] = TEXT("WH_P5SQUAD494_DISPOSABLE_SESSION");
@@ -53,7 +54,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
     { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh disposable game on port 19159.")); return false; }
     const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
-        AllocateGame, RerollGame, AssaultGame, SquadGame, NormalOrderGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
+        AllocateGame, RerollGame, AssaultGame, SquadGame, AssaultOrderGame, NormalOrderGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
         ReserveMethodGame, ReserveDeepGame, ReserveStrategicGame, ReserveSquadGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
     {

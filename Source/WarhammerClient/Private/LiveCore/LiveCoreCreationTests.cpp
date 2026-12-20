@@ -1223,7 +1223,7 @@ bool FLiveCoreAssaultSquadReceiptsTest::RunTest(const FString&)
 namespace LiveCoreDeclarationTest
 {
 bool LoadSnapOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
-bool LoadNormalOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Count);
+bool LoadInPhaseOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Count, bool bAssault);
 bool LoadNormalHit(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack);
 bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
 bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
@@ -1245,7 +1245,7 @@ TSharedPtr<FJsonObject> BeaconSelection();
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& GameId);
 }
 
-enum class EScoutReceipt { Group, NormalGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, Tactical, Orders, Replace };
+enum class EScoutReceipt { Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, Tactical, Orders, Replace };
 static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int32 Attack = 1)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
@@ -1255,7 +1255,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const bool bReplace = Path == EScoutReceipt::Replace;
     const bool bCard = bReplace || bOrders;
     const bool bDraw = Path == EScoutReceipt::Tactical;
-    const bool bNormal = Path == EScoutReceipt::NormalGroup;
+    const bool bAssault = Path == EScoutReceipt::AssaultGroup;
+    const bool bInPhase = bAssault || Path == EScoutReceipt::NormalGroup;
     const bool bHit = Path == EScoutReceipt::NormalHitKeep || Path == EScoutReceipt::NormalHitReroll;
     const bool bPay = Path == EScoutReceipt::Reroll || Path == EScoutReceipt::NormalHitReroll;
     const bool bSave = Path == EScoutReceipt::Reroll || Path == EScoutReceipt::Keep;
@@ -1271,12 +1272,12 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 bDraw ? LiveCoreTacticalTest::Build(Test, Root, TEXT("game-Test")) :
                 bHit ? LoadNormalHit(Test, Root, 4, Attack) : bAllocate ? LoadScoutAllocation(Test, Root, 5) :
                 bSave ? LoadSnapArmour(Test, Root, 4) :
-                bNormal ? LoadNormalOrder(Test, Root, 2) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
+                bInPhase ? LoadInPhaseOrder(Test, Root, 2, bAssault) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
     { return false; }
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto Options = Pending->GetArrayField(TEXT("options"));
-    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), bCard ? 3 : bDraw ? 1 : bAllocate ? 5 : (bDie || bNormal) ? 2 : 4)) { return false; }
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), bCard ? 3 : bDraw ? 1 : bAllocate ? 5 : (bDie || bInPhase) ? 2 : 4)) { return false; }
     // Exercise both option orders. The original offer lists the decline first.
     if (bPay)
     {
@@ -1286,8 +1287,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
         Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
     }
-    const int32 Selection = bCard ? Attack : bAllocate ? 3 : (bDie || bDraw) ? 0 : bNormal ? 1 : 2;
-    const TCHAR* Viewer = (bAllocate || bDie || bNormal || bDraw || bCard) ? TEXT("player-a") : TEXT("player-b");
+    const int32 Selection = bCard ? Attack : bAllocate ? 3 : (bDie || bDraw) ? 0 : bInPhase ? 1 : 2;
+    const TCHAR* Viewer = (bAllocate || bDie || bInPhase || bDraw || bCard) ? TEXT("player-a") : TEXT("player-b");
     const FString Issued = Options[bPay ? 1 : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
@@ -1370,10 +1371,11 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 State.FiniteOptionLabel(bPay ? 1 : 0).Equals(TEXT("Keep die"), ESearchCase::CaseSensitive) &&
                 State.FiniteOptionLabel(bPay ? 0 : 1).Equals(TEXT("Command Re-roll (1 CP)"), ESearchCase::CaseSensitive))) { return false; }
         }
-        else if (bNormal)
+        else if (bInPhase)
         {
             if (!Test.TestTrue(TEXT("A selects the bearer at (1, 39) in the permuted pair"),
-                Access::UsesPlayerACredential(Client.Get()) && State.WeaponGroups && State.WeaponGroups->bNormalSquad &&
+                Access::UsesPlayerACredential(Client.Get()) && State.WeaponGroups && State.WeaponGroups->IsInPhaseSquad() &&
+                State.WeaponGroups->IsAssault() == bAssault &&
                 !State.WeaponGroups->bOverwatchSnap && State.FiniteOptionLabel(Selection).Equals(
                     TEXT("X 1.00   Y 39.00\n2 attacks   /   5 visible   /   4 in range"), ESearchCase::CaseSensitive))) { return false; }
         }
@@ -1381,7 +1383,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)) { return false; }
         Attempts.Reset();
         const FString Selected = State.Options[Selection].Id;
-        if (bNormal)
+        if (bInPhase)
         {
             const auto RejectStale = [&]()
             {
@@ -1396,7 +1398,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             State.ViewerPlayerId = TEXT("player-b");
             if (!RejectStale()) { return false; }
             State.ViewerPlayerId = Viewer;
-            Groups.NormalGameId = TEXT("other-game");
+            Groups.SquadGameId = TEXT("other-game");
             if (!RejectStale()) { return false; }
             Groups = Valid;
             --Groups.Revision;
@@ -1597,6 +1599,13 @@ bool FLiveCoreNormalHitReceiptsTest::RunTest(const FString&)
             !CheckScoutReceipt(*this, EScoutReceipt::NormalHitReroll, Attack)) { return false; }
     }
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAssaultOrderReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.AssaultOrderReceipts494", CreationFlags)
+bool FLiveCoreAssaultOrderReceiptsTest::RunTest(const FString&)
+{
+    return CheckScoutReceipt(*this, EScoutReceipt::AssaultGroup);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalOrderReceiptsTest,

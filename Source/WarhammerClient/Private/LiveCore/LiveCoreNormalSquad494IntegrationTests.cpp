@@ -191,7 +191,7 @@ private:
         {
             if (State.ProjectionVersion <= Previous->ProjectionVersion ||
                 State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
-                (bAssault && State.WeaponGroups) ||
+                (!State.WeaponGroups || !State.WeaponGroups->IsInPhaseSquad() || State.WeaponGroups->IsAssault() != bAssault) ||
                 Exact(State.Options[0].Id, State.Options[1].Id) ||
                 State.Options.ContainsByPredicate([](const FLiveCoreOption& Option)
                 { return !Option.bAvailable || Option.Id.IsEmpty() || Option.Label.IsEmpty(); }))

@@ -1,0 +1,149 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "568f339ce2f452f890163880d12d089b6cd82006",
+  "criteria": "ec347935e6e385b048b02fde354068740cc29cd4",
+  "runtimeSource": "e87893bf8da4c6c7d21544f3ab60c8a3b63409a8",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 999087793,
+    "executableSha256": "01553d54bda4042533b8d9c2fd41d42ecf2a8b7aacd7484b02a8ff6067d4343f",
+    "inventory": {
+      "privatePath": ".local/development/p5assaultorder494-outside-copy.json",
+      "sha256": "afe0fd96614bd155f33b5aadde7e56235b037e0f27c6b0546ff001be0657e77d"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5assaultorder494-package-result.json",
+      "sha256": "3d006f8412ef7e8decb446174594e3266486d46c8b6bc09a1deefdd3ce8b6f1a"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T190732Z-cb4133a6/uat-stdout.log",
+      "sha256": "3e490516d2018b801cc6c36e2ed9200599d93e41087c1c9f60758ede3e4ce79e"
+    },
+    "startedUtc": "2026-12-20T19:07:32.4050959Z",
+    "finishedUtc": "2026-12-20T19:09:41.3101025Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5assaultorder494-offline.json",
+    "sha256": "418fc741265358b820d028cba49163be3fb27ea4569e1f0e2f15a3279e32f355"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T191051Z-d09bb76badd24de8bd1c297598c76857/result.json",
+        "sha256": "f816de726effdf52b7bc083dff4898c3f89914f76fccda19e3ff5d19354aa497"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T191106Z-a58eb957439f40ab8d573b1d21a6aed6/result.json",
+        "sha256": "291807070abb89de20e58d06f6846c87c5a230445c6ac4dce800d697db993aab"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T191107Z-c7817a8a13124f749547c32c2b8ab951/receipt.json",
+        "sha256": "c5f918015116d564a5a29cfc3875a1c0c7ad4271e93cbbd798fa80208e2ea7f9"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 260,
+      "report": {
+        "privatePath": ".local/development/p5assaultorder494-unit-20261220T190945Z/result.json",
+        "sha256": "130d6f1a4d83d34d925a20274ae5ff0ea14e00a8233603336190d2b7debbd221"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T191155Z-c020c9f3a9414f4090a84a027a31c62c/result.json",
+        "sha256": "6c9276fdcb5939b3ee1ab2770096da75b162577b8cb465f8cd10fe3ed58f9966"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5assaultorder494-attach-result.json",
+        "sha256": "de84617f21666fe1c6dc21e517164775c2887adbbc03750bbf932673dc784ae7"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T191143Z-944c43bc10a74d21b27740fb0f1b363e/receipt.json",
+        "sha256": "1cf60474c97877f08dda0650b823bab4b079d3f493f63f11c4590136e0413ac0"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T191220Z-58993dcaa5264fb9a90ae9a1c4f92ce0/result.json",
+        "sha256": "1e27097e5e787b53e0416f80dce1e59d4b129ec0d0d021041e3bb95f276ab45a"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T191220Z-b97512c977d2437499c538bc2dae0c3d/receipt.json",
+        "sha256": "d7e4b1cf77bc97d475ce5cf7adcc4c1f38640980f7c2c600f08193232ffee14d"
+      }
+    },
+    "AssaultOrder494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5assaultorder494-ingress-20261220T191433Z/result.json",
+        "sha256": "408b7cd07ecf0fbc21d469491c628cb5c334ccafbe97f4d70e0850aa35c54337"
+      },
+      "resultSummary": "PASS - both histories confirm one Assault group at (1, 39), hits rolled 6 and 3, 1 CP each and A's unanswered Command Re-roll on 6.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5assaultorder494-real-recovery-check.json",
+        "sha256": "be6df034b8e016a67f4e50cf0ae88b5854e19444a4943eb03cf9b97c6f182a1c"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T191305Z-ecb58403126f4d7b9be8f2e2e2ec9612/receipt.json",
+        "sha256": "aa96baf5041f5f08a83a3859f26647cdd1eaab3433fd95fb7fdd81b62e366fd6"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 806,
+    "report": {
+      "privatePath": ".local/development/p5assaultorder494-verifier.json",
+      "sha256": "d84e4015d16a8833a8733f992ecb6671ef5b07a18bb4a09e0fd77f4f4d480056"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1330,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5assaultorder494-code.md",
+      "sha256": "f8fe6abd2e57c49831d93f91e5ce34d15ed0c9fc1575c65d99b3b16ea1de7fa2"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5assaultorder494-req.md",
+      "sha256": "a48addc10a5d91f0ec12b4129a0ff2dae54bee87af50d7fdb2fb94ab4571f448"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-assault-order-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 on Core 49.4.0. Two Scout squads with 1 CP each. First group chosen from two live, three and four covered synthetically. No hit re-roll submission. Linux remains untested.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}

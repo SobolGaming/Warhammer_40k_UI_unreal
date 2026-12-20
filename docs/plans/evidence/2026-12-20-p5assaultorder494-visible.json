@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "568f339ce2f452f890163880d12d089b6cd82006",
+  "criteria": "ec347935e6e385b048b02fde354068740cc29cd4",
+  "runtimeSource": "e87893bf8da4c6c7d21544f3ab60c8a3b63409a8",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 999087793,
+    "executableSha256": "01553d54bda4042533b8d9c2fd41d42ecf2a8b7aacd7484b02a8ff6067d4343f",
+    "inventory": {
+      "privatePath": ".local/development/p5assaultorder494-outside-copy.json",
+      "sha256": "afe0fd96614bd155f33b5aadde7e56235b037e0f27c6b0546ff001be0657e77d"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5assaultorder494-package-result.json",
+      "sha256": "3d006f8412ef7e8decb446174594e3266486d46c8b6bc09a1deefdd3ce8b6f1a"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "d9403e571ab184076e358d7966ba61c1fc0d5346",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5assaultorder494-visible-20261220T191709Z-58b97ecbb08c4944be8679f418060aed/result.json",
+    "sha256": "ef98d0913741e43a37636caa8160e947068732002e6abd45679d45e79c9911a9"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T19:17:09.6909393Z",
+    "finishedUtc": "2026-12-20T19:20:47.1061812Z",
+    "gameLifetimeSeconds": 214.7607646,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 15,
+    "index": {
+      "privatePath": ".local/development/p5assaultorder494-visible-captures/index.json",
+      "sha256": "f924309e0f495660fd49bec0cc086a1b3d189a0d3980aef8556f0ce913000976"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5assaultorder494-screen-verify.json",
+    "sha256": "dfaff416c58f6ee07cb8619b1ce4d84e80e574b22406b2e9277d414cc5c25497"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5assaultorder494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T19:20:49.5247192Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5assaultorder494-visible-20261220T191709Z-58b97ecbb08c4944be8679f418060aed/native.log",
+    "sha256": "f0fc7c5586806bbf7cdd5140ce8e7b3e5ae1e377831ad09c87f96d73bf38692a"
+  },
+  "closeMarkers": 1,
+  "P5-ASSAULT2-V1": "At revision 131 A saw two Assault rifles with two attacks and five visible targets each. The Scout at (1,40.8) had two in range and (1,39) had four. Refresh and handoff preserved both with zero accepted actions. B saw a waiting message without controls.",
+  "P5-ASSAULT2-V2": "A chose (1,39) once. The client showed HTTP 200, one accepted and committed action, revision 135, 1 CP and 0 VP each. Core rolled 4 and 5. A saw attack one’s hit die of 4 and left the offer unanswered.",
+  "limits": "Windows x64 on Core 49.4.0. Two Scout squads with 1 CP each. First group chosen from two live, three and four covered synthetically. No hit re-roll submission. Linux remains untested."
+}

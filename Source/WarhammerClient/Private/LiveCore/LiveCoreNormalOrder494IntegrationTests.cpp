@@ -7,11 +7,11 @@ namespace LiveCoreSnap494Integration
 {
 // The two public histories check A's earlier move, B's decline and the
 // physical weapon contribution. This client only submits the current group ID.
-class FNormalOrderCheck final : public IAutomationLatentCommand
+class FScoutOrderCheck final : public IAutomationLatentCommand
 {
 public:
-    FNormalOrderCheck(FAutomationTestBase* InTest, FString InId)
-        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()) {}
+    FScoutOrderCheck(FAutomationTestBase* InTest, FString InId, bool bInAssault)
+        : Test(InTest), Id(MoveTemp(InId)), bAssault(bInAssault), Started(FPlatformTime::Seconds()) {}
 
     virtual bool Update() override
     {
@@ -24,7 +24,7 @@ public:
             return false;
         }
         if (FPlatformTime::Seconds() - Started > 155.0)
-        { return Finish(TEXT("Normal weapon order timed out. Discard this game without retrying.")); }
+        { return Finish(TEXT("Scout weapon order timed out. Discard this game without retrying.")); }
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
         const bool bA = Step != EStep::WaitB && Step != EStep::ResultB;
@@ -102,8 +102,9 @@ private:
     bool Inventory(const FLiveCoreState& State, FString& Selected)
     {
         if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
-            !State.WeaponGroups || !State.WeaponGroups->bNormalSquad || State.WeaponGroups->bOverwatchSnap ||
-            State.WeaponGroups->NormalGameId.IsEmpty() || !Exact(State.WeaponGroups->RequestId, State.RequestId) ||
+            !State.WeaponGroups || !State.WeaponGroups->IsInPhaseSquad() || State.WeaponGroups->IsAssault() != bAssault ||
+            State.WeaponGroups->bOverwatchSnap ||
+            State.WeaponGroups->SquadGameId.IsEmpty() || !Exact(State.WeaponGroups->RequestId, State.RequestId) ||
             State.WeaponGroups->Revision != State.ProjectionRevision ||
             !Exact(State.WeaponGroups->ShooterId, TEXT("army-alpha:scout-redeploy-unit")) ||
             !Exact(State.WeaponGroups->TargetId, TEXT("army-beta:scout-redeploy-unit")) ||
@@ -173,6 +174,7 @@ private:
 
     FAutomationTestBase* Test;
     FString Id;
+    bool bAssault;
     double Started;
     TSharedPtr<FLiveCoreSession> Session;
     FLiveCoreSnap494TestAccess Requests;
@@ -189,7 +191,17 @@ bool FLiveCoreNormalOrder494RealTest::RunTest(const FString& Parameters)
 {
     FString Id;
     if (!LiveCoreSnap494Integration::ReadGame(*this, LiveCoreSnap494Integration::NormalOrderGame, Id)) { return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FNormalOrderCheck(this, Id));
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutOrderCheck(this, Id, false));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAssaultOrder494RealTest,
+    "Warhammer.LiveCore.Shooting.AssaultOrder494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAssaultOrder494RealTest::RunTest(const FString&)
+{
+    FString Id;
+    if (!LiveCoreSnap494Integration::ReadGame(*this, LiveCoreSnap494Integration::AssaultOrderGame, Id)) { return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutOrderCheck(this, Id, true));
     return true;
 }
 #endif
