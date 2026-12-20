@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 426, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 427, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P6-HUD2 — Keep the Action panel stable during path review
+
+[PR #91](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/91) merged at 2026-12-20 07:24:04 UTC as `92303c796375b03c3fff129ca5ee5ee5fe4d3abe`. Branch `codex/p6-compact-actions` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. [P4-FURY2](#p4-fury2--move-the-forgefiend-toward-the-selected-surge-target) exposed a layout problem. Returning from a long review to a shorter editor at 1201 × 721 could move the Review button under a stationary pointer.
+
+### Implementation
+
+- [ ] Reserve the Action panel’s scrollbar width when content fits. Preserve the active scrolling behavior and the approved HUD design. Leave other panels unchanged.
+- [ ] Verify consistent layout width as content switches between fitting and overflowing. Keep panel wheel events separate from camera zoom.
+- [ ] Preserve the separation between reviewing, editing and explicitly confirming the path. Keep session, submission and Core handling unchanged.
+
+### Verification
+
+- [ ] Run fresh CODE and requirements reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated `Warhammer.LiveCore.Shooting.FurySurgeSession` test.
+- [ ] **P6-HUD2-V1 — Keep Review draft stable after editing.** Open the prepared session in a 1201 × 721 window. Hand off to B, choose the Rangers and enter the straight Surge. Review and scroll to Edit draft. Check the board camera stays put. After editing, sample at least three idle frames over several seconds to compare wrapping, scrollbar and button position. Verify one click restores the same preview without resizing or submitting.
+- [ ] **P6-HUD2-V2 — Confirm without resizing.** Scroll to Confirm Surge and submit once. Expect HTTP 200, two total acceptances and one moved Forgefiend at the reviewed pose. Check for no preview, five stationary Rangers, A at 2 CP and B at 1 CP. Leave B’s Movement choice unanswered, hand back privately and verify A cannot act.
+
+Codex runs both merge-blocking checks in one visible packaged Windows x64 game for up to ten minutes. Follow [the complete setup, launch and verification procedure](../development/p6-compact-actions.md) and record the UTC date, tester, source, package, Core, results and private captures. No new design decision or owner retest is required.
 
 ## P4-BF3 — Move five Rangers under Swift as the Wind
 
@@ -3450,7 +3468,7 @@ Implementation:
 Verification:
 
 - [ ] Begin with a bounded representative preference/HUD corpus, then close every supported field/widget/attribute and import/export/reimport route. Compare semantic state and rendered layout; successful YAML parsing is insufficient.
-- [ ] **P6-HUD2-V1 — Compact Action panel stability.** Deferred from P4-FURY2. Codex should repeat [the Surge review and edit](../development/p4-forgefiend-surge.md#p4surgepath-v2--review-and-confirm-the-surge) on the P6 repair candidate with Core 49.3.0 in a 1201 × 721 Windows x64 game window. Scroll down before editing. Check that the editor and Review button keep their positions while idle, review again without resizing, then confirm once. Record repeated private captures with timestamps and compare revisions and acceptance counts. This blocks the layout fix, separate from the completed movement proof.
+[P6-HUD2](#p6-hud2--keep-the-action-panel-stable-during-path-review) owns the compact Action panel stability check from P4-FURY2, including the 1201 × 721 idle captures and confirmation after editing.
 - [ ] Cover long labels, narrow/high-DPI windows, overflow, stale/unknown fields, malformed files, active/inactive/extension preservation and safe recovery. Keep viewer-private data out of previews, traces and crash output.
 - [ ] Review and test any reused deferred profile code before product integration. Historical 727 recipes remain a coverage inventory until materialized and executed, not a blanket gate before ordinary feature progress.
 
