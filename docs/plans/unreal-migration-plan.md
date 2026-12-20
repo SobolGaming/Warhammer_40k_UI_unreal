@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 537, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 538, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SQUAD7 — Declare Normal fire with all five Scout rifles eligible
+
+[PR #128](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/128) merged at 2026-12-20 22:07:51 UTC as `d72163fd3fca893d8ff905ad6110a529edaf2fd1`. Branch `codex/p5-full-squad-494` starts there. Extend [Normal shooting](../development/p5-solo-scout-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Let A declare Normal shooting when all five Scout rifles are eligible. Keep all five physical copies visible and individually selectable. Preserve one to four eligible rifles, Assault, Snap and other shooting paths.
+- [ ] Offer every nonempty subset and explicit Hold Fire for all five rifles. Honor Core’s order, current request, viewer, model, weapon, profile, target and line of sight. Reject stale, malformed and contradictory offers. No inferred firing choice.
+- [ ] Verify all 31 nonempty subsets and Hold fire synthetically. In a fresh game with five available rifles, review and submit two of them once. Verify both histories, the individual weapons and the unanswered group choice.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Normal declaration test on Core 49.4.0.
+- [ ] **P5-SQUAD7-V1 — Inspect and revise.** Open A's prepared game. Check all five eligible rifles. Select all five, review and cancel. Toggle and refresh. Pass to B and back. Review holding fire, cancel and check zero accepted actions.
+- [ ] **P5-SQUAD7-V2 — Confirm two rifles.** Select the indicated rifles in reverse order. Review, cancel and review again. Confirm once. Check one committed action, HTTP 200, 1 CP each, both groups and the two histories. Leave the group choice open.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-full-squad-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Five-group detail, other reasons and Linux remain open.
+
 
 ## P5-SQUAD6 — Choose whether to fire the only eligible Scout rifle
 
