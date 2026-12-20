@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 430, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 431, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,14 +14,14 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Add 49.4.0 only to the explicit Windows preparation and standalone development server profiles, with a separate checkout, runtime, install receipt and verified build. Leave the sibling untouched.
-- [ ] Preserve defaults, earlier proof profiles and the client launchers. Reject 49.4.0 delayed spectators. Attach checks catalog access and cannot attest a running server’s build.
-- [ ] Record contract and capability changes. Keep client adaptation, game actions and delayed reveal checks in subsequent PRs.
+- [x] Add 49.4.0 only to the explicit Windows preparation and standalone development server profiles, with a separate checkout, runtime, install receipt and verified build. Leave the sibling untouched.
+- [x] Preserve defaults, earlier proof profiles and the client launchers. Reject 49.4.0 delayed spectators. Attach checks catalog access and cannot attest a running server’s build.
+- [x] Record contract and capability changes. Keep client adaptation, game actions and delayed reveal checks in subsequent PRs.
 
 ### Verification
 
-- [ ] Obtain fresh independent CODE and requirements reviews on the frozen implementation. Run launcher, credential, runtime profile, package guard, stop, spectator and Python controls including unsupported client selections and wrong provenance.
-- [ ] Prepare and verify the 3,512-resource Python 3.14 installation, clean source and unchanged reference. Check Managed readiness, non-owning Attach, survival and normal owner shutdown.
+- [x] Obtain fresh independent CODE and requirements reviews on the frozen implementation. Run launcher, credential, runtime profile, package guard, stop, spectator and Python controls including unsupported client selections and wrong provenance.
+- [x] Prepare and verify the 3,512-resource Python 3.14 installation, clean source and unchanged reference. Check Managed readiness, non-owning Attach, survival and normal owner shutdown.
 - [ ] **P10-R494-V1 — Check the existing default.** Codex runs one packaged Windows x64 game for up to ten minutes on the new scripts with the unchanged PR #92 executable from `3699249`. Follow the [full setup, command and evidence steps](../development/p10-core494-runtime.md#p10-r494-v1--check-the-existing-default) below the host checks. Omit the version switch. Click Create a game once, let startup finish, verify the first issued player choice, close and check the owned 49.3.0 receipt. This blocks merge and requires no owner design review. It covers only the default path.
 
 ### Ordered follow-ups
@@ -29,6 +29,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 1. **P10-C494** adds explicit player selection to both launchers, package tests and the native client. Bind creation, metadata, command receipts and recovery to one exact pair, reject mixed identities and retain 49.3.0 as the default. Verify both directions and reuse the identical creation bytes with a fresh private seed.
 2. **P5** verifies the corrected stratagem descriptor, decline and target submission in separate increments, then the optional Charge Move decline. Reproduce each fix against the selected runtime before retiring its UI restriction. Preserve the earlier HTTP 400 results. Retest [the Normal shooting timeout](https://github.com/SobolGaming/Warhammer_40k_AI/issues/875) separately before enabling a second Ranger rifle. Two independent 49.3.0 games exceeded 120 s and 300 s. The latter received no headers. Both outcomes are unknown and neither command was retried.
 3. **P7** verifies delayed secondary visibility independently before broadening spectator support. **P10** tracks the new faction content and public choices in the linked comparison. Change the default only after reviewing affected client paths and retaining exact-version access to historical sessions. Linux execution remains deferred until a native machine is available.
+
+### Windows verification
+
+[PR #93](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/93) used scripts at `f5716be9435f27af74b24d50906bc0d53fb51689` with 49.4.0 at `743670faed17002c2dfbb846c682e4aa34f8c23e`. The first preparation stopped at the path guard because the default Python path traversed a junction. The guide now resolves the physical interpreter path. With that correction Codex verified the installed Python 3.14 package, source identity, Managed readiness, Attach health and non-ownership, host survival and normal owner shutdown on 2026-12-20 UTC. [All 744 offline checks and both source reviews passed](evidence/2026-12-20-core494-native.json). Client gameplay on 49.4.0 remains pending.
 
 ## P6-HUD2 — Keep the Action panel stable during path review
 

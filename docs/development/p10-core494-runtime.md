@@ -18,7 +18,7 @@ if (!(Test-Path -LiteralPath $ref)) {
     if ($LASTEXITCODE) { throw 'Reference checkout failed.' }
 }
 if ((git -C $ref rev-parse HEAD) -cne $pin -or $LASTEXITCODE) { throw 'Check the reference commit.' }
-$python = & ./.local/core-49.3.0/Scripts/python.exe -I -B -c 'import sys; print(sys._base_executable)'
+$python = & ./.local/core-49.3.0/Scripts/python.exe -I -B -c 'import os, sys; print(os.path.realpath(sys._base_executable))'
 if ($LASTEXITCODE) { throw 'Check Python 3.14.' }
 & ./scripts/Prepare-CoreDevelopmentRuntime.ps1 -CoreVersion 49.4.0 -ReferenceCoreRoot $ref -PythonExecutable $python
 ```
