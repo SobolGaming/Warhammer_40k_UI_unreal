@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 427, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 428, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Reserve the Action panel’s scrollbar width when content fits. Preserve the active scrolling behavior and the approved HUD design. Leave other panels unchanged.
-- [ ] Verify consistent layout width as content switches between fitting and overflowing. Keep panel wheel events separate from camera zoom.
-- [ ] Preserve the separation between reviewing, editing and explicitly confirming the path. Keep session, submission and Core handling unchanged.
+- [x] Reserve the Action panel’s scrollbar width when content fits. Preserve the active scrolling behavior and the approved HUD design. Leave other panels unchanged.
+- [x] Verify consistent layout width as content switches between fitting and overflowing. Keep panel wheel events separate from camera zoom.
+- [x] Preserve the separation between reviewing, editing and explicitly confirming the path. Keep session, submission and Core handling unchanged.
 
 ### Verification
 
-- [ ] Run fresh CODE and requirements reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated `Warhammer.LiveCore.Shooting.FurySurgeSession` test.
+- [x] Run fresh CODE and requirements reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated `Warhammer.LiveCore.Shooting.FurySurgeSession` test.
 - [ ] **P6-HUD2-V1 — Keep Review draft stable after editing.** Open the prepared session in a 1201 × 721 window. Hand off to B, choose the Rangers and enter the straight Surge. Review and scroll to Edit draft. Check the board camera stays put. After editing, sample at least three idle frames over several seconds to compare wrapping, scrollbar and button position. Verify one click restores the same preview without resizing or submitting.
 - [ ] **P6-HUD2-V2 — Confirm without resizing.** Scroll to Confirm Surge and submit once. Expect HTTP 200, two total acceptances and one moved Forgefiend at the reviewed pose. Check for no preview, five stationary Rangers, A at 2 CP and B at 1 CP. Leave B’s Movement choice unanswered, hand back privately and verify A cannot act.
 
 Codex runs both merge-blocking checks in one visible packaged Windows x64 game for up to ten minutes. Follow [the complete setup, launch and verification procedure](../development/p6-compact-actions.md) and record the UTC date, tester, source, package, Core, results and private captures. No new design decision or owner retest is required.
+
+### Windows checks on 2026-12-20
+
+[PR #92](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/92) uses runtime `3699249737c38c35e0d01cd0cfd48c3871d4d876` on Windows x64 with UE 5.8.3 and Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. Codex verified the copied package and [all 941 automated checks and both source reviews](evidence/2026-12-20-p6compact-native.json).  PASS - both players confirm B's target, one 5-inch Surge and B's unanswered Movement choice. Other resolutions, accessibility settings, unrelated panels and Linux remain unverified in this slice.
+
+### Verified Windows copy
+
+The Windows x64 Development Game built from `3699249` has 50 files (993,906,865 bytes). The nested executable SHA-256 is `7abc9e81126e13e92bc82ee9b5be35938b6ce33a9a6bf85d245dddf38d31a2a8`. On this workstation, start Core and prepare a fresh disposable game using the [two-terminal setup](../development/p6-compact-actions.md#dedicated-game). Use this absolute command in place of the final two launcher lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6compact\3699249\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-BF3 — Move five Rangers under Swift as the Wind
 

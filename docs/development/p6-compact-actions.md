@@ -4,6 +4,14 @@ Use the frozen candidate on `codex/p6-compact-actions` with Core 49.3.0 at `c343
 
 This check reproduces the [compact layout issue seen during the Surge](../plans/unreal-migration-plan.md#p4-fury2--move-the-forgefiend-toward-the-selected-surge-target). Use the same disposable setup and verification script. The panel should stay still while the game is idle, even near the point at which a scrollbar appears. Other Surge sources, multiple targets or moving models, waypoints, the following Movement action and Linux are outside this check. Core determines the allowance, validates the path and advances play. The preview is advisory.
 
+## Verified Windows copy
+
+The Windows x64 Development Game built from `3699249` has 50 files (993,906,865 bytes). The nested executable SHA-256 is `7abc9e81126e13e92bc82ee9b5be35938b6ce33a9a6bf85d245dddf38d31a2a8`. On this workstation, start Core and prepare a fresh disposable game using the two-terminal setup below. Use this absolute command in place of the final two launcher lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6compact\3699249\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.

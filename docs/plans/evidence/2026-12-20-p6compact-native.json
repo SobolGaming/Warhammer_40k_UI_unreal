@@ -1,0 +1,136 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "92303c796375b03c3fff129ca5ee5ee5fe4d3abe",
+  "criteria": "9ba47bf2cd88c6a31f570e7a0bb1b4956b659f65",
+  "runtimeSource": "3699249737c38c35e0d01cd0cfd48c3871d4d876",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 993906865,
+    "executableSha256": "7abc9e81126e13e92bc82ee9b5be35938b6ce33a9a6bf85d245dddf38d31a2a8",
+    "inventory": {
+      "privatePath": ".local/development/p6compact-outside-copy.json",
+      "sha256": "e1257b0caa074eed72af4c9b1fad54d3be9fe6ac774b7d74f6ae1d484b2affc6"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6compact-package-result.json",
+      "sha256": "dba049b0ae1242669df0e2fb575c9f1531c6ec213943bebc7d20953417ba6a58"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T072526Z-1f809676/uat-stdout.log",
+      "sha256": "0c4deee331fc4e97d3b42511b3e168b74dde22f9798d493e817f4af333f913ef"
+    },
+    "startedUtc": "2026-12-20T07:25:26.6963296Z",
+    "finishedUtc": "2026-12-20T07:27:16.6837807Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 33,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 29,
+    "test_start_client.py": 26
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p6compact-offline.json",
+    "sha256": "8d10d4a9ce12c238e9c256017db4a05ad2185564afadaf3a280cdf97917567e8"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T072816Z-35ff294698554523a8cb6a00804de659/result.json",
+        "sha256": "4c1112eea82505475908c214ac5d025b0223587f196302457d2c539ba2edc176"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T073230Z-bd74fbc20bd2466bbc12596d36a2426d/result.json",
+        "sha256": "6c749b84baaaa74907a0646949362b7ec6ed816bd51dad27d25a52fbe7014509"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 205,
+      "report": {
+        "privatePath": ".local/development/p6compact-unit-20261220T072720Z/result.json",
+        "sha256": "ef4177a0c191885cc62373fca8bd35611721c93dc9fa3295d7637f19efafef2b"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T073321Z-fef0898688354e299c8e7403de0e51d3/result.json",
+        "sha256": "9af6fca37660a47f028b55e88aaefef66747bdfdad7751498f0ecfb87f152a7c"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p6compact-attach-result.json",
+        "sha256": "43b7990afd32c728dd834fb8d0d37fd0e4da36bb1ff91b7847a85e343cff0337"
+      }
+    },
+    "FurySurgeSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p6compact-ingress-20261220T073714Z/result.json",
+        "sha256": "6cad892b45da720434da7ef316ebf41a119908a5b3272e9edc2a112913559051"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 528,
+    "report": {
+      "privatePath": ".local/development/p6compact-verifier.json",
+      "sha256": "41352172ecb60e9c8f86d3a4ddb38f388c3c269ee4d1c6ffcc87cee3a155517d"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261220T073346Z-99907d1f1e9c406abc51452c13bf90a4/receipt.json",
+      "sha256": "e9554fc34bf70d4d500786c582944ead3b2f560e5c8e53201fdf5e1748345c6f"
+    },
+    "normalExitSeconds": 4.876687,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p6compact-real-outer-stop.json",
+    "sha256": "481a8107233414f365cdd0b03ecd46752a738702b78c46db8e320fd3239ebee7"
+  },
+  "testsFinishedUtc": "2026-12-20T07:38:04.0036676Z",
+  "liveVerification": {
+    "privatePath": ".local/development/p6compact-real-recovery-check.json",
+    "sha256": "1b96523e994c1e9125d01bff69e22511ff1a719c87f34fb8fba024792cb405ee"
+  },
+  "observations": "PASS - both players confirm B's target, one 5-inch Surge and B's unanswered Movement choice.",
+  "buildNotes": "The build repeated C4701 warnings in the existing E02 proof.",
+  "automatedPassed": 941,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p6compact-code.md",
+      "sha256": "8c983c138a3c13d03d8d264df437b1afbf19e0e3c309a5d16e99ccfa687e2cfb"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p6compact-req.md",
+      "sha256": "cebc0109e22c4f05c575724c78d19b927d4b642688a0c6d12a13daeded38f104"
+    }
+  },
+  "commands": [
+    "See docs/development/p6-compact-actions.md for the Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long dedicated live test only the server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the separate owner receipt."
+  ],
+  "limits": "Other resolutions, accessibility settings, unrelated panels and Linux remain unverified in this slice.",
+  "superseded": []
+}
