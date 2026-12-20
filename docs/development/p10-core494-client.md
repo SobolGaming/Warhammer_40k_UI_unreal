@@ -6,6 +6,28 @@ For opt-in play use `-CoreVersion 49.4.0` in PowerShell or `--core-version 49.4.
 
 Use a server you have identified independently. Catalog access alone cannot establish the running build. A mismatched Attach endpoint can receive a create request before its first versioned response. If creation is uncertain, do not retry or switch builds. Preserve the diagnostic privately. Keep 49.3.0 and 49.4.0 sessions separate.
 
+## Verified Windows copy
+
+Follow the V1–V3 instructions below. For the prepared package on this machine, replace each client launch block with the corresponding absolute command below. Run each launch once. Start the separate server before V2.
+
+**V1** Managed 49.4.0
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.4.0 -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\client494\61246ab\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+**V2** Attach 49.4.0 with the separate server already running
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\client494\61246ab\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+**V3** Managed default
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\client494\61246ab\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Build and test
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
