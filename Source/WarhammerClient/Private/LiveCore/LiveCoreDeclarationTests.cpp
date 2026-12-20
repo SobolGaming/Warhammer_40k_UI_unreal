@@ -1833,7 +1833,8 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
     TestTrue(TEXT("Invalid pool"), Blocked(ReplaceAll(TEXT(":pool-001"), TEXT(":pool-000"))));
     TestTrue(TEXT("Unsafe sequence"), Blocked(ReplaceAll(TEXT("attack-sequence:view-result-"), TEXT("attack-sequence:bad/"))));
     TestTrue(TEXT("Out-of-phase sequence"), Blocked(ReplaceAll(TEXT("attack-sequence:"), TEXT("out-of-phase-attack-sequence:"))));
-    TestTrue(TEXT("Consistently out of range"), LoadNormalHit(*this, Root, 7, 1) && Blocked(DeclarationWire(Root)));
+    TSharedPtr<FJsonObject> InvalidDie;
+    TestTrue(TEXT("Consistently out of range"), LoadNormalHit(*this, InvalidDie, 7, 1) && Blocked(DeclarationWire(InvalidDie)));
     const auto Generic = [&](const FString& Wire)
     {
         return Read(Wire) && State.DecisionPresentation == Presentation::FiniteOptions && !State.NormalHit &&
@@ -1849,7 +1850,50 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
     Origin->SetNumberField(TEXT("successor_index"), 2);
     Token->SetObjectField(TEXT("split_origin"), Origin);
     TestTrue(TEXT("An invalid split index does not confirm a formation"), Blocked(DeclarationWire(Root)));
+    Origin->SetNumberField(TEXT("successor_index"), 0);
+    TestTrue(TEXT("An unrelated split on a Scout cannot enable ordinary actions"), Blocked(DeclarationWire(Root)));
     Token->RemoveField(TEXT("split_origin"));
+    TestTrue(TEXT("Split checks use the original valid die"), Read(DeclarationWire(Root)) &&
+        State.NormalHit && State.NormalHit->Die == 3);
+
+    // Add a separate physical unit with two members from PreviousUnit.
+    // The expected ID is independent of the client implementation.
+    for (int32 Index : {0, 1})
+    {
+        TSharedPtr<FJsonObject> WithSplit;
+        if (!LoadNormalHit(*this, WithSplit, 3, 1)) { return false; }
+        const auto Alt = WithSplit->GetObjectField(TEXT("projection"));
+        const auto AltBoard = Alt->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+            ->GetObjectField(TEXT("models_by_id"));
+        const auto AltCards = Alt->GetObjectField(TEXT("model_display_by_id"));
+        const auto AltUnits = Alt->GetObjectField(TEXT("unit_display_by_id"));
+        const auto Unit = MakeShared<FJsonObject>(*AltUnits->GetObjectField(TEXT("army-beta:scout-redeploy-unit")));
+        const FString Physical = FString(TEXT("PreviousUnit:split:c9f5d5e4835233d1770dc6ce4a86be511b395127f1bcba4c31867a9e96324a8e:")) +
+            FString::FromInt(Index);
+        Unit->SetStringField(TEXT("unit_instance_id"), Physical);
+        TArray<TSharedPtr<FJsonValue>> Members;
+        Origin->SetNumberField(TEXT("successor_index"), Index);
+        for (const TCHAR* Name : {TEXT("PreviousUnit:1"), TEXT("PreviousUnit:2")})
+        {
+            const auto Model = MakeShared<FJsonObject>(*Token);
+            const auto Detail = MakeShared<FJsonObject>(*Cards->GetObjectField(Id));
+            for (const auto& Part : {Model, Detail})
+            {
+                Part->SetStringField(TEXT("model_instance_id"), Name);
+                Part->SetStringField(TEXT("unit_instance_id"), Physical);
+            }
+            Model->SetStringField(TEXT("rules_unit_instance_id"), Physical);
+            Model->SetObjectField(TEXT("split_origin"), MakeShared<FJsonObject>(*Origin));
+            AltBoard->SetObjectField(Name, Model);
+            AltCards->SetObjectField(Name, Detail);
+            Members.Add(Str(Name));
+        }
+        Unit->SetArrayField(TEXT("model_instance_ids"), Members);
+        AltUnits->SetObjectField(Physical, Unit);
+        TestTrue(TEXT("Core split identity preserves the original finite options"), Generic(DeclarationWire(WithSplit)));
+        AltBoard->GetObjectField(TEXT("PreviousUnit:2"))->RemoveField(TEXT("split_origin"));
+        TestTrue(TEXT("A partial split is not a formation"), Blocked(DeclarationWire(WithSplit)));
+    }
 
     // A different roster can use a larger squad with the same unit ID.
     // Preserve finite actions only for full, consistent membership.

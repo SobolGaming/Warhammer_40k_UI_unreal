@@ -5,6 +5,9 @@
 #include "Migration/CoreBoundaryEvidence.h"
 #include "Dom/JsonObject.h"
 #include "Hash/Blake3.h"
+#include "IPlatformCrypto.h"
+#include "PlatformCryptoTypes.h"
+#include "Misc/SecureHash.h"
 #include "HAL/PlatformMisc.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
@@ -4254,6 +4257,41 @@ bool OtherOpeningLedger(const TSharedPtr<FJsonObject>& Projection)
     return bOtherTransaction || Exact(SharedOrder, TEXT("BA"));
 }
 
+// Match Core's SplitUnitOrigin identity on the wire. The split ID is
+// UTF-8, and every member retains its original model namespace.
+bool ScoutSplitMatches(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const FString& Physical, const TSharedPtr<FJsonObject>& Origin)
+{
+    FString Source, Split;
+    int64 Index = 0;
+    TArray<FString> Members;
+    const auto Card = Object(Object(Projection, TEXT("unit_display_by_id")), *Physical);
+    if (!Origin || Origin->Values.Num() != 3 ||
+        !String(Origin, TEXT("source_unit_instance_id"), Source) || !SafeId(Source) ||
+        !String(Origin, TEXT("split_id"), Split) || !SafeId(Split) ||
+        !Revision(Origin, TEXT("successor_index"), Index) || (Index != 0 && Index != 1) ||
+        !StringIds(Card, TEXT("model_instance_ids"), Members) || Members.IsEmpty()) { return false; }
+
+    const FTCHARToUTF8 Bytes(*Split);
+    const TArrayView<const uint8> Input(reinterpret_cast<const uint8*>(Bytes.Get()), Bytes.Length());
+    TArray<uint8> Hash;
+    auto Crypto = IPlatformCrypto::Get().CreateContext();
+    if (!Crypto.IsValid() || !Crypto->CalcSHA256(Input, Hash) || Hash.Num() != 32) { return false; }
+    const FString Expected = Source + TEXT(":split:") + BytesToHex(Hash.GetData(), Hash.Num()).ToLower() +
+        (Index == 0 ? TEXT(":0") : TEXT(":1"));
+    if (!Exact(Physical, Expected)) { return false; }
+    const auto Signature = OfferDigest(Origin);
+    for (const FString& Id : Members)
+    {
+        const auto Member = Object(Models, *Id);
+        const auto Other = Object(Member, TEXT("split_origin"));
+        if (!Id.StartsWith(Source + TEXT(":"), ESearchCase::CaseSensitive) ||
+            !IsString(Member, TEXT("unit_instance_id"), *Physical) || !Other ||
+            !Exact(OfferDigest(Other), Signature)) { return false; }
+    }
+    return true;
+}
+
 // The board inspector deliberately clears placed-unit links for split
 // and attached formations. Keep the usual finite actions when independent
 // physical cards corroborate that board. A missing card is not a formation.
@@ -4262,6 +4300,7 @@ bool ScoutBoardHasComponents(const TSharedPtr<FJsonObject>& Projection, const TS
 {
     if (State.Models.IsEmpty() || !State.Models[0].PlacedUnitId.IsEmpty()) { return false; }
     TMap<FString, FString> FirstComponent;
+    TSet<FString> CheckedUnits;
     bool bAlternate = false;
     for (const auto& Model : State.Models)
     {
@@ -4269,14 +4308,23 @@ bool ScoutBoardHasComponents(const TSharedPtr<FJsonObject>& Projection, const TS
         FString Physical, Rules;
         if (!InspectorDetail(Projection, Row, Model, Physical) ||
             !String(Row, TEXT("rules_unit_instance_id"), Rules) || !SafeId(Rules)) { return false; }
-        if (const auto Origin = Object(Row, TEXT("split_origin")))
+        if (CheckedUnits.Contains(Physical)) { continue; }
+        CheckedUnits.Add(Physical);
+        const auto Card = Object(Object(Projection, TEXT("unit_display_by_id")), *Physical);
+        TArray<FString> Members;
+        const bool bSplit = Field(Row, TEXT("split_origin")).IsValid();
+        if (!StringIds(Card, TEXT("model_instance_ids"), Members)) { return false; }
+        for (const auto& MemberId : Members)
         {
-            FString Source, Split;
-            int64 Index = 0;
-            if (!String(Origin, TEXT("source_unit_instance_id"), Source) || !SafeId(Source) ||
-                !String(Origin, TEXT("split_id"), Split) || !SafeId(Split) ||
-                Origin->Values.Num() != 3 || !Revision(Origin, TEXT("successor_index"), Index) ||
-                (Index != 0 && Index != 1)) { return false; }
+            const auto Member = Object(Models, *MemberId);
+            if (!IsString(Member, TEXT("unit_instance_id"), *Physical) ||
+                !IsString(Member, TEXT("owner_player_id"), *Model.OwnerPlayerId) ||
+                !IsString(Member, TEXT("rules_unit_instance_id"), *Rules) ||
+                Field(Member, TEXT("split_origin")).IsValid() != bSplit) { return false; }
+        }
+        if (bSplit)
+        {
+            if (!ScoutSplitMatches(Projection, Models, Physical, Object(Row, TEXT("split_origin")))) { return false; }
             bAlternate = true;
         }
         if (Exact(Rules, Physical)) { continue; }
