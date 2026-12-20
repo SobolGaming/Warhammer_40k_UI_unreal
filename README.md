@@ -2,7 +2,9 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active or completed game on a running service.
 
-**[Reserve arrival methods](docs/development/p4-reserve-method-494.md)** on Core 49.4.0 let you choose Deep Strike or Strategic Reserves when Core offers both for a supported group. Choose before entering positions. Switching methods clears the positions and facing values. Verification covers local editing only. Leave the live arrival unanswered.
+**[Group arrivals](docs/development/p4-reserve-arrivals-494.md)** verify a three-model group from Strategic Reserves in round two of a 49.4.0 game. Select an offered method, enter positions and facing in the order shown, then review and confirm once. Core decides whether the group can arrive.
+
+**[Reserve arrival methods](docs/development/p4-reserve-method-494.md)** on Core 49.4.0 let you choose Deep Strike or Strategic Reserves when Core offers both for a supported group. Choose before entering positions. Switching methods clears the positions and facing values.
 
 **[Tactical discard privacy](docs/development/p5-tactical-privacy.md)** applies on 49.3.0 and 49.4.0. If discarding a card could reveal a private choice, the client disables the affected options. You can still keep the cards in New Orders and at the end of Command. A discard-only request with no safe options will remain blocked. This cannot protect games played through other clients.
 
