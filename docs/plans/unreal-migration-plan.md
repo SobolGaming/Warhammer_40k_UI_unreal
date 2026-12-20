@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 528, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 529, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL6 — Cycle through overlapping models with repeated clicks
+
+[PR #125](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/125) merged at 2026-12-20 21:20:03 UTC as `b95e3f7978191d4a321ab74075a84df59be8f532`. Branch `codex/p3-overlap-selection` starts there. Close the overlap part of [P3](#p3--complete-battlefield-presentation-picking-and-selection). Follow the repeated-click behavior of Arcade in `../Warhammer_40k_UI_arcade/src/warhammer40k_arcade_ui/state/selection.py`. Use the default Core **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` for the screen check.
+
+### Implementation
+
+- [ ] Keep nearest-hit picking on the first click and on hover. Identify overlapping tokens under the pointer and show the count and how to cycle. A hover alone cannot change the selected model.
+- [ ] On another primary click over the same ordered model IDs, advance through all hits and wrap to the first. Use ray entry and case-sensitive ID order. Preserve the inspector, UI and active ground targeting.
+- [ ] Clear the cycle when the clicked group, selection route, viewer, session or projection changes. Keep selection local. No gameplay command may be sent.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline, launcher, Windows builds, Unit and Camera including overlap and reset tests, Resources, Managed, Attach and default profile tests.
+- [ ] **P3-SEL6-V1 — Inspect an overlap.** Open the prepared deployment as A. Zoom toward B’s models. Hover over two overlapping tokens and verify the hint. Click three times and record the first, second and first again by ID or position. Check that hovering alone preserves selection.
+- [ ] **P3-SEL6-V2 — Reset selection.** Click empty ground and return to the overlap. Confirm the first model is selected again. Refresh and verify zero accepted actions. Close and verify that both players’ revisions and projection hashes are unchanged.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p3-overlap-selection.md). Both block merge. Record UTC, tester, exact source and executable hashes, Core, observations and private capture index. No owner retest is required. Physical groups and Linux remain open.
+
 
 ## P5-FI15 — Choose either Terror of Khorne target and show the Battle-shock result
 
