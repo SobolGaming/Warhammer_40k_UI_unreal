@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-SQUAD1** covers [Normal Scout shooting on Core 49.4](../development/p5-normal-squad-494.md).
+**P5-SQUAD1** in [PR #109](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/109) covers [Normal Scout shooting on Core 49.4](../development/p5-normal-squad-494.md). [1188 automated checks](evidence/2026-12-20-p5squad494-native.json) passed.
 
 **P5-SNAP8** in [PR #108](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/108) covers [Paid armour re-roll during Fire Overwatch on Core 49.4](../development/p5-overwatch-reroll-494.md). [1172 automated checks](evidence/2026-12-20-p5reroll494-native.json) and [both screen checks](evidence/2026-12-20-p5reroll494-visible.json) passed.
 
