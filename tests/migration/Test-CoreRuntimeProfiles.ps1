@@ -8,6 +8,9 @@ $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 . (Join-Path $repo 'scripts/CoreRuntimeProfile.ps1')
 function Assert-True([bool]$Condition, [string]$Message) { if (!$Condition) { throw $Message } }
 $current = Get-CoreRuntimeProfile
+$candidate = Get-CoreRuntimeProfile '49.4.0'
+Assert-True ($candidate.version -ceq '49.4.0' -and $candidate.commit -ceq '743670faed17002c2dfbb846c682e4aa34f8c23e' -and $candidate.resourceCount -eq 3512 -and
+    $candidate.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021') 'Host-only Core profile changed'
 $retained = Get-CoreRuntimeProfile '44.5.0'
 $previous = Get-CoreRuntimeProfile '44.3.33'
 $roster = Get-CoreRuntimeProfile '46.0.0'
@@ -18,16 +21,16 @@ Assert-True ($roster.version -ceq '46.0.0' -and $roster.commit -ceq 'fc52e9166ff
 Assert-True ($retained.commit -ceq '4f9bef0df2fb974d1285232a1009b8781926361d' -and $retained.resourceCount -eq 3130 -and
     $retained.build -ceq 'warhammer40k-core-v2:runtime-tree-sha256-v1:0443ce4bc405aad1737ec9a396948775010df933bd75144f6ab9ff54152118ba' -and !$retained.legacyProvenance) 'Retained handoff profile changed'
 Assert-True ($previous.commit -ceq '5f509724da25a2f6ded0c2739a8e7c84bdf59c91' -and $previous.resourceCount -eq 3116 -and $previous.legacyProvenance) 'Retained preview profile changed'
-$profiles = @($current, $roster, $retained, $previous)
+$profiles = @($candidate, $current, $roster, $retained, $previous)
 foreach ($property in @('sourceRoot', 'runtimeRoot', 'build', 'commit')) {
-    Assert-True (@($profiles | ForEach-Object { $_.$property } | Sort-Object -Unique).Count -eq 4) ('Core profiles must not share ' + $property)
+    Assert-True (@($profiles | ForEach-Object { $_.$property } | Sort-Object -Unique).Count -eq $profiles.Count) ('Core profiles must not share ' + $property)
 }
-foreach ($profile in @($current, $roster, $retained)) {
+foreach ($profile in @($candidate, $current, $roster, $retained)) {
     Assert-True ($profile.sourceRoot -ieq (Join-Path $repo ('.local/core-source-' + $profile.version)) -and
         $profile.runtimeRoot -ieq (Join-Path $repo ('.local/core-' + $profile.version)) -and
         $profile.provenanceLeaf -ceq '.development-provenance.json' -and !$profile.legacyProvenance) 'Newer profiles must use separate local source/runtime/provenance'
 }
-$cases = 6
+$cases = 7
 # Read fresh production parameter declarations, never run their top-level launch logic.
 foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prepare-CoreDevelopmentRuntime.ps1', 'Test-ClientPackage.ps1')) {
     $parameterTokens = $null; $parameterErrors = $null
@@ -37,13 +40,61 @@ foreach ($leaf in @('Start-Client.ps1', 'Start-CoreDevelopmentServer.ps1', 'Prep
     Assert-True ($parameters.Count -eq 1 -and $parameters[0].DefaultValue.SafeGetValue() -ceq '49.3.0') ('Profile consumer must explicitly default to 49.3: ' + $leaf)
     $validation = @($parameters[0].Attributes | Where-Object { $_.TypeName.Name -ceq 'ValidateSet' })
     $allowed = @($validation.PositionalArguments | ForEach-Object { $_.SafeGetValue() })
-    $expectedVersions = if ($leaf -ceq 'Prepare-CoreDevelopmentRuntime.ps1') { @('49.3.0', '46.0.0', '44.5.0') } else { @('49.3.0', '46.0.0', '44.5.0', '44.3.33') }
-    Assert-True ($validation.Count -eq 1 -and ($allowed -join ',') -ceq ($expectedVersions -join ',')) ('Profile consumer dropped an applicable retained profile: ' + $leaf)
+    $expectedVersions = switch ($leaf) {
+        'Prepare-CoreDevelopmentRuntime.ps1' { @('49.4.0', '49.3.0', '46.0.0', '44.5.0') }
+        'Start-CoreDevelopmentServer.ps1' { @('49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33') }
+        default { @('49.3.0', '46.0.0', '44.5.0', '44.3.33') }
+    }
+    Assert-True ($validation.Count -eq 1 -and ($allowed -join ',') -ceq ($expectedVersions -join ',')) ('Unexpected Core version choices in ' + $leaf)
     if ($leaf -in @('Prepare-CoreDevelopmentRuntime.ps1', 'Start-CoreDevelopmentServer.ps1')) {
         $bindings = @($parameterAst.FindAll({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -ceq '$runtimeProfile' }, $true))
         Assert-True ($bindings.Count -eq 1 -and $bindings[0].Right.Extent.Text -ceq 'Get-CoreRuntimeProfile $CoreVersion') ('Profile consumer must bind the requested profile: ' + $leaf)
     }
     $cases++
+}
+# Run only the Managed provenance checks, with one field changed at a time.
+$tokens = $null; $errors = $null
+$server = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repo 'scripts/Start-CoreDevelopmentServer.ps1'), [ref]$tokens, [ref]$errors)
+$guards = @($server.FindAll({ param($node)
+    $node -is [Management.Automation.Language.IfStatementAst] -and
+        $node.Clauses[0].Item1.Extent.Text.Contains('$provenance.')
+}, $true))
+Assert-True ($errors.Count -eq 0 -and $guards.Count -eq 3) 'Expected the Managed runtime provenance guards'
+$checkProvenance = [scriptblock]::Create(($guards.Extent.Text -join [Environment]::NewLine))
+$runtimeProfile = $candidate
+$CoreVersion = $candidate.version
+$expectedCommit = $candidate.commit
+$expectedBuild = $candidate.build
+$runtime = $candidate.runtimeRoot
+$valid = @{
+    status = 'INSTALLED_RUNTIME_PASS'; contractVersion = $CoreVersion; coreCommit = $expectedCommit
+    runtimeBuildId = $expectedBuild; runtimeResourceCount = $candidate.resourceCount
+    runtimeRoot = $runtime; referenceUnchanged = $true
+}
+$provenance = $valid.Clone()
+& $checkProvenance
+$cases++
+$wrong = @{
+    status = 'PREPARATION_FAILED'; contractVersion = $current.version; coreCommit = $current.commit
+    runtimeBuildId = $current.build; runtimeResourceCount = $current.resourceCount
+    runtimeRoot = $current.runtimeRoot; referenceUnchanged = $false
+}
+$malformed = @{
+    status = @($valid.status); contractVersion = @($valid.contractVersion); coreCommit = @($expectedCommit)
+    runtimeBuildId = @($expectedBuild); runtimeResourceCount = '3512'; runtimeRoot = @($runtime); referenceUnchanged = 'false'
+}
+foreach ($bad in @($wrong, $malformed)) {
+    foreach ($field in $bad.Keys) {
+        $provenance = $valid.Clone()
+        $provenance[$field] = $bad[$field]
+        $failure = $null
+        try { & $checkProvenance } catch { $failure = $_ }
+        Assert-True ($failure -and $failure.Exception.Message -cin @(
+            'Prepared Core runtime provenance differs.', 'Prepared Core version or provenance type differs.',
+            'Prepared runtime resource/path provenance differs.'
+        )) ('Expected a Managed provenance rejection for ' + $field)
+        $cases++
+    }
 }
 $tokens = $null; $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repo 'scripts/Prepare-CoreDevelopmentRuntime.ps1'), [ref]$tokens, [ref]$errors)

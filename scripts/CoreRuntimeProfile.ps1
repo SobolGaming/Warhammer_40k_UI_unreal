@@ -1,6 +1,6 @@
 # Exact development snapshots, not a claim of interchangeable sessions.
 function Get-CoreRuntimeProfile {
-    param([ValidateSet('49.3.0', '46.0.0', '44.5.0', '44.3.33')][string]$Version = '49.3.0')
+    param([ValidateSet('49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33')][string]$Version = '49.3.0')
     $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
     if ($Version -eq '44.3.33') {
         return [pscustomobject]@{
@@ -34,6 +34,19 @@ function Get-CoreRuntimeProfile {
             resourceCount = 3256
             sourceRoot = Join-Path $repository '.local/core-source-46.0.0'
             runtimeRoot = Join-Path $repository '.local/core-46.0.0'
+            provenanceLeaf = '.development-provenance.json'
+            legacyProvenance = $false
+        }
+    }
+    # Opt-in development profile. The default remains 49.3.0.
+    if ($Version -eq '49.4.0') {
+        return [pscustomobject]@{
+            version = $Version
+            commit = '743670faed17002c2dfbb846c682e4aa34f8c23e'
+            build = 'warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021'
+            resourceCount = 3512
+            sourceRoot = Join-Path $repository '.local/core-source-49.4.0'
+            runtimeRoot = Join-Path $repository '.local/core-49.4.0'
             provenanceLeaf = '.development-provenance.json'
             legacyProvenance = $false
         }

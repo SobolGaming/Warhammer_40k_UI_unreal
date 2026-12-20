@@ -4,7 +4,7 @@ param(
     [ValidateSet('Managed', 'Attach')][string]$Mode = 'Managed',
     [ValidateRange(1024, 65535)][int]$Port = 8765,
     [uri]$Endpoint,
-    [ValidateSet('49.3.0', '46.0.0', '44.5.0', '44.3.33')][string]$CoreVersion = '49.3.0',
+    [ValidateSet('49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33')][string]$CoreVersion = '49.3.0',
     [string]$CoreRoot,
     [ValidateRange(5, 120)][int]$ReadinessSeconds = 60,
     [switch]$DelayedSpectator
@@ -256,6 +256,14 @@ try {
     $python = Join-Path $runtime 'Scripts/python.exe'
     $provenance = Get-Content -LiteralPath (Join-Path $runtime $runtimeProfile.provenanceLeaf) -Raw | ConvertFrom-Json -AsHashtable -Depth 100
     if ($provenance.status -cne 'INSTALLED_RUNTIME_PASS' -or $provenance.coreCommit -cne $expectedCommit -or $provenance.runtimeBuildId -cne $expectedBuild) { throw 'Prepared Core runtime provenance differs.' }
+    # Reject JSON arrays, numeric strings and truthy "false" on the new profile.
+    if ($CoreVersion -ceq '49.4.0' -and (
+        $provenance.contractVersion -isnot [string] -or $provenance.contractVersion -cne $CoreVersion -or
+        $provenance.coreCommit -isnot [string] -or $provenance.runtimeBuildId -isnot [string] -or
+        $provenance.status -isnot [string] -or $provenance.runtimeRoot -isnot [string] -or
+        $provenance.referenceUnchanged -isnot [bool] -or
+        ($provenance.runtimeResourceCount -isnot [int] -and $provenance.runtimeResourceCount -isnot [long])
+    )) { throw 'Prepared Core version or provenance type differs.' }
     $expectedPythonHash = if ($runtimeProfile.legacyProvenance) { '8E0C2B85DAD09707B0DC6A9561F8E7AF0C303A59F9C00A6C0FE6E5829B48018E' } else { $provenance.pythonSha256 }
     if ((Get-FileHash -LiteralPath $python -Algorithm SHA256).Hash -cne $expectedPythonHash) { throw 'Prepared runtime Python identity differs; no runtime is installed automatically.' }
     $config = [IO.File]::ReadAllText((Join-Path $runtime 'pyvenv.cfg'))

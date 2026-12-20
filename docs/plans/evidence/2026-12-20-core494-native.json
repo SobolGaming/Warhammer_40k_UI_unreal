@@ -1,0 +1,71 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64",
+  "base": "b6b3f7b1417a113fbe0b54a7ae3a5d62d515aea3",
+  "criteria": "9e74d5007cca9a305803afed7d752dd650f8c114",
+  "runtimeSource": "f5716be9435f27af74b24d50906bc0d53fb51689",
+  "guide": "docs/development/p10-core494-runtime.md",
+  "contract": "49.4.0",
+  "commit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021",
+  "resources": 3512,
+  "installed": {
+    "privatePath": ".local/core-49.4.0/.development-provenance.json",
+    "sha256": "7143854ab72312cd08769f1836a78e90d208b97c53d2825ee941c0a3c951248b"
+  },
+  "referenceUnchanged": true,
+  "preparedClean": true,
+  "host": {
+    "privatePath": ".local/development/core494-host.json",
+    "sha256": "835118eea2a3a30cd4db871e87c553834857b40a0e486ff69f68cf881ed7679c"
+  },
+  "managed": {
+    "privatePath": ".local/development/core-host/20261220T074918Z-d4a89f8596f8423081969d646f124c4b/receipt.json",
+    "sha256": "3b94a02beda586edea240c065a10a247cd64580aa652010c65c008ae2b545402"
+  },
+  "attach": {
+    "privatePath": ".local/development/core-host/attach-20261220T074930Z-6a75704a027d42feb3940ec4bde9785c/receipt.json",
+    "sha256": "4b3974bf80dd51470f89687ce1f4f6af5d61beffd33d78b70846960945002699"
+  },
+  "managedOutcome": {
+    "readyUtc": "2026-12-20T07:49:30.6260283Z",
+    "status": "STOPPED",
+    "stoppedUtc": "2026-12-20T07:49:31.5854990Z"
+  },
+  "attachment": "NOT_VERIFIED_BY_ATTACHMENT",
+  "shutdown": "Normal stop via managed receipt. All owned processes exited.",
+  "offline": {
+    "privatePath": ".local/development/core494-offline.json",
+    "sha256": "91301ca09d3096ef296bd0a36d4a2a9eeb5219f38fec08d53286678956920422"
+  },
+  "verifier": {
+    "privatePath": ".local/development/core494-verifier.json",
+    "sha256": "bf787182bc1b5dc029e0b48c3f22b8a29a6340ffc229f5b5cdf91129437e2a2e"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 31,
+    "Test-StartClient": 33,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 31,
+    "test_start_client.py": 27
+  },
+  "fixtureControls": 528,
+  "offlineTotal": 744,
+  "reviews": {
+    "result": "PASS on source",
+    "settings": "Fresh independent Codex CODE and requirements agents, no inherited chat. Read-only, approval-never, no memory, no network and no project execution by instruction. Local text inspection. No OS-level isolation claimed.",
+    "code": {
+      "privatePath": ".local/development/core494-code.md",
+      "sha256": "6b5ea8f7e8cb48f255c6d78167c0a012588843371cc3011a93dc9cd9e65af6ec"
+    },
+    "requirements": {
+      "privatePath": ".local/development/core494-req.md",
+      "sha256": "718799345d762858c7e6157a732f2d8193138be84636a7b24bd4bc1639731a3d"
+    }
+  },
+  "limits": "Host and offline controls only. No 49.4 client, session, delayed spectator or Linux execution.",
+  "priorFailure": "Initial preparation refused a Python directory junction before creating either destination. Resolved the physical Python 3.14.5 path for the successful run and corrected the guide."
+}

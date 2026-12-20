@@ -29,6 +29,15 @@ class ManualClientTests(unittest.TestCase):
         self.assertEqual(launcher.CORE_PROFILES["44.3.33"][0], "5f509724da25a2f6ded0c2739a8e7c84bdf59c91")
         self.assertNotEqual(launcher.CORE_PROFILES["44.3.33"][1], launcher.CORE_BUILD)
 
+    def test_host_only_profile_is_unavailable_to_the_client(self):
+        self.assertNotIn("49.4.0", launcher.CORE_PROFILES)
+        with patch.object(launcher, "packaged_path") as packaged, patch.object(launcher, "verify_installed_core") as check, contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as failure:
+                launcher.main(["--client-executable", "synthetic.exe", "--endpoint", "http://127.0.0.1:8765", "--core-version", "49.4.0"])
+        self.assertEqual(failure.exception.code, 2)
+        packaged.assert_not_called()
+        check.assert_not_called()
+
     def test_explicit_older_profile_reaches_runtime_check_before_launch(self):
         for version in ("46.0.0", "44.5.0", "44.3.33"):
             with self.subTest(version=version), patch.object(launcher, "packaged_path", return_value=Path("synthetic.exe")), patch.object(launcher, "verify_installed_core") as check, patch.object(launcher, "development_environment", return_value={}), patch.object(launcher.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)), contextlib.redirect_stdout(io.StringIO()):
@@ -41,6 +50,7 @@ class ManualClientTests(unittest.TestCase):
         identity_module = types.ModuleType("warhammer40k_core.build_identity")
         for build, count, accepted in (
             (launcher.CORE_BUILD, 3480, True),
+            ("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021", 3512, False),
             (launcher.CORE_PROFILES["44.5.0"][1], 3130, False),
             (launcher.CORE_BUILD, 3479, False),
             (launcher.CORE_PROFILES["46.0.0"][1], 3256, False),
