@@ -7524,6 +7524,7 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
     {
         const auto Metadata = Object(Parsed.Json, TEXT("session"));
         FString ActualSession, ActualOperation;
+        String(Metadata, TEXT("game_id"), Candidate.GameId);
         if (!Exact(Parsed.CommandId, CommandId) || !String(Metadata, TEXT("session_id"), ActualSession) || !Exact(ActualSession, SessionId) ||
             !String(Parsed.Json, TEXT("operation"), ActualOperation) || !Exact(ActualOperation, Operation) || !Identity(Metadata, Profile) ||
             !Scope(Object(Metadata, TEXT("visibility")), bAdministrator, ExpectedViewerPlayerId) || !Parsed.SessionRevision.IsSet() ||
@@ -8429,6 +8430,15 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         }
         const bool bDeclineSchemaError = Retained.bStratagemDecline && Status == 400 && Exact(Outcome.Code, TEXT("canonical_schema_invalid"));
         MarkUnknown(Diagnostic, false, bInvalidDeployment, bDeclineSchemaError);
+        return;
+    }
+    // A 49.4 decline produces visible events for the responder. The size of the advance belongs to Core.
+    if (Retained.bStratagemDecline && Profile == LiveCoreProtocol::ECoreProfile::Core494 &&
+        (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
+            (Outcome.bCommitted && Outcome.Revision <= Retained.ExpectedRevision)))
+    {
+        MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            TEXT("Decline receipt has a different game or no visible revision advance.")), false);
         return;
     }
     if (!LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, Status, !bAdministrator, State))

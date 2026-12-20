@@ -751,6 +751,7 @@ struct FReturnedViolation
 struct FOutcome
 {
     bool bError = false;
+    FString GameId;
     // Error envelopes have no commit flags; a received error alone is not rollback proof.
     bool bRequiresReconciliation = false;
     bool bAccepted = false;
