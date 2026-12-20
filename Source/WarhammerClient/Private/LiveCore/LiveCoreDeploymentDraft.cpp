@@ -94,11 +94,36 @@ bool FDeploymentDraft::ToggleDisembark(const FLiveCoreDeploymentRequest& Current
     return true;
 }
 
+bool FDeploymentDraft::SelectArrivalMethod(const FLiveCoreDeploymentRequest& Current, ELiveCorePlacementChoice Method)
+{
+    if (Stage != EStage::Editing || Choice == Method || !Current.AllowsArrivalMethod(Method) ||
+        !Current.HasPlacementContext() || (Offer && (Offer->ArrivalMethods != Current.ArrivalMethods ||
+        !Offer->Matches(Current)))) { return false; }
+
+    // No position, facing or failed validation survives a change of method.
+    Rows.Reset();
+    Poses.Reset();
+    Error.Reset();
+    Offer = Current;
+    Choice = Method;
+    return true;
+}
+
 bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows)
 {
     if (Stage != EStage::Editing || Current.IsConsolidate() ||
         ((Current.IsFallBack() || Current.IsTriggeredPath() || Current.IsNormalMove() ||
           Current.IsRectangularDeployment() || Current.HasEllipticalMember()) && !Current.HasPlacementContext())) { return false; }
+    if (Current.ArrivalMethods || Choice == ELiveCorePlacementChoice::DeepStrike ||
+        Choice == ELiveCorePlacementChoice::StrategicReserves)
+    {
+        if (!Current.AllowsArrivalMethod(Choice) || !Current.HasPlacementContext() || !Offer ||
+            Offer->ArrivalMethods != Current.ArrivalMethods || !Offer->Matches(Current))
+        {
+            Error = TEXT("Choose an arrival method for the current unit first.");
+            return false;
+        }
+    }
     if (Choice == ELiveCorePlacementChoice::Combat && !Current.AllowsCombatDisembark())
     {
         Error = TEXT("The current request does not offer Combat Disembark.");
@@ -169,16 +194,17 @@ void FDeploymentDraft::Edit()
     Stage = EStage::Editing;
     if (Choice == ELiveCorePlacementChoice::Stay || Choice == ELiveCorePlacementChoice::DeclineCharge)
     { Choice = ELiveCorePlacementChoice::Offered; }
-    Offer.Reset();
+    // Editing the same method retains the coordinates and their original binding.
+    if (!Offer || !Offer->ArrivalMethods) { Offer.Reset(); }
     Poses.Reset();
     Error.Reset();
 }
 
 void FDeploymentDraft::OnSessionChanged(const FLiveCoreState& State)
 {
-    if (Choice == ELiveCorePlacementChoice::DeclineCharge)
+    if (Choice == ELiveCorePlacementChoice::DeclineCharge || (Offer && Offer->ArrivalMethods))
     {
-        // Never preserve a no-move review as an editable or replayable path.
+        // No-move reviews and explicit arrival methods belong to one delivery.
         *this = FDeploymentDraft();
         return;
     }

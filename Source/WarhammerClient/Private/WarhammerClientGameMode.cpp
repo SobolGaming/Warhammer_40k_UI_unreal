@@ -720,6 +720,10 @@ public:
                                 return FText::FromString(FString::Printf(TEXT("Disembark from %s\nEnter X/Y in inches and facing in degrees. Core checks Tactical availability before allowing Combat."),
                                     *Value.Deployment->TransportUnitId));
                             }
+                            if (Value.Deployment && Value.Deployment->ArrivalMethods)
+                            {
+                                return FText::FromString(TEXT("Choose how to arrive, then pick or type each X/Y in inches and facing in degrees. Changing methods clears every position. Core checks the arrival."));
+                            }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsStrategicReserves())
                             { return FText::FromString(TEXT("Strategic Reserves\nChoose a ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees. Core checks the edge distance.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsDeepStrike())
@@ -2136,6 +2140,15 @@ private:
         AddPoint(*Body, {Row.X, Row.Y, Row.Facing}, Fields ? &Fields->End : nullptr, false);
     }
 
+    FReply SelectArrivalMethod(ELiveCorePlacementChoice Method, uint64 Version)
+    {
+        if (!IsCurrentDraft(Version) || !Draft.SelectArrivalMethod(*State().Deployment, Method))
+        { return FReply::Handled(); }
+        Scene->ClearPreview();
+        RebuildDeployment(); // Cancels picking and drops all fields for the previous method.
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
+    }
+
     FReply ToggleDisembark(uint64 Version)
     {
         if (!CurrentRow(0, Version) || State().bBusy || State().bUnknown || State().bHandoffPending ||
@@ -2163,6 +2176,8 @@ private:
         const TCHAR* Title = bCombat ? TEXT("Combat Disembark")
             : Offer.IsRapidDisembark() ? TEXT("Rapid Disembark")
             : Offer.IsTacticalDisembark() ? TEXT("Tactical Disembark")
+            : Offer.ArrivalMethods && Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered ? TEXT("Choose arrival method")
+            : Draft.PlacementChoice() == ELiveCorePlacementChoice::DeepStrike ? TEXT("Deep Strike")
             : Offer.IsStrategicReserves() ? TEXT("Strategic Reserves")
             : Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
             : Offer.IsConsolidate() ? TEXT("Consolidate")
@@ -2219,6 +2234,20 @@ private:
                     .Text(FText::FromString(bReviewing ? ReviewTitle
                         : FString::Printf(TEXT("%s  /  %d %s"), *Heading, Offer.Members.Num(), Offer.Members.Num() == 1 ? TEXT("model") : TEXT("models"))))]
             ]];
+        if (Offer.ArrivalMethods && !bReviewing)
+        {
+            auto AddMethod = [&](ELiveCorePlacementChoice Method, const TCHAR* Label)
+            {
+                Content->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
+                [SNew(SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(8, 6)).HAlign(HAlign_Center)
+                    .IsEnabled(Draft.PlacementChoice() != Method)
+                    .OnClicked(this, &SLiveCorePanel::SelectArrivalMethod, Method, EditorVersion)
+                    [LiveHud::Label(Label, 10, LiveHud::Ice, true)]];
+            };
+            AddMethod(ELiveCorePlacementChoice::DeepStrike, TEXT("Deep Strike"));
+            AddMethod(ELiveCorePlacementChoice::StrategicReserves, TEXT("Strategic Reserves"));
+            if (!Offer.AllowsArrivalMethod(Draft.PlacementChoice())) { return; }
+        }
         if (Offer.AllowsStay())
         {
             // Reserve this slot through review so the same pointer press cannot confirm.

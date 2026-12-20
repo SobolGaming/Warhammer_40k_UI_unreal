@@ -1093,7 +1093,7 @@ namespace LiveCoreDeploymentTest
 {
 bool CheckPlacementEnvelope(FAutomationTestBase& Test, const FLiveCoreDeploymentRequest& Offer,
     const TArray<FLiveCoreDeploymentPose>& Reviewed, const TCHAR* PlayerId, const TCHAR* Kind, const TCHAR* ProposalKind,
-    ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered)
+    ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered, const TCHAR* ExpectedRequest = TEXT("arrival-1"))
 {
     namespace Boundary = Warhammer::Migration::E01;
     Boundary::FCommandEnvelope Envelope;
@@ -1104,7 +1104,7 @@ bool CheckPlacementEnvelope(FAutomationTestBase& Test, const FLiveCoreDeployment
     Test.TestTrue(TEXT("Current session, request, result and revision"),
         Envelope.CommandId.Equals(TEXT("cmd"), ESearchCase::CaseSensitive) &&
         Envelope.SessionId.Equals(TEXT("session-test"), ESearchCase::CaseSensitive) && Envelope.ExpectedSessionRevision == 29 &&
-        Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(TEXT("arrival-1"), ESearchCase::CaseSensitive) &&
+        Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(ExpectedRequest, ESearchCase::CaseSensitive) &&
         Envelope.ResultId.IsSet() && Envelope.ResultId->Equals(TEXT("cmd-result"), ESearchCase::CaseSensitive) &&
         Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive));
     const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
@@ -1112,7 +1112,7 @@ bool CheckPlacementEnvelope(FAutomationTestBase& Test, const FLiveCoreDeployment
     const bool bDisembark = FString(Kind).Equals(TEXT("disembark"), ESearchCase::CaseSensitive);
     if (!Test.TestTrue(TEXT("Exactly the expected generic placement fields"),
         Payload->Values.Num() == (bDisembark ? 9 : 5) && Payload->TryGetObjectField(TEXT("attempted_placement"), Attempt) &&
-        Payload->GetStringField(TEXT("proposal_request_id")).Equals(TEXT("arrival-1"), ESearchCase::CaseSensitive) &&
+        Payload->GetStringField(TEXT("proposal_request_id")).Equals(ExpectedRequest, ESearchCase::CaseSensitive) &&
         Payload->GetStringField(TEXT("proposal_kind")).Equals(ProposalKind, ESearchCase::CaseSensitive) &&
         Payload->GetStringField(TEXT("placement_kind")).Equals(Kind, ESearchCase::CaseSensitive) &&
         Payload->GetStringField(TEXT("unit_instance_id")).Equals(TEXT("unit-1"), ESearchCase::CaseSensitive))) { return false; }
@@ -1283,6 +1283,242 @@ bool FLiveCoreStrategicReservesTest::RunTest(const FString& Parameters)
         State.Deployment->IsDeepStrike() && !Offer.Matches(*State.Deployment));
     Stale(TEXT(R"("session_revision":29)"), TEXT(R"("session_revision":30)"));
     TestFalse(TEXT("An older projection cannot restore the offer"), Read(Original));
+    return true;
+}
+
+namespace LiveCoreDeploymentTest
+{
+// Synthetic round-two Ingress. One variant and two methods, with no committed method.
+// Keep the request's model order opposite the battlefield map's insertion order.
+FString ArrivalProjection494(int32 Count)
+{
+    FString Body = ReserveProjection(Count, TEXT("strategic_reserves"));
+    Body.ReplaceInline(TEXT(R"("session_id":"session-test")"), TEXT(R"("session_id":"session-test","game_id":"game-1")"));
+    Body.ReplaceInline(TEXT(R"("battlefield_view":{)"), TEXT(R"("nested_interaction_requests":[],"battlefield_view":{
+        "interaction":{"request_id":"arrival-1","selected_or_acting_entity_ids":["unit-1"],"legal_candidate_refs":[],
+            "measurement_overlays":[],"path_overlays":[]},)"));
+    Body.ReplaceInline(TEXT("arrival-1"), *(TEXT("view-request-") + FString::ChrN(64, TEXT('a'))));
+    Body.ReplaceInline(TEXT("source-1"), *(TEXT("view-request-") + FString::ChrN(64, TEXT('b'))));
+    Body.ReplaceInline(TEXT("result-1"), *(TEXT("view-result-") + FString::ChrN(64, TEXT('c'))));
+    Body.ReplaceInline(TEXT(R"("placement_kinds":["strategic_reserves"])"),
+        TEXT(R"("placement_kinds":["deep_strike","strategic_reserves"])"));
+    return Body;
+}
+
+bool ReadArrival494(FLiveCoreState& State, const FString& Body,
+    LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::ECoreProfile::Core494)
+{
+    FString Error;
+    return LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"), State, Error,
+        TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, Profile);
+}
+
+TArray<Warhammer::LiveCore::FDeploymentRow> ArrivalRows494()
+{
+    return {
+        {TEXT("model-3"), TEXT("2"), TEXT("56"), TEXT("0")},
+        {TEXT("model-2"), TEXT("4"), TEXT("56"), TEXT("45.5")},
+        {TEXT("model-1"), TEXT("6"), TEXT("56"), TEXT("359.125")}
+    };
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreArrivalBindings494Test,
+    "Warhammer.LiveCore.Unit.StrategicReserves.Bindings494", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreArrivalBindings494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeploymentTest;
+    using Profile = LiveCoreProtocol::ECoreProfile;
+    const FString Body = ArrivalProjection494(3);
+    FLiveCoreState State;
+    if (!TestTrue(TEXT("One Strategic Reserves offer for three unplaced models"),
+        ReadArrival494(State, Body) && State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment &&
+        State.Deployment && State.Deployment->ArrivalMethods && State.Deployment->Members.Num() == 3 &&
+        State.Deployment->IsStrategicReserves() && State.Deployment->HasPlacementContext() &&
+        State.Options.IsEmpty() && State.Models.IsEmpty() && State.UnplacedModelCount == 3)) { return false; }
+    const auto Offer = *State.Deployment;
+    TestTrue(TEXT("The choice belongs to this delivery and these physical models"),
+        Offer.ArrivalMethods->ProjectionVersion == State.ProjectionVersion &&
+        !Offer.ArrivalMethods->BoardDigest.IsEmpty() && !Offer.IsPathMove() &&
+        Offer.Members[0].ModelId == TEXT("model-3") && Offer.Members[0].RadiusInches == 3.125 &&
+        Offer.Members[1].ModelId == TEXT("model-2") && Offer.Members[2].ModelId == TEXT("model-1"));
+
+    auto Withheld = [&](const FString& Input, Profile Version = Profile::Core494)
+    {
+        return ReadArrival494(State, Input, Version) && !State.Deployment && State.Options.IsEmpty() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+    };
+    TestTrue(TEXT("49.3 never exposes the two-method editor"), Withheld(Body, Profile::Core493));
+    FString Error;
+    TestFalse(TEXT("Wrong authenticated viewer"), LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"),
+        State, Error, TEXT("player-b"), TEXT("game-1"), nullptr, nullptr, Profile::Core494));
+    TestTrue(TEXT("An offer cannot establish its own game"), LiveCoreProtocol::ReadProjection(Body, TEXT("session-test"),
+        State, Error, TEXT("player-a"), FString(), nullptr, nullptr, Profile::Core494) && !State.Deployment);
+    TestTrue(TEXT("No single model or oversized group"), Withheld(ArrivalProjection494(1)) && Withheld(ArrivalProjection494(6)));
+    auto Block = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Body.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Body, ESearchCase::CaseSensitive) && Withheld(Changed));
+    };
+    Block(TEXT(R"("session_id":"session-test","game_id":"game-1")"), TEXT(R"("session_id":"session-test","game_id":"game-2")"));
+    Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Block(TEXT(R"("battle_round":2)"), TEXT(R"("battle_round":1)"));
+    Block(TEXT("view-request-b"), TEXT("view-request-G"));
+    Block(TEXT("view-result-c"), TEXT("view-result-G"));
+    Block(TEXT(R"("nested_interaction_requests":[])"), TEXT(R"("nested_interaction_requests":[{}])"));
+    Block(TEXT(R"("interaction":{"request_id":"view-request-a)"), TEXT(R"("interaction":{"request_id":"view-request-d)"));
+    Block(TEXT(R"("selected_or_acting_entity_ids":["unit-1"])"), TEXT(R"("selected_or_acting_entity_ids":[])"));
+    Block(TEXT(R"("legal_candidate_refs":[])"), TEXT(R"("legal_candidate_refs":[{}])"));
+    Block(TEXT(R"("variant_id":"strategic_reserves_placement")"), TEXT(R"("variant_id":"deep_strike_placement")"));
+    Block(TEXT(R"("deep_strike","strategic_reserves")"), TEXT(R"("strategic_reserves","deep_strike")"));
+    Block(TEXT(R"("deep_strike","strategic_reserves")"), TEXT(R"("deep_strike","deep_strike")"));
+    Block(TEXT(R"("deep_strike","strategic_reserves")"), TEXT(R"("deep_strike","strategic_reserves","other")"));
+    Block(TEXT(R"("must_preserve_coherency":true,"placement_kinds":["deep_strike",)"),
+        TEXT(R"("must_preserve_coherency":true,"placement_kinds":[)"));
+    Block(TEXT(R"("movement_phase_action":null,"placement_kinds":["deep_strike",)"),
+        TEXT(R"("movement_phase_action":null,"placement_kinds":[)"));
+    Block(TEXT(R"("step":"move_units")"), TEXT(R"("step":"move_units","ingress_placement_kind":"deep_strike")"));
+    Block(TEXT(R"("required_arrival_placement_kind":null)"), TEXT(R"("required_arrival_placement_kind":"deep_strike")"));
+    Block(TEXT(R"("source_rule_ids":["strategic_reserves"])"), TEXT(R"("source_rule_ids":["deep_strike"])"));
+    Block(TEXT(R"("large_model_exception_used":false)"), TEXT(R"("large_model_exception_used":true)"));
+    Block(TEXT(R"("component_unit_instance_ids":["unit-1"])"), TEXT(R"("component_unit_instance_ids":["unit-1","attached"])"));
+    Block(TEXT(R"("model-2","model-1")"), TEXT(R"("model-2","model-2")"));
+    Block(TEXT(R"("model-2","model-1")"), TEXT(R"("model-2")"));
+    Block(TEXT(R"("reserve_kind":"strategic_reserves","transport_unit_instance_id")"),
+        TEXT(R"("reserve_kind":"deep_strike","transport_unit_instance_id")"));
+    Block(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"carrier")"));
+    FString Different = Body;
+    const int32 Last = Body.Find(TEXT("view-result-c"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+    if (Last == INDEX_NONE) { return false; }
+    Different[Last + FCString::Strlen(TEXT("view-result-"))] = TEXT('d');
+    TestTrue(TEXT("The two proposal copies must agree even on valid aliases"), Withheld(Different));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreArrivalDraft494Test,
+    "Warhammer.LiveCore.Unit.StrategicReserves.MethodSwitch494", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreArrivalDraft494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeploymentTest;
+    using Warhammer::LiveCore::FDeploymentDraft;
+    using Choice = ELiveCorePlacementChoice;
+    const FString Body = ArrivalProjection494(3);
+    FLiveCoreState State;
+    if (!TestTrue(TEXT("Current dual offer"), ReadArrival494(State, Body) && State.Deployment &&
+        State.Deployment->ArrivalMethods)) { return false; }
+    const auto Offer = *State.Deployment;
+    const auto Rows = ArrivalRows494();
+    FDeploymentDraft Draft;
+    TestTrue(TEXT("Even complete rows require an explicit choice"), !Draft.Review(Offer, Rows) &&
+        !Draft.Error.IsEmpty() && !Draft.Offer && Draft.Poses.IsEmpty() && Draft.PlacementChoice() == Choice::Offered);
+    TestTrue(TEXT("No unrelated choices"), !Draft.SelectArrivalMethod(Offer, Choice::Combat) &&
+        !Draft.SelectArrivalMethod(Offer, Choice::Stay) && !Draft.SelectArrivalMethod(Offer, Choice::DeclineCharge));
+    if (!TestTrue(TEXT("Review freezes Deep Strike and all three poses"),
+        Draft.SelectArrivalMethod(Offer, Choice::DeepStrike) && Draft.Error.IsEmpty() &&
+        Draft.Review(Offer, Rows) && Draft.Poses.Num() == 3 && !Draft.SelectArrivalMethod(Offer, Choice::StrategicReserves) &&
+        Draft.PlacementChoice() == Choice::DeepStrike && Draft.Stage == FDeploymentDraft::EStage::Review)) { return false; }
+    Draft.Edit();
+    TestTrue(TEXT("Editing keeps the same method and coordinates without preview"), Draft.Rows.Num() == 3 &&
+        Draft.Rows.Last().Facing == TEXT("359.125") && Draft.Poses.IsEmpty() && Draft.Offer &&
+        Draft.PlacementChoice() == Choice::DeepStrike && !Draft.SelectArrivalMethod(Offer, Choice::DeepStrike));
+    auto Partial = Rows;
+    Partial.Last().X.Reset();
+    TestTrue(TEXT("An incomplete row keeps the fields private"), !Draft.Review(Offer, Partial) &&
+        !Draft.Error.IsEmpty() && Draft.Rows.Num() == 3 && Draft.Poses.IsEmpty());
+    TestTrue(TEXT("Switching clears every field and the old validation error"),
+        Draft.SelectArrivalMethod(Offer, Choice::StrategicReserves) && Draft.Rows.IsEmpty() &&
+        Draft.Poses.IsEmpty() && Draft.Error.IsEmpty() && Draft.PlacementChoice() == Choice::StrategicReserves &&
+        !Draft.Review(Offer, {}) && Draft.Review(Offer, Rows));
+    Draft.Edit();
+    if (!TestTrue(TEXT("A same-revision refresh delivers a separate choice"),
+        ReadArrival494(State, Body) && State.Deployment && Offer.Matches(*State.Deployment) &&
+        State.Deployment->ArrivalMethods != Offer.ArrivalMethods)) { return false; }
+    TestTrue(TEXT("Previous selection cannot bind to the refreshed delivery"),
+        !Draft.Review(*State.Deployment, Rows) && !Draft.SelectArrivalMethod(*State.Deployment, Choice::DeepStrike));
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("New delivery requires a new choice"),
+        !Draft.Offer && Draft.Rows.IsEmpty() && Draft.Error.IsEmpty() && Draft.PlacementChoice() == Choice::Offered &&
+        !Draft.Review(*State.Deployment, Rows) && Draft.SelectArrivalMethod(*State.Deployment, Choice::StrategicReserves) &&
+        Draft.Review(*State.Deployment, Rows));
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Invalidation also clears a frozen review"), !Draft.Offer && Draft.Rows.IsEmpty() &&
+        Draft.Poses.IsEmpty() && Draft.PlacementChoice() == Choice::Offered && Draft.Stage == FDeploymentDraft::EStage::Editing);
+    TestTrue(TEXT("The same request on a changed board is ineligible for recovery"),
+        ReadArrival494(State, Body.Replace(TEXT("max_x_inches\":44"), TEXT("max_x_inches\":45"))) &&
+        State.Deployment && !Offer.Matches(*State.Deployment));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreArrivalEnvelope494Test,
+    "Warhammer.LiveCore.Unit.StrategicReserves.Envelopes494", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreArrivalEnvelope494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeploymentTest;
+    using Choice = ELiveCorePlacementChoice;
+    FLiveCoreState State;
+    if (!TestTrue(TEXT("Dual offer"), ReadArrival494(State, ArrivalProjection494(3)) &&
+        State.Deployment && State.Deployment->ArrivalMethods)) { return false; }
+    const auto Offer = *State.Deployment;
+    const FString Request = TEXT("view-request-") + FString::ChrN(64, TEXT('a'));
+    for (const auto Method : {Choice::DeepStrike, Choice::StrategicReserves})
+    {
+        Warhammer::LiveCore::FDeploymentDraft Draft;
+        if (!TestTrue(TEXT("Review the chosen placement"), Draft.SelectArrivalMethod(Offer, Method) &&
+            Draft.Review(Offer, ArrivalRows494()) && Draft.Offer && Draft.Poses.Num() == 3 &&
+            Draft.PlacementChoice() == Method && Draft.Offer->IsStrategicReserves())) { return false; }
+        const TCHAR* Kind = Method == Choice::DeepStrike ? TEXT("deep_strike") : TEXT("strategic_reserves");
+        if (!CheckPlacementEnvelope(*this, *Draft.Offer, Draft.Poses, TEXT("player-a"), Kind,
+            TEXT("strategic_reserves_placement"), Draft.PlacementChoice(), *Request)) { return false; }
+        for (const auto Invalid : {Choice::Offered, Choice::Combat, Choice::Stay, Choice::DeclineCharge})
+        {
+            TestTrue(TEXT("No implicit, cross-editor or no-move submission"),
+                LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Draft.Poses, Invalid).IsEmpty());
+        }
+        Draft.Poses.Swap(0, 2);
+        TestTrue(TEXT("Order is binding"), LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Draft.Poses, Method).IsEmpty());
+        Draft.Poses.Swap(0, 2);
+        Draft.Poses.Pop();
+        TestTrue(TEXT("Every pose is required"), LiveCoreProtocol::MakeDeploymentCommand(Offer, TEXT("cmd"), Draft.Poses, Method).IsEmpty());
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSingleMethod494Test,
+    "Warhammer.LiveCore.Unit.StrategicReserves.SingleMethods494", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreSingleMethod494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeploymentTest;
+    using Choice = ELiveCorePlacementChoice;
+    for (const auto Profile : {LiveCoreProtocol::ECoreProfile::Core493, LiveCoreProtocol::ECoreProfile::Core494})
+    {
+        FLiveCoreState State;
+        for (const bool bDeep : {true, false})
+        {
+            const FString Body = bDeep ? DeepStrikeProjection(3) : ReserveProjection(1, TEXT("strategic_reserves"));
+            auto Rows = ArrivalRows494();
+            if (!bDeep) { Rows.RemoveAt(0, 2); }
+            Warhammer::LiveCore::FDeploymentDraft Draft;
+            if (!TestTrue(TEXT("Single-method offers keep ordinary review"),
+                ReadArrival494(State, Body, Profile) && State.Deployment && !State.Deployment->ArrivalMethods &&
+                Draft.Review(*State.Deployment, Rows) && Draft.PlacementChoice() == Choice::Offered &&
+                !LiveCoreProtocol::MakeDeploymentCommand(*State.Deployment, TEXT("cmd"), Draft.Poses).IsEmpty()))
+            { return false; }
+            const auto Reviewed = Draft.Poses;
+            Draft.Edit();
+            for (const auto Method : {Choice::DeepStrike, Choice::StrategicReserves})
+            {
+                TestTrue(TEXT("Only the new two-method proposal can override the offered method"),
+                    !Draft.SelectArrivalMethod(*State.Deployment, Method) &&
+                    LiveCoreProtocol::MakeDeploymentCommand(*State.Deployment, TEXT("cmd"), Reviewed, Method).IsEmpty());
+            }
+        }
+        TestTrue(TEXT("A lone Strategic Reserves method is still limited to one model"),
+            ReadArrival494(State, ReserveProjection(3, TEXT("strategic_reserves")), Profile) && !State.Deployment);
+        TestTrue(TEXT("A Deep Strike proposal still cannot offer two methods"),
+            ReadArrival494(State, ArrivalProjection494(3).Replace(TEXT("strategic_reserves_placement"),
+                TEXT("deep_strike_placement")), Profile) && !State.Deployment);
+    }
     return true;
 }
 

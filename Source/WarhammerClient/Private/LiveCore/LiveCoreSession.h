@@ -215,7 +215,15 @@ struct FLiveCoreDeploymentPose
 enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup, ChargeMove, PileIn, Consolidate, OrderedRetreat, DesperateEscape, RangerMove, FlittingShadows, SwiftAsTheWind, FurySurge };
 // A reviewed selection never changes the action or mode that Core originally issued.
 // Stay is an explicit Fight movement answer with no destination. Cancel remains local.
-enum class ELiveCorePlacementChoice : uint8 { Offered, Combat, Stay, DeclineCharge };
+enum class ELiveCorePlacementChoice : uint8 { Offered, Combat, Stay, DeclineCharge, DeepStrike, StrategicReserves };
+
+// Only the exact, uncommitted two-method Strategic Reserves proposal on Core 49.4.
+// Bind controls to a single delivery, but let recovery compare the underlying board.
+struct FLiveCoreArrivalMethods
+{
+    uint64 ProjectionVersion;
+    FString BoardDigest;
+};
 
 // Identity is unique per projection, even after a handoff resets the delivery counter.
 struct FLiveCoreChargeDecline
@@ -276,6 +284,13 @@ struct FLiveCoreDeploymentRequest
     FString TransportDigest;
     bool bCombatDisembarkOffered = false;
 
+    TSharedPtr<const FLiveCoreArrivalMethods> ArrivalMethods;
+
+    bool AllowsArrivalMethod(ELiveCorePlacementChoice Method) const
+    {
+        return ArrivalMethods && IsStrategicReserves() && (Method == ELiveCorePlacementChoice::DeepStrike ||
+            Method == ELiveCorePlacementChoice::StrategicReserves);
+    }
     bool IsScoutReserveSetup() const { return Action == ELiveCoreGroundAction::ScoutReserveSetup; }
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
     bool IsRangerMove() const { return Action == ELiveCoreGroundAction::RangerMove; }
@@ -978,6 +993,7 @@ private:
         FString ViewerPlayerId = TEXT("player-a");
         // Retain the exact reviewed scope separately from the immutable HTTP body.
         TOptional<FLiveCoreDeploymentRequest> Deployment;
+        bool bArrivalMethods = false;
         bool bChargeMoveDecline = false;
         FString InvalidDeploymentResponse;
         bool bStratagemDecline = false;

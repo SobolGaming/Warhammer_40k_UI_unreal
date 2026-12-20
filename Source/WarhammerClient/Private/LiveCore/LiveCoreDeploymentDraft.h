@@ -36,6 +36,7 @@ struct FDeploymentDraft
     bool ConfirmChargeDecline(FLiveCoreSession& Session);
     bool ReviewStay(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows);
     bool ToggleDisembark(const FLiveCoreDeploymentRequest& Current);
+    bool SelectArrivalMethod(const FLiveCoreDeploymentRequest& Current, ELiveCorePlacementChoice Method);
     bool Review(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows);
     void Edit();
     void OnSessionChanged(const FLiveCoreState& State);

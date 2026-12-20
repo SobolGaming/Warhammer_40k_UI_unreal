@@ -630,6 +630,11 @@ bool MatchesInteger(const TSharedPtr<FJsonObject>& ObjectValue, const TCHAR* Key
     return Revision(ObjectValue, Key, Actual) && Actual == Expected;
 }
 
+bool BothArrivalMethods(const TSharedPtr<FJsonObject>& Source)
+{
+    return ExactStrings(Source, TEXT("placement_kinds"), {TEXT("deep_strike"), TEXT("strategic_reserves")});
+}
+
 bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Option,
     const FLiveCoreDeploymentRequest& Offer, int32 SetupCount = 0)
 {
@@ -670,7 +675,8 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
     if (bArrival && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
         !IsString(Hints, TEXT("confirm_label"), TEXT("Submit Placement")) ||
         !IsString(Variant, TEXT("display_label"), TEXT("Submit Placement")) ||
-        !ExactStrings(Constraints, TEXT("placement_kinds"), {bSetup ? Offer.SetupPlacementKind() : Offer.MovementPlacementKind()}) ||
+        !(Offer.ArrivalMethods ? BothArrivalMethods(Constraints) :
+            ExactStrings(Constraints, TEXT("placement_kinds"), {bSetup ? Offer.SetupPlacementKind() : Offer.MovementPlacementKind()})) ||
         !Null(Constraints, TEXT("may_enter_engagement_range")))) { return false; }
     if (Offer.IsFallBack() && Pending->Values.Num() != 8) { return false; }
     if ((Offer.IsFightMovement() || Offer.IsFallBack() || Offer.IsTriggeredPath() || Offer.IsBattleFocusMove()) && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
@@ -1715,7 +1721,8 @@ bool BattleProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     if (Offer.IsMovementPlacement())
     {
         if (!Null(Proposal, TEXT("movement_phase_action")) ||
-            !ExactStrings(Proposal, TEXT("placement_kinds"), {Offer.MovementPlacementKind()})) { return false; }
+            (!Offer.ArrivalMethods && !ExactStrings(Proposal, TEXT("placement_kinds"), {Offer.MovementPlacementKind()})))
+        { return false; }
         if (Offer.IsDisembark())
         {
             return BattleRound == 1 && DisembarkContext(Context, Offer, ModelIds);
@@ -6350,7 +6357,7 @@ TOptional<FLiveCoreRangerReaction> RangerPath(const TSharedPtr<FJsonObject>& Pro
 
 TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Models,
-    const FString& SessionId, const FLiveCoreState& State)
+    const FString& SessionId, const FLiveCoreState& State, bool bAllowArrivalMethods)
 {
     FLiveCoreDeploymentRequest Offer;
     const auto Payload = Object(Pending, TEXT("payload"));
@@ -6425,6 +6432,21 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         !String(Proposal, TEXT("source_decision_request_id"), SourceRequest) || !String(Proposal, TEXT("source_decision_result_id"), SourceResult) ||
         !String(Proposal, TEXT("unit_instance_id"), Offer.UnitId))
     { return {}; }
+
+    if (Offer.IsStrategicReserves() && BothArrivalMethods(Proposal))
+    {
+        const auto Board = Object(Projection, TEXT("battlefield_view"));
+        const auto Interaction = Object(Board, TEXT("interaction"));
+        if (!bAllowArrivalMethods || Pending->Values.Num() != 8 ||
+            !ScoringAlias(SourceRequest, TEXT("view-request-")) || !ScoringAlias(SourceResult, TEXT("view-result-")) ||
+            !ScoringAlias(Offer.RequestId, TEXT("view-request-")) ||
+            !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+            !IsString(Interaction, TEXT("request_id"), *Offer.RequestId) ||
+            !ExactStrings(Interaction, TEXT("selected_or_acting_entity_ids"), {*Offer.UnitId}) ||
+            !ExactStrings(Interaction, TEXT("legal_candidate_refs"), {})) { return {}; }
+        Offer.ArrivalMethods = MakeShared<FLiveCoreArrivalMethods>(
+            FLiveCoreArrivalMethods{State.ProjectionVersion, OfferDigest(Board)});
+    }
 
     TArray<FString> ModelIds;
     if (Offer.IsBattleMove() || Offer.IsMovementPlacement())
@@ -6598,8 +6620,15 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
             Exact(UnitId, TransportUnitId) || TransportDigest.IsEmpty()) { return false; }
     }
     else if (!TransportUnitId.IsEmpty() || !TransportDigest.IsEmpty()) { return false; }
-    // Strategic Reserves currently supports only the single-model editor path.
-    if (IsStrategicReserves() && Members.Num() != 1) { return false; }
+    if (ArrivalMethods)
+    {
+        if (!IsStrategicReserves() || ArrivalMethods->ProjectionVersion == 0 || ArrivalMethods->BoardDigest.IsEmpty() ||
+            Members.Num() < 2 || Members.Num() > MaxMembers || !KnownPlayer(PlayerId) ||
+            !SafeId(ArmyId) || !SafeId(UnitId) || !SafeId(GameId) || !SafeId(RequestId) ||
+            Members.ContainsByPredicate([](const auto& Member)
+            { return !SafeId(Member.ModelId) || !Member.HasSupport(); })) { return false; }
+    }
+    else if (IsStrategicReserves() && Members.Num() != 1) { return false; }
     if (HasEllipticalMember() && !IsEllipticalDeployment() && !IsEllipticalNormalMove() && !IsFurySurge()) { return false; }
     if ((IsRectangularDeployment() || IsEllipticalDeployment()) &&
         (!SafeId(RequestId) || !SafeId(GameId) || !SafeId(RulesetHash) || !SafeId(ArmyId))) { return false; }
@@ -6704,6 +6733,8 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
 {
     return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
+        ArrivalMethods.IsValid() == Other.ArrivalMethods.IsValid() &&
+        (!ArrivalMethods || Exact(ArrivalMethods->BoardDigest, Other.ArrivalMethods->BoardDigest)) &&
         Exact(OrdinaryBoardDigest, Other.OrdinaryBoardDigest) &&
         Exact(BattleFocusBoardDigest, Other.BattleFocusBoardDigest) &&
         Exact(FlittingGrantDigest, Other.FlittingGrantDigest) && Exact(SwiftGrantDigest, Other.SwiftGrantDigest) &&
@@ -9091,7 +9122,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                         if (IsString(O, TEXT("game_id"), *ExpectedGameId))
                         { Candidate.BattleFocus = BattleFocusPath(P, Pending, ExpectedGameId, Candidate); }
                     }
-                    Candidate.Deployment = DeploymentOffer(P, Pending, Models, SessionId, Candidate);
+                    const bool bAllowArrivalMethods = Profile == ECoreProfile::Core494 &&
+                        !ExpectedGameId.IsEmpty() && IsString(O, TEXT("game_id"), *ExpectedGameId);
+                    Candidate.Deployment = DeploymentOffer(P, Pending, Models, SessionId, Candidate, bAllowArrivalMethods);
                     if (Candidate.Deployment.IsSet() &&
                         ((Candidate.Deployment->RequiresSingleMover() && ExpectedGameId.IsEmpty()) ||
                          ((Candidate.Deployment->RequiresOrdinaryBoard() || Candidate.Deployment->IsFurySurge()) &&
@@ -9859,7 +9892,8 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
     const bool bCombat = Choice == ELiveCorePlacementChoice::Combat && Offer.AllowsCombatDisembark();
     const bool bStay = Choice == ELiveCorePlacementChoice::Stay && Offer.AllowsStay();
     if (Offer.IsConsolidate() && !bStay) { return FString(); }
-    if (Choice != ELiveCorePlacementChoice::Offered && !bCombat && !bStay) { return FString(); }
+    if (Offer.ArrivalMethods ? !Offer.AllowsArrivalMethod(Choice) :
+        (Choice != ELiveCorePlacementChoice::Offered && !bCombat && !bStay)) { return FString(); }
     if (!SafeId(Offer.SessionId) || CommandId.IsEmpty() || Offer.Revision < 0 || Offer.Revision >= E01::MaximumExactRevision ||
         !KnownPlayer(Offer.PlayerId) || Offer.ArmyId.IsEmpty() || Offer.UnitId.IsEmpty() ||
         Offer.RequestId.IsEmpty() || Offer.GameId.IsEmpty() || Offer.ProposalDigest.IsEmpty() ||
@@ -9969,7 +10003,9 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
             Payload->SetStringField(TEXT("transport_movement_status"), Offer.TransportMovementStatus());
             Payload->SetArrayField(TEXT("restriction_overrides"), TArray<TSharedPtr<FJsonValue>>{});
         }
-        Payload->SetStringField(TEXT("placement_kind"), Offer.MovementPlacementKind());
+        // The chosen method never changes the issued proposal kind or the reserve record.
+        Payload->SetStringField(TEXT("placement_kind"), Choice == ELiveCorePlacementChoice::DeepStrike
+            ? TEXT("deep_strike") : Offer.MovementPlacementKind());
         Payload->SetObjectField(TEXT("attempted_placement"), Attempt);
     }
     else
@@ -10618,6 +10654,9 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
         PendingCommand.IsSet() || ActiveRequest.IsValid()) { return false; }
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment || !State.Deployment.IsSet() ||
         !State.Deployment->Matches(Offer) || !Exact(State.RequestType, Offer.DecisionType()) ||
+        (Offer.ArrivalMethods && (Profile != LiveCoreProtocol::ECoreProfile::Core494 ||
+            !Exact(VerifiedGameId, Offer.GameId) || Offer.ArrivalMethods != State.Deployment->ArrivalMethods ||
+            Offer.ArrivalMethods->ProjectionVersion != State.ProjectionVersion || !Offer.AllowsArrivalMethod(Choice))) ||
         !Exact(State.RequestId, Offer.RequestId) ||
         !Exact(State.SessionId, Offer.SessionId) || !Exact(State.ViewerPlayerId, Offer.PlayerId) ||
         !Exact(ExpectedViewerPlayerId, Offer.PlayerId) || State.SessionRevision != Offer.Revision ||
@@ -10629,6 +10668,8 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
     Command.Body = LiveCoreProtocol::MakeDeploymentCommand(Offer, Command.Id, Poses, Choice);
     if (Command.Body.IsEmpty()) { Fail(TEXT("The reviewed action could not be encoded.")); return false; }
     Command.Deployment = Offer;
+    // Preserve the receipt check if a rejected draft no longer matches the board.
+    Command.bArrivalMethods = Offer.ArrivalMethods.IsValid();
     BeginPlayerCommand(MoveTemp(Command));
     return true;
 }
@@ -10681,6 +10722,14 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         }
         const bool bDeclineSchemaError = Retained.bStratagemDecline && Status == 400 && Exact(Outcome.Code, TEXT("canonical_schema_invalid"));
         MarkUnknown(Diagnostic, false, bInvalidDeployment, bDeclineSchemaError);
+        return;
+    }
+    if (Retained.bArrivalMethods &&
+        (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
+        (Outcome.bAccepted && (!Outcome.bCommitted || Status != 200 || Outcome.Revision <= Retained.ExpectedRevision))))
+    {
+        MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            TEXT("Arrival receipt has a different game or lacks a committed visible advance.")), false);
         return;
     }
     // A 49.4 stratagem response produces visible events. The size of the advance belongs to Core.

@@ -13,6 +13,7 @@ namespace LiveCoreSnap494Integration
 using Presentation = ELiveCoreDecisionPresentation;
 inline constexpr TCHAR PlayerA[] = TEXT("player-a");
 inline constexpr TCHAR PlayerB[] = TEXT("player-b");
+inline constexpr TCHAR ReserveMethodGame[] = TEXT("WH_P4METHOD494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ReplaceGame[] = TEXT("WH_P5REPLACE494_DISPOSABLE_SESSION");
 inline constexpr TCHAR OrdersGame[] = TEXT("WH_P5ORDERS494_DISPOSABLE_SESSION");
 inline constexpr TCHAR TacticalGame[] = TEXT("WH_P5TACTICAL494_DISPOSABLE_SESSION");
@@ -35,8 +36,9 @@ inline bool Exact(const FString& Left, const FString& Right)
 inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& Id)
 {
     Id = FPlatformMisc::GetEnvironmentVariable(Variable);
-    const FString Prefix = (Exact(Variable, TacticalGame) || Exact(Variable, OrdersGame) ||
-        Exact(Variable, ReplaceGame)) ? TEXT("session-p5ow494-") : TEXT("session-p5owuse494-");
+    const FString Prefix = Exact(Variable, ReserveMethodGame) ? TEXT("session-dual494-") :
+        (Exact(Variable, TacticalGame) || Exact(Variable, OrdersGame) || Exact(Variable, ReplaceGame))
+        ? TEXT("session-p5ow494-") : TEXT("session-p5owuse494-");
     FGuid Suffix;
     if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core494 ||
         !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
@@ -45,7 +47,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
     { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh disposable game on port 19159.")); return false; }
     const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
         AllocateGame, RerollGame, SquadGame, NormalOrderGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
-        TEXT("WH_P5OW494_DISPOSABLE_SESSION")};
+        ReserveMethodGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
     {
         if (!Exact(Variable, Other) && Exact(Id, FPlatformMisc::GetEnvironmentVariable(Other)))
