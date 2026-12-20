@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 440, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 441, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain fresh CODE and requirements reviews, run fixture and launcher checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed and Attach. Run the dedicated live 49.4.0 decline test and verify both players. Retain coverage for the earlier diagnostic.
-- [ ] **P5-CO494-V1 — Inspect the offer.** Open as A after B’s Sweep. Check B remains active, A sees one ordinary decline, an eligible unit and the 2 CP cost. Refresh, hand off privately to B and verify B waits. Return to A and check the offer persists without an HTTP error forecast.
-- [ ] **P5-CO494-V2 — Decline once.** Decline once as A. Expect HTTP 200 and one acceptance. Check both sides keep 2 CP, vehicle poses and wounds stay fixed and the decline disappears. Leave A’s next Fight activation unanswered. Verify both histories and normal host cleanup.
+- [x] **P5-CO494-V1 — Inspect the offer.** Open as A after B’s Sweep. Check B remains active, A sees one ordinary decline, an eligible unit and the 2 CP cost. Refresh, hand off privately to B and verify B waits. Return to A and check the offer persists without an HTTP error forecast.
+- [x] **P5-CO494-V2 — Decline once.** Decline once as A. Expect HTTP 200 and one acceptance. Check both sides keep 2 CP, vehicle poses and wounds stay fixed and the decline disappears. Leave A’s next Fight activation unanswered. Verify both histories and normal host cleanup.
 
 Codex runs both merge-blocking checks on the Windows x64 packaged candidate, one visible game for up to ten minutes. Follow the [prerequisites, complete build, copy, launch and evidence procedure](../development/p5-counteroffensive-494.md). Record UTC date, tester, source, Core identity, executable hash, results and private evidence. No owner judgment is required. Linux remains untested.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 994,275,505 bytes. Th
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5co494\861dfeb\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-CO494-V1 and P5-CO494-V2 passed](evidence/2026-12-20-p5co494-visible.json) using Computer Use from 09:15:45 to 09:17:34 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `861dfeb` at checkpoint `61201f5` with a separate Core 49.4.0 host. A saw B’s Fight phase, the sole eligible Lord of Skulls, the 2 CP cost and one ordinary decline without a 49.3 warning. Refresh and both private handoffs preserved the offer at A’s revision 448 with zero acceptances. Both handoff screens hid the board. B could only wait. One decline cleared the controls while awaiting Core. HTTP 200, one acceptance and revision 454 followed. The inspector showed unchanged positions and wounds, with A at 14 of 24 and B at 24 of 24. Both retained 2 CP. A’s Remaining Combats choice highlighted the correct model and stayed unanswered. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 21 screenshots. No owner retest is required.
 
 ## P5-OW494 — Decline Fire Overwatch and continue to Shooting
 
