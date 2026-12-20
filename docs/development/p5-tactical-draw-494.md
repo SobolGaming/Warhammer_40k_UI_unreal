@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5tactical494-client-executable.txt -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5tactical494-native.json) and [P5-TAC1-V1 and V2](../plans/evidence/2026-12-20-p5tactical494-visible.json) passed. Reproduction is optional.
+
 ## P5-TAC1-V1 — Check the draw
 
 1. Enter the printed session ID and choose **Open existing session** as A. Check Command, Tactical, 1 CP and 0 VP each and **Draw 2 Tactical missions**.
