@@ -336,8 +336,12 @@ def choice(issued, game):
     options = issued["options"]
     require(len(options) == 4 and co.fight.distinct([o["option_id"] for o in options]), "wrong issued target options")
     selected = None
-    for option, enemies in zip(options, ([PAIR[0]], [PAIR[1]], PAIR, None), strict=True):
+    sets = {"charge-targets:0000": [PAIR[0]], "charge-targets:0001": [PAIR[1]], "charge-targets:0002": PAIR,
+            DECLINE: None}
+    require(set(sets) == {option["option_id"] for option in options}, "wrong issued IDs")
+    for option in options:
         key = option["option_id"]
+        enemies = sets[key]
         require(digest(option["payload"]) == digest(dict(context=ctx, target_ids=enemies)), "wrong option or context")
         if enemies is None:
             require(key == DECLINE and option["label"] == "Do not make a Charge move", "missing optional decline")

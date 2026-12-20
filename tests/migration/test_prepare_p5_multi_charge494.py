@@ -259,6 +259,14 @@ class ChargePairTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "stale target request"):
             ch.prepare()
 
+    def test_pair_survives_reordering_but_cannot_borrow_another_id(self):
+        req = deepcopy(self.players[A].before["pending_decision"])
+        req["options"].reverse()
+        self.assertEqual(ch.choice(req, GAME)["option_id"], "charge-targets:0002")
+        req["options"][1]["option_id"] = "charge-targets:0003"
+        with self.assertRaises(SystemExit):
+            ch.choice(req, GAME)
+
     def test_offer_rejects_wrong_context_duplicate_target_and_invented_decline(self):
         req = self.players[A].before["pending_decision"]
         opts = req["options"]

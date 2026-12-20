@@ -6124,7 +6124,26 @@ bool FLiveCoreChargePair494Test::RunTest(const FString& Parameters)
     TestTrue(TEXT("Three reachable enemies with one required keep generic choices"), Read() &&
         State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 4 && !State.ChargeTarget &&
         State.Options[3].bAvailable && State.FiniteOptionLabel(3).Equals(TEXT("carrier, sentinel, third"), ESearchCase::CaseSensitive));
-    for (const auto& Map : {Distances, Rolled}) { Map->RemoveField(TEXT("third")); }
+    Rolled->RemoveField(TEXT("third"));
+    TestTrue(TEXT("A previous pair cannot hide a larger current list"), Read() &&
+        State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 4 && !State.ChargeTarget);
+    Distances->RemoveField(TEXT("third"));
+    Distances->RemoveField(TEXT("sentinel"));
+    for (const int32 Index : {0, 3})
+    { Options[Index]->AsObject()->GetObjectField(TEXT("payload"))->SetObjectField(TEXT("context"), Payload); }
+    Pending->SetArrayField(TEXT("options"), {Options[0], Options[3]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0], Ids[3]});
+    TestTrue(TEXT("Earlier two-target roll keeps generic singleton and decline on reissue"), Read() &&
+        State.DecisionPresentation == Presentation::FiniteOptions && !State.ChargeTarget && State.Options.Num() == 2 &&
+        State.Options[0].bAvailable && State.Options[1].bAvailable);
+    Distances->SetNumberField(TEXT("sentinel"), 4.75);
+    for (const int32 Index : {0, 3})
+    {
+        TSharedPtr<FJsonObject> Detached;
+        E01::FReadError Failure;
+        if (!E01::ParseObject(Serialize(Payload.ToSharedRef()), Detached, Failure)) { return false; }
+        Options[Index]->AsObject()->GetObjectField(TEXT("payload"))->SetObjectField(TEXT("context"), Detached);
+    }
     Pending->SetArrayField(TEXT("options"), Options);
     Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
     if (!TestTrue(TEXT("Ordinary pair restored"), Matches())) { return false; }
@@ -6172,6 +6191,22 @@ bool FLiveCoreChargePair494Test::RunTest(const FString& Parameters)
             Source->GetObjectField(TEXT("reachable_target_distances_inches"))->SetNumberField(TEXT("sentinel"), Distance);
         }
     };
+    const auto SetRoll = [&](int32 Reported)
+    {
+        for (const auto& Context : Contexts)
+        {
+            const auto Original = Context->GetObjectField(TEXT("charge_roll"));
+            Original->SetNumberField(TEXT("value"), Reported);
+            for (const auto& Part : {Original, Original->GetObjectField(TEXT("movement_budget")),
+                Context->GetObjectField(TEXT("movement_budget"))})
+            { Part->GetObjectField(TEXT("modified_roll"))->SetNumberField(TEXT("final_value"), Reported); }
+        }
+    };
+    SetRoll(99);
+    TestTrue(TEXT("An impossible Charge roll is blocked even when all copies agree"), Blocked());
+    SetRoll(8);
+    TestTrue(TEXT("An unmodified 7 cannot become 8"), Blocked());
+    SetRoll(7);
     SetDistance(5.0, true);
     TestTrue(TEXT("Second distance differs from roll"), Blocked());
     SetDistance(-1, true);
@@ -6182,6 +6217,32 @@ bool FLiveCoreChargePair494Test::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("Matching distances restore controls"), Matches())) { return false; }
     const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
     const auto Second = Models->GetObjectField(TEXT("m2"));
+    const auto Display = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Cards = View->GetObjectField(TEXT("model_display_by_id"));
+    for (const TCHAR* Unit : {TEXT("Alpha"), TEXT("carrier"), TEXT("sentinel")})
+    {
+        const auto Card = Display->GetObjectField(Unit);
+        const auto Members = Card->GetArrayField(TEXT("model_instance_ids"));
+        const auto OriginalMember = Members[0]->AsString();
+        TSharedPtr<FJsonObject> Casualty, Detail;
+        E01::FReadError Failure;
+        if (!E01::ParseObject(Serialize(Models->GetObjectField(OriginalMember).ToSharedRef()), Casualty, Failure) ||
+            !E01::ParseObject(Serialize(Cards->GetObjectField(OriginalMember).ToSharedRef()), Detail, Failure)) { return false; }
+        Casualty->SetStringField(TEXT("model_instance_id"), TEXT("lost"));
+        Casualty->SetStringField(TEXT("state"), TEXT("destroyed"));
+        Detail->SetStringField(TEXT("model_instance_id"), TEXT("lost"));
+        Detail->SetNumberField(TEXT("wounds_remaining"), 0);
+        Card->SetArrayField(TEXT("model_instance_ids"), {Members[0], Str(TEXT("lost"))});
+        Models->SetObjectField(TEXT("lost"), Casualty);
+        Cards->SetObjectField(TEXT("lost"), Detail);
+        TestTrue(TEXT("A visible casualty does not hide a surviving squad"), Matches());
+        Block(TEXT("Casualty cannot change unit"), Casualty, TEXT("rules_unit_instance_id"), Str(TEXT("other")));
+        Block(TEXT("Destroyed unit without a survivor"), Models->GetObjectField(OriginalMember),
+            TEXT("state"), Str(TEXT("destroyed")));
+        Card->SetArrayField(TEXT("model_instance_ids"), Members);
+        Models->RemoveField(TEXT("lost"));
+        Cards->RemoveField(TEXT("lost"));
+    }
     Block(TEXT("Friendly second target"), Second, TEXT("owner_player_id"), Str(TEXT("player-a")));
     Block(TEXT("Conflicting rules unit"), Second, TEXT("rules_unit_instance_id"), Str(TEXT("carrier")));
     Block(TEXT("Unplaced second target"), Second, TEXT("state"), Str(TEXT("removed")));

@@ -990,8 +990,9 @@ bool NeedsChargePairCheck(const TSharedPtr<FJsonObject>& Pending,
     if ((Options.Num() == 4 && bDecline) || (bListsDecline && Candidates->Num() == 4)) { return true; }
 
     const auto Distances = Object(Context, TEXT("reachable_target_distances_inches"));
-    const auto Rolled = Object(Object(Context, TEXT("charge_roll")), TEXT("reachable_target_distances_inches"));
-    if ((!Distances || Distances->Values.Num() != 2) && (!Rolled || Rolled->Values.Num() != 2)) { return false; }
+    // Reissued choices use current reachability. The original roll can name
+    // different targets even on a valid single-target or larger request.
+    if (!Distances || Distances->Values.Num() != 2) { return false; }
     if (!bList || bDecline || bListsDecline || Candidates->Num() != Options.Num() ||
         Options.IsEmpty() || Options.Num() > 2) { return true; }
 
@@ -1017,7 +1018,7 @@ bool NeedsChargePairCheck(const TSharedPtr<FJsonObject>& Pending,
 // Match the issued IDs to the payloads, independent of button order. Core
 // orders the sets by size and then by unit ID before assigning the option IDs.
 bool ReadChargePair(const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
-    const TSharedPtr<FJsonObject>& Models, const FString& Actor, FLiveCoreChargeTarget& Result)
+    FLiveCoreChargeTarget& Result)
 {
     const auto Context = Object(Pending, TEXT("payload"));
     const auto Distances = Object(Context, TEXT("reachable_target_distances_inches"));
@@ -1079,13 +1080,42 @@ bool ReadChargePair(const TSharedPtr<FJsonObject>& Pending, const TArray<TShared
         if ((!bFirst && !Exact(Id, TEXT("charge-targets:0001"))) || Targets.Num() != 1 ||
             !SafeId(Targets[0]) || Exact(Targets[0], Result.UnitId)) { return false; }
         double& Distance = bFirst ? Result.Distance : Result.SecondDistance;
-        if (!Number(Distances, *Targets[0], Distance) || Distance < 0 || Distance > Result.Limit ||
-            !MatchingChargeUnits(Models, Result.UnitId, Targets[0], Actor)) { return false; }
+        if (!Number(Distances, *Targets[0], Distance) || Distance < 0 || Distance > 12.0 || Distance > Result.Limit)
+        { return false; }
         (bFirst ? Result.OptionId : Result.SecondOptionId) = Id;
         (bFirst ? Result.TargetId : Result.SecondTargetId) = Targets[0];
     }
     return bDecline && Both.Num() == 2 && Exact(Both[0], Result.TargetId) && Exact(Both[1], Result.SecondTargetId) &&
         Result.TargetId.Compare(Result.SecondTargetId, ESearchCase::CaseSensitive) < 0;
+}
+
+// Validate the published roll trace, independently of subsequent distance
+// adjustments. Never resolve a modifier or decide which enemies are legal.
+bool ConsistentPairRoll(const TSharedPtr<FJsonObject>& Charge, int64 Settled)
+{
+    const auto Budget = Object(Charge, TEXT("movement_budget"));
+    const auto Modified = Object(Charge, TEXT("modified_roll"));
+    const auto Limit = Object(Budget, TEXT("roll_limit"));
+    int64 Final, Value, Maximum = 12;
+    const TArray<TSharedPtr<FJsonValue>> *Modifiers = nullptr, *Distances = nullptr;
+    TArray<FString> Applied;
+    if (Settled < 1 || Settled > 12 || !Revision(Modified, TEXT("final_value"), Final) || Final < 1 || Final > 12 ||
+        !Revision(Modified, TEXT("modified_value"), Value) || FMath::Min<int64>(12, Value) != Final ||
+        !MatchesInteger(Modified, TEXT("intrinsic_offset"), 0) ||
+        !Array(Modified, TEXT("modifiers"), Modifiers) || !StringIds(Modified, TEXT("applied_modifier_ids"), Applied) ||
+        Applied.Num() != Modifiers->Num() || !Array(Budget, TEXT("distance_modifiers"), Distances)) { return false; }
+    if (Modifiers->IsEmpty() &&
+        (!MatchesInteger(Modified, TEXT("unbounded_value"), Value) ||
+         !MatchesInteger(Object(Modified, TEXT("unmodified")), TEXT("value"), Value))) { return false; }
+    if (!Null(Budget, TEXT("roll_limit")))
+    {
+        FString Source;
+        if (!String(Limit, TEXT("source_id"), Source) || Source.TrimStartAndEnd().IsEmpty() ||
+            !Revision(Limit, TEXT("maximum"), Maximum) || Maximum < 1 || Maximum > 12) { return false; }
+    }
+    double Distance;
+    return Settled == FMath::Min(Final, Maximum) &&
+        Number(Budget, TEXT("maximum_distance_inches"), Distance) && (!Distances->IsEmpty() || Distance == Settled);
 }
 
 // Preview issued one- or two-target choices with an explicit decline. Core
@@ -1122,7 +1152,8 @@ TOptional<FLiveCoreChargeTarget> ChargeTargetOffer(const TSharedPtr<FJsonObject>
         !IsString(Charge, TEXT("status"), TEXT("move_pending")) || !Boolean(Charge, TEXT("move_available"), bMove) || !bMove ||
         !ChargeDiceMatch(Charge, Actor) || !SameChargeModifiers(Request, Object(Charge, TEXT("modified_roll"))) ||
         !Revision(Charge, TEXT("value"), Final) || Final > MAX_int32 ||
-        !MatchesInteger(Object(Charge, TEXT("modified_roll")), TEXT("final_value"), Final) ||
+        !(bPair ? ConsistentPairRoll(Charge, Final) :
+            MatchesInteger(Object(Charge, TEXT("modified_roll")), TEXT("final_value"), Final)) ||
         !Exact(OfferDigest(Object(Charge, TEXT("modified_roll"))), OfferDigest(Object(Budget, TEXT("modified_roll")))) ||
         !Exact(OfferDigest(Object(Charge, TEXT("movement_budget"))), OfferDigest(Budget)) ||
         !Exact(OfferDigest(Object(Charge, TEXT("reachable_target_distances_inches"))), OfferDigest(Distances)) ||
@@ -1138,8 +1169,9 @@ TOptional<FLiveCoreChargeTarget> ChargeTargetOffer(const TSharedPtr<FJsonObject>
         if (!IsString(BoardUI, TEXT("request_id"), *Id) ||
             !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {*Result.UnitId}) ||
             !ExactStrings(BoardUI, TEXT("legal_candidate_refs"), {}) ||
-            !ReadChargePair(Pending, Options, Models, Actor, Result)) { return {}; }
-        // PlacedUnitId is populated only for consistent visible unit, model and board membership.
+            !ReadChargePair(Pending, Options, Result)) { return {}; }
+        // Require a surviving token per unit. ConsistentPlacedMembership checks
+        // ownership and public membership of the entire unit, including casualties.
         const auto Present = [&](const FString& Unit, const FString& Owner)
         {
             return PairView->Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
