@@ -181,7 +181,7 @@ private:
     uint64 Delivery = 0;
     int32 Face = 0;
     TArray<FLiveCoreOption> NextOptions;
-    TOptional<FLiveCoreOverwatchArmour> NextArmour;
+    TOptional<FLiveCoreScoutRoll> NextArmour;
 };
 }
 

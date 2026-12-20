@@ -182,7 +182,7 @@ private:
     EStep Step = EStep::FirstA;
     bool bSubmitted = false;
     uint64 Delivery = 0;
-    FLiveCoreOverwatchArmour Original;
+    FLiveCoreScoutRoll Original;
     int32 Replacement = 0;
     FString AllocationId;
     TMap<FString, FString> Scouts;

@@ -15,6 +15,7 @@ inline constexpr TCHAR PlayerA[] = TEXT("player-a");
 inline constexpr TCHAR PlayerB[] = TEXT("player-b");
 inline constexpr TCHAR SingleGame[] = TEXT("WH_P5SNAP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
+inline constexpr TCHAR NormalHitGame[] = TEXT("WH_P5NORMALHIT494_DISPOSABLE_SESSION");
 inline constexpr TCHAR NormalOrderGame[] = TEXT("WH_P5NORMALORDER494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SquadGame[] = TEXT("WH_P5SQUAD494_DISPOSABLE_SESSION");
 inline constexpr TCHAR RerollGame[] = TEXT("WH_P5REROLL494_DISPOSABLE_SESSION");
@@ -38,7 +39,8 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
         !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
     { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh disposable Scout game on port 19159.")); return false; }
-    const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame, AllocateGame, RerollGame, SquadGame, NormalOrderGame};
+    const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
+        AllocateGame, RerollGame, SquadGame, NormalOrderGame, NormalHitGame};
     for (const TCHAR* Other : Games)
     {
         if (!Exact(Variable, Other) && Exact(Id, FPlatformMisc::GetEnvironmentVariable(Other)))
@@ -50,7 +52,8 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
 inline bool ClearedOffer(const FLiveCoreState& State)
 {
     return State.DecisionPresentation == Presentation::Unavailable && !State.Shooting && !State.PublicPoints &&
-        !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.AttackCount && !State.AttackDice && State.Options.IsEmpty() &&
+        !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.NormalHit &&
+        !State.AttackCount && !State.AttackDice && State.Options.IsEmpty() &&
         State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
 }
 
