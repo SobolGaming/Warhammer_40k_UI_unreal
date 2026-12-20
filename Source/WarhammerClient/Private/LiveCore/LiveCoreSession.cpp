@@ -4187,8 +4187,21 @@ FObject Only(const FObject& Row, const TCHAR* Name)
 
 // A corrupt copy of the source or decision type must not turn this into
 // generic submit buttons. Leave unrelated stratagems and movement unchanged.
-bool Mentions(const FObject& Request, const FArray& Options)
+bool Mentions(const FObject& Pending, const FArray& Options)
 {
+    // Candidate IDs and option rows are independent copies. A lost use
+    // row must not expose a generic decline on a damaged payment window.
+    const auto Request = Object(Pending, TEXT("payload"));
+    const auto Constraints = Object(Object(Pending, TEXT("interaction")), TEXT("constraints"));
+    const FArray* Candidates = nullptr;
+    if (Array(Constraints, TEXT("candidate_option_ids"), Candidates))
+    {
+        for (const auto& Candidate : *Candidates)
+        {
+            if (Candidate->Type == EJson::String && Candidate->AsString().TrimStartAndEnd().StartsWith(Pay, ESearchCase::IgnoreCase))
+            { return true; }
+        }
+    }
     const auto Tagged = [](const FObject& Row)
     {
         FString Value;
@@ -7119,7 +7132,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     }
                     else if (bGeneric) { Candidate.BattleFocus.Reset(); }
                 }
-                else if (Fury::Mentions(FinitePayload, *Options) && Fury::NeedsValidation(P))
+                else if (Fury::Mentions(Pending, *Options) && Fury::NeedsValidation(P))
                 {
                     if (IsString(O, TEXT("game_id"), *ExpectedGameId))
                     { Candidate.FuryReaction = Fury::Read(P, Pending, *Options, ExpectedGameId, Candidate); }

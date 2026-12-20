@@ -13,7 +13,7 @@ constexpr const TCHAR* Stay = TEXT("decline_triggered_movement");
 
 // Synthetic public projection with the fields consumed for this reaction.
 // Neither the wire fixtures nor the command tests depend on a saved game.
-FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false)
+FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, bool bMissingAction = false)
 {
     FString Result = TEXT(R"({
         "schema_version":"session-projection-v10-viewer-identities","game_id":"Game","session_id":"session-Game",
@@ -75,7 +75,7 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false)
         "geometry":{"support_shape":{"kind":"ellipse","length_inches":4.75,"width_inches":3.625,
             "radius_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0}}})"));
     Result.ReplaceInline(TEXT("@ids"), bReverse ? TEXT(R"("@pass","@use")") : TEXT(R"("@use","@pass")"));
-    Result.ReplaceInline(TEXT("@options"), bReverse ? TEXT("@skip,@action") : TEXT("@action,@skip"));
+    Result.ReplaceInline(TEXT("@options"), bMissingAction ? TEXT("@skip") : bReverse ? TEXT("@skip,@action") : TEXT("@action,@skip"));
     if (bSelection)
     {
         Result.ReplaceInline(TEXT("@type"), TEXT("select_triggered_movement"));
@@ -259,6 +259,11 @@ bool FLiveCoreFuryScopeTest::RunTest(const FString& Parameters)
             TEXT(R"("attack_sequence_id":"Attack","attack_sequence_completed_event_id":"view-request-invalid")"));
         Block(TEXT("Destroyed defender"), TEXT(R"("destroyed_target_unit_instance_ids":[])"), TEXT(R"("destroyed_target_unit_instance_ids":["Defender-B"])"));
         Block(TEXT("Inconsistent casualties"), TEXT(R"("destroyed_enemy_unit_instance_ids":[])"), TEXT(R"("destroyed_enemy_unit_instance_ids":["Defender-B"])"));
+        // Keep the candidate IDs but remove the action. Even the decline
+        // must be withheld when only the candidate list identifies Fury.
+        TestTrue(TEXT("Missing action cannot enable a generic decline"),
+            Read(State, Wire(bSelection, false, false, true)) && State.Options.IsEmpty() && !State.FuryReaction &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedFuryReaction);
         Block(TEXT("Envelope game"), TEXT(R"("game_id":"Game")"), TEXT(R"("game_id":"game")"), true);
         Block(TEXT("Nested interaction"), TEXT(R"("nested_interaction_requests":[])"), TEXT(R"("nested_interaction_requests":[{}])"));
         Block(TEXT("Different active player"), TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
