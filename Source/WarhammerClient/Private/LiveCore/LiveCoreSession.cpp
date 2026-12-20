@@ -4198,13 +4198,50 @@ bool IsSnapGroupOffer(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
             Sequence.StartsWith(TEXT("out-of-phase-attack-sequence:"), ESearchCase::CaseSensitive));
 }
 
-bool IsNormalScoutGroupOffer(const TSharedPtr<FJsonObject>& Context, const FLiveCoreState& State,
-    const TArray<TSharedPtr<FJsonValue>>& Options)
+// Later groups still have a valid generic finite path. A changed balance
+// alone is not evidence of a later choice. Require the matching public spend.
+bool BeyondOpeningGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
+    const TSharedPtr<FJsonObject>& Models, const FLiveCoreState& State)
+{
+    int64 Round = 0;
+    if (Revision(Projection, TEXT("battle_round"), Round) && Round > 1 &&
+        MatchesInteger(Context, TEXT("battle_round"), Round)) { return true; }
+    if (IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) &&
+        IsString(Context, TEXT("phase"), TEXT("fight"))) { return true; }
+    if (Models && State.Models.Num() < 10)
+    {
+        for (const auto& Pair : Models->Values)
+        {
+            if (Pair.Value->Type != EJson::Object) { continue; }
+            const auto Row = Pair.Value->AsObject();
+            if (IsString(Row, TEXT("state"), TEXT("destroyed")) && Null(Row, TEXT("pose")) &&
+                IsString(Row, TEXT("owner_player_id"), TEXT("player-b")) &&
+                IsString(Row, TEXT("rules_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit"))) { return true; }
+        }
+    }
+    const TArray<TSharedPtr<FJsonValue>>* Uses = nullptr;
+    if (!State.PublicPoints || !Array(Projection, TEXT("public_stratagem_use_records"), Uses)) { return false; }
+    for (const auto& Value : *Uses)
+    {
+        if (Value->Type != EJson::Object) { continue; }
+        const auto Use = Value->AsObject();
+        const bool bA = IsString(Use, TEXT("player_id"), TEXT("player-a"));
+        if (!bA && !IsString(Use, TEXT("player_id"), TEXT("player-b"))) { continue; }
+        if ((bA ? State.PublicPoints->CommandA : State.PublicPoints->CommandB) == 0 &&
+            MatchesInteger(Use, TEXT("battle_round"), 1) && MatchesInteger(Use, TEXT("command_point_cost"), 1) &&
+            SnapDebit(Projection, Use, bA ? TEXT("player-a") : TEXT("player-b"))) { return true; }
+    }
+    return false;
+}
+
+bool IsNormalScoutGroupOffer(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
+    const TSharedPtr<FJsonObject>& Models, const FLiveCoreState& State, const TArray<TSharedPtr<FJsonValue>>& Options)
 {
     if (!Exact(State.RequestType, TEXT("select_attack_weapon_group")) &&
         !IsString(Context, TEXT("submission_kind"), TEXT("select_attack_weapon_group"))) { return false; }
     const bool bScoutShooter = IsString(Context, TEXT("attacking_unit_instance_id"), TEXT("army-alpha:scout-redeploy-unit"));
     const bool bScoutTarget = IsString(Context, TEXT("target_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit"));
+    if (BeyondOpeningGroups(Projection, Context, Models, State)) { return false; }
     if (bScoutShooter && bScoutTarget) { return true; }
     // Check the underlying rifle and target too. A damaged unit reference
     // must not enable raw submission or suppress an unrelated pairing.
@@ -8425,7 +8462,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     }
                 }
                 else if (bSnapGroups ||
-                    (Profile == ECoreProfile::Core494 && IsNormalScoutGroupOffer(FinitePayload, Candidate, *Options)))
+                    (Profile == ECoreProfile::Core494 && IsNormalScoutGroupOffer(P, FinitePayload, Models, Candidate, *Options)))
                 {
                     const bool bNormal = !bSnapGroups;
                     if (Profile != ECoreProfile::Core494 || !IsString(O, TEXT("game_id"), *ExpectedGameId) ||

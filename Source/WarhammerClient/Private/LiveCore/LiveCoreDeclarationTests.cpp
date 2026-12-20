@@ -1147,6 +1147,61 @@ bool FLiveCoreNormalOrderScopeTest::RunTest(const FString& Parameters)
     Block(TEXT("Repeated bearer"), Signature, TEXT("attacker_model_instance_id"), Peer->TryGetField(TEXT("attacker_model_instance_id")));
     Row->SetField(TEXT("attacker_model_instance_id"), Bearer);
     if (!TestTrue(TEXT("Restored pair"), Read() && State.WeaponGroups && State.Options.Num() == 2)) { return false; }
+    const auto Generic = [&]()
+    {
+        return Read() && !State.WeaponGroups && State.DecisionPresentation == Presentation::FiniteOptions &&
+            State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable &&
+            State.Options[0].Id == Ids[0]->AsString() && State.Options[1].Id == Ids[1]->AsString();
+    };
+    const auto SetTarget = [&](const FString& Id)
+    {
+        Context->SetStringField(TEXT("target_unit_instance_id"), Id);
+        for (const auto& Option : Options)
+        {
+            const auto Body = Option->AsObject()->GetObjectField(TEXT("payload"));
+            const auto Attack = Body->GetObjectField(TEXT("gathered_group"));
+            const auto Contribution = Attack->GetArrayField(TEXT("contributions"))[0]->AsObject();
+            for (const auto& Part : {Body, Attack, Contribution}) { Part->SetStringField(TEXT("target_unit_instance_id"), Id); }
+        }
+    };
+    SetTarget(TEXT("other-unit"));
+    TestTrue(TEXT("Unrelated target keeps the original finite choices"), Generic());
+    SetTarget(TEXT("army-beta:scout-redeploy-unit"));
+    for (const auto& Part : {View, Context}) { Part->SetNumberField(TEXT("battle_round"), 2); }
+    TestTrue(TEXT("Later round keeps the original finite choices"), Generic());
+    for (const auto& Part : {View, Context}) { Part->SetNumberField(TEXT("battle_round"), 1); }
+
+    // A paid Command Re-roll while resolving a third rifle. Two groups remain.
+    const auto Use = MakeShared<FJsonObject>();
+    Use->SetStringField(TEXT("use_id"), TEXT("Use.2"));
+    Use->SetStringField(TEXT("command_point_transaction_id"), TEXT("Debit.2"));
+    Use->SetStringField(TEXT("stratagem_id"), TEXT("command-reroll"));
+    Use->SetStringField(TEXT("player_id"), TEXT("player-a"));
+    Use->SetStringField(TEXT("phase"), TEXT("shooting"));
+    Use->SetNumberField(TEXT("battle_round"), 1);
+    Use->SetNumberField(TEXT("command_point_cost"), 1);
+    View->SetArrayField(TEXT("public_stratagem_use_records"), {MakeShared<FJsonValueObject>(Use)});
+    for (const auto& Ledger : View->GetArrayField(TEXT("public_command_point_ledgers")))
+    {
+        const auto Player = Ledger->AsObject();
+        if (Player->GetStringField(TEXT("player_id")) != TEXT("player-a")) { continue; }
+        const auto Transactions = Player->GetArrayField(TEXT("transactions"));
+        Player->SetNumberField(TEXT("command_points"), 0);
+        TestTrue(TEXT("Missing debit cannot bypass the group checks"), Blocked(Presentation::UnsupportedNormalGroups));
+        const auto Debit = MakeShared<FJsonObject>();
+        Debit->SetStringField(TEXT("transaction_id"), TEXT("Debit.2"));
+        Debit->SetStringField(TEXT("source_id"), TEXT("Use.2"));
+        Debit->SetStringField(TEXT("source_kind"), TEXT("stratagem_spend"));
+        Debit->SetStringField(TEXT("player_id"), TEXT("player-a"));
+        Debit->SetNumberField(TEXT("battle_round"), 1);
+        Debit->SetNumberField(TEXT("amount"), -1);
+        Debit->SetBoolField(TEXT("cap_exempt"), false);
+        Player->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(Debit)});
+        TestTrue(TEXT("After spending a CP A can still select either remaining group"), Generic());
+        Player->SetNumberField(TEXT("command_points"), 1);
+        Player->SetArrayField(TEXT("transactions"), Transactions);
+    }
+    View->SetArrayField(TEXT("public_stratagem_use_records"), {});
     Pending->SetArrayField(TEXT("options"), {Options[0]});
     Context->SetArrayField(TEXT("group_ids"), {Ids[0]});
     Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[0]});
