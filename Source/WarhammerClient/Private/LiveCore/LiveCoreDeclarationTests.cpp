@@ -283,7 +283,7 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FStri
 namespace LiveCoreDeclarationTest
 {
 bool ScoutRifles(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Proposal,
-    const FString& Enemy, const TCHAR* Type);
+    const FString& Enemy, const TCHAR* Type, bool bAllEligible = false);
 
 // Synthetic 49.4 controls. Use the same public board as the paid activation test.
 // Reverse candidate order and keep one unavailable bearer between eligible rows.
@@ -352,7 +352,8 @@ bool LoadSnap(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FS
 }
 
 // Synthetic alternative after B declines. Both ledgers still show one CP.
-bool LoadInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game, bool bAssault)
+static bool BuildInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game,
+    bool bAssault, bool bAllEligible)
 {
     TSharedPtr<FJsonObject> Fixture;
     if (!LiveCoreOverwatchTest::Build(Test, Root, Game) || !LoadDeclaration(Fixture)) { return false; }
@@ -382,7 +383,7 @@ bool LoadInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, 
     const auto Profile = Proposal->GetArrayField(TEXT("available_weapons"))[0]->AsObject()->GetObjectField(TEXT("weapon_profile"));
     Profile->SetArrayField(TEXT("keywords"), {MakeShared<FJsonValueString>(TEXT("Assault")),
         MakeShared<FJsonValueString>(TEXT("Rapid Fire"))});
-    if (!ScoutRifles(View, Proposal, TEXT("army-beta:scout-redeploy-unit"), Type)) { return false; }
+    if (!ScoutRifles(View, Proposal, TEXT("army-beta:scout-redeploy-unit"), Type, bAllEligible)) { return false; }
     const auto& Candidates = Proposal->GetArrayField(TEXT("target_candidates"));
     for (int32 I : {0, 1})
     {
@@ -392,8 +393,14 @@ bool LoadInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, 
     return true;
 }
 
+// Shared fixture entry point for the creation and receipt tests.
+bool LoadInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game, bool bAssault)
+{
+    return BuildInPhaseSquad(Test, Root, Game, bAssault, false);
+}
+
 bool ScoutRifles(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Proposal,
-    const FString& Enemy, const TCHAR* Type)
+    const FString& Enemy, const TCHAR* Type, bool bAllEligible)
 {
     const FString Shooter = Proposal->GetStringField(TEXT("unit_instance_id"));
     const FString Request = Proposal->GetStringField(TEXT("request_id"));
@@ -413,7 +420,7 @@ bool ScoutRifles(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObje
     TArray<TSharedPtr<FJsonValue>> Weapons, Candidates;
     for (int32 I = 0; I < 5; ++I)
     {
-        const bool bLegal = I != 2;
+        const bool bLegal = bAllEligible || I != 2;
         const FString Id = Members[I]->AsString();
         const FString Copy = TEXT("weapon-instance:") + FString::ChrN(64, static_cast<TCHAR>(TEXT('a') + I));
         const auto Rifle = MakeShared<FJsonObject>(*Weapon);
@@ -472,7 +479,7 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     using namespace LiveCoreDeclarationTest;
     using namespace LiveCoreProtocol;
     TSharedPtr<FJsonObject> Root;
-    if (!Test.TestTrue(TEXT("Synthetic Scout offer"), LoadInPhaseSquad(Test, Root, TEXT("game-Test"), bAssault))) { return false; }
+    if (!Test.TestTrue(TEXT("Synthetic Scout offer"), BuildInPhaseSquad(Test, Root, TEXT("game-Test"), bAssault, EligibleCount == 5))) { return false; }
     // Candidates are reversed relative to the inventory in this fixture.
     const auto Proposal = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));
     auto Candidates = Proposal->GetArrayField(TEXT("target_candidates"));
@@ -492,7 +499,7 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     FString Error;
     const auto Read = [&]() { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error,
         TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
-    if (EligibleCount < 2 || (bAssault && EligibleCount < 4))
+    if (EligibleCount == 0 || EligibleCount == 5 || (bAssault && EligibleCount < 4))
     {
         return Test.TestTrue(TEXT("Excluded counts cannot use the Normal editor"), Read() && !State.Shooting &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
@@ -505,7 +512,7 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
         State.Shooting->Weapons.Num() == 5 && State.Shooting->EligibleCount == EligibleCount && State.Shooting->EligibleIndex == INDEX_NONE))
     { return false; }
     const auto Offer = State.Shooting;
-    const auto& Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
+    const auto Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
     Test.TestEqualSensitive(TEXT("A shoots"), Offer->UnitId, FString(TEXT("army-alpha:scout-redeploy-unit")));
     Test.TestEqualSensitive(TEXT("B is targeted"), Offer->TargetUnitId, FString(TEXT("army-beta:scout-redeploy-unit")));
     Test.TestEqualSensitive(TEXT("Third copy stays unavailable"), Offer->Weapons[2].UnavailableReason, FString(TEXT("out_of_range")));
@@ -528,10 +535,17 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
 
     if (EligibleCount < 4)
     {
+        TArray<int32> Toggled;
+        Test.TestTrue(TEXT("One or more eligible Scouts always require a toggle"),
+            Offer->UsesExplicitSelection() && !Offer->ToggleSelection(Toggled, INDEX_NONE) &&
+            !Offer->ToggleSelection(Toggled, 5) && Toggled.IsEmpty() &&
+            Offer->ToggleSelection(Toggled, 0) && Toggled.Num() == 1 && Toggled[0] == 0 &&
+            Offer->ToggleSelection(Toggled, 0) && Toggled.IsEmpty());
         for (int32 Index = 0; Index < Weapons.Num(); ++Index)
         {
             if (Eligible.Contains(Index)) { continue; }
             Test.TestTrue(TEXT("No review or command for any range exclusion"),
+                !Offer->ToggleSelection(Toggled, Index) && Toggled.IsEmpty() &&
                 !Review.Begin(Offer, {Index}) && MakeShootingCommand(State, *Offer, Command, {Index}).IsEmpty());
         }
         auto Inconsistent = MakeShared<FLiveCoreShootingOffer>(*Offer);
@@ -590,6 +604,24 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     Test.TestTrue(TEXT("Same-revision refresh invalidates both choices"), Review.Begin(Offer, {}, Hold) && Read() &&
         State.Shooting && State.Shooting->Revision == Offer->Revision && !Review.Matches(State.Shooting) &&
         MakeShootingCommand(State, *Offer, Command, {}, Hold).IsEmpty() && MakeShootingCommand(State, *Offer, Command, {0}).IsEmpty());
+    Review.Cancel();
+    if (EligibleCount == 1)
+    {
+        // Only the inventory order changes. The last row is now the only available copy.
+        auto Reordered = Weapons;
+        Reordered.Swap(0, 4);
+        Proposal->SetArrayField(TEXT("available_weapons"), Reordered);
+        TArray<int32> Chosen;
+        const FString Copy = Reordered[4]->AsObject()->GetStringField(TEXT("weapon_instance_id"));
+        Test.TestTrue(TEXT("An available last rifle still requires its own explicit toggle"),
+            Read() && State.Shooting && State.Shooting->EligibleIndex == INDEX_NONE &&
+            !State.Shooting->ToggleSelection(Chosen, 0) && Chosen.IsEmpty() &&
+            State.Shooting->ToggleSelection(Chosen, 4) && Chosen.Num() == 1 && Chosen[0] == 4 &&
+            Review.Begin(State.Shooting, Chosen) && Review.Includes(4) &&
+            MakeShootingCommand(State, *State.Shooting, Command).IsEmpty() &&
+            MakeShootingCommand(State, *State.Shooting, Command, Chosen).Contains(Copy, ESearchCase::CaseSensitive));
+        Review.Cancel();
+    }
     if (bAssault)
     {
         FLiveCoreState Legacy;
@@ -616,7 +648,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShortSquadTest,
 bool FLiveCoreShortSquadTest::RunTest(const FString&)
 {
     return CheckInPhaseSquadDeclaration(*this, false, 2) && CheckInPhaseSquadDeclaration(*this, false, 3) &&
-        CheckInPhaseSquadDeclaration(*this, false, 1) && CheckInPhaseSquadDeclaration(*this, true, 3);
+        CheckInPhaseSquadDeclaration(*this, true, 3) && CheckInPhaseSquadDeclaration(*this, false, 5);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSoloScoutTest,
+    "Warhammer.LiveCore.Unit.Shooting.SoloScout494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreSoloScoutTest::RunTest(const FString&)
+{
+    return CheckInPhaseSquadDeclaration(*this, false, 1) && CheckInPhaseSquadDeclaration(*this, false, 0) &&
+        CheckInPhaseSquadDeclaration(*this, true, 1);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalSquadTest,
@@ -886,6 +926,13 @@ bool FLiveCoreOverwatchSnapScopeTest::RunTest(const FString& Parameters)
     Block(TEXT("An unseen member"), Shot, TEXT("target_visible_model_ids"), Witness->TryGetField(TEXT("target_model_ids")));
     Block(TEXT("Off-board range"), Shot, TEXT("target_in_range_model_ids"),
         MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("other"))}));
+    auto ShortSnap = Candidates;
+    const auto OutOfRange = MakeShared<FJsonObject>(*Candidates[2]->AsObject());
+    for (const TCHAR* Key : {TEXT("weapon_instance_id"), TEXT("weapon_ability_selection_context")})
+    { OutOfRange->SetField(Key, Shot->TryGetField(Key)); }
+    ShortSnap[0] = MakeShared<FJsonValueObject>(OutOfRange);
+    Block(TEXT("Three eligible Snap rifles cannot use the shorter Normal route"), Proposal,
+        TEXT("target_candidates"), MakeShared<FJsonValueArray>(MoveTemp(ShortSnap)));
     if (!TestTrue(TEXT("Restored offer"), Read() && State.Shooting)) { return false; }
     const auto Offer = State.Shooting;
     State.PublicPoints->CommandB = 1;

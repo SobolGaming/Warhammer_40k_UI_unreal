@@ -613,6 +613,11 @@ public:
                         case ELiveCoreDecisionPresentation::Shooting:
                             if (Value.Shooting && Value.Shooting->IsInPhaseSquad() && !ReviewingShot.Matches(Value.Shooting))
                             {
+                                if (Value.Shooting->EligibleCount == 1)
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("Normal shooting   /   Select the rifle or hold fire. Selected %d of 1."), SelectedShots.Num()));
+                                }
                                 return FText::FromString(FString::Printf(
                                     TEXT("%s shooting   /   Select rifles by position or hold fire. Selected %d of %d."),
                                     Value.Shooting->IsAssault() ? TEXT("Assault") : TEXT("Normal"), SelectedShots.Num(), Value.Shooting->EligibleCount));
@@ -1591,13 +1596,7 @@ public:
         { return FReply::Handled(); }
         if (Action == EShotAction::Toggle)
         {
-            if (Offer->EligibleCount < 2 || Offer->EligibleCount > Offer->EligibleLimit() ||
-                !Offer->Weapons.IsValidIndex(WeaponIndex) ||
-                !Offer->Weapons[WeaponIndex].UnavailableReason.IsEmpty()) { return FReply::Handled(); }
-            if (!SelectedShots.Remove(WeaponIndex))
-            {
-                SelectedShots.Add(WeaponIndex);
-            }
+            if (!Offer->ToggleSelection(SelectedShots, WeaponIndex)) { return FReply::Handled(); }
         }
         else if (Action == EShotAction::Review)
         {
@@ -1625,7 +1624,7 @@ public:
     {
         using namespace LiveHud;
         const auto& Offer = *State().Shooting;
-        const bool bMultiple = Offer.EligibleCount > 1;
+        const bool bExplicit = Offer.UsesExplicitSelection();
         const bool bReview = ReviewingShot.Matches(State().Shooting);
         const auto Line = [this](const FString& Text, FLinearColor Color, bool bBold = false)
         {
@@ -1662,7 +1661,7 @@ public:
             if (!Weapon.UnavailableReason.IsEmpty()) { continue; }
             const bool bSelected = bReview ? ReviewingShot.Includes(Index) : SelectedShots.Contains(Index);
             const FString Name = WeaponLabel(Index);
-            if (bReview || !bMultiple)
+            if (bReview || !bExplicit)
             {
                 if (bSelected)
                 {
@@ -1691,8 +1690,8 @@ public:
                 }
             }
         }
-        const FString ConfirmLabel = Offer.bOverwatchSnap ? TEXT("Confirm Snap Shooting") : bHolding ? TEXT("Confirm hold fire") : bMultiple ? TEXT("Confirm shooting") : TEXT("Confirm shot");
-        const FString ReviewLabel = Offer.bOverwatchSnap ? FString::Printf(TEXT("Review Snap Shooting (%d)"), SelectedShots.Num()) : bMultiple ? FString::Printf(TEXT("Review selected (%d)"), SelectedShots.Num())
+        const FString ConfirmLabel = Offer.bOverwatchSnap ? TEXT("Confirm Snap Shooting") : bHolding ? TEXT("Confirm hold fire") : bExplicit ? TEXT("Confirm shooting") : TEXT("Confirm shot");
+        const FString ReviewLabel = Offer.bOverwatchSnap ? FString::Printf(TEXT("Review Snap Shooting (%d)"), SelectedShots.Num()) : bExplicit ? FString::Printf(TEXT("Review selected (%d)"), SelectedShots.Num())
             : TEXT("Review ") + Offer.Weapons[Offer.EligibleIndex].WeaponName;
         TSharedPtr<SButton> SendButton;
         Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
@@ -1983,7 +1982,7 @@ public:
         SelectedProfile = INDEX_NONE;
         ReviewingShot.Cancel();
         SelectedShots.Reset();
-        if (State().Shooting && State().Shooting->EligibleCount == 1)
+        if (State().Shooting && State().Shooting->EligibleCount == 1 && !State().Shooting->UsesExplicitSelection())
         { SelectedShots.Add(State().Shooting->EligibleIndex); }
         RefreshPlacedUnits();
         RefreshBoardAids();

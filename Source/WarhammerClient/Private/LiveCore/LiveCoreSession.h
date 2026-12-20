@@ -667,12 +667,19 @@ struct FLiveCoreShootingOffer
     bool IsAssault() const { return InPhaseSquad == EInPhaseSquad::Assault; }
     bool UsesScoutRifles() const { return bOverwatchSnap || IsInPhaseSquad(); }
     int32 EligibleLimit() const { return UsesScoutRifles() ? 4 : MaxEligibleWeapons; }
+    bool UsesExplicitSelection() const { return UsesScoutRifles() || EligibleCount > 1; }
+    bool ToggleSelection(TArray<int32>& Selected, int32 Index) const
+    {
+        if (!UsesExplicitSelection() || !HasSupportedEligibleCount() || !Weapons.IsValidIndex(Index) ||
+            !Weapons[Index].UnavailableReason.IsEmpty()) { return false; }
+        if (!Selected.Remove(Index)) { Selected.Add(Index); }
+        return true;
+    }
     bool HasSupportedEligibleCount() const
     {
-        // Keep the single-rifle route separate. Only an ordinary Normal
-        // declaration can use the shorter Scout lists.
-        const int32 Minimum = InPhaseSquad == EInPhaseSquad::Normal && !bOverwatchSnap ? 2 :
-            UsesScoutRifles() ? 4 : 1;
+        // A Normal Scout declaration can offer one explicit toggle.
+        // Snap and Assault still require four available rifles.
+        const int32 Minimum = bOverwatchSnap || IsAssault() ? 4 : 1;
         return EligibleCount >= Minimum && EligibleCount <= EligibleLimit();
     }
     const TCHAR* ShootingType() const { return bOverwatchSnap ? TEXT("snap") : IsAssault() ? TEXT("assault") : TEXT("normal"); }
