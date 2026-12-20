@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 498, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 499, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-IN3 — Choose a reserve arrival method
+
+[PR #115](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/115) merged at 2026-12-20 17:59:01 UTC as `073f3c67e521a6f5fcdf6c83daa6171a40b5c06e`. Branch `codex/p4-reserve-method-494` starts there. On opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`, a disposable game confirmed a three-model unit in Strategic Reserves was offered both Deep Strike and Strategic Reserves during the second Movement phase. The client currently expects a single method. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Accept the two issued methods on an ordinary round-two Strategic Reserves request for one group of 2–5 supported circular models. Require matching source, offer, descriptor, board and members. Keep prior single-method paths and the default profile unchanged.
+- [ ] Require an explicit method before editing. Changing method clears draft positions, review and picks. Bind review and submission to that method and delivery while preserving the original reserve and proposal kinds. Exercise both encodings, malformed and stale offers and receipt recovery synthetically.
+- [ ] Open a real three-model offer. Exercise selection, editing, refresh and handoff. Verify no attempted POST in native automation and no new events in either player history. Stop before arrival submission. Live placement and subsequent actions are separate milestones.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the 49.4.0 live offer check.
+- [ ] **P4-IN3-V1 — Choose a method.** Open as A, check both arrival choices with no default. Choose Deep Strike, edit a model and switch to Strategic Reserves. Verify that the three models remain in reserve and the previous coordinates are gone.
+- [ ] **P4-IN3-V2 — Start fresh.** Refresh and check that the method clears. Pass to B and back. Verify B cannot act and A again has the two methods and zero accepted actions. Close without committing an arrival and check both histories.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p4-reserve-method-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
 
 ## P5-TAC4 — Protect private choices when discarding missions
 
