@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 493, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 494, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -16,17 +16,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show each issued card title and the cost of replacing that card. Explain that keeping both is free. Check the active hand, viewer, game, phase, source, request and visible revision. Keep New Orders separate and preserve unrelated options.
-- [ ] Test stale controls, issued free and paid option IDs, guarded receipt handling and the switch from New Orders. A button must act only on the current decision.
-- [ ] Keep A’s two missions once in the real client and verify both histories through A’s first Movement unit choice. Check B’s Fixed missions and unchanged points and models. Paid replacement and Movement commands are separate work.
+- [x] Show each issued card title and the cost of replacing that card. Explain that keeping both is free. Check the active hand, viewer, game, phase, source, request and visible revision. Keep New Orders separate and preserve unrelated options.
+- [x] Test stale controls, issued free and paid option IDs, guarded receipt handling and the switch from New Orders. A button must act only on the current decision.
+- [x] Keep A’s two missions once in the real client and verify both histories through A’s first Movement unit choice. Check B’s Fixed missions and unchanged points and models. Paid replacement and Movement commands are separate work.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live replacement decline on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live replacement decline on 49.4.0.
 - [ ] **P5-TAC3-V1 — Check the replacement.** Open as A. Check both card names, the 1 CP cost and the free choice. Refresh and pass to B and back. Check B’s Fixed missions and that only A can act.
 - [ ] **P5-TAC3-V2 — Enter Movement.** Keep both cards once. Check the committed HTTP 200 receipt, one accepted action, the same hand and 1 CP and 0 VP each. Leave the first unit choice unanswered. Close and compare both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-mission-replace-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #114](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/114) uses runtime `2bf981416e29c4d016ae6f97a9845bb51b3cc6e9` on Windows x64 with UE 5.8.3. Codex verified [all 1253 automated checks and both independent reviews](evidence/2026-12-20-p5replace494-native.json) on 2026-12-20 UTC. PASS - both histories confirm one free Tactical replacement decline, unchanged models, cards, 1 CP and 0 VP each, and A's pending Movement choice. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 998,398,641 bytes. The executable SHA-256 is `9931b4a50421dfed8b94466a1de14d67f6d53c30830001757404f6b4d7c5a245`. After the [dedicated game setup](../development/p5-mission-replace-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5replace494\2bf9814\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-TAC2 — Identify New Orders targets and keep both cards
 

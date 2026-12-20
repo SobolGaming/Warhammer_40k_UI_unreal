@@ -4,6 +4,14 @@ Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations
 
 **Paid redraws remain unverified.** A synthetic check on Core 49.4.0 showed that a selection hidden in the opponent’s card view was present in the opponent’s discard and replacement event projections. See [Core #877](https://github.com/SobolGaming/Warhammer_40k_AI/issues/877). Use disposable local games and the free choice only. Before accepting either paid path, verify owner-only choices stay private across current state, events and both player histories, and verify any required setup on the newly drawn card.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 998,398,641 bytes. The executable SHA-256 is `9931b4a50421dfed8b94466a1de14d67f6d53c30830001757404f6b4d7c5a245`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5replace494\2bf9814\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
