@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 538, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 539, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,18 +14,30 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let A declare Normal shooting when all five Scout rifles are eligible. Keep all five physical copies visible and individually selectable. Preserve one to four eligible rifles, Assault, Snap and other shooting paths.
-- [ ] Offer every nonempty subset and explicit Hold Fire for all five rifles. Honor Core’s order, current request, viewer, model, weapon, profile, target and line of sight. Reject stale, malformed and contradictory offers. No inferred firing choice.
-- [ ] Verify all 31 nonempty subsets and Hold fire synthetically. In a fresh game with five available rifles, review and submit two of them once. Verify both histories, the individual weapons and the unanswered group choice.
+- [x] Let A declare Normal shooting when all five Scout rifles are eligible. Keep all five physical copies visible and individually selectable. Preserve one to four eligible rifles, Assault, Snap and other shooting paths.
+- [x] Offer every nonempty subset and explicit Hold Fire for all five rifles. Honor Core’s order, current request, viewer, model, weapon, profile, target and line of sight. Reject stale, malformed and contradictory offers. No inferred firing choice.
+- [x] Verify all 31 nonempty subsets and Hold fire synthetically. In a fresh game with five available rifles, review and submit two of them once. Verify both histories, the individual weapons and the unanswered group choice.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Normal declaration test on Core 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Normal declaration test on Core 49.4.0.
 - [ ] **P5-SQUAD7-V1 — Inspect and revise.** Open A's prepared game. Check all five eligible rifles. Select all five, review and cancel. Toggle and refresh. Pass to B and back. Review holding fire, cancel and check zero accepted actions.
 - [ ] **P5-SQUAD7-V2 — Confirm two rifles.** Select the indicated rifles in reverse order. Review, cancel and review again. Confirm once. Check one committed action, HTTP 200, 1 CP each, both groups and the two histories. Leave the group choice open.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-full-squad-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Five-group detail, other reasons and Linux remain open.
 
+
+### Windows verification
+
+[PR #129](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/129) uses runtime `c1c19a5c7a8a1c90c2f6fa0a632edc3d2e194acb` on Windows x64 with UE 5.8.3. Codex verified [all 1436 automated checks and both independent reviews](evidence/2026-12-20-p5fullsquad494-native.json) on 2026-12-20 UTC. PASS - both players' histories confirm one Normal declaration with the selected two rifles, unchanged points and models, and A's unanswered weapon groups. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,000,567,985 bytes. The executable SHA-256 is `f263f45cd2c9bd651bfcc84cd1e938d3a0717caf5f416c62a8b89e621d8802ec`. After the [dedicated game setup](../development/p5-full-squad-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5fullsquad494\c1c19a5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SQUAD6 — Choose whether to fire the only eligible Scout rifle
 
