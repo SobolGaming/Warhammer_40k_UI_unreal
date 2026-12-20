@@ -104,7 +104,9 @@ For [models on a centered oval](docs/development/p3-oval-inspection.md), point i
 
 **[Deep Strike](docs/development/p4-deep-strike.md)** supports one ordinary round-two arrival. Choose the unit and **Ingress**, enter a ground position and facing for each model, review and select **Confirm Deep Strike**. After a recorded rejection, reselect the unit and Ingress to get a new request. The linked test setup uses an opposing army entirely in reserve so it can reach round two.
 
-**Fire Overwatch currently blocks the ordinary game at the end of Movement.** Core 49.3.0 offers a decline but rejects it with HTTP 400. The responder can [reproduce the error](docs/development/p4-overwatch-decline.md) in a disposable session. The client preserves the pending command. Target selection and continued play through this reaction remain unavailable.
+**[Decline Fire Overwatch on Core 49.4.0](docs/development/p5-overwatch-494.md)** to finish the reviewed end-of-Movement reaction. The responding player can decline once without spending CP. Refresh shows the next decision from Core. Target selection and firing remain unavailable.
+
+**The default 49.3.0 game still stops at Fire Overwatch.** Core 49.3.0 offers a decline but rejects it with HTTP 400. The responder can [reproduce the error](docs/development/p4-overwatch-decline.md) in a disposable session. The client preserves the pending command. Target selection and continued play through this reaction remain unavailable.
 
 **P4-MV2 adds [Advance](docs/development/p4-advance.md).** Choose an eligible placed unit and **Advance**. The header shows the bonus rolled by Core. Pick or type each destination, review the paths and choose **Confirm Advance**. An invalid path can require a fresh draft with the same roll. This preview handles an ordinary Advance with no reroll, special grant, override or modifier.
 
@@ -124,7 +126,7 @@ For [one rectangular model](docs/development/p4-rectangular-normal-move.md), **N
 
 **P3c adds read-only model inspection.** Left-click a blue model token to highlight it in green and inspect its supplied ID, owner, position in inches and facing in degrees. Click empty space to clear. Refresh or handoff also clears the selection. New games start with unplaced models. The [P3c guide](docs/development/p3c-manual-testing.md) includes a test position with five placed models.
 
-**Player sessions can opt into Core 49.4.0.** Follow the [player guide](docs/development/p10-core494-client.md) to build and copy a matching package. Prepare a separate [49.4.0 development runtime](docs/development/p10-core494-runtime.md) and pass `-CoreVersion 49.4.0` for Managed or trusted Attach. Stay on one exact build per session. Catalog health alone cannot verify a service. Delayed spectator remains on 49.3.0 Attach. Parameterized stratagem target windows are read-only on 49.4.0 pending their own checks.
+**Player sessions can opt into Core 49.4.0.** Follow the [player guide](docs/development/p10-core494-client.md) to build and copy a matching package. Prepare a separate [49.4.0 development runtime](docs/development/p10-core494-runtime.md) and pass `-CoreVersion 49.4.0` for Managed or trusted Attach. Stay on one exact build per session. Catalog health alone cannot verify a service. Delayed spectator remains on 49.3.0 Attach. The only supported response to a parameterized stratagem target on 49.4.0 is declining the reviewed Fire Overwatch window.
 
 **The preview defaults to Core 49.3.0** at [`c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md). The previous [P3b guide](docs/development/p3b-manual-testing.md) records the contract upgrade and its separate package. See the [canonical migration plan](docs/plans/unreal-migration-plan.md) for the current results and prepared workstation copy.
 

@@ -907,6 +907,129 @@ bool FLiveCoreCounterRetainedTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchRetained494Test,
+    "Warhammer.LiveCore.Unit.Overwatch.Retained494", CreationFlags)
+bool FLiveCoreOverwatchRetained494Test::RunTest(const FString& Parameters)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    namespace Wire = Warhammer::Migration::E01;
+    FString Active, Id;
+    if (!LoadActivePlayerMetadata(*this, Active, Id)) { return false; }
+    Active.ReplaceInline(TEXT("49.3.0"), TEXT("49.4.0"));
+    Active.ReplaceInline(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
+        TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+    FScopedOpenCredentials Credentials;
+    enum class EReply { Transport, Schema, WrongGame, SameRevision, Recorded, Rejected, Accepted };
+    for (const auto Reply : {EReply::Transport, EReply::Schema, EReply::WrongGame, EReply::SameRevision,
+        EReply::Recorded, EReply::Rejected, EReply::Accepted})
+    {
+        const bool bSchemaError = Reply == EReply::Schema;
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id);
+        Access::ExistingReply(Client.Get(), 200, Active, Id);
+        if (!TestTrue(TEXT("Verified game before synthetic offer"), Client->GetState().bHasSession)) { return false; }
+        Attempts.Reset();
+        Access::SeedPrivateDisplay(Client.Get());
+        auto& State = Access::MutableState(Client.Get());
+        State.SessionId = Id;
+        State.Options.Reset();
+        State.RequestType = TEXT("submit_stratagem_target_proposal");
+        State.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
+        const auto Legacy = MakeShared<FLiveCoreDeclineOffer>(FLiveCoreDeclineOffer{
+            State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion});
+        State.Overwatch = Legacy;
+        TestFalse(TEXT("A 49.3 diagnostic cannot make a 49.4 choice"), Client->DeclineStratagem(*Legacy));
+        const auto Offer = MakeShared<FLiveCoreDeclineOffer>(*Legacy);
+        Offer->bDiagnostic = false;
+        State.Overwatch = Offer;
+        const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
+        Access::RecordAndBlockRequests(Default.Get(), Attempts);
+        Access::MutableState(Default.Get()) = State;
+        TestFalse(TEXT("A 49.4 offer cannot dispatch on the default"), Default->DeclineStratagem(*Offer));
+        TestTrue(TEXT("Both foreign profiles were blocked before traffic"), Attempts.IsEmpty());
+        Default->Shutdown();
+        if (!TestTrue(TEXT("Dispatch once"), Client->DeclineStratagem(*Offer))) { return false; }
+        const FString Original = Access::PendingBody(Client.Get());
+        TestTrue(TEXT("No stale controls or diagnostic snapshot"), !State.CurrentDecline() &&
+            !State.bDisplayDeclineSnapshot && !Client->DeclineStratagem(*Offer));
+        if (bSchemaError)
+        {
+            Access::CommandReply(Client.Get(), 400, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{
+                "code":"canonical_schema_invalid","message":"Unexpected schema failure at $.submission."}})"));
+            TestTrue(TEXT("Preserve the actual unexpected error"), State.Error.Contains(TEXT("HTTP 400")) &&
+                State.Error.Contains(TEXT("canonical_schema_invalid")) && State.Error.Contains(TEXT("$.submission")));
+        }
+        else if (Reply == EReply::Transport) { Access::CommandReply(Client.Get(), 503, FString()); }
+        else
+        {
+            TSharedPtr<FJsonObject> Metadata, Command;
+            Wire::FReadError Error;
+            if (!Wire::ParseObject(Active, Metadata, Error) || !Wire::ParseObject(Original, Command, Error))
+            { AddError(TEXT("Invalid receipt control.")); return false; }
+            const bool bRejection = Reply == EReply::Recorded || Reply == EReply::Rejected;
+            const int32 Revision = Reply == EReply::SameRevision || Reply == EReply::Rejected ? 2 : 7;
+            Metadata->SetNumberField(TEXT("session_revision"), Revision);
+            if (Reply == EReply::WrongGame) { Metadata->SetStringField(TEXT("game_id"), TEXT("different-game")); }
+            FString Session;
+            FJsonSerializer::Serialize(Metadata.ToSharedRef(), TJsonWriterFactory<>::Create(&Session));
+            const FString Cursor = Metadata->GetStringField(TEXT("event_cursor"));
+            Access::CommandReply(Client.Get(), bRejection ? 422 : 200, FString::Printf(TEXT(R"({
+                "schema_version":"session-command-outcome-v47-contract","operation":"submit_parameterized_decision",
+                "command_id":"%s","accepted":%s,"committed":%s,"outcome_code":"%s","session":%s,
+                "checkpoint":{"session_revision":%d,"visibility_role":"player","viewer_player_id":"player-a",
+                    "event_cursor":"%s","projection_state_hash":"%s"},
+                "event_range":{"from_cursor":"synthetic-cursor","to_cursor":"%s"}
+            })"), *Command->GetStringField(TEXT("command_id")), bRejection ? TEXT("false") : TEXT("true"),
+                Reply == EReply::Rejected ? TEXT("false") : TEXT("true"),
+                bRejection ? TEXT("proposal_invalid") : TEXT("command_committed"), *Session, Revision, *Cursor,
+                *Metadata->GetStringField(TEXT("projection_state_hash")), *Cursor));
+            if (bRejection)
+            {
+                Client->Refresh();
+                Client->ReconcileUnknown();
+                TestTrue(TEXT("Known rejection retains the exact decline without retry or continuation"),
+                    !State.bUnknown && !State.bCanReconcile && State.bLastCommandHasOutcome && !State.bLastCommandAccepted &&
+                    State.bLastCommandCommitted == (Reply == EReply::Recorded) && State.AcceptedActionCount == 9 &&
+                    State.SessionRevision == Revision && State.LastHttpStatus == 422 && State.Error.Contains(TEXT("HTTP 422")) &&
+                    State.Error.Contains(TEXT("proposal_invalid")) && !Client->CanRefresh() && !Client->BeginPlayerHandoff() &&
+                    !Client->DeclineStratagem(*Offer) && Attempts.Num() == 1 &&
+                    Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+                Client->Shutdown();
+                continue;
+            }
+            if (Reply == EReply::Accepted)
+            {
+                TestTrue(TEXT("A matching advance accepts once and requests a fresh view"),
+                    !State.bUnknown && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+                    State.AcceptedActionCount == 10 && Access::PendingBody(Client.Get()).IsEmpty() &&
+                    Attempts.Num() == 2 && Attempts.Last().Verb == TEXT("GET") && Attempts.Last().Path.EndsWith(TEXT("/projection")));
+                Client->Shutdown();
+                continue;
+            }
+            TestTrue(TEXT("Contradictory success preserves HTTP status and reason"), State.LastHttpStatus == 200 &&
+                State.Error.Contains(TEXT("HTTP 200")) && State.Error.Contains(TEXT("Decline receipt")));
+        }
+        Client->Refresh();
+        TestTrue(TEXT("No receipt, handoff, retry or further action"), State.bUnknown &&
+            State.bCanReconcile == !bSchemaError && !State.bLastCommandHasOutcome && !State.bLastCommandAccepted &&
+            !State.bLastCommandCommitted && !State.bDisplayDeclineSnapshot && State.AcceptedActionCount == 9 &&
+            State.SessionRevision == Offer->Revision && !Client->BeginPlayerHandoff() &&
+            !Client->DeclineStratagem(*Offer) && Attempts.Num() == 1);
+        Client->ReconcileUnknown();
+        TestTrue(TEXT("Only explicit reconciliation can resend an uncertain command"), Attempts.Num() == (bSchemaError ? 1 : 2) &&
+            !Original.IsEmpty() && Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+        for (const auto& Attempt : Attempts)
+        {
+            TestTrue(TEXT("Player command only"), Attempt.bMutation && !Attempt.bAdministrator &&
+                Attempt.Verb == TEXT("POST") && Attempt.Path == TEXT("/sessions/") + Id + TEXT("/commands"));
+        }
+        Client->Shutdown();
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchReconcileTest,
     "Warhammer.LiveCore.Unit.Overwatch.RetainedDecline", CreationFlags)
 bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)

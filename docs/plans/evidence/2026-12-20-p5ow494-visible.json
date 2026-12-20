@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "3227d7e3efd6bc97048b123324998e9114ce13ce",
+  "criteria": "a285e8bb9167beb136081e2df3c4e53261a9a1b4",
+  "runtimeSource": "fd362e6689697ade75d4bb4d1b8e84e0b5c512e6",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 994149041,
+    "executableSha256": "98ff2796f17ad5221834336fc057a9784a0e4786ae55ec87740a44d33c4f0d7f",
+    "inventory": {
+      "privatePath": ".local/development/p5ow494-outside-copy.json",
+      "sha256": "8ccaec0a054224f23f482d0321cab9458e5292e8d2a532ab3bd8166eecc9922a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5ow494-package-result.json",
+      "sha256": "f7743c432809f7f307ec4a595bb8c05f3823377d3609bee9ebf1059b86ad00e8"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f7fa3302a3ea9a545253d93d042ae724feabf524",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5ow494-visible-20261220T083154Z-d1b6151f90504cbbbaf940fa99bb0a93/result.json",
+    "sha256": "22ff7c3d3320fe116e27aaf6dd34469fade9ef821f6cebd41293ceeabb6f277d"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T08:31:54.1342777Z",
+    "finishedUtc": "2026-12-20T08:32:59.1550201Z",
+    "gameLifetimeSeconds": 62.5206722,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 11,
+    "index": {
+      "privatePath": ".local/development/p5ow494-visible-captures/index.json",
+      "sha256": "1db633d6b849f0ba061a4368f2784b4d179952914a5fdd8f156fdd8b7dd066f9"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5ow494-screen-verify.json",
+    "sha256": "0c28fb565fec465e9667aaab673268c98257e2daa27f1d7462263e855f2fb026"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5ow494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T08:33:01.2551254Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5ow494-visible-20261220T083154Z-d1b6151f90504cbbbaf940fa99bb0a93/native.log",
+    "sha256": "35481eb912f076a1f28f6dd2e0dae56f237945143bd6a7302c7b9381d83112fe"
+  },
+  "closeMarkers": 1,
+  "P5-OW494-V1": "A waited in Movement with ten placed and four unplaced models. The privacy screen hid the board and session. B saw a single Decline Fire Overwatch button, no error prediction and a clear notice that target selection was unavailable. Refresh kept B at revision 95 with zero acceptances.",
+  "P5-OW494-V2": "One click returned HTTP 200 and one acceptance. B waited in Shooting at revision 104. Each player kept 1 CP, model positions stayed fixed and the decline disappeared. After the second privacy screen A saw the five-model CORE Intercessor-like Infantry and Complete Shooting Phase at revision 111. Neither was selected.",
+  "limits": "Windows x64. Fire Overwatch decline only. No targeting, CP spend, Counteroffensive, Linux or spectator coverage."
+}

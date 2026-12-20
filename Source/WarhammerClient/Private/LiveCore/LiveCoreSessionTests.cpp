@@ -6090,6 +6090,104 @@ bool FLiveCoreOverwatchOfferTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatch494Test,
+    "Warhammer.LiveCore.Unit.Overwatch.Core494", LiveSessionTestFlags)
+bool FLiveCoreOverwatch494Test::RunTest(const FString& Parameters)
+{
+    using Profile = LiveCoreProtocol::ECoreProfile;
+    using Presentation = ELiveCoreDecisionPresentation;
+    TSharedPtr<FJsonObject> Root;
+    if (!LoadOverwatchControl(*this, Root)) { return false; }
+    Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Interaction = Pending->GetObjectField(TEXT("interaction"));
+    const auto Constraints = Interaction->GetObjectField(TEXT("constraints"));
+    const auto Variant = Interaction->GetArrayField(TEXT("submission_variants"))[0]->AsObject();
+    const TCHAR* Field = TEXT("proposal_schema_ref");
+    const TCHAR* Binding = TEXT("proposal-payload.schema.json#/$defs/stratagem_target_binding");
+    const TCHAR* Submission = TEXT("proposal-payload.schema.json#/$defs/stratagem_target_submission");
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    auto Read = [&](Profile Version)
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State,
+            Error, TEXT("player-b"), TEXT("game-1"), nullptr, nullptr, Version);
+    };
+    auto Unsupported = [&](Profile Version)
+    {
+        return Read(Version) && State.DecisionPresentation == Presentation::ParameterizedUnsupported &&
+            !State.CurrentDecline() && State.Options.IsEmpty();
+    };
+    if (!TestTrue(TEXT("49.3 remains diagnostic"), Read(Profile::Core493) && State.Overwatch &&
+        State.Overwatch->bDiagnostic)) { return false; }
+    const auto Old = State.Overwatch;
+    for (const auto& Part : {Variant, Constraints})
+    {
+        Part->SetStringField(Field, Submission);
+        TestTrue(TEXT("Mixed descriptors fail closed on both versions"),
+            Unsupported(Profile::Core493) && Unsupported(Profile::Core494));
+        Part->SetStringField(Field, Binding);
+    }
+    Variant->SetStringField(Field, Submission);
+    Constraints->SetStringField(Field, Submission);
+    TestTrue(TEXT("49.3 rejects the new descriptor"), Unsupported(Profile::Core493));
+    TestTrue(TEXT("Unknown profile"), Unsupported(Profile::Invalid));
+    Variant->SetStringField(TEXT("variant_id"), TEXT("stratagem_target_submission"));
+    TestTrue(TEXT("The variant ID is unchanged"), Unsupported(Profile::Core494));
+    Variant->SetStringField(TEXT("variant_id"), TEXT("stratagem_target_binding"));
+    Constraints->SetNumberField(TEXT("maximum_selections"), 2);
+    TestTrue(TEXT("Unexpected target count"), Unsupported(Profile::Core494));
+    Constraints->SetNumberField(TEXT("maximum_selections"), 1);
+    Payload->SetBoolField(TEXT("declinable"), false);
+    TestTrue(TEXT("Mandatory target"), Unsupported(Profile::Core494));
+    Payload->SetBoolField(TEXT("declinable"), true);
+    Root->SetStringField(TEXT("game_id"), TEXT("other"));
+    TestTrue(TEXT("Outer game mismatch"), Unsupported(Profile::Core494));
+    Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    TestTrue(TEXT("Only the actor can answer"), Read(Profile::Core494) && !State.CurrentDecline() &&
+        State.Options.IsEmpty() && State.DecisionPresentation == Presentation::OtherActor);
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    auto Offered = [&]()
+    {
+        return Read(Profile::Core494) && State.DecisionPresentation == Presentation::Overwatch &&
+            State.Overwatch && !State.Overwatch->bDiagnostic && !State.Counteroffensive && State.Options.IsEmpty();
+    };
+    if (!TestTrue(TEXT("Only the corrected, unbound offer allows a decline"), Offered())) { return false; }
+    const auto First = State.Overwatch;
+    if (!TestTrue(TEXT("Same-revision refresh"), Offered() && State.Overwatch->Revision == First->Revision))
+    { return false; }
+    auto Encode = [&](const FLiveCoreDeclineOffer& Offer)
+    { return LiveCoreProtocol::MakeStratagemDecline(State, Offer, TEXT("decline-494")); };
+    TestTrue(TEXT("Neither prior control can act"), Encode(*Old).IsEmpty() && Encode(*First).IsEmpty());
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("Use the current request and B's revision"),
+        E01::ReadCommandEnvelope(Encode(*State.Overwatch), Envelope, ParseError, E01::EWireProfile::Contract49) &&
+        Envelope.ExpectedSessionRevision == 83 && Envelope.RequestId.IsSet() &&
+        Envelope.RequestId->Equals(TEXT("viewer-B:Rx.41"), ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    TestTrue(TEXT("Only one decline key, without a target, proposal or cost"), Body->Values.Num() == 1 &&
+        Body->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive));
+
+    FPileInControl Fight;
+    if (!BuildCounterControl(*this, Fight)) { return false; }
+    Fight.Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    const auto Counter = Fight.Pending->GetObjectField(TEXT("interaction"));
+    Counter->GetObjectField(TEXT("constraints"))->SetStringField(Field, Submission);
+    Counter->GetArrayField(TEXT("submission_variants"))[0]->AsObject()->SetStringField(Field, Submission);
+    TestTrue(TEXT("49.4 Counteroffensive remains read-only even with matching schema refs"),
+        LiveCoreProtocol::ReadProjection(Serialize(Fight.Root.ToSharedRef()), Fight.State.SessionId, Fight.State, Error,
+            Fight.Actor, TEXT("game-1"), nullptr, nullptr, Profile::Core494) &&
+        Fight.State.DecisionPresentation == Presentation::ParameterizedUnsupported &&
+        !Fight.State.CurrentDecline() && Fight.State.Options.IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchDeclineTest, "Warhammer.LiveCore.Unit.Overwatch.Decline", LiveSessionTestFlags)
 bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
 {
@@ -6104,7 +6202,7 @@ bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
     auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Text, State.SessionId, State, Error, TEXT("player-b"), TEXT("game-1")) && State.Overwatch.IsValid(); };
     if (!TestTrue(TEXT("Initial offer"), Read())) { return false; }
     FLiveCoreState Unsupported = State;
-    TestTrue(TEXT("The 49.4 projection clears the diagnostic and keeps the target proposal read-only"),
+    TestTrue(TEXT("49.4 clears a stale diagnostic when both schema references are still 49.3"),
         LiveCoreProtocol::ReadProjection(Text, State.SessionId, Unsupported, Error, TEXT("player-b"), TEXT("game-1"),
             nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core494) &&
         Unsupported.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&

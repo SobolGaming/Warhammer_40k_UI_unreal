@@ -568,6 +568,8 @@ struct FLiveCoreDeclineOffer
     FString RequestId;
     int64 Revision = -1;
     uint64 ProjectionVersion = 0;
+    // Only the 49.3 profile issues diagnostic controls.
+    bool bDiagnostic = true;
 };
 
 struct FLiveCoreCounterOffer : FLiveCoreDeclineOffer
@@ -749,6 +751,7 @@ struct FReturnedViolation
 struct FOutcome
 {
     bool bError = false;
+    FString GameId;
     // Error envelopes have no commit flags; a received error alone is not rollback proof.
     bool bRequiresReconciliation = false;
     bool bAccepted = false;
@@ -834,6 +837,7 @@ public:
     // Only explicit confirmation of the complete reviewed offer may submit a placement.
     bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses,
         ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered);
+    bool CanRefresh() const;
     void Refresh();
     // Explicit user action only: resends the retained command bytes, ID and original role.
     // Session creation has no retry identity and cannot use this reconciliation path.
@@ -889,6 +893,7 @@ private:
     friend struct FLiveCoreSessionIntegrationTestAccess;
     friend struct FLiveCoreOpenBTestAccess;
     friend struct FLiveCoreCounterTestAccess;
+    friend struct FLiveCoreOverwatchTestAccess;
     // A focused test can count/block requests before HTTP or credentials are touched.
     TFunction<void(const FString&, const FString&, bool, bool)> RequestAttemptForTests;
     // Nonblocking real-integration observation: verb/path, mutation and admin flags only.

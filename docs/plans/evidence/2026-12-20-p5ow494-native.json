@@ -1,0 +1,246 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "3227d7e3efd6bc97048b123324998e9114ce13ce",
+  "criteria": "a285e8bb9167beb136081e2df3c4e53261a9a1b4",
+  "runtimeSource": "fd362e6689697ade75d4bb4d1b8e84e0b5c512e6",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 994149041,
+    "executableSha256": "98ff2796f17ad5221834336fc057a9784a0e4786ae55ec87740a44d33c4f0d7f",
+    "inventory": {
+      "privatePath": ".local/development/p5ow494-outside-copy.json",
+      "sha256": "8ccaec0a054224f23f482d0321cab9458e5292e8d2a532ab3bd8166eecc9922a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5ow494-package-result.json",
+      "sha256": "f7743c432809f7f307ec4a595bb8c05f3823377d3609bee9ebf1059b86ad00e8"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T082231Z-e8a5d6b9/uat-stdout.log",
+      "sha256": "a7fb1cbf7c18690e03c1b661d5edae55dd2e45ead73e9be62abb6e3853b698f2"
+    },
+    "startedUtc": "2026-12-20T08:22:31.6891833Z",
+    "finishedUtc": "2026-12-20T08:24:19.6759512Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 38,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 31,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5ow494-offline.json",
+    "sha256": "26568e4c97e274b82dbfb783b558cd156f65defc4da8f7c3c14d2b58bb71e50f"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T082509Z-ceea08d18c554c93aaee26dec973c637/result.json",
+        "sha256": "63ab3bb79050657a7318486ab5a177397f03d000537d8774f9a644e5a1619274"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T082526Z-f79bc6067bf24f1ea0ec79bbf207635f/result.json",
+        "sha256": "f07b5225282741b8fc48a8881797999d4770ee41d5c8aefffef1535d63e32e40"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T082526Z-3a59285f946f45aca719f953baaca851/receipt.json",
+        "sha256": "ad9ced1709597af373ec8fe5f75b7c18ba29e011e45698671914a99a667d3dd8"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 209,
+      "report": {
+        "privatePath": ".local/development/p5ow494-unit-20261220T082424Z/result.json",
+        "sha256": "a5450bc6d9a02510c23baa932288516f4e053fb08c81e5c98755d1c49eec2504"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T082617Z-a26ab69b46a143068ad72bcd3d6a6f4a/result.json",
+        "sha256": "757743bebf6ccadd96071a72f1651e5b2c685686789dd5d445e8b44d80cde06e"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5ow494-attach-result.json",
+        "sha256": "05f0f41a607b2fd3241febae1b98a712471b36a6e64cae6cfe535350bbb25382"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T082604Z-a7fa297fe10a4664945e1a62254ef12a/receipt.json",
+        "sha256": "98a0eae5a5b5133bdd69c42602a54204645726f49c05c06b7283c8b330b0b3ae"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T082643Z-97a91452d3cc43cb907903aa13a982d1/result.json",
+        "sha256": "193079378b87a80fc36e6798cd938a9b72a310083d098aecd56d16a5d065aa18"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T082644Z-4aded52eabdf4f938df03698b896c475/receipt.json",
+        "sha256": "f93342e577f4a09cb9259555d36901f3e61f34f8dbb97b0a21b4abd405670de2"
+      }
+    },
+    "OverwatchSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5ow494-legacy-ingress-20261220T082823Z/result.json",
+        "sha256": "ae8ff24a4e9f4260066f0f82234c1aecabd6c4989b7dca314a8eb21cd41822f3"
+      },
+      "resultSummary": "PASS – both views unchanged and B's Fire Overwatch remains pending",
+      "viewCheck": {
+        "privatePath": ".local/development/p5ow494-legacy-real-recovery-check.json",
+        "sha256": "a07a9636062a09de78a567b1913bd7778e378819e5b9cb9ed78526b228b218fc"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T082721Z-f694e4163daf4aeaac5fe03128eb2f2c/receipt.json",
+        "sha256": "2747abcb48e1630141db427519f3ff0ca472e54e04855d26dcfb28c47cad1ad8"
+      }
+    },
+    "OverwatchDecline494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5ow494-ingress-20261220T082950Z/result.json",
+        "sha256": "a68b57220b72cc3de8cb89c75c9104b72b47642020c6007519a00d0c7267d39c"
+      },
+      "resultSummary": "PASS - both views confirm one decline, no use, unchanged CP and models, and A's pending Shooting choice.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5ow494-real-recovery-check.json",
+        "sha256": "2e693a884acdb3eac3e9d0f883167ba887e435ee51c01792645e0b8a074ef882"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T082847Z-2c8f0af5d6544ffdbab4473e6a6a0738/receipt.json",
+        "sha256": "adcc8340e60ee89c0eab3b92c82658be475a94cf1d520d61ec5837f31ab5c70e"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 536,
+    "report": {
+      "privatePath": ".local/development/p5ow494-verifier.json",
+      "sha256": "f5147e5827579a105aa127982ad86a1ac3d8367361a91970c990a8d6d964c94b"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 994,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5ow494-code.md",
+      "sha256": "1bc3a930af94337ac6a1dfb733a0d5a3d2caec1a1611f032f7517a45289b93ed"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5ow494-req.md",
+      "sha256": "fbe28d9651757ef8f79ba6c8b71cda2395cbbb45cdd3ca8e62e887ca4edf6106"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-overwatch-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "The successful 49.4.0 path covers the Fire Overwatch decline only. Expect HTTP 400 on 49.3.0. No target submission, Counteroffensive or Linux.",
+  "compiler": "Existing E02 C4701 warning repeated.",
+  "earlyDiagnostic": "A pre-implementation API rehearsal accepted the decline, but both histories lacked the extra proximity event expected by the draft verifier. That check failed. A fresh session verified the nine actual public events for both players after correction.",
+  "beforeRepair": {
+    "commit": "cc09ac5858e28365bce2eab80d859de26086d8e0",
+    "code": "PASS with a game ID caveat",
+    "requirements": "CHANGES_REQUESTED",
+    "reports": [
+      {
+        "privatePath": ".local/development/p5ow494-initial-cc09ac5/p5ow494-code.md",
+        "sha256": "cc55fd7de7a194b9789b65b3587b9fbf58e88c4060c1dd310c5a472739449182"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-cc09ac5/p5ow494-offline.json",
+        "sha256": "75be44e57a302193d21f71439bb0a48e9a69a740caf700c912cb1cc5ed4cb9ef"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-cc09ac5/p5ow494-outside-copy.json",
+        "sha256": "c99777afdc75cd58fabdd4b1dbf05b847688644a1c7aa2ec75c6f3ee22068be5"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-cc09ac5/p5ow494-package-result.json",
+        "sha256": "d228c5a69decab2ab6513a0f445358b7bbb63cafda7e1605182dd051800e83f4"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-cc09ac5/p5ow494-req.md",
+        "sha256": "20ad6867f0ed8bcd5af3c5314eebd3ecb973a558d1b37c380d56966698d85a4e"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-cc09ac5/p5ow494-resource-result.json",
+        "sha256": "3c3b383cb53037dc639f841412df338458df70d270afe72a9fa952430a01043d"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-cc09ac5/p5ow494-unit-summary.json",
+        "sha256": "e2c8db7b29a107f474c0f163b9da7fa7b7e8574b3bf1032264c01390a94f8e0e"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-cc09ac5/p5ow494-verifier.json",
+        "sha256": "dca94573ba974480cccc543e36f4124211d6f76bc0bae1e6c3c8d80f549636c4"
+      }
+    ],
+    "resolution": "Require the verified game and a strictly newer same-viewer revision for committed 49.4 declines. Tested both contradictions and a valid larger advance. Rebuilt and independently reviewed again."
+  },
+  "beforeRejectionGuard": {
+    "commit": "e33948acc8fde56c15ac0ea8d68e2dc57dc1b122",
+    "code": "PASS with rejection caveat",
+    "requirements": "CHANGES_REQUESTED",
+    "reports": [
+      {
+        "privatePath": ".local/development/p5ow494-initial-e33948a/p5ow494-code.md",
+        "sha256": "4e7937c6fedc283cfa04042354dd0438cf50f2b80170dcebf7ab14ae8f2cc99e"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-e33948a/p5ow494-offline.json",
+        "sha256": "b7a5c91042c4807099eda2548b5f9e110882d7742e34bf6f9a5ae66cabe9e756"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-e33948a/p5ow494-outside-copy.json",
+        "sha256": "a8aa18fc974626d3341c23e9bb00cc3c614f3ad9a67364f82f0aa391f72363bd"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-e33948a/p5ow494-package-result.json",
+        "sha256": "8832b10f4b9d86c300474fc4801638f012c4a14e0f61eec78e40f788be51802a"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-e33948a/p5ow494-req.md",
+        "sha256": "f17ee4708165a7e4da407c408fe0d1d083b6d5abf73424a75cf04e8873339d59"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-e33948a/p5ow494-unit-summary.json",
+        "sha256": "da4c5dc405bf5624d150172e8f2aee051772cf985dacd2de7bbb4a2603b9d124"
+      },
+      {
+        "privatePath": ".local/development/p5ow494-initial-e33948a/p5ow494-verifier.json",
+        "sha256": "b4ee366917e61224652af642a936b8ea1ab6d50dcabd2926d15cd13232e6cbef"
+      }
+    ],
+    "failedReport": {
+      "privatePath": ".local/development/p5ow494-unit-20261220T082021Z/report/index.json",
+      "sha256": "2e964455864e85d624d8807fc700efe1cb0582c2abbc5e83d384de5a855e644a"
+    },
+    "resolution": "One unit test failed to establish the intercepted session. Added scoped synthetic credentials. The 49.4 decline retains a known 422 receipt and exact command without a retry, refresh or handoff. Both committed and uncommitted rejections tested. Rebuilt and independently reviewed again."
+  }
+}
