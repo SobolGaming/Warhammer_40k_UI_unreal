@@ -23,7 +23,7 @@ A, B = PLAYERS = ow.PLAYERS
 PREFIX = "p5owuse494-"
 SESSION = "session-" + PREFIX + r"[0-9a-f]{32}"
 VARIABLE = "WH_P5OWUSE494_DISPOSABLE_SESSION"
-MOVE, NORMAL = "submit_movement_proposal", "normal_move"
+MOVE, NORMAL, ADVANCE = "submit_movement_proposal", "normal_move", "advance"
 DECLARE = "submit_shooting_declaration"
 STEPS = (*ow.p4.normal.STEPS, (A, "select_movement_unit", setup.UNITS[A]),
          (A, "select_movement_action", NORMAL), (A, MOVE, None),
@@ -75,23 +75,94 @@ def board(view, *, moved):
     return groups
 
 
-def move(view, source):
+def advance_die(state):
+    die = state["original_result"]
+    face, roll_id = die["total"], die["roll_id"]
+    spec = dict(expression=dict(quantity=1, sides=6, modifier=0), reason=die["spec"]["reason"],
+                actor_id=setup.UNITS[A], roll_type="advance_roll", reroll_forbidden_rule_ids=[])
+    expected = dict(roll_id=roll_id, spec=spec, source="rng", values=[face], total=face)
+    require(type(face) is int and 1 <= face <= 6 and roll_id.strip() and spec["reason"].strip()
+            and digest(state) == digest(dict(original_result=expected, current_values=[face], current_total=face,
+                                             rerolls=[], result_override=None)), "wrong Advance die")
+    return roll_id, face, spec
+
+
+def settled_advance(view, roll, kept):
+    state = roll["roll_state"]
+    roll_id, face, spec = advance_die(state)
+    request = dict(request_id=roll["request"]["request_id"], game_id=view["game_id"], battle_round=1,
+                   player_id=A, unit_instance_id=setup.UNITS[A], spec=spec, roll_modifiers=[], reroll_permission=None)
+    raw = dict(roll_id=roll_id, roll_type="advance_roll", value=face, component_values=[face], result_override=None)
+    trace = dict(unmodified=raw, intrinsic_offset=0, modifiers=[], unbounded_value=face,
+                 modified_value=face, final_value=face, applied_modifier_ids=[])
+    require(request["request_id"].strip() and (kept is None or digest(state) == kept)
+            and digest(roll) == digest(dict(request=request, roll_state=state, value=face, modified_roll=trace)),
+            "changed or unsettled Advance roll")
+
+
+def advance_pass(view):
+    # Only the free pass on this unit's Advance Command Re-roll may precede the proposal.
+    # Load the shared action checks lazily since their own setup uses this module.
+    checks = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("prepare_p5_snap_armour494.py"))))
+    request = view["pending_decision"]
+    checks.check_interaction(request)
+    payload = request["payload"]
+    window, fingerprint = payload["opportunity_window"], payload["legal_action_fingerprint"]
+    key = window["window_id"]
+    state = payload["stratagem_context"]["trigger_payload"]["dice_roll_state"]
+    roll_id, _, _ = advance_die(state)
+    target = dict(roll_id=roll_id, roll_type="advance_roll", affected_unit_instance_id=setup.UNITS[A])
+    trigger = dict(target, source_phase="movement", dice_roll_state=state)
+    turn = dict(game_id=view["game_id"], active_player_id=A, battle_round=1, phase="movement")
+    context = dict(turn, player_id=A, timing_window_id=key, trigger_kind="after_dice_roll", trigger_payload=trigger)
+    timing = window["timing_window"]
+    descriptor = dict(descriptor_id=timing["descriptor"]["descriptor_id"], source_rule_id=checks.RULE,
+                      phase="movement", trigger_kind="after_dice_roll", source_step="advance_roll", metadata=target)
+    expected = dict(turn, window_id=key, descriptor=descriptor, trigger_event_id=timing["trigger_event_id"])
+    require(view["pending_proposal"] is None and view["active_player_id"] == A
+            and view["current_battle_phase"] == "movement" and view["nested_interaction_requests"] == []
+            and type(view["battle_round"]) is int and view["battle_round"] == 1
+            and payload["finite"] is True and payload["submission_family"] == "opportunity_window"
+            and key.strip() and key == payload["opportunity_window_id"] and window["acting_player_id"] == A
+            and window["priority_order"] == window["eligible_player_ids"] == [A]
+            and window["default_action_id"] == checks.DECLINE and window["closes_on"] == "all_players_pass_current_revision"
+            and type(window["revision"]) is int and window["revision"] == 1
+            and type(window["sequence_number"]) is int and window["sequence_number"] > 0
+            and re.fullmatch(ow.SHA, window["state_hash"]) and re.fullmatch(ow.SHA, fingerprint)
+            and window["metadata"] == dict(roll_id=roll_id, roll_type="advance_roll", phase="movement")
+            and descriptor["descriptor_id"].strip() and timing["trigger_event_id"].strip()
+            and window["anchor_event_ids"] == [timing["trigger_event_id"]] and digest(timing) == digest(expected)
+            and digest(payload["stratagem_context"]) == digest(context), "wrong Advance opportunity")
+    checks.check_actions(request["options"], window, fingerprint, context, target, state)
+    use, = (o for o in request["options"] if o["option_id"] != checks.DECLINE)
+    require(use["payload"]["catalog_record"]["definition"]["eligible_roll_types"].count("advance_roll") == 1,
+            "Command Re-roll does not cover Advance")
+    return window["default_action_id"], digest(state)
+
+
+def move(view, source, *, advance=False, kept=None):
     p = view["pending_proposal"]
-    ctx = dict(movement_mode="normal", source_selected_option_id=NORMAL,
+    action = ADVANCE if advance else NORMAL
+    ctx = dict(movement_mode=ADVANCE if advance else "normal", source_selected_option_id=action,
                selected_movement_action_grant_hook_ids=[], selected_movement_action_grants=[])
+    if advance:
+        require(type(view["battle_round"]) is int and view["battle_round"] == 1
+                and type(p["battle_round"]) is int and p["battle_round"] == 1, "wrong Advance round")
+        ctx["advance_roll"] = p["context"]["advance_roll"]
+        settled_advance(view, ctx["advance_roll"], kept)
     require(view["active_player_id"] == A and view["current_battle_phase"] == "movement"
             and p["unit_instance_id"] == setup.UNITS[A] and p["phase"] == "movement"
             and p["source_decision_request_id"] == source and p["source_decision_result_id"].strip()
-            and p["proposal_kind"] == p["movement_phase_action"] == NORMAL and p["context"] == ctx
-            and re.fullmatch(ow.SHA, p["spatial_context_hash"]), "unexpected Normal Move")
+            and p["proposal_kind"] == p["movement_phase_action"] == action and p["context"] == ctx
+            and re.fullmatch(ow.SHA, p["spatial_context_hash"]), "unexpected movement proposal")
     paths = [dict(model_id=model, poses=[pose(x, y, 0), pose(x, y - 4, 0)])
              for model, (x, y) in board(view, moved=False)[A].items()]
-    body = dict(proposal_request_id=p["request_id"], proposal_kind=NORMAL, movement_phase_action=NORMAL,
+    body = dict(proposal_request_id=p["request_id"], proposal_kind=action, movement_phase_action=action,
                 movement_mode=ctx["movement_mode"], unit_instance_id=p["unit_instance_id"], witness=dict(model_paths=paths))
     return dict(submission_kind="parameterized_payload", payload=body)
 
 
-def start():
+def start(*, advance=False):
     raw = (core.ROOT / "Content/RuntimeData/Core" / core.PIN / "session-create.json").read_bytes()
     require(hashlib.sha256(raw).hexdigest() == core.FIXTURE_SHA256, "unexpected creation bytes")
     body = json.loads(raw)
@@ -102,11 +173,12 @@ def start():
     ow.metadata(created, session, core.ADMIN, "created")
     require(created["session_revision"] == 0, "unexpected creation revision")
     ow.command(session, core.ADMIN, 0, dict(submission_kind="start_session"), prefix=PREFIX)
-    last, seen, action = {}, set(), None
-    for actor, kind, option in STEPS:
+    last, seen, action, kept = {}, set(), None, None
+
+    def current(actor):
         revision, view = core.projection(session, actor)
-        key = setup.check_offer(view, actor, kind, option)
         request = view["pending_decision"]
+        key = request["request_id"]
         require(view["game_id"] == game and view["viewer_player_id"] == actor
                 and type(revision) is int and revision > last.get(actor, -1)
                 and key.strip() and (actor, key) not in seen
@@ -114,9 +186,27 @@ def start():
                 "stale setup decision")
         seen.add((actor, key))
         last[actor] = revision
+        return revision, view, request
+
+    for actor, kind, option in STEPS:
+        if advance and option == NORMAL:
+            option = ADVANCE
+        revision, view, request = current(actor)
+        if advance and kind == MOVE and request["decision_type"] == "use_stratagem":
+            decline, kept = advance_pass(view)
+            ow.command(session, actor, revision, dict(submission_kind="finite_option", option_id=decline),
+                       request["request_id"], prefix=PREFIX)
+            revision, view, request = current(actor)
+        key = setup.check_offer(view, actor, kind, option)
         if option is not None:
             submission = dict(submission_kind="finite_option", option_id=option)
-            if option == NORMAL:
+            if option == ADVANCE:
+                selected, = (o for o in request["options"] if o["option_id"] == ADVANCE)
+                require(view["active_player_id"] == A and view["current_battle_phase"] == "movement"
+                        and view["pending_proposal"] is None and selected["payload"] == dict(
+                            unit_instance_id=setup.UNITS[A], movement_mode=ADVANCE, movement_phase_action=ADVANCE),
+                        "wrong Advance option")
+            if option in (NORMAL, ADVANCE):
                 action = key
         else:
             p = view["pending_proposal"]
@@ -124,7 +214,7 @@ def start():
                     and p["decision_type"] == kind and digest(p) == digest(request["payload"]["proposal_request"])
                     and [o["option_id"] for o in request["options"]] == [ow.SUBMIT], "wrong setup proposal")
             if kind == MOVE:
-                submission = move(view, action)
+                submission = move(view, action, advance=advance, kept=kept)
             else:
                 submission = setup.placement(actor, p)
                 placements = submission["payload"]["model_placements"]
@@ -154,8 +244,8 @@ def before_use(session, viewer):
     return dict(row, vp=digest(vp), expected=digest(proposal)), proposal
 
 
-def prepare():
-    session = start()
+def prepare(*, advance=False):
+    session = start(advance=True) if advance else start()
     baseline = {viewer: before_use(session, viewer)[0] for viewer in PLAYERS}
     return dict(session_id=session, version=ow.VERSION, build=ow.BUILD, baseline=baseline)
 

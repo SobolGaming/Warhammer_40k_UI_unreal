@@ -611,28 +611,31 @@ struct FLiveCoreShootingOffer
     // A Scout declaration binds one physical bearer on every row.
     bool bRangerRifle = false;
     bool bOverwatchSnap = false;
-    bool bNormalSquad = false;
+    enum class EInPhaseSquad { None, Normal, Assault };
+    EInPhaseSquad InPhaseSquad = EInPhaseSquad::None;
     FString SnapGameId;
-    FString NormalGameId;
+    FString SquadGameId;
     TArray<FLiveCoreShot> Weapons;
     // Only the original single-choice workflow may infer a selection.
     int32 EligibleIndex = INDEX_NONE;
     int32 EligibleCount = 0;
 
-    bool UsesScoutRifles() const { return bOverwatchSnap || bNormalSquad; }
+    bool IsInPhaseSquad() const { return InPhaseSquad != EInPhaseSquad::None; }
+    bool IsAssault() const { return InPhaseSquad == EInPhaseSquad::Assault; }
+    bool UsesScoutRifles() const { return bOverwatchSnap || IsInPhaseSquad(); }
     int32 EligibleLimit() const { return UsesScoutRifles() ? 4 : MaxEligibleWeapons; }
-    const TCHAR* ShootingType() const { return bOverwatchSnap ? TEXT("snap") : TEXT("normal"); }
+    const TCHAR* ShootingType() const { return bOverwatchSnap ? TEXT("snap") : IsAssault() ? TEXT("assault") : TEXT("normal"); }
 
     bool AllowsSelection(ELiveCoreShootingChoice Intent, int32 Count) const
     {
         if (UsesScoutRifles())
         {
-            if (bOverwatchSnap == bNormalSquad || EligibleCount != EligibleLimit() || EligibleIndex != INDEX_NONE ||
-                Weapons.Num() != 5 || bRangerRifle || (bNormalSquad ? NormalGameId : SnapGameId).IsEmpty()) { return false; }
+            if (bOverwatchSnap == IsInPhaseSquad() || EligibleCount != EligibleLimit() || EligibleIndex != INDEX_NONE ||
+                Weapons.Num() != 5 || bRangerRifle || (IsInPhaseSquad() ? SquadGameId : SnapGameId).IsEmpty()) { return false; }
             if (bOverwatchSnap && Intent != ELiveCoreShootingChoice::Fire) { return false; }
         }
         if (EligibleCount < 1 || EligibleCount > EligibleLimit() || Count > EligibleCount) { return false; }
-        // Only explicit Hold Fire can send an empty Normal declaration.
+        // Only explicit Hold Fire can send an empty in-phase declaration.
         return Intent == ELiveCoreShootingChoice::HoldFire ? Count == 0 :
             Intent == ELiveCoreShootingChoice::Fire && Count > 0;
     }
@@ -1008,6 +1011,7 @@ private:
         bool bOverwatchUse = false;
         bool bOverwatchSnap = false;
         bool bNormalSquad = false;
+        bool bAssaultSquad = false;
         bool bScoutAllocation = false;
         bool bOverwatchSave = false;
         bool bTacticalDraw = false;

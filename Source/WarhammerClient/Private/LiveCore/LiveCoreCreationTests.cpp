@@ -1086,18 +1086,20 @@ FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FS
 namespace LiveCoreDeclarationTest
 {
 bool LoadSnap(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game);
-bool LoadNormalSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game);
+bool LoadInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game, bool bAssault);
 FString DeclarationWire(const TSharedPtr<FJsonObject>& Root);
 }
 
-static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, bool bNormal)
+static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, FLiveCoreShootingOffer::EInPhaseSquad Mode)
 {
+    const bool bInPhase = Mode != FLiveCoreShootingOffer::EInPhaseSquad::None;
+    const bool bAssault = Mode == FLiveCoreShootingOffer::EInPhaseSquad::Assault;
     using Access = FLiveCoreSessionCreationTestAccess;
     namespace Wire = Warhammer::Migration::E01;
     FString Legacy, Id;
     if (!LoadActivePlayerMetadata(Test, Legacy, Id)) { return false; }
-    const TCHAR* Viewer = bNormal ? TEXT("player-a") : TEXT("player-b");
-    if (!bNormal) { Legacy.ReplaceInline(TEXT("player-a"), Viewer); }
+    const TCHAR* Viewer = bInPhase ? TEXT("player-a") : TEXT("player-b");
+    if (!bInPhase) { Legacy.ReplaceInline(TEXT("player-a"), Viewer); }
     FString Active = Legacy.Replace(TEXT("49.3.0"), TEXT("49.4.0"));
     Active.ReplaceInline(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
         TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
@@ -1105,7 +1107,7 @@ static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, bool bNormal)
     Wire::FReadError Error;
     if (!Test.TestTrue(TEXT("Synthetic Scout session metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
     const FString Game = Metadata->GetStringField(TEXT("game_id"));
-    if (!(bNormal ? LiveCoreDeclarationTest::LoadNormalSquad(Test, Root, Game) : LiveCoreDeclarationTest::LoadSnap(Test, Root, Game))) { return false; }
+    if (!(bInPhase ? LiveCoreDeclarationTest::LoadInPhaseSquad(Test, Root, Game, bAssault) : LiveCoreDeclarationTest::LoadSnap(Test, Root, Game))) { return false; }
     Root->SetStringField(TEXT("session_id"), Id);
     const FString Projection = LiveCoreDeclarationTest::DeclarationWire(Root);
     FScopedOpenCredentials Credentials;
@@ -1122,7 +1124,7 @@ static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, bool bNormal)
         const auto& State = Client->GetState();
         const auto Offer = State.Shooting;
         FLiveCoreShootingReview Review;
-        if (!Test.TestTrue(TEXT("Current Scout selection"), Attempts.Num() == 2 && Offer && Offer->bOverwatchSnap != bNormal && Offer->bNormalSquad == bNormal &&
+        if (!Test.TestTrue(TEXT("Current Scout selection"), Attempts.Num() == 2 && Offer && Offer->bOverwatchSnap != bInPhase && Offer->InPhaseSquad == Mode &&
             !Review.Confirm(*Client) && Review.Begin(Offer, {4}))) { return false; }
         if (Reply == EReply::Transport)
         {
@@ -1183,7 +1185,7 @@ static bool CheckScoutShootingReceipts(FAutomationTestBase& Test, bool bNormal)
             {
                 Test.TestTrue(TEXT("Known refusals stay locked"), State.bLastCommandHasOutcome && !State.bLastCommandAccepted &&
                     !State.bUnknown && !State.bCanReconcile && State.bLastCommandCommitted == (Reply == EReply::Recorded) &&
-                    State.Status.Contains(bNormal ? TEXT("Normal shooting") : TEXT("Snap Shooting")) && State.LastHttpStatus == 422 && Attempts.Num() == 1);
+                    State.Status.Contains(bAssault ? TEXT("Assault shooting") : bInPhase ? TEXT("Normal shooting") : TEXT("Snap Shooting")) && State.LastHttpStatus == 422 && Attempts.Num() == 1);
             }
             else
             {
@@ -1201,14 +1203,21 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchSnapReceiptsTest,
     "Warhammer.LiveCore.Unit.Shooting.OverwatchSnapReceipts494", CreationFlags)
 bool FLiveCoreOverwatchSnapReceiptsTest::RunTest(const FString& Parameters)
 {
-    return CheckScoutShootingReceipts(*this, false);
+    return CheckScoutShootingReceipts(*this, FLiveCoreShootingOffer::EInPhaseSquad::None);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalSquadReceiptsTest,
     "Warhammer.LiveCore.Unit.Shooting.NormalSquadReceipts494", CreationFlags)
 bool FLiveCoreNormalSquadReceiptsTest::RunTest(const FString& Parameters)
 {
-    return CheckScoutShootingReceipts(*this, true);
+    return CheckScoutShootingReceipts(*this, FLiveCoreShootingOffer::EInPhaseSquad::Normal);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAssaultSquadReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.AssaultSquadReceipts494", CreationFlags)
+bool FLiveCoreAssaultSquadReceiptsTest::RunTest(const FString&)
+{
+    return CheckScoutShootingReceipts(*this, FLiveCoreShootingOffer::EInPhaseSquad::Assault);
 }
 
 namespace LiveCoreDeclarationTest

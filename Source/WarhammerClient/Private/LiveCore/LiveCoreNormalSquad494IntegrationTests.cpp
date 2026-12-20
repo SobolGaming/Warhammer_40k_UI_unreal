@@ -6,11 +6,11 @@
 
 namespace LiveCoreSnap494Integration
 {
-class FNormalSquadCheck final : public IAutomationLatentCommand
+class FScoutSquadCheck final : public IAutomationLatentCommand
 {
 public:
-    FNormalSquadCheck(FAutomationTestBase* InTest, FString InId)
-        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()) {}
+    FScoutSquadCheck(FAutomationTestBase* InTest, FString InId, bool bInAssault)
+        : Test(InTest), Id(MoveTemp(InId)), bAssault(bInAssault), Started(FPlatformTime::Seconds()) {}
 
     virtual bool Update() override
     {
@@ -27,7 +27,7 @@ public:
             return false;
         }
         if (FPlatformTime::Seconds() - Started > 155.0)
-        { return Finish(TEXT("Normal squad check timed out. Discard this disposable game without retrying.")); }
+        { return Finish(TEXT("Scout squad check timed out. Discard this disposable game without retrying.")); }
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
         const bool bA = Step != EStep::WaitB && Step != EStep::ResultB;
@@ -51,7 +51,7 @@ public:
         TArray<int32> Selected;
         int32 Unavailable = INDEX_NONE;
         if (!Inventory(State, Selected, Unavailable))
-        { return Finish(TEXT("Expected A's five distinct Normal rifles, with only (1, 42.6) out of range.")); }
+        { return Finish(TEXT("Expected A's five distinct rifles, with only (1, 42.6) out of range.")); }
         const auto Offer = State.Shooting;
         if (Previous && (Offer->Revision != Previous->Revision || !Exact(Offer->RequestId, Previous->RequestId) ||
             !Exact(Offer->SourceRequestId, Previous->SourceRequestId) || !Exact(Offer->SourceResultId, Previous->SourceResultId) ||
@@ -83,7 +83,7 @@ public:
         Step = EStep::ResultA;
         if (!Review.Confirm(*Session) || !State.bBusy || !ClearedOffer(State) || !StaleBlocked() ||
             Session->CanBeginPlayerHandoff() || Session->CanRefresh() || Requests.Posts != 1)
-        { return Finish(TEXT("Expected one locked Normal declaration with duplicate confirmation blocked.")); }
+        { return Finish(TEXT("Expected one locked declaration with duplicate confirmation blocked.")); }
         return false;
     }
 
@@ -94,7 +94,8 @@ private:
     {
         if (State.DecisionPresentation != Presentation::Shooting || !State.Shooting) { return false; }
         const auto& Offer = *State.Shooting;
-        if (!Offer.bNormalSquad || Offer.bOverwatchSnap || Offer.bRangerRifle || !Exact(Offer.ShootingType(), TEXT("normal")) ||
+        if (!Offer.IsInPhaseSquad() || Offer.IsAssault() != bAssault || Offer.bOverwatchSnap || Offer.bRangerRifle ||
+            !Exact(Offer.ShootingType(), bAssault ? TEXT("assault") : TEXT("normal")) ||
             Offer.Round != 1 || Offer.EligibleCount != 4 || Offer.EligibleLimit() != 4 ||
             Offer.EligibleIndex != INDEX_NONE || Offer.Weapons.Num() != 5 || !Exact(Offer.SessionId, Id) ||
             !Exact(Offer.ViewerId, PlayerA) || !Exact(Offer.RequestId, State.RequestId) ||
@@ -190,6 +191,7 @@ private:
         {
             if (State.ProjectionVersion <= Previous->ProjectionVersion ||
                 State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
+                (bAssault && State.WeaponGroups) ||
                 Exact(State.Options[0].Id, State.Options[1].Id) ||
                 State.Options.ContainsByPredicate([](const FLiveCoreOption& Option)
                 { return !Option.bAvailable || Option.Id.IsEmpty() || Option.Label.IsEmpty(); }))
@@ -198,7 +200,9 @@ private:
         }
         if (State.DecisionPresentation != Presentation::OtherActor || State.WeaponGroups || !State.Options.IsEmpty())
         { return Finish(TEXT("B must wait for A's weapon group choice.")); }
-        Test->AddInfo(TEXT("A confirmed two Normal Scout rifles once. Both players retain 1 CP and A's group choice is unanswered."));
+        Test->AddInfo(bAssault
+            ? TEXT("A confirmed two Assault Scout rifles once. Both players retain 1 CP and A's group choice is unanswered.")
+            : TEXT("A confirmed two Normal Scout rifles once. Both players retain 1 CP and A's group choice is unanswered."));
         return Finish(nullptr);
     }
 
@@ -211,6 +215,7 @@ private:
 
     FAutomationTestBase* Test;
     FString Id;
+    bool bAssault;
     double Started;
     TSharedPtr<FLiveCoreSession> Session;
     FLiveCoreSnap494TestAccess Requests;
@@ -229,7 +234,17 @@ bool FLiveCoreNormalSquad494RealTest::RunTest(const FString& Parameters)
 {
     FString Id;
     if (!LiveCoreSnap494Integration::ReadGame(*this, LiveCoreSnap494Integration::SquadGame, Id)) { return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FNormalSquadCheck(this, Id));
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutSquadCheck(this, Id, false));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAssaultSquad494RealTest,
+    "Warhammer.LiveCore.Shooting.AssaultSquad494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreAssaultSquad494RealTest::RunTest(const FString&)
+{
+    FString Id;
+    if (!LiveCoreSnap494Integration::ReadGame(*this, LiveCoreSnap494Integration::AssaultGame, Id)) { return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutSquadCheck(this, Id, true));
     return true;
 }
 #endif

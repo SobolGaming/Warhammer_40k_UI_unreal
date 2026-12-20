@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "91407b182939d9b17ea90742e34370d0f7dbd6e5",
+  "criteria": "2c82d7e69fd8c2ca18e8f5126fd958c2cd1b1875",
+  "runtimeSource": "5d8655e1cca7a76d2b4b7b0cb57f6a633a685d31",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 999036081,
+    "executableSha256": "afc4f921559b94af85fee0e7fff74e3383acc7a66dc47fd8f191a8fedb9570bf",
+    "inventory": {
+      "privatePath": ".local/development/p5assault494-outside-copy.json",
+      "sha256": "afb417ae677e424b6bc3e27878051cb6af123c16d43731f7537363ce1a4b06ac"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5assault494-package-result.json",
+      "sha256": "20ebe5a5ad801dd06fd64ad2c0468ccea540ea6467bccf9e753104c841f6b3ca"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "23bbfd0bdd0cef79d5c71c17846023c414459678",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5assault494-visible-20261220T190224Z-02fba6f1caa047b4ae9394f1f34fa2b0/result.json",
+    "sha256": "2b4cc67d372cbaa42f91f8d6da5f81b7a502bf66cd3cf24aff19ddbb67833886"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T19:02:24.6993475Z",
+    "finishedUtc": "2026-12-20T19:04:52.1708480Z",
+    "gameLifetimeSeconds": 144.6717741,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 28,
+    "index": {
+      "privatePath": ".local/development/p5assault494-visible-captures/index.json",
+      "sha256": "f14baaf5c626cd6a80d211757fb668ce36fadc9eac1124be020276fe47bef272"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5assault494-screen-verify.json",
+    "sha256": "3dcb4d4ac48c686e27bdf737b9c3b6ed5b33fd8d3c018b403f38139eaae02989"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5assault494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T19:04:54.4562901Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5assault494-visible-20261220T190224Z-02fba6f1caa047b4ae9394f1f34fa2b0/native.log",
+    "sha256": "c462fc3d5d4bdef7841d2155b255ca13821a28a5d211dbb2ee79c9bc725f2171"
+  },
+  "closeMarkers": 1,
+  "P5-ASSAULT1-V1": "A saw four selectable rifles and one out of range at (1,42.6). A toggled (2.8,39) on, off and on. Refresh cleared the draft. The screen hid both handoffs, B waited without controls, and A cancelled the Hold fire review with zero actions accepted.",
+  "P5-ASSAULT1-V2": "A selected (1,40.8) then (1,39). Both reviews listed the same distinct Assault rifles in issued order against B. Cancel preserved the pair. One confirmation produced a committed HTTP 200 receipt at revision 131 with one action accepted, 1 CP and 0 VP each. A left the two weapon group IDs unanswered.",
+  "limits": "Windows x64 and Core 49.4.0. Two five-model Scout squads after A advances and B declines Fire Overwatch. Two rifles submitted live. No group submission, attack rolls, new abilities or Ranger layout. Linux remains untested."
+}
