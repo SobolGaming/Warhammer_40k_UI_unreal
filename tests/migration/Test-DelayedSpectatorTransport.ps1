@@ -1,7 +1,10 @@
 #Requires -Version 7.0
 # Use the real UE HTTP transport with a synthetic session and no Core host.
 [CmdletBinding()]
-param([string]$EngineRoot = 'C:/Program Files/Epic Games/UE_5.8')
+param(
+    [string]$EngineRoot = 'C:/Program Files/Epic Games/UE_5.8',
+    [ValidateSet('49.3.0','49.4.0')][string]$CoreVersion = '49.3.0'
+)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'This transport check targets Windows.' }
@@ -21,6 +24,7 @@ foreach ($arg in @((Join-Path $root 'WarhammerClient.uproject'),'-HttpNoProxy=12
                    "-ExecCmds=Automation RunTests $test",'-TestExit=Automation Test Queue Empty')) {
     $info.ArgumentList.Add($arg)
 }
+if ($CoreVersion -ceq '49.4.0') { $info.ArgumentList.Add('-WarhammerCoreVersion=49.4.0') }
 foreach ($name in @($info.Environment.Keys)) {
     if ($name -match '^(WH_|GH_TOKEN$|GITHUB_TOKEN$|HTTP_PROXY$|HTTPS_PROXY$|ALL_PROXY$)') {
         $null = $info.Environment.Remove($name)

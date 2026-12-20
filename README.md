@@ -134,7 +134,7 @@ For [one rectangular model](docs/development/p4-rectangular-normal-move.md), **N
 
 **P3c adds read-only model inspection.** Left-click a blue model token to highlight it in green and inspect its supplied ID, owner, position in inches and facing in degrees. Click empty space to clear. Refresh or handoff also clears the selection. New games start with unplaced models. The [P3c guide](docs/development/p3c-manual-testing.md) includes a test position with five placed models.
 
-**Player sessions can opt into Core 49.4.0.** Follow the [player guide](docs/development/p10-core494-client.md) to build and copy a matching package. Prepare a separate [49.4.0 development runtime](docs/development/p10-core494-runtime.md) and pass `-CoreVersion 49.4.0` for Managed or trusted Attach. Stay on one exact build per session. Catalog health alone cannot verify a service. Delayed spectator remains on 49.3.0 Attach. The reviewed Fire Overwatch and Counteroffensive windows support declining or proposing the reviewed friendly unit on 49.4.0.
+**Player sessions can opt into Core 49.4.0.** Follow the [player guide](docs/development/p10-core494-client.md) to build and copy a matching package. Prepare a separate [49.4.0 development runtime](docs/development/p10-core494-runtime.md) and pass `-CoreVersion 49.4.0` for Managed or trusted Attach. Stay on one exact build per session. Catalog health alone cannot verify a service. Windows Attach also supports [delayed setup status on 49.4.0](docs/development/p7-delayed-setup-494.md). The reviewed Fire Overwatch and Counteroffensive windows support declining or proposing the reviewed friendly unit on 49.4.0.
 
 **The preview defaults to Core 49.3.0** at [`c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md). The previous [P3b guide](docs/development/p3b-manual-testing.md) records the contract upgrade and its separate package. See the [canonical migration plan](docs/plans/unreal-migration-plan.md) for the current results and prepared workstation copy.
 
@@ -207,7 +207,7 @@ The launchers preserve `WH_CORE_PLAYER_TOKEN` for player-a and add separate `WH_
 
 ### Watch delayed session status
 
-On Windows, keep your trusted local Core 49.3.0 host running. Use the [setup and packaged example](docs/development/p7-delayed-status.md) or launch from the built Editor using PowerShell 7 from the project root. Match the port to the running host.
+On Windows, keep your trusted local Core host running. The [49.4.0 observer](docs/development/p7-delayed-setup-494.md) accepts setup only. For that profile replace `-CoreVersion 49.3.0` with `-CoreVersion 49.4.0` in the command below. The default 49.3.0 observer also supports battle and completed games. Use the [setup and packaged example](docs/development/p7-delayed-status.md) or launch from the built Editor using PowerShell 7 from the project root. Match the port to the running host.
 
 ```powershell
 & ./scripts/Start-Client.ps1 -CoreMode Attach -DelayedSpectator -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:8765/'

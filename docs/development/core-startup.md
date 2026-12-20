@@ -11,7 +11,7 @@ Run commands from `Warhammer_40k_UI_unreal`. The client defaults to [Core 49.3.0
 | Earlier previews | Use explicit `-CoreVersion 46.0.0`, `44.5.0` or `44.3.33` with its matching old executable and environment. |
 | Native Linux x86-64 | Separate native Python/UE, foreground Core and `Start-Client.py`; **all Linux execution remains UNTESTED**. |
 
-For players, follow [the 49.4.0 opt-in procedure](p10-core494-runtime.md) to prepare a separate runtime. Use [the matching player package](p10-core494-client.md) with `-CoreVersion 49.4.0` on Windows. For Python Attach use the 49.4.0 interpreter, `--core-root .local/core-source-49.4.0` and `--core-version 49.4.0` with an independently identified endpoint on that build. The default and the only delayed spectator profile remain 49.3.0. Attach authenticates catalog access without proving the remote build.
+For players, follow [the 49.4.0 opt-in procedure](p10-core494-runtime.md) to prepare a separate runtime. Use [the matching player package](p10-core494-client.md) with `-CoreVersion 49.4.0` on Windows. For Python Attach use the 49.4.0 interpreter, `--core-root .local/core-source-49.4.0` and `--core-version 49.4.0` with an independently identified endpoint on that build. The default remains 49.3.0. Windows Attach supports [49.4.0 delayed setup status](p7-delayed-setup-494.md) with `-DelayedSpectator -CoreVersion 49.4.0`. Use PowerShell for spectator sessions. Attach authenticates catalog access without proving the remote build.
 
 The client requires the exact selected Core build. Old sessions remain tied to their own build. Keep the complete copied Game folder together. Omit `-ClientExecutable` only for the built Editor route. See the [README](../../README.md) for Editor and package instructions.
 
@@ -111,7 +111,7 @@ A long Fight can leave enough history in the reference process that its normal e
 
 ### Preserved previews
 
-P3a and P2c use `-CoreVersion 46.0.0` with their matching packaged clients. Use the [P3a manual guide](p3a-manual-testing.md) or [P2c manual guide](p2c-manual-testing.md) for the prepared workstation commands. They keep separate client copies and share the older `.local/core-source-46.0.0` and `.local/core-46.0.0` profile. A current build defaults to 49.3.0 and accepts 49.4.0 for players. Choose the version once. Repeated selections are rejected.
+P3a and P2c use `-CoreVersion 46.0.0` with their matching packaged clients. Use the [P3a manual guide](p3a-manual-testing.md) or [P2c manual guide](p2c-manual-testing.md) for the prepared workstation commands. They keep separate client copies and share the older `.local/core-source-46.0.0` and `.local/core-46.0.0` profile. A current build defaults to 49.3.0 and accepts 49.4.0 for players and Windows Attach delayed setup status. Choose the version once. Repeated selections are rejected.
 
 The old `.local/core-source-44.5.0` / `.local/core-44.5.0` pair and prepared P2b package remain separate. The already prepared workstation command is:
 

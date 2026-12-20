@@ -1,4 +1,4 @@
-"""Launch an Editor or packaged client against an already running local Core."""
+"""Launch an Editor or packaged player client. Delayed status uses Start-Client.ps1 in Attach mode."""
 
 # Interactive user entry point. Do not invoke during an owner screen HOLD.
 

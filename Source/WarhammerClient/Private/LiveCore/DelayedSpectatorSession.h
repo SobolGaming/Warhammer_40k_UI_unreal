@@ -22,8 +22,9 @@ struct FDelayedSpectatorState
 
 namespace LiveCoreProtocol
 {
+enum class ECoreProfile : uint8;
 bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSessionId,
-    int64 MinimumRevision, FDelayedSpectatorDetails& Out);
+    int64 MinimumRevision, ECoreProfile Profile, FDelayedSpectatorDetails& Out);
 }
 
 // A single binding to a known session on the trusted local development host.
@@ -45,6 +46,7 @@ private:
     using FRequest = TSharedPtr<IHttpRequest, ESPMode::ThreadSafe>;
     void Receive(const FRequest& Completed, int32 Status, const FString& EffectiveURL, const TArray<uint8>* Body);
 
+    const LiveCoreProtocol::ECoreProfile Profile;
     FDelayedSpectatorState State;
     FString SessionId;
     FString MetadataURL;

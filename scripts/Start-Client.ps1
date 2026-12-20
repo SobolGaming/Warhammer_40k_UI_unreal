@@ -16,8 +16,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'This interactive launcher currently targets Windows. Linux is untested.' }
-if ($DelayedSpectator -and ($CoreMode -ne 'Attach' -or $CoreVersion -cne '49.3.0')) {
-    throw 'Delayed spectator requires -CoreMode Attach and Core 49.3.0.'
+if ($DelayedSpectator -and ($CoreMode -ne 'Attach' -or $CoreVersion -cnotin @('49.3.0', '49.4.0'))) {
+    throw 'Delayed spectator requires -CoreMode Attach and Core 49.3.0 or 49.4.0.'
 }
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if ($PSCmdlet.ParameterSetName -eq 'Packaged') {
@@ -65,7 +65,8 @@ try {
         $arguments += @('-DelayedSpectator', '-HttpNoProxy=127.0.0.1')
     } elseif ($null -ne $env:WH_CORE_SPECTATOR_TOKEN) {
         throw 'Player launch received a spectator credential.'
-    } elseif ($CoreVersion -ceq '49.4.0') {
+    }
+    if ($CoreVersion -ceq '49.4.0') {
         $arguments += "-WarhammerCoreVersion=$CoreVersion"
     }
     $quoted = @($arguments | ForEach-Object { if ($_.Contains('"') -or $_.EndsWith('\')) { throw 'Unsupported quote/trailing separator in client argument.' }; '"' + $_ + '"' }) -join ' '

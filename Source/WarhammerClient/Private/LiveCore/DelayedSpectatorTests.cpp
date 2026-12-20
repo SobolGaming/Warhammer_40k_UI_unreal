@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "LiveCore/LiveCoreSession.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Misc/AutomationTest.h"
 
@@ -43,9 +44,10 @@ FString Change(const TCHAR* From, const TCHAR* To)
 
 struct FDelayedSpectatorTestAccess
 {
-    static TSharedRef<FDelayedSpectatorSession> Offline(const FString& Credential = TEXT("synthetic-observer"))
+    static TSharedRef<FDelayedSpectatorSession> Offline(const FString& Credential = TEXT("synthetic-observer"),
+        const TCHAR* CommandLine = TEXT(""))
     {
-        auto Session = MakeShared<FDelayedSpectatorSession>(TEXT(""));
+        auto Session = MakeShared<FDelayedSpectatorSession>(CommandLine);
         Session->SyntheticCredential = Credential;
         return Session;
     }
@@ -66,9 +68,10 @@ bool FDelayedSpectatorPolicyTest::RunTest(const FString&)
 {
     using namespace DelayedSpectatorTests;
     FDelayedSpectatorDetails Details;
-    const auto Read = [&](const FString& Body)
+    using LiveCoreProtocol::ECoreProfile;
+    const auto Read = [&](const FString& Body, ECoreProfile Profile = ECoreProfile::Core493)
     {
-        return LiveCoreProtocol::ReadDelayedSpectator(Bytes(Body), Id, -1, Details);
+        return LiveCoreProtocol::ReadDelayedSpectator(Bytes(Body), Id, -1, Profile, Details);
     };
     TestTrue(TEXT("Setup status"), Read(Metadata) && Details.Lifecycle == TEXT("active") &&
         Details.Stage == TEXT("setup") && Details.Revision == 17);
@@ -97,10 +100,8 @@ bool FDelayedSpectatorPolicyTest::RunTest(const FString&)
     };
     Reject(TEXT("session-metadata-v47-contract"), TEXT("session-metadata-v46-contract"));
     Reject(TEXT("49.3.0"), TEXT("49.2.0"));
-    TestFalse(TEXT("Even a matched 49.4 player build is unsupported by the observer"),
-        Read(Change(TEXT("49.3.0"), TEXT("49.4.0")).Replace(
-            TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
-            TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"))));
+    TestFalse(TEXT("Invalid observer profile"), Read(Metadata, ECoreProfile::Invalid));
+    TestFalse(TEXT("49.3 rejects the 49.4 version alone"), Read(Change(TEXT("49.3.0"), TEXT("49.4.0"))));
     Reject(TEXT("c139c8bd"), TEXT("c139c8bD"));
     Reject(TEXT("session-synthetic-watch"), TEXT("session-Synthetic-watch"));
     Reject(TEXT("\"game_id\":\"synthetic-watch\""), TEXT("\"game_id\":\"other\""));
@@ -127,7 +128,7 @@ bool FDelayedSpectatorPolicyTest::RunTest(const FString&)
     Reject(TEXT("\"session_revision\":17"), TEXT("\"session_revision\":-1"));
     Reject(TEXT("\"session_revision\":17"), TEXT("\"session_revision\":1.7"));
     Reject(TEXT("\"session_revision\":17"), TEXT("\"session_revision\":17,\"session_revision\":17"));
-    TestFalse(TEXT("Bounded UTF-8"), LiveCoreProtocol::ReadDelayedSpectator({0xff}, Id, -1, Details));
+    TestFalse(TEXT("Bounded UTF-8"), LiveCoreProtocol::ReadDelayedSpectator({0xff}, Id, -1, ECoreProfile::Core493, Details));
     return true;
 }
 
@@ -137,7 +138,10 @@ bool FDelayedSpectatorMetadataTest::RunTest(const FString&)
 {
     using namespace DelayedSpectatorTests;
     using Access = FDelayedSpectatorTestAccess;
-    for (const TCHAR* Invalid : {TEXT("-WarhammerCoreVersion=49.4.0"), TEXT("-WarhammerCoreVersion=")})
+    for (const TCHAR* Invalid : {TEXT("-WarhammerCoreVersion=46.0.0"), TEXT("-WarhammerCoreVersion="),
+        TEXT("-WarhammerCoreVersion=49.4.1"), TEXT("--WarhammerCoreVersion=49.4.0"),
+        TEXT("-WarhammerCoreVersion=49.4.0 -WarhammerCoreVersion=49.3.0"),
+        TEXT("-WarhammerCoreVersion=49.4.0 -WarhammerCoreVersion=49.4.0")})
     {
         const auto Blocked = MakeShared<FDelayedSpectatorSession>(Invalid);
         TestTrue(TEXT("Incompatible observer stops before opening"), !Blocked->CanOpen() &&
@@ -178,6 +182,74 @@ bool FDelayedSpectatorMetadataTest::RunTest(const FString&)
     const auto Next = Access::Pending(Session.Get());
     TestTrue(TEXT("Refresh stays bound"), Next && Next != Request && Next->GetURL().Equals(URL, ESearchCase::CaseSensitive) &&
         Next->GetVerb().Equals(TEXT("GET"), ESearchCase::CaseSensitive));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDelayedSpectatorProfileTest,
+    "Warhammer.LiveCore.Unit.DelayedSpectator.Profile", DelayedSpectatorTests::Flags)
+bool FDelayedSpectatorProfileTest::RunTest(const FString&)
+{
+    using namespace DelayedSpectatorTests;
+    using Access = FDelayedSpectatorTestAccess;
+    const TCHAR* OldBuild = TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f");
+    const TCHAR* NewBuild = TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021");
+    const FString VersionOnly = Change(TEXT("49.3.0"), TEXT("49.4.0"));
+    const FString BuildOnly = Change(OldBuild, NewBuild);
+    const FString Active = VersionOnly.Replace(OldBuild, NewBuild);
+    const FString Created = Active.Replace(TEXT("active"), TEXT("created"))
+        .Replace(TEXT("waiting_for_decision"), TEXT("advanced"));
+    const FString Terminal = Active.Replace(TEXT("active"), TEXT("terminal"))
+        .Replace(TEXT("setup"), TEXT("complete")).Replace(TEXT("waiting_for_decision"), TEXT("terminal"))
+        .Replace(TEXT("\"terminal_reason\":null"), TEXT("\"terminal_reason\":{\"code\":\"game_complete\",\"message\":\"ignored\"}"));
+    for (const TCHAR* Selector : {TEXT(""), TEXT("-WarhammerCoreVersion=49.3.0")})
+    {
+        const auto Previous = Access::Offline(TEXT("synthetic-observer"), Selector);
+        Previous->Open(Origin, Id);
+        for (const FString& Wrong : {Active, VersionOnly, BuildOnly})
+        {
+            Access::Reply(Previous.Get(), Access::Pending(Previous.Get()), 200, Wrong);
+            TestTrue(TEXT("49.3 rejects mismatched version or build"), Previous->CanRefresh() &&
+                !Previous->GetState().Details.IsSet() && !Previous->GetState().Error.IsEmpty());
+            Previous->Refresh();
+        }
+        Access::Reply(Previous.Get(), Access::Pending(Previous.Get()), 200, Metadata);
+        TestTrue(TEXT("49.3 remains bound after rejected reads"), Previous->GetState().Details.IsSet());
+    }
+
+    const auto Watch = Access::Offline(TEXT("synthetic-observer"), TEXT("-WarhammerCoreVersion=49.4.0"));
+    const auto& State = Watch->GetState();
+    Watch->Open(Origin, Id);
+    const auto First = Access::Pending(Watch.Get());
+    if (!TestTrue(TEXT("49.4 uses only the known metadata endpoint"), First && First->GetURL() == URL &&
+        First->GetVerb() == TEXT("GET") && First->GetContent().IsEmpty() &&
+        First->GetHeader(TEXT("Authorization")) == TEXT("Bearer synthetic-observer"))) { return false; }
+    Access::Reply(Watch.Get(), First, 200, Created);
+    TestTrue(TEXT("49.4 created setup"), State.Details.IsSet() && State.Details->Lifecycle == TEXT("created") &&
+        State.Details->Stage == TEXT("setup") && State.Details->Revision == 17);
+    Watch->Refresh();
+    Access::Reply(Watch.Get(), First, 200, Active);
+    TestTrue(TEXT("Late created read cannot satisfy refresh"), State.bBusy && !State.Details.IsSet());
+    for (const FString& Wrong : {Metadata, VersionOnly, BuildOnly,
+        Active.Replace(TEXT("0a6c9c22"), TEXT("0A6c9c22"), ESearchCase::CaseSensitive),
+        Active.Replace(TEXT("delayed_spectator"), TEXT("player")),
+        Active.Replace(TEXT("\"delay_revisions\":1"), TEXT("\"delay_revisions\":0")),
+        Active.Replace(TEXT("\"may_submit_decision\":false"), TEXT("\"may_submit_decision\":true")),
+        Active.Replace(TEXT("\"session_revision\":17"), TEXT("\"session_revision\":16")),
+        Active.Replace(TEXT("setup"), TEXT("battle")), Terminal})
+    {
+        Access::Reply(Watch.Get(), Access::Pending(Watch.Get()), 200, Wrong);
+        TestTrue(TEXT("49.4 rejects incompatible or out-of-scope replies"), Watch->CanRefresh() &&
+            State.LastHttpStatus == 200 && !State.Details.IsSet() && !State.Error.IsEmpty());
+        Watch->Refresh();
+    }
+    Access::Reply(Watch.Get(), Access::Pending(Watch.Get()), 200, Active);
+    TestTrue(TEXT("49.4 active setup retained only after validation"), State.Details.IsSet() &&
+        State.Details->Lifecycle == TEXT("active") && State.Details->Stage == TEXT("setup") &&
+        State.Details->Revision == 17 && State.Error.IsEmpty());
+    Watch->Refresh();
+    Access::Reply(Watch.Get(), Access::Pending(Watch.Get()), 403, Active);
+    TestTrue(TEXT("49.4 permission loss clears details"), State.LastHttpStatus == 403 &&
+        !State.Details.IsSet() && !State.Error.IsEmpty());
     return true;
 }
 

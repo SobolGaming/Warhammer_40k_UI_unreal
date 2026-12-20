@@ -141,6 +141,10 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
     Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1"')) 'Unexpected spectator Editor arguments'
     Assert-True ($probe.DelayedSpectator -and $probe.Mode -eq 'Attach' -and $probe.StopCalls -eq 0) 'Spectator Editor attachment changed'
 
+    $probe = Invoke-LauncherCase @{ EngineRoot = $engine; CoreMode = 'Attach'; CoreVersion = '49.4.0'; DelayedSpectator = $true }
+    Assert-True ($probe.Arguments -ceq ('"' + $project + '" "-game" "-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1" "-WarhammerCoreVersion=49.4.0"')) 'Unexpected 49.4 spectator Editor arguments'
+    Assert-True ($probe.DelayedSpectator -and $probe.Mode -eq 'Attach' -and $probe.CoreVersion -ceq '49.4.0' -and $probe.StopCalls -eq 0) '49.4 observer Editor attachment changed'
+
     # Packaged selection works without either Editor or project files.
     Remove-Item -LiteralPath $project
     Remove-Item -LiteralPath $editor
@@ -166,33 +170,38 @@ if ($global:WarhammerStartClientTestProbe.StopFails) { throw 'Synthetic Core sto
         Assert-True ($probe.StopCalls -eq [int]($mode -eq 'Managed') -and $probe.DisposeCalls -eq 1) 'Opt-in player lifecycle changed'
     }
 
-    $watch = @{ ClientExecutable = $nested; CoreMode = 'Attach'; CoreVersion = '49.3.0'; DelayedSpectator = $true; Endpoint = [uri]'http://127.0.0.1:8765/' }
-    $probe = Invoke-LauncherCase $watch @{} '' @{}
-    Assert-True ($probe.Arguments -ceq '"-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1"') 'Unexpected spectator Game arguments'
-    Assert-True ($probe.DelayedSpectator -and $probe.CoreVersion -ceq '49.3.0' -and $probe.StopCalls -eq 0 -and $probe.DisposeCalls -eq 1) 'Spectator Game lifecycle changed'
     $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; DelayedSpectator = $true } @{} 'requires -CoreMode Attach'
-    Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'Managed spectator launch started a helper or client'
-    foreach ($version in @('49.4.0', '46.0.0', '44.5.0', '44.3.33')) {
-        $arguments = $watch.Clone(); $arguments.CoreVersion = $version
-        $probe = Invoke-LauncherCase $arguments @{} 'requires -CoreMode Attach'
-        Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'An unsupported spectator profile reached a helper or client'
+    Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'Default Managed spectator reached a helper or client'
+    foreach ($version in @('49.3.0', '49.4.0')) {
+        $watch = @{ ClientExecutable = $nested; CoreMode = 'Attach'; CoreVersion = $version; DelayedSpectator = $true; Endpoint = [uri]'http://127.0.0.1:8765/' }
+        $probe = Invoke-LauncherCase $watch @{} '' @{}
+        $expected = '"-windowed" "-CoreUrl=http://127.0.0.1:8765/" "-DelayedSpectator" "-HttpNoProxy=127.0.0.1"'
+        if ($version -ceq '49.4.0') { $expected += ' "-WarhammerCoreVersion=49.4.0"' }
+        Assert-True ($probe.Arguments -ceq $expected) 'Unexpected spectator Game arguments'
+        Assert-True ($probe.DelayedSpectator -and $probe.CoreVersion -ceq $version -and $probe.Mode -eq 'Attach' -and $probe.HostCalls -eq 1 -and $probe.StopCalls -eq 0 -and $probe.DisposeCalls -eq 1) 'Spectator Game lifecycle changed'
+        $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; CoreVersion = $version; CoreMode = 'Managed'; DelayedSpectator = $true } @{} 'requires -CoreMode Attach'
+        Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'Managed spectator launch started a helper or client'
+        foreach ($name in @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_LIVE_CORE_TEST_URL')) {
+            $probe = Invoke-LauncherCase $watch @{ MixedCredential = $name } 'isolated environment'
+            Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Mixed spectator credentials reached a client or stopped Core'
+        }
+        $probe = Invoke-LauncherCase $watch @{ MissingSpectator = $true } 'missing or inconsistent' @{}
+        Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Missing spectator credential allowed fallback'
+        $probe = Invoke-LauncherCase $watch @{ WrongAttachment = $true } 'missing or inconsistent'
+        Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Spectator launch trusted an inconsistent ownership claim'
+        $probe = Invoke-LauncherCase $watch @{ HostFails = $true } 'Synthetic Core startup failure'
+        Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Spectator readiness failure allowed fallback'
+        $probe = Invoke-LauncherCase $watch @{ LaunchFails = $true } 'Synthetic client launch failure' @{}
+        Assert-True ($probe.LaunchCalls -eq 1 -and $probe.StopCalls -eq 0) 'Spectator spawn failure retried or stopped Core'
+        $probe = Invoke-LauncherCase $watch @{ DisposeFails = $true } 'Synthetic client dispose failure'
+        Assert-True ($probe.DisposeCalls -eq 1 -and $probe.StopCalls -eq 0) 'Spectator disposal failure stopped Core'
     }
-    foreach ($name in @('WH_CORE_ADMIN_TOKEN', 'WH_CORE_PLAYER_TOKEN', 'WH_CORE_PLAYER_B_TOKEN', 'WH_LIVE_CORE_TEST_URL')) {
-        $probe = Invoke-LauncherCase $watch @{ MixedCredential = $name } 'isolated environment'
-        Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Mixed spectator credentials reached a client or stopped Core'
+    foreach ($version in @('46.0.0', '44.5.0', '44.3.33')) {
+        $probe = Invoke-LauncherCase @{ ClientExecutable = $nested; CoreMode = 'Attach'; CoreVersion = $version; DelayedSpectator = $true } @{} 'requires -CoreMode Attach'
+        Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'An unsupported spectator profile reached a helper or client'
     }
     $probe = Invoke-LauncherCase @{ ClientExecutable = $nested } @{ MixedCredential = 'WH_CORE_SPECTATOR_TOKEN' } 'received a spectator credential'
     Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 1) 'Mixed player credentials reached a client or skipped owned cleanup'
-    $probe = Invoke-LauncherCase $watch @{ MissingSpectator = $true } 'missing or inconsistent' @{}
-    Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Missing spectator credential allowed fallback'
-    $probe = Invoke-LauncherCase $watch @{ WrongAttachment = $true } 'missing or inconsistent'
-    Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Spectator launch trusted an inconsistent ownership claim'
-    $probe = Invoke-LauncherCase $watch @{ HostFails = $true } 'Synthetic Core startup failure'
-    Assert-True ($probe.LaunchCalls -eq 0 -and $probe.StopCalls -eq 0) 'Spectator readiness failure allowed fallback'
-    $probe = Invoke-LauncherCase $watch @{ LaunchFails = $true } 'Synthetic client launch failure' @{}
-    Assert-True ($probe.LaunchCalls -eq 1 -and $probe.StopCalls -eq 0) 'Spectator spawn failure retried or stopped Core'
-    $probe = Invoke-LauncherCase $watch @{ DisposeFails = $true } 'Synthetic client dispose failure'
-    Assert-True ($probe.DisposeCalls -eq 1 -and $probe.StopCalls -eq 0) 'Spectator disposal failure stopped Core'
 
     $probe = Invoke-LauncherCase @{ ClientExecutable = (Join-Path $fixtureRoot 'absent.exe') } @{} 'Required client file is missing'
     Assert-True ($probe.HostCalls -eq 0 -and $probe.LaunchCalls -eq 0) 'Missing client must fail before Core startup'

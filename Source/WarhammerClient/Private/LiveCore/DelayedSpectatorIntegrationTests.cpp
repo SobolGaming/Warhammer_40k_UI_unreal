@@ -1,6 +1,8 @@
 #include "LiveCore/DelayedSpectatorSession.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "LiveCore/LiveCoreSession.h"
+#include "Misc/CommandLine.h"
 #include "HAL/PlatformMisc.h"
 #include "Http.h"
 #include "HAL/PlatformTime.h"
@@ -8,9 +10,8 @@
 
 namespace DelayedSpectatorIntegration
 {
-bool Disposable(const FString& Id)
+bool Disposable(const FString& Id, const FString& Prefix)
 {
-    const FString Prefix = TEXT("session-p7watch-");
     FGuid Suffix;
     return Id.StartsWith(Prefix, ESearchCase::CaseSensitive) && Id.Len() == Prefix.Len() + 32 &&
         FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) &&
@@ -98,7 +99,10 @@ bool FDelayedWatchRealTest::RunTest(const FString& Parameters)
     using namespace DelayedSpectatorIntegration;
     const FString Created = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P7WATCH_CREATED_SESSION"));
     const FString Active = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P7WATCH_DISPOSABLE_SESSION"));
-    if (!Disposable(Created) || !Disposable(Active) || Created == Active)
+    using LiveCoreProtocol::ECoreProfile;
+    const auto Profile = LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get());
+    const FString Prefix = Profile == ECoreProfile::Core494 ? TEXT("session-p7status494-") : TEXT("session-p7watch-");
+    if (Profile == ECoreProfile::Invalid || !Disposable(Created, Prefix) || !Disposable(Active, Prefix) || Created == Active)
     { AddError(TEXT("Prepare two distinct disposable spectator games on port 19159.")); return false; }
     for (const TCHAR* Name : {TEXT("WH_CORE_ADMIN_TOKEN"), TEXT("WH_CORE_PLAYER_TOKEN"),
                               TEXT("WH_CORE_PLAYER_B_TOKEN"), TEXT("WH_LIVE_CORE_TEST_URL")})

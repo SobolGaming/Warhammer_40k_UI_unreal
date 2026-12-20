@@ -23,11 +23,12 @@ TSharedRef<FDelayedSpectatorSession> FDelayedSpectatorSession::Create()
 }
 
 FDelayedSpectatorSession::FDelayedSpectatorSession(const TCHAR* CommandLine)
+    : Profile(LiveCoreProtocol::ParseCoreProfile(CommandLine))
 {
-    if (LiveCoreProtocol::ParseCoreProfile(CommandLine) != LiveCoreProtocol::ECoreProfile::Core493)
+    if (Profile != LiveCoreProtocol::ECoreProfile::Core493 && Profile != LiveCoreProtocol::ECoreProfile::Core494)
     {
         bStopped = true;
-        State.Error = TEXT("Delayed spectator requires Core 49.3.0. Check the Core version option and relaunch.");
+        State.Error = TEXT("Relaunch with one -WarhammerCoreVersion=49.3.0 or -WarhammerCoreVersion=49.4.0 option.");
     }
 }
 
@@ -157,7 +158,7 @@ void FDelayedSpectatorSession::Receive(const FRequest& Completed, int32 Status, 
         return;
     }
     FDelayedSpectatorDetails Details;
-    if (!LiveCoreProtocol::ReadDelayedSpectator(*Body, SessionId, RevisionFloor, Details))
+    if (!LiveCoreProtocol::ReadDelayedSpectator(*Body, SessionId, RevisionFloor, Profile, Details))
     {
         State.Error = TEXT("Spectator status is incompatible, out of date or outside this viewer's scope.");
         return;
