@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5reroll494-client-executable.txt -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5reroll494-native.json) and [P5-SNAP8-V1 and V2](../plans/evidence/2026-12-20-p5reroll494-visible.json) passed. Reproduction is optional.
+
 ## P5-SNAP8-V1 — Check the offer
 
 1. Enter the printed session ID and choose **Open existing session** as A. Verify Movement, A at 1 CP, B at 0 and the prepared armour die. Check the choices to keep the die or pay 1 CP for Command Re-roll.
