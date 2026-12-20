@@ -594,6 +594,12 @@ public:
                                 ? TEXT("Confirm to send the selected profile and all its attacks to Core.")
                                 : TEXT("Choose one profile. All attacks go to the engaged target."));
                         case ELiveCoreDecisionPresentation::Shooting:
+                            if (Value.Shooting && Value.Shooting->bOverwatchSnap)
+                            {
+                                return FText::FromString(ReviewingShot.Matches(Value.Shooting)
+                                    ? TEXT("Fire Overwatch   /   Confirm to fire this rifle using Snap Shooting.")
+                                    : TEXT("Fire Overwatch   /   Choose one rifle for Snap Shooting. Choosing another replaces your selection."));
+                            }
                             return FText::FromString(ReviewingShot.Matches(Value.Shooting)
                                 ? (ReviewingShot.Holding()
                                     ? TEXT("Confirm to declare no attacks for this shooter.")
@@ -1461,10 +1467,14 @@ public:
         { return FReply::Handled(); }
         if (Action == EShotAction::Toggle)
         {
-            if (Offer->EligibleCount < 2 || Offer->EligibleCount > FLiveCoreShootingOffer::MaxEligibleWeapons ||
+            if (Offer->EligibleCount < 2 || Offer->EligibleCount > Offer->EligibleLimit() ||
                 !Offer->Weapons.IsValidIndex(WeaponIndex) ||
                 !Offer->Weapons[WeaponIndex].UnavailableReason.IsEmpty()) { return FReply::Handled(); }
-            if (!SelectedShots.Remove(WeaponIndex)) { SelectedShots.Add(WeaponIndex); }
+            if (!SelectedShots.Remove(WeaponIndex))
+            {
+                if (Offer->bOverwatchSnap) { SelectedShots.Reset(); }
+                SelectedShots.Add(WeaponIndex);
+            }
         }
         else if (Action == EShotAction::Review)
         {
@@ -1472,7 +1482,7 @@ public:
         }
         else if (Action == EShotAction::HoldFire)
         {
-            if (!ReviewingShot.Begin(Offer, {}, ELiveCoreShootingChoice::HoldFire)) { return FReply::Handled(); }
+            if (Offer->bOverwatchSnap || !ReviewingShot.Begin(Offer, {}, ELiveCoreShootingChoice::HoldFire)) { return FReply::Handled(); }
         }
         else if (Action == EShotAction::Cancel)
         {
@@ -1500,6 +1510,17 @@ public:
             [SNew(STextBlock).AutoWrapText(true).Font(Font(11, bBold)).ColorAndOpacity(Color)
                 .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping).Text(FText::FromString(Text))];
         };
+        const auto WeaponLabel = [this, &Offer](int32 Index)
+        {
+            const FString Name = Offer.WeaponLabel(Index);
+            if (!Offer.bOverwatchSnap) { return Name; }
+            const FString& Bearer = Offer.Weapons[Index].AttackerModelId;
+            const FLiveCoreModel* Model = State().Models.FindByPredicate([&Bearer](const FLiveCoreModel& Row)
+            { return Row.Id.Equals(Bearer, ESearchCase::CaseSensitive); });
+            if (!Model) { return Name; }
+            return FString::Printf(TEXT("%s\nPosition (in)   X %.2f   Y %.2f"),
+                *Name, Model->PositionInches.X, Model->PositionInches.Y);
+        };
         Line(TEXT("Shooter   /   ") + Offer.UnitId, Ice);
         const bool bHolding = bReview && ReviewingShot.Holding();
         if (bHolding)
@@ -1512,13 +1533,13 @@ public:
             const auto& Weapon = Offer.Weapons[Index];
             if (!Weapon.UnavailableReason.IsEmpty()) { continue; }
             const bool bSelected = bReview ? ReviewingShot.Includes(Index) : SelectedShots.Contains(Index);
-            const FString Name = Offer.WeaponLabel(Index);
+            const FString Name = WeaponLabel(Index);
             if (bReview || !bMultiple)
             {
                 if (bSelected)
                 {
-                    Line(Name + TEXT("   /   Normal"), Mint, true);
-                    if (Offer.bRangerRifle && bReview) { Line(TEXT("Weapon copy   /   ") + Weapon.WeaponId, Ice); }
+                    Line(Name + (Offer.bOverwatchSnap ? TEXT("   /   Snap") : TEXT("   /   Normal")), Mint, true);
+                    if ((Offer.bRangerRifle || Offer.bOverwatchSnap) && bReview) { Line(TEXT("Weapon copy   /   ") + Weapon.WeaponId, Ice); }
                 }
                 continue;
             }
@@ -1526,6 +1547,7 @@ public:
             [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 8))
                 .OnClicked(this, &SLiveCorePanel::ShotAction, EShotAction::Toggle, EditorVersion, Index)
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bSelected ? Mint : Ice).AutoWrapText(true)
+                    .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
                     .Text(FText::FromString((bSelected ? TEXT("[x]   ") : TEXT("[ ]   ")) + Name))]];
         }
         if (!bReview)
@@ -1535,14 +1557,14 @@ public:
                 const auto& Other = Offer.Weapons[Index];
                 if (!Other.UnavailableReason.IsEmpty())
                 {
-                    const FString Name = Offer.WeaponLabel(Index);
+                    const FString Name = WeaponLabel(Index);
                     Line(Name + TEXT("   /   Unavailable — ") +
                         Other.UnavailableReason.Replace(TEXT("_"), TEXT(" ")), Muted);
                 }
             }
         }
-        const FString ConfirmLabel = bHolding ? TEXT("Confirm hold fire") : bMultiple ? TEXT("Confirm shooting") : TEXT("Confirm shot");
-        const FString ReviewLabel = bMultiple ? FString::Printf(TEXT("Review selected (%d)"), SelectedShots.Num())
+        const FString ConfirmLabel = Offer.bOverwatchSnap ? TEXT("Confirm Snap Shooting") : bHolding ? TEXT("Confirm hold fire") : bMultiple ? TEXT("Confirm shooting") : TEXT("Confirm shot");
+        const FString ReviewLabel = Offer.bOverwatchSnap ? TEXT("Review Snap Shooting") : bMultiple ? FString::Printf(TEXT("Review selected (%d)"), SelectedShots.Num())
             : TEXT("Review ") + Offer.Weapons[Offer.EligibleIndex].WeaponName;
         TSharedPtr<SButton> SendButton;
         Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)
@@ -1558,6 +1580,7 @@ public:
             SendButton->SetOnMouseDoubleClick(FPointerEventHandler::CreateLambda(
                 [](const FGeometry&, const FPointerEvent&) { return FReply::Handled(); }));
         }
+        if (!bReview && Offer.bOverwatchSnap) { return; }
         if (!bReview)
         {
             Options->AddSlot().AutoHeight()
@@ -1634,6 +1657,7 @@ public:
             [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 8))
                 .OnClicked(this, &SLiveCorePanel::MeleeAction, EDeclarationAction::Toggle, EditorVersion, Index)
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bSelected ? Mint : Ice).AutoWrapText(true)
+                    .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
                     .Text(FText::FromString((bSelected ? TEXT("Selected   /   ") : TEXT("")) + Detail))]];
         }
         Options->AddSlot().AutoHeight().Padding(0, 4, 0, 6)

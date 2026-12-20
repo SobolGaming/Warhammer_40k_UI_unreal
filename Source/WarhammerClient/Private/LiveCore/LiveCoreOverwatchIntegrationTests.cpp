@@ -151,7 +151,8 @@ private:
         const bool bPlayerA = Step == EStep::PlayerA || Step == EStep::Returned;
         if (!Warhammer::LiveCore::CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot ||
             !State.ViewerPlayerId.Equals(bPlayerA ? TEXT("player-a") : TEXT("player-b"), ESearchCase::CaseSensitive) ||
-            !State.Phase.Equals(TEXT("battle / movement"), ESearchCase::CaseSensitive) || State.Shooting ||
+            !State.Phase.Equals(TEXT("battle / movement"), ESearchCase::CaseSensitive) ||
+            (State.Shooting && (bPlayerA || !Submitted)) ||
             !State.Options.IsEmpty() || State.RequestId.IsEmpty() || State.UnplacedModelCount != 4 ||
             !State.Error.IsEmpty() || !State.RecordedCommandError.IsEmpty() || State.LastHttpStatus != 200 ||
             !State.PublicPoints || State.PublicPoints->CommandA != 1 || State.PublicPoints->CommandB != (Submitted ? 0 : 1) ||
@@ -173,11 +174,12 @@ private:
                     TEXT("One HTTP 200 acceptance. A has 1 CP and B has 0 CP. B's declaration remains unanswered."));
                 return Finish(nullptr);
             }
-            if (State.DecisionPresentation != Presentation::ParameterizedUnsupported ||
+            if (State.DecisionPresentation != Presentation::Shooting || !State.Shooting ||
+                !State.Shooting->bOverwatchSnap || State.Shooting->EligibleCount != 4 ||
                 !State.bLastCommandHasOutcome || !State.bLastCommandCommitted || !State.bLastCommandAccepted ||
                 State.AcceptedActionCount != 1 || State.ProjectionRevision <= Submitted->Revision ||
                 State.ProjectionVersion <= SubmittedVersion || State.RequestId.Equals(Submitted->RequestId, ESearchCase::CaseSensitive))
-            { return Finish(TEXT("Expected acceptance, refreshed CP and B's read-only declaration.")); }
+            { return Finish(TEXT("Expected acceptance, refreshed CP and B's pending Snap Shooting declaration.")); }
             return Handoff(State, EStep::Returned);
         }
         if (State.bLastCommandHasOutcome || State.AcceptedActionCount ||

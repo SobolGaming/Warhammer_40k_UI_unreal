@@ -110,7 +110,7 @@ For [models on a centered oval](docs/development/p3-oval-inspection.md), point i
 
 **[Deep Strike](docs/development/p4-deep-strike.md)** supports one ordinary round-two arrival. Choose the unit and **Ingress**, enter a ground position and facing for each model, review and select **Confirm Deep Strike**. After a recorded rejection, reselect the unit and Ingress to get a new request. The linked test setup uses an opposing army entirely in reserve so it can reach round two.
 
-**[Use Fire Overwatch on Core 49.4.0](docs/development/p5-overwatch-use-494.md)** as B in the two-squad Scout game. Review the proposed shooter and 1 CP cost, then cancel or confirm once. Core decides if the shooter can fire. The next shooting declaration is read-only.
+**[Use Fire Overwatch on Core 49.4.0](docs/development/p5-overwatch-use-494.md)** as B in the two-squad Scout game. Review the proposed shooter and 1 CP cost, then cancel or confirm once. Core decides if the shooter can fire. For [Snap Shooting](docs/development/p5-overwatch-snap-494.md), choose one of the four available Scout rifles by its bearer and position. Choosing another replaces your selection. Review the copy and target, then cancel or choose **Confirm Snap Shooting** once. The earlier activation paid for the reaction.
 
 **[Decline Fire Overwatch on Core 49.4.0](docs/development/p5-overwatch-494.md)** to finish the reviewed end-of-Movement reaction. The responding player can decline once without spending CP. Refresh shows the next decision from Core. Declining makes no shooter proposal.
 
