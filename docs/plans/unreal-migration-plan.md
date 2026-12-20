@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 437, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 438, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain fresh CODE and requirements reviews, run fixture and launcher checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed and Attach. Run the dedicated live 49.4.0 decline test and verify both players. Retain coverage for the earlier diagnostic.
-- [ ] **P5-OW494-V1 — Inspect the offer.** Open the prepared game as A and verify ten placed and four unplaced models. Hand off through the blank privacy screen. Check B sees one ordinary decline, refresh and verify the offer persists without a 49.3.0 error forecast.
-- [ ] **P5-OW494-V2 — Decline once.** Click once as B. Expect HTTP 200, one new acceptance, no CP change, no moved models and no repeat action. Hand back privately to A and check the Shooting unit choice. Leave it unanswered. Verify both public histories and normal server cleanup.
+- [x] **P5-OW494-V1 — Inspect the offer.** Open the prepared game as A and verify ten placed and four unplaced models. Hand off through the blank privacy screen. Check B sees one ordinary decline, refresh and verify the offer persists without a 49.3.0 error forecast.
+- [x] **P5-OW494-V2 — Decline once.** Click once as B. Expect HTTP 200, one new acceptance, no CP change, no moved models and no repeat action. Hand back privately to A and check the Shooting unit choice. Leave it unanswered. Verify both public histories and normal server cleanup.
 
 Codex runs both merge-blocking checks on the Windows x64 packaged candidate, one visible game for up to ten minutes. Follow the [prerequisites, complete build, copy, launch and evidence procedure](../development/p5-overwatch-494.md). Record UTC date, tester, source, Core identity, executable hash, results and private evidence. No owner judgment is required. Linux remains untested.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 994,149,041 bytes. Th
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5ow494\fd362e6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-OW494-V1 and P5-OW494-V2 passed](evidence/2026-12-20-p5ow494-visible.json) using Computer Use from 08:31:54 to 08:32:59 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `fd362e6` at checkpoint `f7fa330` with a separate Core 49.4.0 host. A waited in Movement with ten placed and four unplaced models. The privacy screen hid the board and session. B saw a single Decline Fire Overwatch button, no error prediction and a clear notice that target selection was unavailable. Refresh kept B at revision 95 with zero acceptances. One click returned HTTP 200 and one acceptance. B waited in Shooting at revision 104. Each player kept 1 CP, model positions stayed fixed and the decline disappeared. After the second privacy screen A saw the five-model CORE Intercessor-like Infantry and Complete Shooting Phase at revision 111. Neither was selected. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 11 screenshots. No owner retest is required.
 
 ## P10-C494 — Choose an exact Core build for player sessions
 

@@ -70,7 +70,7 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p5ow494-client-executable.txt').
 
 ## Dedicated game
 
-In a fresh terminal 1 follow the [separate server command](../development/p10-core494-client.md#separate-server) for 49.4.0. Leave it running. In terminal 2 run the following once. The helper sets up both players, deploys two Scout squads and leaves B’s reaction unanswered after A remains stationary. Keep terminal 2 open for the history check.
+In a fresh terminal 1 follow the [separate server command](../development/p10-core494-client.md#separate-server) for 49.4.0. Leave it running. In terminal 2 run the following once. The helper sets up both players, deploys two five-model infantry squads and leaves B’s reaction unanswered after A remains stationary. Keep terminal 2 open for the history check.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5ow494-client-executable.txt -Raw).Tr
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5ow494-native.json) and [P5-OW494-V1 and V2](../plans/evidence/2026-12-20-p5ow494-visible.json) passed. Reproduction is optional.
+
 ## P5-OW494-V1 — Inspect the offer
 
 1. Open the printed ID as A. Check Movement, ten models placed, four unplaced, one CP apiece and no decline control. Hand off and check that the board and session details disappear.
@@ -92,7 +94,7 @@ $exe = (Get-Content -LiteralPath ./.local/p5ow494-client-executable.txt -Raw).Tr
 ## P5-OW494-V2 — Decline once
 
 1. Click **Decline Fire Overwatch** once. Wait for HTTP 200, one acceptance and a new Shooting view. Check that B waits, the offer is gone, positions are unchanged and both players still have one CP.
-2. Hand back privately to A and verify Shooting now offers the deployed Scout unit and phase completion. Do not answer. Close normally. Run this block in the same terminal 2 and then stop the host with Enter in terminal 1.
+2. Hand back privately to A and verify Shooting now offers the deployed five-model CORE Intercessor-like Infantry unit and phase completion. Do not answer. Close normally. Run this block in the same terminal 2 and then stop the host with Enter in terminal 1.
 
 ```powershell
 & ./.local/core-49.4.0/Scripts/python.exe -I -B ./tests/migration/prepare_p5_ow494.py --verify $receiptPath
