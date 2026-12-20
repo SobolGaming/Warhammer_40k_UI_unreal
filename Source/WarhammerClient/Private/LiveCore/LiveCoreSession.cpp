@@ -4720,31 +4720,50 @@ bool ScoutRollOptions(const TArray<TSharedPtr<FJsonValue>>& Options, const FLive
     return true;
 }
 
-// Scoped to a public hit roll on a Scout bolt rifle. Keep unrelated
-// Shooting windows on the usual finite path. The trigger and timing window
-// are independent witnesses so a damaged copy cannot turn into a raw button.
+// Use each surviving copy to recognize the offer, then require all of
+// them to agree in ScoutRollOffer. A missing card can clear the inspector
+// membership without removing the squad from the authoritative board.
 bool IsScoutHit(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Payload,
-    const TSharedPtr<FJsonObject>& Models, const FLiveCoreState& State)
+    const TSharedPtr<FJsonObject>& Models, const TArray<TSharedPtr<FJsonValue>>& Options, const FLiveCoreState& State)
 {
     const auto Context = Object(Payload, TEXT("stratagem_context"));
     const auto Window = Object(Payload, TEXT("opportunity_window"));
-    const auto Timing = Object(Window, TEXT("timing_window"));
-    const auto Descriptor = Object(Timing, TEXT("descriptor"));
-    const auto Trigger = Object(Context, TEXT("trigger_payload"));
-    const auto Spec = Object(Object(Object(Trigger, TEXT("dice_roll_state")), TEXT("original_result")), TEXT("spec"));
-    if ((!IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")) &&
-         !IsString(Context, TEXT("phase"), TEXT("shooting"))) ||
-        (!IsString(Trigger, TEXT("roll_type"), ScoutHitKind.RollType) &&
-         !IsString(Spec, TEXT("roll_type"), ScoutHitKind.RollType) &&
-         !IsString(Descriptor, TEXT("source_step"), ScoutHitKind.RollType) &&
-         !IsString(Object(Window, TEXT("metadata")), TEXT("roll_type"), ScoutHitKind.RollType))) { return false; }
-    const TCHAR* Unit = TEXT("army-alpha:scout-redeploy-unit");
-    if (!IsString(Trigger, TEXT("affected_unit_instance_id"), Unit) &&
-        !IsString(Object(Descriptor, TEXT("metadata")), TEXT("affected_unit_instance_id"), Unit)) { return false; }
-    if (BeyondOpeningGroups(Projection, Context, Models, State) ||
-        !State.Models.ContainsByPredicate([](const FLiveCoreModel& M)
-        { return Exact(M.PlacedUnitId, TEXT("army-beta:scout-redeploy-unit")); })) { return false; }
-    return true;
+    const auto Descriptor = Object(Object(Window, TEXT("timing_window")), TEXT("descriptor"));
+    bool bShooting = IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting"));
+    bool bHit = IsString(Descriptor, TEXT("source_step"), ScoutHitKind.RollType) ||
+        IsString(Object(Window, TEXT("metadata")), TEXT("roll_type"), ScoutHitKind.RollType);
+    bool bScout = false;
+    const auto InspectTarget = [&](const TSharedPtr<FJsonObject>& Target)
+    {
+        bHit |= IsString(Target, TEXT("roll_type"), ScoutHitKind.RollType);
+        bScout |= IsString(Target, TEXT("affected_unit_instance_id"), TEXT("army-alpha:scout-redeploy-unit"));
+    };
+    const auto InspectContext = [&](const TSharedPtr<FJsonObject>& Part)
+    {
+        const auto Trigger = Object(Part, TEXT("trigger_payload"));
+        const auto Original = Object(Object(Trigger, TEXT("dice_roll_state")), TEXT("original_result"));
+        bShooting |= IsString(Part, TEXT("phase"), TEXT("shooting"));
+        bHit |= IsString(Object(Original, TEXT("spec")), TEXT("roll_type"), ScoutHitKind.RollType);
+        InspectTarget(Trigger);
+    };
+    InspectContext(Context);
+    InspectTarget(Object(Descriptor, TEXT("metadata")));
+    for (const auto& Value : Options)
+    {
+        const auto Choice = Object(Value->AsObject(), TEXT("payload"));
+        InspectContext(Object(Choice, TEXT("context")));
+        const auto Action = Object(Object(Choice, TEXT("opportunity_submission")), TEXT("action"));
+        InspectTarget(Object(Action, TEXT("target_spec")));
+    }
+    if (!bShooting || !bHit || !bScout || !Models || BeyondOpeningGroups(Projection, Context, Models, State))
+    { return false; }
+    for (const auto& Pair : Models->Values)
+    {
+        const auto Row = Pair.Value->AsObject();
+        if (IsString(Row, TEXT("rules_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit")) ||
+            IsString(Row, TEXT("unit_instance_id"), TEXT("army-beta:scout-redeploy-unit"))) { return true; }
+    }
+    return false;
 }
 
 bool ScoutHitIndex(const TSharedPtr<FJsonObject>& Trigger, int32& Attack)
@@ -8638,7 +8657,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                         Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedScoutAllocation;
                     }
                 }
-                else if (Profile == ECoreProfile::Core494 && IsScoutHit(P, FinitePayload, Models, Candidate))
+                else if (Profile == ECoreProfile::Core494 && IsScoutHit(P, FinitePayload, Models, *Options, Candidate))
                 {
                     if (IsString(O, TEXT("game_id"), *ExpectedGameId))
                     { Candidate.NormalHit = ScoutRollOffer(true, P, Pending, Models, *Options, ExpectedGameId, Candidate); }

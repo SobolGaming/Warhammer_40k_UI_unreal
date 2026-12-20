@@ -1772,6 +1772,17 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
     const FString Original = DeclarationWire(Root);
     if (!TestTrue(TEXT("Original hit offer"), Read(Original) && State.NormalHit && State.NormalHit->Die == 3)) { return false; }
 
+    Block(TEXT("Options identify the hit even without the outer details"), Pending, TEXT("payload"),
+        MakeShared<FJsonValueObject>(MakeShared<FJsonObject>()));
+    const auto Cards = View->GetObjectField(TEXT("model_display_by_id"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Id = Units->GetObjectField(TEXT("army-beta:scout-redeploy-unit"))
+        ->GetArrayField(TEXT("model_instance_ids"))[0]->AsString();
+    const auto Card = Cards->TryGetField(Id);
+    Cards->RemoveField(Id);
+    TestTrue(TEXT("A missing model card cannot expose ordinary hit buttons"), Blocked(DeclarationWire(Root)));
+    Cards->SetField(Id, Card);
+
     Block(TEXT("Wrong outer game"), Root, TEXT("game_id"), Str(TEXT("other")));
     Block(TEXT("Wrong decision type"), Pending, TEXT("decision_type"), Str(TEXT("other")));
     Block(TEXT("Stale board request"), Board, TEXT("request_id"), Str(TEXT("old")));
