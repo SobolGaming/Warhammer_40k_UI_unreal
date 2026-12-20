@@ -5884,6 +5884,447 @@ bool FLiveCoreChargeTargetProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace LiveCoreChargePairTest
+{
+// Synthetic player projection shared with the finite receipt controls. Match
+// the game in LoadActivePlayerMetadata and the two-target sets issued by
+// Core 49.4 charge_target_continuation. Distances come from the decision.
+bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    TSharedPtr<FJsonObject> Pending;
+    if (!LoadUnitSelectionControl(Test, ChargeTargetDecisionFixture(), TEXT("charge"), Root, Pending)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto BoardUI = Board->GetObjectField(TEXT("interaction"));
+    BoardUI->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    BoardUI->SetField(TEXT("selected_or_acting_entity_ids"), UI->TryGetField(TEXT("selected_entity_ids")));
+    BoardUI->SetArrayField(TEXT("legal_candidate_refs"), {});
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    for (const TCHAR* Id : {TEXT("m3"), TEXT("m4"), TEXT("m6")}) { Models->RemoveField(Id); }
+    const auto Units = MakeShared<FJsonObject>();
+    const auto Cards = MakeShared<FJsonObject>();
+    View->SetObjectField(TEXT("unit_display_by_id"), Units);
+    View->SetObjectField(TEXT("model_display_by_id"), Cards);
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    auto Place = [&](const TCHAR* Id, const TCHAR* Unit, const TCHAR* Owner, double X, double Y)
+    {
+        const auto Row = Models->GetObjectField(Id);
+        Row->SetStringField(TEXT("owner_player_id"), Owner);
+        Row->SetStringField(TEXT("unit_instance_id"), Unit);
+        Row->SetStringField(TEXT("rules_unit_instance_id"), Unit);
+        const auto Position = Row->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"));
+        Position->SetNumberField(TEXT("x_inches"), X);
+        Position->SetNumberField(TEXT("y_inches"), Y);
+        const auto Group = MakeShared<FJsonObject>();
+        const auto Member = MakeShared<FJsonObject>();
+        for (const auto& Card : {Group, Member})
+        {
+            Card->SetStringField(TEXT("unit_instance_id"), Unit);
+            Card->SetStringField(TEXT("datasheet_id"), TEXT("core-deep-strike-unit"));
+            Card->SetStringField(TEXT("visible_status"), TEXT("visible"));
+            const auto Redaction = MakeShared<FJsonObject>();
+            Redaction->SetBoolField(TEXT("hidden"), false);
+            Redaction->SetField(TEXT("reason"), MakeShared<FJsonValueNull>());
+            Card->SetObjectField(TEXT("redaction"), Redaction);
+        }
+        Group->SetStringField(TEXT("owner_player_id"), Owner);
+        Group->SetArrayField(TEXT("model_instance_ids"), {Str(Id)});
+        Member->SetStringField(TEXT("model_instance_id"), Id);
+        Member->SetNumberField(TEXT("starting_wounds"), 2);
+        Member->SetNumberField(TEXT("wounds_remaining"), 2);
+        Units->SetObjectField(Unit, Group);
+        Cards->SetObjectField(Id, Member);
+    };
+    Place(TEXT("m1"), TEXT("Alpha"), TEXT("player-a"), 2, 4);
+    Place(TEXT("m2"), TEXT("sentinel"), TEXT("player-b"), 2, 10.75);
+    Place(TEXT("m5"), TEXT("carrier"), TEXT("player-b"), 10.25, 4);
+
+    const auto Context = Pending->GetObjectField(TEXT("payload"));
+    const auto Roll = Context->GetObjectField(TEXT("charge_roll"));
+    const auto Request = Roll->GetObjectField(TEXT("request"));
+    for (const auto& Part : {Root, View, Context, Request})
+    { Part->SetStringField(TEXT("game_id"), TEXT("phase18e-contract-session")); }
+    const auto Original = Roll->GetObjectField(TEXT("roll_state"))->GetObjectField(TEXT("original_result"));
+    Original->SetObjectField(TEXT("spec"), Request->GetObjectField(TEXT("spec")));
+    const auto Budget = Context->GetObjectField(TEXT("movement_budget"));
+    Budget->SetObjectField(TEXT("modified_roll"), Roll->GetObjectField(TEXT("modified_roll")));
+    Roll->SetObjectField(TEXT("movement_budget"), Budget);
+    const auto Distances = Context->GetObjectField(TEXT("reachable_target_distances_inches"));
+    Distances->SetNumberField(TEXT("sentinel"), 4.75);
+    Roll->SetObjectField(TEXT("reachable_target_distances_inches"), Distances);
+
+    auto Options = Pending->GetArrayField(TEXT("options"));
+    auto AddTarget = [&](int32 Index, const TCHAR* Id, const TCHAR* Label, TArray<TSharedPtr<FJsonValue>> Targets)
+    {
+        const auto Option = MakeShared<FJsonObject>();
+        Option->SetStringField(TEXT("option_id"), Id);
+        Option->SetStringField(TEXT("label"), Label);
+        const auto Payload = MakeShared<FJsonObject>();
+        Payload->SetArrayField(TEXT("target_ids"), MoveTemp(Targets));
+        Option->SetObjectField(TEXT("payload"), Payload);
+        Options.Insert(MakeShared<FJsonValueObject>(Option), Index);
+    };
+    AddTarget(1, TEXT("charge-targets:0001"), TEXT("sentinel"), {Str(TEXT("sentinel"))});
+    AddTarget(2, TEXT("charge-targets:0002"), TEXT("carrier, sentinel"), {Str(TEXT("carrier")), Str(TEXT("sentinel"))});
+    TArray<TSharedPtr<FJsonValue>> Ids;
+    for (const auto& Value : Options)
+    {
+        Value->AsObject()->GetObjectField(TEXT("payload"))->SetObjectField(TEXT("context"), Context);
+        Ids.Add(Value->AsObject()->TryGetField(TEXT("option_id")));
+    }
+    Pending->SetArrayField(TEXT("options"), Options);
+    UI->GetObjectField(TEXT("constraints"))->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    // Detach every repeated object so a mutation can corrupt one copy alone.
+    TSharedPtr<FJsonObject> Detached;
+    E01::FReadError Error;
+    if (!Test.TestTrue(TEXT("Independent Charge contexts"), E01::ParseObject(Serialize(Pending.ToSharedRef()), Detached, Error)))
+    { return false; }
+    View->SetObjectField(TEXT("pending_decision"), Detached);
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargePair494Test,
+    "Warhammer.LiveCore.Unit.Charge.TargetPair494", LiveSessionTestFlags)
+bool FLiveCoreChargePair494Test::RunTest(const FString& Parameters)
+{
+    using Presentation = ELiveCoreDecisionPresentation;
+    using Profile = LiveCoreProtocol::ECoreProfile;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreChargePairTest::Build(*this, Root)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    const auto Constraints = UI->GetObjectField(TEXT("constraints"));
+    const auto Ids = Constraints->GetArrayField(TEXT("candidate_option_ids"));
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    const FString Game = Root->GetStringField(TEXT("game_id"));
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Session;
+    FString Error;
+    auto Read = [&](Profile Version = Profile::Core494)
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error,
+            TEXT("player-a"), Game, nullptr, nullptr, Version);
+    };
+    auto Matches = [&]()
+    {
+        if (!Read() || State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 4 ||
+            !State.ChargeTarget || State.ChargeRoll || State.Deployment) { return false; }
+        const auto& Offer = *State.ChargeTarget;
+        return Offer.UnitId.Equals(TEXT("Alpha"), ESearchCase::CaseSensitive) &&
+            Offer.TargetId.Equals(TEXT("carrier"), ESearchCase::CaseSensitive) &&
+            Offer.SecondTargetId.Equals(TEXT("sentinel"), ESearchCase::CaseSensitive) &&
+            Offer.OptionId.Equals(TEXT("charge-targets:0000"), ESearchCase::CaseSensitive) &&
+            Offer.SecondOptionId.Equals(TEXT("charge-targets:0001"), ESearchCase::CaseSensitive) &&
+            Offer.BothOptionId.Equals(TEXT("charge-targets:0002"), ESearchCase::CaseSensitive) &&
+            Offer.GameId.Equals(Game, ESearchCase::CaseSensitive) &&
+            Offer.RequestId.Equals(TEXT("view-request-Targets"), ESearchCase::CaseSensitive) &&
+            Offer.Viewer.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) && Offer.Revision == State.ProjectionRevision &&
+            Offer.Roll == 7 && Offer.Limit == 7.0 && Offer.Distance == 6.25 && Offer.SecondDistance == 4.75;
+    };
+    auto Button = [&](int32 Row, int32 Issued, const TCHAR* Label)
+    {
+        return State.Options[Row].bAvailable && State.Options[Row].Id.Equals(Ids[Issued]->AsString(), ESearchCase::CaseSensitive) &&
+            State.FiniteOptionLabel(Row).Equals(Label, ESearchCase::CaseSensitive);
+    };
+    if (!TestTrue(TEXT("Each offered set stays bound to its current target identities and distances"), Matches() &&
+        Button(0, 0, TEXT("Target 1 only")) && Button(1, 1, TEXT("Target 2 only")) &&
+        Button(2, 2, TEXT("Both targets")) && Button(3, 3, TEXT("Decline Charge Move")))) { return false; }
+    Pending->SetArrayField(TEXT("options"), {Options[3], Options[2], Options[1], Options[0]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[3], Ids[2], Ids[1], Ids[0]});
+    TestTrue(TEXT("Pair order controls the numbering even when buttons are reversed"), Matches() &&
+        Button(0, 3, TEXT("Decline Charge Move")) && Button(1, 2, TEXT("Both targets")) &&
+        Button(2, 1, TEXT("Target 2 only")) && Button(3, 0, TEXT("Target 1 only")));
+    Pending->SetArrayField(TEXT("options"), Options);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    if (!TestTrue(TEXT("49.3 keeps the four generic finite options"), Read(Profile::Core493) &&
+        State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 4 && !State.ChargeTarget))
+    { return false; }
+    for (int32 Index = 0; Index < Options.Num(); ++Index)
+    {
+        TestTrue(TEXT("Generic button retains its issued ID and label"),
+            Button(Index, Index, *Options[Index]->AsObject()->GetStringField(TEXT("label"))));
+    }
+
+    auto Blocked = [&]()
+    {
+        return Read() && State.DecisionPresentation == Presentation::UnsupportedChargeTargets &&
+            State.Options.IsEmpty() && !State.ChargeTarget && State.FiniteOptionLabel(0).IsEmpty();
+    };
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Source, const TCHAR* Key,
+        const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Source->TryGetField(Key);
+        Source->SetField(Key, Value);
+        TestTrue(Label, Blocked());
+        Source->SetField(Key, Saved);
+    };
+    auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    auto List = [](TArray<TSharedPtr<FJsonValue>> Items) { return MakeShared<FJsonValueArray>(MoveTemp(Items)); };
+    if (!TestTrue(TEXT("Current pair restored before checking stale input"), Matches())) { return false; }
+    Block(TEXT("Stale outer game"), Root, TEXT("game_id"), Str(TEXT("other-game")));
+    Block(TEXT("Wrong decision type"), Pending, TEXT("decision_type"), Str(TEXT("use_stratagem")));
+    const auto BoardUI = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    Block(TEXT("Board still names the last request"), BoardUI, TEXT("request_id"), Str(TEXT("view-request-Previous")));
+    Block(TEXT("Board highlights the wrong charger"), BoardUI, TEXT("selected_or_acting_entity_ids"), List({Str(TEXT("sentinel"))}));
+    Block(TEXT("Missing decline"), Pending, TEXT("options"), List({Options[0], Options[1], Options[2]}));
+    Block(TEXT("Descriptor still lists four choices after truncation to both singletons"), Pending, TEXT("options"),
+        List({Options[0], Options[1]}));
+    Block(TEXT("Descriptor still lists four choices after truncation to just the pair"), Pending, TEXT("options"),
+        List({Options[2]}));
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0], Ids[1]});
+    Block(TEXT("Two singletons cannot be a mandatory pair"), Pending, TEXT("options"), List({Options[0], Options[1]}));
+    const auto Both = Options[2]->AsObject();
+    Both->SetField(TEXT("option_id"), Ids[1]);
+    Pending->SetArrayField(TEXT("options"), {Options[0], Options[2]});
+    TestTrue(TEXT("Required first target permits the first target and the pair without a decline"), Read() &&
+        State.DecisionPresentation == Presentation::FiniteOptions && !State.ChargeTarget && State.Options.Num() == 2 &&
+        State.Options[0].bAvailable && State.Options[1].bAvailable &&
+        State.FiniteOptionLabel(1).Equals(TEXT("carrier, sentinel"), ESearchCase::CaseSensitive));
+    Both->SetField(TEXT("option_id"), Ids[0]);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0]});
+    Pending->SetArrayField(TEXT("options"), {Options[2]});
+    TestTrue(TEXT("Requiring both targets preserves the only issued choice"), Read() &&
+        State.DecisionPresentation == Presentation::FiniteOptions && !State.ChargeTarget && State.Options.Num() == 1 &&
+        State.Options[0].bAvailable && State.FiniteOptionLabel(0).Equals(TEXT("carrier, sentinel"), ESearchCase::CaseSensitive));
+    Both->SetField(TEXT("option_id"), Ids[2]);
+    Pending->SetArrayField(TEXT("options"), Options);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    if (!TestTrue(TEXT("Repairing both public copies restores all four choices"), Matches())) { return false; }
+
+    // Three reachable enemies with one required also produce four choices.
+    // They have no decline and must stay on the original finite list.
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Distances = Payload->GetObjectField(TEXT("reachable_target_distances_inches"));
+    const auto Rolled = Payload->GetObjectField(TEXT("charge_roll"))->GetObjectField(TEXT("reachable_target_distances_inches"));
+    for (const auto& Map : {Distances, Rolled}) { Map->SetNumberField(TEXT("third"), 5.5); }
+    TArray<TSharedPtr<FJsonValue>> Larger, LargerIds;
+    auto AddSet = [&](const TCHAR* Id, const TCHAR* Name, TArray<TSharedPtr<FJsonValue>> Members)
+    {
+        auto Body = MakeShared<FJsonObject>();
+        Body->SetObjectField(TEXT("context"), Payload);
+        Body->SetArrayField(TEXT("target_ids"), MoveTemp(Members));
+        auto Option = MakeShared<FJsonObject>();
+        Option->SetObjectField(TEXT("payload"), Body);
+        Option->SetStringField(TEXT("label"), Name);
+        Option->SetStringField(TEXT("option_id"), Id);
+        Larger.Add(MakeShared<FJsonValueObject>(Option));
+        LargerIds.Add(Str(Id));
+    };
+    AddSet(TEXT("charge-targets:0000"), TEXT("carrier"), {Str(TEXT("carrier"))});
+    AddSet(TEXT("charge-targets:0001"), TEXT("carrier, sentinel"), {Str(TEXT("carrier")), Str(TEXT("sentinel"))});
+    AddSet(TEXT("charge-targets:0002"), TEXT("carrier, third"), {Str(TEXT("carrier")), Str(TEXT("third"))});
+    AddSet(TEXT("charge-targets:0003"), TEXT("carrier, sentinel, third"), {Str(TEXT("carrier")), Str(TEXT("sentinel")), Str(TEXT("third"))});
+    Pending->SetArrayField(TEXT("options"), Larger);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), LargerIds);
+    TestTrue(TEXT("Three reachable enemies with one required keep generic choices"), Read() &&
+        State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 4 && !State.ChargeTarget &&
+        State.Options[3].bAvailable && State.FiniteOptionLabel(3).Equals(TEXT("carrier, sentinel, third"), ESearchCase::CaseSensitive));
+    Rolled->RemoveField(TEXT("third"));
+    TestTrue(TEXT("A previous pair cannot hide a larger current list"), Read() &&
+        State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 4 && !State.ChargeTarget);
+    Distances->RemoveField(TEXT("third"));
+    Distances->RemoveField(TEXT("sentinel"));
+    for (const int32 Index : {0, 3})
+    { Options[Index]->AsObject()->GetObjectField(TEXT("payload"))->SetObjectField(TEXT("context"), Payload); }
+    Pending->SetArrayField(TEXT("options"), {Options[0], Options[3]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0], Ids[3]});
+    TestTrue(TEXT("Earlier two-target roll keeps generic singleton and decline on reissue"), Read() &&
+        State.DecisionPresentation == Presentation::FiniteOptions && !State.ChargeTarget && State.Options.Num() == 2 &&
+        State.Options[0].bAvailable && State.Options[1].bAvailable);
+    Distances->SetNumberField(TEXT("sentinel"), 4.75);
+    for (const int32 Index : {0, 3})
+    {
+        TSharedPtr<FJsonObject> Detached;
+        E01::FReadError Failure;
+        if (!E01::ParseObject(Serialize(Payload.ToSharedRef()), Detached, Failure)) { return false; }
+        Options[Index]->AsObject()->GetObjectField(TEXT("payload"))->SetObjectField(TEXT("context"), Detached);
+    }
+    Pending->SetArrayField(TEXT("options"), Options);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    if (!TestTrue(TEXT("Ordinary pair restored"), Matches())) { return false; }
+    Block(TEXT("Wrong active player"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Wrong phase"), View, TEXT("current_battle_phase"), Str(TEXT("fight")));
+    Block(TEXT("Another charger selected"), UI, TEXT("selected_entity_ids"), List({Str(TEXT("alpha"))}));
+    Block(TEXT("Multiple choices forbidden"), Constraints, TEXT("maximum_selections"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Candidate order changed"), Constraints, TEXT("candidate_option_ids"), List({Ids[1], Ids[0], Ids[2], Ids[3]}));
+    for (const auto& Value : Options)
+    {
+        const auto Option = Value->AsObject();
+        const auto Context = Option->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("context"));
+        Block(*FString::Printf(TEXT("Stale roll copy in %s"), *Option->GetStringField(TEXT("option_id"))),
+            Context->GetObjectField(TEXT("charge_roll"))->GetObjectField(TEXT("request")),
+            TEXT("request_id"), Str(TEXT("view-request-Stale")));
+        Block(TEXT("Misleading option label"), Option, TEXT("label"), Str(TEXT("other")));
+    }
+    const auto Pair = Options[2]->AsObject()->GetObjectField(TEXT("payload"));
+    Block(TEXT("Duplicate pair member"), Pair, TEXT("target_ids"), List({Str(TEXT("carrier")), Str(TEXT("carrier"))}));
+    Block(TEXT("Wrong target case"), Pair, TEXT("target_ids"), List({Str(TEXT("carrier")), Str(TEXT("Sentinel"))}));
+    Block(TEXT("Pair may not stand for a singleton"), Pair, TEXT("target_ids"), List({Str(TEXT("carrier"))}));
+    Options[1]->AsObject()->SetStringField(TEXT("label"), TEXT("carrier"));
+    Block(TEXT("Repeated singleton with a matching label"), Options[1]->AsObject()->GetObjectField(TEXT("payload")),
+        TEXT("target_ids"), List({Str(TEXT("carrier"))}));
+    Options[1]->AsObject()->SetStringField(TEXT("label"), TEXT("sentinel"));
+    Block(TEXT("Decline requires explicit null"), Options[3]->AsObject()->GetObjectField(TEXT("payload")),
+        TEXT("target_ids"), List({}));
+    const auto WrongId = Str(TEXT("charge-targets:0003"));
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0], Ids[1], WrongId, Ids[3]});
+    Block(TEXT("Unknown pair ID even with matching constraints"), Options[2]->AsObject(), TEXT("option_id"), WrongId);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+
+    // Keep all option copies coherent to isolate contradictions inside the decision itself.
+    TArray<TSharedPtr<FJsonObject>> Contexts{Pending->GetObjectField(TEXT("payload"))};
+    for (const auto& Value : Options)
+    { Contexts.Add(Value->AsObject()->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("context"))); }
+    for (const auto& Context : Contexts) { Context->SetStringField(TEXT("game_id"), TEXT("different-game")); }
+    TestTrue(TEXT("All copies bind the wrong game"), Blocked());
+    for (const auto& Context : Contexts) { Context->SetStringField(TEXT("game_id"), Game); }
+    auto SetDistance = [&](double Distance, bool bRoll)
+    {
+        for (const auto& Context : Contexts)
+        {
+            const auto Source = bRoll ? Context->GetObjectField(TEXT("charge_roll")) : Context;
+            Source->GetObjectField(TEXT("reachable_target_distances_inches"))->SetNumberField(TEXT("sentinel"), Distance);
+        }
+    };
+    const auto SetRoll = [&](int32 Reported)
+    {
+        for (const auto& Context : Contexts)
+        {
+            const auto Original = Context->GetObjectField(TEXT("charge_roll"));
+            Original->SetNumberField(TEXT("value"), Reported);
+            for (const auto& Part : {Original, Original->GetObjectField(TEXT("movement_budget")),
+                Context->GetObjectField(TEXT("movement_budget"))})
+            { Part->GetObjectField(TEXT("modified_roll"))->SetNumberField(TEXT("final_value"), Reported); }
+        }
+    };
+    SetRoll(99);
+    TestTrue(TEXT("An impossible Charge roll is blocked even when all copies agree"), Blocked());
+    SetRoll(8);
+    TestTrue(TEXT("An unmodified 7 cannot become 8"), Blocked());
+    SetRoll(7);
+    using FRows = TArray<TSharedPtr<FJsonValue>>;
+    const auto SetModifiers = [&](const FRows& Rows, const FRows& Applied, const FRows& Adjustments, double Limit)
+    {
+        for (const auto& Context : Contexts)
+        {
+            const auto Original = Context->GetObjectField(TEXT("charge_roll"));
+            Original->GetObjectField(TEXT("request"))->SetArrayField(TEXT("roll_modifiers"), Rows);
+            for (const auto& Part : {Original, Original->GetObjectField(TEXT("movement_budget")),
+                Context->GetObjectField(TEXT("movement_budget"))})
+            {
+                const auto Modified = Part->GetObjectField(TEXT("modified_roll"));
+                Modified->SetArrayField(TEXT("modifiers"), Rows);
+                Modified->SetArrayField(TEXT("applied_modifier_ids"), Applied);
+                if (Part != Original)
+                {
+                    Part->SetArrayField(TEXT("distance_modifiers"), Adjustments);
+                    Part->SetNumberField(TEXT("maximum_distance_inches"), Limit);
+                }
+            }
+        }
+    };
+    SetModifiers({}, {}, {MakeShared<FJsonValueNull>()}, 99);
+    TestTrue(TEXT("A null adjustment cannot justify a 99-inch limit"), Blocked());
+    const auto Delta = MakeShared<FJsonObject>();
+    Delta->SetStringField(TEXT("modifier_id"), TEXT("step"));
+    Delta->SetStringField(TEXT("source_id"), TEXT("ability"));
+    Delta->SetNumberField(TEXT("delta_inches"), 0.5);
+    const auto Adjustment = MakeShared<FJsonValueObject>(Delta);
+    SetModifiers({}, {}, {Adjustment}, 7.5);
+    TestTrue(TEXT("Core may publish a fractional distance adjustment"), Read() && State.ChargeTarget &&
+        State.ChargeTarget->Limit == 7.5 && State.ChargeTarget->Roll == 7);
+    Block(TEXT("Distance adjustment requires a source"), Delta, TEXT("source_id"), Str(TEXT(" ")));
+    Block(TEXT("Distance delta must be numeric"), Delta, TEXT("delta_inches"), Str(TEXT("0.5")));
+    SetModifiers({}, {}, {Adjustment, Adjustment}, 8);
+    TestTrue(TEXT("Distance modifier IDs must be unique"), Blocked());
+    auto MakeRollModifier = [](const TCHAR* Id, const TCHAR* Operation)
+    {
+        const auto Row = MakeShared<FJsonObject>();
+        Row->SetStringField(TEXT("modifier_id"), Id);
+        Row->SetField(TEXT("source_id"), MakeShared<FJsonValueNull>());
+        Row->SetStringField(TEXT("operation"), Operation);
+        Row->SetNumberField(TEXT("operand"), 1);
+        Row->SetNumberField(TEXT("priority"), -1);
+        return MakeShared<FJsonValueObject>(Row);
+    };
+    const auto Minus = MakeRollModifier(TEXT("A"), TEXT("subtract"));
+    const auto Plus = MakeRollModifier(TEXT("B"), TEXT("add"));
+    SetModifiers({Minus, Plus}, {Str(TEXT("B")), Str(TEXT("A"))}, {}, 7);
+    TestTrue(TEXT("Core can apply modifiers in operation order"), Matches());
+    Block(TEXT("Unknown operation"), Minus->AsObject(), TEXT("operation"), Str(TEXT("unknown")));
+    Block(TEXT("Fractional priority"), Plus->AsObject(), TEXT("priority"), MakeShared<FJsonValueNumber>(0.5));
+    SetModifiers({Minus, Plus}, {Str(TEXT("B")), Str(TEXT("a"))}, {}, 7);
+    TestTrue(TEXT("Equal count cannot mask a different applied ID"), Blocked());
+    SetModifiers({Minus, Minus}, {Str(TEXT("A")), Str(TEXT("B"))}, {}, 7);
+    TestTrue(TEXT("An issued ID cannot be applied twice"), Blocked());
+    SetModifiers({}, {}, {}, 7);
+    if (!TestTrue(TEXT("Unmodified pair restored"), Matches())) { return false; }
+    SetDistance(5.0, true);
+    TestTrue(TEXT("Second distance differs from roll"), Blocked());
+    SetDistance(-1, true);
+    SetDistance(-1, false);
+    TestTrue(TEXT("Negative distance in every copy"), Blocked());
+    SetDistance(4.75, true);
+    SetDistance(4.75, false);
+    if (!TestTrue(TEXT("Matching distances restore controls"), Matches())) { return false; }
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Second = Models->GetObjectField(TEXT("m2"));
+    const auto Display = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Cards = View->GetObjectField(TEXT("model_display_by_id"));
+    for (const TCHAR* Unit : {TEXT("Alpha"), TEXT("carrier"), TEXT("sentinel")})
+    {
+        const auto Card = Display->GetObjectField(Unit);
+        const auto Members = Card->GetArrayField(TEXT("model_instance_ids"));
+        const auto OriginalMember = Members[0]->AsString();
+        TSharedPtr<FJsonObject> Casualty, Detail;
+        E01::FReadError Failure;
+        if (!E01::ParseObject(Serialize(Models->GetObjectField(OriginalMember).ToSharedRef()), Casualty, Failure) ||
+            !E01::ParseObject(Serialize(Cards->GetObjectField(OriginalMember).ToSharedRef()), Detail, Failure)) { return false; }
+        Casualty->SetStringField(TEXT("model_instance_id"), TEXT("lost"));
+        Casualty->SetStringField(TEXT("state"), TEXT("destroyed"));
+        Detail->SetStringField(TEXT("model_instance_id"), TEXT("lost"));
+        Detail->SetNumberField(TEXT("wounds_remaining"), 0);
+        Card->SetArrayField(TEXT("model_instance_ids"), {Members[0], Str(TEXT("lost"))});
+        Models->SetObjectField(TEXT("lost"), Casualty);
+        Cards->SetObjectField(TEXT("lost"), Detail);
+        TestTrue(TEXT("A visible casualty does not hide a surviving squad"), Matches());
+        Block(TEXT("Casualty cannot change unit"), Casualty, TEXT("rules_unit_instance_id"), Str(TEXT("other")));
+        Block(TEXT("Destroyed unit without a survivor"), Models->GetObjectField(OriginalMember),
+            TEXT("state"), Str(TEXT("destroyed")));
+        Card->SetArrayField(TEXT("model_instance_ids"), Members);
+        Models->RemoveField(TEXT("lost"));
+        Cards->RemoveField(TEXT("lost"));
+    }
+    Block(TEXT("Friendly second target"), Second, TEXT("owner_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Conflicting rules unit"), Second, TEXT("rules_unit_instance_id"), Str(TEXT("carrier")));
+    Block(TEXT("Unplaced second target"), Second, TEXT("state"), Str(TEXT("removed")));
+    Block(TEXT("Ambiguous public membership"), View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(TEXT("carrier")),
+        TEXT("model_instance_ids"), List({Str(TEXT("m5")), Str(TEXT("m2"))}));
+    Block(TEXT("Hidden charger"), View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(TEXT("m1")),
+        TEXT("visible_status"), Str(TEXT("hidden")));
+
+    if (!TestTrue(TEXT("Fresh current pair"), Matches())) { return false; }
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Invalidation retires pair and all labels"), !State.ChargeTarget && State.Options.IsEmpty() &&
+        State.FiniteOptionLabel(0).IsEmpty() && State.DecisionPresentation == Presentation::Unavailable);
+    if (!TestTrue(TEXT("Fresh projection restores pair"), Matches())) { return false; }
+    View->SetField(TEXT("pending_decision"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("A new view cannot retain stale targets"), Read() && State.DecisionPresentation == Presentation::NoPending &&
+        State.Options.IsEmpty() && !State.ChargeTarget);
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    FLiveCoreState Other;
+    TestTrue(TEXT("B has no Charge summary or buttons"), LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()),
+        Session, Other, Error, TEXT("player-b"), Game, nullptr, nullptr, Profile::Core494) &&
+        Other.DecisionPresentation == Presentation::OtherActor && !Other.ChargeTarget && Other.Options.IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeUnitProjectionTest, "Warhammer.LiveCore.Unit.Charge.UnitProjection", LiveSessionTestFlags)
 bool FLiveCoreChargeUnitProjectionTest::RunTest(const FString& Parameters)
 {

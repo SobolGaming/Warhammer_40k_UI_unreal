@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "93cf8f87476ec0b2b63c4decbe546a5222b2fe79",
+  "criteria": "ed0381b584d41f053ca94b27ee2a84290aadef87",
+  "runtimeSource": "4b0e8c5359e258431058b6c8d434192f5cd37b6e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 999465137,
+    "executableSha256": "bcfd52bc3c12d5d66f326dd340fcdf47cc8456942029f250a07773934aed0aeb",
+    "inventory": {
+      "privatePath": ".local/development/p5chargepair494-outside-copy.json",
+      "sha256": "ddcaf0e626eee277fbe682f3b2d0045611adb221e5a21db5aac0ed8073d39df7"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5chargepair494-package-result.json",
+      "sha256": "89681f8f74081912c7db411c7d1ab015ae67d44c829ab1e9612b6c88d9e891ae"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "49c718ecdb921d470b771eb07282b1b9874548b3",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5chargepair494-visible-20261220T200405Z-689a0f9180a94dd9964f44754179ceee/result.json",
+    "sha256": "15d40664ec21c3fb6be20d30a26d48d216375479481811df64b3e6ea4d41fa18"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T20:04:05.3441069Z",
+    "finishedUtc": "2026-12-20T20:05:51.2402590Z",
+    "gameLifetimeSeconds": 102.8471488,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 14,
+    "index": {
+      "privatePath": ".local/development/p5chargepair494-visible-captures/index.json",
+      "sha256": "39318d101a0fb1ab987d2cd67b055c01031c1ef812d28726f6dadd2f0daacb55"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5chargepair494-screen-verify.json",
+    "sha256": "85c6e0307c7e3c21caa36697c4decf068c464ee7421a1b65269f3ab263a9dba3"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5chargepair494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T20:05:54.0975720Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5chargepair494-visible-20261220T200405Z-689a0f9180a94dd9964f44754179ceee/native.log",
+    "sha256": "730e1481cb0844d7457d2d45ab1ca1f9b30029d1c411df0bfdc3557f3659e46b"
+  },
+  "closeMarkers": 1,
+  "P5-CH6-V1": "A waited with three placed models and no target controls. After the privacy curtain B saw the Lord of Skulls charging, a roll of 8 (3 + 5) with an 8.00 inch limit, Khârn at 3.96 inches and A’s Lord at 3.75 inches. Scrolling exposed both individual choices, Both targets and Decline Charge Move. Refresh kept the same four choices at B’s revision 204 with zero accepted actions.",
+  "P5-CH6-V2": "One click on Both targets cleared the buttons while syncing. At revision 208, Session showed one HTTP 200 acceptance with command_committed, accepted=true and committed=true. Each player retained 2 CP and 0 VP. Action showed the unsupported movement offer without target buttons. No move was submitted.",
+  "limits": "Windows x64 on 49.4.0. Two ordinary reachable targets with both individual choices, the pair and decline. B chooses both live. No path or move submitted. Linux remains untested."
+}

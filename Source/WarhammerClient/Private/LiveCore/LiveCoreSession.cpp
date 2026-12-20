@@ -975,12 +975,201 @@ bool MatchingChargeUnits(const TSharedPtr<FJsonObject>& Models, const FString& U
     return bCharger && bEnemy;
 }
 
-// Preview only an issued one-target choice with an explicit decline. Core
+// Both the descriptor and the buttons describe the issued choices. Either
+// can still identify an ordinary pair when the other copy is truncated.
+bool NeedsChargePairCheck(const TSharedPtr<FJsonObject>& Pending,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const TSet<FString>& Ids)
+{
+    const auto Context = Object(Pending, TEXT("payload"));
+    const auto Constraints = Object(Object(Pending, TEXT("interaction")), TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>>* Candidates = nullptr;
+    const bool bList = Array(Constraints, TEXT("candidate_option_ids"), Candidates);
+    const bool bDecline = Ids.Contains(TEXT("decline_charge_targets"));
+    const bool bListsDecline = bList && Candidates->ContainsByPredicate([](const TSharedPtr<FJsonValue>& Id)
+    { return Id->Type == EJson::String && Exact(Id->AsString(), TEXT("decline_charge_targets")); });
+    if ((Options.Num() == 4 && bDecline) || (bListsDecline && Candidates->Num() == 4)) { return true; }
+
+    const auto Distances = Object(Context, TEXT("reachable_target_distances_inches"));
+    // Reissued choices use current reachability. The original roll can name
+    // different targets even on a valid single-target or larger request.
+    if (!Distances || Distances->Values.Num() != 2) { return false; }
+    if (!bList || bDecline || bListsDecline || Candidates->Num() != Options.Num() ||
+        Options.IsEmpty() || Options.Num() > 2) { return true; }
+
+    // A mandatory target can leave the pair alone, or a singleton and the
+    // pair. Their IDs restart at zero. Keep these on the existing generic route.
+    bool bPair = false;
+    for (int32 Index = 0; Index < Options.Num(); ++Index)
+    {
+        const auto Option = Options[Index]->AsObject();
+        const auto& Candidate = (*Candidates)[Index];
+        TArray<FString> Targets;
+        if (Candidate->Type != EJson::String || !IsString(Option, TEXT("option_id"), *Candidate->AsString()) ||
+            !StringIds(Object(Option, TEXT("payload")), TEXT("target_ids"), Targets)) { return true; }
+        if (Targets.Num() == 2 && IsString(Option, TEXT("option_id"),
+            Options.Num() == 1 ? TEXT("charge-targets:0000") : TEXT("charge-targets:0001")))
+        { bPair = true; }
+        else if (Targets.Num() != 1 || !IsString(Option, TEXT("option_id"), TEXT("charge-targets:0000"))) { return true; }
+    }
+    return !bPair;
+}
+
+// A two-target charge has two singletons, their union and a separate decline.
+// Match the issued IDs to the payloads, independent of button order. Core
+// orders the sets by size and then by unit ID before assigning the option IDs.
+bool ReadChargePair(const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    FLiveCoreChargeTarget& Result)
+{
+    const auto Context = Object(Pending, TEXT("payload"));
+    const auto Distances = Object(Context, TEXT("reachable_target_distances_inches"));
+    const auto Request = Object(Object(Context, TEXT("charge_roll")), TEXT("request"));
+    const auto UI = Object(Pending, TEXT("interaction"));
+    const auto Constraints = Object(UI, TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    TArray<FString> Candidates;
+    FString SourceRequest, SourceResult;
+    if (!SafeId(Result.UnitId) || !SafeId(Result.RequestId) ||
+        !String(Request, TEXT("source_decision_request_id"), SourceRequest) || !SafeId(SourceRequest) ||
+        !String(Request, TEXT("source_decision_result_id"), SourceResult) || !SafeId(SourceResult) ||
+        Exact(SourceRequest, Result.RequestId) || IsString(Request, TEXT("request_id"), *Result.RequestId) ||
+        IsString(Request, TEXT("request_id"), *SourceRequest) ||
+        !IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) ||
+        !IsString(UI, TEXT("interaction_kind"), TEXT("finite_option_list")) ||
+        !IsString(UI, TEXT("submission_kind"), TEXT("finite")) || !Null(UI, TEXT("proposal_kind")) ||
+        !ExactStrings(UI, TEXT("selected_entity_ids"), {*Result.UnitId}) ||
+        !ExactStrings(UI, TEXT("required_inputs"), {TEXT("selected_option")}) ||
+        !StringIds(Constraints, TEXT("candidate_option_ids"), Candidates) || Candidates.Num() != 4 ||
+        !MatchesInteger(Constraints, TEXT("minimum_selections"), 1) || !MatchesInteger(Constraints, TEXT("maximum_selections"), 1) ||
+        !IsString(Constraints, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json")) ||
+        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
+        (*Variants)[0]->Type != EJson::Object) { return false; }
+    const auto Variant = (*Variants)[0]->AsObject();
+    if (!IsString(Variant, TEXT("variant_id"), TEXT("finite_option")) ||
+        !IsString(Variant, TEXT("interaction_kind"), TEXT("finite_option_list")) ||
+        !Null(Variant, TEXT("proposal_schema_ref")) ||
+        !ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")})) { return false; }
+
+    const FString Digest = OfferDigest(Context);
+    if (Digest.IsEmpty()) { return false; }
+    TArray<FString> Both;
+    bool bDecline = false;
+    for (int32 Index = 0; Index < Options.Num(); ++Index)
+    {
+        const auto Option = Options[Index]->AsObject();
+        const auto Payload = Object(Option, TEXT("payload"));
+        const FString& Id = Candidates[Index];
+        if (!IsString(Option, TEXT("option_id"), *Id) || !Payload || Payload->Values.Num() != 2 ||
+            !Exact(Digest, OfferDigest(Object(Payload, TEXT("context"))))) { return false; }
+        if (Exact(Id, TEXT("decline_charge_targets")))
+        {
+            if (!Null(Payload, TEXT("target_ids")) || !IsString(Option, TEXT("label"), TEXT("Do not make a Charge move")))
+            { return false; }
+            bDecline = true;
+            continue;
+        }
+        TArray<FString> Targets;
+        if (!StringIds(Payload, TEXT("target_ids"), Targets) ||
+            !IsString(Option, TEXT("label"), *FString::Join(Targets, TEXT(", ")))) { return false; }
+        if (Exact(Id, TEXT("charge-targets:0002")) && Targets.Num() == 2)
+        {
+            Result.BothOptionId = Id;
+            Both = MoveTemp(Targets);
+            continue;
+        }
+        const bool bFirst = Exact(Id, TEXT("charge-targets:0000"));
+        if ((!bFirst && !Exact(Id, TEXT("charge-targets:0001"))) || Targets.Num() != 1 ||
+            !SafeId(Targets[0]) || Exact(Targets[0], Result.UnitId)) { return false; }
+        double& Distance = bFirst ? Result.Distance : Result.SecondDistance;
+        if (!Number(Distances, *Targets[0], Distance) || Distance < 0 || Distance > 12.0 || Distance > Result.Limit)
+        { return false; }
+        (bFirst ? Result.OptionId : Result.SecondOptionId) = Id;
+        (bFirst ? Result.TargetId : Result.SecondTargetId) = Targets[0];
+    }
+    return bDecline && Both.Num() == 2 && Exact(Both[0], Result.TargetId) && Exact(Both[1], Result.SecondTargetId) &&
+        Result.TargetId.Compare(Result.SecondTargetId, ESearchCase::CaseSensitive) < 0;
+}
+
+// Core may apply roll modifiers in a different order from the issued list.
+// Match each record once by its exact ID. Only distance modifiers require a source.
+bool ChargeModifierRecords(const TArray<TSharedPtr<FJsonValue>>& Modifiers, TArray<FString>& Applied,
+    const TArray<TSharedPtr<FJsonValue>>& Distances)
+{
+    const auto HasSource = [](const TSharedPtr<FJsonObject>& Row)
+    {
+        FString Source;
+        return String(Row, TEXT("source_id"), Source) && !Source.TrimStartAndEnd().IsEmpty();
+    };
+    for (const auto& Entry : Modifiers)
+    {
+        if (Entry->Type != EJson::Object) { return false; }
+        const auto Row = Entry->AsObject();
+        FString Id, Op;
+        double Operand, Priority;
+        if (Row->Values.Num() != 5 || !String(Row, TEXT("modifier_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
+            (!Null(Row, TEXT("source_id")) && !HasSource(Row)) || !String(Row, TEXT("operation"), Op) ||
+            !Number(Row, TEXT("operand"), Operand) || FMath::TruncToDouble(Operand) != Operand ||
+            !Number(Row, TEXT("priority"), Priority) || FMath::TruncToDouble(Priority) != Priority ||
+            !(Exact(Op, TEXT("set")) || Exact(Op, TEXT("add")) || Exact(Op, TEXT("subtract")) ||
+                Exact(Op, TEXT("multiply")) || (Exact(Op, TEXT("divide")) && Operand > 0) ||
+                Exact(Op, TEXT("floor")) || Exact(Op, TEXT("ceiling")))) { return false; }
+        const int32 Index = Applied.IndexOfByPredicate([&](const FString& Key) { return Exact(Key, Id); });
+        if (Index == INDEX_NONE) { return false; }
+        Applied.RemoveAtSwap(Index);
+    }
+    TArray<FString> Seen;
+    for (const auto& Entry : Distances)
+    {
+        if (Entry->Type != EJson::Object) { return false; }
+        const auto Row = Entry->AsObject();
+        FString Id;
+        double Delta;
+        if (Row->Values.Num() != 3 || !String(Row, TEXT("modifier_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
+            !HasSource(Row) || !Number(Row, TEXT("delta_inches"), Delta) ||
+            Seen.ContainsByPredicate([&](const FString& Key) { return Exact(Key, Id); })) { return false; }
+        Seen.Add(MoveTemp(Id));
+    }
+    return Applied.IsEmpty();
+}
+
+// Validate the published roll trace, independently of subsequent distance
+// adjustments. Never resolve a modifier or decide which enemies are legal.
+bool ConsistentPairRoll(const TSharedPtr<FJsonObject>& Charge, int64 Settled)
+{
+    const auto Budget = Object(Charge, TEXT("movement_budget"));
+    const auto Modified = Object(Charge, TEXT("modified_roll"));
+    const auto Limit = Object(Budget, TEXT("roll_limit"));
+    int64 Final, Value, Maximum = 12;
+    const TArray<TSharedPtr<FJsonValue>> *Modifiers = nullptr, *Distances = nullptr;
+    TArray<FString> Applied;
+    if (Settled < 1 || Settled > 12 || !Revision(Modified, TEXT("final_value"), Final) || Final < 1 || Final > 12 ||
+        !Revision(Modified, TEXT("modified_value"), Value) || FMath::Min<int64>(12, Value) != Final ||
+        !MatchesInteger(Modified, TEXT("intrinsic_offset"), 0) ||
+        !Array(Modified, TEXT("modifiers"), Modifiers) || !StringIds(Modified, TEXT("applied_modifier_ids"), Applied) ||
+        Applied.Num() != Modifiers->Num() || !Array(Budget, TEXT("distance_modifiers"), Distances)) { return false; }
+    double Unbounded;
+    if (!ChargeModifierRecords(*Modifiers, Applied, *Distances) ||
+        !Number(Modified, TEXT("unbounded_value"), Unbounded) || FMath::TruncToDouble(Unbounded) != Unbounded ||
+        FMath::Max(1.0, Unbounded) != Value ||
+        (Modifiers->IsEmpty() && !MatchesInteger(Object(Modified, TEXT("unmodified")), TEXT("value"), Value)))
+    { return false; }
+    if (!Null(Budget, TEXT("roll_limit")))
+    {
+        FString Source;
+        if (!String(Limit, TEXT("source_id"), Source) || Limit->Values.Num() != 2 || Source.TrimStartAndEnd().IsEmpty() ||
+            !Revision(Limit, TEXT("maximum"), Maximum) || Maximum < 1 || Maximum > 12) { return false; }
+    }
+    double Distance;
+    return Settled == FMath::Min(Final, Maximum) &&
+        Number(Budget, TEXT("maximum_distance_inches"), Distance) && (!Distances->IsEmpty() || Distance == Settled);
+}
+
+// Preview issued one- or two-target choices with an explicit decline. Core
 // owns reachability, the settled roll and the current movement budget.
 TOptional<FLiveCoreChargeTarget> ChargeTargetOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
-    const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor)
+    const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor, const FLiveCoreState* PairView)
 {
+    const bool bPair = PairView != nullptr;
     const auto Context = Object(Pending, TEXT("payload"));
     const auto Charge = Object(Context, TEXT("charge_roll"));
     const auto Request = Object(Charge, TEXT("request"));
@@ -990,7 +1179,7 @@ TOptional<FLiveCoreChargeTarget> ChargeTargetOffer(const TSharedPtr<FJsonObject>
     int64 Round = 0, Final = 0;
     bool bMove = false;
     FLiveCoreChargeTarget Result;
-    if (Options.Num() != 2 || GameId.IsEmpty() || !String(Pending, TEXT("request_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
+    if (Options.Num() != (bPair ? 4 : 2) || GameId.IsEmpty() || !String(Pending, TEXT("request_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
         !Null(Projection, TEXT("pending_proposal")) || !IsString(Projection, TEXT("current_battle_phase"), TEXT("charge")) ||
         !IsString(Projection, TEXT("active_player_id"), *Actor) || !Revision(Projection, TEXT("battle_round"), Round) || Round < 1 ||
@@ -998,7 +1187,7 @@ TOptional<FLiveCoreChargeTarget> ChargeTargetOffer(const TSharedPtr<FJsonObject>
         !IsString(Context, TEXT("game_id"), *GameId) || !IsString(Context, TEXT("phase"), TEXT("charge")) ||
         !MatchesInteger(Context, TEXT("battle_round"), Round) || !String(Context, TEXT("action_id"), ActionId) ||
         ActionId.TrimStartAndEnd().IsEmpty() || !String(Context, TEXT("unit_instance_id"), Result.UnitId) ||
-        Result.UnitId.TrimStartAndEnd().IsEmpty() || !Distances || Distances->Values.Num() != 1) { return {}; }
+        Result.UnitId.TrimStartAndEnd().IsEmpty() || !Distances || Distances->Values.Num() != (bPair ? 2 : 1)) { return {}; }
 
     // The viewer maps request and action identities separately. Compare each
     // within its own scope, including both full option-context copies.
@@ -1008,12 +1197,36 @@ TOptional<FLiveCoreChargeTarget> ChargeTargetOffer(const TSharedPtr<FJsonObject>
         !IsString(Charge, TEXT("status"), TEXT("move_pending")) || !Boolean(Charge, TEXT("move_available"), bMove) || !bMove ||
         !ChargeDiceMatch(Charge, Actor) || !SameChargeModifiers(Request, Object(Charge, TEXT("modified_roll"))) ||
         !Revision(Charge, TEXT("value"), Final) || Final > MAX_int32 ||
-        !MatchesInteger(Object(Charge, TEXT("modified_roll")), TEXT("final_value"), Final) ||
+        !(bPair ? ConsistentPairRoll(Charge, Final) :
+            MatchesInteger(Object(Charge, TEXT("modified_roll")), TEXT("final_value"), Final)) ||
         !Exact(OfferDigest(Object(Charge, TEXT("modified_roll"))), OfferDigest(Object(Budget, TEXT("modified_roll")))) ||
         !Exact(OfferDigest(Object(Charge, TEXT("movement_budget"))), OfferDigest(Budget)) ||
         !Exact(OfferDigest(Object(Charge, TEXT("reachable_target_distances_inches"))), OfferDigest(Distances)) ||
         !Number(Budget, TEXT("maximum_distance_inches"), Result.Limit) || Result.Limit <= 0) { return {}; }
     Result.Roll = static_cast<int32>(Final);
+    if (bPair)
+    {
+        Result.GameId = GameId;
+        Result.RequestId = Id;
+        Result.Viewer = Actor;
+        Result.Revision = PairView->ProjectionRevision;
+        const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+        if (!IsString(BoardUI, TEXT("request_id"), *Id) ||
+            !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {*Result.UnitId}) ||
+            !ExactStrings(BoardUI, TEXT("legal_candidate_refs"), {}) ||
+            !ReadChargePair(Pending, Options, Result)) { return {}; }
+        // Require a surviving token per unit. ConsistentPlacedMembership checks
+        // ownership and public membership of the entire unit, including casualties.
+        const auto Present = [&](const FString& Unit, const FString& Owner)
+        {
+            return PairView->Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+            { return Exact(Model.PlacedUnitId, Unit) && Exact(Model.OwnerPlayerId, Owner); });
+        };
+        const FString Enemy = Exact(Actor, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a");
+        if (!Present(Result.UnitId, Actor) || !Present(Result.TargetId, Enemy) || !Present(Result.SecondTargetId, Enemy))
+        { return {}; }
+        return Result;
+    }
 
     bool bDecline = false;
     const FString Digest = OfferDigest(Context);
@@ -9252,7 +9465,21 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 const bool bMissingSource = bTriggered && (!String(FinitePayload, TEXT("source_rule_id"), TriggerSource) ||
                     TriggerSource.TrimStartAndEnd().IsEmpty());
                 const bool bDraw = Exact(Candidate.RequestType, TEXT("draw_tactical_secondary_missions"));
-                if (Profile == ECoreProfile::Core494 && (bDraw ||
+                const bool bChargeTargets = Exact(Candidate.RequestType, TEXT("select_charge_targets"));
+                const bool bChargePair = Profile == ECoreProfile::Core494 &&
+                    (bChargeTargets || Ids.Contains(TEXT("charge-targets:0002"))) &&
+                    NeedsChargePairCheck(Pending, *Options, Ids);
+                if (bChargePair)
+                {
+                    if (bChargeTargets && IsString(O, TEXT("game_id"), *ExpectedGameId))
+                    { Candidate.ChargeTarget = ChargeTargetOffer(P, Pending, *Options, Models, ExpectedGameId, Actor, &Candidate); }
+                    if (!Candidate.ChargeTarget)
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedChargeTargets;
+                    }
+                }
+                else if (Profile == ECoreProfile::Core494 && (bDraw ||
                     (Field(FinitePayload, TEXT("draw_count")) && Options->Num() == 1 &&
                         IsString((*Options)[0]->AsObject(), TEXT("option_id"), TEXT("draw")))))
                 {
@@ -9384,8 +9611,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 { BindUnitOptions(P, Pending, *Options, Models, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_fight_activation")))
                 { BindFightActivation(P, Pending, *Options, Models, ExpectedGameId, Candidate); }
-                else if (Exact(Candidate.RequestType, TEXT("select_charge_targets")))
-                { Candidate.ChargeTarget = ChargeTargetOffer(P, Pending, *Options, Models, ExpectedGameId, Actor); }
+                else if (bChargeTargets)
+                { Candidate.ChargeTarget = ChargeTargetOffer(P, Pending, *Options, Models, ExpectedGameId, Actor, nullptr); }
                 else if (Exact(Candidate.RequestType, TEXT("use_stratagem")))
                 {
                     if (IsString(P, TEXT("current_battle_phase"), TEXT("charge")))
@@ -10405,6 +10632,21 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
+    if (ChargeTarget && !ChargeTarget->BothOptionId.IsEmpty())
+    {
+        const auto& Offer = ChargeTarget.GetValue();
+        const auto& Item = Options[Index];
+        if (Options.Num() != 4 || !Exact(Offer.OptionId, TEXT("charge-targets:0000")) ||
+            !Exact(Offer.SecondOptionId, TEXT("charge-targets:0001")) ||
+            !Exact(Offer.BothOptionId, TEXT("charge-targets:0002"))) { return {}; }
+        if (Exact(Item.Id, Offer.OptionId) && Exact(Item.Label, Offer.TargetId)) { return TEXT("Target 1 only"); }
+        if (Exact(Item.Id, Offer.SecondOptionId) && Exact(Item.Label, Offer.SecondTargetId)) { return TEXT("Target 2 only"); }
+        if (Exact(Item.Id, Offer.BothOptionId) && Exact(Item.Label, Offer.TargetId + TEXT(", ") + Offer.SecondTargetId))
+        { return TEXT("Both targets"); }
+        if (Exact(Item.Id, TEXT("decline_charge_targets")) && Exact(Item.Label, TEXT("Do not make a Charge move")))
+        { return TEXT("Decline Charge Move"); }
+        return {};
+    }
     if (NewOrders || MissionReplacement)
     {
         if (NewOrders && MissionReplacement) { return {}; }
@@ -10505,6 +10747,28 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
             State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
             State.bHandoffPending || State.bCanReconcile) { return; }
         Command.bTacticalDraw = true;
+    }
+    if ((State.ChargeTarget && !State.ChargeTarget->BothOptionId.IsEmpty()) ||
+        (Profile == LiveCoreProtocol::ECoreProfile::Core494 && Exact(State.RequestType, TEXT("select_charge_targets")) &&
+            State.Options.Num() == 4 && State.Options.ContainsByPredicate([](const FLiveCoreOption& Option)
+            { return Exact(Option.Id, TEXT("decline_charge_targets")); })))
+    {
+        if (!State.ChargeTarget || State.ChargeTarget->BothOptionId.IsEmpty()) { return; }
+        const auto& Offer = State.ChargeTarget.GetValue();
+        if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || VerifiedGameId.IsEmpty() ||
+            !Exact(VerifiedGameId, Offer.GameId) || !Exact(Offer.RequestId, State.RequestId) ||
+            !Exact(ExpectedViewerPlayerId, Offer.Viewer) || !Exact(Offer.Viewer, State.ViewerPlayerId) ||
+            State.SessionRevision != State.ProjectionRevision || State.ProjectionRevision != Offer.Revision ||
+            !Exact(State.RequestType, TEXT("select_charge_targets")) || State.Options.Num() != 4 ||
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
+            State.bHandoffPending || State.bCanReconcile) { return; }
+        TSet<FString> Ids;
+        for (int32 Index = 0; Index != 4; ++Index)
+        {
+            if (State.FiniteOptionLabel(Index).IsEmpty() || Ids.Contains(State.Options[Index].Id)) { return; }
+            Ids.Add(State.Options[Index].Id);
+        }
+        Command.bChargeTargets = true;
     }
     if (State.ScoutAllocation)
     {
@@ -10791,7 +11055,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 TEXT("Decline receipt has a different game or no visible revision advance.")), false);
         return;
     }
-    const bool bGuardedChoice = Retained.bMissionReplacement || Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad || Retained.bAssaultSquad ||
+    const bool bGuardedChoice = Retained.bChargeTargets || Retained.bMissionReplacement || Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad || Retained.bAssaultSquad ||
         Retained.bOverwatchSave ||
         Retained.bScoutAllocation;
     if (bGuardedChoice &&
@@ -10799,6 +11063,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         (Outcome.bAccepted && (!Outcome.bCommitted || Status != 200 || Outcome.Revision <= Retained.ExpectedRevision))))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            Retained.bChargeTargets ? TEXT("Charge target receipt has a different game or lacks a committed visible advance.") :
             Retained.bMissionReplacement ? TEXT("Replacement receipt has a different game or lacks a committed visible advance.") :
             Retained.bNewOrders ? TEXT("New Orders receipt has a different game or lacks a committed visible advance.") :
             Retained.bTacticalDraw ? TEXT("Mission draw receipt has a different game or lacks a committed visible advance.") :
@@ -10817,7 +11082,9 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         // Preserve the bound rejection and block replay, including a journaled rejection.
         State.bUnknown = false;
         State.bCanReconcile = false;
-        State.Status = Retained.bMissionReplacement
+        State.Status = Retained.bChargeTargets
+            ? TEXT("Core rejected the Charge targets. Reopen the session to inspect the current decision.")
+            : Retained.bMissionReplacement
             ? TEXT("Core rejected the replacement choice. Reopen the session to inspect the current decision.")
             : Retained.bNewOrders
             ? TEXT("Core rejected New Orders. Reopen the session to inspect the current decision.")

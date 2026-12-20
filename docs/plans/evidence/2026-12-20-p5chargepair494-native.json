@@ -1,0 +1,185 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "93cf8f87476ec0b2b63c4decbe546a5222b2fe79",
+  "criteria": "ed0381b584d41f053ca94b27ee2a84290aadef87",
+  "runtimeSource": "4b0e8c5359e258431058b6c8d434192f5cd37b6e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 999465137,
+    "executableSha256": "bcfd52bc3c12d5d66f326dd340fcdf47cc8456942029f250a07773934aed0aeb",
+    "inventory": {
+      "privatePath": ".local/development/p5chargepair494-outside-copy.json",
+      "sha256": "ddcaf0e626eee277fbe682f3b2d0045611adb221e5a21db5aac0ed8073d39df7"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5chargepair494-package-result.json",
+      "sha256": "89681f8f74081912c7db411c7d1ab015ae67d44c829ab1e9612b6c88d9e891ae"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T195207Z-531605aa/uat-stdout.log",
+      "sha256": "82ece939aa951c9e377fb1b1c5f760a6a4bcf3cb8a9c02dbf644c350c081d5e7"
+    },
+    "startedUtc": "2026-12-20T19:52:07.6030536Z",
+    "finishedUtc": "2026-12-20T19:53:12.1844978Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5chargepair494-offline.json",
+    "sha256": "2686060b94bba0d1a6fc13eb388f100916881c9cfd558544ca2d3c79e535d102"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T195431Z-a8a66d7e070f44d5a10ab3c00d0d8482/result.json",
+        "sha256": "e52f7f7a37286b27bde187c786541344d2f25466e93f74a36ce18f389464f188"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T195521Z-c090cecaa57f46edb15642a0045bf09e/result.json",
+        "sha256": "d23965253d5735eba697d0b27d7648d2f653ca30364a872c9025dccceb8a7e7f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T195522Z-36b4fee75ba8410f87870123aa7d22d9/receipt.json",
+        "sha256": "0f80549423c8595d527dc8bf1c4fcbe2ca198d25413df66803d92cb8705d2e20"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 264,
+      "report": {
+        "privatePath": ".local/development/p5chargepair494-unit-20261220T195316Z/result.json",
+        "sha256": "0a741005f4b023c35bf80e3e35225dec20c912e2402fd40e0dd637c59208c21d"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T195628Z-c4ad0348f9184c1fbbdfefec9edcd7fb/result.json",
+        "sha256": "8af97bee90dd44b6f1168bbe39121dacee1115d0cfcadf16253f80a27cb90587"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5chargepair494-attach-result.json",
+        "sha256": "10dc1a828376fa006c83e4a60a8f1e39ef6ccef16e4f1b67582140dedbfee4a6"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T195615Z-367dff22eb6f4ab8a2cfc44a79508347/receipt.json",
+        "sha256": "0754c5d876542df54683f57aab48cb2cf05974b9ef6c4f9289c19276fab233cf"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T195654Z-1c88579e607449b9ae1ae96bbcb4812a/result.json",
+        "sha256": "a527fae6117fe34f2ac55bb9926ac2f20149d14fc0eb7c293076999b7316e1a9"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T195655Z-c032dc84c2d74a1ab87f91efba3edf9c/receipt.json",
+        "sha256": "3bdb78e770d57d90c771299f12251cc44e4783813bc83982bf02d63340239130"
+      }
+    },
+    "ChargePair494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5chargepair494-ingress-20261220T200018Z/result.json",
+        "sha256": "24c51580a97a75e72dba52717a5394fa10316676c6dbdfb1a54a078373b92402"
+      },
+      "resultSummary": "PASS - both views confirm one target pair, unchanged models and points, and an unanswered Charge Move.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5chargepair494-real-recovery-check.json",
+        "sha256": "7a0b64290d70a0640468132920a727e56060b918fde65ebe172b84a3f51b72c9"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T195751Z-1e3b00465b184160b954a3b4cacea902/receipt.json",
+        "sha256": "da2a89836d1f4118065e8f7075c5673eb77c996e0099bdc43743fd18ab923a3e"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 833,
+    "report": {
+      "privatePath": ".local/development/p5chargepair494-verifier.json",
+      "sha256": "2d672184f3f25049b2cffafd922388132dd88f959b33b52c8866f1a2f911f0a7"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1361,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5chargepair494-code.md",
+      "sha256": "102a7ab53898ba6d139f26fea8471bf1a9bbf09ea68224c3b75728a07e02f7bb"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5chargepair494-req.md",
+      "sha256": "0bf5663f27f9c66931d6051c9bf61cfdba37fcb83fc5e05695cb895811ec25c6"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-charge-pair-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview": {
+    "runtimeSource": "12899b62602ccef62b4f7669d5d5140c3d73b601",
+    "code": {
+      "privatePath": ".local/development/p5chargepair494-initial-12899b6/p5chargepair494-code.md",
+      "sha256": "175be08ff1204882f6048c6718b7558230c669a8996682a73a6720b176086ea3"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5chargepair494-initial-12899b6/p5chargepair494-req.md",
+      "sha256": "796f66ecaa07f78b9ef2631a4b573200741ca9de1a79185b0c4bd58732aadd18"
+    },
+    "result": "CHANGES_REQUESTED. A truncated option list could bypass the checks despite a four-choice descriptor. Both copies now identify the ordinary pair. No live target selection ran on this candidate."
+  },
+  "secondReview": {
+    "runtimeSource": "0c4f0ad81a1da8c976ba2d11e6a502dc13cd4320",
+    "code": {
+      "privatePath": ".local/development/p5chargepair494-initial-0c4f0ad/p5chargepair494-code.md",
+      "sha256": "8d49832719111f3867c45d200f33c28932a44942a73deeba07935847db2e8e9f"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5chargepair494-initial-0c4f0ad/p5chargepair494-req.md",
+      "sha256": "cfb93e02d174b4023bd0e1f38d6a6a0a5b8ff44bad9d5f3b0e31d88f820aa79d"
+    },
+    "result": "CHANGES_REQUESTED. Check the bounded roll independently of distance, preserve the current offer on reissue and handle visible casualties alongside survivors. No live selection ran on this candidate."
+  },
+  "thirdReview": {
+    "runtimeSource": "2afb269d37e046bdfc2ab178cf3342c1c548242a",
+    "code": {
+      "privatePath": ".local/development/p5chargepair494-initial-2afb269/p5chargepair494-code.md",
+      "sha256": "c3c2ce3dcb9d400298424eb90961d671793ff9fb01e7e6709e25f9e1c9368cff"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5chargepair494-initial-2afb269/p5chargepair494-req.md",
+      "sha256": "8f4e43fc757c30233424b34901f03377b99a84c38439a5c2252ccadc8d02d3d9"
+    },
+    "result": "CHANGES_REQUESTED. Validate source-linked modifier records and match applied IDs by identity. No live selection ran on this candidate."
+  },
+  "limits": "Windows x64 on 49.4.0. Two ordinary reachable targets with both individual choices, the pair and decline. B chooses both live. No path or move submitted. Linux remains untested.",
+  "compiler": "No C4701 in this build log."
+}
