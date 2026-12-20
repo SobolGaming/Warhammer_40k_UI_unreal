@@ -435,7 +435,13 @@ public:
                 + SVerticalBox::Slot().AutoHeight()
                 [SNew(STextBlock).ColorAndOpacity(Muted).Font(Font(11))
                     .OverflowPolicy(ETextOverflowPolicy::Ellipsis)
-                    .Text_Lambda([this]() { return FText::FromString(State().MissionSummary.Replace(TEXT("_"), TEXT(" "))); })]]
+                    .Text_Lambda([this]()
+                    {
+                        const auto& Value = State();
+                        return FText::FromString(Value.TacticalCards.IsEmpty()
+                            ? Value.MissionSummary.Replace(TEXT("_"), TEXT(" "))
+                            : FString::Join(Value.TacticalCards, TEXT("  /  ")));
+                    })]]
             + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
             [SNew(SHorizontalBox).Visibility_Lambda([this]() { return Visible(State().bHasSession); })
                 + SHorizontalBox::Slot().AutoWidth()
@@ -560,6 +566,7 @@ public:
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
                     if (V.ScoutAllocation.IsSet()) { return FText::FromString(TEXT("Choose a defending Scout")); }
+                    if (V.TacticalDraw.IsSet()) { return FText::FromString(TEXT("Draw Tactical missions")); }
                     if (V.NormalHit.IsSet()) { return FText::FromString(TEXT("Bolt rifle hit roll")); }
                     if (V.OverwatchArmour.IsSet()) { return FText::FromString(TEXT("Armour save")); }
                     if (V.SaveRoll.IsSet()) { return FText::FromString(TEXT("Invulnerable save")); }
@@ -794,6 +801,8 @@ public:
                             return FText::FromString(TEXT("Unsupported or incomplete Goaded to Fury reaction. Refresh to check the choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedScoutAllocation:
                             return FText::FromString(TEXT("Cannot verify these Scouts. Refresh to check the current model choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedTacticalDraw:
+                            return FText::FromString(TEXT("Cannot verify the mission draw. Refresh to check the current choice."));
                         case ELiveCoreDecisionPresentation::UnsupportedNormalHit:
                             return FText::FromString(TEXT("Cannot verify this Scout hit roll. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour:
@@ -931,6 +940,10 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("Fire Overwatch   /   %s\n\nChoose one Scout by board position in inches. Submit now sends your choice immediately. Core then resolves the save."),
                                     *Save));
+                            }
+                            if (Value.TacticalDraw.IsSet())
+                            {
+                                return FText::FromString(TEXT("Submit now draws your missions immediately. Open Session to read the full names of your active cards."));
                             }
                             if (Value.NormalHit.IsSet())
                             {
@@ -1193,7 +1206,11 @@ public:
                     })]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
-                    { return FText::FromString(State().MissionSummary); })]
+                    {
+                        const auto& Value = State();
+                        return FText::FromString(Value.TacticalCards.IsEmpty() ? Value.MissionSummary :
+                            TEXT("Active Tactical missions\n") + FString::Join(Value.TacticalCards, TEXT("\n")));
+                    })]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
                     {

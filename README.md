@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active or completed game on a running service.
 
+**[Tactical missions on Core 49.4.0](docs/development/p5-tactical-draw-494.md)** let the acting player draw the number of cards offered in Command. The button submits immediately. The header lists your active Tactical cards. For full titles open Session. A new choice can follow the draw, depending on the cards.
+
 **[Frenzied Resilience](docs/development/p5-frenzied-resilience.md)** shows A the attacker, defending unit and 2 CP base cost after B selects the vehicle as a target. Choose the paid defense or decline. Core handles payment and damage. Hand off to B to inspect the first hit roll.
 
 **[Ordered Retreat](docs/development/p4-ordered-retreat.md)** lets A select Fall Back after both vehicles survive the first Fight. Enter one destination and facing, review the direct path and confirm it. Core validates the move. For the same single-vehicle setup, [Desperate Escape](docs/development/p4-desperate-escape.md) adds a Hazard Roll and may trigger Battle-shock. Review the risk and the exact mode before confirming. Core resolves the outcome. Multi-model Fall Back remains unavailable.

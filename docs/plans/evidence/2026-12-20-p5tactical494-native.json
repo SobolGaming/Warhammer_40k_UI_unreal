@@ -1,0 +1,149 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "8f839decbeed5de6ea5721442e3c8c284ce5a3a8",
+  "criteria": "1a401b4169966966b4752b850ca25e827c9a17b1",
+  "runtimeSource": "c8832b997aabcd25d0f955d74c3c9ee701581f15",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 997761713,
+    "executableSha256": "3b8f0afa9e6c57ca283460ca4bb6867a07297bc9859edd24f9c205973c843f6b",
+    "inventory": {
+      "privatePath": ".local/development/p5tactical494-outside-copy.json",
+      "sha256": "b38eadc2b9774d9077a2cdd0c6ab2fd56d8f72d8e1b5ef1e23c4eb5968b450bb"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5tactical494-package-result.json",
+      "sha256": "be344cbc820abab52d4fbadf42aa0e06ca63202fef1d542877b45cc999ab837c"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T165717Z-3569f7ce/uat-stdout.log",
+      "sha256": "54f57143595f736e561cbcdb0f98b1e654ba51ffbaa91cd638b4e133ea1e8203"
+    },
+    "startedUtc": "2026-12-20T16:57:17.0864369Z",
+    "finishedUtc": "2026-12-20T16:59:28.6229306Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5tactical494-offline.json",
+    "sha256": "d52d8f02cd03fab773c7d8b3e4cb8b28f1b14dacd33806d4895f823c5758e9eb"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T170044Z-2cca05f20f5b458ba81fc6e4249c8275/result.json",
+        "sha256": "349a3c56288d626210101bc84cd60558740660c4adceb68060873e61eb242212"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T170126Z-0f37647df8b84d4a9f2b8acb1d0f6e78/result.json",
+        "sha256": "90aa07448413ec0be628e3c2b7bd034680101ecd572298dbb5509b3d453fea88"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T170126Z-29957eaa2e444d8fb382795db7b15854/receipt.json",
+        "sha256": "f2e1ab1edb23c66f409d3c7fed86f31784c13b11c51c92727b7829beb2fc8d31"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 242,
+      "report": {
+        "privatePath": ".local/development/p5tactical494-unit-20261220T165933Z/result.json",
+        "sha256": "c299e483871a2011aa0954bfa7fe6c71eb6192e52587dce554bf8418fdef3332"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T170217Z-e90db761da9547d1bbab2d49a07b9e9e/result.json",
+        "sha256": "695ff0e8c436077b4a047592542cff0215fa965e7f0956e6ffd9e4c1175e904c"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5tactical494-attach-result.json",
+        "sha256": "b601c80e8a2bd0bb7feabd68011e0eabca09bbfb637530ad2730f39004aac7d6"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T170205Z-6e6e84772e6142bfbbdf3d6c8f6b8320/receipt.json",
+        "sha256": "45dbba6082dde17b05fa9560a67993fe1a88152b293bdbfb5207712948042ab5"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T170243Z-f83edd026abd4bd9866b37a0a1fa4d15/result.json",
+        "sha256": "f00677a2f6dcceac4192ac11af9b991be418d183dc3be4877c314e5d8f70218d"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T170244Z-e49d55184f0042ef8ddf7e2301bc697e/receipt.json",
+        "sha256": "fd49e66e8ca90392651caa3aa128179142fc3ff9dced1c2f73cb29bb8707aee1"
+      }
+    },
+    "TacticalDraw494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5tactical494-ingress-20261220T170411Z/result.json",
+        "sha256": "2767682a949d15b858b2416c22bdb5dca755ac495c3ba68fbb7d982cceaa2b15"
+      },
+      "resultSummary": "PASS - both histories confirm one draw. A holds A Grievous Blow and Cleanse. Unchanged 1 CP and 0 VP each.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5tactical494-real-recovery-check.json",
+        "sha256": "d81000ee588c276a3401a661e572b7b9789c33c14c5671015c58a4f894a164aa"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T170327Z-41b2ba23d110491fb5d73111ec480dc0/receipt.json",
+        "sha256": "a6ec7500009d18dae3bafc09a48cbb85b02ab31d00dbdb9a216f734d8671728e"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 718,
+    "report": {
+      "privatePath": ".local/development/p5tactical494-verifier.json",
+      "sha256": "a68ac8a3eb621a1512a6a54a9f4ebafacc29c02776bb84429b9b6ee76cf5d62b"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1224,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5tactical494-code.md",
+      "sha256": "c48aa299c4ecd1783c65602f0298ca1d30881305e2fefecd4f04cc7923b5056d"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5tactical494-req.md",
+      "sha256": "b351f8ed1d8974e278b997fc9f98c9ef8f3380c340dc0b79e43a4f05c53f9890"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-tactical-draw-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 on Core 49.4.0. A draws two Tactical cards. B keeps Fixed missions. The next decision remains unanswered. No replacement, redraw or scoring. Linux remains untested.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}

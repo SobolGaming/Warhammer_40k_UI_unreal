@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "8f839decbeed5de6ea5721442e3c8c284ce5a3a8",
+  "criteria": "1a401b4169966966b4752b850ca25e827c9a17b1",
+  "runtimeSource": "c8832b997aabcd25d0f955d74c3c9ee701581f15",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 997761713,
+    "executableSha256": "3b8f0afa9e6c57ca283460ca4bb6867a07297bc9859edd24f9c205973c843f6b",
+    "inventory": {
+      "privatePath": ".local/development/p5tactical494-outside-copy.json",
+      "sha256": "b38eadc2b9774d9077a2cdd0c6ab2fd56d8f72d8e1b5ef1e23c4eb5968b450bb"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5tactical494-package-result.json",
+      "sha256": "be344cbc820abab52d4fbadf42aa0e06ca63202fef1d542877b45cc999ab837c"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "720206db7acc61978b1d01c931e45b1f60c06be6",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5tactical494-visible-20261220T170632Z-d1cabed5bafe47368ae7a5b826a5a932/result.json",
+    "sha256": "d7f5142e79fcc96c2028148f3d3052dba9fe61fc7bd588d16df104e9d20e1ec1"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T17:06:32.8072486Z",
+    "finishedUtc": "2026-12-20T17:08:36.1594484Z",
+    "gameLifetimeSeconds": 120.7305336,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 18,
+    "index": {
+      "privatePath": ".local/development/p5tactical494-visible-captures/index.json",
+      "sha256": "dc2f63d3e3d493b6d0d1b5af5c9d20fdd9149f483cdf8b7c37104589fe91a960"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5tactical494-screen-verify.json",
+    "sha256": "5f70910ebf1e3d7eb6c9055173b6c07064774ca8f0f24dbb33c5d4ef62e1e207"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5tactical494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T17:08:37.7763628Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5tactical494-visible-20261220T170632Z-d1cabed5bafe47368ae7a5b826a5a932/native.log",
+    "sha256": "18b23e9b3ce8d2ec6f13be6e0487d46e69a99ed55dea84a95b156d0b3d4976ce"
+  },
+  "closeMarkers": 1,
+  "P5-TAC1-V1": "A saw Draw 2 Tactical missions in Command, 1 CP and 0 VP each. Refresh and two private handoffs preserved A’s offer at revision 68 with zero accepted actions. B saw the Fixed missions Assassination and Bring It Down and waited without a draw action.",
+  "P5-TAC1-V2": "A drew once. The header and Session listed Behind Enemy Lines and Engage on All Fronts. Session showed a committed HTTP 200 receipt, one accepted action and revision 71. Both players kept 1 CP and 0 VP. B’s view showed Fixed missions and hid A’s next choice. Both titles returned on handoff to A. The Keep or Shuffle decision stayed unanswered.",
+  "limits": "Windows x64 on Core 49.4.0. A draws two Tactical cards. B keeps Fixed missions. The next decision remains unanswered. No replacement, redraw or scoring. Linux remains untested."
+}
