@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 499, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 500, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Accept the two issued methods on an ordinary round-two Strategic Reserves request for one group of 2–5 supported circular models. Require matching source, offer, descriptor, board and members. Keep prior single-method paths and the default profile unchanged.
-- [ ] Require an explicit method before editing. Changing method clears draft positions, review and picks. Bind review and submission to that method and delivery while preserving the original reserve and proposal kinds. Exercise both encodings, malformed and stale offers and receipt recovery synthetically.
-- [ ] Open a real three-model offer. Exercise selection, editing, refresh and handoff. Verify no attempted POST in native automation and no new events in either player history. Stop before arrival submission. Live placement and subsequent actions are separate milestones.
+- [x] Accept the two issued methods on an ordinary round-two Strategic Reserves request for one group of 2–5 supported circular models. Require matching source, offer, descriptor, board and members. Keep prior single-method paths and the default profile unchanged.
+- [x] Require an explicit method before editing. Changing method clears draft positions, review and picks. Bind review and submission to that method and delivery while preserving the original reserve and proposal kinds. Exercise both encodings, malformed and stale offers and receipt recovery synthetically.
+- [x] Open a real three-model offer. Exercise selection, editing, refresh and handoff. Verify no attempted POST in native automation and no new events in either player history. Stop before arrival submission. Live placement and subsequent actions are separate milestones.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the 49.4.0 live offer check.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the 49.4.0 live offer check.
 - [ ] **P4-IN3-V1 — Choose a method.** Open as A, check both arrival choices with no default. Choose Deep Strike, edit a model and switch to Strategic Reserves. Verify that the three models remain in reserve and the previous coordinates are gone.
 - [ ] **P4-IN3-V2 — Start fresh.** Refresh and check that the method clears. Pass to B and back. Verify B cannot act and A again has the two methods and zero accepted actions. Close without committing an arrival and check both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p4-reserve-method-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #116](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/116) uses runtime `118f6e387534a94cdfb746d651ecfd716888de62` on Windows x64 with UE 5.8.3. A separate proposed follow-up diagnostic was rejected by automatic approval review before execution because it would have submitted placements. No arrival was sent. Codex verified [all 1271 automated checks and both independent reviews](evidence/2026-12-20-p4method494-native.json) on 2026-12-20 UTC. PASS - both player histories are unchanged. A still has both arrival methods and all three models in reserve. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 998,823,601 bytes. The executable SHA-256 is `9de81516fe4006a91a255a572a7c0a6fe8b6ebe5b153dee1e9beee9cfdf6b8e7`. After the [dedicated game setup](../development/p4-reserve-method-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4method494\118f6e3\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-TAC4 — Protect private choices when discarding missions
 
