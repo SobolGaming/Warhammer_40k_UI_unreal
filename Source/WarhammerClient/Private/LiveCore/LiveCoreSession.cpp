@@ -2994,7 +2994,7 @@ TOptional<FLiveCoreFightStratagem> ClarityOffer(const TSharedPtr<FJsonObject>& P
     return Result;
 }
 
-bool SnapWitness(const TSharedPtr<FJsonObject>& Candidate, const TSharedPtr<FJsonObject>& Witness,
+bool ScoutSightWitness(const TSharedPtr<FJsonObject>& Candidate, const TSharedPtr<FJsonObject>& Witness,
     const FLiveCoreState& State, const FString& Enemy, bool bUnitFull)
 {
     const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
@@ -3045,7 +3045,7 @@ bool MatchesShotWitness(const TSharedPtr<FJsonObject>& Candidate, const FLiveCor
         !IsString(Witness, TEXT("observer_model_id"), *Shot.AttackerModelId) ||
         !Boolean(Witness, TEXT("unit_visible"), bVisible) || !bVisible ||
         !Boolean(Witness, TEXT("unit_fully_visible"), bFull)) { return false; }
-    if (Offer.bOverwatchSnap) { return SnapWitness(Candidate, Witness, State, Offer.TargetUnitId, bFull); }
+    if (Offer.UsesScoutRifles()) { return ScoutSightWitness(Candidate, Witness, State, Offer.TargetUnitId, bFull); }
     if (!ExactStrings(Witness, TEXT("target_model_ids"), {*Offer.TargetModelId}) ||
         !ExactStrings(Witness, TEXT("visible_model_ids"), {*Offer.TargetModelId}) ||
         !(bFull ? ExactStrings(Witness, TEXT("fully_visible_model_ids"), {*Offer.TargetModelId}) :
@@ -3541,7 +3541,7 @@ bool OutOfRangeSquadWeapon(const TSharedPtr<FJsonObject>& Candidate, const FLive
         ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {});
 }
 
-bool SnapRifle(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FLiveCoreShot& Shot,
+bool ScoutRifle(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FLiveCoreShot& Shot,
     const TSharedPtr<FJsonObject>& Profile)
 {
     const auto Attacks = Object(Profile, TEXT("attack_profile"));
@@ -3565,7 +3565,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
     if (!Array(Proposal, TEXT("available_weapons"), Weapons) || Weapons->IsEmpty() || Weapons->Num() > 64 ||
         !Array(Proposal, TEXT("target_candidates"), Candidates) || Weapons->Num() != Candidates->Num()) { return false; }
     FString SingleAttacker;
-    if (Offer.bOverwatchSnap)
+    if (Offer.UsesScoutRifles())
     {
         if (Weapons->Num() != 5) { return false; }
     }
@@ -3589,9 +3589,9 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             !String(Weapon, TEXT("wargear_id"), Shot.WargearId) || Shot.WargearId.TrimStartAndEnd().IsEmpty() ||
             !IsString(Profile, TEXT("profile_id"), *Shot.ProfileId) || !String(Profile, TEXT("name"), Shot.WeaponName) ||
             Shot.WeaponName.TrimStartAndEnd().IsEmpty() || Indices.Contains(Shot.WeaponId)) { return false; }
-        if (Offer.bOverwatchSnap)
+        if (Offer.UsesScoutRifles())
         {
-            if (!SnapRifle(State, Offer, Shot, Profile)) { return false; }
+            if (!ScoutRifle(State, Offer, Shot, Profile)) { return false; }
         }
         else if (Offer.bRangerRifle ? !RangerWeapon(State, Offer, Shot) : !Exact(Shot.AttackerModelId, SingleAttacker))
         { return false; }
@@ -3607,15 +3607,17 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
         bool bLegal = false;
         if (Candidate->Values.Num() != 17 || !String(Candidate, TEXT("weapon_instance_id"), WeaponId) ||
             !Indices.RemoveAndCopyValue(WeaponId, Index) || !Boolean(Candidate, TEXT("is_legal"), bLegal) ||
-            ((Offer.bRangerRifle || Offer.bOverwatchSnap) && !MatchesInteger(Candidate, TEXT("hit_roll_modifier"), 0)) ||
+            ((Offer.bRangerRifle || Offer.UsesScoutRifles()) && !MatchesInteger(Candidate, TEXT("hit_roll_modifier"), 0)) ||
             !IsString(Candidate, TEXT("attacker_unit_instance_id"), *Offer.UnitId) ||
             !String(Candidate, TEXT("target_unit_instance_id"), Target) || Target.TrimStartAndEnd().IsEmpty() ||
             !IsString(Candidate, TEXT("visibility_cache_key"), *Offer.VisibilityKey) ||
             !ExactStrings(Candidate, TEXT("required_weapon_ability_selections"), {})) { return false; }
+        if (Offer.bNormalSquad && !ExactStrings(Candidate, TEXT("targeting_rule_ids"), {}) &&
+            (!bLegal || !ExactStrings(Candidate, TEXT("targeting_rule_ids"), {TEXT("core-rules:benefit-of-cover")}))) { return false; }
         if (Offer.TargetUnitId.IsEmpty())
         {
             if (Exact(Target, Offer.UnitId) ||
-                (!Offer.bOverwatchSnap && !SinglePlacedModel(Models, Target, Enemy, Offer.TargetModelId))) { return false; }
+                (!Offer.UsesScoutRifles() && !SinglePlacedModel(Models, Target, Enemy, Offer.TargetModelId))) { return false; }
             Offer.TargetUnitId = Target;
         }
         auto& Shot = Offer.Weapons[Index];
@@ -3637,7 +3639,7 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             if (!ExactStrings(Candidate, TEXT("shooting_types"), {}) ||
                 !String(Candidate, TEXT("violation_code"), Shot.UnavailableReason) ||
                 Shot.UnavailableReason.TrimStartAndEnd().IsEmpty() ||
-                ((Offer.bRangerRifle || Offer.bOverwatchSnap) && !OutOfRangeSquadWeapon(Candidate, Shot))) { return false; }
+                ((Offer.bRangerRifle || Offer.UsesScoutRifles()) && !OutOfRangeSquadWeapon(Candidate, Shot))) { return false; }
             continue;
         }
         if (Offer.bRangerRifle)
@@ -3650,20 +3652,22 @@ bool ReadShots(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonOb
             !Null(Candidate, TEXT("violation_code")) ||
             !ExactStrings(Candidate, TEXT("shooting_types"), {Offer.ShootingType()}) ||
             !IsString(Candidate, TEXT("observer_model_id"), *Shot.AttackerModelId)) { return false; }
-        if (!Offer.bOverwatchSnap && (!ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {*Offer.TargetModelId}) ||
+        if (!Offer.UsesScoutRifles() && (!ExactStrings(Candidate, TEXT("target_in_range_model_ids"), {*Offer.TargetModelId}) ||
             !ExactStrings(Candidate, TEXT("target_visible_model_ids"), {*Offer.TargetModelId}))) { return false; }
         Offer.EligibleIndex = Offer.EligibleCount == 1 ? Index : INDEX_NONE;
     }
-    return Indices.IsEmpty() && (Offer.bOverwatchSnap ? Offer.EligibleCount == Offer.EligibleLimit() : Offer.EligibleCount > 0);
+    return Indices.IsEmpty() && (Offer.UsesScoutRifles() ? Offer.EligibleCount == Offer.EligibleLimit() : Offer.EligibleCount > 0);
 }
 
-bool OverwatchSnapshot(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer);
+bool ScoutShootingSnapshot(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer);
+bool ScoutBoard(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const FLiveCoreState& State, FString& Proposed);
 bool ReadOverwatchOrigin(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
     const TSharedPtr<FJsonObject>& Models, const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer);
 
 TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Models, const FString& GameId,
-    const FString& SessionId, const FLiveCoreState& State, bool bAllowOverwatch)
+    const FString& SessionId, const FLiveCoreState& State, bool bAllowScoutRifles)
 {
     const auto Context = Object(Pending, TEXT("payload"));
     const auto Proposal = Object(Context, TEXT("proposal_request"));
@@ -3681,7 +3685,7 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
         !ExactStrings(Context, TEXT("nested_interaction_requests"), {}) ||
         Context->Values.Num() != 3 || !Proposal || Proposal->Values.Num() != 18 ||
         !Exact(OfferDigest(Proposal), OfferDigest(Object(Projection, TEXT("pending_proposal"))))) { return {}; }
-    FString Ruleset;
+    FString Ruleset, SingleScout;
     if (!IsString(Proposal, TEXT("request_id"), *Offer.RequestId) ||
         !IsString(Proposal, TEXT("decision_type"), TEXT("submit_shooting_declaration")) ||
         !IsString(Proposal, TEXT("proposal_kind"), TEXT("shooting_declaration")) ||
@@ -3699,7 +3703,7 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
 
     if (IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")))
     {
-        if (!bAllowOverwatch || !IsString(Proposal, TEXT("phase"), TEXT("movement")) ||
+        if (!bAllowScoutRifles || !IsString(Proposal, TEXT("phase"), TEXT("movement")) ||
             !Null(Proposal, TEXT("selected_shooting_type")) ||
             !ReadOverwatchOrigin(Projection, Object(Context, TEXT("request_context")), Models, State, Offer)) { return {}; }
         Offer.bOverwatchSnap = true;
@@ -3709,8 +3713,23 @@ TSharedPtr<const FLiveCoreShootingOffer> ShootingOffer(const TSharedPtr<FJsonObj
         !IsString(Projection, TEXT("active_player_id"), *Offer.ViewerId) || !Null(Context, TEXT("request_context")) ||
         !IsString(Proposal, TEXT("phase"), TEXT("shooting")) ||
         !IsString(Proposal, TEXT("selected_shooting_type"), TEXT("normal"))) { return {}; }
+    else if (bAllowScoutRifles && Models && Exact(Offer.UnitId, TEXT("army-alpha:scout-redeploy-unit")) &&
+        !SinglePlacedModel(Models, Offer.UnitId, Offer.ViewerId, SingleScout))
+    {
+        FString Enemy;
+        const auto Board = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+        if (!IsString(Projection, TEXT("game_id"), *GameId) ||
+            !ScoringAlias(Offer.RequestId, TEXT("view-request-")) || !ScoringAlias(Offer.SourceRequestId, TEXT("view-request-")) ||
+            !ScoringAlias(Offer.SourceResultId, TEXT("view-result-")) ||
+            !ExactStrings(Projection, TEXT("public_stratagem_use_records"), {}) ||
+            !IsString(Board, TEXT("request_id"), *Offer.RequestId) ||
+            !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {*Offer.UnitId}) ||
+            !ScoutBoard(Projection, Models, State, Enemy) || !Exact(Enemy, TEXT("army-beta:scout-redeploy-unit"))) { return {}; }
+        Offer.bNormalSquad = true;
+        Offer.NormalGameId = GameId;
+    }
     if (!ReadShots(Proposal, Models, Offer, Ruleset, Projection, State) ||
-        (Offer.bOverwatchSnap && !OverwatchSnapshot(State, Offer))) { return {}; }
+        (Offer.UsesScoutRifles() && !ScoutShootingSnapshot(State, Offer))) { return {}; }
     return MakeShared<FLiveCoreShootingOffer>(MoveTemp(Offer));
 }
 
@@ -4006,7 +4025,7 @@ bool PaidStratagemPolicy(const TSharedPtr<FJsonObject>& Policy)
 // B remains the shooter when the authenticated viewer is the defender.
 // PlacedUnitId already requires visible, consistent card and rules-unit joins.
 // No check here predicts which shots, if any, Core will allow.
-bool OverwatchSquads(const FLiveCoreState& State, const FString& Proposed)
+bool ScoutSquads(const FLiveCoreState& State, const FString& Proposed)
 {
     if (!SafeId(Proposed) || State.Models.Num() != 10 || State.UnplacedModelCount != 4) { return false; }
     FString Other;
@@ -4029,7 +4048,7 @@ bool OverwatchSquads(const FLiveCoreState& State, const FString& Proposed)
     return Friendly == 5;
 }
 
-bool OverwatchBoard(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+bool ScoutBoard(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
     const FLiveCoreState& State, FString& Proposed)
 {
     const auto Cards = Object(Projection, TEXT("unit_display_by_id"));
@@ -4042,7 +4061,7 @@ bool OverwatchBoard(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
         if (Exact(Model.OwnerPlayerId, TEXT("player-b")) && Proposed.IsEmpty() &&
             !String(Object(Models, *Model.Id), TEXT("rules_unit_instance_id"), Proposed)) { return false; }
     }
-    if (!OverwatchSquads(State, Proposed)) { return false; }
+    if (!ScoutSquads(State, Proposed)) { return false; }
     for (const auto& Pair : Models->Values)
     {
         const auto Row = Pair.Value->AsObject();
@@ -4089,18 +4108,23 @@ bool SnapDebit(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJson
     return bFound;
 }
 
-bool OverwatchSnapshot(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer)
+bool ScoutShootingSnapshot(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer)
 {
     const auto& Points = State.PublicPoints;
-    if (!Exact(Offer.ViewerId, TEXT("player-b")) || Offer.Round != 1 || !Exact(State.Phase, TEXT("battle / movement")) ||
-        !Exact(Offer.UnitId, TEXT("army-beta:scout-redeploy-unit")) ||
-        !Exact(Offer.TargetUnitId, TEXT("army-alpha:scout-redeploy-unit")) ||
+    const bool bNormal = Offer.bNormalSquad;
+    const FString& SquadA = bNormal ? Offer.UnitId : Offer.TargetUnitId;
+    const FString& SquadB = bNormal ? Offer.TargetUnitId : Offer.UnitId;
+    if (bNormal == Offer.bOverwatchSnap || Offer.Round != 1 ||
+        !Exact(Offer.ViewerId, bNormal ? TEXT("player-a") : TEXT("player-b")) ||
+        !Exact(State.Phase, bNormal ? TEXT("battle / shooting") : TEXT("battle / movement")) ||
+        !Exact(SquadA, TEXT("army-alpha:scout-redeploy-unit")) ||
+        !Exact(SquadB, TEXT("army-beta:scout-redeploy-unit")) ||
         !Points || Points->Revision != Offer.Revision || Points->ProjectionVersion != Offer.ProjectionVersion ||
         !Exact(Points->SessionId, Offer.SessionId) || !Exact(Points->ViewerPlayerId, Offer.ViewerId) ||
-        Points->CommandA != 1 || Points->CommandB != 0 || !OverwatchSquads(State, Offer.UnitId)) { return false; }
+        Points->CommandA != 1 || Points->CommandB != (bNormal ? 1 : 0) || !ScoutSquads(State, SquadB)) { return false; }
     for (const auto& Model : State.Models)
     {
-        if (Exact(Model.OwnerPlayerId, TEXT("player-a")) && !Exact(Model.PlacedUnitId, Offer.TargetUnitId)) { return false; }
+        if (Exact(Model.OwnerPlayerId, TEXT("player-a")) && !Exact(Model.PlacedUnitId, SquadA)) { return false; }
     }
     return true;
 }
@@ -4132,7 +4156,7 @@ bool PaidOverwatch(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
         IsString(Use, TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:fire-overwatch")) &&
         IsString(Use, TEXT("handler_id"), TEXT("core:fire-overwatch")) &&
         PaidSnapUse(Projection, Use, TEXT("player-b"), Unit) &&
-        OverwatchBoard(Projection, Models, State, Shooter) && Exact(Shooter, Unit);
+        ScoutBoard(Projection, Models, State, Shooter) && Exact(Shooter, Unit);
 }
 
 bool ReadOverwatchOrigin(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
@@ -4818,7 +4842,7 @@ TSharedPtr<const FLiveCoreStratagemBinding> OverwatchBinding(const TSharedPtr<FJ
     // This non-enumerable proposal takes its friendly ID from the public board.
     // Never send a model ID, a physical component alias or an inferred enemy.
     FString Proposed;
-    if (!OverwatchBoard(Projection, Models, State, Proposed)) { return {}; }
+    if (!ScoutBoard(Projection, Models, State, Proposed)) { return {}; }
     return MakeShared<FLiveCoreStratagemBinding>(FLiveCoreStratagemBinding{
         Context, Catalog, {Proposed, static_cast<int32>(Cost)}});
 }
@@ -8257,8 +8281,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             {
                 if (Parameterized && !ExpectedGameId.IsEmpty())
                 {
-                    const bool bAllowOverwatch = Profile == ECoreProfile::Core494 && IsString(O, TEXT("game_id"), *ExpectedGameId);
-                    Candidate.Shooting = ShootingOffer(P, Pending, Models, ExpectedGameId, SessionId, Candidate, bAllowOverwatch);
+                    const bool bAllowScoutRifles = Profile == ECoreProfile::Core494 && IsString(O, TEXT("game_id"), *ExpectedGameId);
+                    Candidate.Shooting = ShootingOffer(P, Pending, Models, ExpectedGameId, SessionId, Candidate, bAllowScoutRifles);
                 }
                 Candidate.DecisionPresentation = Candidate.Shooting.IsValid() ? ELiveCoreDecisionPresentation::Shooting :
                     ELiveCoreDecisionPresentation::ParameterizedUnsupported;
@@ -8776,7 +8800,7 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
         State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
         State.SessionRevision != State.ProjectionRevision || State.ProjectionRevision != Offer.Revision ||
         State.ProjectionVersion != Offer.ProjectionVersion || !Offer.AllowsSelection(Choice, Selected.Num()) ||
-        (Offer.bOverwatchSnap && !OverwatchSnapshot(State, Offer))) { return {}; }
+        (Offer.UsesScoutRifles() && !ScoutShootingSnapshot(State, Offer))) { return {}; }
 
     // Walk the projection, not the click order. Missing, repeated and invalid
     // indices must fail the whole submission, never silently drop a choice.
@@ -8786,7 +8810,7 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
         if (!Selected.Contains(Index)) { continue; }
         const auto& Shot = Offer.Weapons[Index];
         if (!Shot.UnavailableReason.IsEmpty()) { return {}; }
-        if (Offer.bOverwatchSnap)
+        if (Offer.UsesScoutRifles())
         {
             if (!State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
                 { return Exact(Model.Id, Shot.AttackerModelId) && Exact(Model.PlacedUnitId, Offer.UnitId); })) { return {}; }
@@ -8863,7 +8887,7 @@ const FLiveCoreStratagemTarget* ReviewableStratagem(const FLiveCoreState& State)
     if (State.Overwatch)
     {
         return Exact(Offer->ViewerId, TEXT("player-b")) && Exact(State.Phase, TEXT("battle / movement")) &&
-            Points->CommandB == 1 && Target.Cost == 1 && OverwatchSquads(State, Target.UnitId) ? &Target : nullptr;
+            Points->CommandB == 1 && Target.Cost == 1 && ScoutSquads(State, Target.UnitId) ? &Target : nullptr;
     }
     const auto& Counter = State.Counteroffensive;
     return Counter && Exact(Offer->ViewerId, TEXT("player-a")) && Exact(State.Phase, TEXT("battle / fight")) &&
@@ -9546,10 +9570,11 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const
     check(IsInGameThread());
     if (bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
-    if (Offer.bOverwatchSnap && (Profile != LiveCoreProtocol::ECoreProfile::Core494 ||
-        VerifiedGameId.IsEmpty() || !Exact(Offer.SnapGameId, VerifiedGameId))) { return false; }
+    if (Offer.UsesScoutRifles() && (Profile != LiveCoreProtocol::ECoreProfile::Core494 ||
+        VerifiedGameId.IsEmpty() || !Exact(Offer.bNormalSquad ? Offer.NormalGameId : Offer.SnapGameId, VerifiedGameId))) { return false; }
     FPendingCommand Command;
     Command.bOverwatchSnap = Offer.bOverwatchSnap;
+    Command.bNormalSquad = Offer.bNormalSquad;
     Command.Id = TEXT("unreal-shoot-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = State.SessionRevision;
     Command.Operation = TEXT("submit_parameterized_decision");
@@ -9716,7 +9741,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 TEXT("Decline receipt has a different game or no visible revision advance.")), false);
         return;
     }
-    const bool bGuardedChoice = Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bOverwatchSave ||
+    const bool bGuardedChoice = Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad ||
+        Retained.bOverwatchSave ||
         Retained.bScoutAllocation;
     if (bGuardedChoice &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
@@ -9725,6 +9751,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
             Retained.bScoutAllocation ? TEXT("Scout allocation receipt has a different game or lacks a committed visible advance.") :
             Retained.bOverwatchSave ? TEXT("Armour choice receipt has a different game or lacks a committed visible advance.") :
+            Retained.bNormalSquad ? TEXT("Normal shooting receipt has a different game or lacks a committed visible advance.") :
             Retained.bOverwatchSnap ? TEXT("Snap Shooting receipt has a different game or lacks a committed visible advance.") :
                 TEXT("Charge Move decline receipt has a different game or lacks a committed visible advance.")), false);
         return;
@@ -9740,6 +9767,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             ? TEXT("Core rejected the Scout allocation. Reopen the session to inspect the current decision.")
             : Retained.bOverwatchSave
             ? TEXT("Core rejected the armour choice. Reopen the session to inspect the current decision.")
+            : Retained.bNormalSquad
+            ? TEXT("Core rejected Normal shooting. Reopen the session to inspect the current decision.")
             : Retained.bOverwatchSnap
             ? TEXT("Core rejected Snap Shooting. Reopen the session to inspect the current decision.")
             : TEXT("Core rejected the Charge Move decline. Reopen the session to inspect the current decision.");

@@ -596,6 +596,12 @@ public:
                                 ? TEXT("Confirm to send the selected profile and all its attacks to Core.")
                                 : TEXT("Choose one profile. All attacks go to the engaged target."));
                         case ELiveCoreDecisionPresentation::Shooting:
+                            if (Value.Shooting && Value.Shooting->bNormalSquad && !ReviewingShot.Matches(Value.Shooting))
+                            {
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Normal shooting   /   Select rifles by position or hold fire. Selected %d of %d."),
+                                    SelectedShots.Num(), Value.Shooting->EligibleCount));
+                            }
                             if (Value.Shooting && Value.Shooting->bOverwatchSnap)
                             {
                                 return FText::FromString(ReviewingShot.Matches(Value.Shooting)
@@ -1546,11 +1552,16 @@ public:
         const auto WeaponLabel = [this, &Offer](int32 Index)
         {
             const FString Name = Offer.WeaponLabel(Index);
-            if (!Offer.bOverwatchSnap) { return Name; }
+            if (!Offer.UsesScoutRifles()) { return Name; }
             const FString& Bearer = Offer.Weapons[Index].AttackerModelId;
             const FLiveCoreModel* Model = State().Models.FindByPredicate([&Bearer](const FLiveCoreModel& Row)
             { return Row.Id.Equals(Bearer, ESearchCase::CaseSensitive); });
             if (!Model) { return Name; }
+            if (Offer.bNormalSquad)
+            {
+                return FString::Printf(TEXT("%d. %s\nPosition (in)   X %.2f   Y %.2f"), Index + 1,
+                    *Offer.Weapons[Index].WeaponName, Model->PositionInches.X, Model->PositionInches.Y);
+            }
             return FString::Printf(TEXT("%s\nPosition (in)   X %.2f   Y %.2f"),
                 *Name, Model->PositionInches.X, Model->PositionInches.Y);
         };
@@ -1572,7 +1583,7 @@ public:
                 if (bSelected)
                 {
                     Line(Name + (Offer.bOverwatchSnap ? TEXT("   /   Snap") : TEXT("   /   Normal")), Mint, true);
-                    if ((Offer.bRangerRifle || Offer.bOverwatchSnap) && bReview) { Line(TEXT("Weapon copy   /   ") + Weapon.WeaponId, Ice); }
+                    if ((Offer.bRangerRifle || Offer.UsesScoutRifles()) && bReview) { Line(TEXT("Weapon copy   /   ") + Weapon.WeaponId, Ice); }
                 }
                 continue;
             }

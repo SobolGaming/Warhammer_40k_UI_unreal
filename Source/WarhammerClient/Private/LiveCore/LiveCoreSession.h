@@ -581,27 +581,30 @@ struct FLiveCoreShootingOffer
     FString SourceRequestId;
     FString SourceResultId;
     FString VisibilityKey;
-    // Normal shooting has one eligible observer. Snap binds a bearer on each row.
+    // A Scout declaration binds one physical bearer on every row.
     bool bRangerRifle = false;
     bool bOverwatchSnap = false;
+    bool bNormalSquad = false;
     FString SnapGameId;
+    FString NormalGameId;
     TArray<FLiveCoreShot> Weapons;
     // Only the original single-choice workflow may infer a selection.
     int32 EligibleIndex = INDEX_NONE;
     int32 EligibleCount = 0;
 
-    int32 EligibleLimit() const { return bOverwatchSnap ? 4 : MaxEligibleWeapons; }
+    bool UsesScoutRifles() const { return bOverwatchSnap || bNormalSquad; }
+    int32 EligibleLimit() const { return UsesScoutRifles() ? 4 : MaxEligibleWeapons; }
     const TCHAR* ShootingType() const { return bOverwatchSnap ? TEXT("snap") : TEXT("normal"); }
 
     bool AllowsSelection(ELiveCoreShootingChoice Intent, int32 Count) const
     {
-        if (bOverwatchSnap)
+        if (UsesScoutRifles())
         {
-            return Intent == ELiveCoreShootingChoice::Fire && Count > 0 && Count <= EligibleCount &&
-                EligibleCount == EligibleLimit() &&
-                EligibleIndex == INDEX_NONE && Weapons.Num() == 5 && !bRangerRifle && !SnapGameId.IsEmpty();
+            if (bOverwatchSnap == bNormalSquad || EligibleCount != EligibleLimit() || EligibleIndex != INDEX_NONE ||
+                Weapons.Num() != 5 || bRangerRifle || (bNormalSquad ? NormalGameId : SnapGameId).IsEmpty()) { return false; }
+            if (bOverwatchSnap && Intent != ELiveCoreShootingChoice::Fire) { return false; }
         }
-        if (EligibleCount < 1 || EligibleCount > MaxEligibleWeapons || Count > EligibleCount) { return false; }
+        if (EligibleCount < 1 || EligibleCount > EligibleLimit() || Count > EligibleCount) { return false; }
         // Only explicit Hold Fire can send an empty Normal declaration.
         return Intent == ELiveCoreShootingChoice::HoldFire ? Count == 0 :
             Intent == ELiveCoreShootingChoice::Fire && Count > 0;
@@ -611,7 +614,7 @@ struct FLiveCoreShootingOffer
     {
         if (!Weapons.IsValidIndex(Index)) { return {}; }
         const auto& Shot = Weapons[Index];
-        if (bRangerRifle || bOverwatchSnap)
+        if (bRangerRifle || UsesScoutRifles())
         { return FString::Printf(TEXT("%s\n%d. %s"), *Shot.AttackerModelId, Index + 1, *Shot.WeaponName); }
         return EligibleCount > 1 ? FString::Printf(TEXT("%d. %s"), Index + 1, *Shot.WeaponName) : Shot.WeaponName;
     }
@@ -941,6 +944,7 @@ private:
         bool bCounterUse = false;
         bool bOverwatchUse = false;
         bool bOverwatchSnap = false;
+        bool bNormalSquad = false;
         bool bScoutAllocation = false;
         bool bOverwatchSave = false;
         TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;

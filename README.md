@@ -70,6 +70,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Two-weapon shooting](docs/development/p5-shooting-multiple.md)** lets you choose either or both legal Normal weapons against one target between two single-model units. Select at least one weapon in **Action**, choose **Review selected**, then **Confirm shooting**. **Cancel** returns to editing. **Refresh** or **Hand off** clears the draft. Core chooses the next decision.
 
+**[Normal Scout shooting](docs/development/p5-normal-squad-494.md)** on 49.4.0 covers the opening turn after B declines Fire Overwatch. Choose A’s Scout squad and Normal shooting. Select the bolt rifles by position, check the physical copies on review, then choose **Confirm shooting**. A grey unavailable row explains why that rifle cannot join. To skip all shots, use **Review holding fire** and confirm separately. The two-rifle test stops at A’s choice of which weapon group resolves first.
+
 **[Normal shooting declaration](docs/development/p5-normal-declaration.md)** supports a single legal weapon and a single opposing target between two single-model units. Check the shooter, target and weapon under **Action**. Choose **Review**, then **Confirm shot** to send once. **Cancel**, **Refresh** and **Hand off** discard the review. Core determines which weapons are available and issues the next decision.
 
 To skip all attacks from a selected Normal shooter, choose **[Review holding fire](docs/development/p5-hold-fire.md)**. Check the shooter before choosing **Confirm hold fire**. This completes that unit’s declaration without firing. **Cancel** takes you back to your weapon choices. Clearing all the checkboxes alone cannot send a declaration.
