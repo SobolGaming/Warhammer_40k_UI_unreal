@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 487, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 488, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show the issued draw count to the acting player and bind the action to the current game, viewer, request and revision. Preserve Fixed missions and unrelated choices.
-- [ ] List the current viewer’s revealed active Tactical cards in the HUD with full names in Session. Keep hidden data and selection details out of the list. Clear the list on handoff and stale views.
-- [ ] Draw two cards once as A. Check the receipt and both histories. Keep B’s two Fixed cards, CP, VP and models unchanged. Leave the next decision unanswered. Card effects, replacement and scoring are separate work.
+- [x] Show the issued draw count to the acting player and bind the action to the current game, viewer, request and revision. Preserve Fixed missions and unrelated choices.
+- [x] List the current viewer’s revealed active Tactical cards in the HUD with full names in Session. Keep hidden data and selection details out of the list. Clear the list on handoff and stale views.
+- [x] Draw two cards once as A. Check the receipt and both histories. Keep B’s two Fixed cards, CP, VP and models unchanged. Leave the next decision unanswered. Card effects, replacement and scoring are separate work.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live two-card draw on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live two-card draw on 49.4.0.
 - [ ] **P5-TAC1-V1 — Check the draw.** Open as A. Verify the count and balances. Refresh and hand off to B. Check B’s Fixed missions, no draw button and no A hand. Return to A with no accepted actions.
 - [ ] **P5-TAC1-V2 — Draw once.** Submit the draw. Check two active titles, 1 CP and 0 VP each, one accepted and committed HTTP 200 action and full names in Session. Leave the next decision unanswered. Verify B still sees Fixed missions and A’s hand returns on handoff. Close and compare the titles with both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-tactical-draw-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #112](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/112) uses runtime `c8832b997aabcd25d0f955d74c3c9ee701581f15` on Windows x64 with UE 5.8.3. Codex verified [all 1224 automated checks and both independent reviews](evidence/2026-12-20-p5tactical494-native.json) on 2026-12-20 UTC. PASS - both histories confirm one draw. A holds A Grievous Blow and Cleanse. Unchanged 1 CP and 0 VP each. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 997,761,713 bytes. The executable SHA-256 is `3b8f0afa9e6c57ca283460ca4bb6867a07297bc9859edd24f9c205973c843f6b`. After the [dedicated game setup](../development/p5-tactical-draw-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5tactical494\c8832b9\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SQUAD3 — Keep the first Normal Scout hit die
 
