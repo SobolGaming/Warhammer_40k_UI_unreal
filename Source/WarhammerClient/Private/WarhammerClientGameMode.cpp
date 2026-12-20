@@ -542,6 +542,8 @@ public:
                     { return FText::FromString(TEXT("Choose a shooting type")); }
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
                     if (V.BattleFocus) { return FText::FromString(TEXT("Battle Focus")); }
+                    if (V.FuryReaction.IsSet())
+                    { return FText::FromString(V.FuryReaction->DistanceInches > 0 ? TEXT("Surge target") : TEXT("Goaded to Fury")); }
                     if (V.RangerReaction.IsSet()) { return FText::FromString(TEXT("Path of the Outcast")); }
                     if (V.bEndTurnScoring) { return FText::FromString(TEXT("End of turn scoring")); }
                     if (V.WeaponGroups.IsSet()) { return FText::FromString(TEXT("Choose a weapon to resolve")); }
@@ -710,6 +712,8 @@ public:
                             return FText::FromString(TEXT("Ground deployment (Z 0). Type inches or choose Pick X/Y, then click the board. Set facing in degrees. Review before confirming."));
                         case ELiveCoreDecisionPresentation::UnsupportedBattleFocus:
                             return FText::FromString(TEXT("Unsupported Battle Focus offer. Refresh to check the current choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedFuryReaction:
+                            return FText::FromString(TEXT("Unsupported or incomplete Goaded to Fury reaction. Refresh to check the choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedRangerReaction:
                             return FText::FromString(TEXT("Unsupported or incomplete Ranger reaction. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedScoringOrder:
@@ -725,6 +729,19 @@ public:
                                 if (!Focus.SwiftDigest.IsEmpty())
                                 { Summary += TEXT("\nSwift as the Wind adds 2 inches until phase end. Its path is read-only."); }
                                 return FText::FromString(Summary);
+                            }
+                            if (Value.FuryReaction.IsSet())
+                            {
+                                const auto& Offer = Value.FuryReaction.GetValue();
+                                if (Offer.DistanceInches > 0)
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("%s    /    Surge up to %d in\nTowards %s\nChoosing commits the target. Surge path editing is unavailable."),
+                                        *Offer.UnitId, Offer.DistanceInches, *Offer.OpponentId));
+                                }
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Shooter    /    %s\nTarget    /    %s\nSpend %d CP for a Surge opportunity. Core rolls the distance."),
+                                    *Offer.OpponentId, *Offer.UnitId, Offer.Cost));
                             }
                             if (Value.RangerReaction.IsSet())
                             {

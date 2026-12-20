@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 417, 2026-12-19 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 420, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-FURY1 — Pay for Goaded to Fury and show the next Surge choice
+
+[PR #88](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/88) merged at 2026-12-19 20:12:51 UTC as `c921641c477e39a8247b6f0a5354eb645f23c72c`. Branch `codex/p4-goaded-to-fury` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Expose B’s paid reaction after [A’s Ranger rifle](../development/p5-ranger-rifle.md) fires at the Forgefiend. Keep the new presentation to this five-Ranger and one-Forgefiend case and preserve unrelated choices. Stop before selecting a Surge target or submitting a path.
+
+### Implementation
+
+- [x] Bind the Goaded to Fury offer to B, the affected unit, the shooting context, the legal actions and the quoted command point cost. Keep the choice private to the actor. Withhold unsupported or inconsistent offers.
+- [x] Show B the price and both issued choices. Submit one original choice, use Core’s command point ledger and display the next decision’s Surge distance and target.
+- [x] Clear stale state on refresh, payment and handoff. Verify both players’ histories, the debit and unchanged positions through the public API.
+
+### Verification
+
+- [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live payment check. Verify the successor and stop before moving.
+- [x] **P4FURY-V1 — Inspect B’s reaction.** Open as A and check that A cannot pay. Hand off privately. Check B’s unit, 1 CP price and both options through Refresh.
+- [x] **P4FURY-V2 — Pay once and inspect the offer.** Check HTTP 200, one acceptance, a newer revision, one debit and the next Surge distance and target. Leave the decision unanswered. Hand back privately and confirm A cannot act.
+
+Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-goaded-to-fury.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-20
+
+[PR #89](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/89) uses runtime `e8ab9cd0051a48cf44261b46f6b3130f0f5092dd` on Windows x64 with UE 5.8.3 and Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. Codex verified the copied package and [all 921 automated checks and both source reviews](evidence/2026-12-20-p4fury-native.json). Early attempts stopped before payment on optional attacker reactions and an absent event alias. Review repairs covered broken membership, contradictory shooting history, a mismatched grant recipient and an incomplete option list. One managed startup was blocked by an active diagnostic host. The unchanged package passed in isolation and the final build passed again. Additional checks bind each reaction to the same attack sequence in that viewer’s history and require the reviewed grant and matching unit and model cards. PASS - both players confirm one 1 CP spend, six unchanged models and an unanswered 1-inch Surge. Decline, target selection, movement, alternative participants and Linux remain unverified in this milestone.
+
+### Verified Windows copy
+
+The Windows x64 Development Game built from `e8ab9cd` has 50 files (993,546,417 bytes). The nested executable SHA-256 is `ce31a036b617adab7b19db5f188283bf701b77d662363c65c6a806cca2caf139`. On this workstation, start Core and prepare a fresh disposable game using the [two-terminal setup](../development/p4-goaded-to-fury.md#dedicated-game). Use this absolute command in place of the final two launcher lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4fury\e8ab9cd\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4FURY-V1 and P4FURY-V2 passed](evidence/2026-12-20-p4fury-visible.json) using Computer Use from 06:46:49 to 06:49:44 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `e8ab9cd` at checkpoint `ccbf0c6` with a separate Core 49.3.0 host. At revision 123 A could see the board but had no response controls. The private handoff hid the board. B saw the Rangers shooter, Forgefiend target, 1 CP price and separate decline and payment buttons. Refresh kept both players at 1 CP with zero accepted actions. One payment cleared the controls while syncing. HTTP 200 at revision 130 showed one accepted action, A at 1 CP and B at 0 CP. All six models stayed put, including the Forgefiend at (41, 58). Core offered a 5-inch Surge towards the Rangers. B left it unanswered and A had no response controls after the private handoff. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 17 screenshots. No owner retest is required.
 
 ## P5-SH11 — Declare one Ranger long rifle
 

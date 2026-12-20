@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Completed **[P4-FURY1 / PR #89](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/89)** on `codex/p4-goaded-to-fury` from PR #88 merge `c921641`. Follow [Goaded to Fury](docs/development/p4-goaded-to-fury.md) with Core 49.3.0. Acceptance ends at B’s unanswered Surge selection. [921 checks](docs/plans/evidence/2026-12-20-p4fury-native.json) and [both graphical checks](docs/plans/evidence/2026-12-20-p4fury-visible.json) passed. No owner retest is required.
+
 Completed **[P5-SH11 / PR #88](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/88)** on `codex/p5-ranger-rifle` from PR #87 merge `79a615b`. Follow [Ranger rifle](docs/development/p5-ranger-rifle.md) with Core 49.3.0. Acceptance ends at A’s hit re-roll offer. [902 checks](docs/plans/evidence/2026-12-19-p5rifle-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p5rifle-visible.json) passed. No owner retest is required.
 
 Completed **[P4-BF2 / PR #87](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/87)** on `codex/p4-flitting-shadows` from PR #86 merge `bb6d597`. Follow [Flitting Shadows paths](docs/development/p4-flitting-shadows.md) with Core 49.3.0. Acceptance ends at A’s shooting unit choice. [887 checks](docs/plans/evidence/2026-12-19-p4flitting-native.json) and [both graphical checks](docs/plans/evidence/2026-12-19-p4flitting-visible.json) passed. No owner retest is required.

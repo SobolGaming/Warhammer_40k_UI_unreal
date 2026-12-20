@@ -402,6 +402,15 @@ struct FLiveCoreFightStratagem
     FString AttackerUnitId;
 };
 
+// A public offer or a subsequent, independent selection. Never a path editor.
+struct FLiveCoreFuryReaction
+{
+    FString UnitId;
+    FString OpponentId;
+    int32 Cost = 0;
+    int32 DistanceInches = 0;
+};
+
 // Issued allowance for the current decision only. This never authorizes a path.
 struct FLiveCoreRangerReaction
 {
@@ -570,6 +579,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedActor,
     FiniteOptions,
     UnsupportedBattleFocus,
+    UnsupportedFuryReaction,
     UnsupportedRangerReaction,
     UnsupportedScoringOrder,
     Overwatch,
@@ -680,6 +690,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreChargeTarget> ChargeTarget;
     TOptional<FLiveCoreImpact> Impact;
     TOptional<FLiveCoreBattleFocus> BattleFocus;
+    TOptional<FLiveCoreFuryReaction> FuryReaction;
     TOptional<FLiveCoreRangerReaction> RangerReaction;
     TOptional<FLiveCoreFightStart> FightStart;
     TOptional<FLiveCoreFightStratagem> FightStratagem;
