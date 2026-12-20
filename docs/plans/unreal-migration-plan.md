@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 522, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 523, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CH7 — Distinguish two Crushing Impact targets and decline for free
+
+[PR #123](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/123) merged at 2026-12-20 20:27:36 UTC as `ffe6b7572049c38ffd81305c57f04d6314678bbd`. Branch `codex/p5-impact-pair-494` starts there. Continue [P4-CH3](#p4-ch3--move-one-charging-vehicle-toward-two-targets) on Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Distinguish two identically named Crushing Impact choices after one vehicle completes a Charge Move. Show the friendly unit, model, each enemy, the base cost of 1 CP and a free decline. Map by issued IDs, including reordered choices. Preserve the single-target and unrelated stratagem routes.
+- [ ] Bind the current game, request, active viewer, revision, trigger, source, model, targets, option copies and decline. Keep contradictory supported offers unavailable. Require an accepted command to commit in the same game and advance the visible revision. Retain the original command when uncertain.
+- [ ] Check both paid choices synthetically. In a disposable game B declines once. Verify both public histories, models, health and points. Confirm the transition to Fight. Leave the next decision unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the dedicated Crushing Impact decline on 49.4.0.
+- [ ] **P5-CH7-V1 — Inspect the two choices.** Open as A, verify that A waits and pass to B through the privacy curtain. Check the charging vehicle and model, both target IDs, the 1 CP choices and free decline. Refresh and check zero submissions.
+- [ ] **P5-CH7-V2 — Decline for free.** Decline once. Check one committed HTTP 200 action, unchanged CP and VP, the transition to Fight and no leftover Crushing Impact controls. Leave the next decision unanswered, close and compare both histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-impact-pair-494.md). Both block merge. Record UTC, tester, exact source and executable hashes, Core, observations and private capture index. No owner retest is required. Linux remains untested.
+
 
 ## P4-CH3 — Move one charging vehicle toward two targets
 
