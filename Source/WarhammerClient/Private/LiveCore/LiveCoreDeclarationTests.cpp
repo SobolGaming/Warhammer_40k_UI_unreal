@@ -857,10 +857,12 @@ namespace LiveCoreDeclarationTest
 {
 // Pool order follows the eligible inventory. The reversed declaration
 // candidates and the issued group options have independent orders.
-static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, bool bNormal, int32 Count)
+static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, ELiveCoreInPhaseSquad Mode, int32 Count)
 {
+    const bool bInPhase = Mode != ELiveCoreInPhaseSquad::None;
+    const bool bAssault = Mode == ELiveCoreInPhaseSquad::Assault;
     if (Count < 1 || Count > 4 ||
-        !(bNormal ? LoadInPhaseSquad(Test, Root, TEXT("game-Test"), false) : LoadSnap(Test, Root, TEXT("game-Test"))))
+        !(bInPhase ? LoadInPhaseSquad(Test, Root, TEXT("game-Test"), bAssault) : LoadSnap(Test, Root, TEXT("game-Test"))))
     { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
@@ -880,11 +882,11 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
         const auto Rifle = Value->AsObject();
         if (Legal.Contains(Rifle->GetStringField(TEXT("weapon_instance_id")))) { Rifles.Add(Rifle); }
     }
-    const FString Target = bNormal ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
+    const FString Target = bInPhase ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
     const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
     const auto& Members = Units->GetObjectField(Target)->GetArrayField(TEXT("model_instance_ids"));
     if (Rifles.Num() != 4 || Members.Num() != 5) { return false; }
-    if (bNormal)
+    if (bInPhase)
     {
         // Match the disposable board after A moved four inches and B declined.
         const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
@@ -904,7 +906,7 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
             }
         }
     }
-    const FString Sequence = FString(bNormal ? TEXT("attack-sequence:view-result-") :
+    const FString Sequence = FString(bInPhase ? TEXT("attack-sequence:view-result-") :
         TEXT("out-of-phase-attack-sequence:view-result-")) + FString::ChrN(64, TEXT('e'));
     const FString Kind = TEXT("select_attack_weapon_group");
     const auto Context = MakeShared<FJsonObject>();
@@ -931,7 +933,7 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
             "firing_deck_source_unit_instance_id":null,"firing_deck_source_model_instance_id":null},
         "contributions":[{"attacks":2,"firing_deck_source_unit_instance_id":null,"firing_deck_source_model_instance_id":null}]
     })");
-    const int32 Visible[] = {5, 5, bNormal ? 3 : 2, 3};
+    const int32 Visible[] = {5, 5, bInPhase ? 3 : 2, 3};
     const int32 InRange[] = {4, 2, 4, 2};
     TArray<TSharedPtr<FJsonValue>> Options, Ids;
     for (int32 Pool : {1, 3, 0, 2})
@@ -942,15 +944,13 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
         if (!Boundary::ParseObject(GroupTemplate, Group, Error)) { return false; }
         const auto Rifle = Rifles[Pool];
         const auto Signature = Group->GetObjectField(TEXT("signature"));
-        if (bNormal)
+        if (bInPhase)
         {
-            Signature->SetStringField(TEXT("shooting_type"), TEXT("normal"));
-            Signature->SetArrayField(TEXT("targeting_rule_ids"), {});
-            if (Pool >= 2)
-            {
-                Signature->SetArrayField(TEXT("targeting_rule_ids"),
-                    {MakeShared<FJsonValueString>(TEXT("core-rules:benefit-of-cover"))});
-            }
+            Signature->SetStringField(TEXT("shooting_type"), bAssault ? TEXT("assault") : TEXT("normal"));
+            TArray<TSharedPtr<FJsonValue>> Rules;
+            if (Pool >= 2) { Rules.Add(MakeShared<FJsonValueString>(TEXT("core-rules:benefit-of-cover"))); }
+            if (bAssault) { Rules.Add(MakeShared<FJsonValueString>(TEXT("weapon-ability:assault"))); }
+            Signature->SetArrayField(TEXT("targeting_rule_ids"), MoveTemp(Rules));
         }
         const auto Row = Group->GetArrayField(TEXT("contributions"))[0]->AsObject();
         const FString Id = TEXT("attack-group:") + FString::ChrN(16, static_cast<TCHAR>(TEXT('a') + Pool));
@@ -1001,18 +1001,21 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
 
 bool LoadSnapOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
 {
-    return LoadScoutOrder(Test, Root, false, 4);
+    return LoadScoutOrder(Test, Root, ELiveCoreInPhaseSquad::None, 4);
+}
+
+bool LoadInPhaseOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Count, bool bAssault)
+{
+    return LoadScoutOrder(Test, Root, bAssault ? ELiveCoreInPhaseSquad::Assault : ELiveCoreInPhaseSquad::Normal, Count);
 }
 
 bool LoadNormalOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Count)
 {
-    return LoadScoutOrder(Test, Root, true, Count);
+    return LoadInPhaseOrder(Test, Root, Count, false);
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalOrderUnitTest,
-    "Warhammer.LiveCore.Unit.Shooting.NormalOrder494", LiveCoreDeclarationTest::DeclarationFlags)
-bool FLiveCoreNormalOrderUnitTest::RunTest(const FString& Parameters)
+static bool CheckInPhaseOrder(FAutomationTestBase& Test, bool bAssault)
 {
     using namespace LiveCoreDeclarationTest;
     using namespace LiveCoreProtocol;
@@ -1020,7 +1023,7 @@ bool FLiveCoreNormalOrderUnitTest::RunTest(const FString& Parameters)
     for (int32 Count : {2, 3, 4})
     {
         TSharedPtr<FJsonObject> Root;
-        if (!TestTrue(TEXT("Synthetic Normal groups"), LoadNormalOrder(*this, Root, Count))) { return false; }
+        if (!Test.TestTrue(TEXT("Synthetic shooting groups"), LoadInPhaseOrder(Test, Root, Count, bAssault))) { return false; }
         const auto View = Root->GetObjectField(TEXT("projection"));
         const auto Pending = View->GetObjectField(TEXT("pending_decision"));
         const auto Context = Pending->GetObjectField(TEXT("payload"));
@@ -1033,21 +1036,21 @@ bool FLiveCoreNormalOrderUnitTest::RunTest(const FString& Parameters)
         FString Error;
         const auto Read = [&](const TCHAR* Viewer = TEXT("player-a"), ECoreProfile Profile = ECoreProfile::Core494)
         { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
-        TestTrue(TEXT("49.3 preserves its earlier presentation"), Read(TEXT("player-a"), ECoreProfile::Core493) &&
+        Test.TestTrue(TEXT("49.3 preserves its earlier presentation"), Read(TEXT("player-a"), ECoreProfile::Core493) &&
             !State.WeaponGroups && !State.Shooting);
         const auto Check = [&]()
         {
-            if (!TestTrue(TEXT("A can choose a Normal Scout with one CP each"), Read() && State.WeaponGroups &&
-                State.WeaponGroups->bNormalSquad && !State.WeaponGroups->bOverwatchSnap && State.WeaponGroups->SnapGameId.IsEmpty() &&
+            if (!Test.TestTrue(TEXT("A can choose a Scout with one CP each"), Read() && State.WeaponGroups &&
+                State.WeaponGroups->IsInPhaseSquad() && State.WeaponGroups->IsAssault() == bAssault && !State.WeaponGroups->bOverwatchSnap && State.WeaponGroups->SnapGameId.IsEmpty() &&
                 State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == Count &&
                 State.Models.Num() == 10 && State.UnplacedModelCount == 4 && !State.Shooting && !State.Overwatch &&
                 State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 1)) { return false; }
             const auto& Groups = State.WeaponGroups.GetValue();
-            TestEqualSensitive(TEXT("Normal game"), Groups.NormalGameId, FString(TEXT("game-Test")));
-            TestEqualSensitive(TEXT("Shooter"), Groups.ShooterId, FString(TEXT("army-alpha:scout-redeploy-unit")));
-            TestEqualSensitive(TEXT("Target"), Groups.TargetId, FString(TEXT("army-beta:scout-redeploy-unit")));
-            TestEqualSensitive(TEXT("Current request"), Groups.RequestId, Pending->GetStringField(TEXT("request_id")));
-            TestEqual(TEXT("Current revision"), Groups.Revision, State.ProjectionRevision);
+            Test.TestEqualSensitive(TEXT("Authenticated game"), Groups.SquadGameId, FString(TEXT("game-Test")));
+            Test.TestEqualSensitive(TEXT("Shooter"), Groups.ShooterId, FString(TEXT("army-alpha:scout-redeploy-unit")));
+            Test.TestEqualSensitive(TEXT("Target"), Groups.TargetId, FString(TEXT("army-beta:scout-redeploy-unit")));
+            Test.TestEqualSensitive(TEXT("Current request"), Groups.RequestId, Pending->GetStringField(TEXT("request_id")));
+            Test.TestEqual(TEXT("Current revision"), Groups.Revision, State.ProjectionRevision);
             // In this fixture the four eligible copies have fixed physical positions.
             const TCHAR* Labels[] = {
                 TEXT("X 1.00   Y 39.00\n2 attacks   /   5 visible   /   4 in range"),
@@ -1061,18 +1064,18 @@ bool FLiveCoreNormalOrderUnitTest::RunTest(const FString& Parameters)
                 const auto Issued = Options[I]->AsObject();
                 const auto Group = Issued->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("gathered_group"));
                 const int32 Pool = static_cast<int32>(Group->GetArrayField(TEXT("pool_indices"))[0]->AsNumber());
-                if (!TestTrue(TEXT("One action per physical pool"), State.Options[I].bAvailable &&
+                if (!Test.TestTrue(TEXT("One action per physical pool"), State.Options[I].bAvailable &&
                     Pool >= 0 && Pool < Count && !Pools.Contains(Pool))) { return false; }
                 Pools.Add(Pool);
-                TestEqualSensitive(TEXT("Issued option"), State.Options[I].Id, Issued->GetStringField(TEXT("option_id")));
-                TestEqualSensitive(TEXT("Independent visibility and range"), State.Options[I].Label, FString(Labels[Pool]));
-                TestEqualSensitive(TEXT("Button identifies this bearer"), State.FiniteOptionLabel(I), FString(Labels[Pool]));
+                Test.TestEqualSensitive(TEXT("Issued option"), State.Options[I].Id, Issued->GetStringField(TEXT("option_id")));
+                Test.TestEqualSensitive(TEXT("Independent visibility and range"), State.Options[I].Label, FString(Labels[Pool]));
+                Test.TestEqualSensitive(TEXT("Button identifies this bearer"), State.FiniteOptionLabel(I), FString(Labels[Pool]));
             }
             return true;
         };
         if (!Check()) { return false; }
         View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
-        TestTrue(TEXT("B waits without group details or controls"), Read(TEXT("player-b")) &&
+        Test.TestTrue(TEXT("B waits without group details or controls"), Read(TEXT("player-b")) &&
             State.DecisionPresentation == Presentation::OtherActor && !State.WeaponGroups && State.Options.IsEmpty());
         View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
         Options.Swap(0, 1);
@@ -1092,14 +1095,28 @@ bool FLiveCoreNormalOrderUnitTest::RunTest(const FString& Parameters)
                 Shot->SetNumberField(TEXT("pool_index"), 4);
                 Group->SetArrayField(TEXT("pool_indices"), {MakeShared<FJsonValueNumber>(4)});
             }
-            TestTrue(TEXT("All four remaining buttons survive resolving the first of five rifles"),
-                Read() && State.WeaponGroups && State.WeaponGroups->bNormalSquad && State.Options.Num() == 4 &&
+            Test.TestTrue(TEXT("All four remaining buttons survive resolving the first of five rifles"),
+                Read() && State.WeaponGroups && State.WeaponGroups->IsInPhaseSquad() && State.WeaponGroups->IsAssault() == bAssault && State.Options.Num() == 4 &&
                 !State.Options.ContainsByPredicate([](const FLiveCoreOption& Option) { return !Option.bAvailable; }));
         }
         InvalidateDecisionPresentation(State);
-        TestTrue(TEXT("Invalidation removes all groups"), !State.WeaponGroups && State.Options.IsEmpty() && State.RequestId.IsEmpty());
+        Test.TestTrue(TEXT("Invalidation removes all groups"), !State.WeaponGroups && State.Options.IsEmpty() && State.RequestId.IsEmpty());
     }
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalOrderUnitTest,
+    "Warhammer.LiveCore.Unit.Shooting.NormalOrder494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreNormalOrderUnitTest::RunTest(const FString& Parameters)
+{
+    return CheckInPhaseOrder(*this, false);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAssaultOrderUnitTest,
+    "Warhammer.LiveCore.Unit.Shooting.AssaultOrder494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreAssaultOrderUnitTest::RunTest(const FString&)
+{
+    return CheckInPhaseOrder(*this, true);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalOrderScopeTest,
@@ -1195,7 +1212,7 @@ bool FLiveCoreNormalOrderScopeTest::RunTest(const FString& Parameters)
     Row->SetNumberField(TEXT("pool_index"), 4);
     Group->SetArrayField(TEXT("pool_indices"), {MakeShared<FJsonValueNumber>(4)});
     TestTrue(TEXT("Pool four retains the same bearer when only two of five groups remain"),
-        Read() && State.WeaponGroups && State.WeaponGroups->bNormalSquad && State.Options.Num() == 2 &&
+        Read() && State.WeaponGroups && State.WeaponGroups->InPhaseSquad == ELiveCoreInPhaseSquad::Normal && State.Options.Num() == 2 &&
         State.Options.Last().bAvailable && State.Options.Last().Id == Ids.Last()->AsString() &&
         State.Options.Last().Label.StartsWith(TEXT("X 1.00   Y 39.00")));
     Row->SetNumberField(TEXT("pool_index"), 5);
@@ -1233,7 +1250,7 @@ bool FLiveCoreNormalOrderScopeTest::RunTest(const FString& Parameters)
     Signature->SetArrayField(TEXT("targeting_rule_ids"), {Rapid});
     const auto MixedCounts = [&]()
     {
-        return Read() && State.WeaponGroups && State.WeaponGroups->bNormalSquad && State.Options.Num() == 2 &&
+        return Read() && State.WeaponGroups && State.WeaponGroups->InPhaseSquad == ELiveCoreInPhaseSquad::Normal && State.Options.Num() == 2 &&
             State.Options[0].Label.Contains(TEXT("2 attacks")) && State.Options[1].Label.Contains(TEXT("3 attacks"));
     };
     TestTrue(TEXT("Normal and Rapid Fire counts are per rifle"), MixedCounts());
@@ -1261,14 +1278,35 @@ bool FLiveCoreNormalOrderScopeTest::RunTest(const FString& Parameters)
     Group->SetArrayField(TEXT("contributions"), {FirstShot});
     Group->SetField(TEXT("pool_indices"), InitialPools);
     Group->SetNumberField(TEXT("total_attacks"), 2);
-    // Both signatures and rule IDs must agree before deferring to the
-    // ordinary finite path. A single incorrect field is still unsupported.
+    // The whole volley must agree on shooting type. A single incorrect
+    // field cannot route either type to unverified finite submission.
     const auto PeerSignature = Other->GetObjectField(TEXT("signature"));
     for (const auto& Part : {Signature, PeerSignature}) { Part->SetStringField(TEXT("shooting_type"), TEXT("assault")); }
     TestTrue(TEXT("Assault without rule is incomplete"), Blocked(Presentation::UnsupportedNormalGroups));
     for (const auto& Part : {Signature, PeerSignature})
     { Part->SetArrayField(TEXT("targeting_rule_ids"), {Str(TEXT("weapon-ability:assault"))}); }
-    TestTrue(TEXT("Assault after Advance keeps both finite controls"), Generic());
+    const auto AssaultPair = [&]()
+    {
+        return Read() && State.WeaponGroups && State.WeaponGroups->IsAssault() &&
+            State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable;
+    };
+    TestTrue(TEXT("Assault after Advance shows both positions"), AssaultPair());
+    const auto Assault = Str(TEXT("weapon-ability:assault"));
+    const auto OriginalTokens = Signature->TryGetField(TEXT("weapon_rule_tokens"));
+    Signature->SetArrayField(TEXT("weapon_rule_tokens"), {Str(TEXT("keyword:Rapid Fire"))});
+    TestTrue(TEXT("No Assault keyword"), Blocked(Presentation::UnsupportedNormalGroups));
+    Signature->SetField(TEXT("weapon_rule_tokens"), OriginalTokens);
+    Signature->SetArrayField(TEXT("targeting_rule_ids"), {Assault, Rapid});
+    TestTrue(TEXT("Assault Rapid Fire needs the issued count"), Blocked(Presentation::UnsupportedNormalGroups));
+    Row->SetNumberField(TEXT("attacks"), 3);
+    Group->SetNumberField(TEXT("total_attacks"), 3);
+    TestTrue(TEXT("Assault and Rapid Fire"), AssaultPair() && State.Options[1].Label.Contains(TEXT("3 attacks")));
+    Signature->SetArrayField(TEXT("targeting_rule_ids"), {Str(TEXT("core-rules:benefit-of-cover")), Assault, Rapid});
+    TestTrue(TEXT("Core sorts Assault group rules even with cover"), AssaultPair());
+    Signature->SetArrayField(TEXT("targeting_rule_ids"), {Rapid, Assault});
+    TestTrue(TEXT("Unsorted Assault rules"), Blocked(Presentation::UnsupportedNormalGroups));
+    Row->SetNumberField(TEXT("attacks"), 2);
+    Group->SetNumberField(TEXT("total_attacks"), 2);
     Signature->SetStringField(TEXT("shooting_type"), TEXT("normal"));
     Signature->SetArrayField(TEXT("targeting_rule_ids"), {});
     TestTrue(TEXT("Mixed Assault and Normal cannot bypass checks"), Blocked(Presentation::UnsupportedNormalGroups));
@@ -1332,7 +1370,7 @@ bool FLiveCoreNormalOrderScopeTest::RunTest(const FString& Parameters)
     Vehicle->SetStringField(TEXT("state"), TEXT("placed"));
     TestTrue(TEXT("An unrelated deployed vehicle leaves both rifles usable"),
         Read() && State.Models.Num() == 11 && State.UnplacedModelCount == 3 &&
-        State.WeaponGroups && State.WeaponGroups->bNormalSquad && State.Options.Num() == 2 &&
+        State.WeaponGroups && State.WeaponGroups->InPhaseSquad == ELiveCoreInPhaseSquad::Normal && State.Options.Num() == 2 &&
         State.Options[0].bAvailable && State.Options[1].bAvailable &&
         State.Options[0].Id == Ids[0]->AsString() && State.Options[1].Id == Ids[1]->AsString());
     Scout->SetStringField(TEXT("state"), TEXT("destroyed"));

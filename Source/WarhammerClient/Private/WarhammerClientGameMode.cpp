@@ -818,7 +818,7 @@ public:
                         case ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour:
                             return FText::FromString(TEXT("Cannot verify this armour save. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedNormalGroups:
-                            return FText::FromString(TEXT("Cannot verify these Normal shooting groups. Refresh to check the current choices."));
+                            return FText::FromString(TEXT("Cannot verify these shooting groups. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedSnapGroups:
                             return FText::FromString(TEXT("Cannot verify these Fire Overwatch groups. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedRangerReaction:
@@ -876,10 +876,11 @@ public:
                             if (Value.WeaponGroups.IsSet())
                             {
                                 const auto& Groups = Value.WeaponGroups.GetValue();
-                                if (Groups.bNormalSquad)
+                                if (Groups.IsInPhaseSquad())
                                 {
                                     return FText::FromString(FString::Printf(
-                                        TEXT("Normal shooting   /   Bolt rifles\nShooter   /   %s\nTarget   /   %s\n\nChoose the first of %d rifles by position (in). Submit now fires immediately."),
+                                        TEXT("%s shooting   /   Bolt rifles\nShooter   /   %s\nTarget   /   %s\n\nChoose the first of %d rifles by position (in). Submit now fires immediately."),
+                                        Groups.IsAssault() ? TEXT("Assault") : TEXT("Normal"),
                                         *Groups.ShooterId, *Groups.TargetId, Value.Options.Num()));
                                 }
                                 if (Groups.bOverwatchSnap)
