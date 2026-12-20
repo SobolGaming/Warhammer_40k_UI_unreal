@@ -3781,6 +3781,19 @@ bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
     if (bCore494 && (!ExactStrings(Interaction, TEXT("selected_entity_ids"), {}) ||
         !MatchesInteger(Constraints, TEXT("minimum_selections"), 1) ||
         !MatchesInteger(Constraints, TEXT("maximum_selections"), 1))) { return false; }
+    if (bCore494 && bFight)
+    {
+        const auto Hints = Object(Interaction, TEXT("display_hints"));
+        if (Pending->Values.Num() != 8 || !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+            Interaction->Values.Num() != 9 || Variant->Values.Num() != 5 || Constraints->Values.Num() != 12 ||
+            !IsString(Variant, TEXT("display_label"), TEXT("Confirm Selection")) ||
+            !IsString(Hints, TEXT("confirm_label"), TEXT("Confirm Selection")) ||
+            !Null(Hints, TEXT("decline_label")) || Hints->Values.Num() != 2 ||
+            !ExactStrings(Constraints, TEXT("placement_kinds"), {}) || !Null(Constraints, TEXT("exact_model_count")) ||
+            !Null(Constraints, TEXT("minimum_enemy_distance_in")) || !Null(Constraints, TEXT("maximum_distance_in")) ||
+            !Null(Constraints, TEXT("must_preserve_coherency")) || !Null(Constraints, TEXT("may_enter_engagement_range")))
+        { return false; }
+    }
     const TCHAR* Schema = bCore494
         ? TEXT("proposal-payload.schema.json#/$defs/stratagem_target_submission")
         : TEXT("proposal-payload.schema.json#/$defs/stratagem_target_binding");
@@ -3804,8 +3817,9 @@ bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
 
 // After B's normal activation, show only the sole target named by Core. The
 // offer is informational. No target or CP choice goes in the decline.
-TSharedPtr<const FLiveCoreCounterOffer> CounterOffer(const TSharedPtr<FJsonObject>& Pending,
-    const TSharedPtr<FJsonObject>& Models, const FString& SessionId, const FLiveCoreState& State)
+TSharedPtr<const FLiveCoreCounterOffer> CounterOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Models,
+    const FString& SessionId, const FLiveCoreState& State, bool bDiagnostic)
 {
     if (!Exact(State.ViewerPlayerId, TEXT("player-a")) || !BothFightVehicles(Models)) { return {}; }
     const auto Payload = Object(Pending, TEXT("payload"));
@@ -3840,6 +3854,11 @@ TSharedPtr<const FLiveCoreCounterOffer> CounterOffer(const TSharedPtr<FJsonObjec
     {
         const auto& Unit = Exact(Model.OwnerPlayerId, State.ViewerPlayerId) ? Eligible[0] : Enemy;
         if (!Model.Wounds.IsSet() || !IsString(Object(Models, *Model.Id), TEXT("unit_instance_id"), *Unit)) { return {}; }
+        // Only the reviewed pair of visible Lords of Skulls has a normal decline control.
+        if (!bDiagnostic && (!Exact(Model.PlacedUnitId, Unit) || Model.Wounds->Starting != 24 ||
+            !IsString(Object(Object(Projection, TEXT("unit_display_by_id")), *Unit), TEXT("datasheet_id"), TEXT("000002642")) ||
+            !IsString(Object(Object(Projection, TEXT("model_display_by_id")), *Model.Id), TEXT("datasheet_id"), TEXT("000002642"))))
+        { return {}; }
     }
 
     const auto Catalog = Object(Proposal, TEXT("catalog_record"));
@@ -3864,7 +3883,7 @@ TSharedPtr<const FLiveCoreCounterOffer> CounterOffer(const TSharedPtr<FJsonObjec
         !ExactStrings(Target, TEXT("required_faction_keywords"), {}) || !ExactStrings(Target, TEXT("excluded_keywords"), {}) ||
         !ExactStrings(Target, TEXT("excluded_faction_keywords"), {}) || Target->Values.Num() != 8) { return {}; }
     return MakeShared<FLiveCoreCounterOffer>(FLiveCoreCounterOffer{
-        {SessionId, State.ViewerPlayerId, State.RequestId, State.ProjectionRevision, State.ProjectionVersion},
+        {SessionId, State.ViewerPlayerId, State.RequestId, State.ProjectionRevision, State.ProjectionVersion, bDiagnostic},
         Eligible[0], static_cast<int32>(Cost)});
 }
 
@@ -7217,14 +7236,14 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
                 const bool bFight = IsString(P, TEXT("current_battle_phase"), TEXT("fight"));
                 const bool bDiagnostic = Profile == ECoreProfile::Core493;
-                const bool bOverwatch494 = Profile == ECoreProfile::Core494 && !bFight &&
+                const bool bDecline494 = Profile == ECoreProfile::Core494 &&
                     IsString(O, TEXT("game_id"), *ExpectedGameId);
-                if ((bDiagnostic || bOverwatch494) && Parameterized && !ExpectedGameId.IsEmpty() &&
+                if ((bDiagnostic || bDecline494) && Parameterized && !ExpectedGameId.IsEmpty() &&
                     IsDeclineWindow(P, Pending, Candidate, bFight, Profile))
                 {
                     if (bFight)
                     {
-                        Candidate.Counteroffensive = CounterOffer(Pending, Models, SessionId, Candidate);
+                        Candidate.Counteroffensive = CounterOffer(P, Pending, Models, SessionId, Candidate, bDiagnostic);
                         if (Candidate.Counteroffensive) { Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Counteroffensive; }
                     }
                     else
@@ -8346,7 +8365,7 @@ bool FLiveCoreSession::DeclineStratagem(const FLiveCoreDeclineOffer& Offer)
     check(IsInGameThread());
     const bool bSupported = Offer.bDiagnostic
         ? Profile == LiveCoreProtocol::ECoreProfile::Core493
-        : Profile == LiveCoreProtocol::ECoreProfile::Core494 && State.Overwatch.Get() == &Offer;
+        : Profile == LiveCoreProtocol::ECoreProfile::Core494;
     if (!bSupported || bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
     FPendingCommand Command;

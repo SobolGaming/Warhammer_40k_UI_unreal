@@ -907,6 +907,59 @@ bool FLiveCoreCounterRetainedTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCounterRetained494Test,
+    "Warhammer.LiveCore.Unit.Fight.CounterRetained494", CreationFlags)
+bool FLiveCoreCounterRetained494Test::RunTest(const FString& Parameters)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    TArray<FOpenRequestAttempt> Attempts;
+    const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+    Access::RecordAndBlockRequests(Client.Get(), Attempts);
+    Access::SeedPrivateDisplay(Client.Get());
+    auto& State = Access::MutableState(Client.Get());
+    State.Options.Reset();
+    State.RequestType = TEXT("submit_stratagem_target_proposal");
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::Counteroffensive;
+    const auto Offer = MakeShared<FLiveCoreCounterOffer>(FLiveCoreCounterOffer{
+        {State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion, false},
+        TEXT("Alpha"), 2});
+    State.Counteroffensive = Offer;
+    const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
+    Access::RecordAndBlockRequests(Default.Get(), Attempts);
+    Access::MutableState(Default.Get()) = State;
+    TestFalse(TEXT("Default profile blocks the 49.4 offer"), Default->DeclineStratagem(*Offer));
+    Default->Shutdown();
+    const auto Copy = *Offer;
+    TestFalse(TEXT("Matching fields cannot replace the current control"), Client->DeclineStratagem(Copy));
+    State.bHandoffPending = true;
+    TestFalse(TEXT("Blocked behind the privacy screen"), Client->DeclineStratagem(*Offer));
+    State.bHandoffPending = false;
+    State.ProjectionRevision++;
+    TestFalse(TEXT("Mismatched projection revision"), Client->DeclineStratagem(*Offer));
+    State.ProjectionRevision--;
+    TestTrue(TEXT("No stale or foreign dispatch"), Attempts.IsEmpty());
+    if (!TestTrue(TEXT("A can decline once"), Client->DeclineStratagem(*Offer))) { return false; }
+    const FString Original = Access::PendingBody(Client.Get());
+    TestTrue(TEXT("Only the player command was sent"), Attempts.Num() == 1 && Attempts[0].bMutation &&
+        !Attempts[0].bAdministrator && Attempts[0].Verb == TEXT("POST") &&
+        Attempts[0].Path == TEXT("/sessions/") + State.SessionId + TEXT("/commands") &&
+        !State.CurrentDecline() && !State.bDisplayDeclineSnapshot && !Client->DeclineStratagem(*Offer));
+    Access::CommandReply(Client.Get(), 503, FString());
+    Client->Refresh();
+    TestTrue(TEXT("Uncertain response retains the original without refresh or retry"), State.bUnknown &&
+        State.bCanReconcile && !State.bLastCommandHasOutcome && !State.bLastCommandAccepted &&
+        !State.bLastCommandCommitted && State.LastHttpStatus == 503 && State.AcceptedActionCount == 9 &&
+        !Client->BeginPlayerHandoff() && !Client->DeclineStratagem(*Offer) && !State.CurrentDecline() &&
+        State.SessionRevision == Offer->Revision && Attempts.Num() == 1 && !Original.IsEmpty() &&
+        Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+    Client->ReconcileUnknown();
+    TestTrue(TEXT("Explicit reconciliation reuses the retained bytes"), Attempts.Num() == 2 &&
+        Attempts[1].Path == Attempts[0].Path && Attempts[1].bMutation && !Attempts[1].bAdministrator &&
+        Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+    Client->Shutdown();
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchRetained494Test,
     "Warhammer.LiveCore.Unit.Overwatch.Retained494", CreationFlags)
 bool FLiveCoreOverwatchRetained494Test::RunTest(const FString& Parameters)
