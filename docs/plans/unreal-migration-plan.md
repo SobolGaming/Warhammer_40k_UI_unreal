@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 481, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 482, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Identify two to four Normal Scout groups on A’s turn with 1 CP each. Bind every group to its own physical rifle, bearer, pool, target and signature. Show position in inches, attacks and separate visible and in-range counts. Preserve option order even if the pool order differs.
-- [ ] Send only the current issued choice. Reject malformed groups, stale choices and wrong viewers. Check for a committed same-game advance. Keep explicit rejection and uncertain-command reconciliation. Preserve existing Normal, Snap and other finite choices.
-- [ ] Verify both histories through both hit dice for A’s chosen rifle and the resulting unanswered Command Re-roll offer. Confirm the chosen rifle, unchanged CP, victory points and models, and no further submissions.
+- [x] Identify two to four Normal Scout groups on A’s turn with 1 CP each. Bind every group to its own physical rifle, bearer, pool, target and signature. Show position in inches, attacks and separate visible and in-range counts. Preserve option order even if the pool order differs.
+- [x] Send only the current issued choice. Reject malformed groups, stale choices and wrong viewers. Check for a committed same-game advance. Keep explicit rejection and uncertain-command reconciliation. Preserve existing Normal, Snap and other finite choices.
+- [x] Verify both histories through both hit dice for A’s chosen rifle and the resulting unanswered Command Re-roll offer. Confirm the chosen rifle, unchanged CP, victory points and models, and no further submissions.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live group selection on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live group selection on 49.4.0.
 - [ ] **P5-SQUAD2-V1 — Identify the rifles.** Open as A. Check both positions and their counts. Refresh and pass to B and back. Verify B waits and no choice is submitted.
 - [ ] **P5-SQUAD2-V2 — Fire one rifle.** Choose X 1, Y 39 once. Check HTTP 200, committed and accepted, one action, 1 CP each and the new offer for A. Leave it unanswered. Close and check both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-normal-order-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. Two groups are exercised live. Three and four use synthetic controls. No owner retest is required. Linux remains untested.
+### Windows verification
+
+[PR #110](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/110) uses runtime `065b0ffee7c01995474e5b8a2f8a2eff30bc4170` on Windows x64 with UE 5.8.3. The initial requirements review of `8edbfd5` found that a paid hit re-roll could hide the remaining rifles. The repair preserves generic choices after a recorded spend. Synthetic controls cover the later choice, missing debit, later round and unrelated target. A second review of `fbd959b` found a conflict with Assault after Advance. The new tests distinguish coherent Assault from a missing rule or a mixed offer. Review of `e5b0fc1` found that an attached game could still contain the fifth rifle after one of five resolved. Synthetic controls verify the retained pool index with two or four choices left. The same review found that one choice could cover multiple bearers. The tests now preserve the original button for a combined group and reject duplicate rifles and inconsistent totals. Both reviews of `7f95dd5` identified a valid three-attack rifle with Rapid Fire 1. The revised reader displays Core’s count per rifle. Tests mix two and three attacks, with and without cover, and reject inconsistent counts. Review of `ba7dd8d` identified an alternate deployment. The dedicated test stopped at the review gate before submitting a choice on that revision. Normal rifle choices now depend only on the two participating squads. Tests place an extra A vehicle and verify the ordinary controls after a Scout casualty with or without a retained pose. Both reviews of `23cd4a9` found that A can shoot second in round one. Tests preserve the ordinary controls for two recorded Command phases and reject unexplained balances. Codex verified [all 1201 automated checks and both independent reviews](evidence/2026-12-20-p5normalorder494-native.json) on 2026-12-20 UTC. PASS - both histories confirm one group at (1, 39), hits rolled 6 and 6, 1 CP each and A's unanswered Command Re-roll on 6. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 997,279,409 bytes. The executable SHA-256 is `2fd54b8755c72da241093f50dd724a196169537407b6b034e42e7e87fbd6780f`. After the [dedicated game setup](../development/p5-normal-order-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5normalorder494\065b0ff\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## P5-SQUAD1 — Declare Normal shooting with multiple Scouts
 
 [PR #108](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/108) merged at 2026-12-20 15:05:48 UTC as `ec647f5505a2e7ff5fd68a8d85e8113a6ede8b1d`. Branch `codex/p5-normal-squad-494` starts there. On Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`, A moves four inches, B declines Fire Overwatch, then A chooses Normal shooting against B’s squad. A disposable probe returned the declaration in 7.54 seconds and accepted two rifles in 4.64 seconds. This Scout case is separate from [the unresolved Ranger timeout](https://github.com/SobolGaming/Warhammer_40k_AI/issues/875). Keep 49.3.0 as default.
