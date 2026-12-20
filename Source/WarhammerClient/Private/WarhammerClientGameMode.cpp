@@ -783,6 +783,8 @@ public:
                             return FText::FromString(TEXT("Unsupported Battle Focus offer. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedFuryReaction:
                             return FText::FromString(TEXT("Unsupported or incomplete Goaded to Fury reaction. Refresh to check the choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedSnapGroups:
+                            return FText::FromString(TEXT("Cannot verify these Fire Overwatch groups. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedRangerReaction:
                             return FText::FromString(TEXT("Unsupported or incomplete Ranger reaction. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedScoringOrder:
@@ -838,6 +840,12 @@ public:
                             if (Value.WeaponGroups.IsSet())
                             {
                                 const auto& Groups = Value.WeaponGroups.GetValue();
+                                if (Groups.bOverwatchSnap)
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("Fire Overwatch   /   Snap Shooting\nShooter   /   %s\nTarget   /   %s\n\nChoose a Core bolt rifle by position (in). Submit now resolves it immediately."),
+                                        *Groups.ShooterId, *Groups.TargetId));
+                                }
                                 return FText::FromString(FString::Printf(
                                     TEXT("Shooter   /   %s\nTarget   /   %s\n\nPick the first weapon to resolve. Core handles the attack rolls."),
                                     *Groups.ShooterId, *Groups.TargetId));

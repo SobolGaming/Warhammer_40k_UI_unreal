@@ -33,6 +33,9 @@ AUTO = ["decision_requested", "decision_recorded", "attack_sequence_auto_selecti
 TARGET_SELECTION = ["decision_recorded", ACCEPT, *AUTO]
 OPENING = [*TARGET_SELECTION, *AUTO]
 GROUP_EVENTS = [*TARGET_SELECTION, "decision_requested", "reaction_window_continued"]
+GROUP_POOL_FIELDS = ("attacker_model_instance_id", "target_visible_model_ids", "target_in_range_model_ids",
+                     "shooting_type", "hit_roll_modifier", "firing_deck_source_unit_instance_id",
+                     "firing_deck_source_model_instance_id")
 COMPLETION = ["attack_sequence_models_attacked", "attack_sequence_completed", "out_of_phase_shooting_completed",
               "reaction_window_resolved", "reaction_parent_resumed", "timing_window_resolved", "battle_phase_completed",
               "timing_window_opened", "timing_window_resolved", "decision_requested"]
@@ -282,19 +285,41 @@ def group_offer(view, offered, sequence):
                    target_unit_instance_id=TARGET, group_ids=ids)
     require(len(ids) == len(set(ids)) == 4 and all(i.strip() for i in ids)
             and digest(offered["payload"]) == digest(context), "wrong attack context or group identities")
-    ui = request["interaction"]
-    limits, variants = ui["constraints"], ui["submission_variants"]
-    require(ui["schema_version"] == "interaction-descriptor-v2-variants"
-            and ui["interaction_kind"] == "weapon_allocation_matrix" and ui["submission_kind"] == "finite"
-            and ui["selected_entity_ids"] == [TARGET] and ui["required_inputs"] == ["weapon_allocations", "target_allocations"]
-            and limits["candidate_option_ids"] == ids and limits["entity_kinds"] == ["weapon_group"]
-            and limits["minimum_selections"] is limits["maximum_selections"] is None
-            and limits["submission_schema_ref"] == "finite-submission.schema.json"
-            and len(variants) == 1 and variants[0]["variant_id"] == "finite_option"
-            and variants[0]["interaction_kind"] == ui["interaction_kind"]
-            and variants[0]["required_inputs"] == ui["required_inputs"]
-            and ui["proposal_kind"] is limits["proposal_schema_ref"] is variants[0]["proposal_schema_ref"] is None,
-            "wrong finite group descriptor")
+    # The decision event omits interaction metadata. Check the projection in full.
+    inputs = ["weapon_allocations", "target_allocations"]
+    hints = dict(confirm_label="Submit Allocations", decline_label=None)
+    limits = dict(candidate_option_ids=ids, entity_kinds=["weapon_group"], placement_kinds=[],
+                  exact_model_count=None, maximum_distance_in=None, maximum_selections=None,
+                  may_enter_engagement_range=None, minimum_enemy_distance_in=None, minimum_selections=None,
+                  must_preserve_coherency=None, proposal_schema_ref=None, submission_schema_ref="finite-submission.schema.json")
+    variant = dict(variant_id="finite_option", interaction_kind="weapon_allocation_matrix", required_inputs=inputs,
+                   proposal_schema_ref=None, display_label=hints["confirm_label"])
+    expected = dict(schema_version="interaction-descriptor-v2-variants", interaction_kind="weapon_allocation_matrix",
+                    submission_kind="finite", proposal_kind=None, selected_entity_ids=[TARGET], required_inputs=inputs,
+                    constraints=limits, submission_variants=[variant], display_hints=hints)
+    require(digest(request.get("interaction")) == digest(expected), "wrong finite group descriptor")
+
+
+def group_signature(pool):
+    # check_pool bound this exact profile to the issued candidate. Only the
+    # unmodified Scout rifle is in scope. Core encodes profile values as JSON strings.
+    profile = pool["weapon_profile"]
+    skill = profile["skill"]
+    rules = sorted(pool["targeting_rule_ids"])
+    require(profile["profile_id"] == RIFLE and skill["characteristic"] == "ballistic_skill" and type(skill["final"]) is int
+            and "skill_modifiers" not in profile and "hit_roll_modifiers" not in pool
+            and pool["selected_weapon_ability_ids"] == []
+            and rules in ([RULE, SNAP], ["core-rules:benefit-of-cover", RULE, SNAP]), "unexpected Snap rifle modifiers or rules")
+
+    def encoded(value):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+    tokens = ["keyword:" + keyword for keyword in profile["keywords"]]
+    tokens.extend("ability:" + encoded(ability) for ability in profile["abilities"])
+    return dict({k: pool[k] for k in GROUP_POOL_FIELDS}, targeting_rule_ids=rules,
+                hit_basis=f"hit_target:{skill['final']}", wound_roll_modifiers=[],
+                strength=encoded(profile["strength"]), armor_penetration=encoded(profile["armor_penetration"]),
+                damage=encoded(profile["damage_profile"]), weapon_rule_tokens=sorted(tokens))
 
 
 def pending_groups(events, old, view, record, accepted, shots):
@@ -323,20 +348,15 @@ def pending_groups(events, old, view, record, accepted, shots):
                 and type(group["total_attacks"]) is int and group["total_attacks"] == pool["attacks"]
                 and digest(group["contributions"]) == digest([contribution(shots[index], index)]),
                 "wrong weapon group contribution")
-        signature = group["signature"]
-        fields = ("attacker_model_instance_id", "target_visible_model_ids", "target_in_range_model_ids",
-                  "shooting_type", "hit_roll_modifier", "firing_deck_source_unit_instance_id",
-                  "firing_deck_source_model_instance_id")
-        require(digest({k: signature[k] for k in fields}) == digest({k: pool[k] for k in fields})
-                and signature["targeting_rule_ids"] == sorted(pool["targeting_rule_ids"]),
-                "group signature does not match its pool")
+        signature = group.get("signature")
+        require(digest(signature) == digest(group_signature(pool)), "group signature does not match its pool")
         # Compare public evidence in physical terms only. Never compare one
         # viewer's opaque group, weapon, sequence or request IDs to the other.
         inventory[index] = (
             positions[B][pool["attacker_model_instance_id"]],
             sorted(positions[A][model] for model in pool["target_visible_model_ids"]),
             sorted(positions[A][model] for model in pool["target_in_range_model_ids"]),
-            digest({k: v for k, v in signature.items() if k not in fields}),
+            digest({k: v for k, v in signature.items() if k not in GROUP_POOL_FIELDS}),
         )
     return inventory
 

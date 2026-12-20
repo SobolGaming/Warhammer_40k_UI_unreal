@@ -495,6 +495,8 @@ struct FLiveCoreWeaponGroups
 {
     FString ShooterId;
     FString TargetId;
+    bool bOverwatchSnap = false;
+    FString SnapGameId;
 };
 
 struct FLiveCoreShot
@@ -627,6 +629,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedBattleFocus,
     UnsupportedFuryReaction,
     UnsupportedRangerReaction,
+    UnsupportedSnapGroups,
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
