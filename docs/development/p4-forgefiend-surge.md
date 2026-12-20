@@ -4,6 +4,14 @@ Use the frozen candidate on `codex/p4-forgefiend-surge` with Core 49.3.0 at `c34
 
 This case covers one oval Forgefiend, five Rangers and a single direct ground path. Other Surge sources, multiple targets or moving models, waypoints, the following Movement action and Linux are outside this check. Core determines the allowance, validates the path and advances play. The preview is advisory.
 
+## Verified Windows copy
+
+The Windows x64 Development Game built from `91f84f5` has 50 files (993,764,529 bytes). The nested executable SHA-256 is `a37488035b5f18ca05b06d17bb9a7913e7a742261fee3b1dcd4da5d039d52065`. On this workstation, start Core and prepare a fresh disposable game using the two-terminal setup below. Use this absolute command in place of the final two launcher lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4surgepath\91f84f5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Use native Windows x64, PowerShell 7, Git, `uv`, native Python 3.14 and UE 5.8.3 with the existing C++ toolchain. Fetch `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` into the reference Core Git repository if needed. Leave its working tree unchanged. Keep existing 46/44.5/44.3 environments and packages intact.

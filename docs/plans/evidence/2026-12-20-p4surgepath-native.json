@@ -1,0 +1,136 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "03097a0b1d28f2aebfa4703a58cb42a0bb087337",
+  "criteria": "6dea165bcf54dc2ee9da2a24a9f8dcb7cc4fe39a",
+  "runtimeSource": "91f84f5c9f775d48dca386d14d07e830ffb91f9f",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 993764529,
+    "executableSha256": "a37488035b5f18ca05b06d17bb9a7913e7a742261fee3b1dcd4da5d039d52065",
+    "inventory": {
+      "privatePath": ".local/development/p4surgepath-outside-copy.json",
+      "sha256": "5b16070a2a866ee39e8deb7f63f87a15656c2eb71770e729db48ee6f8e2529ea"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4surgepath-package-result.json",
+      "sha256": "2e4d4f6b101ef17ffb12235e7af2cbc61e9a39c1bb0fabec3f457f17f9736006"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T065210Z-04d394d9/uat-stdout.log",
+      "sha256": "a23d1d85f6c9e900061fdf0ad70aa6ad9b65b09238d9f99bdf3db5299c213331"
+    },
+    "startedUtc": "2026-12-20T06:52:10.8220192Z",
+    "finishedUtc": "2026-12-20T06:54:07.6667693Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 15,
+    "Test-StartClient": 33,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 29,
+    "test_start_client.py": 26
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4surgepath-offline.json",
+    "sha256": "ed3c1f2e5cc6647aab36f5352bb5605a9c1d9a6ea307c3e0bfe0ee60fa232449"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T065457Z-fc7a1ac1349b4c578507dfac379389d5/result.json",
+        "sha256": "b930fc41671b7030f6bb4714371ae866679b351c6f2645fb9fe0cc2b3a862767"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T065504Z-b5749a668f4746219817faa8402ce8f0/result.json",
+        "sha256": "8870ff6583211abb44b6b1e748271386dfb7939e083f73b0d5f8fe2cd79e523d"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 202,
+      "report": {
+        "privatePath": ".local/development/p4surgepath-unit-20261220T065412Z/result.json",
+        "sha256": "c6017fd03ed8a2998657c13ed321de3cf0c01c15c2b1c8c9b6675150b8fe232e"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T065600Z-05ebc9c9fba74a5f8fe277e6e1b293a3/result.json",
+        "sha256": "d616c84c63a8378fea9db6c2a3c3165b42f6b597e2bc86555a797dd4d7f00e52"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4surgepath-attach-result.json",
+        "sha256": "934aab9ddf1a7797855be87c24b648d431228b9c46d3b843e69c22a70556da15"
+      }
+    },
+    "P4SurgePathSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4surgepath-ingress-20261220T070013Z/result.json",
+        "sha256": "df4ce8d92503bef49225abd09b9e237de2f965e44124dcb5980caee1f6d0afbd"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 521,
+    "report": {
+      "privatePath": ".local/development/p4surgepath-verifier.json",
+      "sha256": "c5c3b6ab30fd305b131fa12368ca1a07f68ed3ff0ef1f14cb57ac7d84280e93e"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "dedicatedOwner": {
+    "verified": {
+      "privatePath": ".local/development/core-host/20261220T065626Z-523701172a3a4f37bb67e0dfd65c02d1/receipt.json",
+      "sha256": "c68f3565978e9a2ab729a6ee3b87a4ccc1276900f3741eb592100414a2ba9404"
+    },
+    "normalExitSeconds": 4.826873,
+    "grace": 15,
+    "cleanup": 3
+  },
+  "liveOwnerStop": {
+    "privatePath": ".local/development/p4surgepath-real-outer-stop.json",
+    "sha256": "fffc68d7294f8480095f6c9e7a2e509aafa838e397667f4312cb6b95ef7a6201"
+  },
+  "testsFinishedUtc": "2026-12-20T07:01:02.1266623Z",
+  "liveVerification": {
+    "privatePath": ".local/development/p4surgepath-real-recovery-check.json",
+    "sha256": "6334009522e41b01065b82d6c282fcada752dca6b7032df666596d1b7b6f78ae"
+  },
+  "observations": "PASS - both players confirm B's target, one 3-inch Surge and B's unanswered Movement choice.",
+  "buildNotes": "The build repeated C4701 warnings in the existing E02 proof.",
+  "automatedPassed": 931,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4surgepath-code.md",
+      "sha256": "6ce17b83c07069ff27b5ca1fd8b63039ed9909df8f4c6bdd7a82e6884af63922"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4surgepath-req.md",
+      "sha256": "11f1dc17810a97a5a90cfc114424c27760cde7e1de551ea79bf73ff7ef42f093"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-forgefiend-surge.md for the Windows build, copy, Unit, Camera and live test commands. Test-ClientPackage also ran with Attach on dedicated port 19159.",
+    "Run each named tests/migration/Test-*.ps1 under offlinePassed and python -B -m unittest discover -s tests/migration -p test_start_client.py.",
+    "For the long dedicated live test only the server owner used ./scripts/Stop-CoreDevelopmentServer.ps1 -ReceiptPath $hostInfo.receiptPath -GraceSeconds 15 with the separate owner receipt."
+  ],
+  "limits": "Tied targets, other units, flight, waypoints, further Movement actions and Linux remain unverified.",
+  "superseded": []
+}
