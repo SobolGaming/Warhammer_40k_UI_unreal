@@ -91,10 +91,12 @@ $exe = (Get-Content -LiteralPath ./.local/p3overlap-client-executable.txt -Raw).
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p3overlap-native.json) and [P3-SEL6-V1 and V2](../plans/evidence/2026-12-20-p3overlap-visible.json) passed. Reproduction is optional.
+
 ## P3-SEL6-V1 — Inspect an overlap
 
 1. Enter the printed session ID and select **Open existing session** as A. Check for five placed and nine unplaced models. Do not enter placement mode. Note the revision and zero accepted actions.
-2. Use a wide window. Click empty board space to focus, then zoom in while keeping B's blue tokens near the far edge on screen. Point where two bases overlap in this view. Look for **2 models here. Click again to cycle.** The five positions in inches are (3, 3), (3, 4.8), (3, 6.6), (4.8, 3) and (4.8, 4.8).
+2. Use a wide window. Click empty board space to focus, then zoom in while keeping B's blue tokens near the far edge on screen. Point where two bases overlap in this view. With the tested 1919 × 1125 outer window, click empty board space to focus, zoom in three wheel steps from the default framing and point near window pixel (1456, 221), between the two left-hand blue tokens. The intersection can be just one or two pixels deep. Look for **2 models here. Click again to cycle.** The five positions in inches are (3, 3), (3, 4.8), (3, 6.6), (4.8, 3) and (4.8, 4.8).
 3. Left-click once and record the position shown by the inspector. Move the pointer to another token without clicking and verify that the inspector keeps the first selection. Return to the same overlap. Click once for the other model, then once again for the first. Check the selected model in the inspector each time.
 
 ## P3-SEL6-V2 — Reset selection
