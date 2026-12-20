@@ -633,6 +633,14 @@ public:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
                         case ELiveCoreDecisionPresentation::Counteroffensive:
                             if (!Value.Counteroffensive) { return FText::GetEmpty(); }
+                            if (!Value.Counteroffensive->bDiagnostic)
+                            {
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Counteroffensive   /   %d CP\nB's Fight phase. B has fought. A may respond.\n")
+                                    TEXT("A's eligible Lord of Skulls    %s\n")
+                                    TEXT("Decline without spending CP. Target selection is unavailable."),
+                                    Value.Counteroffensive->Cost, *Value.Counteroffensive->EligibleUnitId));
+                            }
                             return FText::FromString(FString::Printf(
                                 TEXT("Counteroffensive   /   %d CP\nB's Fight phase. B has fought.\nA's only eligible unit    %s\n")
                                 TEXT("Target selection is unavailable. Disposable games only. Core 49.3.0 rejects this decline (HTTP 400). ")
@@ -1632,6 +1640,8 @@ public:
         if (const auto Decline = State().CurrentDecline())
         {
             const TWeakPtr<const FLiveCoreDeclineOffer> Offer = Decline;
+            const TCHAR* DeclineLabel = Decline->bDiagnostic ? TEXT("Send decline now (diagnostic)") :
+                State().Counteroffensive ? TEXT("Decline Counteroffensive") : TEXT("Decline Fire Overwatch");
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(SButton)
                 .IsEnabled_Lambda([this]() { return !State().bBusy && !State().bUnknown && !State().bHandoffPending; })
@@ -1641,8 +1651,7 @@ public:
                     if (Pinned && Scene && Scene->Session.IsValid()) { Scene->Session->DeclineStratagem(*Pinned); }
                     return FReply::Handled();
                 })
-                [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(Decline->bDiagnostic
-                    ? TEXT("Send decline now (diagnostic)") : TEXT("Decline Fire Overwatch")))]];
+                [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(DeclineLabel))]];
         }
         for (int32 Index = 0; Index < State().Options.Num(); ++Index)
         {

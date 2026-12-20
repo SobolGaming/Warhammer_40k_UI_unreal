@@ -8,7 +8,9 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[End of turn scoring order](docs/development/p5-score-order.md)** lets B choose whether Outmanoeuvre or fixed Bring It Down resolves first when both are due after the Fight. Core handles the scoring. The [public points display](docs/development/p5-public-points.md) above the mission shows both players’ command points (CP) and victory points (VP). It clears while a view reloads or changes hands.
 
-**[Counteroffensive diagnostic](docs/development/p5-counteroffensive.md)** shows the eligible vehicle and CP price after the enemy fights. The current Core blocks the documented decline. Test once in a disposable game and expect the reaction to remain open. See [Core #868](https://github.com/SobolGaming/Warhammer_40k_AI/issues/868).
+**[Decline Counteroffensive on Core 49.4.0](docs/development/p5-counteroffensive-494.md)** after the opposing Lord of Skulls fights. A can inspect the eligible vehicle, decline the response without spending 2 CP and continue to Remaining Combats. Target submission remains unavailable.
+
+**[Counteroffensive diagnostic on 49.3.0](docs/development/p5-counteroffensive.md)** shows the eligible vehicle and CP price after the enemy fights. This earlier Core blocks the documented decline. Test once in a disposable game and expect the reaction to remain open. See [Core #868](https://github.com/SobolGaming/Warhammer_40k_AI/issues/868).
 
 **[Paid invulnerable save](docs/development/p5-melee-save.md)** shows A's original save roll, paid replacement, Core result and cost on the verified Strike route. Refresh or handoff clears the result.
 
@@ -126,7 +128,7 @@ For [one rectangular model](docs/development/p4-rectangular-normal-move.md), **N
 
 **P3c adds read-only model inspection.** Left-click a blue model token to highlight it in green and inspect its supplied ID, owner, position in inches and facing in degrees. Click empty space to clear. Refresh or handoff also clears the selection. New games start with unplaced models. The [P3c guide](docs/development/p3c-manual-testing.md) includes a test position with five placed models.
 
-**Player sessions can opt into Core 49.4.0.** Follow the [player guide](docs/development/p10-core494-client.md) to build and copy a matching package. Prepare a separate [49.4.0 development runtime](docs/development/p10-core494-runtime.md) and pass `-CoreVersion 49.4.0` for Managed or trusted Attach. Stay on one exact build per session. Catalog health alone cannot verify a service. Delayed spectator remains on 49.3.0 Attach. The only supported response to a parameterized stratagem target on 49.4.0 is declining the reviewed Fire Overwatch window.
+**Player sessions can opt into Core 49.4.0.** Follow the [player guide](docs/development/p10-core494-client.md) to build and copy a matching package. Prepare a separate [49.4.0 development runtime](docs/development/p10-core494-runtime.md) and pass `-CoreVersion 49.4.0` for Managed or trusted Attach. Stay on one exact build per session. Catalog health alone cannot verify a service. Delayed spectator remains on 49.3.0 Attach. The reviewed Fire Overwatch and Counteroffensive windows support declining on 49.4.0.
 
 **The preview defaults to Core 49.3.0** at [`c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md). The previous [P3b guide](docs/development/p3b-manual-testing.md) records the contract upgrade and its separate package. See the [canonical migration plan](docs/plans/unreal-migration-plan.md) for the current results and prepared workstation copy.
 

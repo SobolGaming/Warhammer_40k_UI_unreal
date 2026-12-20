@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 438, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 441, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CO494 — Decline Counteroffensive and return to Fight
+
+[PR #95](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/95) merged at 2026-12-20 08:34:03 UTC as `8ee4d86a3ad486e07a964adf376ded37425f60cd`. Branch `codex/p5-counteroffensive-494` starts there. Exercise [Core’s fix for #868](https://github.com/SobolGaming/Warhammer_40k_AI/issues/868) on **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. The existing 49.3.0 [diagnostic result](../development/p5-counteroffensive.md) stays tied to the old pin. Exclude accepting a target, other reactions, Charge, spectators and default promotion. On 2026-12-20 [Core main at 155da9e](https://github.com/SobolGaming/Warhammer_40k_AI/commit/155da9edf6ee77b64ec2a54c3256bfd7633f7c0c) was one commit ahead. It touched the Cavalcade comparison, fixture, performance assessment and policy test only. Keep the verified runtime pin.
+
+### Implementation
+
+- [x] Offer a normal decline only to the current responder at the reviewed Fight window after the enemy unit has fought. Show the eligible unit and published CP cost. Require both updated 49.4.0 schema references, the original binding identifiers, a declinable proposal and an exact game, actor, request and revision. Keep other or malformed requests read-only.
+- [x] Send one existing single-key decline on deliberate input. Retire only after a matched acceptance for the verified game with a newer player revision, then refresh the current viewer. Preserve the original command and HTTP diagnostic on uncertainty. Hide stale controls and retain the 49.3.0 diagnostic behavior.
+- [x] Prepare a disposable two-player game and verify both independent public histories for exactly one decline, no use or CP spend, unchanged positions and wounds and A’s unanswered Remaining Combats choice.
+
+### Verification
+
+- [x] Obtain fresh CODE and requirements reviews, run fixture and launcher checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed and Attach. Run the dedicated live 49.4.0 decline test and verify both players. Retain coverage for the earlier diagnostic.
+- [x] **P5-CO494-V1 — Inspect the offer.** Open as A after B’s Sweep. Check B remains active, A sees one ordinary decline, an eligible unit and the 2 CP cost. Refresh, hand off privately to B and verify B waits. Return to A and check the offer persists without an HTTP error forecast.
+- [x] **P5-CO494-V2 — Decline once.** Decline once as A. Expect HTTP 200 and one acceptance. Check both sides keep 2 CP, vehicle poses and wounds stay fixed and the decline disappears. Leave A’s next Fight activation unanswered. Verify both histories and normal host cleanup.
+
+Codex runs both merge-blocking checks on the Windows x64 packaged candidate, one visible game for up to ten minutes. Follow the [prerequisites, complete build, copy, launch and evidence procedure](../development/p5-counteroffensive-494.md). Record UTC date, tester, source, Core identity, executable hash, results and private evidence. No owner judgment is required. Linux remains untested.
+
+### Windows verification
+
+[PR #96](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/96) uses runtime `861dfeb9e331f48644a773db512dd5dc92afa1ec` on Windows x64 with UE 5.8.3. Codex verified [all 1006 automated checks and both independent reviews](evidence/2026-12-20-p5co494-native.json) on 2026-12-20 UTC. An earlier rehearsal failed the event check during setup, before the decline. A single cursor could outlive [Core’s retention window](https://github.com/SobolGaming/Warhammer_40k_AI/blob/743670faed17002c2dfbb846c682e4aa34f8c23e/src/warhammer40k_core/adapters/server_sync.py#L230-L244). The reason code was unavailable. The revised verifier joins consecutive segments from each player throughout the Sweep. The Unreal test verified A’s Counteroffensive decline on 49.4.0 and both players’ subsequent views. The first 49.3.0 preparation ended with A destroyed before any offer. That game is untested. The separate 49.3.0 diagnostic on a fresh game reproduced HTTP 400 with the original decision unchanged. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 994,275,505 bytes. The executable SHA-256 is `aaadadbf5ee36377acc6986a3d0ea1f9b2337ab87e9fe7a0cc08b1f2afde8632`. After the [dedicated game setup](../development/p5-counteroffensive-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5co494\861dfeb\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-CO494-V1 and P5-CO494-V2 passed](evidence/2026-12-20-p5co494-visible.json) using Computer Use from 09:15:45 to 09:17:34 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `861dfeb` at checkpoint `61201f5` with a separate Core 49.4.0 host. A saw B’s Fight phase, the sole eligible Lord of Skulls, the 2 CP cost and one ordinary decline without a 49.3 warning. Refresh and both private handoffs preserved the offer at A’s revision 448 with zero acceptances. Both handoff screens hid the board. B could only wait. One decline cleared the controls while awaiting Core. HTTP 200, one acceptance and revision 454 followed. The inspector showed unchanged positions and wounds, with A at 14 of 24 and B at 24 of 24. Both retained 2 CP. A’s Remaining Combats choice highlighted the correct model and stayed unanswered. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 21 screenshots. No owner retest is required.
 
 ## P5-OW494 — Decline Fire Overwatch and continue to Shooting
 

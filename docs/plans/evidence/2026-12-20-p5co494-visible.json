@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "8ee4d86a3ad486e07a964adf376ded37425f60cd",
+  "criteria": "e39943b6ace2957a795790604b490dbc8e3e081f",
+  "runtimeSource": "861dfeb9e331f48644a773db512dd5dc92afa1ec",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 994275505,
+    "executableSha256": "aaadadbf5ee36377acc6986a3d0ea1f9b2337ab87e9fe7a0cc08b1f2afde8632",
+    "inventory": {
+      "privatePath": ".local/development/p5co494-outside-copy.json",
+      "sha256": "767455b6e28f4f68110fccd2e9042a61437e9f669a52821abbe0e0fcea3b2996"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5co494-package-result.json",
+      "sha256": "fde5f0a2f20ac8e7e8f74156542ab43aa317c7c2becb4f45d49d76c3f58f4368"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "61201f5fc5fe3bd674db0c6423cd1f470ee5ae81",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5co494-visible-20261220T091545Z-80b34e0d16f949de90e66d8e0e846ab2/result.json",
+    "sha256": "dff02efd59f6bb8e1984ba78719236a2a3901e19b1611da7a0675e81179e33da"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T09:15:45.5965436Z",
+    "finishedUtc": "2026-12-20T09:17:34.7008030Z",
+    "gameLifetimeSeconds": 106.6513053,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 21,
+    "index": {
+      "privatePath": ".local/development/p5co494-visible-captures/index.json",
+      "sha256": "4635339229e36e56a4e281b04d19ff87b430b0abe06b4ffa848c65471dc61cb9"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5co494-screen-verify.json",
+    "sha256": "964ea200f598075359c3cbd8500e8ed256b1132af135d0caf700ff65f4249a72"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5co494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T09:17:38.5953431Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5co494-visible-20261220T091545Z-80b34e0d16f949de90e66d8e0e846ab2/native.log",
+    "sha256": "74fcb34dab3f228e0a4dea12e841ab7d041989bb5b7807e96292251b99344ad5"
+  },
+  "closeMarkers": 1,
+  "P5-CO494-V1": "A saw B’s Fight phase, the sole eligible Lord of Skulls, the 2 CP cost and one ordinary decline without a 49.3 warning. Refresh and both private handoffs preserved the offer at A’s revision 448 with zero acceptances. Both handoff screens hid the board. B could only wait.",
+  "P5-CO494-V2": "One decline cleared the controls while awaiting Core. HTTP 200, one acceptance and revision 454 followed. The inspector showed unchanged positions and wounds, with A at 14 of 24 and B at 24 of 24. Both retained 2 CP. A’s Remaining Combats choice highlighted the correct model and stayed unanswered.",
+  "limits": "Windows x64. Counteroffensive decline only. No target, activation, CP expenditure, Linux or spectator coverage."
+}

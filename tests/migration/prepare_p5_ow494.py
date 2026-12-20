@@ -54,8 +54,8 @@ def metadata(meta, session, actor, state="active"):
             and scope["player_id"] == (None if actor == core.ADMIN else actor), "wrong build, session or viewer")
 
 
-def command(session, actor, revision, submission, key=None):
-    cid = PREFIX + secrets.token_hex(16)
+def command(session, actor, revision, submission, key=None, *, prefix=PREFIX):
+    cid = prefix + secrets.token_hex(16)
     operation = {"start_session": "start_session", "finite_option": "submit_finite_decision",
                  "parameterized_payload": "submit_parameterized_decision"}[submission["submission_kind"]]
     result = core.request(actor, f"/sessions/{session}/commands", dict(

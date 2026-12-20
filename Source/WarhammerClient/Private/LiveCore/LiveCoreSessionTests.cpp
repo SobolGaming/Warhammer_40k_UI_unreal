@@ -6174,17 +6174,111 @@ bool FLiveCoreOverwatch494Test::RunTest(const FString& Parameters)
     TestTrue(TEXT("Only one decline key, without a target, proposal or cost"), Body->Values.Num() == 1 &&
         Body->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive));
 
-    FPileInControl Fight;
-    if (!BuildCounterControl(*this, Fight)) { return false; }
-    Fight.Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
-    const auto Counter = Fight.Pending->GetObjectField(TEXT("interaction"));
-    Counter->GetObjectField(TEXT("constraints"))->SetStringField(Field, Submission);
-    Counter->GetArrayField(TEXT("submission_variants"))[0]->AsObject()->SetStringField(Field, Submission);
-    TestTrue(TEXT("49.4 Counteroffensive remains read-only even with matching schema refs"),
-        LiveCoreProtocol::ReadProjection(Serialize(Fight.Root.ToSharedRef()), Fight.State.SessionId, Fight.State, Error,
-            Fight.Actor, TEXT("game-1"), nullptr, nullptr, Profile::Core494) &&
-        Fight.State.DecisionPresentation == Presentation::ParameterizedUnsupported &&
-        !Fight.State.CurrentDecline() && Fight.State.Options.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCounter494Test,
+    "Warhammer.LiveCore.Unit.Fight.CounterOffer494", LiveSessionTestFlags)
+bool FLiveCoreCounter494Test::RunTest(const FString& Parameters)
+{
+    using Profile = LiveCoreProtocol::ECoreProfile;
+    using Presentation = ELiveCoreDecisionPresentation;
+    FPileInControl C;
+    if (!BuildCounterControl(*this, C)) { return false; }
+    const auto Legacy = C.State.Counteroffensive;
+    TestTrue(TEXT("The default remains a diagnostic"), Legacy->bDiagnostic);
+    C.Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    C.View->SetArrayField(TEXT("nested_interaction_requests"), TArray<TSharedPtr<FJsonValue>>{});
+    const auto Units = C.View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Details = C.View->GetObjectField(TEXT("model_display_by_id"));
+    for (const auto& Row : {Units->GetObjectField(*C.Unit), Units->GetObjectField(*C.Target),
+        Details->GetObjectField(TEXT("m1")), Details->GetObjectField(TEXT("m5"))})
+    { Row->SetStringField(TEXT("datasheet_id"), TEXT("000002642")); }
+    const auto UI = C.Pending->GetObjectField(TEXT("interaction"));
+    const auto Constraints = UI->GetObjectField(TEXT("constraints"));
+    const auto Variant = UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject();
+    const TCHAR* Field = TEXT("proposal_schema_ref");
+    const TCHAR* Submission = TEXT("proposal-payload.schema.json#/$defs/stratagem_target_submission");
+    FString Error;
+    auto Read = [&](Profile Version)
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(C.Root.ToSharedRef()), C.State.SessionId, C.State,
+            Error, C.Actor, TEXT("game-1"), nullptr, nullptr, Version);
+    };
+    auto Unsupported = [&](Profile Version)
+    {
+        return Read(Version) && C.State.DecisionPresentation == Presentation::ParameterizedUnsupported &&
+            !C.State.Counteroffensive && !C.State.Overwatch && !C.State.CurrentDecline() && C.State.Options.IsEmpty();
+    };
+    TestTrue(TEXT("Old schema cannot arm a normal decline"), Unsupported(Profile::Core494));
+    for (const auto& Part : {Constraints, Variant})
+    {
+        const auto Original = Part->TryGetField(Field);
+        Part->SetStringField(Field, Submission);
+        TestTrue(TEXT("Mixed schema references cannot arm either profile"),
+            Unsupported(Profile::Core493) && Unsupported(Profile::Core494));
+        Part->SetField(Field, Original);
+    }
+    Constraints->SetStringField(Field, Submission);
+    Variant->SetStringField(Field, Submission);
+    TestTrue(TEXT("Corrected schema needs exact 49.4"), Unsupported(Profile::Invalid) && Unsupported(Profile::Core493));
+    auto Offered = [&]()
+    {
+        return Read(Profile::Core494) && C.State.DecisionPresentation == Presentation::Counteroffensive &&
+            C.State.Counteroffensive && !C.State.Counteroffensive->bDiagnostic && !C.State.Overwatch &&
+            C.State.Counteroffensive->EligibleUnitId.Equals(C.Unit, ESearchCase::CaseSensitive) &&
+            C.State.Counteroffensive->Cost == 2 && C.State.Options.IsEmpty();
+    };
+    if (!TestTrue(TEXT("A's single 2 CP offer"), Offered())) { return false; }
+    const auto First = C.State.Counteroffensive;
+    auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TSharedPtr<FJsonValue>& Wrong)
+    {
+        const auto Original = Row->TryGetField(Key);
+        Row->SetField(Key, Wrong);
+        TestTrue(Label, Unsupported(Profile::Core494));
+        Row->SetField(Key, Original);
+    };
+    const auto Payload = C.Pending->GetObjectField(TEXT("payload"));
+    const auto Catalog = C.Proposal->GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition"));
+    const auto Trigger = C.Proposal->GetObjectField(TEXT("context"))->GetObjectField(TEXT("trigger_payload"));
+    const auto Wrong = MakeShared<FJsonValueString>(TEXT("other"));
+    Block(TEXT("Outer game"), C.Root, TEXT("game_id"), Wrong);
+    Block(TEXT("Turn"), C.View, TEXT("active_player_id"), MakeShared<FJsonValueString>(C.Actor));
+    Block(TEXT("Nested interaction"), C.View, TEXT("nested_interaction_requests"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Variant identity"), Variant, TEXT("variant_id"), MakeShared<FJsonValueString>(TEXT("stratagem_target_submission")));
+    Block(TEXT("Proposal identity"), C.Proposal, TEXT("proposal_kind"), Wrong);
+    Block(TEXT("Unexpected binding"), C.Proposal, TEXT("target_binding"), Wrong);
+    Block(TEXT("Different request"), C.Proposal, TEXT("request_id"), Wrong);
+    Block(TEXT("Mandatory reaction"), Payload, TEXT("declinable"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Missing handler consent"), Payload->GetObjectField(TEXT("handler_payload")),
+        TEXT("declinable"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Changed window"), Trigger, TEXT("trigger_event_id"), Wrong);
+    Block(TEXT("Unknown eligible unit"), Trigger, TEXT("eligible_unit_instance_ids"), MakeShared<FJsonValueNull>());
+    Block(TEXT("Different CP cost"), Catalog, TEXT("command_point_cost"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Different unit"), Units->GetObjectField(*C.Unit), TEXT("datasheet_id"), Wrong);
+    Block(TEXT("Different model"), Details->GetObjectField(TEXT("m1")), TEXT("datasheet_id"), Wrong);
+    Block(TEXT("Wrong rules unit"), C.Models->GetObjectField(TEXT("m1")), TEXT("rules_unit_instance_id"), Wrong);
+    Block(TEXT("Contradictory constraint"), Constraints, TEXT("exact_model_count"), MakeShared<FJsonValueNumber>(2));
+    if (!TestTrue(TEXT("Fresh control after same-revision refresh"), Offered() &&
+        C.State.ProjectionRevision == First->Revision)) { return false; }
+    const auto Current = C.State.Counteroffensive;
+    auto Encode = [&](const FLiveCoreDeclineOffer& Offer)
+    { return LiveCoreProtocol::MakeStratagemDecline(C.State, Offer, TEXT("counter-494")); };
+    TestTrue(TEXT("Stale controls cannot act"), Encode(*Legacy).IsEmpty() && Encode(*First).IsEmpty());
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("Only A's current request and revision"), E01::ReadCommandEnvelope(Encode(*Current),
+        Envelope, ParseError, E01::EWireProfile::Contract49) && Envelope.ExpectedSessionRevision == 79 &&
+        Envelope.RequestId.IsSet() && Envelope.RequestId->Equals(C.Request, ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    TestTrue(TEXT("One decline key without cost or target"), Body->Values.Num() == 1 &&
+        Body->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive));
+    C.Actor = TEXT("player-b");
+    C.View->SetStringField(TEXT("viewer_player_id"), C.Actor);
+    TestTrue(TEXT("B waits without A's controls"), Read(Profile::Core494) &&
+        C.State.DecisionPresentation == Presentation::OtherActor && !C.State.CurrentDecline() &&
+        !C.State.Counteroffensive && C.State.Options.IsEmpty() && Encode(*Current).IsEmpty());
     return true;
 }
 
