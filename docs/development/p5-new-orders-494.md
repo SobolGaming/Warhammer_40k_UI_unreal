@@ -10,6 +10,8 @@ The whole Windows x64 Development package has 50 files and 998,095,537 bytes. Th
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5orders494\ce57bf3\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
 
+**Paid redraws remain unverified.** A synthetic check on Core 49.4.0 showed that a selection hidden in the opponent’s card view was present in the opponent’s discard and replacement event projections. See [Core #877](https://github.com/SobolGaming/Warhammer_40k_AI/issues/877). Use disposable local games and the free choice only. Before accepting either paid path, verify owner-only choices stay private across current state, events and both player histories, and verify any required setup on the newly drawn card.
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -83,6 +85,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
 $exe = (Get-Content -LiteralPath ./.local/p5orders494-client-executable.txt -Raw).Trim()
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
+
+[Automated checks](../plans/evidence/2026-12-20-p5orders494-native.json) and [P5-TAC2-V1 and V2](../plans/evidence/2026-12-20-p5orders494-visible.json) passed. Reproduction is optional.
 
 ## P5-TAC2-V1 — Identify both targets
 
