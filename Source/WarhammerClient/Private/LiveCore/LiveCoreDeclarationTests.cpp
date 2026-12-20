@@ -352,7 +352,8 @@ bool LoadSnap(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FS
 }
 
 // Synthetic alternative after B declines. Both ledgers still show one CP.
-bool LoadInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game, bool bAssault, bool bAllEligible = false)
+static bool BuildInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game,
+    bool bAssault, bool bAllEligible)
 {
     TSharedPtr<FJsonObject> Fixture;
     if (!LiveCoreOverwatchTest::Build(Test, Root, Game) || !LoadDeclaration(Fixture)) { return false; }
@@ -390,6 +391,12 @@ bool LoadInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, 
             {MakeShared<FJsonValueString>(TEXT("core-rules:benefit-of-cover"))});
     }
     return true;
+}
+
+// Shared fixture entry point for the creation and receipt tests.
+bool LoadInPhaseSquad(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& Game, bool bAssault)
+{
+    return BuildInPhaseSquad(Test, Root, Game, bAssault, false);
 }
 
 bool ScoutRifles(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Proposal,
@@ -472,7 +479,7 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     using namespace LiveCoreDeclarationTest;
     using namespace LiveCoreProtocol;
     TSharedPtr<FJsonObject> Root;
-    if (!Test.TestTrue(TEXT("Synthetic Scout offer"), LoadInPhaseSquad(Test, Root, TEXT("game-Test"), bAssault, EligibleCount == 5))) { return false; }
+    if (!Test.TestTrue(TEXT("Synthetic Scout offer"), BuildInPhaseSquad(Test, Root, TEXT("game-Test"), bAssault, EligibleCount == 5))) { return false; }
     // Candidates are reversed relative to the inventory in this fixture.
     const auto Proposal = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));
     auto Candidates = Proposal->GetArrayField(TEXT("target_candidates"));
@@ -505,7 +512,7 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
         State.Shooting->Weapons.Num() == 5 && State.Shooting->EligibleCount == EligibleCount && State.Shooting->EligibleIndex == INDEX_NONE))
     { return false; }
     const auto Offer = State.Shooting;
-    const auto& Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
+    const auto Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
     Test.TestEqualSensitive(TEXT("A shoots"), Offer->UnitId, FString(TEXT("army-alpha:scout-redeploy-unit")));
     Test.TestEqualSensitive(TEXT("B is targeted"), Offer->TargetUnitId, FString(TEXT("army-beta:scout-redeploy-unit")));
     Test.TestEqualSensitive(TEXT("Third copy stays unavailable"), Offer->Weapons[2].UnavailableReason, FString(TEXT("out_of_range")));
@@ -597,6 +604,23 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     Test.TestTrue(TEXT("Same-revision refresh invalidates both choices"), Review.Begin(Offer, {}, Hold) && Read() &&
         State.Shooting && State.Shooting->Revision == Offer->Revision && !Review.Matches(State.Shooting) &&
         MakeShootingCommand(State, *Offer, Command, {}, Hold).IsEmpty() && MakeShootingCommand(State, *Offer, Command, {0}).IsEmpty());
+    if (EligibleCount == 1)
+    {
+        // Only the inventory order changes. The last row is now the only available copy.
+        auto Reordered = Weapons;
+        Reordered.Swap(0, 4);
+        Proposal->SetArrayField(TEXT("available_weapons"), Reordered);
+        TArray<int32> Chosen;
+        const FString Copy = Reordered[4]->AsObject()->GetStringField(TEXT("weapon_instance_id"));
+        Test.TestTrue(TEXT("An available last rifle still requires its own explicit toggle"),
+            Read() && State.Shooting && State.Shooting->EligibleIndex == INDEX_NONE &&
+            !State.Shooting->ToggleSelection(Chosen, 0) && Chosen.IsEmpty() &&
+            State.Shooting->ToggleSelection(Chosen, 4) && Chosen.Num() == 1 && Chosen[0] == 4 &&
+            Review.Begin(State.Shooting, Chosen) && Review.Includes(4) &&
+            MakeShootingCommand(State, *State.Shooting, Command).IsEmpty() &&
+            MakeShootingCommand(State, *State.Shooting, Command, Chosen).Contains(Copy, ESearchCase::CaseSensitive));
+        Review.Cancel();
+    }
     if (bAssault)
     {
         FLiveCoreState Legacy;
