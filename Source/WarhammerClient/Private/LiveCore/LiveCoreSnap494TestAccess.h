@@ -15,6 +15,7 @@ inline constexpr TCHAR PlayerA[] = TEXT("player-a");
 inline constexpr TCHAR PlayerB[] = TEXT("player-b");
 inline constexpr TCHAR SingleGame[] = TEXT("WH_P5SNAP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
+inline constexpr TCHAR NormalOrderGame[] = TEXT("WH_P5NORMALORDER494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SquadGame[] = TEXT("WH_P5SQUAD494_DISPOSABLE_SESSION");
 inline constexpr TCHAR RerollGame[] = TEXT("WH_P5REROLL494_DISPOSABLE_SESSION");
 inline constexpr TCHAR AllocateGame[] = TEXT("WH_P5ALLOCATE494_DISPOSABLE_SESSION");
@@ -36,12 +37,12 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
         !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
-    { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh paid Overwatch game on port 19159.")); return false; }
-    const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame, AllocateGame, RerollGame, SquadGame};
+    { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh disposable Scout game on port 19159.")); return false; }
+    const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame, AllocateGame, RerollGame, SquadGame, NormalOrderGame};
     for (const TCHAR* Other : Games)
     {
         if (!Exact(Variable, Other) && Exact(Id, FPlatformMisc::GetEnvironmentVariable(Other)))
-        { Test.AddError(TEXT("Prepare separate disposable games for each Snap test.")); return false; }
+        { Test.AddError(TEXT("Prepare separate disposable games for each Scout shooting test.")); return false; }
     }
     return true;
 }
@@ -109,6 +110,33 @@ struct FLiveCoreSnap494TestAccess
             ReceiptStatus = State.LastHttpStatus;
             ReceiptRevision = State.SessionRevision;
         }
+    }
+
+    bool CurrentNormal(const FLiveCoreState& State, const FString& Id, bool bA, bool bAfter) const
+    {
+        using LiveCoreSnap494Integration::Exact;
+        using LiveCoreSnap494Integration::PlayerA;
+        using LiveCoreSnap494Integration::PlayerB;
+        const auto& Points = State.PublicPoints;
+        if (!Warhammer::LiveCore::CanInspect(State) || State.bCanReconcile || !State.Error.IsEmpty() ||
+            !State.RecordedCommandError.IsEmpty() || State.LastHttpStatus != 200 || !Exact(State.SessionId, Id) ||
+            !Exact(State.ViewerPlayerId, bA ? PlayerA : PlayerB) || !Exact(State.Phase, TEXT("battle / shooting")) ||
+            State.RequestId.IsEmpty() || State.RequestType.IsEmpty() || State.Models.Num() != 10 || State.UnplacedModelCount != 4 ||
+            State.Deployment || State.Overwatch || State.Counteroffensive || State.Melee || State.AttackDice || State.AttackCount ||
+            !Points || !Exact(Points->ViewerPlayerId, State.ViewerPlayerId) || !Exact(Points->SessionId, Id) ||
+            Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion ||
+            Points->CommandA != 1 || Points->CommandB != 1 || Points->VictoryA != 0 || Points->VictoryB != 0 ||
+            bUnexpected || Posts != (bAfter ? 1 : 0) ||
+            ProjectionsAfterPost != (bAfter ? (bA ? 1 : 2) : 0))
+        { return false; }
+        if (bAfter && bA)
+        {
+            return ReceiptStatus == 200 && ReceiptRevision == State.ProjectionRevision &&
+                State.bLastCommandHasOutcome && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+                State.AcceptedActionCount == 1;
+        }
+        return !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted &&
+            State.AcceptedActionCount == 0;
     }
 
     bool Current(const FLiveCoreState& State, const FString& Id, bool bA, bool bAfter) const

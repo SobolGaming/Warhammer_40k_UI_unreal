@@ -795,6 +795,8 @@ public:
                             return FText::FromString(TEXT("Cannot verify these Scouts. Refresh to check the current model choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour:
                             return FText::FromString(TEXT("Cannot verify this armour save. Refresh to check the current choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedNormalGroups:
+                            return FText::FromString(TEXT("Cannot verify these Normal shooting groups. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedSnapGroups:
                             return FText::FromString(TEXT("Cannot verify these Fire Overwatch groups. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedRangerReaction:
@@ -852,6 +854,12 @@ public:
                             if (Value.WeaponGroups.IsSet())
                             {
                                 const auto& Groups = Value.WeaponGroups.GetValue();
+                                if (Groups.bNormalSquad)
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("Normal shooting   /   Bolt rifles\nShooter   /   %s\nTarget   /   %s\n\nChoose the first of %d rifles by position (in). Submit now fires immediately."),
+                                        *Groups.ShooterId, *Groups.TargetId, Value.Options.Num()));
+                                }
                                 if (Groups.bOverwatchSnap)
                                 {
                                     return FText::FromString(FString::Printf(

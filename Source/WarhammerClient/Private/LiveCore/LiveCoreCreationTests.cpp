@@ -1214,31 +1214,34 @@ bool FLiveCoreNormalSquadReceiptsTest::RunTest(const FString& Parameters)
 namespace LiveCoreDeclarationTest
 {
 bool LoadSnapOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
+bool LoadNormalOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Count);
 bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
 bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
 }
 
-enum class ESnapReceipt { Group, Keep, Reroll, Allocate };
-static bool CheckSnapReceipt(FAutomationTestBase& Test, ESnapReceipt Path)
+enum class EScoutReceipt { Group, NormalGroup, Keep, Reroll, Allocate };
+static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
     using namespace LiveCoreDeclarationTest;
     namespace Wire = Warhammer::Migration::E01;
-    const bool bPay = Path == ESnapReceipt::Reroll;
-    const bool bSave = bPay || Path == ESnapReceipt::Keep;
-    const bool bAllocate = Path == ESnapReceipt::Allocate;
+    const bool bNormal = Path == EScoutReceipt::NormalGroup;
+    const bool bPay = Path == EScoutReceipt::Reroll;
+    const bool bSave = bPay || Path == EScoutReceipt::Keep;
+    const bool bAllocate = Path == EScoutReceipt::Allocate;
     const bool bDefender = bSave || bAllocate;
     FString Legacy, Id;
     TSharedPtr<FJsonObject> Metadata, Root;
     Wire::FReadError Error;
     if (!LoadActivePlayerMetadata(Test, Legacy, Id) ||
-        !Test.TestTrue(TEXT("Synthetic paid Scout decision"),
-            (bAllocate ? LoadScoutAllocation(Test, Root, 5) : bSave ? LoadSnapArmour(Test, Root, 4) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
+        !Test.TestTrue(TEXT("Synthetic Scout decision"),
+            (bAllocate ? LoadScoutAllocation(Test, Root, 5) : bSave ? LoadSnapArmour(Test, Root, 4) :
+                bNormal ? LoadNormalOrder(Test, Root, 2) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
     { return false; }
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto Options = Pending->GetArrayField(TEXT("options"));
-    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), bAllocate ? 5 : bSave ? 2 : 4)) { return false; }
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), bAllocate ? 5 : (bSave || bNormal) ? 2 : 4)) { return false; }
     // Exercise both option orders. The original offer lists the decline first.
     if (bPay)
     {
@@ -1248,8 +1251,8 @@ static bool CheckSnapReceipt(FAutomationTestBase& Test, ESnapReceipt Path)
         Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
         Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
     }
-    const int32 Selection = bAllocate ? 3 : bSave ? 0 : 2;
-    const TCHAR* Viewer = bDefender ? TEXT("player-a") : TEXT("player-b");
+    const int32 Selection = bAllocate ? 3 : bSave ? 0 : bNormal ? 1 : 2;
+    const TCHAR* Viewer = (bDefender || bNormal) ? TEXT("player-a") : TEXT("player-b");
     const FString Issued = Options[bPay ? 1 : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
@@ -1290,10 +1293,46 @@ static bool CheckSnapReceipt(FAutomationTestBase& Test, ESnapReceipt Path)
                 State.FiniteOptionLabel(bPay ? 1 : 0).Equals(TEXT("Keep die"), ESearchCase::CaseSensitive) &&
                 State.FiniteOptionLabel(bPay ? 0 : 1).Equals(TEXT("Command Re-roll (1 CP)"), ESearchCase::CaseSensitive))) { return false; }
         }
+        else if (bNormal)
+        {
+            if (!Test.TestTrue(TEXT("A selects the bearer at (1, 39) in the permuted pair"),
+                Access::UsesPlayerACredential(Client.Get()) && State.WeaponGroups && State.WeaponGroups->bNormalSquad &&
+                !State.WeaponGroups->bOverwatchSnap && State.FiniteOptionLabel(Selection).Equals(
+                    TEXT("X 1.00   Y 39.00\n2 attacks   /   5 visible   /   4 in range"), ESearchCase::CaseSensitive))) { return false; }
+        }
         else if (!Test.TestTrue(TEXT("B selects the group"), Access::UsesPlayerBCredential(Client.Get()) &&
             State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)) { return false; }
         Attempts.Reset();
         const FString Selected = State.Options[Selection].Id;
+        if (bNormal)
+        {
+            const auto RejectStale = [&]()
+            {
+                // Submit the altered ID too. Checking membership alone must not authorize a changed option.
+                const FString Choice = State.Options[Selection].Id;
+                Client->SelectOfferedOption(Choice);
+                return Test.TestTrue(TEXT("Stale group cannot dispatch"), Attempts.IsEmpty() &&
+                    Access::PendingBody(Client.Get()).IsEmpty() && State.WeaponGroups && State.Options.Num() == 2);
+            };
+            auto& Groups = State.WeaponGroups.GetValue();
+            const auto Valid = Groups;
+            State.ViewerPlayerId = TEXT("player-b");
+            if (!RejectStale()) { return false; }
+            State.ViewerPlayerId = Viewer;
+            Groups.NormalGameId = TEXT("other-game");
+            if (!RejectStale()) { return false; }
+            Groups = Valid;
+            --Groups.Revision;
+            if (!RejectStale()) { return false; }
+            Groups = Valid;
+            const FString OriginalRequest = State.RequestId;
+            State.RequestId = TEXT("view-request-") + FString::ChrN(64, TEXT('d'));
+            if (!RejectStale()) { return false; }
+            State.RequestId = OriginalRequest;
+            State.Options[Selection].Id = TEXT("attack-group:0123456789abcdef");
+            if (!RejectStale()) { return false; }
+            State.Options[Selection].Id = Selected;
+        }
         if (bDefender)
         {
             const auto RejectStale = [&]()
@@ -1345,6 +1384,7 @@ static bool CheckSnapReceipt(FAutomationTestBase& Test, ESnapReceipt Path)
             !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.SubmissionKind.Equals(TEXT("finite_option"), ESearchCase::CaseSensitive) &&
+            Command.Json->GetObjectField(TEXT("submission"))->Values.Num() == 2 &&
             Command.SessionId.Equals(Id, ESearchCase::CaseSensitive) && Command.ExpectedSessionRevision == Before &&
             Command.RequestId && Command.RequestId->Equals(Pending->GetStringField(TEXT("request_id")), ESearchCase::CaseSensitive) &&
             Command.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")).Equals(Issued, ESearchCase::CaseSensitive)))
@@ -1403,32 +1443,39 @@ static bool CheckSnapReceipt(FAutomationTestBase& Test, ESnapReceipt Path)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalOrderReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.NormalOrderReceipts494", CreationFlags)
+bool FLiveCoreNormalOrderReceiptsTest::RunTest(const FString&)
+{
+    return CheckScoutReceipt(*this, EScoutReceipt::NormalGroup);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOrderReceiptsTest,
     "Warhammer.LiveCore.Unit.Shooting.OverwatchOrderReceipts494", CreationFlags)
 bool FLiveCoreOverwatchOrderReceiptsTest::RunTest(const FString&)
 {
-    return CheckSnapReceipt(*this, ESnapReceipt::Group);
+    return CheckScoutReceipt(*this, EScoutReceipt::Group);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchKeepReceiptsTest,
     "Warhammer.LiveCore.Unit.Shooting.OverwatchKeepReceipts494", CreationFlags)
 bool FLiveCoreOverwatchKeepReceiptsTest::RunTest(const FString&)
 {
-    return CheckSnapReceipt(*this, ESnapReceipt::Keep);
+    return CheckScoutReceipt(*this, EScoutReceipt::Keep);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchRerollReceiptsTest,
     "Warhammer.LiveCore.Unit.Shooting.OverwatchRerollReceipts494", CreationFlags)
 bool FLiveCoreOverwatchRerollReceiptsTest::RunTest(const FString&)
 {
-    return CheckSnapReceipt(*this, ESnapReceipt::Reroll);
+    return CheckScoutReceipt(*this, EScoutReceipt::Reroll);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutAllocationReceiptsTest,
     "Warhammer.LiveCore.Unit.Shooting.ScoutAllocationReceipts494", CreationFlags)
 bool FLiveCoreScoutAllocationReceiptsTest::RunTest(const FString&)
 {
-    return CheckSnapReceipt(*this, ESnapReceipt::Allocate);
+    return CheckScoutReceipt(*this, EScoutReceipt::Allocate);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeDeclineReceiptTest,

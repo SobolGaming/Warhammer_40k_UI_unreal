@@ -32,7 +32,7 @@ public:
         if (State.bBusy) { return false; }
         const bool bA = Step != EStep::WaitB && Step != EStep::ResultB;
         const bool bAfter = Step == EStep::ResultA || Step == EStep::ResultB;
-        if (!Current(State, bA, bAfter))
+        if (!Requests.CurrentNormal(State, Id, bA, bAfter))
         { return Finish(TEXT("Expected the current Shooting view with both Scout squads and 1 CP each.")); }
         if (bAfter) { return Result(State, bA); }
 
@@ -89,30 +89,6 @@ public:
 
 private:
     enum class EStep { OpenA, RefreshedA, WaitB, ReturnA, ResultA, ResultB };
-
-    bool Current(const FLiveCoreState& State, bool bA, bool bAfter) const
-    {
-        const auto& Points = State.PublicPoints;
-        if (!Warhammer::LiveCore::CanInspect(State) || State.bCanReconcile || !State.Error.IsEmpty() ||
-            !State.RecordedCommandError.IsEmpty() || State.LastHttpStatus != 200 || !Exact(State.SessionId, Id) ||
-            !Exact(State.ViewerPlayerId, bA ? PlayerA : PlayerB) || !Exact(State.Phase, TEXT("battle / shooting")) ||
-            State.RequestId.IsEmpty() || State.Models.Num() != 10 || State.UnplacedModelCount != 4 ||
-            State.Deployment || State.Overwatch || State.Counteroffensive || State.Melee || State.AttackDice || State.AttackCount ||
-            !Points || !Exact(Points->ViewerPlayerId, State.ViewerPlayerId) || !Exact(Points->SessionId, Id) ||
-            Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion ||
-            Points->CommandA != 1 || Points->CommandB != 1 || Points->VictoryA != 0 || Points->VictoryB != 0 ||
-            Requests.bUnexpected || Requests.Posts != (bAfter ? 1 : 0) ||
-            Requests.ProjectionsAfterPost != (bAfter ? (bA ? 1 : 2) : 0))
-        { return false; }
-        if (bAfter && bA)
-        {
-            return Requests.ReceiptStatus == 200 && Requests.ReceiptRevision == State.ProjectionRevision &&
-                State.bLastCommandHasOutcome && State.bLastCommandAccepted && State.bLastCommandCommitted &&
-                State.AcceptedActionCount == 1;
-        }
-        return !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && !State.bLastCommandCommitted &&
-            State.AcceptedActionCount == 0;
-    }
 
     bool Inventory(const FLiveCoreState& State, TArray<int32>& Selected, int32& Unavailable) const
     {
