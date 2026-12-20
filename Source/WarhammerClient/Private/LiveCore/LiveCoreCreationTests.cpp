@@ -2027,6 +2027,7 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
 namespace LiveCoreDeploymentTest
 {
 FString ArrivalProjection494(int32 Count);
+FString SquadProjection494(int32 Count);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreArrivalReceipts494Test,
@@ -2048,12 +2049,13 @@ bool FLiveCoreArrivalReceipts494Test::RunTest(const FString& Parameters)
     Metadata->SetStringField(TEXT("engine_build_id"),
         TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
     const FString Active = DeclarationWire(Metadata);
-    const FString Projection = LiveCoreDeploymentTest::ArrivalProjection494(3)
-        .Replace(TEXT("session-test"), *Id).Replace(TEXT("game-1"), *Game);
 
     FScopedOpenCredentials Credentials;
-    for (const auto Method : {Choice::DeepStrike, Choice::StrategicReserves})
+    for (const auto Method : {Choice::DeepStrike, Choice::StrategicReserves, Choice::Offered})
     {
+        const bool bSingle = Method == Choice::Offered;
+        const FString Projection = (bSingle ? LiveCoreDeploymentTest::SquadProjection494(3)
+            : LiveCoreDeploymentTest::ArrivalProjection494(3)).Replace(TEXT("session-test"), *Id).Replace(TEXT("game-1"), *Game);
         TArray<FOpenRequestAttempt> Attempts;
         const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
         Access::RecordAndBlockRequests(Client.Get(), Attempts);
@@ -2062,14 +2064,15 @@ bool FLiveCoreArrivalReceipts494Test::RunTest(const FString& Parameters)
         Access::ProjectionReply(Client.Get(), 200, Projection);
         const auto& State = Client->GetState();
         if (!TestTrue(TEXT("Only player metadata and projection reads"), Attempts.Num() == 2 &&
-            State.Deployment && State.Deployment->ArrivalMethods)) { return false; }
+            State.Deployment && State.Deployment->ArrivalMethods && State.Deployment->RequiresArrivalChoice() == !bSingle)) { return false; }
         const auto Old = *State.Deployment;
         const auto Poses = DeploymentPoses(Old);
         Client->Refresh();
         Access::ProjectionReply(Client.Get(), 200, Projection);
         if (!TestTrue(TEXT("Refresh retires even an identical review"),
             State.Deployment && State.Deployment->Matches(Old) && !Client->SubmitDeployment(Old, Poses, Method) &&
-            !Client->SubmitDeployment(*State.Deployment, Poses) && Attempts.Num() == 3 &&
+            !Client->SubmitDeployment(*State.Deployment, Poses, bSingle ? Choice::DeepStrike : Choice::Offered) &&
+            Attempts.Num() == 3 &&
             Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
 
         const auto Offer = *State.Deployment;
@@ -2083,7 +2086,7 @@ bool FLiveCoreArrivalReceipts494Test::RunTest(const FString& Parameters)
             Access::PendingBody(Default.Get()).IsEmpty());
         Default->Shutdown();
         Attempts.Reset();
-        if (!TestTrue(TEXT("One explicit arrival"), Client->SubmitDeployment(Offer, Poses, Method))) { return false; }
+        if (!TestTrue(TEXT("One reviewed arrival"), Client->SubmitDeployment(Offer, Poses, Method))) { return false; }
         const FString Original = Access::PendingBody(Client.Get());
         Wire::FCommandEnvelope Command;
         if (!TestTrue(TEXT("One player POST retires the offer and excludes duplicate confirmation"),
@@ -2093,7 +2096,7 @@ bool FLiveCoreArrivalReceipts494Test::RunTest(const FString& Parameters)
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.RequestId && Command.RequestId->Equals(Offer.RequestId, ESearchCase::CaseSensitive) &&
             Command.ExpectedSessionRevision == Offer.Revision)) { return false; }
-        const bool bDrift = Method == Choice::StrategicReserves;
+        const bool bDrift = Method != Choice::DeepStrike;
         if (bDrift)
         {
             // Repeated bare rejection allows a check of the original scope. Drift

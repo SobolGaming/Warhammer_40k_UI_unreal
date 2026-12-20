@@ -651,7 +651,7 @@ public:
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
                             { return FText::FromString(TEXT("Unsupported declaration. Normal shooting supports one to three weapons between single models, or one eligible long rifle from A’s five Rangers against B’s Forgefiend. Extra selections are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
+                            { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. In round two, Deep Strike supports up to five models. Strategic Reserves supports one model on 49.3 and up to five on 49.4. Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
                             { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Normal Move also supports one centered rectangle or ellipse on a direct ground path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Five Rangers can use Flitting Shadows or Swift as the Wind for a Normal Move. Attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
@@ -720,12 +720,12 @@ public:
                                 return FText::FromString(FString::Printf(TEXT("Disembark from %s\nEnter X/Y in inches and facing in degrees. Core checks Tactical availability before allowing Combat."),
                                     *Value.Deployment->TransportUnitId));
                             }
-                            if (Value.Deployment && Value.Deployment->ArrivalMethods)
+                            if (Value.Deployment && Value.Deployment->RequiresArrivalChoice())
                             {
                                 return FText::FromString(TEXT("Choose how to arrive, then pick or type each X/Y in inches and facing in degrees. Changing methods clears every position. Core checks the arrival."));
                             }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsStrategicReserves())
-                            { return FText::FromString(TEXT("Strategic Reserves\nChoose a ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees. Core checks the edge distance.")); }
+                            { return FText::FromString(TEXT("Strategic Reserves\nChoose each model's ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees. Core checks the edge distance.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsDeepStrike())
                             { return FText::FromString(TEXT("Deep Strike from reserves\nChoose each model's ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsConsolidate())
@@ -2176,7 +2176,7 @@ private:
         const TCHAR* Title = bCombat ? TEXT("Combat Disembark")
             : Offer.IsRapidDisembark() ? TEXT("Rapid Disembark")
             : Offer.IsTacticalDisembark() ? TEXT("Tactical Disembark")
-            : Offer.ArrivalMethods && Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered ? TEXT("Choose arrival method")
+            : Offer.RequiresArrivalChoice() && Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered ? TEXT("Choose arrival method")
             : Draft.PlacementChoice() == ELiveCorePlacementChoice::DeepStrike ? TEXT("Deep Strike")
             : Offer.IsStrategicReserves() ? TEXT("Strategic Reserves")
             : Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
@@ -2234,7 +2234,7 @@ private:
                     .Text(FText::FromString(bReviewing ? ReviewTitle
                         : FString::Printf(TEXT("%s  /  %d %s"), *Heading, Offer.Members.Num(), Offer.Members.Num() == 1 ? TEXT("model") : TEXT("models"))))]
             ]];
-        if (Offer.ArrivalMethods && !bReviewing)
+        if (Offer.RequiresArrivalChoice() && !bReviewing)
         {
             auto AddMethod = [&](ELiveCorePlacementChoice Method, const TCHAR* Label)
             {

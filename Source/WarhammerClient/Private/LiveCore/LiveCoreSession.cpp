@@ -675,7 +675,7 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
     if (bArrival && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
         !IsString(Hints, TEXT("confirm_label"), TEXT("Submit Placement")) ||
         !IsString(Variant, TEXT("display_label"), TEXT("Submit Placement")) ||
-        !(Offer.ArrivalMethods ? BothArrivalMethods(Constraints) :
+        !(Offer.RequiresArrivalChoice() ? BothArrivalMethods(Constraints) :
             ExactStrings(Constraints, TEXT("placement_kinds"), {bSetup ? Offer.SetupPlacementKind() : Offer.MovementPlacementKind()})) ||
         !Null(Constraints, TEXT("may_enter_engagement_range")))) { return false; }
     if (Offer.IsFallBack() && Pending->Values.Num() != 8) { return false; }
@@ -1721,7 +1721,7 @@ bool BattleProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     if (Offer.IsMovementPlacement())
     {
         if (!Null(Proposal, TEXT("movement_phase_action")) ||
-            (!Offer.ArrivalMethods && !ExactStrings(Proposal, TEXT("placement_kinds"), {Offer.MovementPlacementKind()})))
+            (!Offer.RequiresArrivalChoice() && !ExactStrings(Proposal, TEXT("placement_kinds"), {Offer.MovementPlacementKind()})))
         { return false; }
         if (Offer.IsDisembark())
         {
@@ -6433,7 +6433,12 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         !String(Proposal, TEXT("unit_instance_id"), Offer.UnitId))
     { return {}; }
 
-    if (Offer.IsStrategicReserves() && BothArrivalMethods(Proposal))
+    // Single-model Strategic Reserves still uses its original editor on both profiles.
+    // A group with one method needs the same board and delivery guards as a group with two.
+    const bool bDual = Offer.IsStrategicReserves() && BothArrivalMethods(Proposal);
+    const TArray<TSharedPtr<FJsonValue>>* ArrivalIds = nullptr;
+    if (bDual || (Offer.IsStrategicReserves() &&
+        Array(Object(Proposal, TEXT("context")), TEXT("model_instance_ids"), ArrivalIds) && ArrivalIds->Num() > 1))
     {
         const auto Board = Object(Projection, TEXT("battlefield_view"));
         const auto Interaction = Object(Board, TEXT("interaction"));
@@ -6443,9 +6448,11 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
             !IsString(Interaction, TEXT("request_id"), *Offer.RequestId) ||
             !ExactStrings(Interaction, TEXT("selected_or_acting_entity_ids"), {*Offer.UnitId}) ||
-            !ExactStrings(Interaction, TEXT("legal_candidate_refs"), {})) { return {}; }
+            !ExactStrings(Interaction, TEXT("legal_candidate_refs"), {}) ||
+            !ExactStrings(Interaction, TEXT("measurement_overlays"), {}) ||
+            !ExactStrings(Interaction, TEXT("path_overlays"), {})) { return {}; }
         Offer.ArrivalMethods = MakeShared<FLiveCoreArrivalMethods>(
-            FLiveCoreArrivalMethods{State.ProjectionVersion, OfferDigest(Board)});
+            FLiveCoreArrivalMethods{State.ProjectionVersion, OfferDigest(Board), bDual});
     }
 
     TArray<FString> ModelIds;
@@ -6733,7 +6740,7 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
 {
     return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
-        ArrivalMethods.IsValid() == Other.ArrivalMethods.IsValid() &&
+        ArrivalMethods.IsValid() == Other.ArrivalMethods.IsValid() && RequiresArrivalChoice() == Other.RequiresArrivalChoice() &&
         (!ArrivalMethods || Exact(ArrivalMethods->BoardDigest, Other.ArrivalMethods->BoardDigest)) &&
         Exact(OrdinaryBoardDigest, Other.OrdinaryBoardDigest) &&
         Exact(BattleFocusBoardDigest, Other.BattleFocusBoardDigest) &&
@@ -9892,7 +9899,7 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
     const bool bCombat = Choice == ELiveCorePlacementChoice::Combat && Offer.AllowsCombatDisembark();
     const bool bStay = Choice == ELiveCorePlacementChoice::Stay && Offer.AllowsStay();
     if (Offer.IsConsolidate() && !bStay) { return FString(); }
-    if (Offer.ArrivalMethods ? !Offer.AllowsArrivalMethod(Choice) :
+    if (Offer.ArrivalMethods ? !Offer.AcceptsArrivalChoice(Choice) :
         (Choice != ELiveCorePlacementChoice::Offered && !bCombat && !bStay)) { return FString(); }
     if (!SafeId(Offer.SessionId) || CommandId.IsEmpty() || Offer.Revision < 0 || Offer.Revision >= E01::MaximumExactRevision ||
         !KnownPlayer(Offer.PlayerId) || Offer.ArmyId.IsEmpty() || Offer.UnitId.IsEmpty() ||
@@ -10656,7 +10663,7 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
         !State.Deployment->Matches(Offer) || !Exact(State.RequestType, Offer.DecisionType()) ||
         (Offer.ArrivalMethods && (Profile != LiveCoreProtocol::ECoreProfile::Core494 ||
             !Exact(VerifiedGameId, Offer.GameId) || Offer.ArrivalMethods != State.Deployment->ArrivalMethods ||
-            Offer.ArrivalMethods->ProjectionVersion != State.ProjectionVersion || !Offer.AllowsArrivalMethod(Choice))) ||
+            Offer.ArrivalMethods->ProjectionVersion != State.ProjectionVersion || !Offer.AcceptsArrivalChoice(Choice))) ||
         !Exact(State.RequestId, Offer.RequestId) ||
         !Exact(State.SessionId, Offer.SessionId) || !Exact(State.ViewerPlayerId, Offer.PlayerId) ||
         !Exact(ExpectedViewerPlayerId, Offer.PlayerId) || State.SessionRevision != Offer.Revision ||

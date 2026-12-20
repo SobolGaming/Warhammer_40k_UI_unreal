@@ -1,8 +1,10 @@
-"""One dual-method arrival on dedicated Core 49.4.0 at 127.0.0.1:19159.
+"""One reserve arrival on dedicated Core 49.4.0 at 127.0.0.1:19159.
 
-Choose --deep or --edge. Use --prepare <absolute path> for a fresh game.
-In Unreal, choose Deep Strike or Strategic Reserves respectively and place
-the three models at (2,56), (4,56), (6,56) in issued order, facing zero.
+Choose --deep, --edge or --squad. Use --prepare <absolute path> for a fresh game.
+For --deep or --edge, choose Deep Strike or Strategic Reserves respectively
+in Unreal. Place (2,56), (4,56), (6,56) in issued order, facing zero.
+For --squad, Strategic Reserves is the only method. Add (2,58), (4,58)
+as the fourth and fifth positions in the same placement, also facing zero.
 Stop at A's next unit choice. Never retry a mutation. Use --verify <absolute
 path> with the same method to read both players' histories. Keep receipts private.
 """
@@ -19,7 +21,7 @@ from typing import NamedTuple
 
 root = next(p for p in Path(__file__).resolve().parents if (p / "WarhammerClient.uproject").is_file())
 helpers = root / "tests/migration"
-method = SimpleNamespace(**runpy.run_path(str(helpers / "prepare_p4_reserve_method494.py")))
+method = SimpleNamespace(**runpy.run_path(str(Path(__file__).with_name("prepare_p4_reserve_method494.py"))))
 matches = runpy.run_path(str(helpers / "prepare_p4_charge_move.py"))["matches_path"]
 core, ow, digest = method.core, method.ow, method.digest
 A, B = PLAYERS = method.PLAYERS
@@ -32,11 +34,15 @@ class Arrival(NamedTuple):
     kind: str
     prefix: str
     variable: str
+    fixture: method.ReserveFixture = method.DUAL
+    points: tuple[tuple[int, int], ...] = POINTS
 
 
 DEEP = Arrival("deep_strike", "p4deep494-", "WH_P4DEEP494_DISPOSABLE_SESSION")
 EDGE = Arrival("strategic_reserves", "p4edge494-", "WH_P4EDGE494_DISPOSABLE_SESSION")
-MODES = {"--deep": DEEP, "--edge": EDGE}
+SQUAD = Arrival("strategic_reserves", method.SQUAD.prefix, "WH_P4SQUAD494_DISPOSABLE_SESSION",
+                method.SQUAD, (*POINTS, (2, 58), (4, 58)))
+MODES = {"--deep": DEEP, "--edge": EDGE, "--squad": SQUAD}
 
 
 def require(ok, reason):
@@ -46,13 +52,13 @@ def require(ok, reason):
 
 def prepare(arrival):
     # The original fixture chooses only Ingress. The placement is Unreal's decision.
-    return dict(method.prepare(), placement_kind=arrival.kind)
+    return dict(method.prepare(arrival.fixture), placement_kind=arrival.kind)
 
 
 def check_receipt(saved, arrival):
     session, baseline = saved["session_id"], saved["baseline"]
     require(set(saved) == {"session_id", "version", "build", "placement_kind", "baseline"}
-            and re.fullmatch(method.SESSION, session) and saved["placement_kind"] == arrival.kind
+            and re.fullmatch(arrival.fixture.session_pattern, session) and saved["placement_kind"] == arrival.kind
             and os.environ.get(arrival.variable, session) == session
             and saved["version"] == ow.VERSION and saved["build"] == ow.BUILD
             and set(baseline) == set(PLAYERS), "wrong session, method or receipt")
@@ -65,15 +71,15 @@ def check_receipt(saved, arrival):
                 and all(re.fullmatch(ow.SHA, before[k]) for k in hashes), "invalid viewer receipt")
 
 
-def check_board(view, before, members):
+def check_board(view, before, members, arrival):
     rows = view["battlefield_view"]["authoritative"]["models_by_id"]
-    require(len(rows) == 14 and len(members) == len(POINTS)
+    require(len(rows) == 11 + arrival.fixture.count and len(members) == arrival.fixture.count == len(arrival.points)
             and sorted(k for k, row in rows.items() if row["unit_instance_id"] == UNIT) == members,
             "changed arrival inventory")
-    # The prepared digest includes all 14 rows and both complete ledgers. Only
+    # The prepared digest includes all rows and both complete ledgers. Only
     # the state and pose of each arriving model may differ from that snapshot.
     original = rows.copy()
-    for key, (x, y) in zip(members, POINTS, strict=True):
+    for key, (x, y) in zip(members, arrival.points, strict=True):
         row = rows[key]
         pose = dict(position=dict(x_inches=x, y_inches=y, z_inches=0), facing_degrees=0)
         require(row["model_instance_id"] == key and row["owner_player_id"] == A
@@ -139,12 +145,12 @@ def check_history(events, before, view, arrival):
             and issued["decision_type"] == result["decision_type"] == method.PLACEMENT
             and result_id.strip() and result_id != proposal["source_decision_result_id"]
             and result["selected_option_id"] == ow.SUBMIT and proposal["unit_instance_id"] == UNIT
-            and proposal["proposal_kind"] == method.PROPOSAL and proposal["placement_kinds"] == method.KINDS,
+            and proposal["proposal_kind"] == method.PROPOSAL and proposal["placement_kinds"] == list(arrival.fixture.kinds),
             "wrong recorded placement decision")
     members = proposal["context"]["model_instance_ids"]
-    board = check_board(view, before, members)
+    board = check_board(view, before, members, arrival)
     poses = {model: dict(position=dict(x=x, y=y, z=0), facing=dict(degrees=0))
-             for model, (x, y) in zip(members, POINTS, strict=True)}
+             for model, (x, y) in zip(members, arrival.points, strict=True)}
     payload = result["payload"]
     attempt = payload["attempted_placement"]
     require(payload == dict(proposal_request_id=key, proposal_kind=method.PROPOSAL, unit_instance_id=UNIT,
@@ -215,8 +221,13 @@ def main(args):
     if preparing:
         with path.open("x", encoding="utf-8") as stream:
             json.dump(prepare(arrival), stream, allow_nan=False)
-        label = "Deep Strike" if arrival == DEEP else "Strategic Reserves"
-        print(f"Choose {label} in Unreal. Place (2,56), (4,56), (6,56) in order at zero facing. Stop at unit selection.")
+        if arrival == SQUAD:
+            print("Strategic Reserves is the only method in Unreal.")
+        else:
+            label = "Deep Strike" if arrival == DEEP else "Strategic Reserves"
+            print(f"Choose {label} in Unreal.")
+        points = ", ".join(f"({x},{y})" for x, y in arrival.points)
+        print(f"Place {points} in order at zero facing. Stop at unit selection.")
     else:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
         verify(json.loads(path.read_bytes()), arrival)

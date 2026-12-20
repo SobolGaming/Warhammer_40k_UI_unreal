@@ -1,0 +1,161 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "558044aced146fbb85ed54eb87ca13f172c62a3d",
+  "criteria": "4f2a9965951124b515830cbcd2bc48640c28b4f5",
+  "runtimeSource": "7ccc0b2ad1f9bd4491e96b2d53684a53d7a58c2e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 998977713,
+    "executableSha256": "0bf147bc9a73ec419a7d2e7e38f187c0f33832e974b73aa2dc280aebbf1bd5b7",
+    "inventory": {
+      "privatePath": ".local/development/p4squad494-outside-copy.json",
+      "sha256": "1b6d313b7d41188848e3b7cdfc112c03fd487f8734992e8f33a946d2dcc8d45f"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4squad494-package-result.json",
+      "sha256": "c6b73b0ac66fff8b0701ba1e324f0284560a3066522b2a1b634a7046b50d3930"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T183747Z-1214c675/uat-stdout.log",
+      "sha256": "857f01b9042dab8dae31cdf08906e966a99a11aa262695bac69235e9aa79f6d1"
+    },
+    "startedUtc": "2026-12-20T18:37:47.8879011Z",
+    "finishedUtc": "2026-12-20T18:39:02.5899542Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4squad494-offline.json",
+    "sha256": "513408aca0f5ef3f206507c98a1cedec6155cec635ff052af01f8c3c7c8c0f6a"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T184012Z-0fa204453bb44fb19fbd21237e314f28/result.json",
+        "sha256": "612ba58b938783f3669e6e565a3abedf6a5edffd69c4205d898e452808f5c3a6"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T184026Z-3f5a1ffeda0643f3b744b5bafd4f826c/result.json",
+        "sha256": "df728da24d25e93e7287423ff1a2c02f97525aa2a321f30ba8a6a53d22043dd6"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T184027Z-fd375700633d46dbb56ef1936097c7b2/receipt.json",
+        "sha256": "b342a9f75c0da6b973178637d301dee4806819a7fbc62a84172c8e4e6ba53949"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 256,
+      "report": {
+        "privatePath": ".local/development/p4squad494-unit-20261220T183906Z/result.json",
+        "sha256": "b96f67cdae0d2cf87d51505d2e518c65ed2544c7479b59620e3bf1ac92b2a0d5"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T184120Z-f63ba8e891664437a49dee17379e913b/result.json",
+        "sha256": "db5397e6ce3e80cc758353943ecadeeb7a56423c8c20141ab748fcbca58f6b17"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4squad494-attach-result.json",
+        "sha256": "f1699128a49b090e762b69699bb024569349eeaed6e89daa4659327c7685da7a"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T184105Z-9e9a402fbcdd4a4994e02512e8dd0737/receipt.json",
+        "sha256": "603a1a967cf47772d9e47a60753ead5a3e1d04da8eedefe023cff6e230d496ce"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T184147Z-fd208ceac5544e26bf0c34da23f34395/result.json",
+        "sha256": "5bc9e5b56e469fadc6b83b581a7ee57111107244b05c3824f6ad30b0d8be4454"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T184148Z-656e51909afc44ae960f9c3ff05cb496/receipt.json",
+        "sha256": "70f7f9a3c4e96ad043385efd584945cb83bee4485b25edb20cc7713e75145666"
+      }
+    },
+    "ReserveSquad494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4squad494-ingress-20261220T184351Z/result.json",
+        "sha256": "5d642b3bc9e01e302653c49c783501c6e485145657d1db3cb4ee193c4c1edcae"
+      },
+      "resultSummary": "PASS - both histories confirm one arrival, eleven unchanged models, unchanged CP and VP and A's unanswered choice of Scouts or Deep Strike Unit.",
+      "viewCheck": {
+        "privatePath": ".local/development/p4squad494-real-recovery-check.json",
+        "sha256": "09dfe1bba7818a40e9d475113efae06c73a4b7d3dbb42f3cf5fe069be51ec65a"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T184237Z-b708b18b78204f8a9ff7333fba8b995e/receipt.json",
+        "sha256": "71bbfbbe2f1527058d683fe35aa81c5714c6bd8987b50d0327e3435d4b02586a"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 770,
+    "report": {
+      "privatePath": ".local/development/p4squad494-verifier.json",
+      "sha256": "4eb3f45dad48f8279b9ddf40d62d803f6ddcdae8057c6b48e876d3318373a71a"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1290,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4squad494-code.md",
+      "sha256": "a7c027794196f9675c48fc6fc7459786e3cc9bb2c9475fda18dabf3cc7360c3e"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4squad494-req.md",
+      "sha256": "c4bbf55f3bb87a34a16139e83b4a5a3e4caacf259f9c704a2750884b17a11919"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-reserve-squad-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview": {
+    "runtimeSource": "9d1086ceff1da16cc7e75345550e7c831e020d41",
+    "code": {
+      "privatePath": ".local/development/p4squad494-initial-9d1086c/p4squad494-code.md",
+      "sha256": "e740e7606f397b602802fe259217294f4a843f2dd0d93e51eb8cba9bef2c26f5"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4squad494-initial-9d1086c/p4squad494-req.md",
+      "sha256": "37f52ef124353805d6e04bbf8708d2ff7c0e8d6a98293c9448934c14a0c98f33"
+    },
+    "result": "Both passed. Updated the help for unsupported placement, required the pinned empty overlay arrays on reserve groups, added negative tests and corrected the reserve guides."
+  },
+  "limits": "Windows x64, 49.4.0. Round two, one Strategic Reserves method, one group of 2–5 circular models. Live five-model squad only. No follow-up actions, new profiles or Linux run.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}
