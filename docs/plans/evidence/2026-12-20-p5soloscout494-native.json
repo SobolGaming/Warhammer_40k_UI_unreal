@@ -1,0 +1,207 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "cae08ebac7434475cf8367172a004dec4f781940",
+  "criteria": "07e2684f966f97628fecbb610d4a159b45c108bc",
+  "runtimeSource": "cb14ef1472304bf836541cca0ce677ec537bd95c",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000538289,
+    "executableSha256": "1c41a509e7014fc6232c73e1f9350e78037885d88024928c5b97213fe4a3a58d",
+    "inventory": {
+      "privatePath": ".local/development/p5soloscout494-outside-copy.json",
+      "sha256": "2a83174006548bd040723db953b3807d1905af8fc63cc919bdec0136cbdf6a06"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5soloscout494-package-result.json",
+      "sha256": "29c0ace4d6dba204e646870de3febb50801c1e37a4946e79f304a776f679fef9"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T215613Z-7313cbc4/uat-stdout.log",
+      "sha256": "ea04de93ce8f5139e83e522d93c0c300dcc3bd492745335482c97ec41978cd2a"
+    },
+    "startedUtc": "2026-12-20T21:56:14.0162648Z",
+    "finishedUtc": "2026-12-20T21:57:02.7005562Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5soloscout494-offline.json",
+    "sha256": "ff7c150c4740a3bdc9983258fc1ac4d8a7ad781185d95d543634eb487ec505e3"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T215822Z-4bb6be528c38400d9c0e915bc1ee1040/result.json",
+        "sha256": "9d3b9c624a1ed95026f8b60dabe0d6f61ce1d9cc170a2ca5d7186513df1887fa"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T215906Z-04826cf4def24e1f917c4b4a21e7d991/result.json",
+        "sha256": "c518978027dd9c8551496253650a242913c3dea00971254b9c3e27d8673f162a"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T215907Z-b40b36f7aad94f56b066f2c30e682ae8/receipt.json",
+        "sha256": "7646094e987c945358ba61a741060bc3d21c47bf288df8b2d592aa6826890d65"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 275,
+      "report": {
+        "privatePath": ".local/development/p5soloscout494-unit-20261220T215706Z/result.json",
+        "sha256": "2b03b2bd6dae50eb35e2915b83f43aca4adec4ca375346495b80e892571ae2d6"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T215957Z-8bdb726563c44fb18589a4bdbb72b204/result.json",
+        "sha256": "623108e9ea300c03062262f1605bb5c0d66288dff6048ccb8c5addb3f6553dc3"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5soloscout494-attach-result.json",
+        "sha256": "e8c72b0df42a134c4f148f95a3df85e5a709de849ca879db408e316fa2e46e2e"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T215945Z-69d2e0b2bf444818b019985f3190ff07/receipt.json",
+        "sha256": "cad05e063e7c39564113bd31b61ad7776ebc2ec65509fbb828969740a2914c43"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T220023Z-c4ccab309aeb4c4386fb660a44608420/result.json",
+        "sha256": "1f3952f3e28678115075bb24403c4386a71440d2946347c87e8931a088d54b42"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T220024Z-10f639008f0d48c887ee199708ad5126/receipt.json",
+        "sha256": "a11c02a0b55084da91b9b1a86d90d4a65e6dd57573559a5651db6d5ca867eefb"
+      }
+    },
+    "SoloScout494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5soloscout494-ingress-20261220T220231Z/result.json",
+        "sha256": "a3b47a5b6a6cc6eef54571c0e25bc7b974c12de3f5391ca3550e81d6c4fb6473"
+      },
+      "resultSummary": "PASS - both histories confirm one rifle at (1, 40.8), automatic target and weapon group, hit dice 4 and 3, 1 CP each and A's unanswered Command Re-roll on 4.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5soloscout494-real-recovery-check.json",
+        "sha256": "671f75b6c3ce56c7987519badaec171159cee44f295fb0329a7c3a38f9ee6c38"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T220106Z-54b514bdbbab4cecb19b1b02d9f8702d/receipt.json",
+        "sha256": "bb46a94e0f54d86e65905e3da70a05ed548322ae4f5c5421704d6b836fe58f03"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 886,
+    "report": {
+      "privatePath": ".local/development/p5soloscout494-verifier.json",
+      "sha256": "08aaf0618d42d86aec4d2296c8a6c797b439ca6bea6366ac83963cb44ab36518"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1425,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5soloscout494-code.md",
+      "sha256": "a47ddcf1699b7ebbe0356d425cbf9431a30d1787b70553eff1aaef3630a72d11"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5soloscout494-req.md",
+      "sha256": "65a0d37328063103b00f23cfffced8fd83ef2071aceb19d85a0544b4d00b8b13"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-solo-scout-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReviewb5d628f": {
+    "runtimeSource": "b5d628f11165c7bfb73d8321fa7453d936ef3920",
+    "code": {
+      "privatePath": ".local/development/p5soloscout494-initial-b5d628f/p5soloscout494-code.md",
+      "sha256": "2a906cb4653bea03be72bdac68779af0f14487afb528a2157baf0aefb927ca7d"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5soloscout494-initial-b5d628f/p5soloscout494-req.md",
+      "sha256": "4fae9d1589ea1ac548bf314164c34eaa1ac677de61831335d703e5fc3c01e3fb"
+    },
+    "result": "Both source reviews passed. Editor and Game links failed with LNK2019 and LNK1120 for LoadInPhaseSquad. No runtime tests or graphical acceptance on this version.",
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T214953Z-238f0f56/uat-stdout.log",
+      "sha256": "a218b6171f3ad155c72e73d1cfa4368b66b7e7aedfca961cced80efcc8a82a2e"
+    },
+    "offline": {
+      "privatePath": ".local/development/p5soloscout494-initial-b5d628f/p5soloscout494-offline.json",
+      "sha256": "400edee4c0dc7768ca07448edc4187c5a637d1236462ee159bb58e22c3d7177b"
+    },
+    "verifier": {
+      "privatePath": ".local/development/p5soloscout494-initial-b5d628f/p5soloscout494-verifier.json",
+      "sha256": "0dce5badb34e154e1606e4b7366f53e20a1b9fa3708bbee9260c5b0a57673b26"
+    }
+  },
+  "earlierReview5be74ea": {
+    "runtimeSource": "5be74eadb8821e4a7c71c145712a8325cbdd6b40",
+    "code": {
+      "privatePath": ".local/development/p5soloscout494-initial-5be74ea/p5soloscout494-code.md",
+      "sha256": "d05f668e9fe155aa6065ab7d3cf38de3f6ae974c27de755abf0483d2f9ef8881"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5soloscout494-initial-5be74ea/p5soloscout494-req.md",
+      "sha256": "dc77877409e8b1cdfc7f39c4a4291769a9aa76b9665a65f288bc7f75b88cdae5"
+    },
+    "result": "CODE requested changes. Requirements passed. Unit tests reproduced the uncleared Hold fire review in the new last-slot check. One failed and 274 passed. No live or rendered result.",
+    "report": {
+      "privatePath": ".local/development/p5soloscout494-unit-20261220T215405Z/report/index.json",
+      "sha256": "958722b65440b3ab7ebdc296def0a0f328eff92020ca4baa1f52abaa252ca9ba"
+    },
+    "build": {
+      "privatePath": ".local/development/p5soloscout494-initial-5be74ea/p5soloscout494-package-result.json",
+      "sha256": "097f427a2edfe3ebc787ae20bf2ff90670fb5e82fcc93c80318034b4bd52f9d1"
+    },
+    "unit": {
+      "privatePath": ".local/development/p5soloscout494-initial-5be74ea/p5soloscout494-unit-summary.json",
+      "sha256": "e87b81fb291a7005588e3b05c7be2e690415503e05a90a2f79ff93b6caa91abb"
+    }
+  },
+  "limits": "Windows x64 on Core 49.4.0. A’s round-one Normal declaration when one of five Scout rifles can fire against five opposing Scouts. No re-roll decision is submitted. All five eligible, other exclusion reasons, mixed weapons and Linux remain separate.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261220T220106Z-54b514bdbbab4cecb19b1b02d9f8702d/stderr.log",
+      "sha256": "79df910ee861e2a1a2046ca1b1e8f60a0b131302b9ccbe57160ca4269ee27b22"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

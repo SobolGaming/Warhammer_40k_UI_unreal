@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 535, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 536, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,18 +14,30 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let A decide whether to fire when just one of five Scout rifles is eligible. Show its position, the four out-of-range bearers and an explicit Hold fire alternative. Start with no selection. Preserve other single-model workflows, multi-rifle declarations, Snap and Assault.
-- [ ] Require an explicit selection, review and confirmation. Use the current viewer, request, physical bearer, rifle, target and visibility evidence. Reject implicit fire, invalid or stale selections, conflicting choices and offers with no eligible rifle.
-- [ ] Verify the automatic target and weapon group, both hit dice and A’s opening Command Re-roll on the first attack through both public histories in a fresh game. Send no re-roll decision.
+- [x] Let A decide whether to fire when just one of five Scout rifles is eligible. Show its position, the four out-of-range bearers and an explicit Hold fire alternative. Start with no selection. Preserve other single-model workflows, multi-rifle declarations, Snap and Assault.
+- [x] Require an explicit selection, review and confirmation. Use the current viewer, request, physical bearer, rifle, target and visibility evidence. Reject implicit fire, invalid or stale selections, conflicting choices and offers with no eligible rifle.
+- [x] Verify the automatic target and weapon group, both hit dice and A’s opening Command Re-roll on the first attack through both public histories in a fresh game. Send no re-roll decision.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated one-rifle test on Core 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated one-rifle test on Core 49.4.0.
 - [ ] **P5-SQUAD6-V1 — Inspect and revise.** Open A’s game. Check one unselected rifle and four exclusions. Toggle, refresh and pass to B and back. Review Hold fire, cancel and check zero accepted actions.
 - [ ] **P5-SQUAD6-V2 — Confirm one rifle.** Select the sole eligible bearer. Review, cancel and review again. Confirm once. Check HTTP 200, one committed action, 1 CP each and A’s first hit re-roll offer. Verify both histories. Leave that offer unanswered.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-solo-scout-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. All five eligible, mixed weapons, other exclusions and Linux remain open.
 
+
+### Windows verification
+
+[PR #128](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/128) uses runtime `cb14ef1472304bf836541cca0ce677ec537bd95c` on Windows x64 with UE 5.8.3. Review of `b5d628f` passed in both roles, but the Editor and Game links failed with LNK2019. The shared Scout helper no longer matched the four-argument declaration in the receipt tests. The repair restores that entry point and checks a lone rifle in the final inventory slot. Review of `5be74ea` found the same stale review that failed the last-slot check in Unreal. The corrected test cancels the old Hold fire review first. The verifier also compares the public weapon rules across viewers. Codex verified [all 1425 automated checks and both independent reviews](evidence/2026-12-20-p5soloscout494-native.json) on 2026-12-20 UTC. PASS - both histories confirm one rifle at (1, 40.8), automatic target and weapon group, hit dice 4 and 3, 1 CP each and A's unanswered Command Re-roll on 4. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,000,538,289 bytes. The executable SHA-256 is `1c41a509e7014fc6232c73e1f9350e78037885d88024928c5b97213fe4a3a58d`. After the [dedicated game setup](../development/p5-solo-scout-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5soloscout494\cb14ef1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SQUAD5 — Declare Normal fire when two or three Scout rifles are eligible
 
