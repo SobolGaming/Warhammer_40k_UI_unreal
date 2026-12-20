@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "b95e3f7978191d4a321ab74075a84df59be8f532",
+  "criteria": "5daf4f325013cc6fd3942fde14b3c3af9cbe652e",
+  "runtimeSource": "e9b3ad56df2f17522d98663b3f80f68c9c2f8c40",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000374449,
+    "executableSha256": "82b9d3788246b65f1eb1b6b72eb861ee9e548fe1b25db22bff78dccd63f6e55c",
+    "inventory": {
+      "privatePath": ".local/development/p3overlap-outside-copy.json",
+      "sha256": "846db3e040599d06de24a02fb611b0c43a0a6f1564d98c211098d965008bf0cb"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3overlap-package-result.json",
+      "sha256": "8afc2dc11853a0e87ec6b3166098e6fe592fd825cd52c85da9651b6bfc7a8698"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "9283a48c72d6a4102b876ae9daf2c52879f45e2e",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3overlap-visible-20261220T212838Z-3b09133a514e44c2baeb75d1437ddbd7/result.json",
+    "sha256": "8729af48a412a88059af5fb9c9aa7b092a187bf162103d1dde6e6a04887c45db"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T21:28:38.7308811Z",
+    "finishedUtc": "2026-12-20T21:32:48.4873959Z",
+    "gameLifetimeSeconds": 246.7810831,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 22,
+    "index": {
+      "privatePath": ".local/development/p3overlap-visible-captures/index.json",
+      "sha256": "452bef1244106aa47b208561c62a938e1aa6ac094d4a6d6695965151bd1caa8d"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1919,
+      1125
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3overlap-screen-verify.json",
+    "sha256": "f42a6e2db2d8df0d9ae649b5975b6989cbd1ca8636cd35130ca1f264bfb151b7"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3overlap-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T21:32:49.2720655Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p3overlap-visible-20261220T212838Z-3b09133a514e44c2baeb75d1437ddbd7/native.log",
+    "sha256": "a2eab267074f810797cd834d30d984f332426b8e85d24fd609b206070c4e5d2e"
+  },
+  "closeMarkers": 1,
+  "P3-SEL6-V1": "After three zoom steps the overlap at window pixel (1456, 221) showed “2 models here. Click again to cycle.” The inspector cycled from B’s Scout 005 at (4.8, 4.8) to 004 at (4.8, 3) and back to 005. Hovering over 003 at (3, 6.6) after the first click left 005 selected.",
+  "P3-SEL6-V2": "An empty-board click cleared selection. The next click selected 005 again. Refresh cleared it with five placed, nine unplaced, revision 26, zero accepted and HTTP 200.",
+  "limits": "Windows x64. Overlap cycling of placed models in the inspector, with a live Core 49.3.0 deployment. Both Core profiles in non-visible regressions. Physical component groups, occlusion by future meshes and Linux remain open. Assumes rendered tokens. Counts are computed before the scene checks the selected component, so mesh spawn failures could inflate the count or interrupt cycling. Roster changes reset the cycle in code. No separate scene test for that route."
+}

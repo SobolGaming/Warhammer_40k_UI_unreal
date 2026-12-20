@@ -145,10 +145,12 @@ struct FLiveCoreScene
     void CancelAim();
     bool BoardRay(const FVector2D& Absolute, FVector& Origin, FVector& Ray) const;
     int32 PickMarker(const FVector& Origin, const FVector& Ray) const;
-    int32 PickToken(const FVector& Origin, const FVector& Ray) const;
+    int32 PickToken(const FVector& Origin, const FVector& Ray, int32& HitCount) const;
     void ClickAt(const FVector2D& Absolute, bool bAimingAtPress);
-    void SetSelectedModel(int32 Index)
+    Warhammer::LiveCore::FModelPickCycle PickCycle;
+    void SetSelectedModel(int32 Index, bool bBoardPick = false)
     {
+        if (!bBoardPick) { PickCycle.Reset(); }
         auto TintToken = [this](int32 TokenIndex, const FLinearColor& Colour)
         {
             if (!ModelTokens.IsValidIndex(TokenIndex)) { return; }
@@ -260,6 +262,7 @@ struct FLiveCoreScene
         ClearGrid();
         ClearZones();
         ClearPreview();
+        PickCycle.Reset();
         SelectedModel = FocusedOption = INDEX_NONE;
         FocusedModels.Reset();
         ObjectiveTokens.Reset();
@@ -2583,10 +2586,11 @@ public:
             {
                 FVector Origin, Ray;
                 const bool bHasRay = Scene->BoardRay(Cursor.ScreenPhysical, Origin, Ray);
-                const int32 Hit = bHasRay ? Scene->PickToken(Origin, Ray) : INDEX_NONE;
+                int32 HitCount = 0;
+                const int32 Hit = bHasRay ? Scene->PickToken(Origin, Ray, HitCount) : INDEX_NONE;
                 const int32 Marker = bHasRay && Hit == INDEX_NONE ? Scene->PickMarker(Origin, Ray) : INDEX_NONE;
                 const auto& State = Scene->Session->GetState();
-                if (Hover.Update(State, Hit, Marker))
+                if (Hover.Update(State, Hit, Marker, HitCount))
                 {
                     const FString Details = Hover.Details(State);
                     HoverText->SetText(FText::FromString(Details));
@@ -2860,9 +2864,9 @@ int32 FLiveCoreScene::PickMarker(const FVector& Origin, const FVector& Ray) cons
         ? Hit : INDEX_NONE;
 }
 
-int32 FLiveCoreScene::PickToken(const FVector& Origin, const FVector& Ray) const
+int32 FLiveCoreScene::PickToken(const FVector& Origin, const FVector& Ray, int32& HitCount) const
 {
-    const int32 Hit = Warhammer::LiveCore::PickModel(Session->GetState(), Origin, Ray);
+    const int32 Hit = Warhammer::LiveCore::PickModel(Session->GetState(), Origin, Ray, &HitCount);
     return ModelTokens.IsValidIndex(Hit) && ModelTokens[Hit].IsValid() && ModelTokens[Hit]->IsVisible()
         ? Hit : INDEX_NONE;
 }
@@ -2887,7 +2891,10 @@ void FLiveCoreScene::ClickAt(const FVector2D& Absolute, bool bAimingAtPress)
         CancelAim();
         return;
     }
-    SetSelectedModel(PickToken(Origin, Ray));
+    const int32 Hit = PickCycle.Pick(State, Origin, Ray);
+    if (!ModelTokens.IsValidIndex(Hit) || !ModelTokens[Hit].IsValid() || !ModelTokens[Hit]->IsVisible())
+    { SetSelectedModel(INDEX_NONE); return; }
+    SetSelectedModel(Hit, true);
 }
 
 AActor* FLiveCoreScene::DrawBoardStrips(const TArray<FTransform>& Strips, const FLinearColor& Colour)

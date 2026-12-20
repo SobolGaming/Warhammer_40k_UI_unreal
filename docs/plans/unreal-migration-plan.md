@@ -1,12 +1,47 @@
 # Unreal client migration and development plan
 
-**Revision 528, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 531, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL6 — Cycle through overlapping models with repeated clicks
+
+[PR #125](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/125) merged at 2026-12-20 21:20:03 UTC as `b95e3f7978191d4a321ab74075a84df59be8f532`. Branch `codex/p3-overlap-selection` starts there. Close the overlap part of [P3](#p3--complete-battlefield-presentation-picking-and-selection). Follow the repeated-click behavior of Arcade in `../Warhammer_40k_UI_arcade/src/warhammer40k_arcade_ui/state/selection.py`. Use the default Core **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` for the screen check.
+
+### Implementation
+
+- [x] Keep nearest-hit picking on the first click and on hover. Identify overlapping tokens under the pointer and show the count and how to cycle. A hover alone cannot change the selected model.
+- [x] On another primary click over the same ordered model IDs, advance through all hits and wrap to the first. Use ray entry and case-sensitive ID order. Preserve the inspector, UI and active ground targeting.
+- [x] Clear the cycle when the clicked group, selection route, viewer, session or projection changes. Keep selection local. No gameplay command may be sent.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline, launcher, Windows builds, Unit and Camera including overlap and reset tests, Resources, Managed, Attach and default profile tests.
+- [x] **P3-SEL6-V1 — Inspect an overlap.** Open the prepared deployment as A. Zoom toward B’s models. Hover over two overlapping tokens and verify the hint. Click three times and record the first, second and first again by ID or position. Check that hovering alone preserves selection.
+- [x] **P3-SEL6-V2 — Reset selection.** Click empty ground and return to the overlap. Confirm the first model is selected again. Refresh and verify zero accepted actions. Close and verify that both players’ revisions and projection hashes are unchanged.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p3-overlap-selection.md). Both block merge. Record UTC, tester, exact source and executable hashes, Core, observations and private capture index. No owner retest is required. Physical groups and Linux remain open.
+
+
+### Windows verification
+
+[PR #126](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/126) uses runtime `e9b3ad56df2f17522d98663b3f80f68c9c2f8c40` on Windows x64 with UE 5.8.3. Codex verified [all 1400 automated checks and both independent reviews](evidence/2026-12-20-p3overlap-native.json) on 2026-12-20 UTC. The two synthetic overlap tests exercise cycling, nearest hover, selection order and resets. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,000,374,449 bytes. The executable SHA-256 is `82b9d3788246b65f1eb1b6b72eb861ee9e548fe1b25db22bff78dccd63f6e55c`. After the [dedicated game setup](../development/p3-overlap-selection.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3overlap\e9b3ad5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P3-SEL6-V1 and P3-SEL6-V2 passed](evidence/2026-12-20-p3overlap-visible.json) using Computer Use from 21:28:38 to 21:32:48 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `e9b3ad5` at checkpoint `9283a48` with a separate Core 49.3.0 host. After three zoom steps the overlap at window pixel (1456, 221) showed “2 models here. Click again to cycle.” The inspector cycled from B’s Scout 005 at (4.8, 4.8) to 004 at (4.8, 3) and back to 005. Hovering over 003 at (3, 6.6) after the first click left 005 selected. An empty-board click cleared selection. The next click selected 005 again. Refresh cleared it with five placed, nine unplaced, revision 26, zero accepted and HTTP 200. Both viewer revisions and projection hashes remained unchanged. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 22 screenshots. No owner retest is required.
 
 ## P5-FI15 — Choose either Terror of Khorne target and show the Battle-shock result
 
@@ -4571,7 +4606,7 @@ Verification:
 
 ### P3 — Complete battlefield presentation, picking and selection
 
-[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-SEL4](#p3-sel4--keep-model-identifiers-readable-in-placement-and-path-rows) verified the full issued IDs in the ground editor. [P3-OVAL1](#p3-oval1--inspect-placed-elliptical-supports-on-the-board) verified viewing and selecting a placed ellipse. [P3-SEL5](#p3-sel5--show-the-full-model-identifier-in-the-inspector) verified the long model IDs on the oval and rectangular vehicles in both layouts. [P3-OBJ1](#p3-obj1--inspect-objective-markers-on-hover) verified public objective hover on two central markers. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. Overlap cycling and component groups remain open.
+[P3-SEL1](#p3-sel1--find-the-offered-movement-unit-on-the-board) verified unit focus from the board and the Movement choices. [P3-SEL2](#p3-sel2--inspect-placed-units-from-the-roster-and-the-board) verified both roster surfaces for ordinary squads. [P3-GRID1](#p3-grid1--add-a-toggleable-world-grid-without-snapping) verified the optional one-inch and five-inch grid. [P3-SEL3](#p3-sel3--inspect-a-placed-model-by-pointing-at-it-without-changing-selection) verified hover inspection. [P3-SEL4](#p3-sel4--keep-model-identifiers-readable-in-placement-and-path-rows) verified the full issued IDs in the ground editor. [P3-OVAL1](#p3-oval1--inspect-placed-elliptical-supports-on-the-board) verified viewing and selecting a placed ellipse. [P3-SEL5](#p3-sel5--show-the-full-model-identifier-in-the-inspector) verified the long model IDs on the oval and rectangular vehicles in both layouts. [P3-OBJ1](#p3-obj1--inspect-objective-markers-on-hover) verified public objective hover on two central markers. [P3-ZONE1](#p3-zone1--show-rectangular-deployment-zones-on-the-board) verified both public rectangular deployment outlines and their interaction with the grid. [P3-SEL6](#p3-sel6--cycle-through-overlapping-models-with-repeated-clicks) verifies local overlap cycling on placed tokens. Component groups remain open.
 
 Implementation:
 

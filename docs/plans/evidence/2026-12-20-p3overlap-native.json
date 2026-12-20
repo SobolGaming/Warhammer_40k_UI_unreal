@@ -1,0 +1,135 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "b95e3f7978191d4a321ab74075a84df59be8f532",
+  "criteria": "5daf4f325013cc6fd3942fde14b3c3af9cbe652e",
+  "runtimeSource": "e9b3ad56df2f17522d98663b3f80f68c9c2f8c40",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000374449,
+    "executableSha256": "82b9d3788246b65f1eb1b6b72eb861ee9e548fe1b25db22bff78dccd63f6e55c",
+    "inventory": {
+      "privatePath": ".local/development/p3overlap-outside-copy.json",
+      "sha256": "846db3e040599d06de24a02fb611b0c43a0a6f1564d98c211098d965008bf0cb"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3overlap-package-result.json",
+      "sha256": "8afc2dc11853a0e87ec6b3166098e6fe592fd825cd52c85da9651b6bfc7a8698"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T212111Z-dd9bb312/uat-stdout.log",
+      "sha256": "6bbbe11bc945addfecd08c1e1f383c61230776ec36c42c21498b2ae7138debdd"
+    },
+    "startedUtc": "2026-12-20T21:21:12.0078271Z",
+    "finishedUtc": "2026-12-20T21:23:29.4334581Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3overlap-offline.json",
+    "sha256": "a567f24910b2a8901b469a1d1fae902541c0733b0e94a8b747f72aada58cbd40"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T212504Z-5dd40ce24c644ab3b1f3f2a9551214f6/result.json",
+        "sha256": "281970d5ace49126fb4d924384c23462c52e5a7a35831522c5a48940fc43ff41"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T212517Z-d4f478373c374a9580b191bb12a5e177/result.json",
+        "sha256": "14e4f9275d55139df261cdfecfd456f123433182d96e7daa1f32b6deed04c5d3"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T212518Z-6e55eb395a1d46fd837fe0e5861a3bd4/receipt.json",
+        "sha256": "441d11de8dcb99798ca26c30a2629c8ae1f2870a1fe9304e610ddf341e28c8d9"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 273,
+      "report": {
+        "privatePath": ".local/development/p3overlap-unit-20261220T212333Z/result.json",
+        "sha256": "0ded02f681038bb422b811ac14ff0c3c0fd854a19bc8801a59013c8f14045648"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T212623Z-2e1ab7b9bd7b4efbb9e6ee06ec3c815c/result.json",
+        "sha256": "775e44b01727eaa76f4170e86fdd93d0b2f7b9eda97895f80737d6dd511ee683"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3overlap-attach-result.json",
+        "sha256": "9ef7f129993d623da34853c35ef0585b576819fceb4dff9efe0443568a87d187"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T212611Z-8e8b3b913e8f47e2ac07c2c321a330b8/receipt.json",
+        "sha256": "6de215d0385e8e33ee01bc6e9fd1e9d5957c5bb14f28dae323d53465786224dc"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T212650Z-1bde29d680954904a5da0dad19222eb6/result.json",
+        "sha256": "0d5ab03c974376e437281cb1f460764d7736308373e534c06506622bf4546b40"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T212650Z-18af90a0937d4fae9e4a3d4b224b6fac/receipt.json",
+        "sha256": "b39d3b1e9de64725e857b4aadc6d81949c6b2b36f055d4ce3f6d207675764238"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 864,
+    "report": {
+      "privatePath": ".local/development/p3overlap-verifier.json",
+      "sha256": "634fa1f4539b369c5906d98fd1e92c18815946863741be7c0a2936b7229815fe"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "screenContract": "49.3.0",
+  "screenCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "automatedPassed": 1400,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3overlap-code.md",
+      "sha256": "5619a75ce78bdfc3f5e1970d8668c85c13cafdb8a98826d36d79b680d2841e66"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3overlap-req.md",
+      "sha256": "4d290185bbff6112ddd67db29f982c947202cdc0c94808f0fdfbb658e6b6a2ac"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-overlap-selection.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64. Overlap cycling of placed models in the inspector, with a live Core 49.3.0 deployment. Both Core profiles in non-visible regressions. Physical component groups, occlusion by future meshes and Linux remain open. Assumes rendered tokens. Counts are computed before the scene checks the selected component, so mesh spawn failures could inflate the count or interrupt cycling. Roster changes reset the cycle in code. No separate scene test for that route.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}
