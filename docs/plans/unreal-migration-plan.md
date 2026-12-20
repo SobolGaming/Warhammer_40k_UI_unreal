@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 496, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 497, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -10,21 +10,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ## P5-TAC4 — Protect private choices when discarding missions
 
-[PR #114](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/114) merged at 2026-12-20 17:46:33 UTC as `8c7a375f6f1dd7620276b4a71edad46fc1fde7d2`. Branch `codex/p5-tactical-privacy` starts there. A synthetic adapter comparison on **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e` and default **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` confirmed that a selection absent from an opponent’s card view survived in discard and replacement events. [Core #877](https://github.com/SobolGaming/Warhammer_40k_AI/issues/877) tracks this. Both pins stay unchanged.
+[PR #114](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/114) merged at 2026-12-20 17:46:33 UTC as `8c7a375f6f1dd7620276b4a71edad46fc1fde7d2`. Branch `codex/p5-tactical-privacy` starts there. A synthetic adapter comparison on **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e` and default **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` confirmed that a selection absent from an opponent’s card view survived in discard and replacement events. [Core #877](https://github.com/SobolGaming/Warhammer_40k_AI/issues/877) tracks this. Both pins stay unchanged. [The same synthetic comparison](https://github.com/SobolGaming/Warhammer_40k_AI/issues/877#issuecomment-7891556275) also reproduced the issue in the plural discard event. The Windows screen check may prepare up to six independent fresh games to find a protected card before opening one game window.
 
 ### Implementation
 
-- [ ] On both profiles disable New Orders, replacement and single or multiple discard options that would expose an owner-only selection. Block uncertain targets. Explain the unavailable control without displaying a selection. Leave free choices, known public targets and unrelated actions intact.
-- [ ] Exercise synthetic hands, reordered options, missing data, mixed discard sets and direct attempts to submit disabled options. Reevaluate on a fresh projection. Do not store selection details in UI state.
-- [ ] Verify a real free New Orders decline on 49.4.0, both player histories and the separate replacement offer. Never send a paid choice or discard during this check. Private hands depend on the random draw. Identify which cases were synthetic.
+- [x] On both profiles disable New Orders, replacement and single or multiple discard options that would expose an owner-only selection. Block uncertain targets. Explain the unavailable control without displaying a selection. Leave free choices, known public targets and unrelated actions intact.
+- [x] Exercise synthetic hands, reordered options, missing data, mixed discard sets and direct attempts to submit disabled options. Reevaluate on a fresh projection. Do not store selection details in UI state.
+- [x] Verify a real free New Orders decline on 49.4.0, both player histories and the separate replacement offer. Never send a paid choice or discard during this check. Private hands depend on the random draw. Identify which cases were synthetic.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline, launcher, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live New Orders decline.
+- [x] Obtain independent CODE and requirements reviews. Run offline, launcher, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live New Orders decline.
 - [ ] **P5-TAC4-V1 — Check the hand.** Open as A, check both targets and the free choice. Check that any protected option explains why it is unavailable. Refresh, hand off to B and return. B sees Fixed missions without A’s controls.
 - [ ] **P5-TAC4-V2 — Keep both.** Keep both missions once. Check the committed HTTP 200 receipt, one accepted action, the same hand and 1 CP and 0 VP each. Confirm the same restrictions on the separate pending replacement. Close and verify both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-tactical-privacy.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested. Other clients can still trigger the Core bug. An all-private discard-only offer can remain blocked until Core fixes its projection.
+
+### Windows verification
+
+[PR #115](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/115) uses runtime `e5895c791182a9074ee576f1fcee3b4a49f61d77` on Windows x64 with UE 5.8.3. Codex verified [all 1254 automated checks and both independent reviews](evidence/2026-12-20-p5privacy-native.json) on 2026-12-20 UTC. PASS - both histories confirm one free New Orders decline, unchanged models, cards, 1 CP and 0 VP each, and A's pending replacement. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 998,480,561 bytes. The executable SHA-256 is `330c3e8e60ec54db30a0fdbe3c4da7310e7a86cfc1324b22c11853d2b683c03d`. After the [dedicated game setup](../development/p5-tactical-privacy.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5privacy\e5895c7\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-TAC3 — Keep Tactical missions into Movement
 

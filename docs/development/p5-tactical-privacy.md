@@ -4,6 +4,14 @@ Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations
 
 The development host can disclose an owner-only selection in discard events. [Core #877](https://github.com/SobolGaming/Warhammer_40k_AI/issues/877) is still a server-side concern for both profiles. Use only disposable local data. If a discard-only offer has no safe target it will be blocked. Do not try to bypass it.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 998,480,561 bytes. The executable SHA-256 is `330c3e8e60ec54db30a0fdbe3c4da7310e7a86cfc1324b22c11853d2b683c03d`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5privacy\e5895c7\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -64,7 +72,7 @@ $exe = (Get-Content -Raw -LiteralPath './.local/p5privacy-client-executable.txt'
 
 ## Dedicated game
 
-In a fresh terminal 1 follow the [separate server command](../development/p10-core494-client.md#separate-server) for 49.4.0. Leave it running. In terminal 2 run the following once. The helper prepares A’s first New Orders offer. It draws two random Tactical missions, resolves any prerequisite choices and leaves B on Fixed missions. Keep terminal 2 open for the final history check.
+In a fresh terminal 1 follow the [separate server command](../development/p10-core494-client.md#separate-server) for 49.4.0. Leave it running. In terminal 2 run the following once. The helper prepares A’s first New Orders offer. For the graphical check Codex samples up to six fresh games before opening one window, stopping at a hand with a Beacon unit or Burden guard choice if available. To reproduce, prepare a new receipt for each fresh game and use only the last receipt for the screen check. Never repeat a failed submission. It draws two random Tactical missions, resolves any prerequisite choices and leaves B on Fixed missions. Keep terminal 2 open for the final history check.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
