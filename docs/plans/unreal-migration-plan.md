@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 466, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 467, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Identify A’s current armour save in response to B’s paid Scout Overwatch. Keep the active Movement phase distinct from the Shooting source. Check the offered actor, target, die and 1 CP cost. Disable inconsistent offers in this path and keep B waiting.
-- [ ] Show the unit and die, the price of Command Re-roll and what declining does. Preserve the issued choices and immediate submission semantics. Clear private details during refresh and handoff. No new response or outcome handling.
-- [ ] Verify both histories up to the save offer. Use fresh secure randomness for each game. A valid alternative outcome may use another fresh game within the cap. Stop on any error. Verify that inspection leaves the same decision and histories intact.
+- [x] Identify A’s current armour save in response to B’s paid Scout Overwatch. Keep the active Movement phase distinct from the Shooting source. Check the offered actor, target, die and 1 CP cost. Disable inconsistent offers in this path and keep B waiting.
+- [x] Show the unit and die, the price of Command Re-roll and what declining does. Preserve the issued choices and immediate submission semantics. Clear private details during refresh and handoff. No new response or outcome handling.
+- [x] Verify both histories up to the save offer. Use fresh secure randomness for each game. A valid alternative outcome may use another fresh game within the cap. Stop on any error. Verify that inspection leaves the same decision and histories intact.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and live 49.4.0 inspection. Exercise the two-rifle regression separately.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and live 49.4.0 inspection. Exercise the two-rifle regression separately.
 - [ ] **P5-SNAP5-V1 — Read the save.** In the dedicated game open as A. Match the displayed armour die to the preparation result. Check A’s defending Scout unit, Overwatch, 1 CP price, decline explanation and both response buttons. Refresh and verify the same die and zero accepted actions.
 - [ ] **P5-SNAP5-V2 — Check the private handoff.** Pass to B. Check the private curtain and B’s waiting view without A’s actions. Return to A and check the original die, actions and points. Leave the offer unanswered. Close normally and verify both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-armour-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #105](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/105) uses runtime `9e2085907bbdf4080f0e2615391acf4c0f3d08ba` on Windows x64 with UE 5.8.3. Codex verified [all 1142 automated checks and both independent reviews](evidence/2026-12-20-p5armour494-native.json) on 2026-12-20 UTC. Both initial reviewers found that the first version could suppress unrelated armour saves. The correction preserves ordinary buttons for other turns and squads and adds regressions for different shooters and defenders. The two-rifle regression and the armour inspection ran separately. The Unreal report and both histories agreed on armour die 5. Refresh and handoff left the offer unanswered. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 996,143,281 bytes. The executable SHA-256 is `0c8b23ee03bfa42f1049962220a50d26ca8611798fa173a9af99882eb11272d7`. After the [dedicated game setup](../development/p5-overwatch-armour-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5armour494\9e20859\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SNAP4 — Choose among two or three remaining rifles
 
