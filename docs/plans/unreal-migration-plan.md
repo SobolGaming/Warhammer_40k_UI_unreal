@@ -1,12 +1,32 @@
 # Unreal client migration and development plan
 
-**Revision 507, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 508, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ASSAULT1 — Declare Assault shooting with multiple Scouts
+
+[PR #118](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/118) merged at 2026-12-20 18:50:59 UTC as `91407b182939d9b17ea90742e34370d0f7dbd6e5`. Branch `codex/p5-assault-squad-494` starts there. On Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`, A advances four inches, B declines Fire Overwatch and A chooses Assault shooting against B’s squad. This Scout case is separate from [the unresolved Ranger timeout](https://github.com/SobolGaming/Warhammer_40k_AI/issues/875). Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Bind five physical bolt rifles to five A Scouts and one opposing squad using the issued inventory, model and target IDs. Keep range and visibility independent. Show the bearer position for each eligible copy and the reason for the unavailable fifth rifle.
+- [ ] Allow any nonempty subset of the four eligible rifles. Preserve explicit Hold fire review, cancel and refresh. Require the issued Assault type on the proposal and each eligible candidate. Guard current game, viewer, request, revision and physical selections. Send one confirmed Assault declaration in issued order. Require committed same-game advance and preserve rejection and uncertain outcome handling.
+- [ ] Check both public histories through the first unanswered group request for the selected pair. Check Core’s Assault rule on the accepted pools. Confirm both players retain 1 CP and that neither rifle fires before the choice. Preserve existing Normal and Snap routes. Keep the group choice on the generic finite controls.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live two-rifle declaration on 49.4.0.
+- [ ] **P5-ASSAULT1-V1 — Inspect and revise.** Open as A. Verify four available positions and one out of range. Exercise a toggle, refresh, handoff to B and back, review holding fire and cancel. Verify no submissions.
+- [ ] **P5-ASSAULT1-V2 — Confirm two rifles.** Choose the Scouts at X 1, Y 40.8 and X 1, Y 39. Review, cancel and review again. Confirm once. Verify one committed HTTP 200 action and A’s next choice with two groups. Leave it unanswered. Close and check both histories.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-assault-squad-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. Only the two-rifle declaration is exercised live. Hold fire, single and larger selections have separate controls. No owner retest is required. Linux remains untested.
+
+
 
 ## P4-IN5 — Place a squad offered only Strategic Reserves
 
