@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active or completed game on a running service.
 
+**[New Orders on Core 49.4.0](docs/development/p5-new-orders-494.md)** names the Tactical mission you would replace and shows the 1 CP base cost. **Keep both missions** declines New Orders for free. A separate replacement offer can appear at the end of Command. Each button submits immediately.
+
 **[Tactical missions on Core 49.4.0](docs/development/p5-tactical-draw-494.md)** let the acting player draw the number of cards offered in Command. The button submits immediately. The header lists your active Tactical cards. For full titles open Session. A new choice can follow the draw, depending on the cards.
 
 **[Frenzied Resilience](docs/development/p5-frenzied-resilience.md)** shows A the attacker, defending unit and 2 CP base cost after B selects the vehicle as a target. Choose the paid defense or decline. Core handles payment and damage. Hand off to B to inspect the first hit roll.

@@ -8515,14 +8515,165 @@ static TArray<FString> ActiveTacticalCards(const TSharedPtr<FJsonObject>& Projec
     return Titles;
 }
 
+static bool TacticalInteraction(const TSharedPtr<FJsonObject>& Request, const TCHAR* Kind,
+    const TArray<FLiveCoreOption>& Options)
+{
+    const auto UI = Object(Request, TEXT("interaction"));
+    const auto Limits = Object(UI, TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>>* Ids = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    if (!IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) ||
+        !IsString(UI, TEXT("submission_kind"), TEXT("finite")) || !Null(UI, TEXT("proposal_kind")) ||
+        !IsString(UI, TEXT("interaction_kind"), Kind) ||
+        !ExactStrings(UI, TEXT("required_inputs"), {TEXT("selected_option")}) ||
+        !ExactStrings(UI, TEXT("selected_entity_ids"), {}) ||
+        !Array(Limits, TEXT("candidate_option_ids"), Ids) || Ids->Num() != Options.Num() ||
+        !ExactStrings(Limits, TEXT("entity_kinds"), {}) || !Null(Limits, TEXT("proposal_schema_ref")) ||
+        !IsString(Limits, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json")) ||
+        !MatchesInteger(Limits, TEXT("minimum_selections"), 1) || !MatchesInteger(Limits, TEXT("maximum_selections"), 1) ||
+        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
+        (*Variants)[0]->Type != EJson::Object) { return false; }
+    for (int32 Index = 0; Index < Ids->Num(); ++Index)
+    {
+        const auto& Id = (*Ids)[Index];
+        if (Id->Type != EJson::String || !Exact(Id->AsString(), Options[Index].Id)) { return false; }
+    }
+    const auto Variant = (*Variants)[0]->AsObject();
+    return IsString(Variant, TEXT("variant_id"), TEXT("finite_option")) &&
+        IsString(Variant, TEXT("interaction_kind"), Kind) && Null(Variant, TEXT("proposal_schema_ref")) &&
+        ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")});
+}
+
+namespace Orders
+{
+constexpr TCHAR Prefix[] = TEXT("use-stratagem:new-orders:target:");
+constexpr TCHAR Decline[] = TEXT("decline_stratagem_window");
+
+bool Mentions(const TArray<TSharedPtr<FJsonValue>>& Options, const FLiveCoreState& State)
+{
+    // The start of Command can also offer other stratagems. Only claim New Orders.
+    for (int32 Index = 0; Index < Options.Num(); ++Index)
+    {
+        const auto Payload = Object(Options[Index]->AsObject(), TEXT("payload"));
+        const auto Def = Object(Object(Payload, TEXT("catalog_record")), TEXT("definition"));
+        if (State.Options[Index].Id.StartsWith(TEXT("use-stratagem:new-orders:"), ESearchCase::CaseSensitive) ||
+            IsString(Def, TEXT("stratagem_id"), TEXT("new-orders")) ||
+            IsString(Def, TEXT("handler_id"), TEXT("core:new-orders"))) { return true; }
+    }
+    return false;
+}
+
+bool Catalog(const TSharedPtr<FJsonObject>& Record)
+{
+    const auto Def = Object(Record, TEXT("definition"));
+    const auto Timing = Object(Def, TEXT("timing"));
+    const auto Spec = Object(Def, TEXT("target_spec"));
+    FString Id;
+    bool bDisabled = true, bEnumerable = false, bOnce = false;
+    return String(Record, TEXT("record_id"), Id) && ScoringAlias(Id, TEXT("view-record-")) &&
+        Boolean(Record, TEXT("disabled"), bDisabled) && !bDisabled &&
+        IsString(Record, TEXT("availability_kind"), TEXT("core")) && Null(Record, TEXT("detachment_id")) &&
+        IsString(Def, TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:new-orders")) &&
+        IsString(Def, TEXT("stratagem_id"), TEXT("new-orders")) && IsString(Def, TEXT("name"), TEXT("New Orders")) &&
+        IsString(Def, TEXT("handler_id"), TEXT("core:new-orders")) && IsString(Def, TEXT("category"), TEXT("strategic_ploy")) &&
+        MatchesInteger(Def, TEXT("command_point_cost"), 1) &&
+        Boolean(Object(Def, TEXT("restriction_policy")), TEXT("once_per_battle"), bOnce) && bOnce &&
+        IsString(Timing, TEXT("trigger_kind"), TEXT("start_phase")) && IsString(Timing, TEXT("phase"), TEXT("command")) &&
+        Null(Timing, TEXT("timing_window_id")) && Boolean(Spec, TEXT("enumerable"), bEnumerable) && bEnumerable &&
+        IsString(Spec, TEXT("target_kind"), TEXT("tactical_secondary_card")) &&
+        IsString(Spec, TEXT("target_policy_id"), TEXT("active_tactical_secondary_card"));
+}
+
+bool MatchesHand(const FLiveCoreState& State, const FLiveCoreNewOrders& Offer)
+{
+    const int32 Count = State.Options.Num();
+    if (State.TacticalCards.IsEmpty() || Count != State.TacticalCards.Num() + 1 ||
+        Offer.OptionIds.Num() != Count || Offer.Titles.Num() != Count ||
+        !ScoringAlias(Offer.WindowId, TEXT("view-window-"))) { return false; }
+    auto Remaining = State.TacticalCards;
+    bool bKeep = false;
+    for (int32 Index = 0; Index < Count; ++Index)
+    {
+        const auto& Id = Offer.OptionIds[Index];
+        const auto& Title = Offer.Titles[Index];
+        if (!Exact(Id, State.Options[Index].Id)) { return false; }
+        if (Exact(Id, Decline))
+        {
+            if (bKeep || !Title.IsEmpty()) { return false; }
+            bKeep = true;
+            continue;
+        }
+        const int32 Card = Remaining.IndexOfByPredicate([&](const FString& Name) { return Exact(Name, Title); });
+        if (Card == INDEX_NONE || !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) ||
+            !Exact(Title, TacticalTitle(Id.RightChop(UE_ARRAY_COUNT(Prefix) - 1)))) { return false; }
+        Remaining.RemoveAt(Card);
+    }
+    return bKeep && Remaining.IsEmpty();
+}
+
+TOptional<FLiveCoreNewOrders> Read(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Request, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const FString& Game, const FLiveCoreState& State)
+{
+    const auto Payload = Object(Request, TEXT("payload"));
+    const auto Context = Object(Payload, TEXT("stratagem_context"));
+    const auto& Viewer = State.ViewerPlayerId;
+    FLiveCoreNewOrders Offer;
+    bool bFinite = false;
+    int64 Round = 0;
+    if (Game.IsEmpty() || !Exact(State.RequestType, TEXT("use_stratagem")) ||
+        !ScoringAlias(State.RequestId, TEXT("view-request-")) || State.TacticalCards.IsEmpty() ||
+        !IsString(Projection, TEXT("active_player_id"), *Viewer) || !Null(Projection, TEXT("current_setup_step")) ||
+        !IsString(Projection, TEXT("current_battle_phase"), TEXT("command")) ||
+        !Null(Projection, TEXT("pending_proposal")) || !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+        !Revision(Projection, TEXT("battle_round"), Round) || Round < 1 ||
+        !Boolean(Payload, TEXT("finite"), bFinite) || !bFinite || Payload->Values.Num() != 2 ||
+        !String(Context, TEXT("timing_window_id"), Offer.WindowId) || Context->Values.Num() != 7 ||
+        !IsString(Context, TEXT("game_id"), *Game) || !MatchesInteger(Context, TEXT("battle_round"), Round) ||
+        !IsString(Context, TEXT("player_id"), *Viewer) || !IsString(Context, TEXT("active_player_id"), *Viewer) ||
+        !IsString(Context, TEXT("phase"), TEXT("command")) || !IsString(Context, TEXT("trigger_kind"), TEXT("start_phase")) ||
+        !TacticalInteraction(Request, TEXT("opportunity_window"), State.Options)) { return {}; }
+    Offer.GameId = Game;
+    Offer.Viewer = Viewer;
+    Offer.RequestId = State.RequestId;
+    Offer.Revision = State.ProjectionRevision;
+    const FString ContextDigest = OfferDigest(Context);
+    FString RecordDigest;
+    for (int32 Index = 0; Index < Options.Num(); ++Index)
+    {
+        const auto& Id = State.Options[Index].Id;
+        const auto Choice = Object(Options[Index]->AsObject(), TEXT("payload"));
+        Offer.OptionIds.Add(Id);
+        if (Exact(Id, Decline))
+        {
+            if (!IsString(Choice, TEXT("submission_kind"), Decline) || Choice->Values.Num() != 1) { return {}; }
+            Offer.Titles.Emplace();
+            continue;
+        }
+        const auto Record = Object(Choice, TEXT("catalog_record"));
+        const auto Binding = Object(Choice, TEXT("target_binding"));
+        FString Card;
+        if (!IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) || Choice->Values.Num() != 5 ||
+            !Null(Choice, TEXT("effect_selection")) || !Exact(OfferDigest(Object(Choice, TEXT("context"))), ContextDigest) ||
+            !Catalog(Record) || !IsString(Binding, TEXT("target_kind"), TEXT("tactical_secondary_card")) ||
+            !IsString(Binding, TEXT("target_player_id"), *Viewer) || !Null(Binding, TEXT("target_unit_instance_id")) ||
+            !String(Binding, TEXT("target_secondary_mission_id"), Card) || Binding->Values.Num() != 4 ||
+            !Exact(Id, FString(Prefix) + Card)) { return {}; }
+        const FString Digest = OfferDigest(Record);
+        if (!RecordDigest.IsEmpty() && !Exact(RecordDigest, Digest)) { return {}; }
+        RecordDigest = Digest;
+        Offer.Titles.Add(TacticalTitle(Card));
+    }
+    if (!MatchesHand(State, Offer)) { return {}; }
+    return Offer;
+}
+}
+
 static TOptional<FLiveCoreTacticalDraw> TacticalDrawOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Request, const TArray<TSharedPtr<FJsonValue>>& Options,
     const FString& Game, const FLiveCoreState& State)
 {
-    const auto UI = Object(Request, TEXT("interaction"));
-    const auto Limits = Object(UI, TEXT("constraints"));
     const auto Payload = Object(Request, TEXT("payload"));
-    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
     int64 Round = 0, Count = 0;
     if (Game.IsEmpty() || !SafeId(State.RequestId) || Options.Num() != 1 ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
@@ -8534,24 +8685,10 @@ static TOptional<FLiveCoreTacticalDraw> TacticalDrawOffer(const TSharedPtr<FJson
         !IsString(Payload, TEXT("game_id"), *Game) || !MatchesInteger(Payload, TEXT("battle_round"), Round) ||
         !IsString(Payload, TEXT("phase"), TEXT("command")) || Payload->Values.Num() != 4 ||
         !Revision(Payload, TEXT("draw_count"), Count) || Count < 1 || Count > MAX_int32 ||
-        !IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) ||
-        !IsString(UI, TEXT("submission_kind"), TEXT("finite")) || !Null(UI, TEXT("proposal_kind")) ||
-        !IsString(UI, TEXT("interaction_kind"), TEXT("confirmation")) ||
-        !ExactStrings(UI, TEXT("required_inputs"), {TEXT("selected_option")}) ||
-        !ExactStrings(UI, TEXT("selected_entity_ids"), {}) ||
-        !ExactStrings(Limits, TEXT("candidate_option_ids"), {TEXT("draw")}) ||
-        !ExactStrings(Limits, TEXT("entity_kinds"), {}) || !Null(Limits, TEXT("proposal_schema_ref")) ||
-        !IsString(Limits, TEXT("submission_schema_ref"), TEXT("finite-submission.schema.json")) ||
-        !MatchesInteger(Limits, TEXT("minimum_selections"), 1) || !MatchesInteger(Limits, TEXT("maximum_selections"), 1) ||
-        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
-        (*Variants)[0]->Type != EJson::Object) { return {}; }
-    const auto Variant = (*Variants)[0]->AsObject();
+        !TacticalInteraction(Request, TEXT("confirmation"), State.Options)) { return {}; }
     const auto Option = Options[0]->AsObject();
     const auto Choice = Object(Option, TEXT("payload"));
-    if (!IsString(Variant, TEXT("variant_id"), TEXT("finite_option")) ||
-        !IsString(Variant, TEXT("interaction_kind"), TEXT("confirmation")) || !Null(Variant, TEXT("proposal_schema_ref")) ||
-        !ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")}) ||
-        !IsString(Option, TEXT("option_id"), TEXT("draw")) || !MatchesInteger(Choice, TEXT("battle_round"), Round) ||
+    if (!IsString(Option, TEXT("option_id"), TEXT("draw")) || !MatchesInteger(Choice, TEXT("battle_round"), Round) ||
         !MatchesInteger(Choice, TEXT("draw_count"), Count) || Choice->Values.Num() != 2) { return {}; }
     return FLiveCoreTacticalDraw{static_cast<int32>(Count), Game, State.RequestId, State.ViewerPlayerId,
         State.ProjectionRevision};
@@ -8594,6 +8731,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.OverwatchArmour.Reset();
     Candidate.NormalHit.Reset();
     Candidate.TacticalDraw.Reset();
+    Candidate.NewOrders.Reset();
     Candidate.TacticalCards.Reset();
     Candidate.bEndTurnScoring = false;
     Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Counteroffensive.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
@@ -8878,6 +9016,16 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                         Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedTacticalDraw;
                     }
                 }
+                else if (Profile == ECoreProfile::Core494 && Orders::Mentions(*Options, Candidate))
+                {
+                    if (IsString(O, TEXT("game_id"), *ExpectedGameId))
+                    { Candidate.NewOrders = Orders::Read(P, Pending, *Options, ExpectedGameId, Candidate); }
+                    if (!Candidate.NewOrders)
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedNewOrders;
+                    }
+                }
                 else if (Profile == ECoreProfile::Core494 && IsScoutAllocation(P, FinitePayload, *Options, Candidate))
                 {
                     if (IsString(O, TEXT("game_id"), *ExpectedGameId))
@@ -9134,6 +9282,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.OverwatchArmour.Reset();
     State.NormalHit.Reset();
     State.TacticalDraw.Reset();
+    State.NewOrders.Reset();
     State.TacticalCards.Reset();
     State.bEndTurnScoring = false;
     State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Counteroffensive.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.SaveRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
@@ -9994,6 +10143,17 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
+    if (NewOrders)
+    {
+        if (!LiveCoreProtocol::Orders::MatchesHand(*this, *NewOrders)) { return {}; }
+        const auto& Title = NewOrders->Titles[Index];
+        if (Title.IsEmpty())
+        {
+            if (TacticalCards.Num() == 2) { return TEXT("Keep both missions"); }
+            return TacticalCards.Num() == 1 ? TEXT("Keep mission") : TEXT("Keep all missions");
+        }
+        return FString::Printf(TEXT("Replace %s (1 CP)"), *Title);
+    }
     if (TacticalDraw)
     {
         if (Index != 0 || !Exact(Options[Index].Id, TEXT("draw"))) { return {}; }
@@ -10042,6 +10202,19 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
     FPendingCommand Command; Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = State.SessionRevision; Command.Operation = TEXT("submit_finite_decision");
     Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, State.SessionRevision, State.RequestId, OptionId);
+    if (State.NewOrders || (Profile == LiveCoreProtocol::ECoreProfile::Core494 &&
+        State.Options.ContainsByPredicate([](const FLiveCoreOption& Item)
+        { return Item.Id.StartsWith(LiveCoreProtocol::Orders::Prefix, ESearchCase::CaseSensitive); })))
+    {
+        if (!State.NewOrders || Profile != LiveCoreProtocol::ECoreProfile::Core494 || VerifiedGameId.IsEmpty() ||
+            !Exact(State.RequestType, TEXT("use_stratagem")) ||
+            !Exact(VerifiedGameId, State.NewOrders->GameId) || !Exact(State.RequestId, State.NewOrders->RequestId) ||
+            State.SessionRevision != State.ProjectionRevision || State.NewOrders->Revision != State.ProjectionRevision ||
+            !Exact(ExpectedViewerPlayerId, State.ViewerPlayerId) || !Exact(State.NewOrders->Viewer, State.ViewerPlayerId) ||
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
+            State.bHandoffPending || State.bCanReconcile || !LiveCoreProtocol::Orders::MatchesHand(State, *State.NewOrders)) { return; }
+        Command.bNewOrders = true;
+    }
     if (State.TacticalDraw || (Profile == LiveCoreProtocol::ECoreProfile::Core494 &&
         Exact(State.RequestType, TEXT("draw_tactical_secondary_missions"))))
     {
@@ -10325,7 +10498,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 TEXT("Decline receipt has a different game or no visible revision advance.")), false);
         return;
     }
-    const bool bGuardedChoice = Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad ||
+    const bool bGuardedChoice = Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad ||
         Retained.bOverwatchSave ||
         Retained.bScoutAllocation;
     if (bGuardedChoice &&
@@ -10333,6 +10506,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         (Outcome.bAccepted && (!Outcome.bCommitted || Status != 200 || Outcome.Revision <= Retained.ExpectedRevision))))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            Retained.bNewOrders ? TEXT("New Orders receipt has a different game or lacks a committed visible advance.") :
             Retained.bTacticalDraw ? TEXT("Mission draw receipt has a different game or lacks a committed visible advance.") :
             Retained.bScoutAllocation ? TEXT("Scout allocation receipt has a different game or lacks a committed visible advance.") :
             Retained.bOverwatchSave ? TEXT("Armour choice receipt has a different game or lacks a committed visible advance.") :
@@ -10348,7 +10522,9 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         // Preserve the bound rejection and block replay, including a journaled rejection.
         State.bUnknown = false;
         State.bCanReconcile = false;
-        State.Status = Retained.bTacticalDraw
+        State.Status = Retained.bNewOrders
+            ? TEXT("Core rejected New Orders. Reopen the session to inspect the current decision.")
+            : Retained.bTacticalDraw
             ? TEXT("Core rejected the Tactical draw. Reopen the session to inspect the current decision.")
             : Retained.bScoutAllocation
             ? TEXT("Core rejected the Scout allocation. Reopen the session to inspect the current decision.")
