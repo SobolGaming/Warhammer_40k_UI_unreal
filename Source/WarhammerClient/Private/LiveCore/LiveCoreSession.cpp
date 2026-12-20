@@ -4478,7 +4478,8 @@ TOptional<FLiveCoreOverwatchArmour> OverwatchArmourOffer(const TSharedPtr<FJsonO
     const auto Roll = RerollOffer(OverwatchArmourKind, Projection, Request, Options, Game, State.ViewerPlayerId);
     if (!Roll || Roll->Cost != 1 || !SafeId(Roll->RerollOption) || !Exact(Roll->UnitId, TEXT("army-alpha:scout-redeploy-unit")) ||
         !OverwatchArmourReason(Trigger, Roll->UnitId, State) || !OverwatchArmourOptions(Options, *Roll)) { return {}; }
-    return FLiveCoreOverwatchArmour{Roll->First, Roll->Cost, Roll->UnitId, DeclineId, Roll->RerollOption};
+    return FLiveCoreOverwatchArmour{Roll->First, Roll->Cost, Roll->UnitId, DeclineId, Roll->RerollOption,
+        Game, State.RequestId, State.ProjectionRevision};
 }
 
 TSharedPtr<const FLiveCoreStratagemBinding> OverwatchBinding(const TSharedPtr<FJsonObject>& Projection,
@@ -9105,6 +9106,12 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
+    if (OverwatchArmour)
+    {
+        if (Exact(Options[Index].Id, OverwatchArmour->DeclineId)) { return TEXT("Keep die"); }
+        if (Exact(Options[Index].Id, OverwatchArmour->RerollId))
+        { return FString::Printf(TEXT("Command Re-roll (%d CP)"), OverwatchArmour->Cost); }
+    }
     if (BattleFocus && !BattleFocus->bPathPending)
     {
         if (Exact(Options[Index].Id, ShadowsHook)) { return TEXT("Flitting Shadows"); }
@@ -9134,6 +9141,19 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
     FPendingCommand Command; Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
     Command.ExpectedRevision = State.SessionRevision; Command.Operation = TEXT("submit_finite_decision");
     Command.Body = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, Command.Id, State.SessionRevision, State.RequestId, OptionId);
+    if (State.OverwatchArmour)
+    {
+        const auto& Save = State.OverwatchArmour.GetValue();
+        if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || VerifiedGameId.IsEmpty() ||
+            !Exact(VerifiedGameId, Save.GameId) || !Exact(Save.RequestId, State.RequestId) ||
+            State.SessionRevision != State.ProjectionRevision || Save.Revision != State.ProjectionRevision ||
+            !Exact(ExpectedViewerPlayerId, TEXT("player-a")) || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
+            !Exact(State.RequestType, TEXT("use_stratagem")) ||
+            State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
+            State.bHandoffPending || State.bCanReconcile ||
+            (!Exact(OptionId, Save.DeclineId) && !Exact(OptionId, Save.RerollId))) { return; }
+        Command.bOverwatchKeep = Exact(OptionId, Save.DeclineId);
+    }
     if (State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)
     {
         if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || VerifiedGameId.IsEmpty() ||
@@ -9366,23 +9386,27 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 TEXT("Decline receipt has a different game or no visible revision advance.")), false);
         return;
     }
-    if ((Retained.bChargeMoveDecline || Retained.bOverwatchSnap) &&
+    const bool bGuardedChoice = Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bOverwatchKeep;
+    if (bGuardedChoice &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
         (Outcome.bAccepted && (!Outcome.bCommitted || Status != 200 || Outcome.Revision <= Retained.ExpectedRevision))))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            Retained.bOverwatchKeep ? TEXT("Armour decline receipt has a different game or lacks a committed visible advance.") :
             Retained.bOverwatchSnap ? TEXT("Snap Shooting receipt has a different game or lacks a committed visible advance.") :
                 TEXT("Charge Move decline receipt has a different game or lacks a committed visible advance.")), false);
         return;
     }
     if (!LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, Status, !bAdministrator, State))
     { MarkUnknown(TEXT("Known command receipt could not be applied without regressing session state."), false); return; }
-    if ((Retained.bChargeMoveDecline || Retained.bOverwatchSnap) && !Outcome.bAccepted)
+    if (bGuardedChoice && !Outcome.bAccepted)
     {
         // Preserve the bound rejection and block replay, including a journaled rejection.
         State.bUnknown = false;
         State.bCanReconcile = false;
-        State.Status = Retained.bOverwatchSnap
+        State.Status = Retained.bOverwatchKeep
+            ? TEXT("Core rejected the armour decline. Reopen the session to inspect the current decision.")
+            : Retained.bOverwatchSnap
             ? TEXT("Core rejected Snap Shooting. Reopen the session to inspect the current decision.")
             : TEXT("Core rejected the Charge Move decline. Reopen the session to inspect the current decision.");
         Changed();

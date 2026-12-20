@@ -491,6 +491,9 @@ struct FLiveCoreOverwatchArmour
     FString TargetId;
     FString DeclineId;
     FString RerollId;
+    FString GameId;
+    FString RequestId;
+    int64 Revision = -1;
 };
 
 // IDs and faces are indexed by position in the roll, independent of option order.
@@ -923,6 +926,7 @@ private:
         bool bCounterUse = false;
         bool bOverwatchUse = false;
         bool bOverwatchSnap = false;
+        bool bOverwatchKeep = false;
         TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;
