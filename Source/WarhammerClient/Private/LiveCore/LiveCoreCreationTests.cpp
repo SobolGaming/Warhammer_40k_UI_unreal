@@ -1225,6 +1225,7 @@ namespace LiveCoreDeclarationTest
 bool LoadSnapOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 bool LoadInPhaseOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Count, bool bAssault);
 bool LoadNormalHit(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack);
+bool LoadScoutWound(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack);
 bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
 bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
 }
@@ -1245,7 +1246,7 @@ TSharedPtr<FJsonObject> BeaconSelection();
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& GameId);
 }
 
-enum class EScoutReceipt { Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, Tactical, Orders, Replace };
+enum class EScoutReceipt { Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace };
 static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int32 Attack = 1)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
@@ -1257,10 +1258,11 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const bool bDraw = Path == EScoutReceipt::Tactical;
     const bool bAssault = Path == EScoutReceipt::AssaultGroup;
     const bool bInPhase = bAssault || Path == EScoutReceipt::NormalGroup;
-    const bool bHit = Path == EScoutReceipt::NormalHitKeep || Path == EScoutReceipt::NormalHitReroll;
-    const bool bPay = Path == EScoutReceipt::Reroll || Path == EScoutReceipt::NormalHitReroll;
+    const bool bWound = Path == EScoutReceipt::WoundKeep || Path == EScoutReceipt::WoundReroll;
+    const bool bAttackDie = bWound || Path == EScoutReceipt::NormalHitKeep || Path == EScoutReceipt::NormalHitReroll;
+    const bool bPay = Path == EScoutReceipt::Reroll || Path == EScoutReceipt::NormalHitReroll || Path == EScoutReceipt::WoundReroll;
     const bool bSave = Path == EScoutReceipt::Reroll || Path == EScoutReceipt::Keep;
-    const bool bDie = bSave || bHit;
+    const bool bDie = bSave || bAttackDie;
     const bool bAllocate = Path == EScoutReceipt::Allocate;
     FString Legacy, Id;
     TSharedPtr<FJsonObject> Metadata, Root;
@@ -1270,7 +1272,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             (bReplace ? LiveCoreMissionReplaceTest::Build(Test, Root, TEXT("game-Test")) :
                 bOrders ? LiveCoreOrdersTest::Build(Test, Root, TEXT("game-Test")) :
                 bDraw ? LiveCoreTacticalTest::Build(Test, Root, TEXT("game-Test")) :
-                bHit ? LoadNormalHit(Test, Root, 4, Attack) : bAllocate ? LoadScoutAllocation(Test, Root, 5) :
+                bWound ? LoadScoutWound(Test, Root, 4, Attack) : bAttackDie ? LoadNormalHit(Test, Root, 4, Attack) : bAllocate ? LoadScoutAllocation(Test, Root, 5) :
                 bSave ? LoadSnapArmour(Test, Root, 4) :
                 bInPhase ? LoadInPhaseOrder(Test, Root, 2, bAssault) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
     { return false; }
@@ -1365,8 +1367,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         else if (bDie)
         {
             if (!Test.TestTrue(TEXT("A sees the paid and free options in the issued order"),
-                State.OverwatchArmour.IsSet() == bSave && State.NormalHit.IsSet() == bHit &&
-                (!bHit || (State.NormalHit->Attack == Attack && State.NormalHit->Die == 4)) &&
+                State.OverwatchArmour.IsSet() == bSave && State.ScoutAttackRoll.IsSet() == bAttackDie &&
+                (!bAttackDie || (State.ScoutAttackRoll->bWound == bWound && State.ScoutAttackRoll->Attack == Attack && State.ScoutAttackRoll->Die == 4)) &&
                 Access::UsesPlayerACredential(Client.Get()) &&
                 State.FiniteOptionLabel(bPay ? 1 : 0).Equals(TEXT("Keep die"), ESearchCase::CaseSensitive) &&
                 State.FiniteOptionLabel(bPay ? 0 : 1).Equals(TEXT("Command Re-roll (1 CP)"), ESearchCase::CaseSensitive))) { return false; }
@@ -1420,7 +1422,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 Client->SelectOfferedOption(Choice);
                 return Test.TestTrue(TEXT("Stale authority cannot send the command"), Attempts.IsEmpty() &&
                     Access::PendingBody(Client.Get()).IsEmpty() && State.ScoutAllocation.IsSet() == bAllocate &&
-                    State.OverwatchArmour.IsSet() == bSave && State.NormalHit.IsSet() == bHit &&
+                    State.OverwatchArmour.IsSet() == bSave && State.ScoutAttackRoll.IsSet() == bAttackDie &&
                     State.TacticalDraw.IsSet() == bDraw && State.NewOrders.IsSet() == bOrders &&
                     State.MissionReplacement.IsSet() == bReplace && State.Options.Num() == Options.Num());
             };
@@ -1449,7 +1451,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 if (!RejectStale()) { return false; }
                 Allocation.ModelIds.Swap(0, Selection);
             }
-            else if (bHit || bDraw || bCard)
+            else if (bAttackDie || bDraw || bCard)
             {
                 if (bCard)
                 {
@@ -1471,7 +1473,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                         State.NewOrders->WindowId = Window;
                     }
                 }
-                else if (bHit ? !CheckIdentity(State.NormalHit.GetValue()) : !CheckIdentity(State.TacticalDraw.GetValue()))
+                else if (bAttackDie ? !CheckIdentity(State.ScoutAttackRoll.GetValue()) : !CheckIdentity(State.TacticalDraw.GetValue()))
                 { return false; }
                 // Reused option IDs must not authorize an old request.
                 const FString Current = State.RequestId;
@@ -1496,7 +1498,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             Attempts.Last().Verb == TEXT("POST") && Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/commands"); };
         Wire::FCommandEnvelope Command;
         if (!Test.TestTrue(TEXT("One finite POST retires all controls"), Attempts.Num() == 1 && PlayerPost() &&
-            !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.NormalHit &&
+            !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
             !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.SubmissionKind.Equals(TEXT("finite_option"), ESearchCase::CaseSensitive) &&
@@ -1528,7 +1530,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Client->Refresh();
         Client->SelectOfferedOption(Selected);
         Test.TestTrue(TEXT("No automatic retry, replacement or handoff"), Attempts.Num() == 1 && !Client->CanRefresh() &&
-            !Client->CanBeginPlayerHandoff() && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.NormalHit &&
+            !Client->CanBeginPlayerHandoff() && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
             !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.AcceptedActionCount == 0 &&
             Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
         if (First == EReply::Rejected || First == EReply::Recorded)
@@ -1587,6 +1589,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreTacticalDrawReceiptsTest,
 bool FLiveCoreTacticalDrawReceiptsTest::RunTest(const FString&)
 {
     return CheckScoutReceipt(*this, EScoutReceipt::Tactical);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutWoundReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.ScoutWoundReceipts494", CreationFlags)
+bool FLiveCoreScoutWoundReceiptsTest::RunTest(const FString&)
+{
+    for (int32 Attack : {1, 2})
+    {
+        if (!CheckScoutReceipt(*this, EScoutReceipt::WoundKeep, Attack) ||
+            !CheckScoutReceipt(*this, EScoutReceipt::WoundReroll, Attack)) { return false; }
+    }
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalHitReceiptsTest,

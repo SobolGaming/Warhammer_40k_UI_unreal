@@ -10,8 +10,8 @@ namespace LiveCoreSnap494Integration
 class FNormalHitCheck final : public IAutomationLatentCommand
 {
 public:
-    FNormalHitCheck(FAutomationTestBase* InTest, FString InId)
-        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()) {}
+    FNormalHitCheck(FAutomationTestBase* InTest, FString InId, bool bInSecond)
+        : Test(InTest), Id(MoveTemp(InId)), bSecond(bInSecond), Started(FPlatformTime::Seconds()) {}
 
     virtual bool Update() override
     {
@@ -43,11 +43,13 @@ public:
         { return Finish(TEXT("The same viewer must see a new request after the decline.")); }
         if (!bA)
         {
-            if (State.DecisionPresentation != Presentation::OtherActor || State.NormalHit || !State.Options.IsEmpty())
+            if (State.DecisionPresentation != Presentation::OtherActor || State.ScoutAttackRoll || !State.Options.IsEmpty())
             { return Finish(TEXT("B must wait without A's hit die or actions.")); }
             if (bAfter)
             {
-                Test->AddInfo(TEXT("A kept the first hit die once. Both players retain 1 CP. The second die is unanswered."));
+                Test->AddInfo(bSecond
+                    ? TEXT("A kept the second hit die once. Both players retain 1 CP. The next die is unanswered.")
+                    : TEXT("A kept the first hit die once. Both players retain 1 CP. The second die is unanswered."));
                 return Finish(nullptr);
             }
             RequestB = State.RequestId;
@@ -55,9 +57,17 @@ public:
             return Handoff(State, PlayerA, EStep::ReturnA);
         }
 
-        if (!HitChoices(State, bAfter ? 2 : 1))
-        { return Finish(TEXT("Expected A's current hit die with Keep die and Command Re-roll (1 CP).")); }
-        const auto& Hit = State.NormalHit.GetValue();
+        // The history verifier checks exactly which attack produced the
+        // wound or whether Core advanced to the other rifle after two misses.
+        if (!State.ScoutAttackRoll) { return Finish(TEXT("Missing Scout attack die.")); }
+        const auto& Current = State.ScoutAttackRoll.GetValue();
+        const bool bFollowing = bSecond && bAfter;
+        const bool bExpected = bFollowing
+            ? Current.Attack == 1 || (Current.bWound && Current.Attack == 2)
+            : !Current.bWound && Current.Attack == (bSecond || bAfter ? 2 : 1);
+        if (!bExpected || !RollChoices(State))
+        { return Finish(TEXT("Expected A's current die with Keep die and Command Re-roll (1 CP).")); }
+        const auto& Hit = State.ScoutAttackRoll.GetValue();
         if (Step == EStep::OpenA)
         {
             Game = Hit.GameId;
@@ -103,13 +113,13 @@ public:
 private:
     enum class EStep { OpenA, RefreshedA, WaitB, ReturnA, ResultA, ResultB };
 
-    static bool HitChoices(const FLiveCoreState& State, int32 Attack)
+    static bool RollChoices(const FLiveCoreState& State)
     {
-        if (!State.NormalHit || State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2)
+        if (!State.ScoutAttackRoll || State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2)
         { return false; }
-        const auto& Hit = State.NormalHit.GetValue();
+        const auto& Hit = State.ScoutAttackRoll.GetValue();
         if (Hit.GameId.IsEmpty() || !Exact(Hit.RequestId, State.RequestId) || Hit.Revision != State.ProjectionRevision ||
-            Hit.Attack != Attack || Hit.Die < 1 || Hit.Die > 6 || Hit.Cost != 1 ||
+            Hit.Die < 1 || Hit.Die > 6 || Hit.Cost != 1 ||
             !Exact(Hit.TargetId, TEXT("army-alpha:scout-redeploy-unit")) ||
             Hit.DeclineId.IsEmpty() || Hit.RerollId.IsEmpty() || Exact(Hit.DeclineId, Hit.RerollId)) { return false; }
         const int32 Keep = State.Options.IndexOfByPredicate([&Hit](const FLiveCoreOption& Option)
@@ -139,6 +149,7 @@ private:
 
     FAutomationTestBase* Test;
     FString Id;
+    bool bSecond;
     double Started;
     TSharedPtr<FLiveCoreSession> Session;
     FLiveCoreSnap494TestAccess Requests;
@@ -157,7 +168,18 @@ bool FLiveCoreNormalHit494RealTest::RunTest(const FString&)
     using namespace LiveCoreSnap494Integration;
     FString Id;
     if (!ReadGame(*this, NormalHitGame, Id)) { return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(FNormalHitCheck(this, Id));
+    ADD_LATENT_AUTOMATION_COMMAND(FNormalHitCheck(this, Id, false));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSecondHit494RealTest,
+    "Warhammer.LiveCore.Shooting.SecondHit494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreSecondHit494RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreSnap494Integration;
+    FString Id;
+    if (!ReadGame(*this, SecondHitGame, Id)) { return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(FNormalHitCheck(this, Id, true));
     return true;
 }
 #endif
