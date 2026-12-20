@@ -108,6 +108,7 @@ def optional_move(frame):
             and ui["submission_kind"] == "parameterized" and ui["selected_entity_ids"] == [units[B]]
             and len(variants) == 1 and ui["proposal_kind"] == variants[0]["variant_id"] == "charge_move"
             and ui["interaction_kind"] == variants[0]["interaction_kind"] == "path_editor"
+            and variants[0].get("display_label") == ui.get("display_hints", {}).get("confirm_label") == "Submit Paths"
             and ui["required_inputs"] == variants[0]["required_inputs"] == ["model_paths", "final_poses"]
             and limits["proposal_schema_ref"] == variants[0]["proposal_schema_ref"] == SCHEMA
             and limits["submission_schema_ref"] == "parameterized-submission.schema.json"

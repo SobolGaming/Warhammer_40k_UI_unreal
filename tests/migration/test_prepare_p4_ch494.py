@@ -26,11 +26,12 @@ def move(viewer, revision):
         event["sequence_number"] = number
     inputs = ["model_paths", "final_poses"]
     variant = dict(variant_id="charge_move", interaction_kind="path_editor", required_inputs=inputs,
-                   proposal_schema_ref=SCHEMA, display_label="Confirm Path")
+                   proposal_schema_ref=SCHEMA, display_label="Submit Paths")
     limits = dict(proposal_schema_ref=SCHEMA, submission_schema_ref="parameterized-submission.schema.json",
                   entity_kinds=["unit", "model"], candidate_option_ids=[SUBMIT],
                   must_preserve_coherency=True, may_enter_engagement_range=True)
-    req["interaction"].update(required_inputs=inputs, submission_variants=[variant], constraints=limits)
+    req["interaction"].update(required_inputs=inputs, submission_variants=[variant], constraints=limits,
+                              display_hints=dict(confirm_label="Submit Paths"))
     board = base.old.board()
     board[ch.models[B]]["pose"]["position"].update(x_inches=31.25)
     view = base.old.prior.view()
@@ -166,6 +167,8 @@ class ChargeDeclineTests(unittest.TestCase):
                 (ctx["target_selection"], "target_ids", []), (ctx["charge_roll"]["request"], "take_to_the_skies", True),
                 (proposal, "actor_id", A), (proposal, "request_id", "stale"), (proposal, "battle_round", True),
                 (proposal, "unit_instance_id", ch.units[A]), (proposal, "phase", "movement"),
+                (ui["submission_variants"][0], "display_label", "Confirm Path"),
+                (ui["display_hints"], "confirm_label", "Confirm Path"),
                 (ui["constraints"], "proposal_schema_ref", "other"),
                 (ui["submission_variants"][0], "proposal_schema_ref", "other"),
                 (ui, "required_inputs", []), (ui, "selected_entity_ids", [])):
