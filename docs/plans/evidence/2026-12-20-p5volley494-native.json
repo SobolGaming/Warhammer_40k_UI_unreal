@@ -1,0 +1,181 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "773b6975e711f81951cb8a06fa2abdf98139a110",
+  "criteria": "99977d745de0fbf8fcca35bd461c56d27f0a4c56",
+  "runtimeSource": "221c43468e2d777abf60e178e3d6d8bcac74c8af",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 995496625,
+    "executableSha256": "0d906cca59d08c57ae3f4775871d4ef28e4c60f1730acae8dff3460f8e1e2be0",
+    "inventory": {
+      "privatePath": ".local/development/p5volley494-outside-copy.json",
+      "sha256": "384fbc96f9651b0bedc6cbe1956a769fc506e13811091c25d147efee67f917df"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5volley494-package-result.json",
+      "sha256": "744f38795e7b8d72ac8e5ec9564d26751ef27029184cbd6f19b8ba8ae0e296da"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T120417Z-2b7653bd/uat-stdout.log",
+      "sha256": "a88e7a692401b225702029b9ae8d645161dfef60f98338f95ab46b18d30c7f2e"
+    },
+    "startedUtc": "2026-12-20T12:04:17.8169419Z",
+    "finishedUtc": "2026-12-20T12:06:08.5470938Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5volley494-offline.json",
+    "sha256": "d5fb3e6c1a76f00e86edc75a24dcd56012912628da20b3b87792769a12b7e200"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T120703Z-72d23a8f91164948b8407a73bcfb7d61/result.json",
+        "sha256": "12cf7b95e45c1534389570994d883fd5f5fc8c0b237b886d52a3cf58cad59aa7"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T120717Z-bd19dc751c4d48e5ab2d48ef48570d6d/result.json",
+        "sha256": "92d5f3a1c5bc76681f069e24ff1a7735bff19c9b8649decbcb41328bd750d276"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T120718Z-c224830ce6ad420aaf292662c14b9a49/receipt.json",
+        "sha256": "f0ef5d54d68e64b162bee0665fa81f033abcd8a17dd5f38c7abbd0d5ff12a11f"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 221,
+      "report": {
+        "privatePath": ".local/development/p5volley494-unit-20261220T120612Z/result.json",
+        "sha256": "dac9b9beb80115588408882903cac75129805284455f0365ec217b9e38958895"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T120811Z-70a1199938354ca585a77f83210b30ae/result.json",
+        "sha256": "f0186e1a21bc3f72ff83acf4e91d1f023ae06a03729712ea01773eae58efbe0a"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5volley494-attach-result.json",
+        "sha256": "bb50cf3a3ccce401e6c35bef1f0b498633cbf3739afafb4ca26cd23f28418b03"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T120757Z-ff91d2b64d5e4e91b590c39b5f99de6f/receipt.json",
+        "sha256": "af58f6cea5290a54d8e652086f98063e1180ff4b15cf4c2816f0a1e578ad082b"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T120839Z-a8f9470441584efa88df2592d492e011/result.json",
+        "sha256": "7a716b5cb17d43bf8f399a9fd2dace6f3e7d4affaca367e786268232f3070997"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T120839Z-56b3acc51260412d98afed3febc64e8a/receipt.json",
+        "sha256": "1f5ae00edb0d55173b1a052f7de4b95a27d60567995d7c7d1f3dc51e33c77cf2"
+      }
+    },
+    "RangerRifleSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5volley494-legacy-ingress-20261220T121119Z/result.json",
+        "sha256": "c0c168197319ada3f3025c36847d350fe218566ed8f2636081efacd67786a1ec"
+      },
+      "resultSummary": "PASS - both histories confirm the one Ranger rifle against B's Forgefiend and the unanswered hit offer",
+      "viewCheck": {
+        "privatePath": ".local/development/p5volley494-legacy-real-recovery-check.json",
+        "sha256": "8ebd7fe102b2c6b571e0023c24dfb2a6166d0dd19140100777f5e0265a6a4dfb"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T120917Z-c59b588a081340958b8249153084b2c4/receipt.json",
+        "sha256": "00d6116d5ba6285257f5e275a550252e01f7122eb73301b2a7e875deae7efc18"
+      }
+    },
+    "OverwatchSnap494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5volley494-single-ingress-20261220T121305Z/result.json",
+        "sha256": "09e4386200ee108b81feabef9b7e87cd56fe05c6496a72bb723dc6a19c9a5895"
+      },
+      "resultSummary": "PASS - both histories confirm one Snap declaration, one attack pool and the next unanswered request.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5volley494-single-real-recovery-check.json",
+        "sha256": "1a57bc3f5e09eef9041eca86b5f88fd447648fb2f2ffa4fa67e3b5081fd064a3"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T121151Z-058d1be4f5ca4142b514e68fa69f7e6d/receipt.json",
+        "sha256": "af2d92b088411cf9e835dd4c6ab45796a91570bfd4b695d33c9160a9a30c1525"
+      }
+    },
+    "OverwatchVolley494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5volley494-ingress-20261220T121448Z/result.json",
+        "sha256": "8f5d2c18ce317453d454420cc170fb73bc155f375ae7731cbb84c7c701795ba3"
+      },
+      "resultSummary": "PASS - both histories confirm one four-rifle Snap declaration, four pools and B's unanswered groups before dice.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5volley494-real-recovery-check.json",
+        "sha256": "f82986bf77dd8c710509d7680b629c07aa6a882a15700c5dee5f260816e7db63"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T121334Z-81f7c225447c4f99ab831f00e4631cf4/receipt.json",
+        "sha256": "5e7107dd0154c06164ea7344821aae5749887155e4441457559688b62bb81c9d"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 605,
+    "report": {
+      "privatePath": ".local/development/p5volley494-verifier.json",
+      "sha256": "e2a96d9f3c7059ce966e24a0a2efb1632633bd2851f377ba3e63ed35f5d1bfbf"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1092,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5volley494-code.md",
+      "sha256": "b680884ffb895f2af28f6b762e3c86077fd639e1c67a34e88a56c159a6a2fa69"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5volley494-req.md",
+      "sha256": "cb7127ad6b0f3b67fbbdd21439b56eb9ac026cbad8d4745221d1cf6fccb534a7"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-overwatch-volley-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64. Up to four eligible Scout rifles against the same enemy after Fire Overwatch. No empty answer, group selection, further attack decisions or change to ordinary Normal shooting. Linux remains untested.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}

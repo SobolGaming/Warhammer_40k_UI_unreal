@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 457, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 458, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Preserve the paid reaction, issued target and per-copy checks. Show the selected count, allow independent toggles and review only the chosen bearers, positions and weapon copies. Support cancellation. Clear stale controls on refresh, handoff and dispatch.
-- [ ] Require one to four distinct eligible rifles. Send one declaration in the order Core supplied with the issued visibility key. Reject no selection, Hold fire, duplicate indices and unavailable copies. Keep single-rifle Snap and ordinary Normal behavior.
-- [ ] Verify the same-game committed receipt and both viewer histories. For all four rifles, verify four matching attack pools, automatic target selection, no further CP spend, B’s unanswered group request and A waiting. Do not select a group or retry a command.
+- [x] Preserve the paid reaction, issued target and per-copy checks. Show the selected count, allow independent toggles and review only the chosen bearers, positions and weapon copies. Support cancellation. Clear stale controls on refresh, handoff and dispatch.
+- [x] Require one to four distinct eligible rifles. Send one declaration in the order Core supplied with the issued visibility key. Reject no selection, Hold fire, duplicate indices and unavailable copies. Keep single-rifle Snap and ordinary Normal behavior.
+- [x] Verify the same-game committed receipt and both viewer histories. For all four rifles, verify four matching attack pools, automatic target selection, no further CP spend, B’s unanswered group request and A waiting. Do not select a group or retry a command.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows Editor and Game builds, Unit and Camera including every nonempty subset, Resources, Managed, Attach and default checks. Use separate fresh games for the Normal Ranger rifle, one Snap rifle and four Snap rifles.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows Editor and Game builds, Unit and Camera including every nonempty subset, Resources, Managed, Attach and default checks. Use separate fresh games for the Normal Ranger rifle, one Snap rifle and four Snap rifles.
 - [ ] **P5-SNAP2-V1 — Toggle and cancel.** Open as B. Check zero selected, one unavailable and no Hold fire. Select two eligible rifles, remove one and check the count. Add it back and review only the pair. Cancel with zero acceptances. Review again, hand off to A and back and check that selections and confirmation are cleared.
 - [ ] **P5-SNAP2-V2 — Submit a volley.** Select the four eligible rifles and review all four positions, copies and the same target. Confirm once. Check one HTTP 200 acceptance, A at 1 CP and B at 0, and four options for B. Hand off to A, verify A waits and leave the choice unanswered. Close normally and verify both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-volley-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #102](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/102) uses runtime `221c43468e2d777abf60e178e3d6d8bcac74c8af` on Windows x64 with UE 5.8.3. Codex verified [all 1092 automated checks and both independent reviews](evidence/2026-12-20-p5volley494-native.json) on 2026-12-20 UTC. The default 49.3.0 Ranger Normal declaration and 49.4.0 single Snap rifle passed in their own games. Both histories confirmed the four-rifle Snap declaration, four pools and B’s pending group choice. The next request was left unanswered. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 995,496,625 bytes. The executable SHA-256 is `0d906cca59d08c57ae3f4775871d4ef28e4c60f1730acae8dff3460f8e1e2be0`. After the [dedicated game setup](../development/p5-overwatch-volley-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5volley494\221c434\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SNAP1 — Fire one Scout rifle during Fire Overwatch
 
