@@ -49,7 +49,7 @@ def configuration(*, prefix="p4focus-"):
     from warhammer40k_core.engine.mission_setup import MissionSetup
     from warhammer40k_core.engine.tournament import current_tournament_muster
 
-    require(verified_engine_build_identity().build_id == core.BUILD and prefix in ("p4focus-", "p5rifle-", "p4fury-"))
+    require(verified_engine_build_identity().build_id == core.BUILD and prefix in ("p4focus-", "p5rifle-", "p4fury-", "p4surgepath-"))
     first = current_tournament_muster("anvanth-11th", army_id=ARMIES[A], player_id=A)
     second = current_tournament_muster("vehicle-zerkers", army_id=ARMIES[B], player_id=B)
     # Distinct development identity for a union of the two complete published

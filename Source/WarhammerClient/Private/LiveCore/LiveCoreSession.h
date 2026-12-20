@@ -211,7 +211,7 @@ struct FLiveCoreDeploymentPose
     TArray<FLiveCoreWaypoint> Waypoints = {}; // Ordered intermediate poses only.
 };
 
-enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup, ChargeMove, PileIn, Consolidate, OrderedRetreat, DesperateEscape, RangerMove, FlittingShadows };
+enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup, ChargeMove, PileIn, Consolidate, OrderedRetreat, DesperateEscape, RangerMove, FlittingShadows, FurySurge };
 // A reviewed selection never changes the action or mode that Core originally issued.
 // Stay is an explicit Fight movement answer with no destination. Cancel remains local.
 enum class ELiveCorePlacementChoice : uint8 { Offered, Combat, Stay };
@@ -249,6 +249,10 @@ struct FLiveCoreDeploymentRequest
     FString FlittingBoardDigest;
     FString RangerBoardDigest;
     int32 RangerLimitInches = 0;
+    // Review only. Core already holds the Surge target and distance in the proposal.
+    FString FuryTargetId;
+    FString FuryBoardDigest;
+    int32 FuryLimitInches = 0;
     FString ChargeTargetId;
     FString ChargeBoardDigest;
     double ChargeLimitInches = 0.0;
@@ -266,6 +270,8 @@ struct FLiveCoreDeploymentRequest
     bool IsScoutReserveSetup() const { return Action == ELiveCoreGroundAction::ScoutReserveSetup; }
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
     bool IsRangerMove() const { return Action == ELiveCoreGroundAction::RangerMove; }
+    bool IsFurySurge() const { return Action == ELiveCoreGroundAction::FurySurge; }
+    bool IsTriggeredPath() const { return IsRangerMove() || IsFurySurge(); }
     bool IsFlittingShadows() const { return Action == ELiveCoreGroundAction::FlittingShadows; }
     bool IsNormalMove() const { return Action == ELiveCoreGroundAction::NormalMove || IsFlittingShadows(); }
     bool HasEllipticalMember() const
@@ -301,7 +307,7 @@ struct FLiveCoreDeploymentRequest
     bool IsConsolidate() const { return Action == ELiveCoreGroundAction::Consolidate; }
     bool IsFightMovement() const { return IsPileIn() || IsConsolidate(); }
     bool AllowsStay() const { return IsFightMovement(); }
-    bool IsTargetedMove() const { return IsChargeMove() || IsPileIn(); }
+    bool IsTargetedMove() const { return IsChargeMove() || IsPileIn() || IsFurySurge(); }
     bool RequiresSingleMover() const { return IsTargetedMove() || IsConsolidate() || IsFallBack(); }
     bool IsAdvance() const { return Action == ELiveCoreGroundAction::Advance; }
     bool IsDeepStrike() const { return Action == ELiveCoreGroundAction::DeepStrike; }
@@ -333,7 +339,7 @@ struct FLiveCoreDeploymentRequest
     bool IsPathMove() const { return IsScoutMove() || (IsBattleMove() && !IsConsolidate()); }
     bool SupportsWaypoints() const
     {
-        return IsPathMove() && !IsPileIn() && !IsFallBack() && !IsRangerMove() && !IsFlittingShadows() &&
+        return IsPathMove() && !IsPileIn() && !IsFallBack() && !IsTriggeredPath() && !IsFlittingShadows() &&
             !IsRectangularNormalMove() && !IsEllipticalNormalMove();
     }
     const TCHAR* MovementMode() const
@@ -343,7 +349,7 @@ struct FLiveCoreDeploymentRequest
         if (IsChargeMove()) { return TEXT("charge"); }
         if (IsConsolidate()) { return TEXT("consolidate"); }
         if (IsPileIn()) { return TEXT("pile_in"); }
-        return (IsNormalMove() || IsRangerMove()) ? TEXT("normal") : TEXT("");
+        return (IsNormalMove() || IsTriggeredPath()) ? TEXT("normal") : TEXT("");
     }
     bool IsRedeployment() const { return Action == ELiveCoreGroundAction::Redeployment; }
     bool IsPrebattle() const { return IsRedeployment() || IsScoutMove() || IsScoutReserveSetup(); }
@@ -373,7 +379,7 @@ struct FLiveCoreDeploymentRequest
         if (IsChargeMove()) { return TEXT("charge_move"); }
         if (IsConsolidate()) { return TEXT("consolidate"); }
         if (IsPileIn()) { return TEXT("pile_in"); }
-        if (IsRangerMove()) { return TEXT("surge_move"); }
+        if (IsTriggeredPath()) { return TEXT("surge_move"); }
         if (IsNormalMove()) { return TEXT("normal_move"); }
         if (IsAdvance()) { return TEXT("advance"); }
         if (IsScoutMove() || IsScoutReserveSetup()) { return PrebattleActionKind(); }

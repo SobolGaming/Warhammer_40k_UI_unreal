@@ -56,6 +56,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Goaded to Fury](docs/development/p4-goaded-to-fury.md)** is B’s reaction after the Rangers shoot at the Forgefiend. Check the price before choosing the stratagem. Payment spends 1 CP immediately. Core then offers a Surge distance and target. Payment alone leaves the Forgefiend in place.
 
+**[Forgefiend Surge](docs/development/p4-forgefiend-surge.md)** lets B choose the offered Ranger target, review an oval endpoint and submit one direct path. The HUD shows the rolled distance. Core checks the approach and resolves the move.
+
 **[Ranger long rifle](docs/development/p5-ranger-rifle.md)** shows all ten weapons when only one rifle can reach the Forgefiend. Check the Ranger’s model ID and the target. Review the exact weapon copy before choosing **Confirm shot**. The other nine weapons show Core’s reason for excluding them.
 
 **[Three-weapon shooting](docs/development/p5-physical-weapons.md)** lets you choose any of three eligible weapons against one target. Check the number beside each weapon to distinguish identical copies. The review lists them in inventory order, even when you selected them in a different order.

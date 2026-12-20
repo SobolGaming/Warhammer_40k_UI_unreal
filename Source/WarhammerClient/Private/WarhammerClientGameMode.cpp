@@ -242,7 +242,7 @@ struct FLiveCoreScene
             }
             else if (Member.Ellipse.IsSet())
             {
-                if ((!Draft.Offer->IsEllipticalDeployment() && !Draft.Offer->IsEllipticalNormalMove()) ||
+                if ((!Draft.Offer->IsEllipticalDeployment() && !Draft.Offer->IsEllipticalNormalMove() && !Draft.Offer->IsFurySurge()) ||
                     !Record(EllipticalDisc(Location + FVector(0, 0, 1.1), *Member.Ellipse, End.FacingDegrees, Pink))) { break; }
             }
             else if (!Record(Disc(Location + FVector(0, 0, 1.1), Member.RadiusInches, 2.0, Pink))) { break; }
@@ -542,6 +542,7 @@ public:
                     { return FText::FromString(TEXT("Choose a shooting type")); }
                     if (V.RequestType == TEXT("select_movement_action")) { return FText::FromString(TEXT("Choose movement")); }
                     if (V.BattleFocus) { return FText::FromString(TEXT("Battle Focus")); }
+                    if (V.Deployment && V.Deployment->IsFurySurge()) { return FText::FromString(TEXT("Surge move")); }
                     if (V.FuryReaction.IsSet())
                     { return FText::FromString(V.FuryReaction->DistanceInches > 0 ? TEXT("Surge target") : TEXT("Goaded to Fury")); }
                     if (V.RangerReaction.IsSet()) { return FText::FromString(TEXT("Path of the Outcast")); }
@@ -691,6 +692,13 @@ public:
                                     TEXT("%s   /   %s\nFlitting Shadows blocks Fire Overwatch against this unit until turn end.\nPick or type each destination in inches and facing in degrees. Core checks the direct paths."),
                                     *Value.ViewerPlayerId, *Value.Deployment->UnitId));
                             }
+                            if (Value.Deployment && Value.Deployment->IsFurySurge())
+                            {
+                                const auto& Move = Value.Deployment.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("%s    /    Surge up to %d in\nTowards %s\nPick or type one destination and facing. Get as close as possible. Core checks the path."),
+                                    *Move.UnitId, Move.FuryLimitInches, *Move.FuryTargetId));
+                            }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRangerMove())
                             {
                                 return FText::FromString(FString::Printf(
@@ -736,7 +744,7 @@ public:
                                 if (Offer.DistanceInches > 0)
                                 {
                                     return FText::FromString(FString::Printf(
-                                        TEXT("%s    /    Surge up to %d in\nTowards %s\nChoosing commits the target. Surge path editing is unavailable."),
+                                        TEXT("%s    /    Surge up to %d in\nTowards %s\nChoose the target to commit it, then review a direct path."),
                                         *Offer.UnitId, Offer.DistanceInches, *Offer.OpponentId));
                                 }
                                 return FText::FromString(FString::Printf(
@@ -1922,12 +1930,15 @@ private:
             : Offer.IsFallBack() ? Offer.FallBackLabel()
             : Offer.IsChargeMove() ? TEXT("Charge Move")
             : Offer.IsFlittingShadows() ? TEXT("Flitting Shadows")
+            : Offer.IsFurySurge() ? TEXT("Surge")
             : Offer.IsRangerMove() ? TEXT("Path of the Outcast")
             : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
             : Offer.IsScoutReserveSetup() ? TEXT("Scout reserve setup")
             : Offer.IsRedeployment() ? TEXT("Redeployment") : TEXT("Deployment");
         const FString Heading = Offer.IsChargeMove()
             ? FString::Printf(TEXT("Charge Move   /   %.2f in limit   /   %s"), Offer.ChargeLimitInches, *Offer.ChargeTargetId)
+            : Offer.IsFurySurge()
+            ? FString::Printf(TEXT("Surge   /   %d in limit   /   Towards %s"), Offer.FuryLimitInches, *Offer.FuryTargetId)
             : Offer.IsFlittingShadows() ? FString(TEXT("Flitting Shadows   /   Normal Move"))
             : Offer.IsRangerMove()
             ? FString::Printf(TEXT("Rangers   /   Normal Move up to %d in"), Offer.RangerLimitInches)

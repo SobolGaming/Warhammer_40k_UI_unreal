@@ -651,7 +651,7 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
         !ExactStrings(Constraints, TEXT("placement_kinds"), {bSetup ? Offer.SetupPlacementKind() : Offer.MovementPlacementKind()}) ||
         !Null(Constraints, TEXT("may_enter_engagement_range")))) { return false; }
     if (Offer.IsFallBack() && Pending->Values.Num() != 8) { return false; }
-    if ((Offer.IsFightMovement() || Offer.IsFallBack() || Offer.IsRangerMove() || Offer.IsFlittingShadows()) && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
+    if ((Offer.IsFightMovement() || Offer.IsFallBack() || Offer.IsTriggeredPath() || Offer.IsFlittingShadows()) && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
         !IsString(Hints, TEXT("confirm_label"), TEXT("Submit Paths")) ||
         !IsString(Variant, TEXT("display_label"), TEXT("Submit Paths")))) { return false; }
     if (!bArrival && (!ExactStrings(Constraints, TEXT("placement_kinds"), {}) ||
@@ -1598,14 +1598,15 @@ bool FallBackSelection(const TSharedPtr<FJsonObject>& Projection, const TSharedP
 bool BattleProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Proposal,
     const TSharedPtr<FJsonObject>& Models, FLiveCoreDeploymentRequest& Offer, TArray<FString>& ModelIds)
 {
-    const TCHAR* Phase = Offer.IsFightMovement() ? TEXT("fight") : Offer.IsChargeMove() ? TEXT("charge") : TEXT("movement");
+    const TCHAR* Phase = Offer.IsFurySurge() ? TEXT("shooting") :
+        Offer.IsFightMovement() ? TEXT("fight") : Offer.IsChargeMove() ? TEXT("charge") : TEXT("movement");
     const auto Context = Object(Proposal, TEXT("context"));
     int64 BattleRound, RequestedRound;
     FString Spatial, Active;
     if (Proposal->Values.Num() != 14 || !IsString(Projection, TEXT("stage"), TEXT("battle")) ||
         !Null(Projection, TEXT("current_setup_step")) || !IsString(Projection, TEXT("current_battle_phase"), Phase) ||
         !String(Projection, TEXT("active_player_id"), Active) || !KnownPlayer(Active) ||
-        (!Offer.IsFightMovement() && !Offer.IsRangerMove() && !Exact(Active, Offer.PlayerId)) || !IsString(Proposal, TEXT("phase"), Phase) ||
+        (!Offer.IsFightMovement() && !Offer.IsTriggeredPath() && !Exact(Active, Offer.PlayerId)) || !IsString(Proposal, TEXT("phase"), Phase) ||
         !Revision(Projection, TEXT("battle_round"), BattleRound) || BattleRound <= 0 ||
         !Revision(Proposal, TEXT("battle_round"), RequestedRound) || BattleRound != RequestedRound ||
         !String(Proposal, TEXT("spatial_context_hash"), Spatial) || Spatial.Len() != 64) { return false; }
@@ -1613,11 +1614,12 @@ bool BattleProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     {
         if (!(C >= TEXT('0') && C <= TEXT('9')) && !(C >= TEXT('a') && C <= TEXT('f'))) { return false; }
     }
-    if (Offer.IsRangerMove())
+    if (Offer.IsTriggeredPath())
     {
-        // RangerPath already verified the viewer, source aliases and triggered descriptor.
-        Offer.RangerBoardDigest = OfferDigest(Object(Projection, TEXT("battlefield_view")));
-        return !Exact(Active, Offer.PlayerId) && !Offer.RangerBoardDigest.IsEmpty();
+        // Each source has its own descriptor and selected-unit checks.
+        FString& Board = Offer.IsFurySurge() ? Offer.FuryBoardDigest : Offer.RangerBoardDigest;
+        Board = OfferDigest(Object(Projection, TEXT("battlefield_view")));
+        return !Exact(Active, Offer.PlayerId) && !Board.IsEmpty();
     }
     if (Offer.IsConsolidate())
     {
@@ -4487,22 +4489,16 @@ bool Distance(const FObject& Replay, int32 Inches, const FString& Actor)
         MatchesInteger(Initial, TEXT("total"), Inches) && MatchesInteger(Roll, TEXT("current_total"), Inches);
 }
 
-bool Selection(const FObject& Request, const FObject& Use, const FObject& Pass,
-    const FString& Game, const FString& Actor, const FString& Active, int64 Round, FLiveCoreFuryReaction& Out)
+// The same grant is delivered again with a path. Validate it from the
+// current projection even when the game was opened directly at that path.
+bool SurgeDetails(const FObject& Descriptor, const FObject& Unit, const FString& Game,
+    const FString& Actor, const FString& Active, int64 Round, FLiveCoreFuryReaction& Out)
 {
-    const auto Descriptor = Object(Request, TEXT("descriptor"));
-    const auto Unit = Only(Request, TEXT("eligible_units"));
     const auto Replay = Object(Unit, TEXT("replay_payload"));
     const auto Timing = Object(Descriptor, TEXT("trigger_timing"));
-    const auto Choice = Object(Use, TEXT("payload"));
-    const auto Decline = Object(Pass, TEXT("payload"));
     FString Event;
-    double Inches = 0.0, Penalty = 0.0;
-    if (!IsString(Request, TEXT("game_id"), *Game) || !MatchesInteger(Request, TEXT("battle_round"), Round) ||
-        !IsString(Request, TEXT("current_phase"), TEXT("shooting")) || !IsString(Request, TEXT("player_id"), *Actor) ||
-        !IsString(Request, TEXT("active_player_id"), *Active) || Request->Values.Num() != 12 ||
-        !Flag(Request, TEXT("requires_movement_proposal"), true) || !IsString(Request, TEXT("movement_phase_action"), TEXT("surge_move")) ||
-        !IsString(Descriptor, TEXT("source_rule_id"), Source) || Descriptor->Values.Num() != 9 ||
+    double Inches = 0.0;
+    if (!IsString(Descriptor, TEXT("source_rule_id"), Source) || Descriptor->Values.Num() != 9 ||
         !IsString(Descriptor, TEXT("movement_kind"), TEXT("surge")) || !IsString(Descriptor, TEXT("movement_mode"), TEXT("normal")) ||
         !Flag(Descriptor, TEXT("optional"), true) || !Flag(Descriptor, TEXT("one_per_phase"), true) ||
         !Flag(Descriptor, TEXT("allow_battle_shocked"), false) || !Flag(Descriptor, TEXT("allow_within_engagement_range"), false) ||
@@ -4516,6 +4512,29 @@ bool Selection(const FObject& Request, const FObject& Use, const FObject& Pass,
         !Null(Unit, TEXT("distance_roll_state")) || !MatchesInteger(Unit, TEXT("distance_roll_bonus_inches"), 0) ||
         !Distance(Replay, static_cast<int32>(Inches), Actor) ||
         !GrantMatches(Replay, Out.UnitId, Game, Actor, Active, Round)) { return false; }
+
+    // The shooter is the only opposing unit on the supported board. Verify
+    // the supplied target against this ID at both the choice and path stages.
+    const auto Grant = Object(Replay, TEXT("generic_rule_effect"));
+    Out.DistanceInches = static_cast<int32>(Inches);
+    return String(Object(Object(Grant, TEXT("context")), TEXT("trigger_payload")),
+        TEXT("shot_unit_instance_id"), Out.OpponentId);
+}
+
+bool Selection(const FObject& Request, const FObject& Use, const FObject& Pass,
+    const FString& Game, const FString& Actor, const FString& Active, int64 Round, FLiveCoreFuryReaction& Out)
+{
+    const auto Descriptor = Object(Request, TEXT("descriptor"));
+    const auto Unit = Only(Request, TEXT("eligible_units"));
+    const auto Timing = Object(Descriptor, TEXT("trigger_timing"));
+    const auto Choice = Object(Use, TEXT("payload"));
+    const auto Decline = Object(Pass, TEXT("payload"));
+    double Penalty = 0.0;
+    if (!IsString(Request, TEXT("game_id"), *Game) || !MatchesInteger(Request, TEXT("battle_round"), Round) ||
+        !IsString(Request, TEXT("current_phase"), TEXT("shooting")) || !IsString(Request, TEXT("player_id"), *Actor) ||
+        !IsString(Request, TEXT("active_player_id"), *Active) || Request->Values.Num() != 12 ||
+        !Flag(Request, TEXT("requires_movement_proposal"), true) || !IsString(Request, TEXT("movement_phase_action"), TEXT("surge_move")) ||
+        !SurgeDetails(Descriptor, Unit, Game, Actor, Active, Round, Out)) { return false; }
 
     const FString DescriptorDigest = OfferDigest(Descriptor);
     const FString TimingDigest = OfferDigest(Timing);
@@ -4534,16 +4553,10 @@ bool Selection(const FObject& Request, const FObject& Use, const FObject& Pass,
         !IsString(Choice, TEXT("movement_phase_action"), TEXT("surge_move")) || !Flag(Choice, TEXT("requires_movement_proposal"), true) ||
         !Flag(Choice, TEXT("take_to_the_skies"), false) || !ExactStrings(Choice, TEXT("flying_model_instance_ids"), {}) ||
         !Number(Choice, TEXT("flight_penalty_inches"), Penalty) || Penalty != 0 ||
-        !String(Choice, TEXT("surge_target_unit_instance_id"), Out.OpponentId) ||
+        !IsString(Choice, TEXT("surge_target_unit_instance_id"), *Out.OpponentId) ||
         !ExactStrings(Choice, TEXT("closest_target_unit_instance_ids"), {*Out.OpponentId}) ||
         !IsString(Use, TEXT("option_id"), *(TEXT("surge:") + Out.UnitId + TEXT(":target:") + Out.OpponentId)) ||
         !IsString(Use, TEXT("label"), *(TEXT("Surge ") + Out.UnitId + TEXT(" towards ") + Out.OpponentId))) { return false; }
-    // The reviewed board has one enemy unit. Both the original shot and the
-    // current closest-target option refer to it. Core alone chooses the target set.
-    const auto Grant = Object(Replay, TEXT("generic_rule_effect"));
-    if (!IsString(Object(Object(Grant, TEXT("context")), TEXT("trigger_payload")),
-        TEXT("shot_unit_instance_id"), *Out.OpponentId)) { return false; }
-    Out.DistanceInches = static_cast<int32>(Inches);
     return true;
 }
 
@@ -4579,6 +4592,45 @@ TOptional<FLiveCoreFuryReaction> Read(const FObject& Projection, const FObject& 
         Selection(Request, Use, Pass, Game, Actor, Active, Round, Result);
     if (!bBound || !MatchesUnits(Projection, State, Result, Actor, Active)) { return {}; }
     return Result;
+}
+
+// The proposal retains the finite target. Only the witness is editable.
+// DeploymentOffer validates the common request, its second copy and the path editor.
+bool Path(const FObject& Projection, const FObject& Pending, const FObject& Proposal,
+    const FLiveCoreState& State, FLiveCoreDeploymentRequest& Offer)
+{
+    const auto Context = Object(Proposal, TEXT("context"));
+    const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+    const auto& Actor = State.ViewerPlayerId;
+    FLiveCoreFuryReaction Reaction;
+    FString Active, Game, SelectionId, OriginalResult, SourceResult;
+    int64 Round = 0;
+    if (Pending->Values.Num() != 8 ||
+        !ScoringAlias(State.RequestId, TEXT("view-request-")) || !IsString(BoardUI, TEXT("request_id"), *State.RequestId) ||
+        !ExactStrings(BoardUI, TEXT("legal_candidate_refs"), {}) || !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+        !String(Projection, TEXT("game_id"), Game) || !SafeId(Game) || !Revision(Projection, TEXT("battle_round"), Round) ||
+        !String(Projection, TEXT("active_player_id"), Active) || !KnownPlayer(Active) || Exact(Active, Actor) ||
+        !IsString(Proposal, TEXT("movement_phase_action"), TEXT("surge_move")) || !ExactStrings(Proposal, TEXT("placement_kinds"), {}) ||
+        !IsString(Context, TEXT("context_kind"), TEXT("triggered_movement")) || Context->Values.Num() != 8 ||
+        !Flag(Context, TEXT("take_to_the_skies"), false) ||
+        !String(Context, TEXT("selection_request_id"), SelectionId) || !ScoringAlias(SelectionId, TEXT("view-request-")) ||
+        Exact(SelectionId, State.RequestId) || !IsString(Proposal, TEXT("source_decision_request_id"), *SelectionId) ||
+        // A recorded invalid path replaces the source result while keeping
+        // the original selection result. Both belong to the proposal digest.
+        !String(Context, TEXT("selection_result_id"), OriginalResult) || !ScoringAlias(OriginalResult, TEXT("view-result-")) ||
+        !String(Proposal, TEXT("source_decision_result_id"), SourceResult) || !ScoringAlias(SourceResult, TEXT("view-result-")) ||
+        !SurgeDetails(Object(Context, TEXT("descriptor")), Object(Context, TEXT("selected_unit")), Game, Actor, Active, Round, Reaction) ||
+        !MatchesUnits(Projection, State, Reaction, Actor, Active) ||
+        !IsString(Proposal, TEXT("unit_instance_id"), *Reaction.UnitId) ||
+        !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {*Reaction.UnitId}) ||
+        !IsString(Context, TEXT("surge_target_unit_instance_id"), *Reaction.OpponentId) ||
+        !IsString(Context, TEXT("selection_option_id"), *(TEXT("surge:") + Reaction.UnitId + TEXT(":target:") + Reaction.OpponentId)))
+    { return false; }
+
+    Offer.Action = ELiveCoreGroundAction::FurySurge;
+    Offer.FuryLimitInches = Reaction.DistanceInches;
+    Offer.FuryTargetId = Reaction.OpponentId;
+    return true;
 }
 }
 
@@ -4835,10 +4887,13 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         }
         else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("surge_move")))
         {
-            if (!State.RangerReaction || !State.RangerReaction->bPathPending ||
-                !IsString(Proposal, TEXT("unit_instance_id"), *State.RangerReaction->UnitId)) { return {}; }
-            Offer.Action = ELiveCoreGroundAction::RangerMove;
-            Offer.RangerLimitInches = State.RangerReaction->DistanceInches;
+            if (State.RangerReaction && State.RangerReaction->bPathPending &&
+                IsString(Proposal, TEXT("unit_instance_id"), *State.RangerReaction->UnitId))
+            {
+                Offer.Action = ELiveCoreGroundAction::RangerMove;
+                Offer.RangerLimitInches = State.RangerReaction->DistanceInches;
+            }
+            else if (!Fury::Path(Projection, Pending, Proposal, State, Offer)) { return {}; }
         }
         else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("advance"))) { Offer.Action = ELiveCoreGroundAction::Advance; }
         else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("fall_back")))
@@ -4957,7 +5012,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
         if (!IsString(Model, TEXT("model_instance_id"), *Id) || !IsString(Model, TEXT("owner_player_id"), *Offer.PlayerId) ||
             !IsString(Model, TEXT("unit_instance_id"), *Offer.UnitId) || !IsString(Model, TEXT("rules_unit_instance_id"), *Offer.UnitId) ||
             Field(Model, TEXT("split_origin")).IsValid() || !DisplaySupport(Model, Support) ||
-            (Support.Ellipse.IsSet() && !bSingleOrdinary) ||
+            (Support.Ellipse.IsSet() && !bSingleOrdinary && !Offer.IsFurySurge()) ||
             (Support.Rectangle.IsSet() && !bSingleOrdinary && !Offer.RequiresSingleMover()))
         { return {}; }
         if (bSingleOrdinary && (Support.Ellipse.IsSet() || Support.Rectangle.IsSet()))
@@ -5044,7 +5099,7 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
     else if (!TransportUnitId.IsEmpty() || !TransportDigest.IsEmpty()) { return false; }
     // Strategic Reserves currently supports only the single-model editor path.
     if (IsStrategicReserves() && Members.Num() != 1) { return false; }
-    if (HasEllipticalMember() && !IsEllipticalDeployment() && !IsEllipticalNormalMove()) { return false; }
+    if (HasEllipticalMember() && !IsEllipticalDeployment() && !IsEllipticalNormalMove() && !IsFurySurge()) { return false; }
     if ((IsRectangularDeployment() || IsEllipticalDeployment()) &&
         (!SafeId(RequestId) || !SafeId(GameId) || !SafeId(RulesetHash) || !SafeId(ArmyId))) { return false; }
     if (RequiresOrdinaryBoard())
@@ -5074,6 +5129,13 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
             { return !SafeId(Member.ModelId) || !Member.HasSupport(); })) { return false; }
     }
     else if (RangerLimitInches != 0 || !RangerBoardDigest.IsEmpty()) { return false; }
+    if (IsFurySurge())
+    {
+        if (!KnownPlayer(PlayerId) || !SafeId(UnitId) || !SafeId(FuryTargetId) || Exact(UnitId, FuryTargetId) ||
+            !Members[0].Ellipse || !SafeId(Members[0].ModelId) || FuryBoardDigest.IsEmpty() ||
+            FuryLimitInches < 1 || FuryLimitInches > 6) { return false; }
+    }
+    else if (FuryLimitInches != 0 || !FuryTargetId.IsEmpty() || !FuryBoardDigest.IsEmpty()) { return false; }
     if (IsFallBack())
     {
         const auto& Form = IsDesperateEscape() ? EscapeVariant : OrderedVariant;
@@ -5140,6 +5202,8 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
         Exact(OrdinaryBoardDigest, Other.OrdinaryBoardDigest) &&
         Exact(FlittingBoardDigest, Other.FlittingBoardDigest) && Exact(FlittingGrantDigest, Other.FlittingGrantDigest) &&
+        FuryLimitInches == Other.FuryLimitInches && Exact(FuryTargetId, Other.FuryTargetId) &&
+        Exact(FuryBoardDigest, Other.FuryBoardDigest) &&
         RangerLimitInches == Other.RangerLimitInches && Exact(RangerBoardDigest, Other.RangerBoardDigest) &&
         Exact(FallBackMode, Other.FallBackMode) && Exact(RetreatBoardDigest, Other.RetreatBoardDigest) &&
         Exact(ChargeBoardDigest, Other.ChargeBoardDigest) &&
@@ -7073,7 +7137,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     Candidate.Deployment = DeploymentOffer(P, Pending, Models, SessionId, Candidate);
                     if (Candidate.Deployment.IsSet() &&
                         ((Candidate.Deployment->RequiresSingleMover() && ExpectedGameId.IsEmpty()) ||
-                         (Candidate.Deployment->RequiresOrdinaryBoard() &&
+                         ((Candidate.Deployment->RequiresOrdinaryBoard() || Candidate.Deployment->IsFurySurge()) &&
                           (ExpectedGameId.IsEmpty() || !IsString(O, TEXT("game_id"), *ExpectedGameId)))))
                     { Candidate.Deployment.Reset(); }
                 }
@@ -7704,7 +7768,7 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
     {
         Payload->SetStringField(TEXT("movement_phase_action"), Offer.ProposalKind());
         // The triggered descriptor supplies this mode. Repeating it changes the payload contract.
-        if (!Offer.IsRangerMove()) { Payload->SetStringField(TEXT("movement_mode"), Offer.MovementMode()); }
+        if (!Offer.IsTriggeredPath()) { Payload->SetStringField(TEXT("movement_mode"), Offer.MovementMode()); }
         if (Offer.IsFallBack()) { Payload->SetStringField(TEXT("fall_back_mode"), Offer.FallBackMode); }
         if (Offer.IsChargeMove())
         {
