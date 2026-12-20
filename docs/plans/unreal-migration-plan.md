@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 490, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 491, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Replace the two identical New Orders labels with the issued card titles and 1 CP base cost. Distinguish the free choice to keep both. Bind the controls to the actor, game, request, visible revision, window and offered targets. Preserve other choices.
-- [ ] Prove that a stale offer cannot dispatch. Exercise both target mappings, the free choice and guarded receipt handling with synthetic tests. Core owns the costs and cards.
-- [ ] Decline once as A and compare both player histories. Keep the two active cards, B’s Fixed missions, 1 CP and 0 VP each and unchanged models. Stop at the separate end-of-Command replacement. Paid use, replacement and scoring are separate work.
+- [x] Replace the two identical New Orders labels with the issued card titles and 1 CP base cost. Distinguish the free choice to keep both. Bind the controls to the actor, game, request, visible revision, window and offered targets. Preserve other choices.
+- [x] Prove that a stale offer cannot dispatch. Exercise both target mappings, the free choice and guarded receipt handling with synthetic tests. Core owns the costs and cards.
+- [x] Decline once as A and compare both player histories. Keep the two active cards, B’s Fixed missions, 1 CP and 0 VP each and unchanged models. Stop at the separate end-of-Command replacement. Paid use, replacement and scoring are separate work.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live New Orders decline on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live New Orders decline on 49.4.0.
 - [ ] **P5-TAC2-V1 — Identify both targets.** Open as A. Compare each 1 CP action with the two active card titles and check the free choice. Refresh and pass to B and back. Check B’s Fixed missions and that only A can act.
 - [ ] **P5-TAC2-V2 — Keep the cards.** Choose Keep both missions once. Check the committed HTTP 200 receipt, one accepted action, both titles and unchanged balances. Verify the separate replacement offer and leave it unanswered. Close and compare both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-new-orders-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #113](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/113) uses runtime `ce57bf348be764202043e29eb94099026954166c` on Windows x64 with UE 5.8.3. Early setup diagnostics exposed different ordering of legal IDs and displayed controls, and three full-strength units in the Battle-shock inventory despite zero required tests. Tests now check these separately. A diagnostic also stopped on a changed projection after a decline. Core builds B’s result references from visible events, which exclude A’s mandatory shuffle. A synthetic regression covers a reissued reference for that replacement card only. Eight follow-up random draws did not trigger the mandatory shuffle, so the earlier mismatch remains unexplained. Codex verified [all 1239 automated checks and both independent reviews](evidence/2026-12-20-p5orders494-native.json) on 2026-12-20 UTC. PASS - both histories confirm one free New Orders decline, unchanged models, cards, 1 CP and 0 VP each, and A's pending replacement. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 998,095,537 bytes. The executable SHA-256 is `624c691522e14699b17cbafbbe5ef17c3fedfab60e517ab1f935d03ac64abf23`. After the [dedicated game setup](../development/p5-new-orders-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5orders494\ce57bf3\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-TAC1 — Draw Tactical missions and check the active cards
 
