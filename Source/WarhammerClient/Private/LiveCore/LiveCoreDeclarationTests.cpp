@@ -1258,6 +1258,7 @@ bool FLiveCoreScoutAllocationTest::RunTest(const FString& Parameters)
     const auto Read = [&](const TCHAR* Player = TEXT("player-a"), ECoreProfile Profile = ECoreProfile::Core494)
     { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Player, TEXT("game-Test"), nullptr, nullptr, Profile); };
     if (!TestTrue(TEXT("Six still offers all five choices"), Read() && State.ScoutAllocation && State.ScoutAllocation->Die == 6 &&
+        State.ScoutAllocation->OriginalDie == 0 &&
         !State.OverwatchArmour && !State.SaveRoll && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
         State.Options.Num() == 5 && State.ScoutAllocation->Labels.Num() == 5)) { return false; }
     TestEqualSensitive(TEXT("Verified game"), State.ScoutAllocation->GameId, FString(TEXT("game-Test")));
@@ -1336,6 +1337,128 @@ bool FLiveCoreScoutAllocationTest::RunTest(const FString& Parameters)
     InvalidateProjectionPresentation(State);
     return TestTrue(TEXT("No stale options or allocation on refresh"),
         !State.ScoutAllocation && State.Options.IsEmpty() && State.AcceptedActionCount == 0);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutRerollAllocationTest,
+    "Warhammer.LiveCore.Unit.Shooting.ScoutRerollAllocation494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreScoutRerollAllocationTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic paid Scout save"), LoadScoutAllocation(*this, Root, 2))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Die = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("save_die"));
+    const auto Roll = Die->GetObjectField(TEXT("roll_state"));
+    const auto Original = Roll->GetObjectField(TEXT("original_result"));
+    const auto Replacement = MakeShared<FJsonObject>(*Original);
+    const auto Spec = MakeShared<FJsonObject>(*Original->GetObjectField(TEXT("spec")));
+    Spec->SetStringField(TEXT("roll_type"), TEXT("attack_sequence.save.armour.reroll"));
+    Spec->SetStringField(TEXT("reason"), TEXT("Reroll selected dice for ") + Spec->GetStringField(TEXT("reason")));
+    Replacement->SetObjectField(TEXT("spec"), Spec);
+    Replacement->SetStringField(TEXT("roll_id"), TEXT("view-roll-") + FString::ChrN(64, TEXT('7')));
+    const auto Entry = MakeShared<FJsonObject>();
+    Entry->SetStringField(TEXT("request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('4')));
+    Entry->SetStringField(TEXT("decision_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('5')));
+    Entry->SetArrayField(TEXT("selected_indices"), {MakeShared<FJsonValueNumber>(0)});
+    Entry->SetObjectField(TEXT("replacement_result"), Replacement);
+    const auto Record = MakeShared<FJsonValueObject>(Entry);
+    Roll->SetArrayField(TEXT("rerolls"), {Record});
+
+    const auto Overwatch = View->GetArrayField(TEXT("public_stratagem_use_records"))[0];
+    const auto Command = MakeShared<FJsonObject>(*Overwatch->AsObject());
+    const FString Unit = TEXT("army-alpha:scout-redeploy-unit");
+    Command->SetStringField(TEXT("player_id"), TEXT("player-a"));
+    Command->SetStringField(TEXT("stratagem_id"), TEXT("command-reroll"));
+    Command->SetStringField(TEXT("handler_id"), TEXT("core:command-reroll"));
+    Command->SetStringField(TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:command-reroll"));
+    Command->SetStringField(TEXT("selected_option_id"), TEXT("use-stratagem:command-reroll:target:") + Unit);
+    Command->SetStringField(TEXT("request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('1')));
+    Command->SetStringField(TEXT("result_id"), TEXT("view-result-") + FString::ChrN(64, TEXT('2')));
+    Command->SetStringField(TEXT("timing_window_id"), TEXT("view-window-") + FString::ChrN(64, TEXT('3')));
+    Command->SetStringField(TEXT("use_id"), TEXT("Use.2"));
+    Command->SetStringField(TEXT("command_point_transaction_id"), TEXT("Debit.2"));
+    const auto Target = MakeShared<FJsonObject>(*Command->GetObjectField(TEXT("target_binding")));
+    Target->SetStringField(TEXT("target_player_id"), TEXT("player-a"));
+    Target->SetStringField(TEXT("target_unit_instance_id"), Unit);
+    Command->SetObjectField(TEXT("target_binding"), Target);
+    for (const TCHAR* Key : {TEXT("affected_unit_instance_ids"), TEXT("targeted_unit_instance_ids")})
+    { Command->SetArrayField(Key, {MakeShared<FJsonValueString>(Unit)}); }
+    const auto Use = MakeShared<FJsonValueObject>(Command);
+    View->SetArrayField(TEXT("public_stratagem_use_records"), {Use, Overwatch});
+    TSharedPtr<FJsonObject> A, B;
+    for (const auto& Row : View->GetArrayField(TEXT("public_command_point_ledgers")))
+    {
+        if (Row->AsObject()->GetStringField(TEXT("player_id")) == TEXT("player-a")) { A = Row->AsObject(); }
+        else { B = Row->AsObject(); }
+    }
+    if (!TestTrue(TEXT("Both ledgers"), A && B)) { return false; }
+    const auto DebitB = B->GetArrayField(TEXT("transactions")).Last()->AsObject();
+    const auto DebitA = MakeShared<FJsonObject>(*DebitB);
+    DebitA->SetStringField(TEXT("player_id"), TEXT("player-a"));
+    DebitA->SetStringField(TEXT("transaction_id"), TEXT("Debit.2"));
+    DebitA->SetStringField(TEXT("source_id"), TEXT("Use.2"));
+    A->SetNumberField(TEXT("command_points"), 0);
+    A->SetArrayField(TEXT("transactions"), {MakeShared<FJsonValueObject>(DebitA)});
+
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    const auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494)
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Bound = [&](int32 Face)
+    {
+        return Read() && State.ScoutAllocation && State.ScoutAllocation->OriginalDie == 2 && State.ScoutAllocation->Die == Face &&
+            State.Options.Num() == 5 && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            State.FiniteOptionLabel(0).Equals(TEXT("X 6.80   Y 52.80"), ESearchCase::CaseSensitive);
+    };
+    TestTrue(TEXT("Same face still records the replacement"), Bound(2));
+    Roll->SetArrayField(TEXT("rerolls"), {});
+    TestTrue(TEXT("Another untouched die sorts first after payment"), Read() && !State.ScoutAllocation &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.Options.Num() == 5 &&
+        State.FiniteOptionLabel(0).Equals(State.Options[0].Id, ESearchCase::CaseSensitive));
+    Roll->SetArrayField(TEXT("rerolls"), {Record});
+    View->SetArrayField(TEXT("public_stratagem_use_records"), {Overwatch, Use});
+    Replacement->SetNumberField(TEXT("total"), 5);
+    Replacement->SetArrayField(TEXT("values"), {MakeShared<FJsonValueNumber>(5)});
+    Die->SetNumberField(TEXT("value"), 5);
+    Roll->SetNumberField(TEXT("current_total"), 5);
+    Roll->SetField(TEXT("current_values"), Replacement->TryGetField(TEXT("values")));
+    TestTrue(TEXT("Uses in the other order, different face"), Bound(5));
+    TestTrue(TEXT("Default stays generic"), Read(ECoreProfile::Core493) && !State.ScoutAllocation && State.Options.Num() == 5);
+    const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, const TSharedPtr<FJsonValue>& Bad)
+    {
+        const auto Saved = Obj->TryGetField(Key);
+        Obj->SetField(Key, Bad);
+        TestTrue(Label, Read() && !State.ScoutAllocation && State.Options.IsEmpty() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedScoutAllocation);
+        Obj->SetField(Key, Saved);
+    };
+    const auto Other = MakeShared<FJsonValueString>(TEXT("other"));
+    const auto One = MakeShared<FJsonValueNumber>(1);
+    Block(TEXT("Original total"), Original, TEXT("total"), One);
+    Block(TEXT("Replacement total"), Replacement, TEXT("total"), One);
+    Block(TEXT("Replacement identity"), Replacement, TEXT("roll_id"), Original->TryGetField(TEXT("roll_id")));
+    Block(TEXT("Replacement reason"), Spec, TEXT("reason"), Other);
+    Block(TEXT("Replacement kind"), Spec, TEXT("roll_type"), Other);
+    Block(TEXT("Current face"), Roll, TEXT("current_values"), Original->TryGetField(TEXT("values")));
+    Block(TEXT("Wrong index"), Entry, TEXT("selected_indices"), Original->TryGetField(TEXT("values")));
+    Block(TEXT("Wrong automatic request"), Entry, TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    Block(TEXT("Wrong automatic result"), Entry, TEXT("decision_id"), Command->TryGetField(TEXT("result_id")));
+    Block(TEXT("Stale window"), Command, TEXT("timing_window_id"), Overwatch->AsObject()->TryGetField(TEXT("timing_window_id")));
+    Block(TEXT("Wrong target"), Target, TEXT("target_unit_instance_id"), Other);
+    Block(TEXT("Wrong price"), Command, TEXT("command_point_cost"), MakeShared<FJsonValueNumber>(0));
+    Block(TEXT("Unresolved Overwatch"), Overwatch->AsObject(), TEXT("effects_resolved"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("A has not spent"), A, TEXT("command_points"), One);
+    Block(TEXT("B has not spent"), B, TEXT("command_points"), One);
+    Block(TEXT("Missing link to A's payment"), DebitA, TEXT("source_id"), Other);
+    Block(TEXT("Missing link to B's payment"), DebitB, TEXT("transaction_id"), Other);
+    Block(TEXT("Repeated replacement"), Roll, TEXT("rerolls"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Record, Record}));
+    Block(TEXT("Missing replacement"), Roll, TEXT("rerolls"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{}));
+    Block(TEXT("Missing use"), View, TEXT("public_stratagem_use_records"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Overwatch}));
+    return TestTrue(TEXT("Restore the current paid allocation"), Bound(5));
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRangerRifleTest,
