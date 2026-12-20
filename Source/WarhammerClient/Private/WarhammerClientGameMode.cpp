@@ -564,7 +564,8 @@ public:
                         return FText::FromString(V.FightStratagem->bClarity ? TEXT("Apoplectic Clarity") : TEXT("Hack and Slash"));
                     }
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
-                    if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
+                    if (V.ChargeTarget.IsSet())
+                    { return FText::FromString(V.ChargeTarget->BothOptionId.IsEmpty() ? TEXT("Choose a Charge target") : TEXT("Choose Charge targets")); }
                     if (V.ScoutAllocation.IsSet()) { return FText::FromString(TEXT("Choose a defending Scout")); }
                     if (V.MissionReplacement.IsSet()) { return FText::FromString(TEXT("End of Command")); }
                     if (V.NewOrders.IsSet()) { return FText::FromString(TEXT("New Orders")); }
@@ -814,6 +815,8 @@ public:
                             return FText::FromString(TEXT("Cannot verify New Orders. Refresh to check your missions."));
                         case ELiveCoreDecisionPresentation::UnsupportedTacticalDraw:
                             return FText::FromString(TEXT("Cannot verify the mission draw. Refresh to check the current choice."));
+                        case ELiveCoreDecisionPresentation::UnsupportedChargeTargets:
+                            return FText::FromString(TEXT("Cannot verify these Charge targets. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedScoutAttackRoll:
                             return FText::FromString(TEXT("Cannot verify this Scout attack roll. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour:
@@ -939,6 +942,13 @@ public:
                             if (Value.ChargeTarget.IsSet())
                             {
                                 const auto& Target = Value.ChargeTarget.GetValue();
+                                if (!Target.BothOptionId.IsEmpty())
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("Charging   /   %s\nRoll   /   %d     Move limit   /   %.2f in\n\n1   /   %s\nDistance   /   %.2f in\n2   /   %s\nDistance   /   %.2f in\n\nSubmit now applies your choice immediately. This client cannot yet edit the resulting move."),
+                                        *Target.UnitId, Target.Roll, Target.Limit, *Target.TargetId, Target.Distance,
+                                        *Target.SecondTargetId, Target.SecondDistance));
+                                }
                                 return FText::FromString(FString::Printf(
                                     TEXT("Charging   /   %s\nRoll   /   %d     Move limit   /   %.2f in\n\nTarget   /   %s\nDistance   /   %.2f in\n\nChoose the target to proceed to movement, or decline."),
                                     *Target.UnitId, Target.Roll, Target.Limit, *Target.TargetId, Target.Distance));

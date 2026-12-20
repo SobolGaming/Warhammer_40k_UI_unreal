@@ -490,6 +490,16 @@ struct FLiveCoreChargeTarget
     int32 Roll = 0;
     double Limit = 0;
     double Distance = 0;
+
+    // Only set for the ordinary two-enemy choice with all four issued options.
+    FString SecondTargetId;
+    FString SecondOptionId;
+    FString BothOptionId;
+    double SecondDistance = 0;
+    FString GameId;
+    FString RequestId;
+    FString Viewer;
+    int64 Revision = INDEX_NONE;
 };
 
 struct FLiveCoreRollOffer
@@ -723,6 +733,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedNormalGroups,
     UnsupportedScoutAllocation,
     UnsupportedOverwatchArmour,
+    UnsupportedChargeTargets,
     UnsupportedScoutAttackRoll,
     UnsupportedTacticalDraw,
     UnsupportedNewOrders,
@@ -1017,6 +1028,7 @@ private:
         bool bOverwatchSnap = false;
         bool bNormalSquad = false;
         bool bAssaultSquad = false;
+        bool bChargeTargets = false;
         bool bScoutAllocation = false;
         bool bOverwatchSave = false;
         bool bTacticalDraw = false;
