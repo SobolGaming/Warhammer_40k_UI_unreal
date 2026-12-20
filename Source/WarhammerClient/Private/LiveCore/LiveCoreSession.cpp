@@ -6448,7 +6448,9 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
             !IsString(Interaction, TEXT("request_id"), *Offer.RequestId) ||
             !ExactStrings(Interaction, TEXT("selected_or_acting_entity_ids"), {*Offer.UnitId}) ||
-            !ExactStrings(Interaction, TEXT("legal_candidate_refs"), {})) { return {}; }
+            !ExactStrings(Interaction, TEXT("legal_candidate_refs"), {}) ||
+            !ExactStrings(Interaction, TEXT("measurement_overlays"), {}) ||
+            !ExactStrings(Interaction, TEXT("path_overlays"), {})) { return {}; }
         Offer.ArrivalMethods = MakeShared<FLiveCoreArrivalMethods>(
             FLiveCoreArrivalMethods{State.ProjectionVersion, OfferDigest(Board), bDual});
     }

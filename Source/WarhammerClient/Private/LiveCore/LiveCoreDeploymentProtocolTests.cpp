@@ -1522,6 +1522,8 @@ bool FLiveCoreReserveSquadBindings494Test::RunTest(const FString&)
         const FString Changed = Body.Replace(Before, After, ESearchCase::CaseSensitive);
         TestTrue(Before, Changed != Body && Withheld(Changed));
     };
+    Block(TEXT(R"("measurement_overlays":[])"), TEXT(R"("measurement_overlays":null)"));
+    Block(TEXT(R"("path_overlays":[])"), TEXT(R"("path_overlays":[{}])"));
     Block(TEXT(R"("model-5","model-4")"), TEXT(R"("model-5","model-5")"));
     Block(TEXT(R"("battle_round":2)"), TEXT(R"("battle_round":3)"));
     Block(TEXT(R"("state":"reserves")"), TEXT(R"("state":"undeployed")"));
