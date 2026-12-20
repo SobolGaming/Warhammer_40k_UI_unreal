@@ -3442,7 +3442,8 @@ bool WeaponGroupInteraction(const TSharedPtr<FJsonObject>& Pending, const FStrin
 
     if (!bSnap) { return true; }
     const auto Hints = Object(UI, TEXT("display_hints"));
-    return IsString(Hints, TEXT("confirm_label"), TEXT("Submit Allocations")) && Null(Hints, TEXT("decline_label")) &&
+    return Pending->Values.Num() == 8 && UI->Values.Num() == 9 && Variant->Values.Num() == 5 &&
+        Hints && Hints->Values.Num() == 2 && IsString(Hints, TEXT("confirm_label"), TEXT("Submit Allocations")) && Null(Hints, TEXT("decline_label")) &&
         Null(Variant, TEXT("proposal_schema_ref")) && IsString(Variant, TEXT("display_label"), TEXT("Submit Allocations")) &&
         ExactStrings(Constraints, TEXT("placement_kinds"), {}) && Null(Constraints, TEXT("minimum_selections")) &&
         Null(Constraints, TEXT("maximum_selections")) && Null(Constraints, TEXT("exact_model_count")) &&
@@ -4190,7 +4191,7 @@ bool SnapGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOption
     E01::FReadError Error;
     int64 Pool = -1;
     bool bCharacter = true;
-    if (!Exact(Entry.Label, Entry.Id) || !Entry.Id.StartsWith(TEXT("attack-group:"), ESearchCase::CaseSensitive) ||
+    if (!Option || Option->Values.Num() != 3 || !Exact(Entry.Label, Entry.Id) || !Entry.Id.StartsWith(TEXT("attack-group:"), ESearchCase::CaseSensitive) ||
         Entry.Id.Len() != 29 ||
         !IsString(Payload, TEXT("submission_kind"), TEXT("select_attack_weapon_group")) ||
         !IsString(Payload, TEXT("sequence_id"), *Sequence) ||
@@ -4253,6 +4254,7 @@ bool BindSnapGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     const auto Context = Object(Request, TEXT("payload"));
     const TArray<TSharedPtr<FJsonValue>>* Uses = nullptr;
     const auto& Points = State.PublicPoints;
+    const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
     FLiveCoreWeaponGroups Groups;
     FString Sequence;
     if (!Models || Game.IsEmpty() || Options.Num() != 4 || !Exact(State.ViewerPlayerId, TEXT("player-b")) ||
@@ -4270,6 +4272,12 @@ bool BindSnapGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
         !Exact(Groups.ShooterId, TEXT("army-beta:scout-redeploy-unit")) ||
         !String(Context, TEXT("target_unit_instance_id"), Groups.TargetId) ||
         !Exact(Groups.TargetId, TEXT("army-alpha:scout-redeploy-unit")) || Context->Values.Num() != 9 ||
+        !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+        !IsString(BoardUI, TEXT("request_id"), *State.RequestId) ||
+        !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {*Groups.TargetId}) ||
+        !ExactStrings(BoardUI, TEXT("legal_candidate_refs"), {}) ||
+        !ExactStrings(BoardUI, TEXT("measurement_overlays"), {}) || !ExactStrings(BoardUI, TEXT("path_overlays"), {}) ||
+        BoardUI->Values.Num() != 5 ||
         !Points || Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion ||
         !Exact(Points->SessionId, State.SessionId) || !Exact(Points->ViewerPlayerId, State.ViewerPlayerId) ||
         Points->CommandA != 1 || Points->CommandB != 0 ||

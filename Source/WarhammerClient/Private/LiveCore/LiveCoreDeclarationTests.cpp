@@ -680,6 +680,10 @@ bool LoadSnapOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
     Context->SetArrayField(TEXT("group_ids"), Ids);
     View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
     Pending->SetStringField(TEXT("request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('f')));
+    const auto BoardUI = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    BoardUI->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    BoardUI->SetArrayField(TEXT("selected_or_acting_entity_ids"), {MakeShared<FJsonValueString>(Target)});
+    BoardUI->SetArrayField(TEXT("legal_candidate_refs"), {});
     Pending->SetStringField(TEXT("decision_type"), Kind);
     Pending->SetBoolField(TEXT("is_parameterized"), false);
     Pending->SetObjectField(TEXT("payload"), Context);
@@ -766,6 +770,19 @@ bool FLiveCoreOverwatchOrderUnitTest::RunTest(const FString& Parameters)
     const auto& Ids = Context->GetArrayField(TEXT("group_ids"));
     Block(TEXT("Wrong debit"), Use, TEXT("command_point_transaction_id"), Str(TEXT("Debit.2")));
     Block(TEXT("Wrong stratagem"), Use, TEXT("handler_id"), Str(TEXT("other")));
+    const auto BoardUI = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    Block(TEXT("Stale board request"), BoardUI, TEXT("request_id"),
+        MakeShared<FJsonValueString>(TEXT("view-request-") + FString::ChrN(64, TEXT('a'))));
+    Block(TEXT("Stale board target"), BoardUI, TEXT("selected_or_acting_entity_ids"), List({Str(TEXT("other"))}));
+    Block(TEXT("Nested choice"), View, TEXT("nested_interaction_requests"), List({Str(TEXT("other"))}));
+    for (const auto& Part : {Pending, Options[0]->AsObject(), UI, UI->GetObjectField(TEXT("display_hints")),
+        UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject()})
+    {
+        const TCHAR* Key = Part == UI ? TEXT("additional") : TEXT("submission_kind");
+        Part->SetStringField(Key, TEXT("parameterized"));
+        TestTrue(TEXT("Conflicting finite descriptor"), Read() && State.Options.IsEmpty() && !State.WeaponGroups);
+        Part->RemoveField(Key);
+    }
     Block(TEXT("Outer decision contradicts weapon groups"), Pending, TEXT("decision_type"), Str(TEXT("select_resolve_target_unit")));
     Block(TEXT("Wrong group submission"), Context, TEXT("submission_kind"), Str(TEXT("select_resolve_target_unit")));
     for (const TCHAR* Key : {TEXT("hit_basis"), TEXT("strength"), TEXT("armor_penetration"), TEXT("damage"),
