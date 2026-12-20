@@ -815,6 +815,8 @@ public:
                             return FText::FromString(TEXT("Cannot verify New Orders. Refresh to check your missions."));
                         case ELiveCoreDecisionPresentation::UnsupportedTacticalDraw:
                             return FText::FromString(TEXT("Cannot verify the mission draw. Refresh to check the current choice."));
+                        case ELiveCoreDecisionPresentation::UnsupportedFightTargets:
+                            return FText::FromString(TEXT("Cannot verify both Terror of Khorne targets. Refresh to check the offer."));
                         case ELiveCoreDecisionPresentation::UnsupportedImpactTargets:
                             return FText::FromString(TEXT("Cannot verify these Crushing Impact choices. Refresh to check the offered targets."));
                         case ELiveCoreDecisionPresentation::UnsupportedChargeTargets:
@@ -910,6 +912,12 @@ public:
                             if (Value.FightStart.IsSet())
                             {
                                 const auto& Offer = Value.FightStart.GetValue();
+                                if (!Offer.SecondTargetId.IsEmpty())
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("Fight start   /   Optional ability\nUnit   /   %s\n\nChoose one enemy for a Battle-shock test at %d or skip the ability. Each button submits immediately."),
+                                        *Offer.UnitId, Offer.Modifier));
+                                }
                                 return FText::FromString(FString::Printf(
                                     TEXT("Fight start    /    Optional ability\nUnit    %s\nEnemy    %s\nSelect the enemy to force a Battle-shock test at %d.\nSubmit now sends your choice to Core."),
                                     *Offer.UnitId, *Offer.TargetId, Offer.Modifier));

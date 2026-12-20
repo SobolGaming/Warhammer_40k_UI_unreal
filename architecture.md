@@ -285,7 +285,9 @@ For [Movement unit selection](docs/development/p3-movement-focus.md), Core’s f
 
 [Battle-shock result](docs/development/p5-battle-shock-result.md) uses the accepted command’s visible event range and the digest of A’s next ability request. Only B’s recognized round-one selection can trigger the additional lookup. Bind the selection, roll and both resolution records to the precise effect. Inconsistent or unavailable history omits the result and leaves the command accepted. Keep no result on refresh or handoff.
 
-[Fight start](docs/development/p5-fight-start.md) binds a unit-level catalog choice to the acting viewer, source, target and forced-test effect. Turn ownership and decision ownership can differ. The ability summary requires one coherent target and the issued -1 modifier. Both immediate commands remain Core’s original finite options. Core resolves the roll and any status change.
+[Two enemies at Fight start](docs/development/p5-fight-pair-494.md) on 49.4.0 checks both Terror of Khorne effects and the decline before enabling any of them. B can force one test. The result follows the selected enemy through the public history. A’s reciprocal ability can come from the other enemy. A missing history leaves the recorded acceptance intact and the roll unavailable.
+
+[Fight start](docs/development/p5-fight-start.md) binds a unit-level catalog choice to the acting viewer, source, target and forced-test effect. Turn ownership and decision ownership can differ. The single-target summary requires one coherent target and the issued -1 modifier. Both immediate commands remain Core’s original finite options. Core resolves the roll and any status change.
 
 [Two Crushing Impact choices](docs/development/p5-impact-pair-494.md) on 49.4.0 share a source model and timing window. Both paid options must bind to distinct public enemies and agree with the issued catalog and context. Stable enemy numbering survives reordering. The client sends the original option ID. Unverifiable pairs lose all three controls. A committed advance in the verified game retires the choice.
 

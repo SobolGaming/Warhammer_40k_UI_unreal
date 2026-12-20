@@ -5500,6 +5500,321 @@ struct FFightShockTrace
 };
 }
 
+namespace LiveCoreChargePairTest
+{
+bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
+}
+
+namespace LiveCoreTerrorPairTest
+{
+// Synthetic 49.4 decisions. Core sorts the issued decline before the target IDs.
+static bool Decision(FAutomationTestBase& Test, bool bActorB, TSharedPtr<FJsonObject>& Pending)
+{
+    FFightStartControl Single;
+    if (!Single.Build(Test, bActorB)) { return false; }
+    FString Text = Serialize(Single.Pending.ToSharedRef());
+    Text.ReplaceInline(TEXT("Fight-R"), *(TEXT("view-request-") + FString::ChrN(64, bActorB ? TEXT('b') : TEXT('c'))));
+    Text.ReplaceInline(TEXT("Offer-P"),
+        TEXT("catalog-ir:selected-target-effect:gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:rampaging-terrors:rule:decline"));
+    Text.ReplaceInline(TEXT("Offer-T"), bActorB
+        ? TEXT("catalog-ir:selected-target:gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:rampaging-terrors:rule:carrier:model:unit:terror-01-target:target:Alpha")
+        : TEXT("catalog-ir:selected-target:gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:rampaging-terrors:rule:Alpha:model:unit:terror-01-target:target:carrier"));
+    E01::FReadError Error;
+    if (!Test.TestTrue(TEXT("Structured Fight option IDs"), E01::ParseObject(Text, Pending, Error))) { return false; }
+    if (!bActorB) { return true; }
+
+    // Independent copies let the request mapping, option and effect disagree in negative controls.
+    TSharedPtr<FJsonObject> Second;
+    Text.ReplaceInline(TEXT("Alpha"), TEXT("sentinel"), ESearchCase::CaseSensitive);
+    if (!Test.TestTrue(TEXT("Second issued selection"), E01::ParseObject(Text, Second, Error))) { return false; }
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    for (const TCHAR* Key : {TEXT("available_target_unit_instance_ids"), TEXT("available_catalog_selected_target_options")})
+    {
+        Payload->SetArrayField(Key, {Payload->GetArrayField(Key)[0], Second->GetObjectField(TEXT("payload"))->GetArrayField(Key)[0]});
+    }
+    auto Options = Pending->GetArrayField(TEXT("options"));
+    Options.Add(Second->GetArrayField(TEXT("options"))[1]);
+    Pending->SetArrayField(TEXT("options"), Options);
+    TArray<TSharedPtr<FJsonValue>> Ids;
+    for (const auto& Row : Options) { Ids.Add(Row->AsObject()->TryGetField(TEXT("option_id"))); }
+    Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"))->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    return true;
+}
+
+bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    TSharedPtr<FJsonObject> Pending;
+    if (!LiveCoreChargePairTest::Build(Test, Root) || !Decision(Test, true, Pending)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    for (const auto& Row : {Root, View}) { Row->SetStringField(TEXT("game_id"), TEXT("game-1")); }
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("fight"));
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    View->SetArrayField(TEXT("nested_interaction_requests"), {});
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto UI = Board->GetObjectField(TEXT("interaction"));
+    UI->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    UI->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Cards = View->GetObjectField(TEXT("model_display_by_id"));
+    Models->GetObjectField(TEXT("m2"))->SetStringField(TEXT("owner_player_id"), TEXT("player-a"));
+    Units->GetObjectField(TEXT("sentinel"))->SetStringField(TEXT("owner_player_id"), TEXT("player-a"));
+    for (const TCHAR* Id : {TEXT("m1"), TEXT("m2"), TEXT("m5")})
+    {
+        const auto Card = Cards->GetObjectField(Id);
+        Card->SetNumberField(TEXT("starting_wounds"), 24);
+        Card->SetNumberField(TEXT("wounds_remaining"), 24);
+        Card->SetStringField(TEXT("datasheet_id"), TEXT("000002642"));
+        Units->GetObjectField(Card->GetStringField(TEXT("unit_instance_id")))->SetStringField(TEXT("datasheet_id"), TEXT("000002642"));
+    }
+    const auto Position = [&](const TCHAR* Id)
+    { return Models->GetObjectField(Id)->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position")); };
+    Position(TEXT("m5"))->SetNumberField(TEXT("x_inches"), 4.25);
+    Position(TEXT("m2"))->SetNumberField(TEXT("x_inches"), 4.25);
+    Position(TEXT("m2"))->SetNumberField(TEXT("y_inches"), 6.25);
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreTerrorPair494Test,
+    "Warhammer.LiveCore.Unit.Fight.TerrorPair494", LiveSessionTestFlags)
+bool FLiveCoreTerrorPair494Test::RunTest(const FString& Parameters)
+{
+    using Presentation = ELiveCoreDecisionPresentation;
+    using Profile = LiveCoreProtocol::ECoreProfile;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreTerrorPairTest::Build(*this, Root)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Constraints = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Ids = Constraints->GetArrayField(TEXT("candidate_option_ids"));
+    const auto Targets = Payload->GetArrayField(TEXT("available_target_unit_instance_ids"));
+    const auto Mappings = Payload->GetArrayField(TEXT("available_catalog_selected_target_options"));
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    const FString Request = Pending->GetStringField(TEXT("request_id"));
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Session;
+    FString Error;
+    const auto Read = [&](Profile Version = Profile::Core494)
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error,
+            TEXT("player-b"), TEXT("game-1"), nullptr, nullptr, Version);
+    };
+    const auto Matches = [&]()
+    {
+        if (!Read() || State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 3 ||
+            !State.FightStart) { return false; }
+        const auto& Offer = *State.FightStart;
+        return Offer.Ability.Equals(TEXT("Terror of Khorne"), ESearchCase::CaseSensitive) && Offer.Modifier == -1 &&
+            Offer.UnitId.Equals(TEXT("carrier"), ESearchCase::CaseSensitive) &&
+            Offer.TargetId.Equals(TEXT("Alpha"), ESearchCase::CaseSensitive) &&
+            Offer.SecondTargetId.Equals(TEXT("sentinel"), ESearchCase::CaseSensitive) &&
+            Offer.DeclineId.Equals(Ids[0]->AsString(), ESearchCase::CaseSensitive) &&
+            Offer.SelectId.Equals(Ids[1]->AsString(), ESearchCase::CaseSensitive) &&
+            Offer.SecondSelectId.Equals(Ids[2]->AsString(), ESearchCase::CaseSensitive) &&
+            Offer.Viewer.Equals(TEXT("player-b"), ESearchCase::CaseSensitive) && Offer.Revision == State.ProjectionRevision &&
+            Offer.GameId.Equals(TEXT("game-1"), ESearchCase::CaseSensitive) && Offer.RequestId.Equals(Request, ESearchCase::CaseSensitive) &&
+            !Offer.RequestDigest.IsEmpty() && Offer.RequestDigest.Equals(
+                LiveCoreAttackOutcome::DecisionDigest(Pending), ESearchCase::CaseSensitive);
+    };
+    const auto Button = [&](int32 Row, int32 Issued, bool bPair = true)
+    {
+        const auto& Item = State.Options[Row];
+        const FString Label = Options[Issued]->AsObject()->GetStringField(TEXT("label"));
+        return Item.bAvailable && Item.bRequiresFightPair == bPair && Item.Id.Equals(Ids[Issued]->AsString(), ESearchCase::CaseSensitive) &&
+            Item.Label.Equals(Label, ESearchCase::CaseSensitive) && State.FiniteOptionLabel(Row).Equals(Label, ESearchCase::CaseSensitive);
+    };
+    if (!TestTrue(TEXT("B can decline or select either issued enemy"), Matches() && Button(0, 0) && Button(1, 1) && Button(2, 2)))
+    { return false; }
+    Pending->SetArrayField(TEXT("options"), {Options[2], Options[0], Options[1]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[2], Ids[0], Ids[1]});
+    Payload->SetArrayField(TEXT("available_target_unit_instance_ids"), {Targets[1], Targets[0]});
+    Payload->SetArrayField(TEXT("available_catalog_selected_target_options"), {Mappings[1], Mappings[0]});
+    TestTrue(TEXT("Reordered rows retain labels and lexical target bindings"), Matches() && Button(0, 2) && Button(1, 0) && Button(2, 1));
+    Pending->SetArrayField(TEXT("options"), Options);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    Payload->SetArrayField(TEXT("available_target_unit_instance_ids"), Targets);
+    Payload->SetArrayField(TEXT("available_catalog_selected_target_options"), Mappings);
+    TestTrue(TEXT("49.3 keeps its ordinary finite choices"), Read(Profile::Core493) && !State.FightStart &&
+        State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 3 &&
+        Button(0, 0, false) && Button(1, 1, false) && Button(2, 2, false));
+
+    const auto Blocked = [&]()
+    {
+        return Read() && State.DecisionPresentation == Presentation::UnsupportedFightTargets &&
+            !State.FightStart && State.Options.IsEmpty() && State.FiniteOptionLabel(0).IsEmpty();
+    };
+    const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Row->TryGetField(Key);
+        Row->SetField(Key, Value);
+        TestTrue(Label, Blocked());
+        Row->SetField(Key, Saved);
+    };
+    const auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    const auto List = [](TArray<TSharedPtr<FJsonValue>> Rows) { return MakeShared<FJsonValueArray>(MoveTemp(Rows)); };
+    Block(TEXT("Stale game"), Root, TEXT("game_id"), Str(TEXT("other")));
+    Block(TEXT("Other active player"), View, TEXT("active_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Stale battlefield request"), Board->GetObjectField(TEXT("interaction")), TEXT("request_id"),
+        MakeShared<FJsonValueString>(TEXT("view-request-") + FString::ChrN(64, TEXT('e'))));
+    Block(TEXT("Different candidate order"), Constraints, TEXT("candidate_option_ids"), List({Ids[0], Ids[2], Ids[1]}));
+    Block(TEXT("Duplicate enemy"), Payload, TEXT("available_target_unit_instance_ids"), List({Targets[0], Targets[0]}));
+    Block(TEXT("Only one binding"), Payload, TEXT("available_catalog_selected_target_options"), List({Mappings[0]}));
+    for (const int32 Index : {0, 2})
+    {
+        const FString Id = Ids[Index]->AsString();
+        const FString Changed = Serialize(Pending.ToSharedRef()).Replace(*Id, *(Id + TEXT(":stale")), ESearchCase::CaseSensitive);
+        TSharedPtr<FJsonObject> Altered;
+        E01::FReadError ParseError;
+        if (!TestTrue(TEXT("Corrupt every copy of one issued ID"), E01::ParseObject(Changed, Altered, ParseError))) { return false; }
+        Block(TEXT("Matching copies cannot authorize an unrelated decline or target ID"), View, TEXT("pending_decision"),
+            MakeShared<FJsonValueObject>(Altered));
+    }
+    Pending->SetArrayField(TEXT("options"), {Options[1], Options[2]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[2]});
+    TestTrue(TEXT("Two selections without decline remain unavailable"), Blocked());
+    Pending->SetArrayField(TEXT("options"), {Options[0], Options[1]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0], Ids[1]});
+    TestTrue(TEXT("Truncated pair cannot fall back to a single selection"), Blocked());
+    Payload->SetArrayField(TEXT("available_target_unit_instance_ids"), {Targets[0]});
+    Payload->SetArrayField(TEXT("available_catalog_selected_target_options"), {Mappings[0]});
+    TestTrue(TEXT("Consistent single selection preserves the earlier control"), Read() && State.FightStart &&
+        State.FightStart->SecondTargetId.IsEmpty() && State.Options.Num() == 2 && Button(0, 0, false) && Button(1, 1, false));
+    Payload->SetArrayField(TEXT("available_target_unit_instance_ids"), Targets);
+    Payload->SetArrayField(TEXT("available_catalog_selected_target_options"), Mappings);
+    Pending->SetArrayField(TEXT("options"), Options);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    const auto Pass = Options[0]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Use = Options[2]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Effect = Use->GetArrayField(TEXT("generic_rule_effect_records"))[0]->AsObject()->GetObjectField(TEXT("effect_payload"));
+    Block(TEXT("Decline claims use"), Pass, TEXT("use_ability"), MakeShared<FJsonValueBoolean>(true));
+    Block(TEXT("First selection mislabeled"), Options[1]->AsObject(), TEXT("label"), Str(TEXT("Select sentinel")));
+    Block(TEXT("Second selection copied from first"), Use, TEXT("selected_catalog_target_effect"), Mappings[0]);
+    Block(TEXT("Different window in the second effect"), Effect->GetObjectField(TEXT("context")), TEXT("timing_window_id"),
+        MakeShared<FJsonValueString>(TEXT("view-window-") + FString::ChrN(64, TEXT('d'))));
+    Block(TEXT("Second effect names first enemy"), Effect->GetObjectField(TEXT("catalog_selected_target")),
+        TEXT("selected_target_unit_instance_id"), Targets[0]);
+    Block(TEXT("Decimal modifier in second effect"), Effect->GetObjectField(TEXT("effect"))->GetArrayField(TEXT("parameters"))[2]->AsObject(),
+        TEXT("value"), MakeShared<FJsonValueNumberString>(TEXT("-1.0")));
+    Block(TEXT("Source no longer placed"), Models->GetObjectField(TEXT("m5")), TEXT("state"), Str(TEXT("destroyed")));
+    Block(TEXT("Second target friendly"), Models->GetObjectField(TEXT("m2")), TEXT("owner_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Stale first unit display"), View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(TEXT("Alpha")),
+        TEXT("owner_player_id"), Str(TEXT("player-b")));
+    Block(TEXT("No remaining wounds"), View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(TEXT("m2")),
+        TEXT("wounds_remaining"), MakeShared<FJsonValueNumber>(0));
+    if (!TestTrue(TEXT("Restoring the copies restores the ability"), Matches())) { return false; }
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Invalidation clears the entire pair"), !State.FightStart && State.Options.IsEmpty() &&
+        State.DecisionPresentation == Presentation::Unavailable);
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    FLiveCoreState Other;
+    TestTrue(TEXT("A waits without B's choices"), LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session,
+        Other, Error, TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, Profile::Core494) &&
+        Other.DecisionPresentation == Presentation::OtherActor && !Other.FightStart && Other.Options.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreTerrorPairShock494Test,
+    "Warhammer.LiveCore.Unit.Fight.TerrorPairShock494", LiveSessionTestFlags)
+bool FLiveCoreTerrorPairShock494Test::RunTest(const FString& Parameters)
+{
+    using Profile = LiveCoreProtocol::ECoreProfile;
+    const auto Wire = [](const TSharedPtr<FJsonObject>& Decision)
+    {
+        const auto Request = MakeShared<FJsonObject>();
+        for (const TCHAR* Key : {TEXT("actor_id"), TEXT("decision_type"), TEXT("request_id"), TEXT("options"), TEXT("payload")})
+        { Request->SetField(Key, Decision->TryGetField(Key)); }
+        return Request;
+    };
+    for (bool bSecond : {false, true})
+    {
+        FFightShockTrace Trace;
+        TSharedPtr<FJsonObject> Root, Next;
+        if (!TestTrue(TEXT("Synthetic round-one interval"), Trace.Load(*this, !bSecond) &&
+            LiveCoreTerrorPairTest::Build(*this, Root) && LiveCoreTerrorPairTest::Decision(*this, false, Next))) { return false; }
+        auto& History = Trace.History;
+        const auto& Range = History.Range;
+        const auto View = Root->GetObjectField(TEXT("projection"));
+        const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+        Root->SetField(TEXT("session_revision"), MakeShared<FJsonValueNumberString>(LexToString(Range.FromRevision)));
+        Root->SetStringField(TEXT("event_cursor"), Range.FromCursor);
+        FLiveCoreState State;
+        FString Error;
+        if (!TestTrue(TEXT("Bind the retained selection to the full pair"), LiveCoreProtocol::ReadProjection(
+            Serialize(Root.ToSharedRef()), Range.Session, State, Error, Range.Viewer, Range.Game, nullptr, nullptr, Profile::Core494) &&
+            State.FightStart && !State.FightStart->SecondSelectId.IsEmpty())) { return false; }
+        const auto& Offer = *State.FightStart;
+        History.Choice = {Offer.RequestDigest, bSecond ? Offer.SecondSelectId : Offer.SelectId, INDEX_NONE, false, true};
+        const FString OtherId = bSecond ? Offer.SelectId : Offer.SecondSelectId;
+        const FString Decline = Offer.DeclineId;
+        History.NextDigest.Reset();
+        View->SetObjectField(TEXT("pending_decision"), Next);
+        View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"))
+            ->SetField(TEXT("request_id"), Next->TryGetField(TEXT("request_id")));
+        View->SetStringField(TEXT("projection_state_hash"), Range.ProjectionHash);
+        Root->SetStringField(TEXT("projection_state_hash"), Range.ProjectionHash);
+        Root->SetStringField(TEXT("event_cursor"), Range.ToCursor);
+        Root->SetField(TEXT("session_revision"), MakeShared<FJsonValueNumberString>(LexToString(Range.ToRevision)));
+        if (!TestTrue(TEXT("B waits for A's own single choice"), LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()),
+            Range.Session, State, Error, Range.Viewer, Range.Game, &History, nullptr, Profile::Core494) &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && State.Options.IsEmpty() && !State.FightStart &&
+            !History.NextDigest.IsEmpty())) { return false; }
+
+        // Retarget the recorded dice, result and repeated effect payloads together. Replace the
+        // wire requests separately so A always acts with Alpha, even when sentinel was tested.
+        if (bSecond) { Trace.Delta.ReplaceInline(TEXT("Alpha"), TEXT("sentinel"), ESearchCase::CaseSensitive); }
+        Trace.Delta.ReplaceInline(TEXT("Offer-T"), *History.Choice.OptionId, ESearchCase::CaseSensitive);
+        Trace.Delta.ReplaceInline(TEXT("Fight-R"), *Pending->GetStringField(TEXT("request_id")), ESearchCase::CaseSensitive);
+        Trace.Delta.ReplaceInline(TEXT("Fight-Next"), *Next->GetStringField(TEXT("request_id")), ESearchCase::CaseSensitive);
+        TSharedPtr<FJsonObject> Delta;
+        E01::FReadError ParseError;
+        if (!TestTrue(TEXT("Preserve the integer tokens in the interval"), E01::ParseObject(Trace.Delta, Delta, ParseError) &&
+            Delta->GetArrayField(TEXT("events")).Num() == 9)) { return false; }
+        const auto Events = Delta->GetArrayField(TEXT("events"));
+        const auto Row = [&](int32 Index) { return Events[Index]->AsObject()->GetObjectField(TEXT("payload")); };
+        const auto Original = Wire(Pending);
+        Row(0)->SetObjectField(TEXT("request"), Original);
+        const auto Selected = Row(6);
+        const auto Persisted = Selected->GetArrayField(TEXT("persisting_effects"))[0]->AsObject();
+        for (const auto& Context : {Row(1), Row(3), Row(4), Row(5), Persisted})
+        { Context->SetObjectField(TEXT("selected_target_decision_request"), Original); }
+        Events[7]->AsObject()->SetObjectField(TEXT("payload"), Wire(Next));
+        Trace.Delta = Serialize(Delta.ToSharedRef());
+        const auto Result = Trace.Read(Trace.Delta);
+        if (!TestTrue(TEXT("The test follows B's selected enemy while A's next source stays Alpha"), Result.IsSet() &&
+            Result->UnitId.Equals(bSecond ? TEXT("sentinel") : TEXT("Alpha"), ESearchCase::CaseSensitive) &&
+            Result->Values[0] == 2 && Result->Values[1] == (bSecond ? 4 : 5) && Result->Modifier == -1 &&
+            Result->Total == (bSecond ? 5 : 6) && Result->Leadership == 6 && Result->bPassed == !bSecond)) { return false; }
+        auto Wrong = History.Choice;
+        for (const auto& Id : {OtherId, Decline})
+        {
+            Wrong.OptionId = Id;
+            TestFalse(TEXT("Another selection or a decline cannot claim this result"), LiveCoreAttackOutcome::ReadShock(
+                Trace.Delta, Range, Wrong, History.NextDigest).IsSet());
+        }
+        Selected->SetStringField(TEXT("target_unit_instance_id"), bSecond ? TEXT("Alpha") : TEXT("sentinel"));
+        TestFalse(TEXT("Conflicting final target suppresses the result"), Trace.Read(Serialize(Delta.ToSharedRef())).IsSet());
+        if (bSecond)
+        {
+            Selected->SetStringField(TEXT("target_unit_instance_id"), TEXT("sentinel"));
+            const FString Changed = Serialize(Next.ToSharedRef()).Replace(TEXT("Alpha"), TEXT("unrelated"), ESearchCase::CaseSensitive);
+            TSharedPtr<FJsonObject> Alternate;
+            if (!TestTrue(TEXT("Consistent alternate source"), E01::ParseObject(Changed, Alternate, ParseError))) { return false; }
+            Events[7]->AsObject()->SetObjectField(TEXT("payload"), Wire(Alternate));
+            TestFalse(TEXT("An unrelated unit cannot supply the reciprocal offer"), LiveCoreAttackOutcome::ReadShock(
+                Serialize(Delta.ToSharedRef()), Range, History.Choice, LiveCoreAttackOutcome::DecisionDigest(Alternate)).IsSet());
+        }
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightShockResultTest, "Warhammer.LiveCore.Unit.Fight.ShockResult", LiveSessionTestFlags)
 bool FLiveCoreFightShockResultTest::RunTest(const FString& Parameters)
 {

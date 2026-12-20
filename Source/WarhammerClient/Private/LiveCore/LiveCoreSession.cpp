@@ -2544,19 +2544,17 @@ bool FightHexId(const FString& Value)
     return true;
 }
 
+bool ScoringAlias(FString Id, const TCHAR* Prefix);
+
 // Fight starts with an optional catalog ability. Actors can alternate while the turn stays with the charger.
-TOptional<FLiveCoreFightStart> FightAbility(const TSharedPtr<FJsonObject>& Pending,
+TOptional<FLiveCoreFightStart> FightAbilityTarget(const TSharedPtr<FJsonObject>& Pending,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& GameId, const FString& Actor,
-    const FString& Active, int64 Round)
+    const FString& Active, int64 Round, int32 TargetIndex, FString& OutWindow)
 {
     const auto Payload = Object(Pending, TEXT("payload"));
     FLiveCoreFightStart Result;
-    FString Hash, First, Second;
-    if (Options.Num() != 2 || Options[0]->Type != EJson::Object || Options[1]->Type != EJson::Object ||
-        !String(Options[0]->AsObject(), TEXT("option_id"), First) || First.TrimStartAndEnd().IsEmpty() ||
-        !String(Options[1]->AsObject(), TEXT("option_id"), Second) || Second.TrimStartAndEnd().IsEmpty() ||
-        Exact(First, Second) ||
-        !String(Payload, TEXT("source_unit_instance_id"), Result.UnitId) || !SafeId(Result.UnitId) ||
+    FString Hash;
+    if (!String(Payload, TEXT("source_unit_instance_id"), Result.UnitId) || !SafeId(Result.UnitId) ||
         !String(Payload, TEXT("ability_name"), Result.Ability) || !Exact(Result.Ability, TEXT("Terror of Khorne")) ||
         !String(Payload, TEXT("rule_ir_hash"), Hash) || !FightHexId(Hash)) { return {}; }
 
@@ -2594,16 +2592,30 @@ TOptional<FLiveCoreFightStart> FightAbility(const TSharedPtr<FJsonObject>& Pendi
         const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
         return Array(Source, Key, List) && List->Num() == 1 && (*List)[0]->Type == EJson::Object ? (*List)[0]->AsObject() : nullptr;
     };
-    const auto Mapping = OnlyObject(Payload, TEXT("available_catalog_selected_target_options"));
-    FString SelectId;
+    const TArray<TSharedPtr<FJsonValue>>* Mappings = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Targets = nullptr;
     if (!Common(Payload) || Payload->Values.Num() != 20 || !IsString(Clause, TEXT("clause_id"), Selection) ||
         !IsString(Object(Clause, TEXT("target")), TEXT("kind"), TEXT("enemy_unit")) ||
-        !String(Mapping, TEXT("option_id"), SelectId) || !String(Mapping, TEXT("target_unit_instance_id"), Result.TargetId) ||
+        !Array(Payload, TEXT("available_catalog_selected_target_options"), Mappings) ||
+        !Array(Payload, TEXT("available_target_unit_instance_ids"), Targets) ||
+        Mappings->Num() != Options.Num() - 1 || Mappings->Num() != Targets->Num() ||
+        !Mappings->IsValidIndex(TargetIndex) || (*Mappings)[TargetIndex]->Type != EJson::Object ||
+        (*Targets)[TargetIndex]->Type != EJson::String) { return {}; }
+    const auto Mapping = (*Mappings)[TargetIndex]->AsObject();
+    FString SelectId;
+    if (!String(Mapping, TEXT("option_id"), SelectId) || SelectId.TrimStartAndEnd().IsEmpty() ||
+        !String(Mapping, TEXT("target_unit_instance_id"), Result.TargetId) ||
         Mapping->Values.Num() != 2 || !SafeId(Result.TargetId) || Exact(Result.TargetId, Result.UnitId) ||
-        !ExactStrings(Payload, TEXT("available_target_unit_instance_ids"), {*Result.TargetId})) { return {}; }
-    auto Use = Options[0]->AsObject();
-    auto Pass = Options[1]->AsObject();
-    if (!IsString(Use, TEXT("option_id"), *SelectId)) { Swap(Use, Pass); }
+        !Exact((*Targets)[TargetIndex]->AsString(), Result.TargetId)) { return {}; }
+    TSharedPtr<FJsonObject> Use, Pass;
+    for (const auto& Row : Options)
+    {
+        if (Row->Type != EJson::Object) { return {}; }
+        const auto Option = Row->AsObject();
+        if (IsString(Option, TEXT("option_id"), *SelectId)) { Use = Option; }
+        else if (IsString(Option, TEXT("label"), TEXT("Do not use this ability"))) { Pass = Option; }
+    }
+    if (!String(Pass, TEXT("option_id"), Result.DeclineId) || Result.DeclineId.TrimStartAndEnd().IsEmpty()) { return {}; }
     const auto Choice = Object(Use, TEXT("payload"));
     const auto Decline = Object(Pass, TEXT("payload"));
     const auto Record = OnlyObject(Choice, TEXT("generic_rule_effect_records"));
@@ -2687,31 +2699,92 @@ TOptional<FLiveCoreFightStart> FightAbility(const TSharedPtr<FJsonObject>& Pendi
         !IsString(Parameter(Effect, TEXT("status")), TEXT("value"), TEXT("force_battle_shock_test")) ||
         !Boolean(Parameter(Effect, TEXT("required")), TEXT("value"), bRequired) || !bRequired ||
         !IsMinusOne(Parameter(Effect, TEXT("roll_modifier")), TEXT("value"))) { return {}; }
+    OutWindow = TimingId;
     Result.SelectId = SelectId;
     Result.Modifier = -1;
     return Result;
 }
 
+
+// Core 49.4 issues a target-specific catalog option and one shared decline.
+// Only compare these forms. The command always carries the issued ID.
+bool MatchesTerrorIds(const FLiveCoreFightStart& Offer)
+{
+    const FString Catalog = TEXT("gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:rampaging-terrors:rule");
+    const FString Prefix = TEXT("catalog-ir:selected-target:") + Catalog + TEXT(":") + Offer.UnitId +
+        TEXT(":model:unit:terror-01-target:target:");
+    return Exact(Offer.SelectId, Prefix + Offer.TargetId) && (Offer.SecondTargetId.IsEmpty() ? Offer.SecondSelectId.IsEmpty() :
+        Exact(Offer.SecondSelectId, Prefix + Offer.SecondTargetId)) &&
+        Exact(Offer.DeclineId, TEXT("catalog-ir:selected-target-effect:") + Catalog + TEXT(":decline"));
+}
+
+TOptional<FLiveCoreFightStart> FightAbility(const TSharedPtr<FJsonObject>& Pending,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& GameId, const FString& Actor,
+    const FString& Active, int64 Round)
+{
+    if (Options.Num() != 2 && Options.Num() != 3) { return {}; }
+    FString FirstWindow, SecondWindow;
+    auto First = FightAbilityTarget(Pending, Options, GameId, Actor, Active, Round, 0, FirstWindow);
+    if (!First) { return {}; }
+    First->Window = FirstWindow;
+    if (Options.Num() == 2) { return First; }
+    auto Second = FightAbilityTarget(Pending, Options, GameId, Actor, Active, Round, 1, SecondWindow);
+    if (!Second || Exact(First->TargetId, Second->TargetId) || !Exact(FirstWindow, SecondWindow) ||
+        !Exact(First->DeclineId, Second->DeclineId)) { return {}; }
+    if (First->TargetId.Compare(Second->TargetId, ESearchCase::CaseSensitive) > 0) { Swap(First, Second); }
+    First->SecondTargetId = Second->TargetId;
+    First->SecondSelectId = Second->SelectId;
+    if (!MatchesTerrorIds(*First)) { return {}; }
+    return First;
+}
+
 TOptional<FLiveCoreFightStart> FightStartOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
-    const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor)
+    const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor,
+    const FLiveCoreState* PairView = nullptr)
 {
     int64 Round = 0;
     FString Active, Id;
-    if (!Models || Options.Num() != 2 || GameId.IsEmpty() || !KnownPlayer(Actor) ||
+    if (!Models || Options.Num() != (PairView ? 3 : 2) || GameId.IsEmpty() || !KnownPlayer(Actor) ||
         !IsString(Projection, TEXT("game_id"), *GameId) || !IsString(Projection, TEXT("viewer_player_id"), *Actor) ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
         !Null(Projection, TEXT("pending_proposal")) || !IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) ||
         !String(Projection, TEXT("active_player_id"), Active) || !KnownPlayer(Active) ||
         !Revision(Projection, TEXT("battle_round"), Round) || Round < 1 ||
         !String(Pending, TEXT("request_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
-        !IsString(Pending, TEXT("actor_id"), *Actor) || !PairOpportunity(Pending, Options)) { return {}; }
+        !IsString(Pending, TEXT("actor_id"), *Actor) || (!PairView && !PairOpportunity(Pending, Options))) { return {}; }
     auto Result = FightAbility(Pending, Options, GameId, Actor, Active, Round);
     if (!Result.IsSet()) { return {}; }
     const FString Enemy = Exact(Actor, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a");
     FString SourceModel, TargetModel;
     if (!SinglePlacedModel(Models, Result->UnitId, Actor, SourceModel) ||
         !SinglePlacedModel(Models, Result->TargetId, Enemy, TargetModel)) { return {}; }
+
+    if (PairView)
+    {
+        const auto Board = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+        const auto Living = [&](const FString& ModelId, const FString& Unit, const FString& Owner)
+        {
+            return PairView->Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+            {
+                return Model.Wounds.IsSet() &&
+                    Exact(Model.Id, ModelId) && Exact(Model.PlacedUnitId, Unit) && Exact(Model.OwnerPlayerId, Owner);
+            });
+        };
+        FString OtherModel;
+        if (!IsString(Pending, TEXT("decision_type"), TEXT("select_faction_rule_fight_phase_start_option")) ||
+            Pending->Values.Num() != 8 || !ScoringAlias(Id, TEXT("view-request-")) ||
+            !IsString(Board, TEXT("request_id"), *Id) || !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) ||
+            !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
+            !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+            !SinglePlacedModel(Models, Result->SecondTargetId, Enemy, OtherModel) ||
+            !Living(SourceModel, Result->UnitId, Actor) || !Living(TargetModel, Result->TargetId, Enemy) ||
+            !Living(OtherModel, Result->SecondTargetId, Enemy)) { return {}; }
+        Result->GameId = GameId;
+        Result->Viewer = Actor;
+        Result->RequestId = Id;
+        Result->Revision = PairView->ProjectionRevision;
+    }
 
     if (Round == 1 && Exact(Actor, TEXT("player-b")) && Exact(Active, Actor))
     { Result->RequestDigest = LiveCoreAttackOutcome::DecisionDigest(Pending); }
@@ -2727,8 +2800,6 @@ FString ImpactOptionId(const FString& Unit, const FString& Target, const FString
     return TEXT("use-stratagem:crushing-impact:target:") + Unit + TEXT(":effect:enemy:") +
         Target + TEXT(":model:") + Model;
 }
-
-bool ScoringAlias(FString Id, const TCHAR* Prefix);
 
 TOptional<FLiveCoreImpact> ImpactOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
@@ -7491,16 +7562,37 @@ static TOptional<FLiveCoreFightStart> ShockSelection(const FRange& Range, const 
         const FValues* Options = nullptr;
         if (!String(Wire, TEXT("request_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
             !IsString(Wire, TEXT("decision_type"), Kind) || !IsString(Wire, TEXT("actor_id"), *Actor) ||
-            !Array(Wire, TEXT("options"), Options) || Options->Num() != 2 ||
+            !Array(Wire, TEXT("options"), Options) ||
+            (Options->Num() != 2 && !(Options->Num() == 3 && Exact(Actor, Range.Viewer))) ||
             (*Options)[0]->Type != EJson::Object || (*Options)[1]->Type != EJson::Object) { return {}; }
         return FightAbility(Wire, *Options, Range.Game, Actor, Range.Viewer, 1);
     };
 
     FString RequestId, ResultId, RecordId, NextId;
-    const auto Offer = ReadAbility(Request, Range.Viewer, RequestId);
+    auto Offer = ReadAbility(Request, Range.Viewer, RequestId);
     const auto Reciprocal = ReadAbility(Next, TEXT("player-a"), NextId);
-    if (!Offer || !Reciprocal || !Exact(Offer->SelectId, Choice.OptionId) || Offer->Modifier != -1 ||
-        !Exact(Offer->UnitId, Reciprocal->TargetId) || !Exact(Offer->TargetId, Reciprocal->UnitId) ||
+    if (!Offer || !Reciprocal) { return {}; }
+    const bool bPair = !Offer->SecondTargetId.IsEmpty();
+    if (bPair)
+    {
+        // The next source can be the other enemy when the chosen unit
+        // has no matching ability of its own. Preserve the enemy set.
+        const auto NextPayload = Object(Next, TEXT("payload"));
+        FString Hash;
+        if (!MatchesTerrorIds(*Reciprocal) || !Exact(Offer->Window, Reciprocal->Window) ||
+            !ScoringAlias(NextId, TEXT("view-request-")) ||
+            !String(Context, TEXT("rule_ir_hash"), Hash) || !IsString(NextPayload, TEXT("rule_ir_hash"), *Hash) ||
+            !Exact(OfferDigest(Object(Context, TEXT("selection_clause"))),
+                   OfferDigest(Object(NextPayload, TEXT("selection_clause"))))) { return {}; }
+        if (Exact(Choice.OptionId, Offer->SecondSelectId))
+        {
+            Swap(Offer->SelectId, Offer->SecondSelectId);
+            Swap(Offer->TargetId, Offer->SecondTargetId);
+        }
+    }
+    if (!Exact(Offer->SelectId, Choice.OptionId) || Offer->Modifier != -1 ||
+        !Exact(Offer->UnitId, Reciprocal->TargetId) ||
+        (!Exact(Offer->TargetId, Reciprocal->UnitId) && !(bPair && Exact(Offer->SecondTargetId, Reciprocal->UnitId))) ||
         Exact(RequestId, NextId) || !Exact(OfferDigest(Request), Choice.RequestDigest) ||
         !String(Record, TEXT("record_id"), RecordId) || RecordId.TrimStartAndEnd().IsEmpty() || Record->Values.Num() != 3 ||
         !String(Result, TEXT("result_id"), ResultId) || ResultId.TrimStartAndEnd().IsEmpty() || Result->Values.Num() != 6 ||
@@ -7511,8 +7603,11 @@ static TOptional<FLiveCoreFightStart> ShockSelection(const FRange& Range, const 
     // Require the exact selected option's payload, including its effect and modifier.
     const FValues* Options = nullptr;
     if (!Array(Request, TEXT("options"), Options)) { return {}; }
-    const auto Option = IsString((*Options)[0]->AsObject(), TEXT("option_id"), *Choice.OptionId)
-        ? (*Options)[0]->AsObject() : (*Options)[1]->AsObject();
+    TSharedPtr<FJsonObject> Option;
+    for (const auto& Row : *Options)
+    {
+        if (IsString(Row->AsObject(), TEXT("option_id"), *Choice.OptionId)) { Option = Row->AsObject(); }
+    }
     const auto Payload = Object(Option, TEXT("payload"));
     bool bUsed = false;
     if (!IsString(Option, TEXT("option_id"), *Choice.OptionId) ||
@@ -8999,6 +9094,32 @@ static bool TacticalInteraction(const TSharedPtr<FJsonObject>& Request, const TC
         ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")});
 }
 
+// Look at the lists independently. Missing or shifted copies cannot
+// silently turn an ambiguous Terror pair into generic buttons.
+static bool NeedsFightPairCheck(const TSharedPtr<FJsonObject>& Pending,
+    const TArray<TSharedPtr<FJsonValue>>& Options)
+{
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Constraints = Object(Object(Pending, TEXT("interaction")), TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+    const auto Count = [&](const TSharedPtr<FJsonObject>& Source, const TCHAR* Key)
+    { return Array(Source, Key, List) ? List->Num() : 0; };
+    const int32 Candidates = Count(Constraints, TEXT("candidate_option_ids"));
+    const int32 Targets = Count(Payload, TEXT("available_target_unit_instance_ids"));
+    const int32 Mappings = Count(Payload, TEXT("available_catalog_selected_target_options"));
+    const auto Terror = [](const TSharedPtr<FJsonObject>& Value)
+    {
+        return IsString(Value, TEXT("ability_name"), TEXT("Terror of Khorne")) ||
+            IsString(Value, TEXT("selection_clause_id"), TEXT("terror-01-target"));
+    };
+    const bool bTerror = Terror(Payload) || Options.ContainsByPredicate([&](const auto& Option)
+    { return Terror(Object(Option->AsObject(), TEXT("payload"))); });
+    if (!bTerror) { return false; }
+    if (Options.Num() == 3 || Candidates == 3 || Targets == 2 || Mappings == 2) { return true; }
+    return Options.Num() == 2 && !Options.ContainsByPredicate([](const auto& Row)
+    { return IsString(Row->AsObject(), TEXT("label"), TEXT("Do not use this ability")); });
+}
+
 // Identify the pair from the issued choices or their descriptor so a
 // truncated copy cannot bring back ambiguous generic payment buttons.
 static bool NeedsImpactPairCheck(const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
@@ -9647,7 +9768,22 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 const bool bChargePair = Profile == ECoreProfile::Core494 &&
                     (bChargeTargets || Ids.Contains(TEXT("charge-targets:0002"))) &&
                     NeedsChargePairCheck(Pending, *Options, Ids);
-                if (Profile == ECoreProfile::Core494 && NeedsImpactPairCheck(Pending, *Options, Candidate))
+                if (Profile == ECoreProfile::Core494 && NeedsFightPairCheck(Pending, *Options))
+                {
+                    if (IsString(O, TEXT("game_id"), *ExpectedGameId) &&
+                        TacticalInteraction(Pending, TEXT("opportunity_window"), Candidate.Options))
+                    { Candidate.FightStart = FightStartOffer(P, Pending, *Options, Models, ExpectedGameId, Actor, &Candidate); }
+                    if (Candidate.FightStart)
+                    {
+                        for (auto& Option : Candidate.Options) { Option.bRequiresFightPair = true; }
+                    }
+                    else
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedFightTargets;
+                    }
+                }
+                else if (Profile == ECoreProfile::Core494 && NeedsImpactPairCheck(Pending, *Options, Candidate))
                 {
                     if (IsString(O, TEXT("game_id"), *ExpectedGameId) &&
                         TacticalInteraction(Pending, TEXT("opportunity_window"), Candidate.Options))
@@ -10827,6 +10963,17 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
+    if (Options[Index].bRequiresFightPair || (FightStart && !FightStart->SecondSelectId.IsEmpty()))
+    {
+        const auto& Item = Options[Index];
+        if (!Item.bRequiresFightPair || !Item.bAvailable || !FightStart || Options.Num() != 3 ||
+            FightStart->Modifier != -1 || !MatchesTerrorIds(*FightStart) ||
+            FightStart->TargetId.Compare(FightStart->SecondTargetId, ESearchCase::CaseSensitive) >= 0) { return {}; }
+        if ((Exact(Item.Id, FightStart->SelectId) && Exact(Item.Label, TEXT("Select ") + FightStart->TargetId)) ||
+            (Exact(Item.Id, FightStart->SecondSelectId) && Exact(Item.Label, TEXT("Select ") + FightStart->SecondTargetId)) ||
+            (Exact(Item.Id, FightStart->DeclineId) && Exact(Item.Label, TEXT("Do not use this ability")))) { return Item.Label; }
+        return {};
+    }
     if (Options[Index].bRequiresImpactPair && (!Impact || Impact->SecondTargetId.IsEmpty())) { return {}; }
     if (Impact && !Impact->SecondTargetId.IsEmpty())
     {
@@ -10959,6 +11106,27 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
             State.bHandoffPending || State.bCanReconcile) { return; }
         Command.bTacticalDraw = true;
     }
+    if (State.Options.ContainsByPredicate([](const FLiveCoreOption& Item) { return Item.bRequiresFightPair; }) ||
+        (State.FightStart && (!State.FightStart->SecondSelectId.IsEmpty() || !State.FightStart->SecondTargetId.IsEmpty() ||
+            !State.FightStart->GameId.IsEmpty() || State.Options.Num() == 3)))
+    {
+        if (!State.FightStart) { return; }
+        const auto& Offer = State.FightStart.GetValue();
+        if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || VerifiedGameId.IsEmpty() ||
+            !Exact(VerifiedGameId, Offer.GameId) || !Exact(Offer.RequestId, State.RequestId) ||
+            !Exact(ExpectedViewerPlayerId, Offer.Viewer) || !Exact(Offer.Viewer, State.ViewerPlayerId) ||
+            State.SessionRevision != State.ProjectionRevision || State.ProjectionRevision != Offer.Revision ||
+            !Exact(State.RequestType, TEXT("select_faction_rule_fight_phase_start_option")) ||
+            State.Options.Num() != 3 || State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
+            State.bHandoffPending || State.bCanReconcile) { return; }
+        TSet<FString> Ids;
+        for (int32 Index = 0; Index < State.Options.Num(); ++Index)
+        {
+            if (State.FiniteOptionLabel(Index).IsEmpty() || Ids.Contains(State.Options[Index].Id)) { return; }
+            Ids.Add(State.Options[Index].Id);
+        }
+        Command.bFightTargets = true;
+    }
     if (State.Options.ContainsByPredicate([](const FLiveCoreOption& Item) { return Item.bRequiresImpactPair; }) ||
         (State.Impact && (!State.Impact->SecondOptionId.IsEmpty() || !State.Impact->SecondTargetId.IsEmpty() ||
             !State.Impact->GameId.IsEmpty() || State.Options.Num() == 3)))
@@ -11072,7 +11240,9 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
     {
         Command.RollChoice = LiveCoreAttackOutcome::FChoice{State.HitRoll->RequestDigest, OptionId, INDEX_NONE, false, false, true};
     }
-    else if (State.FightStart.IsSet() && !State.FightStart->RequestDigest.IsEmpty() && Exact(State.FightStart->SelectId, OptionId))
+    else if (State.FightStart.IsSet() && !State.FightStart->RequestDigest.IsEmpty() &&
+        (Exact(State.FightStart->SelectId, OptionId) ||
+            (Command.bFightTargets && Exact(State.FightStart->SecondSelectId, OptionId))))
     {
         Command.RollChoice = LiveCoreAttackOutcome::FChoice{State.FightStart->RequestDigest, OptionId, INDEX_NONE, false, true};
     }
@@ -11292,7 +11462,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 TEXT("Decline receipt has a different game or no visible revision advance.")), false);
         return;
     }
-    const bool bGuardedChoice = Retained.bImpactTargets || Retained.bChargeTargets || Retained.bMissionReplacement || Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad || Retained.bAssaultSquad ||
+    const bool bGuardedChoice = Retained.bFightTargets || Retained.bImpactTargets || Retained.bChargeTargets || Retained.bMissionReplacement || Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad || Retained.bAssaultSquad ||
         Retained.bOverwatchSave ||
         Retained.bScoutAllocation;
     if (bGuardedChoice &&
@@ -11300,6 +11470,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         (Outcome.bAccepted && (!Outcome.bCommitted || Status != 200 || Outcome.Revision <= Retained.ExpectedRevision))))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            Retained.bFightTargets ? TEXT("Terror of Khorne receipt has a different game or lacks a committed visible advance.") :
             Retained.bImpactTargets ? TEXT("Crushing Impact receipt has a different game or lacks a committed visible advance.") :
             Retained.bChargeTargets ? TEXT("Charge target receipt has a different game or lacks a committed visible advance.") :
             Retained.bMissionReplacement ? TEXT("Replacement receipt has a different game or lacks a committed visible advance.") :
@@ -11320,7 +11491,9 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         // Preserve the bound rejection and block replay, including a journaled rejection.
         State.bUnknown = false;
         State.bCanReconcile = false;
-        State.Status = Retained.bImpactTargets
+        State.Status = Retained.bFightTargets
+            ? TEXT("Core rejected the Terror of Khorne choice. Reopen the session to inspect the current decision.")
+            : Retained.bImpactTargets
             ? TEXT("Core rejected the Crushing Impact choice. Reopen the session to inspect the current decision.")
             : Retained.bChargeTargets
             ? TEXT("Core rejected the Charge targets. Reopen the session to inspect the current decision.")
@@ -11364,6 +11537,13 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         History.Emplace();
         History->Choice = Retained.RollChoice.GetValue();
         History->Range = MoveTemp(Outcome.EventRange.GetValue());
+    }
+    else if (Retained.bFightTargets && Retained.RollChoice)
+    {
+        // Keep the accepted receipt. An empty range cannot match the next
+        // projection and must never cause an unscoped history fetch.
+        History.Emplace();
+        History->Choice = *Retained.RollChoice;
     }
     PendingCommand.Reset(); State.bUnknown = false; State.bCanReconcile = false;
     // Administrator start and the first player projection use separate revision namespaces.
@@ -11455,15 +11635,16 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         FetchRollOutcome(MoveTemp(Candidate), MoveTemp(History.GetValue()));
         return;
     }
-    PublishProjection(MoveTemp(Candidate));
+    PublishProjection(MoveTemp(Candidate), History && History->Choice.bFightUse);
 }
-void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate)
+void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissingShock)
 {
     const bool bHandoff = State.bHandoffPending;
     Candidate.bHandoffPending = false; Candidate.HandoffTargetPlayerId.Reset();
     State = MoveTemp(Candidate);
     if (bHandoff) { HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1; }
-    State.Status = State.FinalResult.IsSet() ? TEXT("Game complete. The final board is read-only.") :
+    State.Status = bMissingShock ? TEXT("Core accepted the action. Battle-shock history unavailable.") :
+        State.FinalResult.IsSet() ? TEXT("Game complete. The final board is read-only.") :
         !State.RecordedCommandError.IsEmpty() ? TEXT("Core recorded a rejected command; authoritative state refreshed.") :
         State.bLastCommandHasOutcome && State.bLastCommandAccepted && State.AcceptedActionCount > 0
             ? TEXT("Core accepted the player action. Authoritative state refreshed.")

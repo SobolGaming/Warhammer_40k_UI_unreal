@@ -22,6 +22,7 @@ inline constexpr TCHAR OrdersGame[] = TEXT("WH_P5ORDERS494_DISPOSABLE_SESSION");
 inline constexpr TCHAR TacticalGame[] = TEXT("WH_P5TACTICAL494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SingleGame[] = TEXT("WH_P5SNAP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
+inline constexpr TCHAR FightPairGame[] = TEXT("WH_P5FIGHTPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ImpactPairGame[] = TEXT("WH_P5IMPACTPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR PairMoveGame[] = TEXT("WH_P4CHARGEPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ChargePairGame[] = TEXT("WH_P5CHARGEPAIR494_DISPOSABLE_SESSION");
@@ -47,7 +48,8 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
     Id = FPlatformMisc::GetEnvironmentVariable(Variable);
     const bool bDualReserve = Exact(Variable, ReserveMethodGame) || Exact(Variable, ReserveDeepGame) ||
         Exact(Variable, ReserveStrategicGame);
-    const FString Prefix = (Exact(Variable, ChargePairGame) || Exact(Variable, PairMoveGame) || Exact(Variable, ImpactPairGame)) ? TEXT("session-p5chargepair494-") :
+    const FString Prefix = (Exact(Variable, ChargePairGame) || Exact(Variable, PairMoveGame) || Exact(Variable, ImpactPairGame) ||
+        Exact(Variable, FightPairGame)) ? TEXT("session-p5chargepair494-") :
         Exact(Variable, ReserveSquadGame) ? TEXT("session-squad494-") :
         bDualReserve ? TEXT("session-dual494-") :
         (Exact(Variable, TacticalGame) || Exact(Variable, OrdersGame) || Exact(Variable, ReplaceGame))
@@ -58,7 +60,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
         !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
     { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh disposable game on port 19159.")); return false; }
-    const TCHAR* Games[] = {ImpactPairGame, PairMoveGame, ChargePairGame, SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
+    const TCHAR* Games[] = {FightPairGame, ImpactPairGame, PairMoveGame, ChargePairGame, SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
         AllocateGame, RerollGame, AssaultGame, SquadGame, AssaultOrderGame, NormalOrderGame, SecondHitGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
         ReserveMethodGame, ReserveDeepGame, ReserveStrategicGame, ReserveSquadGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
@@ -105,6 +107,7 @@ struct FLiveCoreSnap494TestAccess
 {
     int32 Posts = 0;
     int32 ProjectionsAfterPost = 0;
+    int32 HistoryReads = 0;
     int32 ReceiptStatus = -1;
     int64 ReceiptRevision = -1;
     bool bUnexpected = false;
@@ -114,10 +117,10 @@ struct FLiveCoreSnap494TestAccess
         return !Game.IsEmpty() && LiveCoreSnap494Integration::Exact(Client.VerifiedGameId, Game);
     }
 
-    void Observe(FLiveCoreSession& Client, const FString& Id)
+    void Observe(FLiveCoreSession& Client, const FString& Id, bool bAllowHistory = false)
     {
         const FString Base = TEXT("/sessions/") + Id;
-        Client.RequestObserverForTests = [this, Base](const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
+        Client.RequestObserverForTests = [this, Base, bAllowHistory](const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
         {
             if (bAdmin) { bUnexpected = true; }
             if (bMutation)
@@ -125,6 +128,9 @@ struct FLiveCoreSnap494TestAccess
                 ++Posts;
                 if (Verb != TEXT("POST") || Path != Base + TEXT("/commands")) { bUnexpected = true; }
             }
+            else if (bAllowHistory && Verb == TEXT("GET") && Posts == 1 && ProjectionsAfterPost == 1 &&
+                Path.StartsWith(Base + TEXT("/events?cursor="), ESearchCase::CaseSensitive) &&
+                Path.EndsWith(TEXT("&limit=9"), ESearchCase::CaseSensitive)) { ++HistoryReads; }
             else if (Verb != TEXT("GET") || (Path != Base && Path != Base + TEXT("/projection"))) { bUnexpected = true; }
             else if (Posts && Path == Base + TEXT("/projection")) { ++ProjectionsAfterPost; }
         };

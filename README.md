@@ -54,6 +54,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[Battle-shock result](docs/development/p5-battle-shock-result.md)** shows B the two dice, modifier, total, Leadership and pass or fail after using Terror of Khorne against A in the first Fight phase. Read it before refreshing or handing off. The next player gets a fresh view.
 
+**[Two Terror of Khorne targets on 49.4.0](docs/development/p5-fight-pair-494.md)** lets B choose one of two enemies for a Battle-shock test at −1. Choose **Do not use this ability** to skip the test. Each button submits immediately. Check the roll against the chosen enemy before handing off to A.
+
 **[Fight start](docs/development/p5-fight-start.md)** shows which unit can use Terror of Khorne and which enemy would take a Battle-shock test at -1. Selecting the enemy sends the choice immediately. In the two-vehicle game B can use the ability, then hand off for A’s own choice during B’s turn.
 
 **[Two Crushing Impact choices on 49.4.0](docs/development/p5-impact-pair-494.md)** identifies both enemies and the friendly model that just charged. Match each numbered button to the enemy above it. Either paid choice has a base cost of 1 CP. Choose **Decline (free)** to skip both. Each button submits immediately.
