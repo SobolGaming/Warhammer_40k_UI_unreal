@@ -6072,6 +6072,62 @@ bool FLiveCoreChargePair494Test::RunTest(const FString& Parameters)
     Block(TEXT("Board still names the last request"), BoardUI, TEXT("request_id"), Str(TEXT("view-request-Previous")));
     Block(TEXT("Board highlights the wrong charger"), BoardUI, TEXT("selected_or_acting_entity_ids"), List({Str(TEXT("sentinel"))}));
     Block(TEXT("Missing decline"), Pending, TEXT("options"), List({Options[0], Options[1], Options[2]}));
+    Block(TEXT("Descriptor still lists four choices after truncation to both singletons"), Pending, TEXT("options"),
+        List({Options[0], Options[1]}));
+    Block(TEXT("Descriptor still lists four choices after truncation to just the pair"), Pending, TEXT("options"),
+        List({Options[2]}));
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0], Ids[1]});
+    Block(TEXT("Two singletons cannot be a mandatory pair"), Pending, TEXT("options"), List({Options[0], Options[1]}));
+    const auto Both = Options[2]->AsObject();
+    Both->SetField(TEXT("option_id"), Ids[1]);
+    Pending->SetArrayField(TEXT("options"), {Options[0], Options[2]});
+    TestTrue(TEXT("Required first target permits the first target and the pair without a decline"), Read() &&
+        State.DecisionPresentation == Presentation::FiniteOptions && !State.ChargeTarget && State.Options.Num() == 2 &&
+        State.Options[0].bAvailable && State.Options[1].bAvailable &&
+        State.FiniteOptionLabel(1).Equals(TEXT("carrier, sentinel"), ESearchCase::CaseSensitive));
+    Both->SetField(TEXT("option_id"), Ids[0]);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0]});
+    Pending->SetArrayField(TEXT("options"), {Options[2]});
+    TestTrue(TEXT("Requiring both targets preserves the only issued choice"), Read() &&
+        State.DecisionPresentation == Presentation::FiniteOptions && !State.ChargeTarget && State.Options.Num() == 1 &&
+        State.Options[0].bAvailable && State.FiniteOptionLabel(0).Equals(TEXT("carrier, sentinel"), ESearchCase::CaseSensitive));
+    Both->SetField(TEXT("option_id"), Ids[2]);
+    Pending->SetArrayField(TEXT("options"), Options);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    if (!TestTrue(TEXT("Repairing both public copies restores all four choices"), Matches())) { return false; }
+
+    // Three reachable enemies with one required also produce four choices.
+    // They have no decline and must stay on the original finite list.
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Distances = Payload->GetObjectField(TEXT("reachable_target_distances_inches"));
+    const auto Rolled = Payload->GetObjectField(TEXT("charge_roll"))->GetObjectField(TEXT("reachable_target_distances_inches"));
+    for (const auto& Map : {Distances, Rolled}) { Map->SetNumberField(TEXT("third"), 5.5); }
+    TArray<TSharedPtr<FJsonValue>> Larger, LargerIds;
+    auto AddSet = [&](const TCHAR* Id, const TCHAR* Name, TArray<TSharedPtr<FJsonValue>> Members)
+    {
+        auto Body = MakeShared<FJsonObject>();
+        Body->SetObjectField(TEXT("context"), Payload);
+        Body->SetArrayField(TEXT("target_ids"), MoveTemp(Members));
+        auto Option = MakeShared<FJsonObject>();
+        Option->SetObjectField(TEXT("payload"), Body);
+        Option->SetStringField(TEXT("label"), Name);
+        Option->SetStringField(TEXT("option_id"), Id);
+        Larger.Add(MakeShared<FJsonValueObject>(Option));
+        LargerIds.Add(Str(Id));
+    };
+    AddSet(TEXT("charge-targets:0000"), TEXT("carrier"), {Str(TEXT("carrier"))});
+    AddSet(TEXT("charge-targets:0001"), TEXT("carrier, sentinel"), {Str(TEXT("carrier")), Str(TEXT("sentinel"))});
+    AddSet(TEXT("charge-targets:0002"), TEXT("carrier, third"), {Str(TEXT("carrier")), Str(TEXT("third"))});
+    AddSet(TEXT("charge-targets:0003"), TEXT("carrier, sentinel, third"), {Str(TEXT("carrier")), Str(TEXT("sentinel")), Str(TEXT("third"))});
+    Pending->SetArrayField(TEXT("options"), Larger);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), LargerIds);
+    TestTrue(TEXT("Three reachable enemies with one required keep generic choices"), Read() &&
+        State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 4 && !State.ChargeTarget &&
+        State.Options[3].bAvailable && State.FiniteOptionLabel(3).Equals(TEXT("carrier, sentinel, third"), ESearchCase::CaseSensitive));
+    for (const auto& Map : {Distances, Rolled}) { Map->RemoveField(TEXT("third")); }
+    Pending->SetArrayField(TEXT("options"), Options);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    if (!TestTrue(TEXT("Ordinary pair restored"), Matches())) { return false; }
     Block(TEXT("Wrong active player"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
     Block(TEXT("Wrong phase"), View, TEXT("current_battle_phase"), Str(TEXT("fight")));
     Block(TEXT("Another charger selected"), UI, TEXT("selected_entity_ids"), List({Str(TEXT("alpha"))}));

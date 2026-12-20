@@ -975,6 +975,44 @@ bool MatchingChargeUnits(const TSharedPtr<FJsonObject>& Models, const FString& U
     return bCharger && bEnemy;
 }
 
+// Both the descriptor and the buttons describe the issued choices. Either
+// can still identify an ordinary pair when the other copy is truncated.
+bool NeedsChargePairCheck(const TSharedPtr<FJsonObject>& Pending,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const TSet<FString>& Ids)
+{
+    const auto Context = Object(Pending, TEXT("payload"));
+    const auto Constraints = Object(Object(Pending, TEXT("interaction")), TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>>* Candidates = nullptr;
+    const bool bList = Array(Constraints, TEXT("candidate_option_ids"), Candidates);
+    const bool bDecline = Ids.Contains(TEXT("decline_charge_targets"));
+    const bool bListsDecline = bList && Candidates->ContainsByPredicate([](const TSharedPtr<FJsonValue>& Id)
+    { return Id->Type == EJson::String && Exact(Id->AsString(), TEXT("decline_charge_targets")); });
+    if ((Options.Num() == 4 && bDecline) || (bListsDecline && Candidates->Num() == 4)) { return true; }
+
+    const auto Distances = Object(Context, TEXT("reachable_target_distances_inches"));
+    const auto Rolled = Object(Object(Context, TEXT("charge_roll")), TEXT("reachable_target_distances_inches"));
+    if ((!Distances || Distances->Values.Num() != 2) && (!Rolled || Rolled->Values.Num() != 2)) { return false; }
+    if (!bList || bDecline || bListsDecline || Candidates->Num() != Options.Num() ||
+        Options.IsEmpty() || Options.Num() > 2) { return true; }
+
+    // A mandatory target can leave the pair alone, or a singleton and the
+    // pair. Their IDs restart at zero. Keep these on the existing generic route.
+    bool bPair = false;
+    for (int32 Index = 0; Index < Options.Num(); ++Index)
+    {
+        const auto Option = Options[Index]->AsObject();
+        const auto& Candidate = (*Candidates)[Index];
+        TArray<FString> Targets;
+        if (Candidate->Type != EJson::String || !IsString(Option, TEXT("option_id"), *Candidate->AsString()) ||
+            !StringIds(Object(Option, TEXT("payload")), TEXT("target_ids"), Targets)) { return true; }
+        if (Targets.Num() == 2 && IsString(Option, TEXT("option_id"),
+            Options.Num() == 1 ? TEXT("charge-targets:0000") : TEXT("charge-targets:0001")))
+        { bPair = true; }
+        else if (Targets.Num() != 1 || !IsString(Option, TEXT("option_id"), TEXT("charge-targets:0000"))) { return true; }
+    }
+    return !bPair;
+}
+
 // A two-target charge has two singletons, their union and a separate decline.
 // Match the issued IDs to the payloads, independent of button order. Core
 // orders the sets by size and then by unit ID before assigning the option IDs.
@@ -9351,14 +9389,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     TriggerSource.TrimStartAndEnd().IsEmpty());
                 const bool bDraw = Exact(Candidate.RequestType, TEXT("draw_tactical_secondary_missions"));
                 const bool bChargeTargets = Exact(Candidate.RequestType, TEXT("select_charge_targets"));
-                const auto Distances = Object(FinitePayload, TEXT("reachable_target_distances_inches"));
-                const bool bDeclineCharge = Ids.Contains(TEXT("decline_charge_targets"));
-                // Four options with a decline identify the ordinary pair. A larger
-                // set with required targets can also have four options, but no decline.
                 const bool bChargePair = Profile == ECoreProfile::Core494 &&
                     (bChargeTargets || Ids.Contains(TEXT("charge-targets:0002"))) &&
-                    ((Options->Num() == 4 && bDeclineCharge) ||
-                        (Distances && Distances->Values.Num() == 2 && (bDeclineCharge || Options->Num() >= 3)));
+                    NeedsChargePairCheck(Pending, *Options, Ids);
                 if (bChargePair)
                 {
                     if (bChargeTargets && IsString(O, TEXT("game_id"), *ExpectedGameId))
