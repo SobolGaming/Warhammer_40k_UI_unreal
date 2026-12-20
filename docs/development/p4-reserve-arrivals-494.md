@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p4arrivals494-client-executable.txt -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p4arrivals494-native.json) and [P4-IN4-V1 and V2](../plans/evidence/2026-12-20-p4arrivals494-visible.json) passed. Reproduction is optional.
+
 ## P4-IN4-V1 — Review the group
 
 1. Enter the printed session ID and choose **Open existing session** as A. Check Movement, five placed and nine unplaced. Select **Strategic Reserves**.

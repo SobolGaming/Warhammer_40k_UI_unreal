@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "4aaee979763fe5131aceb675c7b04bcce46687fe",
+  "criteria": "30eeeacf998e71fd1b14b398a03825588c46f95c",
+  "runtimeSource": "499b086fd629467981d6cea4a060ddaad83e226c",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 998914737,
+    "executableSha256": "7be2251fcca08f97747c765d56515790adf9d0c77dca20b5bd76e6031b23708b",
+    "inventory": {
+      "privatePath": ".local/development/p4arrivals494-outside-copy.json",
+      "sha256": "6e99dce979c14f64c33c2a16e234c13ff4af1f3be3f809e757e9204615f8815b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4arrivals494-package-result.json",
+      "sha256": "a25ad4c56ce4d19807655c898780d2b45cb0bf82b7d1700aab5bf68cb974a864"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "94af2192d248ea90e047ff983cece0052c621981",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4arrivals494-visible-20261220T182913Z-6ebe35c0cdb44c9c8015a6c7af778dd8/result.json",
+    "sha256": "58c8e48a2e9c41947b8c9426324e58398586460e9eefb2dacfe78368f492e712"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T18:29:13.2753080Z",
+    "finishedUtc": "2026-12-20T18:31:53.6530254Z",
+    "gameLifetimeSeconds": 157.727423,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 38,
+    "index": {
+      "privatePath": ".local/development/p4arrivals494-visible-captures/index.json",
+      "sha256": "836fd288fa3f0385231c85ab3a31ed7a43ebdc32309e34ace53b4b4cef988c08"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4arrivals494-screen-verify.json",
+    "sha256": "36672631bc3ee5469e0a247ccd7a8935766d9a945aa198936bf1461c8e73706d"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4arrivals494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T18:31:55.4184337Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4arrivals494-visible-20261220T182913Z-6ebe35c0cdb44c9c8015a6c7af778dd8/native.log",
+    "sha256": "9c778be35e235854e26e6f54232ea10add53176028f656d83f1f05574ac2f355"
+  },
+  "closeMarkers": 1,
+  "P4-IN4-V1": "A chose Strategic Reserves at five placed and nine unplaced. Review showed three pink models at (2,56), (4,56) and (6,56), all facing 0°. Edit preserved the method and all nine values. A second review still showed zero accepted actions.",
+  "P4-IN4-V2": "One confirmation returned HTTP 200 and one accepted, committed action. The board showed eight placed and six unplaced. A left the choice of infantry or Deep Strike unit unanswered. Handoff hid the board, then B saw the arrivals and a waiting view without controls.",
+  "limits": "Windows x64, 49.4.0 only for the live dual-method offer. One unit in round two. Both methods in separate native games. Strategic Reserves in the packaged graphical run. No next decision or Linux run."
+}
