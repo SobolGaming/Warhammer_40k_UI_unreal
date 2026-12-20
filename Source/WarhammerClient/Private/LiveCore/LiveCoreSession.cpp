@@ -7077,13 +7077,13 @@ static bool ReadFinalResult(const TSharedPtr<FJsonObject>& Metadata, const FStri
 }
 
 bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSessionId,
-    int64 MinimumRevision, FDelayedSpectatorDetails& Out)
+    int64 MinimumRevision, ECoreProfile Profile, FDelayedSpectatorDetails& Out)
 {
     FString Text, Error, GameId;
     TSharedPtr<FJsonObject> Root;
     FDelayedSpectatorDetails Candidate;
     if (!ValidateSessionId(ExpectedSessionId, Error) || !DecodeUtf8(Body, Text) || !Parse(Text, Root, Error) ||
-        !Identity(Root, ECoreProfile::Core493) || !IsString(Root, TEXT("session_id"), *ExpectedSessionId) ||
+        !Identity(Root, Profile) || !IsString(Root, TEXT("session_id"), *ExpectedSessionId) ||
         !String(Root, TEXT("game_id"), GameId) || !Exact(TEXT("session-") + GameId, ExpectedSessionId) ||
         !Revision(Root, TEXT("session_revision"), Candidate.Revision) || Candidate.Revision < MinimumRevision ||
         !Null(Root, TEXT("last_activity_at"))) { return false; }
@@ -7103,6 +7103,8 @@ bool ReadDelayedSpectator(const TArray<uint8>& Body, const FString& ExpectedSess
     if (!String(Root, TEXT("session_state"), Candidate.Lifecycle) ||
         !String(Status, TEXT("stage"), Candidate.Stage)) { return false; }
     const bool bSetup = Exact(Candidate.Stage, TEXT("setup"));
+    // The opt-in observer covers delayed setup only. Preserve the 49.3 lifecycle policy.
+    if (Profile == ECoreProfile::Core494 && !bSetup) { return false; }
     const bool bAdvanced = IsString(Status, TEXT("status_kind"), TEXT("advanced"));
     if (Exact(Candidate.Lifecycle, TEXT("created")))
     {

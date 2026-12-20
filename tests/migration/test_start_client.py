@@ -52,7 +52,10 @@ class ManualClientTests(unittest.TestCase):
                 patch.object(launcher.Path, "is_file", return_value=True),
                 patch.object(launcher, "verify_core_reference") as reference,
                 patch.object(launcher, "verify_installed_core") as installed,
-                patch.object(launcher, "development_environment", return_value={}),
+                patch.dict(launcher.os.environ, {
+                    "WH_CORE_ADMIN_TOKEN": "synthetic-admin", "WH_CORE_PLAYER_TOKEN": "synthetic-a",
+                    "WH_CORE_PLAYER_B_TOKEN": "synthetic-b", "WH_CORE_SPECTATOR_TOKEN": "synthetic-watch",
+                }, clear=True),
                 patch.object(launcher.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run,
                 contextlib.redirect_stdout(io.StringIO()),
             ):
@@ -63,6 +66,8 @@ class ManualClientTests(unittest.TestCase):
                 self.assertEqual(result, 0)
                 reference.assert_called_once_with(Path("synthetic-core").resolve(), "49.4.0")
                 installed.assert_called_once_with("49.4.0")
+                self.assertNotIn("WH_CORE_SPECTATOR_TOKEN", run.call_args.kwargs["env"])
+                self.assertIn("WH_CORE_SPECTATOR_TOKEN", launcher.os.environ)
                 run.assert_called_once()
                 prefix = (["synthetic.exe"] if selection == "--client-executable" else
                           ["synthetic-editor", str(launcher.REPO_ROOT / "WarhammerClient.uproject"), "-game"])

@@ -1,0 +1,225 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "34a5a7b6995fbec775c9a775c635d66d9ed1bb2a",
+  "criteria": "2edc01ef156c7619bfaa2d1b5b417be203c1cd01",
+  "runtimeSource": "a01509029223c8d964688778498c12a8f72f1c5a",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 995030193,
+    "executableSha256": "74b9dacc418d701760dd174069c3423f4a6031019f622e09e9d06f1efa609747",
+    "inventory": {
+      "privatePath": ".local/development/p7status494-outside-copy.json",
+      "sha256": "522ae4c22d238957c2ee44d3441f46d1aa6a438d16001705fb394e7c32e39c7a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p7status494-package-result.json",
+      "sha256": "ba7e8b751611ef3f873dbda44b98f5564df5abeda6f422849964aeee8bee44b7"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T112842Z-ce447b61/uat-stdout.log",
+      "sha256": "131ff74e1930b0388c1dfd5d10ec5e4606b90118fbc3f7744efc0ff14162588b"
+    },
+    "startedUtc": "2026-12-20T11:28:42.3688780Z",
+    "finishedUtc": "2026-12-20T11:29:38.9477369Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p7status494-offline.json",
+    "sha256": "acb02ce516aa11e406ac04933dc86feb5739f191f30496bbbb1a83b98788c026"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T113033Z-1c2e5c3e2e4f47d6a7a4bf49d0ad9697/result.json",
+        "sha256": "1a25605e0ae67283e55f6f8a335a593ed1d869498417272a53879e57cb99e9b0"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T113147Z-c2a4c8dd30704410b5aff7099f137ab9/result.json",
+        "sha256": "1b27617e43be7dfc209b0722b25c30431a54d9ea93823641905d32c327043b2f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T113147Z-eb2bc378748c484bb4c9a699a03b5b3a/receipt.json",
+        "sha256": "614fa4c6f4725a52e5c5655700b2111b8789fb2a6ad8eeabdce43c9870ba920f"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 218,
+      "report": {
+        "privatePath": ".local/development/p7status494-unit-20261220T112943Z/result.json",
+        "sha256": "af2a3ef1eda352a21211cdac239b9c18801206e93cadef7b0e2a3a2664ce62fa"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T113238Z-c2e752c7382149849f09b1b2a2b4c376/result.json",
+        "sha256": "031f84220b1e1e7e8b6c47a525e6000408e5d3250e2663e0e536e355967c1c37"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p7status494-attach-result.json",
+        "sha256": "3d36b34b7cba5b856b261da372355d6dbb23af001337dbab8ecc867f45e5eac2"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T113226Z-e51ba6e8334f4caebb9bb5d7cfef2b9c/receipt.json",
+        "sha256": "6d6202ec9b9023d31618be5c0974501e90415d60f6e323606f1a8c14d78325ce"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T113304Z-2abd494eb16f489aa8e19ca005ae6044/result.json",
+        "sha256": "216372f4efcc78742c09037bc521b4d348893df7de51cb31724e28be7e38e9a0"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T113305Z-4057b21c35654f7eba705a1c414d2606/receipt.json",
+        "sha256": "b9dd87db4b978a6bb0442969fd603d4572af7fcc14b7d390f7b342ed75fc9e86"
+      }
+    },
+    "DefaultDelayedWatchSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p7status494-legacy-ingress-20261220T113415Z/result.json",
+        "sha256": "72bdd91f1a05babb9a02e78a14a5ca5124fa33c5e707bb3dc2e9a434defd3255"
+      },
+      "resultSummary": "PASS - delayed created setup revision 1, active setup revision 8",
+      "viewCheck": {
+        "privatePath": ".local/development/p7status494-legacy-real-recovery-check.json",
+        "sha256": "41f6b671f4d73f8385a42296024a8302bc7407bab79de62da5262a2c6be68a68"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T113354Z-ab46a25b7ed2441296bc724fc9f1b2a9/receipt.json",
+        "sha256": "ce008ec0e651f2913525e059e7e1989b9a5a0235a911132dddc6fc5cd8dd3a88"
+      }
+    },
+    "Core494DelayedWatchSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p7status494-ingress-20261220T113455Z/result.json",
+        "sha256": "04d449d4911aed7e4fd4c18e89242d0585d959f59e62494ca3e2102a038f3026"
+      },
+      "resultSummary": "PASS - delayed created setup revision 1, active setup revision 8",
+      "viewCheck": {
+        "privatePath": ".local/development/p7status494-real-recovery-check.json",
+        "sha256": "34936aa26e8e304e011e3f7fb435e485c48350ce84810e325520a821ce41ee49"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T113434Z-cdc9bbf8befd4d31a00c9be4184a7e2d/receipt.json",
+        "sha256": "82721d24e822081beb9c8ac86b29c6acace030cb9eb1aa0b2c3a5901cdac9a31"
+      }
+    },
+    "Transport49.3.0": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/watch-transport-e8771dc55a4a496ab894fb5d7d0beaae/report/index.json",
+        "sha256": "3edbe63464b87ccffd3f88480db3cbfc634566cb5d0c08d5c1d79df88e062e3f"
+      },
+      "summary": {
+        "privatePath": ".local/development/p7status494-transport-49.3.0.json",
+        "sha256": "c52a391f18b575f15e2760be33b915433e1cfd73089afb779222075a1ef669b7"
+      }
+    },
+    "Transport49.4.0": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/watch-transport-bf76eee69c9f4d73bf1e040a2dd07e99/report/index.json",
+        "sha256": "fd2abd39b9b0fce77732fba55bb65d3d9af27e7b7de9735f761ef22e322c3b48"
+      },
+      "summary": {
+        "privatePath": ".local/development/p7status494-transport-49.4.0.json",
+        "sha256": "bc69ae440a6bf37a8227ef66b1920f44d304deffbbdd8c81330de31fff0cebf1"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 584,
+    "report": {
+      "privatePath": ".local/development/p7status494-verifier.json",
+      "sha256": "c8938efa5e52b44a2779c5e518dc961af64bc9d455f6630826023d26096bb7b0"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "disclosurePrecondition": {
+    "verifiedGames": 2,
+    "source": "1e5a9f71b8f63a09875b70ac8ae0de7288148704",
+    "result": "PASS - Core 49.4.0 delayed secondary setup in both orders, three independent viewer histories per game",
+    "report": {
+      "privatePath": ".local/development/p7status494-audit-1e5a9f7.json",
+      "sha256": "058da525bef9cc4205a22f19975814fa1630c803bbe53a5ad365cd45fccee828"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261220T112317Z-f209c878b40f4967b5c014906f04d64a/receipt.json",
+      "sha256": "5eddceca0b50aa84d8811ef3f8cb8c364c625272580d2e23bb9a06bdcfc36abc"
+    }
+  },
+  "disclosureFinal": {
+    "verifiedGames": 2,
+    "source": "a01509029223c8d964688778498c12a8f72f1c5a",
+    "result": "PASS - Core 49.4.0 delayed secondary setup in both orders, three independent viewer histories per game",
+    "report": {
+      "privatePath": ".local/development/p7status494-audit-a015090.json",
+      "sha256": "68bec06452f37f4d2c72e27ab63ad5a5eaba1c6090b3a8fe15cd7d1ac7cb13c6"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261220T112856Z-b78f8be8505e488986852bc7cff6954e/receipt.json",
+      "sha256": "57c761292bd0fcc52060b7c5e7d3489bfe74394290000d10b814e694e7f78e12"
+    }
+  },
+  "earlierReview": {
+    "source": "0c6103422284eb0b0d76423b2d4fea5fb7400f54",
+    "code": {
+      "privatePath": ".local/development/p7status494-initial-0c61034/p7status494-code.md",
+      "sha256": "1cb3d270239612768a5757efd66a0cf4864b05c4e4383787a8f28d900a92e640"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p7status494-initial-0c61034/p7status494-req.md",
+      "sha256": "609a42635aa6acabdef0f9ac7a7ba14091db72aa48f15a64e556a89b44e7faf6"
+    },
+    "result": "CODE requested changes. Requirements passed. Preserved active lifecycle across failed reads, rejected equal and higher revision reversion to created, added pre-reveal checks on the other player, repeated both orders and both reviews."
+  },
+  "automatedPassed": 1071,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p7status494-code.md",
+      "sha256": "e76959bd60ee5eef14e079db9c4087dc23b5e094f3e1217cacbb7c26ecd413f8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p7status494-req.md",
+      "sha256": "311e9d713f4528a0d1241caef257208a63e2b4b79707b84948a6c134c7fff503"
+    }
+  },
+  "commands": [
+    "See docs/development/p7-delayed-setup-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 Attach on a trusted development host. Known session IDs, setup metadata only on Core 49.4.0. No delayed board, event display, tactical card draw or scoring, remote service or Linux execution.",
+  "compiler": "No C4701 in this build log."
+}

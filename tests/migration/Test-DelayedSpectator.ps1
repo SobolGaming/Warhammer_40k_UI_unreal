@@ -63,18 +63,21 @@ foreach ($name in $excluded + 'WH_CORE_SPECTATOR_TOKEN') { $saved[$name] = [Envi
 $cases = 0
 try {
     foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process') }
-    $DelayedSpectator = $true; $CoreVersion = '49.3.0'; $Mode = 'Managed'
+    $DelayedSpectator = $true
     $Endpoint = [uri]'http://127.0.0.1:19749/'
-    Assert-Refused $guard 'requires Attach'
     $Mode = 'Attach'
-    foreach ($CoreVersion in @('44.3.33', '44.5.0', '46.0.0', '49.4.0')) { Assert-Refused $guard 'requires Attach' }
-    $CoreVersion = '49.3.0'
-    foreach ($name in $excluded) {
-        [Environment]::SetEnvironmentVariable($name, 'synthetic-excluded', 'Process')
-        Assert-Refused $guard 'isolate'
-        [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process')
+    foreach ($CoreVersion in @('44.3.33', '44.5.0', '46.0.0')) { Assert-Refused $guard 'requires Attach' }
+    foreach ($CoreVersion in @('49.3.0', '49.4.0')) {
+        $Mode = 'Managed'
+        Assert-Refused $guard 'requires Attach'
+        $Mode = 'Attach'
+        foreach ($name in $excluded) {
+            [Environment]::SetEnvironmentVariable($name, 'synthetic-excluded', 'Process')
+            Assert-Refused $guard 'isolate'
+            [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process')
+        }
+        & $guard
     }
-    & $guard
 
     $valid = 'DEV_SPECTATOR_TOKEN = "synthetic-spectator"'
     foreach ($registry in @('', 'DEV_ADMIN_TOKEN = "synthetic-admin"', ($valid + [Environment]::NewLine + $valid))) {

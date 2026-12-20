@@ -1,0 +1,97 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "34a5a7b6995fbec775c9a775c635d66d9ed1bb2a",
+  "criteria": "2edc01ef156c7619bfaa2d1b5b417be203c1cd01",
+  "runtimeSource": "a01509029223c8d964688778498c12a8f72f1c5a",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 995030193,
+    "executableSha256": "74b9dacc418d701760dd174069c3423f4a6031019f622e09e9d06f1efa609747",
+    "inventory": {
+      "privatePath": ".local/development/p7status494-outside-copy.json",
+      "sha256": "522ae4c22d238957c2ee44d3441f46d1aa6a438d16001705fb394e7c32e39c7a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p7status494-package-result.json",
+      "sha256": "ba7e8b751611ef3f873dbda44b98f5564df5abeda6f422849964aeee8bee44b7"
+    }
+  },
+  "previousAttempt": {
+    "status": "BLOCKED before launch",
+    "summary": "The private supervisor health probe omitted the explicit Core version, so the 49.3.0 default refused the 49.4.0 root. The host stopped normally. Passed 49.4.0 explicitly to the supervisor startup and health checks, then used new disposable games.",
+    "record": {
+      "privatePath": ".local/development/p7status494-visible-20261220T113638Z-dd5e8ef9768c48e3912ef015e02e14f9/result.json",
+      "sha256": "eda2e4162a0e047cf7783b053496203a7e6ce01993ba4e94ae72b7d63d968a4d"
+    },
+    "cleanup": {
+      "privatePath": ".local/development/p7status494-visible-20261220T113638Z-dd5e8ef9768c48e3912ef015e02e14f9/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "c1a05174dd816c93b439e107cc4c04c0e7adbdc7",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p7status494-visible-20261220T113735Z-0fd8f145b1b6472cb79ce90516bb5508/result.json",
+    "sha256": "9f4c04c5a91eca27b38385faef051c8b7192a74c85f818759110d16e97ec1148"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T11:37:35.6149022Z",
+    "finishedUtc": "2026-12-20T11:38:21.8665959Z",
+    "gameLifetimeSeconds": 43.6109942,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 6,
+    "index": {
+      "privatePath": ".local/development/p7status494-visible-captures/index.json",
+      "sha256": "6aad600ca5345f5d61be79869cac8f80c0de1f202653eb7db60945ffe471699f"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p7status494-screen-verify.json",
+    "sha256": "2862b37a2003839fa5b3e628929b41c5314af28c3fe20100006ff47d1da95b7e"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p7status494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T11:38:23.1402401Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p7status494-visible-20261220T113735Z-0fd8f145b1b6472cb79ce90516bb5508/native.log",
+    "sha256": "cd6f3ad23b09b542676de9b823cefdb6a284c6a638dbb47e0ffe536c04fdeeb5"
+  },
+  "closeMarkers": 1,
+  "sessionIdsAbsentFromLog": true,
+  "matchedPreparedDelayedRevision": 8,
+  "P7-WATCH2-V1": "At 1201 × 721 the read-only delayed spectator screen masked the supplied ID. Open showed active setup at spectator revision 8, matching the preparation receipt.",
+  "P7-WATCH2-V2": "Refresh kept revision 8 with no board, cards, player details, orders or handoff controls. Close exited the game. Neither private session ID appeared in the game log.",
+  "limits": "Windows x64 Attach on a trusted development host. Known session IDs, setup metadata only on Core 49.4.0. No delayed board, event display, tactical card draw or scoring, remote service or Linux execution."
+}

@@ -1,12 +1,49 @@
 # Unreal client migration and development plan
 
-**Revision 450, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 453, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P7-WATCH2 — Delayed setup status on Core 49.4
+
+[PR #99](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/99) merged at 2026-12-20 11:21:49 UTC as `34a5a7b6995fbec775c9a775c635d66d9ed1bb2a`. Branch `codex/p7-delayed-setup-494` starts there. Verify the [Core #870 fix](https://github.com/SobolGaming/Warhammer_40k_AI/issues/870) for setup on **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Then let a spectator check a known session’s delayed setup status through Windows Attach. Keep the existing [49.3.0 observer](../development/p7-delayed-status.md) and default profile. Exclude board and event display, tactical draws, scoring, remote access, player changes and Managed spectator launches.
+
+The separate [two-Ranger shooting diagnostic](https://github.com/SobolGaming/Warhammer_40k_AI/issues/875#issuecomment-7885554218) received no HTTP headers in 120.01 seconds on 49.4.0. The command outcome is unknown. No retry was attempted. Keep the second rifle deferred and proceed with the independent spectator work.
+
+### Implementation
+
+- [x] Test the setup reveal with A choosing first and with B choosing first in fresh games. Compare each player’s and the delayed spectator’s independent snapshots and histories through reserves. Reject premature disclosure, leaks on later reads or retroactive history changes. End before deployment.
+- [x] After the setup proof passes, support read-only delayed metadata for created and active setup on the exact 49.4.0 pair. Reject mixed identities, regressions and unsupported states. Keep credentials isolated, IDs masked and player controls absent. Retain the 49.3.0 observer and both player profiles.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run fixture and launcher controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and default player regressions. Verify the disclosure proof, both native observer profiles, connection failure privacy and normal host shutdown.
+- [x] **P7-WATCH2-V1 — Open.** In a compact window check the delayed, read-only mode. Enter the prepared active ID, check masking and open. Match the setup status and revision to the delayed viewer. Check that private choices, orders, handoff and board controls are absent.
+- [x] **P7-WATCH2-V2 — Refresh and exit.** Refresh once. Verify unchanged status and revision, no player controls and no mission data. Close normally. Compare both player snapshots and the delayed status with the baselines for both games. Confirm the separately owned host survives until stopped by its owner.
+
+Codex runs both merge-blocking checks on the Windows x64 Development package with one visible game for up to ten minutes. Follow the [preparation, build and launch instructions](../development/p7-delayed-setup-494.md). Record UTC time, tester, source, executable hash, exact Core, observations and private capture location. No owner verification is required. Linux remains untested.
+
+### Windows verification
+
+[PR #100](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/100) uses runtime `a01509029223c8d964688778498c12a8f72f1c5a` on Windows x64 with UE 5.8.3. Codex verified [all 1071 automated checks and both independent reviews](evidence/2026-12-20-p7status494-native.json) on 2026-12-20 UTC. Core 49.4.0 passed both secondary choice orders at `1e5a9f7` before client support was enabled. Review found an active setup could appear to return to created. The client now rejects that transition even after failed reads. The final run repeated both orders with extra pre-reveal checks for the other player. The counts include the two final disclosure games, two native observer profiles and both simulated connection failures with log inspection. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 995,030,193 bytes. The executable SHA-256 is `74b9dacc418d701760dd174069c3423f4a6031019f622e09e9d06f1efa609747`. After the [dedicated game setup](../development/p7-delayed-setup-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -DelayedSpectator -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p7status494\a015090\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+The initial supervisor check omitted the version and stopped before launch because the 49.3.0 default rejected the 49.4.0 checkout. The host stopped normally. Codex retained that blocked attempt and used fresh games with the correct explicit supervisor version. The client and package were unchanged.
+
+[P7-WATCH2-V1 and P7-WATCH2-V2 passed](evidence/2026-12-20-p7status494-visible.json) using Computer Use from 11:37:35 to 11:38:21 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `a015090` at checkpoint `c1a0517` with a separate Core 49.4.0 host. At 1201 × 721 the read-only delayed spectator screen masked the supplied ID. Open showed active setup at spectator revision 8, matching the preparation receipt. Refresh kept revision 8 with no board, cards, player details, orders or handoff controls. Close exited the game. Neither private session ID appeared in the game log. Both players’ projections and the delayed metadata matched each game’s baseline. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 6 screenshots. No owner retest is required.
 
 ## P4-CH2 — Decline an optional Charge Move
 
@@ -3745,7 +3782,7 @@ Verification:
 
 ### P7 — Required viewer modes, reconnect and exact-Core continuity
 
-[P7-WATCH1](#p7-watch1--watch-delayed-session-status-without-player-controls) verified local delayed metadata. [Core #870](https://github.com/SobolGaming/Warhammer_40k_AI/issues/870) tracks full public projection coverage.
+[P7-WATCH1](#p7-watch1--watch-delayed-session-status-without-player-controls) verified local delayed metadata. [P7-WATCH2](#p7-watch2--delayed-setup-status-on-core-494) verified both secondary selection orders and read-only setup status on Core 49.4.0. A full delayed board, tactical draw, scoring, remote connections and recovery remain open. [Core #870](https://github.com/SobolGaming/Warhammer_40k_AI/issues/870) tracks full public projection coverage.
 
 Implementation:
 
