@@ -444,7 +444,7 @@ public:
                     [Label(TEXT("Frame board"), 10, Ice, true)]]
                 + SHorizontalBox::Slot().AutoWidth().Padding(6, 0)
                 [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(12, 9))
-                    .IsEnabled_Lambda([this]() { return State().bHasSession && !State().bBusy && !State().bUnknown; })
+                    .IsEnabled_Lambda([this]() { return Scene && Scene->Session && Scene->Session->CanRefresh(); })
                     .OnClicked_Lambda([this]() { if (Scene && Scene->Session) { Scene->Session->Refresh(); } return FReply::Handled(); })
                     [Label(TEXT("Refresh"), 10, Ice, true)]]
                 + SHorizontalBox::Slot().AutoWidth()

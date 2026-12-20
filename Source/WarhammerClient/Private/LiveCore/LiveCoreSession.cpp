@@ -8433,9 +8433,10 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         return;
     }
     // A 49.4 decline produces visible events for the responder. The size of the advance belongs to Core.
-    if (Retained.bStratagemDecline && Profile == LiveCoreProtocol::ECoreProfile::Core494 &&
+    const bool bDecline494 = Retained.bStratagemDecline && Profile == LiveCoreProtocol::ECoreProfile::Core494;
+    if (bDecline494 &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
-            (Outcome.bCommitted && Outcome.Revision <= Retained.ExpectedRevision)))
+            (Outcome.bAccepted && Outcome.Revision <= Retained.ExpectedRevision)))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
             TEXT("Decline receipt has a different game or no visible revision advance.")), false);
@@ -8443,6 +8444,15 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     }
     if (!LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, Status, !bAdministrator, State))
     { MarkUnknown(TEXT("Known command receipt could not be applied without regressing session state."), false); return; }
+    if (bDecline494 && !Outcome.bAccepted)
+    {
+        // This is a known rejection, including when Core journaled it. Never replay it.
+        State.bUnknown = false;
+        State.bCanReconcile = false;
+        State.Status = TEXT("Core rejected the decline. Close and reopen the session to inspect the current decision.");
+        Changed();
+        return;
+    }
     TOptional<LiveCoreAttackOutcome::FRead> History;
     if (Retained.RollChoice.IsSet() && Outcome.EventRange.IsSet() &&
         Exact(Outcome.EventRange->Viewer, Retained.ViewerPlayerId) && Exact(Outcome.EventRange->Game, VerifiedGameId))
@@ -8642,10 +8652,14 @@ void FLiveCoreSession::FetchRollOutcome(FLiveCoreState&& Candidate, LiveCoreAtta
         }, true);
 }
 
+bool FLiveCoreSession::CanRefresh() const
+{
+    return !bStopped && State.bHasSession && !State.bBusy && !State.bUnknown && !PendingCommand.IsSet();
+}
 void FLiveCoreSession::Refresh()
 {
     check(IsInGameThread());
-    if (!bStopped && State.bHasSession && !State.bBusy && !State.bUnknown && !PendingCommand.IsSet())
+    if (CanRefresh())
     {
         State.Status = TEXT("Refreshing the current player view…");
         if (bCompletedSession)

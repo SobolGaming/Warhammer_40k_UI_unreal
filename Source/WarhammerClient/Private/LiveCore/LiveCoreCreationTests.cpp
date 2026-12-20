@@ -918,8 +918,10 @@ bool FLiveCoreOverwatchRetained494Test::RunTest(const FString& Parameters)
     Active.ReplaceInline(TEXT("49.3.0"), TEXT("49.4.0"));
     Active.ReplaceInline(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
         TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
-    enum class EReply { Transport, Schema, WrongGame, SameRevision, Accepted };
-    for (const auto Reply : {EReply::Transport, EReply::Schema, EReply::WrongGame, EReply::SameRevision, EReply::Accepted})
+    FScopedOpenCredentials Credentials;
+    enum class EReply { Transport, Schema, WrongGame, SameRevision, Recorded, Rejected, Accepted };
+    for (const auto Reply : {EReply::Transport, EReply::Schema, EReply::WrongGame, EReply::SameRevision,
+        EReply::Recorded, EReply::Rejected, EReply::Accepted})
     {
         const bool bSchemaError = Reply == EReply::Schema;
         TArray<FOpenRequestAttempt> Attempts;
@@ -966,20 +968,37 @@ bool FLiveCoreOverwatchRetained494Test::RunTest(const FString& Parameters)
             Wire::FReadError Error;
             if (!Wire::ParseObject(Active, Metadata, Error) || !Wire::ParseObject(Original, Command, Error))
             { AddError(TEXT("Invalid receipt control.")); return false; }
-            const int32 Revision = Reply == EReply::SameRevision ? 2 : 7;
+            const bool bRejection = Reply == EReply::Recorded || Reply == EReply::Rejected;
+            const int32 Revision = Reply == EReply::SameRevision || Reply == EReply::Rejected ? 2 : 7;
             Metadata->SetNumberField(TEXT("session_revision"), Revision);
             if (Reply == EReply::WrongGame) { Metadata->SetStringField(TEXT("game_id"), TEXT("different-game")); }
             FString Session;
             FJsonSerializer::Serialize(Metadata.ToSharedRef(), TJsonWriterFactory<>::Create(&Session));
             const FString Cursor = Metadata->GetStringField(TEXT("event_cursor"));
-            Access::CommandReply(Client.Get(), 200, FString::Printf(TEXT(R"({
+            Access::CommandReply(Client.Get(), bRejection ? 422 : 200, FString::Printf(TEXT(R"({
                 "schema_version":"session-command-outcome-v47-contract","operation":"submit_parameterized_decision",
-                "command_id":"%s","accepted":true,"committed":true,"outcome_code":"command_committed","session":%s,
+                "command_id":"%s","accepted":%s,"committed":%s,"outcome_code":"%s","session":%s,
                 "checkpoint":{"session_revision":%d,"visibility_role":"player","viewer_player_id":"player-a",
                     "event_cursor":"%s","projection_state_hash":"%s"},
                 "event_range":{"from_cursor":"synthetic-cursor","to_cursor":"%s"}
-            })"), *Command->GetStringField(TEXT("command_id")), *Session, Revision, *Cursor,
+            })"), *Command->GetStringField(TEXT("command_id")), bRejection ? TEXT("false") : TEXT("true"),
+                Reply == EReply::Rejected ? TEXT("false") : TEXT("true"),
+                bRejection ? TEXT("proposal_invalid") : TEXT("command_committed"), *Session, Revision, *Cursor,
                 *Metadata->GetStringField(TEXT("projection_state_hash")), *Cursor));
+            if (bRejection)
+            {
+                Client->Refresh();
+                Client->ReconcileUnknown();
+                TestTrue(TEXT("Known rejection retains the exact decline without retry or continuation"),
+                    !State.bUnknown && !State.bCanReconcile && State.bLastCommandHasOutcome && !State.bLastCommandAccepted &&
+                    State.bLastCommandCommitted == (Reply == EReply::Recorded) && State.AcceptedActionCount == 9 &&
+                    State.SessionRevision == Revision && State.LastHttpStatus == 422 && State.Error.Contains(TEXT("HTTP 422")) &&
+                    State.Error.Contains(TEXT("proposal_invalid")) && !Client->CanRefresh() && !Client->BeginPlayerHandoff() &&
+                    !Client->DeclineStratagem(*Offer) && Attempts.Num() == 1 &&
+                    Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+                Client->Shutdown();
+                continue;
+            }
             if (Reply == EReply::Accepted)
             {
                 TestTrue(TEXT("A matching advance accepts once and requests a fresh view"),

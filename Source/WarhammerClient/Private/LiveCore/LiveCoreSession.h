@@ -837,6 +837,7 @@ public:
     // Only explicit confirmation of the complete reviewed offer may submit a placement.
     bool SubmitDeployment(const FLiveCoreDeploymentRequest& Offer, const TArray<FLiveCoreDeploymentPose>& Poses,
         ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered);
+    bool CanRefresh() const;
     void Refresh();
     // Explicit user action only: resends the retained command bytes, ID and original role.
     // Session creation has no retry identity and cannot use this reconciliation path.
