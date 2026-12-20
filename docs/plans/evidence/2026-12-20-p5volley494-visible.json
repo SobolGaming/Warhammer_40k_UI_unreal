@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "773b6975e711f81951cb8a06fa2abdf98139a110",
+  "criteria": "99977d745de0fbf8fcca35bd461c56d27f0a4c56",
+  "runtimeSource": "221c43468e2d777abf60e178e3d6d8bcac74c8af",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 995496625,
+    "executableSha256": "0d906cca59d08c57ae3f4775871d4ef28e4c60f1730acae8dff3460f8e1e2be0",
+    "inventory": {
+      "privatePath": ".local/development/p5volley494-outside-copy.json",
+      "sha256": "384fbc96f9651b0bedc6cbe1956a769fc506e13811091c25d147efee67f917df"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5volley494-package-result.json",
+      "sha256": "744f38795e7b8d72ac8e5ec9564d26751ef27029184cbd6f19b8ba8ae0e296da"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f752a3ba55621a8f63abda6d3ac145de7c57510e",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5volley494-visible-20261220T121716Z-9f75f1c2e27f4303a639b19408286bb0/result.json",
+    "sha256": "468b4013aa8c4104ffecdb0aac20cfc5727308357fbfeb44ea3cad5e65021dc7"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T12:17:16.0198323Z",
+    "finishedUtc": "2026-12-20T12:20:11.1972537Z",
+    "gameLifetimeSeconds": 172.5353338,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 32,
+    "index": {
+      "privatePath": ".local/development/p5volley494-visible-captures/index.json",
+      "sha256": "b9980a2a7858d67b3127d2fe510fe5eaaa2d5bb577373e1cf0a856a4caf35266"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5volley494-screen-verify.json",
+    "sha256": "ebdc500213b51650e72035afd42c31c1fc8db939b0d8351aee989f651a7766f3"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5volley494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T12:20:13.3535290Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5volley494-visible-20261220T121716Z-9f75f1c2e27f4303a639b19408286bb0/native.log",
+    "sha256": "9e3cb092a5ae255eac186654c9410c803374dcd1173a86012a47bf2bb484fd52"
+  },
+  "closeMarkers": 1,
+  "P5-SNAP2-V1": "B saw zero selected, one unavailable rifle, disabled empty review and no Hold fire. The count followed 1, 2, 1 and 2. Review showed only the selected pair against A. Cancel left zero acceptances. The private handoffs hid the board, A waited and B returned without selection or confirmation.",
+  "P5-SNAP2-V2": "B chose copies 4, 2, 1 and 5. Review showed all four positions and distinct copies in Core order. One confirmation advanced B from revision 107 to 114 with one HTTP 200 acceptance. A retained 1 CP and B 0. B saw four group buttons with Core’s raw identifiers. A waited at revision 121 with no group controls. All four choices remained unanswered.",
+  "limits": "Windows x64. Up to four eligible Scout rifles against the same enemy after Fire Overwatch. No empty answer, group selection, further attack decisions or change to ordinary Normal shooting. Linux remains untested."
+}

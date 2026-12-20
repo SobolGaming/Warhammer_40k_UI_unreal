@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5volley494-client-executable.txt -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5volley494-native.json) and [P5-SNAP2-V1 and V2](../plans/evidence/2026-12-20-p5volley494-visible.json) passed. Reproduction is optional.
+
 ## P5-SNAP2-V1 — Select a pair and cancel
 
 1. Open the printed game as B. In Action, check four eligible rifle positions and one out of range. Nothing should be selected. Review should be disabled. There should be no Hold fire action.
