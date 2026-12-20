@@ -157,10 +157,9 @@ def check_history(events, before, view, arrival):
     scope = dict(method.turn(view), step="move_units", player_id=A, unit_instance_id=UNIT, movement_phase_action="set_up",
                  component_unit_instance_ids=[UNIT], request_id=key, result_id=result_id, placement_kind=arrival.kind,
                  phase_body_status="reinforcement_unit_arrived", large_model_exception_used=False)
-    require(set(arrived) == {*scope, "ingress_placement_restrictions", "post_arrival_restrictions",
-                             "rules_unit_placement", "transition_batch"}
+    # The public adapter removes internal Ingress authority for every viewer.
+    require(set(arrived) == {*scope, "post_arrival_restrictions", "rules_unit_placement", "transition_batch"}
             and digest({k: arrived[k] for k in scope}) == digest(scope)
-            and arrived["ingress_placement_restrictions"]["placement_kind"] == arrival.kind
             and arrived["post_arrival_restrictions"] == [], "wrong arrival or restrictions")
     placement = arrived["rules_unit_placement"]
     components = placement["component_unit_placements"]

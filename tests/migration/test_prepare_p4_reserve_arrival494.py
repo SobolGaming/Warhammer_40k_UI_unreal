@@ -50,8 +50,7 @@ def fixture(viewer, kind):
     arrived = dict(dual.TURN, player_id=A, step="move_units", unit_instance_id=UNIT, component_unit_instance_ids=[UNIT],
                    movement_phase_action="set_up", placement_kind=kind, phase_body_status="reinforcement_unit_arrived",
                    request_id=key, result_id=result_id, large_model_exception_used=False, post_arrival_restrictions=[],
-                   ingress_placement_restrictions=dict(placement_kind=kind), rules_unit_placement=group,
-                   transition_batch=batch)
+                   rules_unit_placement=group, transition_batch=batch)
     options = []
     for unit, location, count in ((SCOUTS, "battlefield", 5), (DEEP_UNIT, "strategic_reserves", 3)):
         choice = dict(unit_instance_id=unit, unit_location=location, component_unit_instance_ids=[unit],
@@ -177,7 +176,7 @@ class ArrivalTests(unittest.TestCase):
                      (event, dict(request_id=A + "-place")), (event, dict(placement_kind="strategic_reserves")),
                      (event, dict(large_model_exception_used=True)), (event, dict(component_unit_instance_ids=[SCOUTS])),
                      (group, dict(rules_unit_instance_id=DEEP_UNIT)), (group["component_unit_placements"][0], dict(player_id=B)),
-                     (event["ingress_placement_restrictions"], dict(placement_kind="strategic_reserves"))])
+                     (event, dict(ingress_placement_restrictions=dict(placement_kind=self.arrival.kind)))])
 
     def test_poses_bound_by_id_at_each_stage(self):
         attempt = self.record["result"]["payload"]["attempted_placement"]
