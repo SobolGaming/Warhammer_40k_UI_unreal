@@ -36,7 +36,7 @@ def require(ok, message):
 
 
 def move_rangers(*, prefix=PREFIX):
-    require(prefix in (PREFIX, "p4fury-"), "wrong game prefix")
+    require(prefix in (PREFIX, "p4fury-", "p4surgepath-"), "wrong game prefix")
     session, revision, request_id = focus.start(prefix=prefix, points=POINTS)
     require(re.fullmatch("session-" + re.escape(prefix) + r"[0-9a-f]{32}", session), "wrong game")
     before, view, request = focus.snapshot(session, A, focus.SELECT, points=POINTS)

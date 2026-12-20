@@ -68,7 +68,7 @@ bool FDeploymentDraft::ToggleDisembark(const FLiveCoreDeploymentRequest& Current
 bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows)
 {
     if (Stage != EStage::Editing || Current.IsConsolidate() ||
-        ((Current.IsFallBack() || Current.IsRangerMove() || Current.IsNormalMove() ||
+        ((Current.IsFallBack() || Current.IsTriggeredPath() || Current.IsNormalMove() ||
           Current.IsRectangularDeployment() || Current.HasEllipticalMember()) && !Current.HasPlacementContext())) { return false; }
     if (Choice == ELiveCorePlacementChoice::Combat && !Current.AllowsCombatDisembark())
     {

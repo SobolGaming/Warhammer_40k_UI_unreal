@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 420, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 423, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-FURY2 — Move the Forgefiend toward the selected Surge target
+
+[PR #89](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/89) merged at 2026-12-20 06:50:39 UTC as `03097a0b1d28f2aebfa4703a58cb42a0bb087337`. Branch `codex/p4-forgefiend-surge` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Start after [Goaded to Fury](../development/p4-goaded-to-fury.md) costs B 1 CP. Limit this increment to one oval Forgefiend moving directly toward A’s five Rangers. Other Surge sources, multiple targets or moving models, waypoints and the following Movement action stay out of scope.
+
+### Implementation
+
+- [x] Keep B’s target selection separate from the path submission. Bind the path to Core’s issued choice, actor, model, board, target, allowance and current request. Withhold inconsistent offers and preserve other movement workflows.
+- [x] Show the starting pose and target. Let B enter and review one direct destination and facing, edit the advisory preview and explicitly confirm one `surge_move`. Clear stale drafts and picks on refresh, handoff and submission. Core alone validates the path.
+- [x] Verify both player histories, the two decisions, the moved Forgefiend, five stationary Rangers, unchanged wounds and VP, both CP gains and B’s unanswered `select_movement_unit` through the public API.
+
+### Verification
+
+- [x] Run both independent source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated `Warhammer.LiveCore.Shooting.FurySurgeSession` test.
+- [x] **P4SURGEPATH-V1 — Choose the Rangers.** Open as A and check that A waits without controls. Hand off privately to B. Refresh and verify the Ranger target, 1–6 inch allowance and B’s 0 CP. Choose the target once. Expect HTTP 200, one acceptance, no movement and the oval editor at X 41, Y 58, facing 180°.
+- [x] **P4SURGEPATH-V2 — Review and confirm the Surge.** Enter X 41 minus the rolled distance, Y 58 and facing 180°. Review, edit and review again. Confirm once. Check HTTP 200, two total acceptances, only the Forgefiend moved, no preview, A at 2 CP and B at 1 CP. Leave B’s sole Forgefiend choice in Movement unanswered. Hand back privately and check A has no controls.
+
+Codex runs the frozen branch candidate in one visible packaged Windows x64 game for up to ten minutes. Follow [the complete build, Core preparation and launch procedure](../development/p4-forgefiend-surge.md) and record the UTC date, tester, source, package, Core, results and private captures. Both screen checks block merge. No owner decision is required.
+
+### Windows checks on 2026-12-20
+
+[PR #90](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/90) uses runtime `91f84f5c9f775d48dca386d14d07e830ffb91f9f` on Windows x64 with UE 5.8.3 and Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. Codex verified the copied package and [all 931 automated checks and both source reviews](evidence/2026-12-20-p4surgepath-native.json).  PASS - both players confirm B's target, one 3-inch Surge and B's unanswered Movement choice. Tied targets, other units, flight, waypoints, further Movement actions and Linux remain unverified.
+
+### Verified Windows copy
+
+The Windows x64 Development Game built from `91f84f5` has 50 files (993,764,529 bytes). The nested executable SHA-256 is `a37488035b5f18ca05b06d17bb9a7913e7a742261fee3b1dcd4da5d039d52065`. On this workstation, start Core and prepare a fresh disposable game using the [two-terminal setup](../development/p4-forgefiend-surge.md#dedicated-game). Use this absolute command in place of the final two launcher lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4surgepath\91f84f5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4SURGEPATH-V1 and P4SURGEPATH-V2 passed](evidence/2026-12-20-p4surgepath-visible.json) using Computer Use from 07:05:11 to 07:08:02 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `91f84f5` at checkpoint `392f623` with a separate Core 49.3.0 host. A had no response controls and the handoff hid the board. Refresh kept B’s 5-inch offer toward the Rangers at revision 147 with zero acceptances, A at 1 CP and B at 0 CP. Selecting the target once returned HTTP 200 at revision 150 with one acceptance, unchanged models and balances, and a direct oval editor starting at (41, 58) facing 180°. No Stay or waypoint controls appeared. The preview showed a straight path and a pink oval at (36, 58) facing 180° beside the unmoved model. Editing cleared the preview and kept the fields. At a 1201 × 721 window the Review button shifted vertically after editing and two clicks missed it. Resizing to 1177 × 709 stabilized the panel for the second review. Track the compact layout under P6. One confirmation returned HTTP 200 at B’s revision 206 with two acceptances. The preview cleared. Inspection confirmed the reviewed pose and 12 of 12 wounds. The five Rangers stayed put. B left the sole Forgefiend Movement choice unanswered with A at 2 CP and B at 1 CP. After the privacy curtain A saw the same board and balances without B’s controls. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 32 screenshots. No owner retest is required.
 
 ## P4-FURY1 — Pay for Goaded to Fury and show the next Surge choice
 
@@ -3382,6 +3416,7 @@ Implementation:
 Verification:
 
 - [ ] Begin with a bounded representative preference/HUD corpus, then close every supported field/widget/attribute and import/export/reimport route. Compare semantic state and rendered layout; successful YAML parsing is insufficient.
+- [ ] **P6-HUD2-V1 — Compact Action panel stability.** Deferred from P4-FURY2. Codex should repeat [the Surge review and edit](../development/p4-forgefiend-surge.md#p4surgepath-v2--review-and-confirm-the-surge) on the P6 repair candidate with Core 49.3.0 in a 1201 × 721 Windows x64 game window. Scroll down before editing. Check that the editor and Review button keep their positions while idle, review again without resizing, then confirm once. Record repeated private captures with timestamps and compare revisions and acceptance counts. This blocks the layout fix, separate from the completed movement proof.
 - [ ] Cover long labels, narrow/high-DPI windows, overflow, stale/unknown fields, malformed files, active/inactive/extension preservation and safe recovery. Keep viewer-private data out of previews, traces and crash output.
 - [ ] Review and test any reused deferred profile code before product integration. Historical 727 recipes remain a coverage inventory until materialized and executed, not a blanket gate before ordinary feature progress.
 

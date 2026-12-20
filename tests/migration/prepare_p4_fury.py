@@ -99,10 +99,16 @@ def sequencing(request, game):
     return first["option_id"]
 
 
-def fire_once():
-    saved = rifle.prepare(prefix=PREFIX)
+def session_pattern(prefix):
+    require(prefix in (PREFIX, "p4surgepath-"), "unexpected scenario")
+    return "session-" + re.escape(prefix) + r"[0-9a-f]{32}"
+
+
+def fire_once(*, prefix=PREFIX):
+    pattern = session_pattern(prefix)
+    saved = rifle.prepare(prefix=prefix)
     session, baseline = saved["session_id"], saved["baseline"]
-    require(re.fullmatch(SESSION, session), "wrong setup session")
+    require(re.fullmatch(pattern, session), "wrong setup session")
     row, view, request = rifle.snapshot(session, A, decl.DECLARE)
     proposal = rifle.declaration(view, request)
     require(dict(row, decision=digest(rifle.ranger.decision(request)), expected=digest(proposal)) == baseline[A],
@@ -245,8 +251,8 @@ def offer(request, game, *, sequence=None):
     return chosen
 
 
-def prepare():
-    session, revision, pending, sequences = fire_once()
+def prepare(*, prefix=PREFIX):
+    session, revision, pending, sequences = fire_once(prefix=prefix)
     baseline = {}
     for player in PLAYERS:
         row, view, request = snapshot(session, player, decl.STRATAGEM)
@@ -346,9 +352,9 @@ def selection(view, request, use, effect, die, grant):
     return int(distance)
 
 
-def verify(saved):
+def verify(saved, *, prefix=PREFIX):
     session, baseline = saved["session_id"], saved["baseline"]
-    require(set(saved) == {"session_id", "baseline"} and re.fullmatch(SESSION, session) and set(baseline) == set(PLAYERS), "wrong disposable session")
+    require(set(saved) == {"session_id", "baseline"} and re.fullmatch(session_pattern(prefix), session) and set(baseline) == set(PLAYERS), "wrong disposable session")
     distances = {}
     for player in PLAYERS:
         before = baseline[player]

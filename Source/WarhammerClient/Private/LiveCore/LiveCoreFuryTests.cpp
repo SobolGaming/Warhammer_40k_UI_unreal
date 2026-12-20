@@ -1,6 +1,10 @@
 #include "LiveCore/LiveCoreSession.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "LiveCore/LiveCoreDeploymentAim.h"
+#include "Migration/CoreBoundaryEvidence.h"
 #include "Misc/AutomationTest.h"
 
 namespace LiveCoreFuryTest
@@ -13,7 +17,7 @@ constexpr const TCHAR* Stay = TEXT("decline_triggered_movement");
 
 // Synthetic public projection with the fields consumed for this reaction.
 // Neither the wire fixtures nor the command tests depend on a saved game.
-FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, bool bMissingAction = false)
+FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, bool bMissingAction = false, bool bPath = false)
 {
     FString Result = TEXT(R"({
         "schema_version":"session-projection-v10-viewer-identities","game_id":"Game","session_id":"session-Game",
@@ -40,7 +44,47 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, b
                         "pose":{"position":{"x_inches":41,"y_inches":58,"z_inches":0},"facing_degrees":180}}
                 }}
             },
-            "pending_proposal":null,"nested_interaction_requests":[],"pending_decision":{
+            @pending
+        }
+    })");
+    if (bPath)
+    {
+        Result.ReplaceInline(TEXT(R"("selected_or_acting_entity_ids":[])"), TEXT(R"("selected_or_acting_entity_ids":["Defender-B"])"));
+        Result.ReplaceInline(TEXT("@pending"), TEXT(R"("public_army_rosters":[{
+                "army_id":"army-B","player_id":"player-b","detachment_selection":{"faction_id":"f","detachment_ids":[]},
+                "unit_selections":[{"unit_selection_id":"vehicle"}],"enhancement_assignments":[],"warlord_selection":null,
+                "attachment_declarations":null,"dedicated_transport_manifests":null}],
+            "pending_proposal":@proposal,"nested_interaction_requests":[],"pending_decision":{
+                "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-b","request_id":"@request",
+                "decision_type":"submit_movement_proposal","is_parameterized":true,
+                "options":[{"option_id":"submit_parameterized_payload","label":"Submit Parameterized Payload",
+                    "payload":{"submission_kind":"parameterized"}}],
+                "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"path_editor",
+                    "submission_kind":"parameterized","proposal_kind":"surge_move","selected_entity_ids":["Defender-B"],
+                    "required_inputs":["model_paths","final_poses"],"display_hints":{"confirm_label":"Submit Paths","decline_label":null},
+                    "submission_variants":[{"variant_id":"surge_move","interaction_kind":"path_editor","display_label":"Submit Paths",
+                        "required_inputs":["model_paths","final_poses"],"proposal_schema_ref":"proposal-payload.schema.json#/$defs/movement"}],
+                    "constraints":{"candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
+                        "minimum_selections":null,"maximum_selections":null,"exact_model_count":null,
+                        "maximum_distance_in":null,"minimum_enemy_distance_in":null,"placement_kinds":[],
+                        "must_preserve_coherency":true,"may_enter_engagement_range":false,
+                        "submission_schema_ref":"parameterized-submission.schema.json",
+                        "proposal_schema_ref":"proposal-payload.schema.json#/$defs/movement"}},
+                "payload":{"proposal_request":@proposal}
+            })"));
+        Result.ReplaceInline(TEXT("@proposal"), TEXT(R"({
+            "request_id":"@request","decision_type":"submit_movement_proposal","actor_id":"player-b",
+            "game_id":"Game","battle_round":1,"phase":"shooting","unit_instance_id":"Defender-B",
+            "proposal_kind":"surge_move","movement_phase_action":"surge_move","placement_kinds":[],
+            "source_decision_request_id":"view-request-@hex","source_decision_result_id":"view-result-@hex",
+            "spatial_context_hash":"@hex","context":{"context_kind":"triggered_movement","descriptor":@descriptor,
+                "selected_unit":@eligible,"take_to_the_skies":false,"selection_request_id":"view-request-@hex",
+                "selection_result_id":"view-result-@hex","selection_option_id":"@use","surge_target_unit_instance_id":"Shooter-A"}
+        })"));
+    }
+    else
+    {
+        Result.ReplaceInline(TEXT("@pending"), TEXT(R"("pending_proposal":null,"nested_interaction_requests":[],"pending_decision":{
                 "schema_version":"decision-request-view-v6-viewer-identities","request_id":"@request",
                 "decision_type":"@type","actor_id":"player-b","is_parameterized":false,
                 "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"opportunity_window",
@@ -50,9 +94,8 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, b
                     "constraints":{"candidate_option_ids":[@ids],"minimum_selections":1,"maximum_selections":1,
                         "submission_schema_ref":"finite-submission.schema.json"}},
                 "payload":@payload,"options":[@options]
-            }
-        }
-    })");
+            })"));
+    }
     FString Rangers, Cards;
     for (int32 Index = 1; Index <= 5; ++Index)
     {
@@ -89,10 +132,12 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, b
             "unit_instance_id":"Defender-B","eligible_unit":@eligible,"take_to_the_skies":false,
             "flying_model_instance_ids":[],"flight_penalty_inches":0.0,"surge_target_unit_instance_id":"Shooter-A",
             "closest_target_unit_instance_ids":["Shooter-A"]}})"));
-        Result.ReplaceInline(TEXT("@details"), TEXT(R"("triggered_movement_kind":"surge","descriptor":{
+        Result.ReplaceInline(TEXT("@details"), TEXT(R"("triggered_movement_kind":"surge","descriptor":@descriptor,
+            "source_rule_id":"@source","trigger_timing":@timing)"));
+        Result.ReplaceInline(TEXT("@descriptor"), TEXT(R"({
             "movement_kind":"surge","source_rule_id":"@source","trigger_timing":@timing,"max_distance_inches":4.0,
             "movement_mode":"normal","allow_battle_shocked":false,"allow_within_engagement_range":false,
-            "one_per_phase":true,"optional":true},"source_rule_id":"@source","trigger_timing":@timing)"));
+            "one_per_phase":true,"optional":true})"));
         Result.ReplaceInline(TEXT("@timing"), TEXT(R"({"phase":"shooting","source_step":"just_after_enemy_unit_has_shot",
             "window_kind":"rule_trigger","source_event_id":"view-event-@hex"})"));
         Result.ReplaceInline(TEXT("@eligible"), TEXT(R"({"unit_instance_id":"Defender-B","source_id":"@source",
@@ -149,7 +194,7 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, b
     Result.ReplaceInline(TEXT("@shot"), TEXT(R"("shooting_player_id":"player-a","attack_sequence_id":"Attack",
         "shot_unit_instance_id":"Shooter-A","targeted_unit_instance_ids":["Defender-B"],
         "hit_target_unit_instance_ids":[],"destroyed_target_unit_instance_ids":[],"destroyed_enemy_unit_instance_ids":[])"));
-    Result.ReplaceInline(TEXT("@request"), bSelection ? TEXT("view-request-@hex") : TEXT("view-request-@other"));
+    Result.ReplaceInline(TEXT("@request"), bSelection && !bPath ? TEXT("view-request-@hex") : TEXT("view-request-@other"));
     Result.ReplaceInline(TEXT("@ruleHash"), TEXT("52593b25af76583a164c5a647cd57bc0324457d9eb3c435612e3dd54410188aa"));
     Result.ReplaceInline(TEXT("@hex"), *FString::ChrN(64, TEXT('a')));
     Result.ReplaceInline(TEXT("@other"), *FString::ChrN(64, TEXT('b')));
@@ -157,6 +202,11 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, b
     Result.ReplaceInline(TEXT("@pass"), bSelection ? Stay : Pass);
     Result.ReplaceInline(TEXT("@source"), TEXT("gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:goaded-to-fury"));
     return Result;
+}
+
+FString PathWire()
+{
+    return Wire(true, false, false, false, true);
 }
 
 bool Read(FLiveCoreState& State, const FString& Input, const TCHAR* Viewer = TEXT("player-b"))
@@ -323,6 +373,188 @@ bool FLiveCoreFuryScopeTest::RunTest(const FString& Parameters)
             Block(TEXT("Invalid decline"), TEXT(R"("submission_kind":"decline_stratagem_window")"), TEXT(R"("submission_kind":"other")"));
         }
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFuryPathTest,
+    "Warhammer.LiveCore.Unit.Movement.FuryPath", LiveCoreFuryTest::Flags)
+bool FLiveCoreFuryPathTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreFuryTest;
+    using namespace Warhammer::LiveCore;
+    FLiveCoreState State;
+    State.SessionId = TEXT("session-Game");
+    State.bHasSession = true;
+    if (!TestTrue(TEXT("Issued target first"), Read(State, Wire(true)) && State.FuryReaction && State.Options.Num() == 2))
+    { return false; }
+    const FString Selection = State.RequestId;
+    const FString Input = PathWire();
+    if (!TestTrue(TEXT("B's path replaces the finite choice"), Read(State, Input) && State.Deployment &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty() &&
+        !State.FuryReaction && !State.RangerReaction && !State.BattleFocus && !State.RequestId.Equals(Selection, ESearchCase::CaseSensitive)))
+    { return false; }
+    const auto Original = *State.Deployment;
+    if (!TestTrue(TEXT("One direct path for the reacting oval"), Original.IsFurySurge() && Original.IsPathMove() &&
+        !Original.IsNormalMove() && !Original.IsRangerMove() && !Original.SupportsWaypoints() && !Original.AllowsStay() &&
+        Original.HasPlacementContext() && Original.Members.Num() == 1 && Original.Members[0].Ellipse &&
+        Original.Members[0].StartInches == FVector2D(41, 58) && Original.Members[0].StartFacingDegrees == 180 &&
+        Original.FuryLimitInches == 4 && !Original.FuryBoardDigest.IsEmpty())) { return false; }
+    TestEqualSensitive(TEXT("Issued target"), Original.FuryTargetId, FString(TEXT("Shooter-A")));
+    TestEqualSensitive(TEXT("Issued mover"), Original.UnitId, FString(TEXT("Defender-B")));
+    TestEqualSensitive(TEXT("B's army"), Original.ArmyId, FString(TEXT("army-B")));
+
+    FDeploymentAim Aim;
+    FDeploymentDraft Draft;
+    TArray<FDeploymentRow> Rows{{TEXT("B"), TEXT("37"), TEXT("58"), TEXT("180")}};
+    TestFalse(TEXT("No waypoint pick"), Aim.Arm(State, 0, 0));
+    TestFalse(TEXT("No Stay"), Draft.ReviewStay(Original, Rows));
+    TestTrue(TEXT("Review a destination"), Aim.Arm(State, 0) && Draft.Review(Original, Rows));
+    if (!TestTrue(TEXT("Fresh delivery restores the same proposal"), Read(State, Input) && State.Deployment &&
+        Original.Matches(*State.Deployment))) { return false; }
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Refresh clears review and picking"), !Draft.Offer && Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty() &&
+        Aim.ActiveRow(State) == INDEX_NONE);
+    const FString ChangedBoard = Input.Replace(TEXT(R"("x_inches":3.75)"), TEXT(R"("x_inches":3.5)"));
+    TestTrue(TEXT("A target pose change invalidates the same-revision draft"), Read(State, ChangedBoard) &&
+        State.Deployment && !Original.Matches(*State.Deployment));
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Dispatch clears all path controls"), !State.Deployment && State.RequestId.IsEmpty() && State.Options.IsEmpty());
+    const FString Waiting = Input.Replace(TEXT(R"("viewer_player_id":"player-b")"), TEXT(R"("viewer_player_id":"player-a")"));
+    TestTrue(TEXT("No path for A"), Read(State, Waiting, TEXT("player-a")) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && !State.Deployment &&
+        !State.FuryReaction && State.Options.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFuryPathScopeTest,
+    "Warhammer.LiveCore.Unit.Movement.FuryPathScope", LiveCoreFuryTest::Flags)
+bool FLiveCoreFuryPathScopeTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreFuryTest;
+    FLiveCoreState State;
+    const FString Input = PathWire();
+    if (!TestTrue(TEXT("Direct reopen"), Read(State, Input) && State.Deployment && State.Deployment->IsFurySurge()))
+    { return false; }
+    auto Block = [&](const TCHAR* Label, const TCHAR* Old, const TCHAR* New, bool bOne = false)
+    {
+        const int32 At = Input.Find(Old, ESearchCase::CaseSensitive);
+        if (!TestTrue(Label, At != INDEX_NONE)) { return; }
+        const FString Changed = bOne ? Input.Left(At) + New + Input.Mid(At + FCString::Strlen(Old)) :
+            Input.Replace(Old, New, ESearchCase::CaseSensitive);
+        TestTrue(Label, Read(State, Changed) && State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+            !State.FuryReaction && !State.RangerReaction && State.Options.IsEmpty() && !State.Deployment);
+    };
+    Block(TEXT("Other envelope game"), TEXT(R"("game_id":"Game")"), TEXT(R"("game_id":"Other")"), true);
+    Block(TEXT("Different active player"), TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Block(TEXT("Wrong phase"), TEXT(R"("current_battle_phase":"shooting")"), TEXT(R"("current_battle_phase":"movement")"));
+    Block(TEXT("Wrong actor in proposal"), TEXT(R"("actor_id":"player-b")"), TEXT(R"("actor_id":"player-a")"), true);
+    Block(TEXT("Unrelated rule"), TEXT("v1.3:p2:goaded-to-fury"), TEXT("v1.3:p2:other"));
+    Block(TEXT("Mismatched proposal copies"), TEXT("view-result-a"), TEXT("view-result-b"), true);
+    Block(TEXT("Unbound selection"), TEXT(R"("selection_request_id":"view-request-a)"), TEXT(R"("selection_request_id":"view-request-c)"));
+    Block(TEXT("Missing original result alias"), TEXT(R"("selection_result_id":"view-result-)"), TEXT(R"("selection_result_id":"other-)"));
+    Block(TEXT("Other target"), TEXT(R"("surge_target_unit_instance_id":"Shooter-A")"), TEXT(R"("surge_target_unit_instance_id":"Other")"));
+    Block(TEXT("Other selection"), Surge, TEXT("surge:Defender-B:target:Other"));
+    Block(TEXT("Other board selection"), TEXT(R"("selected_or_acting_entity_ids":["Defender-B"])"), TEXT(R"("selected_or_acting_entity_ids":["Other"])"));
+    Block(TEXT("Unrelated replay grant"), TEXT(R"("target_unit_instance_ids":["Defender-B"])"), TEXT(R"("target_unit_instance_ids":["Other"])"));
+    Block(TEXT("Unbacked distance"), TEXT(R"("max_distance_inches":4.0)"), TEXT(R"("max_distance_inches":5.0)"));
+    Block(TEXT("No flight"), TEXT(R"("take_to_the_skies":false)"), TEXT(R"("take_to_the_skies":true)"));
+    Block(TEXT("Extra context"), TEXT(R"("context_kind":"triggered_movement")"), TEXT(R"("context_kind":"triggered_movement","extra":1)"));
+    Block(TEXT("Split rules unit"), TEXT(R"("rules_unit_instance_id":"Defender-B")"), TEXT(R"("rules_unit_instance_id":"Other")"));
+    Block(TEXT("Incomplete opposing roster"), TEXT(R"("A4","A5")"), TEXT(R"("A4")"));
+    Block(TEXT("Different support"), TEXT(R"("kind":"ellipse")"), TEXT(R"("kind":"rectangle")"));
+    Block(TEXT("Wrong path descriptor"), TEXT("Submit Paths"), TEXT("Submit Placement"));
+    Block(TEXT("Different schema"), TEXT("#/$defs/movement"), TEXT("#/$defs/charge_move"));
+    Block(TEXT("Different option"), TEXT("submit_parameterized_payload"), TEXT("other_payload"));
+    Block(TEXT("Unresolved interaction"), TEXT(R"("nested_interaction_requests":[])"), TEXT(R"("nested_interaction_requests":[{}])"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFuryPathCommandTest,
+    "Warhammer.LiveCore.Unit.Movement.FuryPathCommand", LiveCoreFuryTest::Flags)
+bool FLiveCoreFuryPathCommandTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreFuryTest;
+    using namespace Warhammer::LiveCore;
+    using namespace Warhammer::Migration;
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = TEXT("session-Game");
+    const FString Input = PathWire();
+    if (!TestTrue(TEXT("Current editor"), Read(State, Input) && State.Deployment)) { return false; }
+    const auto Offer = *State.Deployment;
+    const FString Id = TEXT("cmd-surge");
+    FDeploymentDraft Draft;
+    TArray<FDeploymentRow> Rows{{TEXT("B"), TEXT("37"), TEXT("58"), TEXT("180")}};
+    auto Indirect = Rows;
+    Indirect[0].Waypoints.Add(FWaypointRow{TEXT("38"), TEXT("58"), TEXT("180")});
+    TestFalse(TEXT("No intermediate point"), Draft.Review(Offer, Indirect));
+    if (!TestTrue(TEXT("Direct destination"), Draft.Review(Offer, Rows) && Draft.Poses.Num() == 1)) { return false; }
+    const FString Command = LiveCoreProtocol::MakeDeploymentCommand(Offer, Id, Draft.Poses);
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError Error;
+    if (!TestTrue(TEXT("B's exact command, revision and request"), E01::ReadCommandEnvelope(Command, Envelope, Error,
+        E01::EWireProfile::Contract49) && Envelope.ExpectedSessionRevision == 87 && Envelope.RequestId &&
+        Envelope.RequestId->Equals(Offer.RequestId, ESearchCase::CaseSensitive) && Envelope.CommandId.Equals(Id, ESearchCase::CaseSensitive) &&
+        Envelope.SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    if (!TestTrue(TEXT("Only the proposal identity, action and witness"), Body->Values.Num() == 5 &&
+        !Body->HasField(TEXT("movement_mode")) && !Body->HasField(TEXT("surge_target_unit_instance_id")) &&
+        Body->GetStringField(TEXT("proposal_request_id")).Equals(Offer.RequestId, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("unit_instance_id")).Equals(Offer.UnitId, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_phase_action")).Equals(TEXT("surge_move"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("proposal_kind")).Equals(TEXT("surge_move"), ESearchCase::CaseSensitive) &&
+        Body->HasTypedField<EJson::Object>(TEXT("witness")))) { return false; }
+    const auto Witness = Body->GetObjectField(TEXT("witness"));
+    const auto& Paths = Witness->GetArrayField(TEXT("model_paths"));
+    if (!TestTrue(TEXT("One path"), Witness->Values.Num() == 1 && Paths.Num() == 1)) { return false; }
+    const auto Path = Paths[0]->AsObject();
+    const auto& Poses = Path->GetArrayField(TEXT("poses"));
+    auto At = [&](int32 Index, double X)
+    {
+        const auto Pose = Poses[Index]->AsObject();
+        const auto Position = Pose->GetObjectField(TEXT("position"));
+        return Position->GetNumberField(TEXT("x")) == X && Position->GetNumberField(TEXT("y")) == 58 &&
+            Position->GetNumberField(TEXT("z")) == 0 && Pose->GetObjectField(TEXT("facing"))->GetNumberField(TEXT("degrees")) == 180;
+    };
+    TestTrue(TEXT("Issued start, reviewed endpoint"), Path->Values.Num() == 2 &&
+        Path->GetStringField(TEXT("model_id")).Equals(TEXT("B"), ESearchCase::CaseSensitive) &&
+        Poses.Num() == 2 && At(0, 41) && At(1, 37));
+    auto Bad = Draft.Poses;
+    Bad[0].Waypoints.Add(FLiveCoreWaypoint{FVector2D(38, 58), 180});
+    TestTrue(TEXT("No hidden waypoint"), LiveCoreProtocol::MakeDeploymentCommand(Offer, Id, Bad).IsEmpty());
+    Bad = Draft.Poses;
+    Bad[0].ModelId = TEXT("A1");
+    TestTrue(TEXT("No other mover"), LiveCoreProtocol::MakeDeploymentCommand(Offer, Id, Bad).IsEmpty());
+    auto Stale = Offer;
+    Stale.FuryTargetId.Reset();
+    TestTrue(TEXT("No lost target"), !Offer.Matches(Stale) && LiveCoreProtocol::MakeDeploymentCommand(Stale, Id, Draft.Poses).IsEmpty());
+    Stale = Offer;
+    Stale.FuryLimitInches = 0;
+    TestTrue(TEXT("No lost allowance"), !Offer.Matches(Stale) && LiveCoreProtocol::MakeDeploymentCommand(Stale, Id, Draft.Poses).IsEmpty());
+    Stale = Offer;
+    Stale.FuryBoardDigest.Reset();
+    TestTrue(TEXT("No lost board"), !Offer.Matches(Stale) && LiveCoreProtocol::MakeDeploymentCommand(Stale, Id, Draft.Poses).IsEmpty());
+
+    // Core decides whether a shorter path is legal.
+    Draft.Edit();
+    Rows[0].X = TEXT("40");
+    if (!TestTrue(TEXT("Can review a shorter path"), Draft.Review(Offer, Rows))) { return false; }
+    Draft.Stage = FDeploymentDraft::EStage::Submitted;
+    LiveCoreProtocol::FOutcome Rejected;
+    Rejected.Code = TEXT("proposal_invalid");
+    Rejected.bCommitted = true;
+    Rejected.Revision = 92;
+    TestTrue(TEXT("Committed rejection"), LiveCoreProtocol::ApplyKnownCommandOutcome(Rejected, 422, true, State));
+    const FString Fresh = TEXT("view-request-") + FString::ChrN(64, TEXT('c'));
+    const FString Retry = Input.Replace(*Offer.RequestId, *Fresh, ESearchCase::CaseSensitive)
+        .Replace(TEXT(R"("source_decision_result_id":"view-result-a)"), TEXT(R"("source_decision_result_id":"view-result-d)"))
+        .Replace(TEXT(R"("session_revision":87)"), TEXT(R"("session_revision":92)"));
+    if (!TestTrue(TEXT("Fresh path keeps the target and original selection"), Read(State, Retry) && State.Deployment &&
+        State.Error.Contains(TEXT("HTTP 422")) && !State.AcceptedActionCount && !State.Deployment->Matches(Offer) &&
+        State.Deployment->FuryTargetId.Equals(Offer.FuryTargetId, ESearchCase::CaseSensitive))) { return false; }
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("No automatic retry or retained review"), !Draft.Offer && Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty());
     return true;
 }
 #endif
