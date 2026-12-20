@@ -96,6 +96,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4swift-client-executable.txt' -R
 
 Codex performs both required checks in this one packaged Windows x64 game with a visible desktop, mouse and keyboard. Allow up to ten minutes. Both checks block merge. Record the tester, UTC date, candidate SHA, package path and executable SHA-256, Core revision, each result and private capture location. Keep credentials and private session data out of the reports. Compare revisions only within one viewer’s history.
 
+[Automated checks](../plans/evidence/2026-12-20-p4swift-native.json) and [P4SWIFT-V1 and V2](../plans/evidence/2026-12-20-p4swift-visible.json) passed. Reproduction is optional.
+
 ## P4SWIFT-V1 — Choose Swift as the Wind
 
 1. Open the prepared session as A. Check Movement, five Rangers and one Forgefiend. Both players have 1 CP and 0 VP. Check the choices to decline or pay one Battle Focus token for Flitting Shadows or Swift as the Wind. Swift adds 2 inches until phase end.

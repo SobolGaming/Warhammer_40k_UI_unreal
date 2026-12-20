@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 425, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 426, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run independent CODE and requirements reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated `Warhammer.LiveCore.Shooting.SwiftSession` test.
-- [ ] **P4SWIFT-V1 — Choose Swift as the Wind.** Open as A and check both grants and decline, prices, effects and unchanged options after refresh. Verify B cannot act after private handoff. Return to A and select Swift once. Expect HTTP 200, one acceptance, unchanged poses and the five Ranger rows with the bonus.
-- [ ] **P4SWIFT-V2 — Review the five paths.** Add 0.25 inch to each Ranger’s X and preserve Y and facing. Review, edit and review again. Confirm once. Expect HTTP 200, two total acceptances and only the five Rangers moved. Inspect a moved Ranger. Check A waits, each side has 1 CP and 0 VP and the preview clears. Pass privately to B and leave Fire Overwatch unanswered.
+- [x] **P4SWIFT-V1 — Choose Swift as the Wind.** Open as A and check both grants and decline, prices, effects and unchanged options after refresh. Verify B cannot act after private handoff. Return to A and select Swift once. Expect HTTP 200, one acceptance, unchanged poses and the five Ranger rows with the bonus.
+- [x] **P4SWIFT-V2 — Review the five paths.** Add 0.25 inch to each Ranger’s X and preserve Y and facing. Review, edit and review again. Confirm once. Expect HTTP 200, two total acceptances and only the five Rangers moved. Inspect a moved Ranger. Check A waits, each side has 1 CP and 0 VP and the preview clears. Pass privately to B and leave Fire Overwatch unanswered.
 
 Codex runs both required checks on the frozen Windows x64 package in one visible game for up to ten minutes. Follow [the build, Core setup, launch and endpoint instructions](../development/p4-swift-as-the-wind.md). Record UTC date, tester, source, package, Core, private captures and results before merge. No owner decision is required.
 
@@ -37,6 +37,10 @@ The Windows x64 Development Game built from `fa75957` has 50 files (993,842,865 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4swift\fa75957\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4SWIFT-V1 and P4SWIFT-V2 passed](evidence/2026-12-20-p4swift-visible.json) using Computer Use from 07:19:10 to 07:23:10 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `fa75957` at checkpoint `b671764` with a separate Core 49.3.0 host. At revision 74 A saw both grants, the one-token cost and decline. Refresh kept revision 74 and zero acceptances. The curtain hid the board and B could not act. After handing back to A, one Swift selection gave HTTP 200 and one acceptance at revision 78, five path rows, a 2-inch bonus through phase end and no Flitting Shadows effect or waypoint controls. Positions and balances were unchanged. All five endpoints added 0.25 inch to X, preserving Y and facing. The five pink markers cleared on Edit, the entries remained and review restored the preview. One confirmation gave HTTP 200 and two acceptances at A’s revision 85. The preview cleared, the Forgefiend stayed put, and inspection showed the first Ranger at (3.75, 58). Each player kept 1 CP and 0 VP. A waited while B’s private view showed Fire Overwatch with the existing target and decline limitations. No response was sent. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 45 screenshots. No owner retest is required.
 
 ## P4-FURY2 — Move the Forgefiend toward the selected Surge target
 

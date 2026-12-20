@@ -1,0 +1,81 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "8d7ad3a7299dbb596a61dd1c730a1993998271c7",
+  "criteria": "9615fe63f7fcc2e3e0bae5490a1df36069199f7f",
+  "runtimeSource": "fa7595732923f1a6be82494d3f539e07d71b8dad",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 993842865,
+    "executableSha256": "de2d35397aff4ca096010f41856ebc101ff152763c4b569595c9a756331b6d2a",
+    "inventory": {
+      "privatePath": ".local/development/p4swift-outside-copy.json",
+      "sha256": "0b798a43270717b435047d0256f54afe5bda1a54acea15ccea922f6068b539d4"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4swift-package-result.json",
+      "sha256": "d1913ada448251f55ffc9bd3df85841a90bf863a4e498216da6d8b27c95cd132"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "b671764b553c9a3e1b3fb0c63fc54f8fdc1cee86",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4swift-visible-20261220T071910Z-35a03282f95a4af992955cb7f7a35acf/result.json",
+    "sha256": "12e76fc31558a87b667a54a21537e750cf3d4606265f56f1470982c00e6e9a65"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T07:19:10.9008905Z",
+    "finishedUtc": "2026-12-20T07:23:10.6158449Z",
+    "gameLifetimeSeconds": 236.7131347,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 45,
+    "index": {
+      "privatePath": ".local/development/p4swift-visible-captures/index.json",
+      "sha256": "a0ff6db2e72c50bccf5efab5e64565568c6347d88adf7f378009bb550db7bc88"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1162,
+      699
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4swift-screen-verify.json",
+    "sha256": "10f07140c978b8c3cc55290de6af40c7eeac897392aa95cf92a67f73bf7ce34a"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4swift-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T07:23:12.9373782Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4swift-visible-20261220T071910Z-35a03282f95a4af992955cb7f7a35acf/native.log",
+    "sha256": "f1471103516ee26ea28358d312ab55f3a9f1eeeed3083cd8919d2d9f116b74e4"
+  },
+  "closeMarkers": 1,
+  "P4SWIFT-V1": "At revision 74 A saw both grants, the one-token cost and decline. Refresh kept revision 74 and zero acceptances. The curtain hid the board and B could not act. After handing back to A, one Swift selection gave HTTP 200 and one acceptance at revision 78, five path rows, a 2-inch bonus through phase end and no Flitting Shadows effect or waypoint controls. Positions and balances were unchanged.",
+  "P4SWIFT-V2": "All five endpoints added 0.25 inch to X, preserving Y and facing. The five pink markers cleared on Edit, the entries remained and review restored the preview. One confirmation gave HTTP 200 and two acceptances at A’s revision 85. The preview cleared, the Forgefiend stayed put, and inspection showed the first Ranger at (3.75, 58). Each player kept 1 CP and 0 VP. A waited while B’s private view showed Fire Overwatch with the existing target and decline limitations. No response was sent.",
+  "limits": "Advance, other unit configurations, maximum movement distance, resolving Fire Overwatch and Linux remain unverified."
+}
