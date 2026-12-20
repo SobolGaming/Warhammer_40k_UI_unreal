@@ -650,6 +650,15 @@ struct FLiveCoreCounterOffer : FLiveCoreDeclineOffer
     int32 Cost = 0;
 };
 
+struct FLiveCoreTacticalDraw
+{
+    int32 Count = 0;
+    FString GameId;
+    FString RequestId;
+    FString Viewer;
+    int64 Revision = -1;
+};
+
 // Presentation of the authenticated projection only; never a second legality path.
 enum class ELiveCoreDecisionPresentation : uint8
 {
@@ -669,6 +678,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedScoutAllocation,
     UnsupportedOverwatchArmour,
     UnsupportedNormalHit,
+    UnsupportedTacticalDraw,
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
@@ -744,6 +754,8 @@ struct FLiveCoreState
     FString RequestType;
     ELiveCoreDecisionPresentation DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
     FString MissionSummary;
+    TArray<FString> TacticalCards;
+    TOptional<FLiveCoreTacticalDraw> TacticalDraw;
     TOptional<FLiveCoreFinalResult> FinalResult;
     TOptional<FLiveCorePublicPoints> PublicPoints;
     FString LastOutcomeCode;
@@ -955,6 +967,7 @@ private:
         bool bNormalSquad = false;
         bool bScoutAllocation = false;
         bool bOverwatchSave = false;
+        bool bTacticalDraw = false;
         TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;

@@ -13,6 +13,7 @@ namespace LiveCoreSnap494Integration
 using Presentation = ELiveCoreDecisionPresentation;
 inline constexpr TCHAR PlayerA[] = TEXT("player-a");
 inline constexpr TCHAR PlayerB[] = TEXT("player-b");
+inline constexpr TCHAR TacticalGame[] = TEXT("WH_P5TACTICAL494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SingleGame[] = TEXT("WH_P5SNAP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
 inline constexpr TCHAR NormalHitGame[] = TEXT("WH_P5NORMALHIT494_DISPOSABLE_SESSION");
@@ -32,19 +33,20 @@ inline bool Exact(const FString& Left, const FString& Right)
 inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& Id)
 {
     Id = FPlatformMisc::GetEnvironmentVariable(Variable);
-    const FString Prefix = TEXT("session-p5owuse494-");
+    const FString Prefix = Exact(Variable, TacticalGame) ? TEXT("session-p5ow494-") : TEXT("session-p5owuse494-");
     FGuid Suffix;
     if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core494 ||
         !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
         !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
-    { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh disposable Scout game on port 19159.")); return false; }
+    { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh disposable game on port 19159.")); return false; }
     const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
-        AllocateGame, RerollGame, SquadGame, NormalOrderGame, NormalHitGame};
+        AllocateGame, RerollGame, SquadGame, NormalOrderGame, NormalHitGame, TacticalGame,
+        TEXT("WH_P5OW494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
     {
         if (!Exact(Variable, Other) && Exact(Id, FPlatformMisc::GetEnvironmentVariable(Other)))
-        { Test.AddError(TEXT("Prepare separate disposable games for each Scout shooting test.")); return false; }
+        { Test.AddError(TEXT("Prepare a separate disposable game for each test.")); return false; }
     }
     return true;
 }
@@ -88,6 +90,11 @@ struct FLiveCoreSnap494TestAccess
     int32 ReceiptStatus = -1;
     int64 ReceiptRevision = -1;
     bool bUnexpected = false;
+
+    static bool SameGame(const FLiveCoreSession& Client, const FString& Game)
+    {
+        return !Game.IsEmpty() && LiveCoreSnap494Integration::Exact(Client.VerifiedGameId, Game);
+    }
 
     void Observe(FLiveCoreSession& Client, const FString& Id)
     {
