@@ -1302,9 +1302,20 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
         Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
     }
-    const int32 Selection = (bCard || bTargets || bImpact) ? Attack : bAllocate ? 3 : (bDie || bDraw) ? 0 : bInPhase ? 1 : 2;
+    // Rotate all three rows so no Impact action is at its original index.
+    // Compare the wire submission with the original, unrotated issued ID.
+    if (bImpact)
+    {
+        const auto Limits = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+        const auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
+        if (!Test.TestEqual(TEXT("Three Impact candidates"), Ids.Num(), 3)) { return false; }
+        Pending->SetArrayField(TEXT("options"), {Options[1], Options[2], Options[0]});
+        Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[2], Ids[0]});
+    }
+    const int32 Selection = bImpact ? (Attack + 2) % 3 :
+        (bCard || bTargets) ? Attack : bAllocate ? 3 : (bDie || bDraw) ? 0 : bInPhase ? 1 : 2;
     const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || bInPhase || bDraw || bCard) ? TEXT("player-a") : TEXT("player-b");
-    const FString Issued = Options[bPay ? 1 : Selection]->AsObject()->GetStringField(TEXT("option_id"));
+    const FString Issued = Options[bPay ? 1 : bImpact ? Attack : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
     const int32 Advanced = Before + (bPay ? 9 : bDie ? 5 : 7);
@@ -1359,7 +1370,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             const TCHAR* Labels[] = {TEXT("Enemy 1 (1 CP)"), TEXT("Enemy 2 (1 CP)"), TEXT("Decline (free)")};
             if (!Test.TestTrue(TEXT("A sees two distinct Impact targets and the free choice"), State.Impact &&
                 Access::UsesPlayerACredential(Client.Get()) &&
-                State.FiniteOptionLabel(Selection).Equals(Labels[Selection], ESearchCase::CaseSensitive))) { return false; }
+                State.FiniteOptionLabel(Selection).Equals(Labels[Attack], ESearchCase::CaseSensitive))) { return false; }
         }
         else if (bTargets)
         {

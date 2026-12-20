@@ -9006,7 +9006,9 @@ static bool NeedsImpactPairCheck(const TSharedPtr<FJsonObject>& Pending, const T
     const auto Constraints = Object(Object(Pending, TEXT("interaction")), TEXT("constraints"));
     const TArray<TSharedPtr<FJsonValue>>* Candidates = nullptr;
     const bool bList = Array(Constraints, TEXT("candidate_option_ids"), Candidates);
-    if (Options.Num() != 3 && (!bList || Candidates->Num() != 3)) { return false; }
+    // A paid pair remains recognizable even if *both* lists lose the
+    // required decline. Only larger offers are outside the pair route.
+    if (Options.Num() > 3 && (!bList || Candidates->Num() > 3)) { return false; }
     const TCHAR* Prefix = TEXT("use-stratagem:crushing-impact:");
     int32 Hints = 0;
     TArray<FString> Sources;

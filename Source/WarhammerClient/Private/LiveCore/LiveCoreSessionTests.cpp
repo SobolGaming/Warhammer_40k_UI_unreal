@@ -6722,6 +6722,13 @@ bool FLiveCoreImpactPair494Test::RunTest(const FString& Parameters)
     Block(TEXT("Unbound participant"), Payload, TEXT("timing_participant_id"), Str(TEXT(" ")));
     Block(TEXT("Stale round"), Context, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
     Block(TEXT("Missing decline"), Pending, TEXT("options"), List({Options[0], Options[1]}));
+    Pending->SetArrayField(TEXT("options"), {Options[0], Options[1]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Ids[0], Ids[1]});
+    TestTrue(TEXT("Losing the decline in both copies cannot expose two generic paid buttons"), Blocked());
+    Constraints->RemoveField(TEXT("candidate_option_ids"));
+    TestTrue(TEXT("Two paid options without a candidate list must also stay unavailable"), Blocked());
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    Pending->SetArrayField(TEXT("options"), Options);
     Block(TEXT("Stale three-choice descriptor cannot expose a singleton"), Pending, TEXT("options"), List({Options[0], Options[2]}));
     Block(TEXT("Truncated candidate list"), Constraints, TEXT("candidate_option_ids"), List({Ids[0], Ids[2]}));
     Block(TEXT("Candidate order differs"), Constraints, TEXT("candidate_option_ids"), List({Ids[1], Ids[0], Ids[2]}));
