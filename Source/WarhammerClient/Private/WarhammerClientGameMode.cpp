@@ -636,7 +636,7 @@ public:
                             if (!Value.Counteroffensive->bDiagnostic)
                             {
                                 return FText::FromString(FString::Printf(
-                                    TEXT("Counteroffensive   /   %d CP\nB has fought. A may respond.\n")
+                                    TEXT("Counteroffensive   /   %d CP\nB's Fight phase. B has fought. A may respond.\n")
                                     TEXT("A's eligible Lord of Skulls    %s\n")
                                     TEXT("Decline without spending CP. Target selection is unavailable."),
                                     Value.Counteroffensive->Cost, *Value.Counteroffensive->EligibleUnitId));

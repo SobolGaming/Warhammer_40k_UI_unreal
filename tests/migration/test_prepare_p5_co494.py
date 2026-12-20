@@ -254,6 +254,36 @@ class CounteroffensiveTests(unittest.TestCase):
             with self.subTest(key=key), patch.dict(obj, {key: bad}), self.assertRaises(SystemExit):
                 co.verify(self.saved)
 
+    def test_collect_sweep_uses_a_fresh_anchor_for_each_player(self):
+        baselines = {viewer: SimpleNamespace(row=dict(viewer=viewer, revision=offset, cursor=viewer))
+                     for viewer, offset in ((A, 10), (B, 20))}
+
+        def frame(viewer, revision):
+            return SimpleNamespace(session=SESSION, viewer=viewer, revision=revision, view={},
+                                   meta=dict(event_cursor=f"{viewer}-{revision}"))
+
+        def delta(session, viewer, before, after, view):
+            self.assertEqual(session, SESSION)
+            offset = baselines[viewer].row["revision"]
+            expected = viewer if before["revision"] == offset else f"{viewer}-{before['revision']}"
+            self.assertEqual(before["cursor"], expected)
+            self.assertLessEqual(after["revision"] - before["revision"], 128)
+            return list(range(before["revision"] + 1, after["revision"] + 1))
+
+        with patch.object(co.ow.multi, "viewer_events", side_effect=delta):
+            for advance in (65, 140, 185):
+                for viewer, original in baselines.items():
+                    offset = original.row["revision"]
+                    actual = co.collect_sweep(original, frame(viewer, offset + advance))
+                    self.assertEqual(actual, list(range(offset + 1, offset + advance + 1)))
+            for bad in (frame(A, 195), frame(B, 220)):
+                with self.assertRaises(SystemExit):
+                    co.collect_sweep(baselines[A], bad)
+            with patch.object(co.ow.multi, "viewer_events", side_effect=SystemExit("expired")):
+                with self.assertRaises(SystemExit):
+                    co.collect_sweep(baselines[B], frame(B, 210))
+            self.assertEqual(baselines[B].anchor["revision"], 205)
+
     def test_setup_cannot_answer_counteroffensive_or_repeat_a_choice(self):
         self.ready = False
         route = co.Setup(SESSION)

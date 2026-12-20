@@ -105,13 +105,14 @@ class Setup:
     def __init__(self, session):
         self.session = session
         self.game = session.removeprefix("session-")
+        self.preferred = A
         self.seen = set()
         self.last = {}
         self.frame = None
 
     def current(self, session):
         require(session == self.session and self.frame is None, "wrong session or outstanding choice")
-        for actor in PLAYERS:
+        for actor in (self.preferred, fight.OTHER[self.preferred]):
             frame = read(session, actor)
             if frame.request and frame.request.get("actor_id") == actor:
                 self.frame = pending(frame)
@@ -127,6 +128,7 @@ class Setup:
                 and frame.request["decision_type"] != ow.REACTION and len(self.seen) < 150,
                 "wrong setup command, reaction or step limit")
         self.seen.add((actor, key))
+        self.preferred = actor
         self.last[actor] = revision
         self.frame = None
         ow.command(session, actor, revision, submission, key, prefix=PREFIX)
@@ -293,6 +295,18 @@ def snapshot(session, viewer):
     return frame
 
 
+def collect_sweep(before, frame):
+    # The server checks the age of a player cursor against a 128-visible-event floor
+    # before applying the page size. Read each player's contiguous segments during play.
+    anchor = getattr(before, "anchor", before.row)
+    require(frame.viewer == before.row["viewer"] and frame.revision > anchor["revision"]
+            and frame.meta["event_cursor"].strip(), "invalid Sweep cursor advance")
+    events = ow.multi.viewer_events(frame.session, frame.viewer, anchor, dict(revision=frame.revision), frame.view)
+    before.events = getattr(before, "events", []) + events
+    before.anchor = dict(revision=frame.revision, cursor=frame.meta["event_cursor"])
+    return before.events
+
+
 def finish_sweep(route):
     defense = {p: snapshot(route.session, p) for p in PLAYERS}
     frame = route.expect(A, melee.USE)
@@ -324,9 +338,11 @@ def finish_sweep(route):
         key = (actor, roll_id)
         require(actor == rolls.get(kind) and key not in seen and roll_id.strip(), "wrong or repeated roll")
         seen.add(key)
+        if kind not in batches or len(seen) % 10 == 0:
+            for viewer in PLAYERS:
+                collect_sweep(defense[viewer], route.frame if viewer == actor else read(route.session, viewer))
         if kind not in batches:
-            events = ow.multi.viewer_events(route.session, actor, defense[actor].row,
-                                            dict(revision=route.frame.revision), view)
+            events = defense[actor].events
             batches[kind] = [e for e in events if e["event_type"] == "dice_rolled"
                              and e["payload"]["spec"]["roll_type"] == kind]
             require(0 < len(batches[kind]) <= 19, "wrong Sweep batch size")
@@ -385,7 +401,7 @@ def check_opening(before, frame):
     row, view = frame.row, frame.view
     require(all(before.row[k] == row[k] for k in ("models", "objectives", "ledgers")),
             "positions, objectives or CP changed during Sweep")
-    events = ow.multi.viewer_events(frame.session, frame.viewer, before.row, row, view)
+    events = collect_sweep(before, frame)
     fight.history(events, before.row, row)
     require([e["event_type"] for e in events[-8:]] == counter.TAIL
             and not any(e["event_type"] in ("command_points_spent", "stratagem_used") for e in events),
