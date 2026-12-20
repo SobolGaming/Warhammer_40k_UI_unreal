@@ -1,0 +1,149 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "ad7f86518428094959b69d8de579e938c0963808",
+  "criteria": "be2cf6e0cbb0736786ad91246355879ae8697b83",
+  "runtimeSource": "2bf981416e29c4d016ae6f97a9845bb51b3cc6e9",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 998398641,
+    "executableSha256": "9931b4a50421dfed8b94466a1de14d67f6d53c30830001757404f6b4d7c5a245",
+    "inventory": {
+      "privatePath": ".local/development/p5replace494-outside-copy.json",
+      "sha256": "a3af31b3850b220862ed00f17d287b771a3fd8fcc70d6fd8262367c10bf2b3a2"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5replace494-package-result.json",
+      "sha256": "987fef3b15c206bf6fc019a059697208da24dfbfffa2f354f508320bc028ba16"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T173534Z-2ff24a38/uat-stdout.log",
+      "sha256": "8b831e5b7cc0b4e4c769402a639280043d49f8db5c3ae8e5ac3dea59cdfa4471"
+    },
+    "startedUtc": "2026-12-20T17:35:34.6129007Z",
+    "finishedUtc": "2026-12-20T17:37:45.3564935Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5replace494-offline.json",
+    "sha256": "3ce4d2566d4fdfbcfadb9f44450657a429339be5d0b45865956c6f3df8b1ca72"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T173900Z-6bd88e8e6dd84003815ffd2743599dcd/result.json",
+        "sha256": "895663f10bc4c0b72b5652a8c61b3d7e03a0ed7e8db7bef4cb3c79332a0c8d4c"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T173916Z-e7445fe0a2f2402392370b647f8e84cd/result.json",
+        "sha256": "4f4e0493d11c4dc2937d30c64b5405986f8d18a404c7ee510fa4f21fee37d2a6"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T173917Z-7deece8501af4005aa9ca06bd18df4de/receipt.json",
+        "sha256": "e124f602b030db55ed462e32e120947235a9791f1e1f40ebc7e445be0fefd854"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 248,
+      "report": {
+        "privatePath": ".local/development/p5replace494-unit-20261220T173749Z/result.json",
+        "sha256": "753166f1b0442372e366e2d1ad7ee70b82a8fee41bb58ebeb628332b8a27ec6b"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T174008Z-32dc84a987ad409a99adff4bbd0d7483/result.json",
+        "sha256": "1be819c6263f34c60ff2cede7ece8856545fd80ddb5eb7253c44ed78d640a6f8"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5replace494-attach-result.json",
+        "sha256": "7dcc5147e43dcc2c282ff4dabd7daafc55d556d2d4fd495285c6a3eb61420ce4"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T173956Z-16c5cb9f37054a4d86bad5ade89fffce/receipt.json",
+        "sha256": "cbbda3547242aa3a2c873753d84bd03bf9274aa85694b593ef7c0228215c0d4d"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T174034Z-44cffc8d90a24ef79b1849c8cf47933a/result.json",
+        "sha256": "75ed270b21b477c2f30bfab5c5a5ca61a961ceb784aef16b82f5f01eb4a4e386"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T174035Z-d1d8e74493e04263874726ea7f92aff0/receipt.json",
+        "sha256": "61db70fbd535fef7c77d6207628f24e1935334c6ed356c12399caa6a375ceeae"
+      }
+    },
+    "MissionReplace494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5replace494-ingress-20261220T174214Z/result.json",
+        "sha256": "e4a4e109f66cde688fb03595634b6ac763bcca9da09769c4486232e63fac66d1"
+      },
+      "resultSummary": "PASS - both histories confirm one free Tactical replacement decline, unchanged models, cards, 1 CP and 0 VP each, and A's pending Movement choice.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5replace494-real-recovery-check.json",
+        "sha256": "d9e02f469687a3092a8d185429ebba0468ec265a24d67ae365940e5150938f7d"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T174119Z-d8f89c19867247eda9a8454680b9d1a1/receipt.json",
+        "sha256": "5fca60ed35ed78b5b8cdfd29170309e9451fbf1c70bfbf4794dd77496ff7dd9d"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 741,
+    "report": {
+      "privatePath": ".local/development/p5replace494-verifier.json",
+      "sha256": "1b81835920a1c9e1967c90a68bce489962f563f45373a3d0fd1e52b92aa1981d"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1253,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5replace494-code.md",
+      "sha256": "9ed1241668a08376293f93f0354cd0fe3053ac4774601bd9204a017fbd5e4f18"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5replace494-req.md",
+      "sha256": "3e02a4da2df59c6c0004edbee0af1bf2c19c142808cf1ea5506941b4f38790b8"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-mission-replace-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 on Core 49.4.0. Two active Tactical missions for A and Fixed for B. One live decline of end-of-Command replacement. No live payment, Movement command or scoring choice. Linux remains untested.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}

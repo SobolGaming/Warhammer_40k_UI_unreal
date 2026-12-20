@@ -566,6 +566,7 @@ public:
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
                     if (V.ScoutAllocation.IsSet()) { return FText::FromString(TEXT("Choose a defending Scout")); }
+                    if (V.MissionReplacement.IsSet()) { return FText::FromString(TEXT("End of Command")); }
                     if (V.NewOrders.IsSet()) { return FText::FromString(TEXT("New Orders")); }
                     if (V.TacticalDraw.IsSet()) { return FText::FromString(TEXT("Draw Tactical missions")); }
                     if (V.NormalHit.IsSet()) { return FText::FromString(TEXT("Bolt rifle hit roll")); }
@@ -802,6 +803,8 @@ public:
                             return FText::FromString(TEXT("Unsupported or incomplete Goaded to Fury reaction. Refresh to check the choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedScoutAllocation:
                             return FText::FromString(TEXT("Cannot verify these Scouts. Refresh to check the current model choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedMissionReplacement:
+                            return FText::FromString(TEXT("Cannot verify the replacement. Refresh to check your missions."));
                         case ELiveCoreDecisionPresentation::UnsupportedNewOrders:
                             return FText::FromString(TEXT("Cannot verify New Orders. Refresh to check your missions."));
                         case ELiveCoreDecisionPresentation::UnsupportedTacticalDraw:
@@ -943,6 +946,10 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("Fire Overwatch   /   %s\n\nChoose one Scout by board position in inches. Submit now sends your choice immediately. Core then resolves the save."),
                                     *Save));
+                            }
+                            if (Value.MissionReplacement.IsSet())
+                            {
+                                return FText::FromString(TEXT("Your mission pack offers a separate replacement after New Orders. Keep your missions for free or spend 1 CP to discard one and draw another. Submit now applies your choice immediately."));
                             }
                             if (Value.NewOrders.IsSet())
                             {
