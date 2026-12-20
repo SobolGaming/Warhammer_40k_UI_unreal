@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-ASSAULT2** in [PR #120](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/120) covers [Assault Scout weapon order on Core 49.4](../development/p5-assault-order-494.md). [1330 automated checks](evidence/2026-12-20-p5assaultorder494-native.json) passed.
+**P5-ASSAULT2** in [PR #120](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/120) covers [Assault Scout weapon order on Core 49.4](../development/p5-assault-order-494.md). [1330 automated checks](evidence/2026-12-20-p5assaultorder494-native.json) and [both screen checks](evidence/2026-12-20-p5assaultorder494-visible.json) passed.
 
 **P5-ASSAULT1** in [PR #119](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/119) covers [Assault shooting after an Advance on Core 49.4](../development/p5-assault-squad-494.md). [1312 automated checks](evidence/2026-12-20-p5assault494-native.json) and [both screen checks](evidence/2026-12-20-p5assault494-visible.json) passed.
 
