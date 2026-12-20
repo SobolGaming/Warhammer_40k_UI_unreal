@@ -2,7 +2,7 @@
 #include "LiveCore/LiveCoreSession.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
-#include "LiveCore/LiveCoreCounterReview.h"
+#include "LiveCore/LiveCoreStratagemReview.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/AutomationTest.h"
@@ -113,7 +113,7 @@ public:
         if (bWaiting)
         {
             if (State.DecisionPresentation != Presentation::OtherActor || State.Counteroffensive || State.CurrentDecline() ||
-                Review.Matches(State) || LiveCoreProtocol::CanReviewCounteroffensive(State))
+                Review.Matches(State) || LiveCoreProtocol::ReviewableStratagem(State))
             { return Finish(TEXT("B should wait for A without a decline.")); }
             return Handoff(State, EStep::ReturnA);
         }
@@ -126,7 +126,7 @@ public:
         { return Finish(TEXT("A needs a bound Counteroffensive offer for 2 CP.")); }
         if (bUse && !Offer->Binding)
         { return Finish(TEXT("The live Counteroffensive catalog or CP did not bind a paid target.")); }
-        if (bUse && !LiveCoreProtocol::CanReviewCounteroffensive(State))
+        if (bUse && !LiveCoreProtocol::ReviewableStratagem(State))
         { return Finish(TEXT("The bound target did not match the current player, points or request.")); }
         if (bUse && !ReviewOnA(State))
         { return Finish(TEXT("Local review, cancellation or stale action checks failed.")); }
@@ -172,7 +172,7 @@ private:
         // Keep the old offer alive in the test to exercise stale callbacks even
         // when reopen returns the same player, revision and projection version.
         if (Review.Matches(State) || (LastReviewed &&
-            (!LiveCoreProtocol::MakeCounteroffensiveCommand(State, *LastReviewed, TEXT("stale-use")).IsEmpty() ||
+            (!LiveCoreProtocol::MakeStratagemUse(State, *LastReviewed, TEXT("stale-use")).IsEmpty() ||
              !LiveCoreProtocol::MakeStratagemDecline(State, *LastReviewed, TEXT("stale-decline")).IsEmpty())))
         { return false; }
         Review.Cancel();
@@ -197,8 +197,8 @@ private:
             State.Melee->UnitId.Equals(Submitted->EligibleUnitId, ESearchCase::CaseSensitive);
         const bool bReadOnly = State.DecisionPresentation == Presentation::ParameterizedUnsupported && !State.Melee;
         if ((!bMelee && !bReadOnly) || !State.RequestType.Equals(TEXT("submit_melee_declaration"), ESearchCase::CaseSensitive) ||
-            !State.Options.IsEmpty() || Review.Matches(State) || LiveCoreProtocol::CanReviewCounteroffensive(State) ||
-            !LiveCoreProtocol::MakeCounteroffensiveCommand(State, *Submitted, TEXT("stale-use")).IsEmpty() ||
+            !State.Options.IsEmpty() || Review.Matches(State) || LiveCoreProtocol::ReviewableStratagem(State) ||
+            !LiveCoreProtocol::MakeStratagemUse(State, *Submitted, TEXT("stale-use")).IsEmpty() ||
             Requests.Commands != 1 || Requests.ProjectionReadsAfterCommand != 1)
         { return Finish(TEXT("Expected A's unanswered melee declaration with both old responses retired.")); }
         Test->AddInfo(TEXT("A reviewed, cancelled, handed off and reopened. One player POST, HTTP 200, one acceptance. ")
@@ -257,7 +257,7 @@ private:
     FString Id;
     double Started;
     EScenario Scenario;
-    FLiveCoreCounterReview Review;
+    FLiveCoreStratagemReview Review;
     TSharedPtr<const FLiveCoreCounterOffer> LastReviewed;
     int32 ReceiptStatus = -1;
     FLiveCoreCounterTestAccess Requests;

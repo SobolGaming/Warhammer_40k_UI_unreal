@@ -89,7 +89,7 @@ $exe = (Get-Content -LiteralPath ./.local/p5ow494-client-executable.txt -Raw).Tr
 ## P5-OW494-V1 — Inspect the offer
 
 1. Open the printed ID as A. Check Movement, ten models placed, four unplaced, one CP apiece and no decline control. Hand off and check that the board and session details disappear.
-2. Enter B. Verify the optional Fire Overwatch response offers a single decline and identifies target selection as unavailable. There must be no prediction of a 49.3.0 HTTP error. Refresh. Check the same reaction and no new acceptance.
+2. Enter B. Verify the optional Fire Overwatch response offers a single decline. The original PR #95 package identifies target selection as unavailable. Later [paid response builds](../development/p5-overwatch-use-494.md) may offer shooter review alongside Decline. Leave it untouched for this test. There must be no prediction of a 49.3.0 HTTP error. Refresh. Check the same reaction and no new acceptance.
 
 ## P5-OW494-V2 — Decline once
 
