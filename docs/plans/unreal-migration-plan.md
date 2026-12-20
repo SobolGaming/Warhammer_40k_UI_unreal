@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 447, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 448, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-CH2 — Decline an optional Charge Move
+
+[PR #98](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/98) merged at 2026-12-20 10:57:40 UTC as `390a24ff1737386c081101da7b6555a9c14a5311`. Branch `codex/p4-charge-decline-494` starts there. Test the [Core #867 fix](https://github.com/SobolGaming/Warhammer_40k_AI/issues/867) on **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e` in the two-vehicle game. Let B decline an explicitly optional [Charge Move](../development/p4-charge-move.md) after choosing A as the target. Keep the ordinary path editor on both profiles. Exclude mandatory moves, multiple targets, other reactions and submitting the next decision.
+
+### Implementation
+
+- [ ] Offer the separate decline only for the exact 49.4.0 request with no required target, the selected enemy, both public models, B as actor and a current viewer revision. Preserve the restriction on 49.3.0.
+- [ ] Review the unit, target and consequence. Cancel locally and allow a path instead. Invalidate stale controls on refresh, handoff or dispatch. Confirm once with the issued identities and no path witness. Check the receipt. Retain the command on uncertainty.
+- [ ] Check both viewer histories for one decline, no move, no Fights First from the charge and an unanswered round-two Blessings choice for A. Verify unchanged models, wounds and CP.
+
+### Verification
+
+- [ ] Obtain fresh CODE and requirements reviews. Run fixture and launcher controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach, default version, the regular 49.3.0 Charge Move and the dedicated 49.4.0 Charge Move test.
+- [ ] **P4-CH2-V1 — Inspect and cancel.** Open as B. Inspect the target and move limit. Review declining, check the consequence, then cancel. Verify the original path editor, zero acceptances, two vehicles and 2 CP each. Hand off privately to A and back and check the pending confirmation is gone.
+- [ ] **P4-CH2-V2 — Decline once.** Review and confirm the decline once. Wait for HTTP 200 and one acceptance. Verify B waits with no old controls, the vehicles have stayed in place and both players have 2 CP. Hand off to A. Inspect the new Blessings decision without answering it. Verify both histories and normal host cleanup.
+
+Codex runs both merge-blocking checks on the Windows x64 packaged candidate, one visible game for up to ten minutes. Follow the [build, launch and verification procedure](../development/p4-charge-decline-494.md). Record the time, tester, source, Core identity, executable hash, results and private captures. No owner judgment is required. Linux remains untested.
 
 ## P5-OWUSE494 — Review and use Fire Overwatch
 
