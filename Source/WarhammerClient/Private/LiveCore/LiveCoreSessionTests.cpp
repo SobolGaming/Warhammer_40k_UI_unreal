@@ -2913,6 +2913,55 @@ bool FLiveCoreShootingUnitProjectionTest::RunTest(const FString& Parameters)
 
 namespace
 {
+void PopulateChargeRoll(const TSharedPtr<FJsonObject>& Proposal, const TSharedPtr<FJsonObject>& Payload)
+{
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    const auto Roll = Payload->GetObjectField(TEXT("charge_roll"));
+    const auto Dice = Roll->GetObjectField(TEXT("roll_state"));
+    const auto Request = Roll->GetObjectField(TEXT("request"));
+    const auto Budget = Payload->GetObjectField(TEXT("movement_budget"));
+    Dice->GetObjectField(TEXT("original_result"))->SetObjectField(TEXT("spec"), Request->GetObjectField(TEXT("spec")));
+    Budget->SetObjectField(TEXT("modified_roll"), Roll->GetObjectField(TEXT("modified_roll")));
+    for (const TCHAR* Key : {TEXT("source_decision_request_id"), TEXT("source_decision_result_id")})
+    { Proposal->SetField(Key, Request->TryGetField(Key)); }
+    for (const TCHAR* Key : {TEXT("movement_budget"), TEXT("reachable_target_distances_inches")})
+    {
+        Roll->SetField(Key, Payload->TryGetField(Key));
+        Context->SetField(Key, Payload->TryGetField(Key));
+    }
+    Context->SetObjectField(TEXT("charge_roll"), Roll);
+}
+
+FString ChargeMoveDecisionFixture()
+{
+    return TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
+        "request_id":"view-request-Move","decision_type":"submit_movement_proposal","is_parameterized":true,
+        "options":[{"option_id":"submit_parameterized_payload","label":"Submit Parameterized Payload",
+            "payload":{"submission_kind":"parameterized"}}],
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"path_editor",
+            "submission_kind":"parameterized","proposal_kind":"charge_move","selected_entity_ids":["Alpha"],
+            "required_inputs":["model_paths","final_poses"],"display_hints":{"confirm_label":"Submit Paths","decline_label":null},
+            "submission_variants":[{"variant_id":"charge_move","interaction_kind":"path_editor","display_label":"Submit Paths",
+                "required_inputs":["model_paths","final_poses"],"proposal_schema_ref":"proposal-payload.schema.json#/$defs/charge_move"}],
+            "constraints":{"candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
+                "minimum_selections":null,"maximum_selections":null,"exact_model_count":null,
+                "maximum_distance_in":null,"minimum_enemy_distance_in":null,"placement_kinds":[],
+                "must_preserve_coherency":true,"may_enter_engagement_range":true,
+                "submission_schema_ref":"parameterized-submission.schema.json",
+                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/charge_move"}},
+        "payload":{"proposal_request":{
+            "request_id":"view-request-Move","decision_type":"submit_movement_proposal","actor_id":"player-a",
+            "game_id":"game-1","battle_round":1,"phase":"charge","unit_instance_id":"Alpha",
+            "proposal_kind":"charge_move","movement_phase_action":"charge_move","placement_kinds":[],
+            "spatial_context_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "context":{"source_selected_option_id":"Alpha","movement_mode":"charge","maximum_distance_inches":7,
+                "reachable_target_unit_instance_ids":["carrier"],"charge_move_required_target_unit_instance_ids":[],
+                "target_selection":{"unit_instance_id":"Alpha","request_id":"view-request-Targets",
+                    "result_id":"view-result-Targets","target_ids":["carrier"]}}
+        }}})");
+}
+
 FString ChargeTargetDecisionFixture()
 {
     return TEXT(R"({
@@ -2959,32 +3008,7 @@ bool FLiveCoreChargeMoveProjectionTest::RunTest(const FString& Parameters)
     if (!LoadUnitSelectionControl(*this, ChargeTargetDecisionFixture(), TEXT("charge"), Root, Targets) ||
         !LoadSelected(*this, TEXT("contracts/examples/projections/initial_setup_view_player1.json"), RosterText) ||
         !TestTrue(TEXT("Public roster example"), E01::ParseObject(RosterText, Example, ParseError))) { return false; }
-    const FString Decision = TEXT(R"({
-        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
-        "request_id":"view-request-Move","decision_type":"submit_movement_proposal","is_parameterized":true,
-        "options":[{"option_id":"submit_parameterized_payload","label":"Submit Parameterized Payload",
-            "payload":{"submission_kind":"parameterized"}}],
-        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"path_editor",
-            "submission_kind":"parameterized","proposal_kind":"charge_move","selected_entity_ids":["Alpha"],
-            "required_inputs":["model_paths","final_poses"],"display_hints":{"confirm_label":"Submit Paths","decline_label":null},
-            "submission_variants":[{"variant_id":"charge_move","interaction_kind":"path_editor","display_label":"Submit Paths",
-                "required_inputs":["model_paths","final_poses"],"proposal_schema_ref":"proposal-payload.schema.json#/$defs/charge_move"}],
-            "constraints":{"candidate_option_ids":["submit_parameterized_payload"],"entity_kinds":["unit","model"],
-                "minimum_selections":null,"maximum_selections":null,"exact_model_count":null,
-                "maximum_distance_in":null,"minimum_enemy_distance_in":null,"placement_kinds":[],
-                "must_preserve_coherency":true,"may_enter_engagement_range":true,
-                "submission_schema_ref":"parameterized-submission.schema.json",
-                "proposal_schema_ref":"proposal-payload.schema.json#/$defs/charge_move"}},
-        "payload":{"proposal_request":{
-            "request_id":"view-request-Move","decision_type":"submit_movement_proposal","actor_id":"player-a",
-            "game_id":"game-1","battle_round":1,"phase":"charge","unit_instance_id":"Alpha",
-            "proposal_kind":"charge_move","movement_phase_action":"charge_move","placement_kinds":[],
-            "spatial_context_hash":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-            "context":{"source_selected_option_id":"Alpha","movement_mode":"charge","maximum_distance_inches":7,
-                "reachable_target_unit_instance_ids":["carrier"],"charge_move_required_target_unit_instance_ids":[],
-                "target_selection":{"unit_instance_id":"Alpha","request_id":"view-request-Targets",
-                    "result_id":"view-result-Targets","target_ids":["carrier"]}}
-        }}})");
+    const FString Decision = ChargeMoveDecisionFixture();
     if (!TestTrue(TEXT("Synthetic Charge Move decision"), E01::ParseObject(Decision, Pending, ParseError))) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Proposal = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
@@ -2994,17 +3018,7 @@ bool FLiveCoreChargeMoveProjectionTest::RunTest(const FString& Parameters)
     const auto Roll = Payload->GetObjectField(TEXT("charge_roll"));
     const auto Dice = Roll->GetObjectField(TEXT("roll_state"));
     const auto Request = Roll->GetObjectField(TEXT("request"));
-    const auto Budget = Payload->GetObjectField(TEXT("movement_budget"));
-    Dice->GetObjectField(TEXT("original_result"))->SetObjectField(TEXT("spec"), Request->GetObjectField(TEXT("spec")));
-    Budget->SetObjectField(TEXT("modified_roll"), Roll->GetObjectField(TEXT("modified_roll")));
-    for (const TCHAR* Key : {TEXT("source_decision_request_id"), TEXT("source_decision_result_id")})
-    { Proposal->SetField(Key, Request->TryGetField(Key)); }
-    for (const TCHAR* Key : {TEXT("movement_budget"), TEXT("reachable_target_distances_inches")})
-    {
-        Roll->SetField(Key, Payload->TryGetField(Key));
-        Context->SetField(Key, Payload->TryGetField(Key));
-    }
-    Context->SetObjectField(TEXT("charge_roll"), Roll);
+    PopulateChargeRoll(Proposal, Payload);
     View->SetField(TEXT("public_army_rosters"), Example->TryGetField(TEXT("public_army_rosters")));
     View->SetObjectField(TEXT("pending_decision"), Pending);
     View->SetObjectField(TEXT("pending_proposal"), Proposal);
@@ -3278,6 +3292,208 @@ struct FPileInControl
             State.Deployment.IsSet() && State.Deployment->IsPileIn() && State.Deployment->Members.Num() == 1;
     }
 };
+}
+
+namespace LiveCoreChargeDeclineTest
+{
+// Use the ordinary two-member fixture with the public cards and B's Charge roll.
+bool Build(FAutomationTestBase& Test, FPileInControl& C, const FString& GameId)
+{
+    if (!C.Build(Test, true)) { return false; }
+    auto ForB = [](FString Text)
+    {
+        Text.ReplaceInline(TEXT("player-a"), TEXT("player-b"));
+        Text.ReplaceInline(TEXT("Alpha"), TEXT("@charger"));
+        Text.ReplaceInline(TEXT("carrier"), TEXT("Alpha"));
+        Text.ReplaceInline(TEXT("@charger"), TEXT("carrier"));
+        return Text;
+    };
+    TSharedPtr<FJsonObject> Targets, Extra;
+    E01::FReadError ParseError;
+    const FString PublicData = TEXT(R"({
+        "unit_display_by_id":{
+            "Alpha":{"unit_instance_id":"Alpha","model_instance_ids":["m1"],"owner_player_id":"player-a",
+                "visible_status":"visible","redaction":{"hidden":false,"reason":null},"datasheet_id":"000002642"},
+            "carrier":{"unit_instance_id":"carrier","model_instance_ids":["m5"],"owner_player_id":"player-b",
+                "visible_status":"visible","redaction":{"hidden":false,"reason":null},"datasheet_id":"000002642"}
+        },
+        "model_display_by_id":{
+            "m1":{"unit_instance_id":"Alpha","model_instance_id":"m1","starting_wounds":24,"wounds_remaining":24,
+                "visible_status":"visible","redaction":{"hidden":false,"reason":null},"datasheet_id":"000002642"},
+            "m5":{"unit_instance_id":"carrier","model_instance_id":"m5","starting_wounds":24,"wounds_remaining":24,
+                "visible_status":"visible","redaction":{"hidden":false,"reason":null},"datasheet_id":"000002642"}
+        },
+        "public_command_point_ledgers":[{"player_id":"player-a","command_points":2,"transactions":[]},
+            {"player_id":"player-b","command_points":2,"transactions":[]}],
+        "public_victory_point_ledgers":[{"player_id":"player-a","victory_points":0,"transactions":[]},
+            {"player_id":"player-b","victory_points":0,"transactions":[]}],
+        "nested_interaction_requests":[]
+    })");
+    if (!Test.TestTrue(TEXT("Synthetic public Charge data"),
+        E01::ParseObject(ForB(ChargeMoveDecisionFixture()), C.Pending, ParseError) &&
+        E01::ParseObject(ForB(ChargeTargetDecisionFixture()), Targets, ParseError) &&
+        E01::ParseObject(PublicData, Extra, ParseError))) { return false; }
+    for (const auto& Pair : Extra->Values) { C.View->SetField(Pair.Key, Pair.Value); }
+    C.Proposal = C.Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+    C.Request = C.Pending->GetStringField(TEXT("request_id"));
+    PopulateChargeRoll(C.Proposal, Targets->GetObjectField(TEXT("payload")));
+    const auto Charge = C.Proposal->GetObjectField(TEXT("context"))->GetObjectField(TEXT("charge_roll"));
+    for (const auto& Part : {C.Root, C.View, C.Proposal, Charge->GetObjectField(TEXT("request"))})
+    { Part->SetStringField(TEXT("game_id"), GameId); }
+    C.View->SetObjectField(TEXT("pending_decision"), C.Pending);
+    C.View->SetObjectField(TEXT("pending_proposal"), C.Proposal);
+    C.View->SetStringField(TEXT("current_battle_phase"), TEXT("charge"));
+    C.State.bHasSession = true;
+    C.State.SessionId = C.Root->GetStringField(TEXT("session_id"));
+    return true;
+}
+
+FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId)
+{
+    FPileInControl C;
+    if (!Build(Test, C, GameId)) { return {}; }
+    C.Root->SetStringField(TEXT("session_id"), SessionId);
+    return Serialize(C.Root.ToSharedRef());
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeDecline494Test,
+    "Warhammer.LiveCore.Unit.Charge.Decline494", LiveSessionTestFlags)
+bool FLiveCoreChargeDecline494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreProtocol;
+    using namespace Warhammer::LiveCore;
+    FPileInControl C;
+    if (!LiveCoreChargeDeclineTest::Build(*this, C, TEXT("game-1"))) { return false; }
+    FString Error;
+    auto Read = [&](ECoreProfile Version)
+    {
+        return ReadProjection(Serialize(C.Root.ToSharedRef()), C.State.SessionId, C.State, Error, C.Actor,
+            TEXT("game-1"), nullptr, nullptr, Version);
+    };
+    auto Offered = [&]()
+    {
+        return C.State.Deployment && CanDeclineChargeMove(C.State, *C.State.Deployment);
+    };
+    const TArray<FDeploymentRow> Rows = {{TEXT("m5"), TEXT("19"), TEXT("12.5"), TEXT("180")}};
+    const FString Id = TEXT("charge-decline-494");
+    FDeploymentDraft Draft;
+    if (!TestTrue(TEXT("The default retains just the original path editor"),
+        Read(ECoreProfile::Core493) && C.State.Deployment && C.State.Deployment->IsChargeMove() &&
+        !Offered() && !Draft.ReviewChargeDecline(C.State, Rows) &&
+        MakeChargeMoveDecline(C.State, *C.State.Deployment, Id).IsEmpty() &&
+        Draft.Review(*C.State.Deployment, Rows) && !MakeDeploymentCommand(*Draft.Offer, Id, Draft.Poses).IsEmpty()))
+    { return false; }
+    Draft.Edit();
+    if (!TestTrue(TEXT("49.4 retains path review and gives B a distinct no-move review"),
+        Read(ECoreProfile::Core494) && Offered() && !C.State.Deployment->AllowsStay() &&
+        !Draft.ReviewStay(*C.State.Deployment, Rows) && Draft.Review(*C.State.Deployment, Rows) &&
+        !Draft.ReviewChargeDecline(C.State, Rows))) { return false; }
+    E01::FCommandEnvelope Command;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("A normal move still carries the committed target and witness"),
+        E01::ReadCommandEnvelope(MakeDeploymentCommand(*Draft.Offer, Id, Draft.Poses), Command, ParseError,
+            E01::EWireProfile::Contract49))) { return false; }
+    const auto Path = Command.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    TestTrue(TEXT("Unchanged target and path"), Path->HasTypedField<EJson::Object>(TEXT("witness")) &&
+        Path->GetArrayField(TEXT("charge_target_unit_instance_ids")).Num() == 1 &&
+        Path->GetArrayField(TEXT("charge_target_unit_instance_ids"))[0]->AsString().Equals(C.Target, ESearchCase::CaseSensitive));
+    Draft.Edit();
+    const TArray<FDeploymentRow> Partial = {{TEXT("m5"), TEXT("unfinished"), TEXT(""), TEXT("180")}};
+    if (!TestTrue(TEXT("Decline ignores coordinates but preserves unsent path text for Edit"),
+        !Draft.ReviewChargeDecline(C.State, {}) && Draft.ReviewChargeDecline(C.State, Partial) &&
+        Draft.Stage == FDeploymentDraft::EStage::Review && !Draft.ReviewChargeDecline(C.State, Rows) &&
+        Draft.Poses.IsEmpty() && Draft.Offer && Draft.PlacementChoice() == ELiveCorePlacementChoice::DeclineCharge &&
+        MakeDeploymentCommand(*Draft.Offer, Id, {}, Draft.PlacementChoice()).IsEmpty())) { return false; }
+    const auto First = *Draft.Offer;
+    Draft.Edit();
+    TestTrue(TEXT("Editing removes confirmation"), !Draft.Offer && Draft.Rows.Num() == 1 &&
+        Draft.Rows[0].X == TEXT("unfinished") && Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered);
+    if (!TestTrue(TEXT("Binding uses Core's exact request and same-viewer revision"),
+        E01::ReadCommandEnvelope(MakeChargeMoveDecline(C.State, First, Id), Command, ParseError,
+            E01::EWireProfile::Contract49) &&
+        Command.SessionId.Equals(C.State.SessionId, ESearchCase::CaseSensitive) &&
+        Command.CommandId.Equals(Id, ESearchCase::CaseSensitive) && Command.ExpectedSessionRevision == First.Revision &&
+        Command.ResultId && Command.ResultId->Equals(Id + TEXT("-result"), ESearchCase::CaseSensitive) &&
+        Command.RequestId && Command.RequestId->Equals(C.Request, ESearchCase::CaseSensitive) &&
+        Command.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Submission = Command.Json->GetObjectField(TEXT("submission"));
+    const auto Body = Submission->GetObjectField(TEXT("payload"));
+    TestTrue(TEXT("Exactly six Charge fields, empty targets and no witness"), Submission->Values.Num() == 2 &&
+        Body->Values.Num() == 6 && !Body->HasField(TEXT("witness")) &&
+        Body->GetStringField(TEXT("proposal_request_id")).Equals(C.Request, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("unit_instance_id")).Equals(C.Unit, ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("proposal_kind")).Equals(TEXT("charge_move"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_phase_action")).Equals(TEXT("charge_move"), ESearchCase::CaseSensitive) &&
+        Body->GetStringField(TEXT("movement_mode")).Equals(TEXT("charge"), ESearchCase::CaseSensitive) &&
+        Body->HasTypedField<EJson::Array>(TEXT("charge_target_unit_instance_ids")) &&
+        Body->GetArrayField(TEXT("charge_target_unit_instance_ids")).IsEmpty());
+    auto Block = [&](const TCHAR* Label, auto Change)
+    {
+        auto State = C.State;
+        Change(State);
+        TestTrue(Label, !CanDeclineChargeMove(State, First) && MakeChargeMoveDecline(State, First, Id).IsEmpty());
+    };
+    Block(TEXT("Session"), [](auto& S) { S.SessionId += TEXT("-other"); });
+    Block(TEXT("Viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-a"); });
+    Block(TEXT("Request"), [](auto& S) { S.RequestId += TEXT("-other"); });
+    Block(TEXT("Game"), [](auto& S) { S.Deployment->GameId += TEXT("-other"); });
+    Block(TEXT("Target"), [](auto& S) { S.Deployment->ChargeTargetId += TEXT("-other"); });
+    Block(TEXT("Proposal"), [](auto& S) { S.Deployment->ProposalDigest.Reset(); });
+    Block(TEXT("Board"), [](auto& S) { S.Deployment->ChargeBoardDigest.Reset(); });
+    Block(TEXT("Session revision"), [](auto& S) { ++S.SessionRevision; });
+    Block(TEXT("Projection revision"), [](auto& S) { ++S.ProjectionRevision; });
+    Block(TEXT("Delivery"), [](auto& S) { ++S.ProjectionVersion; });
+    Block(TEXT("Unknown"), [](auto& S) { S.bUnknown = true; });
+    Block(TEXT("Busy"), [](auto& S) { S.bBusy = true; });
+    Block(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Block(TEXT("Reconcile"), [](auto& S) { S.bCanReconcile = true; });
+    Block(TEXT("Invalidated"), [](auto& S) { LiveCoreProtocol::InvalidateProjectionPresentation(S); });
+    TestTrue(TEXT("Refresh invalidates the old control"), Draft.ReviewChargeDecline(C.State, Rows) &&
+        Read(ECoreProfile::Core494) && Offered() && C.State.ProjectionRevision == First.Revision &&
+        MakeChargeMoveDecline(C.State, First, Id).IsEmpty());
+    Draft.OnSessionChanged(C.State);
+    TestTrue(TEXT("No retained confirmation"), !Draft.Offer && Draft.Rows.IsEmpty() &&
+        Draft.Stage == FDeploymentDraft::EStage::Editing);
+    C.State.ProjectionVersion = First.ChargeDecline->ProjectionVersion - 1;
+    TestTrue(TEXT("Returning through a handoff cannot revive a same-number delivery"),
+        Read(ECoreProfile::Core494) && Offered() && C.State.ProjectionVersion == First.ChargeDecline->ProjectionVersion &&
+        !CanDeclineChargeMove(C.State, First));
+
+    auto Reject = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Original = Row->TryGetField(Key);
+        Row->SetField(Key, Value);
+        TestTrue(Label, Read(ECoreProfile::Core494) && !Offered());
+        Row->SetField(Key, Original);
+    };
+    const auto Context = C.Proposal->GetObjectField(TEXT("context"));
+    const auto Wrong = MakeShared<FJsonValueString>(TEXT("different"));
+    const auto UI = C.Pending->GetObjectField(TEXT("interaction"));
+    Reject(TEXT("Other game"), C.Root, TEXT("game_id"), Wrong);
+    Reject(TEXT("Other phase"), C.View, TEXT("current_battle_phase"), Wrong);
+    Reject(TEXT("Nested offer"), C.View, TEXT("nested_interaction_requests"), MakeShared<FJsonValueNull>());
+    Reject(TEXT("Required target"), Context, TEXT("charge_move_required_target_unit_instance_ids"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueString>(C.Target)}));
+    Reject(TEXT("Unknown requirement"), Context, TEXT("charge_move_required_target_unit_instance_ids"), MakeShared<FJsonValueNull>());
+    const auto Required = Context->TryGetField(TEXT("charge_move_required_target_unit_instance_ids"));
+    Context->RemoveField(TEXT("charge_move_required_target_unit_instance_ids"));
+    TestTrue(TEXT("Missing required-target list cannot imply optionality"), Read(ECoreProfile::Core494) && !Offered());
+    Context->SetField(TEXT("charge_move_required_target_unit_instance_ids"), Required);
+    Reject(TEXT("Reused decision identity"), Context->GetObjectField(TEXT("target_selection")),
+        TEXT("result_id"), MakeShared<FJsonValueString>(C.Request));
+    Reject(TEXT("Wrong path schema"), UI->GetObjectField(TEXT("constraints")), TEXT("proposal_schema_ref"), Wrong);
+    Reject(TEXT("Wrong variant schema"), UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject(),
+        TEXT("proposal_schema_ref"), Wrong);
+    Reject(TEXT("Wrong target card"), C.View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(*C.Target),
+        TEXT("datasheet_id"), Wrong);
+    Reject(TEXT("Wrong mover card"), C.View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(TEXT("m5")),
+        TEXT("datasheet_id"), Wrong);
+    C.View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    C.Actor = TEXT("player-a");
+    TestTrue(TEXT("A waits without any editor"), Read(ECoreProfile::Core494) && !C.State.Deployment &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePileInProjectionTest, "Warhammer.LiveCore.Unit.Fight.PileInProjection", LiveSessionTestFlags)

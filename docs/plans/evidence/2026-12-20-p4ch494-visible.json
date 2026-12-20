@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "390a24ff1737386c081101da7b6555a9c14a5311",
+  "criteria": "ac04d71386d6f592725c6caa4c9fa007da2d8ed3",
+  "runtimeSource": "bbf60946bfadbedb87dc0fc4703a58a55e2efe2b",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 994988721,
+    "executableSha256": "667e41c504c33f85e676068d27764338f6b5e63c18f673babe37ca62d20c6b61",
+    "inventory": {
+      "privatePath": ".local/development/p4ch494-outside-copy.json",
+      "sha256": "ac503d261f5f093f365da407c89b3ec09933fbe70666e08b3dcd21f52de7af50"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4ch494-package-result.json",
+      "sha256": "94f773274e505840b274604f5102d5474b567d9256c9fd9f6989c54ada094899"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "cd7888758adf568ec29baed2b81153b413917dce",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4ch494-visible-20261220T111822Z-13f556d165764e56a377e80cc6b6bb14/result.json",
+    "sha256": "3b614cc45719823a171847d6070b023831551709dba83dcabb065ea0cfb79d7e"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T11:18:22.1088699Z",
+    "finishedUtc": "2026-12-20T11:20:31.4029806Z",
+    "gameLifetimeSeconds": 126.5698244,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 20,
+    "index": {
+      "privatePath": ".local/development/p4ch494-visible-captures/index.json",
+      "sha256": "dcfc09166e5a5010ef9eacebeea444fcb92a727a39ba5fed4286a763a9c49635"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4ch494-screen-verify.json",
+    "sha256": "925c13fbce5e4aa80bf29b8e894a6dcef6da64e66f5c457deff154db5d8bb8bd"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4ch494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T11:20:33.7027538Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4ch494-visible-20261220T111822Z-13f556d165764e56a377e80cc6b6bb14/native.log",
+    "sha256": "e2a1e0bc9b995dc5661c29565ed0a0f40b44c32c6f899d2f8c1806ec9dc8a4ef"
+  },
+  "closeMarkers": 1,
+  "P4-CH2-V1": "At 1201 × 721, B’s path editor showed the charging vehicle, A’s committed target and a 7.00-inch limit. Review explained staying in place without Fights First. Cancel restored the editor at zero acceptances. Both handoffs hid the board. A waited and B returned with no pending confirmation.",
+  "P4-CH2-V2": "B reviewed again and confirmed once. HTTP 200 and one acceptance led to Command with B waiting. The inspector showed both vehicles still in place with 24 of 24 wounds and the HUD showed 2 CP each. The private handoff opened A’s Blessings options, including No Blessing, with none selected.",
+  "limits": "Windows x64. One optional Charge Move case with a single committed target. No other movement changes or subsequent Blessings submission. Linux remains untested."
+}

@@ -42,6 +42,35 @@ bool RowsMatch(const FLiveCoreDeploymentRequest& Current, const TArray<FDeployme
 }
 }
 
+bool FDeploymentDraft::ReviewChargeDecline(const FLiveCoreState& State, TArray<FDeploymentRow> InRows)
+{
+    if (Stage != EStage::Editing || Choice != ELiveCorePlacementChoice::Offered || !State.Deployment ||
+        !LiveCoreProtocol::CanDeclineChargeMove(State, *State.Deployment) || !RowsMatch(*State.Deployment, InRows))
+    { return false; }
+    Rows = MoveTemp(InRows); // Edit can restore a partial path. No coordinates enter the decline.
+    Poses.Reset();
+    Error.Reset();
+    Offer = State.Deployment;
+    Choice = ELiveCorePlacementChoice::DeclineCharge;
+    Stage = EStage::Review;
+    return true;
+}
+
+bool FDeploymentDraft::ConfirmChargeDecline(FLiveCoreSession& Session)
+{
+    if (Stage != EStage::Review || Choice != ELiveCorePlacementChoice::DeclineCharge || !Offer ||
+        !Poses.IsEmpty() || !RowsMatch(*Offer, Rows) || !LiveCoreProtocol::CanDeclineChargeMove(Session.GetState(), *Offer))
+    { return false; }
+    const auto Current = *Offer; // Dispatch synchronously invalidates the panel and its review.
+    Stage = EStage::Submitted;
+    if (!Session.SubmitChargeMoveDecline(Current))
+    {
+        Edit();
+        return false;
+    }
+    return true;
+}
+
 bool FDeploymentDraft::ReviewStay(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows)
 {
     if (Stage != EStage::Editing || !Current.AllowsStay() || !Current.HasPlacementContext() ||
@@ -138,7 +167,8 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
 void FDeploymentDraft::Edit()
 {
     Stage = EStage::Editing;
-    if (Choice == ELiveCorePlacementChoice::Stay) { Choice = ELiveCorePlacementChoice::Offered; }
+    if (Choice == ELiveCorePlacementChoice::Stay || Choice == ELiveCorePlacementChoice::DeclineCharge)
+    { Choice = ELiveCorePlacementChoice::Offered; }
     Offer.Reset();
     Poses.Reset();
     Error.Reset();
@@ -146,6 +176,12 @@ void FDeploymentDraft::Edit()
 
 void FDeploymentDraft::OnSessionChanged(const FLiveCoreState& State)
 {
+    if (Choice == ELiveCorePlacementChoice::DeclineCharge)
+    {
+        // Never preserve a no-move review as an editable or replayable path.
+        *this = FDeploymentDraft();
+        return;
+    }
     if (Stage == EStage::Submitted && Offer.IsSet() && State.bHasSession && !State.bHandoffPending &&
         State.SessionId.Equals(Offer->SessionId, ESearchCase::CaseSensitive) &&
         State.ViewerPlayerId.Equals(Offer->PlayerId, ESearchCase::CaseSensitive) &&

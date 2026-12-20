@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "LiveCore/LiveCoreAttackOutcome.h"
 
+namespace Warhammer::LiveCore { struct FDeploymentDraft; }
 class IHttpRequest;
 
 enum class ELiveCoreUnitLocation : uint8 { Battlefield, Reserve, Embarked };
@@ -214,7 +215,13 @@ struct FLiveCoreDeploymentPose
 enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, NormalMove, Advance, DeepStrike, StrategicReserves, TacticalDisembark, RapidDisembark, ScoutReserveSetup, ChargeMove, PileIn, Consolidate, OrderedRetreat, DesperateEscape, RangerMove, FlittingShadows, SwiftAsTheWind, FurySurge };
 // A reviewed selection never changes the action or mode that Core originally issued.
 // Stay is an explicit Fight movement answer with no destination. Cancel remains local.
-enum class ELiveCorePlacementChoice : uint8 { Offered, Combat, Stay };
+enum class ELiveCorePlacementChoice : uint8 { Offered, Combat, Stay, DeclineCharge };
+
+// Identity is unique per projection, even after a handoff resets the delivery counter.
+struct FLiveCoreChargeDecline
+{
+    uint64 ProjectionVersion;
+};
 
 // A single-component ground offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
@@ -255,6 +262,7 @@ struct FLiveCoreDeploymentRequest
     FString FuryBoardDigest;
     int32 FuryLimitInches = 0;
     FString ChargeTargetId;
+    TSharedPtr<const FLiveCoreChargeDecline> ChargeDecline;
     FString ChargeBoardDigest;
     double ChargeLimitInches = 0.0;
     FString PileInTargetId;
@@ -813,6 +821,8 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
 FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId);
 const FLiveCoreStratagemTarget* ReviewableStratagem(const FLiveCoreState& State);
 FString MakeStratagemUse(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId);
+bool CanDeclineChargeMove(const FLiveCoreState& State, const FLiveCoreDeploymentRequest& Offer);
+FString MakeChargeMoveDecline(const FLiveCoreState& State, const FLiveCoreDeploymentRequest& Offer, const FString& CommandId);
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
     const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered);
 }
@@ -859,6 +869,8 @@ public:
 private:
     friend class FLiveCoreStratagemReview;
     bool SubmitStratagemUse(const FLiveCoreDeclineOffer& Offer);
+    friend struct Warhammer::LiveCore::FDeploymentDraft;
+    bool SubmitChargeMoveDecline(const FLiveCoreDeploymentRequest& Offer);
     enum class ECredential { Administrator, Player };
     struct FPendingCommand
     {
@@ -870,6 +882,7 @@ private:
         FString ViewerPlayerId = TEXT("player-a");
         // Retain the exact reviewed scope separately from the immutable HTTP body.
         TOptional<FLiveCoreDeploymentRequest> Deployment;
+        bool bChargeMoveDecline = false;
         FString InvalidDeploymentResponse;
         bool bStratagemDecline = false;
         bool bCounterUse = false;
@@ -905,6 +918,7 @@ private:
 #if WITH_DEV_AUTOMATION_TESTS
     friend struct FLiveCoreSessionCreationTestAccess;
     friend struct FLiveCoreSessionIntegrationTestAccess;
+    friend struct FLiveCoreChargeDeclineTestAccess;
     friend struct FLiveCoreOpenBTestAccess;
     friend struct FLiveCoreCounterTestAccess;
     friend struct FLiveCoreOverwatchTestAccess;
