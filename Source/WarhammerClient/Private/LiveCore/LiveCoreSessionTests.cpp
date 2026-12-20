@@ -6325,6 +6325,243 @@ bool FLiveCoreChargePair494Test::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace LiveCoreChargePairTest
+{
+bool BuildMove(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    using FIds = TArray<TSharedPtr<FJsonValue>>;
+    TSharedPtr<FJsonObject> Pending, Roster;
+    FString Text;
+    E01::FReadError ParseError;
+    if (!LiveCoreChargePairTest::Build(Test, Root) ||
+        !LoadSelected(Test, TEXT("contracts/examples/projections/initial_setup_view_player1.json"), Text) ||
+        !Test.TestTrue(TEXT("Synthetic path request and public roster"), E01::ParseObject(Text, Roster, ParseError) &&
+            E01::ParseObject(ChargeMoveDecisionFixture(), Pending, ParseError))) { return false; }
+
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto BoardUI = Board->GetObjectField(TEXT("interaction"));
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Targets = View->GetObjectField(TEXT("pending_decision"));
+    const auto Proposal = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    const auto Selection = Context->GetObjectField(TEXT("target_selection"));
+    const FString Game = Root->GetStringField(TEXT("game_id"));
+    const TCHAR* Reachable = TEXT("reachable_target_unit_instance_ids");
+    const auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    const auto First = Str(TEXT("carrier")), Second = Str(TEXT("sentinel"));
+    const FIds Pair{First, Second};
+    PopulateChargeRoll(Proposal, Targets->GetObjectField(TEXT("payload")));
+    Proposal->SetStringField(TEXT("game_id"), Game);
+    Context->SetArrayField(Reachable, Pair);
+    Selection->SetField(TEXT("request_id"), Targets->TryGetField(TEXT("request_id")));
+    View->SetField(TEXT("public_army_rosters"), Roster->TryGetField(TEXT("public_army_rosters")));
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    View->SetObjectField(TEXT("pending_proposal"), Proposal);
+    BoardUI->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    Selection->SetArrayField(TEXT("target_ids"), Pair);
+    View->SetArrayField(TEXT("nested_interaction_requests"), {});
+    auto Charger = Models->GetObjectField(TEXT("m1"));
+    const auto Shape = Charger->GetObjectField(TEXT("geometry"))->GetObjectField(TEXT("support_shape"));
+    Shape->SetStringField(TEXT("kind"), TEXT("rectangle"));
+    Shape->SetField(TEXT("radius_inches"), MakeShared<FJsonValueNull>());
+    Shape->SetNumberField(TEXT("length_inches"), 2);
+    Shape->SetNumberField(TEXT("width_inches"), 2);
+    Charger->GetObjectField(TEXT("pose"))->SetNumberField(TEXT("facing_degrees"), 0);
+    // The distances are the values Core issued. No client path solver is involved.
+    const auto Place = [&](const TCHAR* Id, double X, double Y)
+    {
+        const auto Point = Models->GetObjectField(Id)->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"));
+        Point->SetNumberField(TEXT("x_inches"), X);
+        Point->SetNumberField(TEXT("y_inches"), Y);
+    };
+    Place(TEXT("m1"), 2, 3);
+    Place(TEXT("m5"), 10.25, 3);
+    Place(TEXT("m2"), 8.52, 5.61);
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargePairMove494Test,
+    "Warhammer.LiveCore.Unit.Charge.PairMove494", LiveSessionTestFlags)
+bool FLiveCoreChargePairMove494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreProtocol;
+    using namespace Warhammer::LiveCore;
+    using Presentation = ELiveCoreDecisionPresentation;
+    using FIds = TArray<TSharedPtr<FJsonValue>>;
+    TSharedPtr<FJsonObject> Root;
+    FString Error;
+    E01::FReadError ParseError;
+    if (!LiveCoreChargePairTest::BuildMove(*this, Root)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto BoardUI = Board->GetObjectField(TEXT("interaction"));
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Proposal = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("proposal_request"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    const auto Selection = Context->GetObjectField(TEXT("target_selection"));
+    const FString Session = Root->GetStringField(TEXT("session_id"));
+    const FString Game = Root->GetStringField(TEXT("game_id"));
+    const TCHAR* Reachable = TEXT("reachable_target_unit_instance_ids");
+    const TCHAR* Selected = TEXT("target_ids");
+    const TCHAR* Gaps = TEXT("reachable_target_distances_inches");
+    const auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
+    const auto List = [](FIds Ids) { return MakeShared<FJsonValueArray>(MoveTemp(Ids)); };
+    const auto First = Str(TEXT("carrier")), Second = Str(TEXT("sentinel"));
+    const FIds Pair{First, Second};
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Session;
+    const auto Read = [&]() { return ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error,
+        TEXT("player-a"), Game, nullptr, nullptr, ECoreProfile::Core494); };
+    const auto Default = [&]() { return ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error,
+        TEXT("player-a"), Game); };
+    const auto Unsupported = [&]() { return State.DecisionPresentation == Presentation::ParameterizedUnsupported &&
+        !State.Deployment && State.Options.IsEmpty() && !State.ChargeTarget; };
+    FDeploymentDraft Draft;
+    const auto Check = [&](const FIds& Ids, const TCHAR* X, const TCHAR* Y)
+    {
+        Selection->SetArrayField(Selected, Ids);
+        if (!Default() || !Unsupported() || !Read() || State.DecisionPresentation != Presentation::Deployment ||
+            !State.Deployment || !State.Options.IsEmpty() || State.ChargeTarget || State.ChargeRoll) { return false; }
+        const auto& Offer = *State.Deployment;
+        Draft.Edit();
+        const FString Other = Ids.Num() == 2 ? Ids[1]->AsString() : FString();
+        if (!Offer.IsChargeMove() || !Offer.bTwoReachable || Offer.ChargeLimitInches != 7.0 ||
+            !Offer.ChargeTargetId.Equals(Ids[0]->AsString(), ESearchCase::CaseSensitive) ||
+            !Offer.SecondChargeTargetId.Equals(Other, ESearchCase::CaseSensitive) || Offer.ChargeDecline ||
+            !Draft.Review(Offer, {{TEXT("m1"), X, Y, TEXT("0")}}) || !Draft.Offer || !Draft.Offer->Matches(Offer))
+        { return false; }
+        E01::FCommandEnvelope Command;
+        if (!E01::ReadCommandEnvelope(MakeDeploymentCommand(*Draft.Offer, TEXT("pair-move"), Draft.Poses),
+            Command, ParseError, E01::EWireProfile::Contract49) || !Command.RequestId ||
+            !Command.RequestId->Equals(TEXT("view-request-Move"), ESearchCase::CaseSensitive) ||
+            Command.ExpectedSessionRevision != State.ProjectionRevision) { return false; }
+        const auto Body = Command.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+        const auto& Sent = Body->GetArrayField(TEXT("charge_target_unit_instance_ids"));
+        if (Body->Values.Num() != 7 || Sent.Num() != Ids.Num() ||
+            !Body->HasTypedField<EJson::Object>(TEXT("witness"))) { return false; }
+        for (int32 Index = 0; Index < Sent.Num(); ++Index)
+        {
+            if (Sent[Index]->Type != EJson::String ||
+                !Sent[Index]->AsString().Equals(Ids[Index]->AsString(), ESearchCase::CaseSensitive)) { return false; }
+        }
+        const auto& Paths = Body->GetObjectField(TEXT("witness"))->GetArrayField(TEXT("model_paths"));
+        return Paths.Num() == 1 && Paths[0]->Type == EJson::Object &&
+            Paths[0]->AsObject()->GetStringField(TEXT("model_id")).Equals(TEXT("m1"), ESearchCase::CaseSensitive) &&
+            Paths[0]->AsObject()->GetArrayField(TEXT("poses")).Num() == 2;
+    };
+    TestTrue(TEXT("49.4 sends only the first enemy"), Check({First}, TEXT("8.25"), TEXT("3")));
+    TestTrue(TEXT("49.4 sends only the second enemy"), Check({Second}, TEXT("5.8"), TEXT("5.85")));
+    if (!TestTrue(TEXT("49.4 sends both selected enemies in order"), Check(Pair, TEXT("8.25"), TEXT("5"))))
+    { return false; }
+    const auto Reviewed = *Draft.Offer;
+    auto Changed = Reviewed;
+    Changed.SecondChargeTargetId = TEXT("Sentinel");
+    TestFalse(TEXT("Second target case binds review"), Reviewed.Matches(Changed));
+    Changed.SecondChargeTargetId = Changed.ChargeTargetId;
+    TestTrue(TEXT("No duplicate target command"), MakeDeploymentCommand(Changed, TEXT("duplicate"), Draft.Poses).IsEmpty());
+    Changed = Reviewed;
+    Changed.bTwoReachable = false;
+    TestFalse(TEXT("Reachability binds review"), Reviewed.Matches(Changed));
+    TestTrue(TEXT("Unchanged authority matches after refresh"), Read() && State.Deployment && Reviewed.Matches(*State.Deployment));
+    Draft.OnSessionChanged(State);
+    TestTrue(TEXT("Refresh drops confirmation"), !Draft.Offer && Draft.Poses.IsEmpty() &&
+        Draft.Stage == FDeploymentDraft::EStage::Editing);
+    Selection->SetArrayField(Selected, {First});
+    TestTrue(TEXT("A different commitment expires review at the same revision"), Read() && State.Deployment &&
+        State.ProjectionRevision == Reviewed.Revision && !Reviewed.Matches(*State.Deployment));
+    Selection->SetArrayField(Selected, Pair);
+    const auto EnemyPose = Models->GetObjectField(TEXT("m2"))->GetObjectField(TEXT("pose"));
+    EnemyPose->SetNumberField(TEXT("facing_degrees"), 90);
+    TestTrue(TEXT("A changed second enemy expires review"), Read() && State.Deployment && !Reviewed.Matches(*State.Deployment));
+    EnemyPose->SetNumberField(TEXT("facing_degrees"), 0);
+    if (!TestTrue(TEXT("Original pair restored"), Read() && State.Deployment && Reviewed.Matches(*State.Deployment)))
+    { return false; }
+
+    // Both proposal copies change together except for the explicit stale-copy check.
+    const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key,
+        const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Row->TryGetField(Key);
+        Row->SetField(Key, Value);
+        TestTrue(Label, Read() && Unsupported());
+        Row->SetField(Key, Saved);
+    };
+    Block(TEXT("Empty selection"), Selection, Selected, List({}));
+    Block(TEXT("Duplicate selection"), Selection, Selected, List({First, First}));
+    Block(TEXT("Reversed commitment"), Selection, Selected, List({Second, First}));
+    Block(TEXT("Wrong target case"), Selection, Selected, List({First, Str(TEXT("Sentinel"))}));
+    Block(TEXT("Unreachable singleton"), Selection, Selected, List({Str(TEXT("other"))}));
+    Block(TEXT("Wrong charger"), Selection, TEXT("unit_instance_id"), Str(TEXT("alpha")));
+    Block(TEXT("Reused selection result"), Selection, TEXT("result_id"), Str(TEXT("view-request-Targets")));
+    Block(TEXT("Wrong path variant"), Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("display_hints")),
+        TEXT("confirm_label"), Str(TEXT("Submit Placement")));
+    Block(TEXT("Reused move request"), Selection, TEXT("request_id"), Str(TEXT("view-request-Move")));
+    Block(TEXT("Duplicate reachability"), Context, Reachable, List({First, First}));
+    Block(TEXT("Reversed reachability"), Context, Reachable, List({Second, First}));
+    Block(TEXT("Mandatory target"), Context, TEXT("charge_move_required_target_unit_instance_ids"), List({Second}));
+    Block(TEXT("Wrong budget"), Context, TEXT("maximum_distance_inches"), MakeShared<FJsonValueNumber>(8));
+    Block(TEXT("Wrong rolling player"), Context->GetObjectField(TEXT("charge_roll"))->GetObjectField(TEXT("request")),
+        TEXT("player_id"), Str(TEXT("player-b")));
+    Block(TEXT("Stale board request"), BoardUI, TEXT("request_id"), Str(TEXT("view-request-Targets")));
+    Block(TEXT("Wrong phase"), View, TEXT("current_battle_phase"), Str(TEXT("fight")));
+    const auto Distances = Context->GetObjectField(Gaps);
+    const auto Old = MakeShared<FJsonObject>(*Distances);
+    Old->SetNumberField(TEXT("sentinel"), 5.0);
+    Block(TEXT("Stale roll distance"), Context->GetObjectField(TEXT("charge_roll")), Gaps, MakeShared<FJsonValueObject>(Old));
+    Block(TEXT("Negative distance in every copy"), Distances, TEXT("sentinel"), MakeShared<FJsonValueNumber>(-1));
+    Block(TEXT("Second enemy outside the issued limit"), Distances, TEXT("sentinel"), MakeShared<FJsonValueNumber>(7.5));
+    TSharedPtr<FJsonObject> Stale;
+    if (!E01::ParseObject(Serialize(Proposal.ToSharedRef()), Stale, ParseError)) { return false; }
+    Stale->GetObjectField(TEXT("context"))->GetObjectField(TEXT("target_selection"))->SetArrayField(Selected, {Second});
+    Block(TEXT("Two individually valid proposals disagree"), View, TEXT("pending_proposal"), MakeShared<FJsonValueObject>(Stale));
+    Selection->SetArrayField(Selected, {First});
+    const auto Enemy = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(TEXT("sentinel"));
+    Enemy->SetStringField(TEXT("owner_player_id"), TEXT("player-a"));
+    Block(TEXT("Unselected enemy must still be hostile"), Models->GetObjectField(TEXT("m2")),
+        TEXT("owner_player_id"), Str(TEXT("player-a")));
+    Enemy->SetStringField(TEXT("owner_player_id"), TEXT("player-b"));
+    Context->SetArrayField(Reachable, {First});
+    Distances->RemoveField(TEXT("sentinel"));
+    const auto Place = [&](const TCHAR* Id, double X, double Y)
+    {
+        const auto Point = Models->GetObjectField(Id)->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"));
+        Point->SetNumberField(TEXT("x_inches"), X);
+        Point->SetNumberField(TEXT("y_inches"), Y);
+    };
+    Place(TEXT("m2"), 2, 20);
+    TestTrue(TEXT("The original one-enemy editor remains on both profiles"), Default() && State.Deployment &&
+        !State.Deployment->bTwoReachable && State.Deployment->SecondChargeTargetId.IsEmpty() && Read() &&
+        State.Deployment && !State.Deployment->bTwoReachable && State.Deployment->SecondChargeTargetId.IsEmpty());
+
+    // Give the third reachable unit its own model and public cards.
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Cards = View->GetObjectField(TEXT("model_display_by_id"));
+    TSharedPtr<FJsonObject> Third;
+    if (!E01::ParseObject(Serialize(Models->GetObjectField(TEXT("m2")).ToSharedRef()), Third, ParseError)) { return false; }
+    const TSharedPtr<FJsonObject> Group = MakeShared<FJsonObject>(*Units->GetObjectField(TEXT("sentinel")));
+    const TSharedPtr<FJsonObject> Card = MakeShared<FJsonObject>(*Cards->GetObjectField(TEXT("m2")));
+    for (const auto& Row : {Third, Group, Card})
+    { Row->SetStringField(TEXT("unit_instance_id"), TEXT("third")); }
+    Third->SetStringField(TEXT("rules_unit_instance_id"), TEXT("third"));
+    Third->SetStringField(TEXT("model_instance_id"), TEXT("m3"));
+    Card->SetStringField(TEXT("model_instance_id"), TEXT("m3"));
+    Group->SetArrayField(TEXT("model_instance_ids"), {Str(TEXT("m3"))});
+    Cards->SetObjectField(TEXT("m3"), Card);
+    Units->SetObjectField(TEXT("third"), Group);
+    Models->SetObjectField(TEXT("m3"), Third);
+    Place(TEXT("m2"), 8.52, 5.61);
+    Place(TEXT("m3"), 2, 10.75);
+    Distances->SetNumberField(TEXT("sentinel"), 4.75);
+    Distances->SetNumberField(TEXT("third"), 5.75);
+    Context->SetArrayField(Reachable, {First, Second, Str(TEXT("third"))});
+    TestTrue(TEXT("Three reachable enemies stay unsupported even with one selected"), Read() && Unsupported());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeUnitProjectionTest, "Warhammer.LiveCore.Unit.Charge.UnitProjection", LiveSessionTestFlags)
 bool FLiveCoreChargeUnitProjectionTest::RunTest(const FString& Parameters)
 {

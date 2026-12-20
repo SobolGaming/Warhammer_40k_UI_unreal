@@ -32,7 +32,7 @@ public:
             !Warhammer::LiveCore::CanInspect(State) || State.bCanReconcile || State.LastHttpStatus != 200 ||
             !State.Error.IsEmpty() || !State.RecordedCommandError.IsEmpty() || !Exact(State.SessionId, Id) ||
             !Exact(State.ViewerPlayerId, bA ? PlayerA : PlayerB) || !Exact(State.Phase, TEXT("battle / charge")) ||
-            State.RequestId.IsEmpty() || State.Deployment || State.ChargeRoll || State.Overwatch || State.Counteroffensive ||
+            State.RequestId.IsEmpty() || (State.Deployment && Step != EStep::ResultB) || State.ChargeRoll || State.Overwatch || State.Counteroffensive ||
             State.Models.Num() != 3 || State.UnplacedModelCount != 0 ||
             State.Shooting || State.Melee || !State.PublicPoints || Warhammer::LiveCore::PublicPointsSummary(State).IsEmpty() ||
             State.PublicPoints->CommandA != 2 || State.PublicPoints->CommandB != 2)
@@ -133,10 +133,15 @@ private:
             !Exact(State.RequestType, TEXT("submit_movement_proposal")) ||
             Exact(State.RequestId, bA ? RequestA : Original.RequestId) ||
             State.ProjectionRevision <= (bA ? RevisionA : Original.Revision) || State.ChargeTarget || !State.Options.IsEmpty() ||
-            State.DecisionPresentation != (bA ? Presentation::OtherActor : Presentation::ParameterizedUnsupported))
-        { return Finish(TEXT("Expected B's unanswered movement request without target controls or a path editor.")); }
+            State.DecisionPresentation != (bA ? Presentation::OtherActor : Presentation::Deployment))
+        { return Finish(TEXT("Expected B's unanswered movement request without leftover target controls.")); }
         if (!bA)
         {
+            if (!State.Deployment || !State.Deployment->IsChargeMove() || !State.Deployment->bTwoReachable ||
+                !Exact(State.Deployment->ChargeTargetId, Original.TargetId) ||
+                !Exact(State.Deployment->SecondChargeTargetId, Original.SecondTargetId) ||
+                State.Deployment->ChargeLimitInches != Original.Limit)
+            { return Finish(TEXT("Missing or changed pair in the unanswered Charge Move.")); }
             if (Requests.ReceiptStatus != 200 || Requests.ReceiptRevision != State.ProjectionRevision ||
                 State.ProjectionVersion <= DeliveryB || !State.bLastCommandHasOutcome || !State.bLastCommandAccepted ||
                 !State.bLastCommandCommitted || State.AcceptedActionCount != 1)

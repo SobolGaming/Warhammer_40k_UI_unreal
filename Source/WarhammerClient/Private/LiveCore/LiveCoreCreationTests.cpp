@@ -2099,6 +2099,140 @@ FString ArrivalProjection494(int32 Count);
 FString SquadProjection494(int32 Count);
 }
 
+namespace LiveCoreChargePairTest
+{
+bool BuildMove(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargePairMoveReceipts494Test,
+    "Warhammer.LiveCore.Unit.Charge.PairMoveReceipts494", CreationFlags)
+bool FLiveCoreChargePairMoveReceipts494Test::RunTest(const FString& Parameters)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    using LiveCoreDeclarationTest::DeclarationWire;
+    namespace Wire = Warhammer::Migration::E01;
+    FString Legacy, Id;
+    TSharedPtr<FJsonObject> Metadata, Root;
+    Wire::FReadError Error;
+    if (!LoadActivePlayerMetadata(*this, Legacy, Id) || !LiveCoreChargePairTest::BuildMove(*this, Root) ||
+        !TestTrue(TEXT("Synthetic player metadata"), Wire::ParseObject(Legacy, Metadata, Error))) { return false; }
+    Root->SetStringField(TEXT("session_id"), Id);
+    const FString Game = Root->GetStringField(TEXT("game_id"));
+    const FString Cursor = Metadata->GetStringField(TEXT("event_cursor"));
+    const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
+    const int32 Advanced = Before + 7;
+    Metadata->SetStringField(TEXT("game_id"), Game);
+    Metadata->SetNumberField(TEXT("session_revision"), Before);
+    Metadata->SetStringField(TEXT("server_contract_version"), TEXT("49.4.0"));
+    Metadata->SetStringField(TEXT("engine_build_id"),
+        TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+    const FString Active = DeclarationWire(Metadata), Projection = DeclarationWire(Root);
+    const TArray<FLiveCoreDeploymentPose> Poses = {{TEXT("m1"), FVector2D(8.25, 5), 0.0}};
+    FScopedOpenCredentials Credentials;
+    enum class EReply { Accepted, Stale, SameRevision, WrongGame, Invalid };
+    for (const auto First : {EReply::Accepted, EReply::Stale, EReply::SameRevision, EReply::WrongGame, EReply::Invalid})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-a"));
+        Access::ExistingReply(Client.Get(), 200, Active, Id);
+        Access::ProjectionReply(Client.Get(), 200, Projection);
+        const auto& State = Client->GetState();
+        if (!TestTrue(TEXT("A can review a move against both selected units"), Attempts.Num() == 2 &&
+            State.Deployment && State.Deployment->IsChargeMove() && State.Deployment->bTwoReachable &&
+            State.Deployment->ChargeDelivery.IsValid() && State.Deployment->ChargeDelivery->ProjectionVersion == State.ProjectionVersion &&
+            State.Deployment->SecondChargeTargetId.Equals(TEXT("sentinel"), ESearchCase::CaseSensitive))) { return false; }
+        const auto Old = *State.Deployment;
+        // The delivery counter can repeat after passing the game to B and back to A.
+        auto OtherDelivery = Old;
+        OtherDelivery.ChargeDelivery = MakeShared<FLiveCoreChargeDelivery>(*Old.ChargeDelivery);
+        if (!TestTrue(TEXT("A matching counter alone cannot authorize this review"),
+            !Client->SubmitDeployment(OtherDelivery, Poses) && Attempts.Num() == 2)) { return false; }
+        Client->Refresh();
+        Access::ProjectionReply(Client.Get(), 200, Projection);
+        if (!TestTrue(TEXT("An unchanged refresh invalidates the previous confirmation"), State.Deployment &&
+            State.Deployment->Matches(Old) && State.Deployment->ChargeDelivery != Old.ChargeDelivery &&
+            !Client->SubmitDeployment(Old, Poses) && Attempts.Num() == 3 && Access::PendingBody(Client.Get()).IsEmpty()))
+        { return false; }
+        const auto Offer = *State.Deployment;
+        Attempts.Reset();
+        if (!TestTrue(TEXT("Confirm the current Charge path"), Client->SubmitDeployment(Offer, Poses))) { return false; }
+        const FString Original = Access::PendingBody(Client.Get());
+        Wire::FCommandEnvelope Command;
+        if (!TestTrue(TEXT("One player POST retires the review and blocks handoff"),
+            !State.Deployment && !Client->SubmitDeployment(Offer, Poses) && !Client->BeginPlayerHandoff() &&
+            Attempts.Num() == 1 && Attempts[0].Verb == TEXT("POST") && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+            Attempts[0].Path == TEXT("/sessions/") + Id + TEXT("/commands") &&
+            Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
+            Command.ExpectedSessionRevision == Before && Command.RequestId &&
+            Command.RequestId->Equals(TEXT("view-request-Move"), ESearchCase::CaseSensitive))) { return false; }
+        const auto Payload = Command.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+        const auto& Targets = Payload->GetArrayField(TEXT("charge_target_unit_instance_ids"));
+        if (!TestTrue(TEXT("The command preserves both targets in issued order"), Targets.Num() == 2 &&
+            Targets[0]->AsString().Equals(TEXT("carrier"), ESearchCase::CaseSensitive) &&
+            Targets[1]->AsString().Equals(TEXT("sentinel"), ESearchCase::CaseSensitive))) { return false; }
+
+        const auto Receipt = [&](EReply Reply)
+        {
+            const int32 Revision = Reply == EReply::Stale ? Before - 1 : Reply == EReply::SameRevision ? Before : Advanced;
+            Metadata->SetNumberField(TEXT("session_revision"), Revision);
+            Metadata->SetStringField(TEXT("game_id"), Reply == EReply::WrongGame ? FString(TEXT("other-game")) : Game);
+            Access::CommandReply(Client.Get(), 200, FString::Printf(TEXT(R"({
+                "schema_version":"session-command-outcome-v47-contract","operation":"submit_parameterized_decision",
+                "command_id":"%s","accepted":true,"committed":true,"outcome_code":"command_committed","session":%s,
+                "checkpoint":{"session_revision":%d,"visibility_role":"player","viewer_player_id":"player-a",
+                    "event_cursor":"%s","projection_state_hash":"%s"},
+                "event_range":{"from_cursor":"synthetic-cursor","to_cursor":"%s"}
+            })"), *Command.CommandId, *DeclarationWire(Metadata), Revision, *Cursor,
+                *Metadata->GetStringField(TEXT("projection_state_hash")), *Cursor));
+        };
+        if (First == EReply::Invalid) { Access::CommandReply(Client.Get(), 422, InvalidDeploymentReply); }
+        else { Receipt(First); }
+        if (First != EReply::Accepted)
+        {
+            Client->Refresh();
+            if (!TestTrue(TEXT("Unresolved move cannot refresh, switch players or submit again"),
+                State.bUnknown && State.bCanReconcile && !State.bLastCommandHasOutcome && !State.Deployment &&
+                State.SessionRevision == Before && State.AcceptedActionCount == 0 && !Client->BeginPlayerHandoff() &&
+                !Client->SubmitDeployment(Offer, Poses) && Attempts.Num() == 1 &&
+                Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive))) { return false; }
+            Client->ReconcileUnknown();
+            if (!TestTrue(TEXT("Explicit reconciliation repeats the original command"),
+                Attempts.Num() == 2 && Attempts.Last().Verb == TEXT("POST") && Attempts.Last().bMutation &&
+                !Attempts.Last().bAdministrator && Attempts.Last().Path == Attempts[0].Path &&
+                Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive))) { return false; }
+            if (First == EReply::Invalid)
+            {
+                Access::CommandReply(Client.Get(), 422, InvalidDeploymentReply);
+                if (!TestTrue(TEXT("Repeated 422 requests a player projection before editing"), State.bUnknown &&
+                    !State.Deployment && Attempts.Num() == 3 && Attempts.Last().Verb == TEXT("GET") &&
+                    !Attempts.Last().bAdministrator && Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/projection")))
+                { return false; }
+                Access::ProjectionReply(Client.Get(), 200, Projection);
+                TestTrue(TEXT("The same offer reopens without restoring the old confirmation or counting a move"),
+                    !State.bUnknown && !State.bCanReconcile && !State.bLastCommandHasOutcome && State.AcceptedActionCount == 0 &&
+                    State.Deployment && State.Deployment->Matches(Offer) && !Client->SubmitDeployment(Offer, Poses) &&
+                    Access::PendingBody(Client.Get()).IsEmpty() && Client->BeginPlayerHandoff() &&
+                    DisplayClearedForHandoff(State) && Attempts.Num() == 3);
+                Client->Shutdown();
+                continue;
+            }
+            Receipt(EReply::Accepted);
+        }
+        if (!TestTrue(TEXT("Committed move retires the retained command"),
+            State.bLastCommandHasOutcome && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+            !State.bUnknown && !State.bCanReconcile && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
+        Receipt(EReply::Accepted);
+        TestTrue(TEXT("A committed same-game advance counts once and reads only the next projection"),
+            Attempts.Num() == (First == EReply::Accepted ? 2 : 3) && Attempts.Last().Verb == TEXT("GET") &&
+            !Attempts.Last().bAdministrator && Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/projection") &&
+            State.AcceptedActionCount == 1 && State.SessionRevision == Advanced && !State.Deployment);
+        Client->Shutdown();
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreArrivalReceipts494Test,
     "Warhammer.LiveCore.Unit.StrategicReserves.Receipts494", CreationFlags)
 bool FLiveCoreArrivalReceipts494Test::RunTest(const FString& Parameters)

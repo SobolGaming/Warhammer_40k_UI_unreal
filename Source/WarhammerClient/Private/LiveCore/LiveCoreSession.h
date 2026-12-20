@@ -232,6 +232,11 @@ struct FLiveCoreChargeDecline
     uint64 ProjectionVersion;
 };
 
+struct FLiveCoreChargeDelivery
+{
+    uint64 ProjectionVersion;
+};
+
 // A single-component ground offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
 // without passing an arbitrary JSON object through the UI or into a submission.
@@ -271,6 +276,16 @@ struct FLiveCoreDeploymentRequest
     FString FuryBoardDigest;
     int32 FuryLimitInches = 0;
     FString ChargeTargetId;
+    FString SecondChargeTargetId;
+    bool bTwoReachable = false;
+    TSharedPtr<const FLiveCoreChargeDelivery> ChargeDelivery;
+
+    FString ChargeTargetSummary() const
+    {
+        return SecondChargeTargetId.IsEmpty() ? ChargeTargetId :
+            ChargeTargetId + TEXT("\nTarget   /   ") + SecondChargeTargetId;
+    }
+
     TSharedPtr<const FLiveCoreChargeDecline> ChargeDecline;
     FString ChargeBoardDigest;
     double ChargeLimitInches = 0.0;
@@ -1020,6 +1035,7 @@ private:
         // Retain the exact reviewed scope separately from the immutable HTTP body.
         TOptional<FLiveCoreDeploymentRequest> Deployment;
         bool bArrivalMethods = false;
+        bool bPairMove = false;
         bool bChargeMoveDecline = false;
         FString InvalidDeploymentResponse;
         bool bStratagemDecline = false;

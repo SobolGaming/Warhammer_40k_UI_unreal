@@ -655,7 +655,7 @@ public:
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. In round two, Deep Strike supports up to five models. Strategic Reserves supports one model on 49.3 and up to five on 49.4. Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Normal Move also supports one centered rectangle or ellipse on a direct ground path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Five Rangers can use Flitting Shadows or Swift as the Wind for a Normal Move. Attachments are unsupported.")); }
+                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Normal Move also supports one centered rectangle or ellipse on a direct ground path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. On Core 49.4.0 a single rectangular vehicle can commit to one or both of two reachable enemies. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Five Rangers can use Flitting Shadows or Swift as the Wind for a Normal Move. Attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -752,11 +752,11 @@ public:
                                 {
                                     return FText::FromString(FString::Printf(
                                         TEXT("Charge Move   /   %s\nTarget   /   %s\nLimit   /   %.2f in\nPlan a path or review declining the move. Cancel only clears the draft."),
-                                        *Move.UnitId, *Move.ChargeTargetId, Move.ChargeLimitInches));
+                                        *Move.UnitId, *Move.ChargeTargetSummary(), Move.ChargeLimitInches));
                                 }
                                 return FText::FromString(FString::Printf(
                                     TEXT("Charge Move   /   %s\nTarget   /   %s\nLimit   /   %.2f in\nEnter the destination and facing. Core checks the path. Cancel only discards the draft."),
-                                    *Move.UnitId, *Move.ChargeTargetId, Move.ChargeLimitInches));
+                                    *Move.UnitId, *Move.ChargeTargetSummary(), Move.ChargeLimitInches));
                             }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsFallBack())
                             {
@@ -945,7 +945,7 @@ public:
                                 if (!Target.BothOptionId.IsEmpty())
                                 {
                                     return FText::FromString(FString::Printf(
-                                        TEXT("Charging   /   %s\nRoll   /   %d     Move limit   /   %.2f in\n\n1   /   %s\nDistance   /   %.2f in\n2   /   %s\nDistance   /   %.2f in\n\nSubmit now applies your choice immediately. This client cannot yet edit the resulting move."),
+                                        TEXT("Charging   /   %s\nRoll   /   %d     Move limit   /   %.2f in\n\n1   /   %s\nDistance   /   %.2f in\n2   /   %s\nDistance   /   %.2f in\n\nSubmit now applies your choice immediately. A path needs a separate confirmation."),
                                         *Target.UnitId, Target.Roll, Target.Limit, *Target.TargetId, Target.Distance,
                                         *Target.SecondTargetId, Target.SecondDistance));
                                 }
@@ -2204,7 +2204,7 @@ private:
             : Offer.IsScoutReserveSetup() ? TEXT("Scout reserve setup")
             : Offer.IsRedeployment() ? TEXT("Redeployment") : TEXT("Deployment");
         const FString Heading = Offer.IsChargeMove()
-            ? FString::Printf(TEXT("Charge Move   /   %.2f in limit   /   %s"), Offer.ChargeLimitInches, *Offer.ChargeTargetId)
+            ? FString::Printf(TEXT("Charge Move   /   %.2f in limit   /   %s"), Offer.ChargeLimitInches, *Offer.ChargeTargetSummary())
             : Offer.IsFurySurge()
             ? FString::Printf(TEXT("Surge   /   %d in limit   /   Towards %s"), Offer.FuryLimitInches, *Offer.FuryTargetId)
             : Offer.IsBattleFocusMove() ? FString::Printf(TEXT("%s   /   Normal Move"), Title)
@@ -2224,7 +2224,7 @@ private:
             : FString(Title);
         const FString ReviewTitle = bDecline
             ? FString::Printf(TEXT("Decline Charge Move?\n%s stays in place and gains no Fights First from this charge.\nTarget   /   %s"),
-                *Offer.UnitId, *Offer.ChargeTargetId)
+                *Offer.UnitId, *Offer.ChargeTargetSummary())
             : bStay
             ? FString::Printf(TEXT("Stay in place   /   %s will finish %s without moving."), *Offer.UnitId, Title)
             : Offer.IsPathMove()

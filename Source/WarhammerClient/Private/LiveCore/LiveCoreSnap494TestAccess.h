@@ -22,6 +22,7 @@ inline constexpr TCHAR OrdersGame[] = TEXT("WH_P5ORDERS494_DISPOSABLE_SESSION");
 inline constexpr TCHAR TacticalGame[] = TEXT("WH_P5TACTICAL494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SingleGame[] = TEXT("WH_P5SNAP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
+inline constexpr TCHAR PairMoveGame[] = TEXT("WH_P4CHARGEPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ChargePairGame[] = TEXT("WH_P5CHARGEPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SecondHitGame[] = TEXT("WH_P5SECONDHIT494_DISPOSABLE_SESSION");
 inline constexpr TCHAR NormalHitGame[] = TEXT("WH_P5NORMALHIT494_DISPOSABLE_SESSION");
@@ -45,7 +46,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
     Id = FPlatformMisc::GetEnvironmentVariable(Variable);
     const bool bDualReserve = Exact(Variable, ReserveMethodGame) || Exact(Variable, ReserveDeepGame) ||
         Exact(Variable, ReserveStrategicGame);
-    const FString Prefix = Exact(Variable, ChargePairGame) ? TEXT("session-p5chargepair494-") :
+    const FString Prefix = (Exact(Variable, ChargePairGame) || Exact(Variable, PairMoveGame)) ? TEXT("session-p5chargepair494-") :
         Exact(Variable, ReserveSquadGame) ? TEXT("session-squad494-") :
         bDualReserve ? TEXT("session-dual494-") :
         (Exact(Variable, TacticalGame) || Exact(Variable, OrdersGame) || Exact(Variable, ReplaceGame))
@@ -56,7 +57,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
         !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
     { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh disposable game on port 19159.")); return false; }
-    const TCHAR* Games[] = {ChargePairGame, SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
+    const TCHAR* Games[] = {PairMoveGame, ChargePairGame, SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
         AllocateGame, RerollGame, AssaultGame, SquadGame, AssaultOrderGame, NormalOrderGame, SecondHitGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
         ReserveMethodGame, ReserveDeepGame, ReserveStrategicGame, ReserveSquadGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
