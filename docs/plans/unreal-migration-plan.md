@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 525, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 526, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-FI15 — Choose either Terror of Khorne target and show the Battle-shock result
+
+[PR #124](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/124) merged at 2026-12-20 20:55:46 UTC as `379be0f520ca7e60d8c1cd457ac4d635aa56548c`. Branch `codex/p5-fight-pair-494` starts there. Continue [P5-CH7](#p5-ch7--distinguish-two-crushing-impact-targets-and-decline-for-free) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Show B’s optional Terror of Khorne at the start of Fight with two enemies, the charging source, the −1 Battle-shock modifier and the choice to skip. Bind each issued option to its enemy even if the buttons are reordered. Preserve the single-target and unrelated routes.
+- [ ] Check the authenticated player, active turn, request, game, revision, both target mappings and the nested effects. Block contradictory pairs. Require a committed visible advance and preserve the exact original command if uncertain.
+- [ ] Read the chosen enemy, dice, modifier, final total, Leadership and result from the matching public history. Keep absent or contradictory history explicit. Check both targets and decline synthetically. In a fresh game choose A’s Lord once as B. Leave A’s reciprocal ability unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run the offline and launcher suites, both Windows builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and dedicated two-target Fight checks with both public histories.
+- [ ] **P5-FI15-V1 — Inspect both enemies.** Open as A and check that A waits. Pass through the privacy curtain to B. Check the source, ability, both enemy IDs, modifier and skip. Refresh and confirm zero submissions.
+- [ ] **P5-FI15-V2 — Check Battle-shock.** Choose A’s Lord of Skulls once. Check HTTP 200, a committed receipt, both dice and the result for the selected unit. Compare with the public history. Confirm A’s next choice and unchanged points. Close without submitting another command.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-fight-pair-494.md). Both block merge. Record UTC, tester, exact source and executable hashes, Core, observations and private capture index. No owner retest is required. Linux remains untested.
+
 
 ## P5-CH7 — Distinguish two Crushing Impact targets and decline for free
 
