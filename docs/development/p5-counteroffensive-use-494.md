@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5couse494-client-executable.txt -Raw)
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5couse494-native.json) and [P5-COUSE494-V1 and V2](../plans/evidence/2026-12-20-p5couse494-visible.json) passed. Reproduction is optional.
+
 ## P5-COUSE494-V1 — Inspect the offer
 
 1. Open the printed ID as A. Verify the Fight phase, two vehicles, A and B each with 2 CP, and the cost and eligible friendly Lord of Skulls. Choose Use Counteroffensive. Verify the target and 2 CP cost again before confirming. Cancel and check the original response, points and acceptance count.

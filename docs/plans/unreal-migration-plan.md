@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 443, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 444, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain fresh CODE and requirements reviews. Run fixtures and launcher tests, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach, default version, the 49.4 decline regression and the dedicated paid response workflow.
-- [ ] **P5-COUSE494-V1 — Review without spending.** Open as A. Inspect the eligible unit and price. Review and cancel, then verify no CP or acceptance changed. Hand off privately and check B cannot see A’s controls. Return to A and check confirmation requires another review.
-- [ ] **P5-COUSE494-V2 — Confirm once.** Review again, confirm one use, and wait for HTTP 200 and one acceptance. Verify A has 0 CP and B has 2. Check both vehicles remain, the old choice is gone and Core requests the next declaration. Leave it unanswered. Verify both histories and normal host cleanup.
+- [x] **P5-COUSE494-V1 — Review without spending.** Open as A. Inspect the eligible unit and price. Review and cancel, then verify no CP or acceptance changed. Hand off privately and check B cannot see A’s controls. Return to A and check confirmation requires another review.
+- [x] **P5-COUSE494-V2 — Confirm once.** Review again, confirm one use, and wait for HTTP 200 and one acceptance. Verify A has 0 CP and B has 2. Check both vehicles remain, the old choice is gone and Core requests the next declaration. Leave it unanswered. Verify both histories and normal host cleanup.
 
 Codex runs both merge-blocking checks on the Windows x64 packaged candidate, one visible game for up to ten minutes. Follow the [build, launch and verification procedure](../development/p5-counteroffensive-use-494.md). Record the time, tester, source, Core identity, executable hash, results and private captures. No owner judgment is required. Linux remains untested.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 994,537,649 bytes. Th
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5couse494\76f1ae6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-COUSE494-V1 and P5-COUSE494-V2 passed](evidence/2026-12-20-p5couse494-visible.json) using Computer Use from 10:28:50 to 10:31:13 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `76f1ae6` at checkpoint `7bd3c37` with a separate Core 49.4.0 host. At 1201 × 721, A saw both vehicles, B’s Fight phase, the eligible Lord and the 2 CP cost. Cancel restored both actions at revision 461 with zero acceptances and 2 CP each. Handing off during a second review hid the board and session. B could only wait. Returning privately to A restored the original choice without confirmation. A reviewed again and confirmed once. The controls cleared during dispatch. HTTP 200 and one acceptance advanced A’s revision to 469. A had 0 CP and B retained 2. The inspector showed 18 of 24 wounds for A and 24 of 24 for B. The new melee declaration offered Strike and Sweep. Neither was selected. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 20 screenshots. No owner retest is required.
 
 ## P5-CO494 — Decline Counteroffensive and return to Fight
 
