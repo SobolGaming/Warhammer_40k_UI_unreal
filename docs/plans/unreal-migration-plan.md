@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 489, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 490, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-TAC2 — Identify New Orders targets and keep both cards
+
+[PR #112](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/112) merged at 2026-12-20 17:09:20 UTC as `2f2ff8e1ed63f6a56019e54f2ec9ba8f482e79bb`. Branch `codex/p5-new-orders-494` starts there. On **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`, show which Tactical mission each New Orders option would discard in Command. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Replace the two identical New Orders labels with the issued card titles and 1 CP base cost. Distinguish the free choice to keep both. Bind the controls to the actor, game, request, visible revision, window and offered targets. Preserve other choices.
+- [ ] Prove that a stale offer cannot dispatch. Exercise both target mappings, the free choice and guarded receipt handling with synthetic tests. Core owns the costs and cards.
+- [ ] Decline once as A and compare both player histories. Keep the two active cards, B’s Fixed missions, 1 CP and 0 VP each and unchanged models. Stop at the separate end-of-Command replacement. Paid use, replacement and scoring are separate work.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live New Orders decline on 49.4.0.
+- [ ] **P5-TAC2-V1 — Identify both targets.** Open as A. Compare each 1 CP action with the two active card titles and check the free choice. Refresh and pass to B and back. Check B’s Fixed missions and that only A can act.
+- [ ] **P5-TAC2-V2 — Keep the cards.** Choose Keep both missions once. Check the committed HTTP 200 receipt, one accepted action, both titles and unchanged balances. Verify the separate replacement offer and leave it unanswered. Close and compare both histories.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-new-orders-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
 
 ## P5-TAC1 — Draw Tactical missions and check the active cards
 
