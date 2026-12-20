@@ -1190,6 +1190,24 @@ bool FLiveCoreNormalOrderScopeTest::RunTest(const FString& Parameters)
             for (const auto& Part : {Body, Attack, Contribution}) { Part->SetStringField(TEXT("target_unit_instance_id"), Id); }
         }
     };
+    // Half-range evidence can differ between rifles in the same volley.
+    Row->SetNumberField(TEXT("attacks"), 3);
+    Group->SetNumberField(TEXT("total_attacks"), 3);
+    TestTrue(TEXT("Three attacks require the issued Rapid Fire rule"), Blocked(Presentation::UnsupportedNormalGroups));
+    const auto Rapid = Str(TEXT("weapon-ability:rapid-fire:1"));
+    Signature->SetArrayField(TEXT("targeting_rule_ids"), {Rapid});
+    const auto MixedCounts = [&]()
+    {
+        return Read() && State.WeaponGroups && State.WeaponGroups->bNormalSquad && State.Options.Num() == 2 &&
+            State.Options[0].Label.Contains(TEXT("2 attacks")) && State.Options[1].Label.Contains(TEXT("3 attacks"));
+    };
+    TestTrue(TEXT("Normal and Rapid Fire counts are per rifle"), MixedCounts());
+    Signature->SetArrayField(TEXT("targeting_rule_ids"), {Str(TEXT("core-rules:benefit-of-cover")), Rapid});
+    TestTrue(TEXT("Cover preserves the issued Rapid Fire count"), MixedCounts());
+    Row->SetNumberField(TEXT("attacks"), 2);
+    Group->SetNumberField(TEXT("total_attacks"), 2);
+    TestTrue(TEXT("Contradictory Rapid Fire count"), Blocked(Presentation::UnsupportedNormalGroups));
+    Signature->SetArrayField(TEXT("targeting_rule_ids"), {});
     // An equivalent third rifle can join a group. Keep the original options
     // rather than naming a single position for a combined four-attack choice.
     const auto FirstShot = Group->GetArrayField(TEXT("contributions"))[0];

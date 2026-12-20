@@ -4309,8 +4309,19 @@ bool ScoutGroupProfile(const TSharedPtr<FJsonObject>& Signature)
     return true;
 }
 
-bool ScoutGroupRules(const TSharedPtr<FJsonObject>& Signature, bool bNormal)
+bool ScoutGroupRules(const TSharedPtr<FJsonObject>& Signature, bool bNormal, int64 Attacks)
 {
+    // Use the count Core issued for this contribution. No client-side
+    // range measurement or bonus calculation is involved.
+    if (bNormal && Attacks == 3)
+    {
+        return IsString(Signature, TEXT("shooting_type"), TEXT("normal")) &&
+            IsString(Signature, TEXT("hit_basis"), TEXT("hit_target:3")) &&
+            (ExactStrings(Signature, TEXT("targeting_rule_ids"), {TEXT("weapon-ability:rapid-fire:1")}) ||
+                ExactStrings(Signature, TEXT("targeting_rule_ids"),
+                    {TEXT("core-rules:benefit-of-cover"), TEXT("weapon-ability:rapid-fire:1")}));
+    }
+    if (Attacks != 2) { return false; }
     if (bNormal)
     {
         return IsString(Signature, TEXT("shooting_type"), TEXT("normal")) &&
@@ -4336,6 +4347,7 @@ bool ScoutGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOptio
     const TArray<TSharedPtr<FJsonValue>> *Indices = nullptr, *Contributions = nullptr;
     E01::FReadError Error;
     bool bCharacter = true;
+    int64 Attacks = 0;
     if (!Option || Option->Values.Num() != 3 || !Exact(Entry.Label, Entry.Id) || !Entry.Id.StartsWith(TEXT("attack-group:"), ESearchCase::CaseSensitive) ||
         Entry.Id.Len() != 29 ||
         !IsString(Payload, TEXT("submission_kind"), TEXT("select_attack_weapon_group")) ||
@@ -4346,8 +4358,9 @@ bool ScoutGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOptio
         Group->Values.Num() != 7 || Payload->Values.Num() != 4 || !Array(Group, TEXT("pool_indices"), Indices) ||
         Indices->IsEmpty() || Indices->Num() > (bNormal ? 5 : 1) ||
         !Array(Group, TEXT("contributions"), Contributions) || Contributions->Num() != Indices->Num() ||
-        !MatchesInteger(Group, TEXT("total_attacks"), 2 * Contributions->Num()) ||
-        !ScoutGroupProfile(Signature) || !ScoutGroupRules(Signature, bNormal) ||
+        (*Contributions)[0]->Type != EJson::Object || !Revision((*Contributions)[0]->AsObject(), TEXT("attacks"), Attacks) ||
+        !ScoutGroupProfile(Signature) || !ScoutGroupRules(Signature, bNormal, Attacks) ||
+        !MatchesInteger(Group, TEXT("total_attacks"), Attacks * Contributions->Num()) ||
         !MatchesInteger(Signature, TEXT("hit_roll_modifier"), 0) ||
         !Null(Signature, TEXT("firing_deck_source_unit_instance_id")) || !Null(Signature, TEXT("firing_deck_source_model_instance_id")))
     { return false; }
@@ -4365,7 +4378,7 @@ bool ScoutGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOptio
             Pools.Contains(Pool) || (*Contributions)[I]->Type != EJson::Object) { return false; }
         const auto Row = (*Contributions)[I]->AsObject();
         FString Bearer, Weapon;
-        if (!MatchesInteger(Row, TEXT("pool_index"), Pool) || !MatchesInteger(Row, TEXT("attacks"), 2) ||
+        if (!MatchesInteger(Row, TEXT("pool_index"), Pool) || !MatchesInteger(Row, TEXT("attacks"), Attacks) ||
             !String(Row, TEXT("attacker_model_instance_id"), Bearer) || Bearers.Contains(Bearer) ||
             !String(Row, TEXT("weapon_instance_id"), Weapon) || !ScoringAlias(Weapon, TEXT("weapon-instance:")) || Weapons.Contains(Weapon) ||
             !IsString(Row, TEXT("target_unit_instance_id"), *Groups.TargetId) ||
@@ -4399,8 +4412,8 @@ bool ScoutGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOptio
     const int32 Visible = CountTargets(TEXT("target_visible_model_ids"));
     const int32 InRange = CountTargets(TEXT("target_in_range_model_ids"));
     if (!Model || !Visible || !InRange) { return false; }
-    Label = FString::Printf(TEXT("X %.2f   Y %.2f\n2 attacks   /   %d visible   /   %d in range"),
-        Model->PositionInches.X, Model->PositionInches.Y, Visible, InRange);
+    Label = FString::Printf(TEXT("X %.2f   Y %.2f\n%d attacks   /   %d visible   /   %d in range"),
+        Model->PositionInches.X, Model->PositionInches.Y, static_cast<int32>(Attacks), Visible, InRange);
     return true;
 }
 
