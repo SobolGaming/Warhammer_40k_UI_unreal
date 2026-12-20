@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 420, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 421, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-FURY2 — Move the Forgefiend toward the selected Surge target
+
+[PR #89](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/89) merged at 2026-12-20 06:50:39 UTC as `03097a0b1d28f2aebfa4703a58cb42a0bb087337`. Branch `codex/p4-forgefiend-surge` starts there. Keep Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Start after [Goaded to Fury](../development/p4-goaded-to-fury.md) costs B 1 CP. Limit this increment to one oval Forgefiend moving directly toward A’s five Rangers. Other Surge sources, multiple targets or moving models, waypoints and the following Movement action stay out of scope.
+
+### Implementation
+
+- [ ] Keep B’s target selection separate from the path submission. Bind the path to Core’s issued choice, actor, model, board, target, allowance and current request. Withhold inconsistent offers and preserve other movement workflows.
+- [ ] Show the starting pose and target. Let B enter and review one direct destination and facing, edit the advisory preview and explicitly confirm one `surge_move`. Clear stale drafts and picks on refresh, handoff and submission. Core alone validates the path.
+- [ ] Verify both player histories, the two decisions, the moved Forgefiend, five stationary Rangers, unchanged wounds and VP, both CP gains and B’s unanswered `select_movement_unit` through the public API.
+
+### Verification
+
+- [ ] Run both independent source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated `Warhammer.LiveCore.Shooting.FurySurgeSession` test.
+- [ ] **P4SURGEPATH-V1 — Choose the Rangers.** Open as A and check that A waits without controls. Hand off privately to B. Refresh and verify the Ranger target, 1–6 inch allowance and B’s 0 CP. Choose the target once. Expect HTTP 200, one acceptance, no movement and the oval editor at X 41, Y 58, facing 180°.
+- [ ] **P4SURGEPATH-V2 — Review and confirm the Surge.** Enter X 41 minus the rolled distance, Y 58 and facing 180°. Review, edit and review again. Confirm once. Check HTTP 200, two total acceptances, only the Forgefiend moved, no preview, A at 2 CP and B at 1 CP. Leave B’s sole Forgefiend choice in Movement unanswered. Hand back privately and check A has no controls.
+
+Codex runs the frozen branch candidate in one visible packaged Windows x64 game for up to ten minutes. Follow [the complete build, Core preparation and launch procedure](../development/p4-forgefiend-surge.md) and record the UTC date, tester, source, package, Core, results and private captures. Both screen checks block merge. No owner decision is required.
 
 ## P4-FURY1 — Pay for Goaded to Fury and show the next Surge choice
 
