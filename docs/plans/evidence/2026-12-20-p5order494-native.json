@@ -1,0 +1,205 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "f4de3acb4c9fcbb61a11d6c23f7377524a46ad62",
+  "criteria": "ab4415c0d9856812fdda106fa14ed84c1d31ce33",
+  "runtimeSource": "d500eccaeb219628a40e6afe9d5cdfa97c866585",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 995757233,
+    "executableSha256": "50720ba1f1e133e9f42eeae96c59d35e4e23f6d2d22190c4032562a2e6edd479",
+    "inventory": {
+      "privatePath": ".local/development/p5order494-outside-copy.json",
+      "sha256": "4353079b0b0ccb00ee1fa6fd797e22d7fb436760eedaae34de05fe7dca104a37"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5order494-package-result.json",
+      "sha256": "e0564d56932f8176ea59af04b8e68792f010b037f56b24d17f67a2050534806b"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T124340Z-b974966b/uat-stdout.log",
+      "sha256": "67f902eedd557dd03ddd0b914f8ae4c1acd446f1bdcb88e62a6fc9fa431d3868"
+    },
+    "startedUtc": "2026-12-20T12:43:40.4976409Z",
+    "finishedUtc": "2026-12-20T12:44:37.2480395Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5order494-offline.json",
+    "sha256": "4731ff25bffc30fdd615a9424b0ba4fa5b7474b3f0c7153d13fce186eddda0d1"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T124532Z-d1cb4648f82344c3b8882e187318640a/result.json",
+        "sha256": "6ee85149e6548aaff8011f0cc2909c423e948e27c8ab6c1b85a58071b880e601"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T124715Z-7da9bb3d7ebc467eaf397b667be46e7a/result.json",
+        "sha256": "85ee6c0a658710d9dcaf5b3cacadffc29fcf1d4889cca3107eb7a8526ac55901"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T124715Z-c66decff789944c08230fe7f8156d876/receipt.json",
+        "sha256": "a3cad065964673e7def11dac7c82ecb30f0b42b4fcb668f597eefb4cafecdd74"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 222,
+      "report": {
+        "privatePath": ".local/development/p5order494-unit-20261220T124441Z/result.json",
+        "sha256": "5f84336290163db9bf6ed372aadfd8acdcc343b9667a438593433130b9933cc8"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T124810Z-ae0508c8ae8c47548c60ec30ecfeccf0/result.json",
+        "sha256": "80fdcaa91f3e3af6c6470b1fa97f0ceb396ab3326d04dd802210a4452cdedca8"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5order494-attach-result.json",
+        "sha256": "3807312949b05938c684934d47ba1751942a2841e3263f3bb8c46ffd361ce01f"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T124754Z-e88a8feb5aed4e0196e16cab10a51366/receipt.json",
+        "sha256": "fa9ef62635c2b21b6fb20461b112366d48d63896a0401b9adbc48adcd957c9c3"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T124836Z-d764f887bd664668bc083fd1f3dede68/result.json",
+        "sha256": "16d748af9f790f73b5ca661dd3557eb93a683e1bdadb8034e12479078a8a8507"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T124836Z-9e11b8ce407d48d994b42be47fbc7cb7/receipt.json",
+        "sha256": "07430d3f96f79297a5d285dc6c641d297dbbf0ad1123126f91ed9afeda3685ce"
+      }
+    },
+    "WeaponGroupSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5order494-legacy-ingress-20261220T125043Z/result.json",
+        "sha256": "f7d5aa968dabee46d5bacf105c93246f9ad9246279bb84ff997b8310d1dcc135"
+      },
+      "resultSummary": "PASS – one Skullhurler selection, pending 2D6 attack count and both viewer histories",
+      "viewCheck": {
+        "privatePath": ".local/development/p5order494-legacy-real-recovery-check.json",
+        "sha256": "d593e7241eea2027d3600c45bd77d61e7f86aee5e71aea73ad70ecbe2ad4d045"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T124914Z-3ad78782d3874bb0b039695d38c708f2/receipt.json",
+        "sha256": "bcc156a2a98dff30cb246ef4cf1adeeb035f2a758c8dd61a86182f51ae6a019e"
+      }
+    },
+    "OverwatchVolley494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5order494-volley-ingress-20261220T125225Z/result.json",
+        "sha256": "364107d1ccfca884413921d488b9d97810cd2c6ddfcf36a643cce28155fb8104"
+      },
+      "resultSummary": "PASS - both histories confirm one four-rifle Snap declaration, four pools and B's unanswered groups before dice.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5order494-volley-real-recovery-check.json",
+        "sha256": "a9013cd36278c3308e686d6f4eb52afb4713c7d0d06143cb462bdac3d3db24e5"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T125112Z-df258a81656e47c0b9ecc8a96586d837/receipt.json",
+        "sha256": "211f593deb64378aef998930abfb9198d829496e17d133a8d5750d9ebbf10cfc"
+      }
+    },
+    "OverwatchOrder494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5order494-ingress-20261220T125410Z/result.json",
+        "sha256": "aacf61326f01bbcf8e6873e797a7cdfdf2bdaeb120a5b355a57640b7429cbaca"
+      },
+      "resultSummary": "PASS - both histories confirm one Overwatch group, two hit rolls and the next unanswered request.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5order494-real-recovery-check.json",
+        "sha256": "2f87fee2866a15960182762d9e34e96350bc3cee55e06a8ba459ca2ff04eacfd"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T125254Z-9d54ecf074894866bb832402e18ada88/receipt.json",
+        "sha256": "d7dd4426e84330b9ca32486175c70e11d0b5ae39b895de174e14cb4461a61baa"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 622,
+    "report": {
+      "privatePath": ".local/development/p5order494-verifier.json",
+      "sha256": "84521fb535ab8762aec8bcaf38373894fb5f011cbdbb0b943ae4d674817afaa3"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1110,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5order494-code.md",
+      "sha256": "739eb967283f40f3ac005320ca7f9a73b7d32ba6ffedd454515804f41a989bc1"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5order494-req.md",
+      "sha256": "430926b7a764843c1d874afd207c86de720ab8fcfa3da8dafe3dfce641177871"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-overwatch-order-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64. First group from a verified four-rifle Scout declaration during Movement on Core 49.4.0. Subsequent decisions and defender replies remain open. Linux remains untested.",
+  "compiler": "No C4701 in this build log.",
+  "earlierReview": {
+    "runtimeSource": "29f4cccad0637fdec78a4a643ceb72215ba6b63e",
+    "code": {
+      "privatePath": ".local/development/p5order494-initial-29f4ccc/p5order494-code.md",
+      "sha256": "7cf72c78d63fe734e39d5e4e9bde61c8bb60e9ee2f90f51d9432bb4bce88d981"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5order494-initial-29f4ccc/p5order494-req.md",
+      "sha256": "a4ed2604dbd693389ac3027dd9bc8dd0ca1e2f8eea94e21e55f8288032e28dc1"
+    },
+    "result": "Both requested changes. Closed the mismatched outer decision type fallback and validated the six remaining signature fields. Repeated both reviews and automated checks on the repaired source."
+  },
+  "secondReview": {
+    "runtimeSource": "2f0a194b3f1eeb53d63a790d27311861bf31832c",
+    "code": {
+      "privatePath": ".local/development/p5order494-initial-2f0a194/p5order494-code.md",
+      "sha256": "c8955978528cd4dfba36c671e3a0cba6078fb73b637f133fa3ab6be8bfd9a0af"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5order494-initial-2f0a194/p5order494-req.md",
+      "sha256": "c83be40f2909cf880126ce63c553a6dde6c9d5c4ec5a32554e5113e770b18ea6"
+    },
+    "result": "Both requested changes. Cross-checked board request and target and rejected unexpected properties on Snap requests, options and interaction descriptors. Repeated both reviews and automated checks on the repaired source."
+  }
+}
