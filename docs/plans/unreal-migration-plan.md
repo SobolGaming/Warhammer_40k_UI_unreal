@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 471, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 472, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SNAP7 — Choose a defending Scout by position
+
+[PR #106](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/106) merged at 2026-12-20 14:11:07 UTC as `050f20cb9adc28b581a88aabcfa6682da061b455`. Branch `codex/p5-overwatch-allocation-494` starts there. On Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`, help A identify which Scout receives the attack after keeping one armour die during B’s two-rifle Overwatch. A model choice precedes the result of the save. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Present the kept die and five offered Scouts by current board position. Match each offered model ID, unit, owner and board data without relying on order. Preserve unrelated finite choices. Disable inconsistent offers within the supported path.
+- [ ] Submit one current issued option as A. Clear the controls on dispatch. Require the same game and a committed success with visible advance. Retain an uncertain command for explicit reconciliation only. Block replay of a known rejection. Let Core determine whether the model loses a wound.
+- [ ] Check both public histories from the prepared offer to the next request, including the chosen model, save and damage, unchanged points and any further rolls from the automatic second rifle. Cover different results in controls and identify which occurred live. Leave the next request unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live allocation on 49.4.0.
+- [ ] **P5-SNAP7-V1 — Identify the Scout.** Open as A, compare the displayed die to preparation, and check all five position labels. Refresh. Pass to B and back. Confirm B waits, A’s choices return and no command was sent.
+- [ ] **P5-SNAP7-V2 — Allocate once.** Select the Scout at X 1, Y 39 once. Check HTTP 200, one committed action, unchanged command points and the next Core decision. Close without further play and compare the result with both histories.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-allocation-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
 
 ## P5-SNAP6 — Keep the original armour die in Fire Overwatch
 
