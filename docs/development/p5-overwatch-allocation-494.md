@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5allocate494-client-executable.txt -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5allocate494-native.json) and [P5-SNAP7-V1 and V2](../plans/evidence/2026-12-20-p5allocate494-visible.json) passed. Reproduction is optional.
+
 ## P5-SNAP7-V1 — Identify the Scout
 
 1. Enter the printed session ID and choose **Open existing session** as A. Verify Movement, A at 1 CP, B at 0 and the prepared armour die. Scroll the Action panel and check all five positions in inches. X 1 has Y 39, 40.8 and 42.6. X 2.8 has Y 39 and 40.8.

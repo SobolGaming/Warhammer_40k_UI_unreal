@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "050f20cb9adc28b581a88aabcfa6682da061b455",
+  "criteria": "75493c41ebf51d8fd9780c621f685f84dfa2a2e2",
+  "runtimeSource": "641ec8b01bf2e770f099f864598141a88cd3965f",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 996563633,
+    "executableSha256": "35ddf18b9cb02ede69a5e4e6d987c2f1ffd9ac5de3f20ee60f937008cdd8fd7e",
+    "inventory": {
+      "privatePath": ".local/development/p5allocate494-outside-copy.json",
+      "sha256": "c9c56beb2cfe8e8f2bc6b2a2e23c1b3f8a2612c2b2cf9d7c7aa8f87b27fd9ffa"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5allocate494-package-result.json",
+      "sha256": "541490ca3830c03fea5a567a5ce850ccbe9bd8ec2d83581883d4da3b50f1ddaa"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "226c4e646616f841335beae31846a5cb62c4d5ec",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5allocate494-visible-20261220T144309Z-fef7ca55a70c4582bec99e8519120065/result.json",
+    "sha256": "c5156488edd7bdb52cad88c90cfe5f649516d543c72562134556a7b161295b30"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T14:43:09.4699918Z",
+    "finishedUtc": "2026-12-20T14:44:48.8418007Z",
+    "gameLifetimeSeconds": 96.6079627,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 15,
+    "index": {
+      "privatePath": ".local/development/p5allocate494-visible-captures/index.json",
+      "sha256": "affd06f83524b200b6ca58743ab15a4d4eb1435aed95030f62e7285966f6988b"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5allocate494-screen-verify.json",
+    "sha256": "aead29f6151e09782a61490f26473ba8e1ec05439a61cf703a0e5c9fa6445683"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5allocate494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T14:44:51.1640473Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5allocate494-visible-20261220T144309Z-fef7ca55a70c4582bec99e8519120065/native.log",
+    "sha256": "44e1c7e330bb65631a9072558be4f0498ec0e936f3102ecadadd6061f91f74e5"
+  },
+  "closeMarkers": 1,
+  "P5-SNAP7-V1": "A saw the prepared die of 5 and all five Scout positions together in the compact window. Refresh and handoff restored A’s original choices at revision 137 with no submissions. The curtains hid each private view and B could only wait.",
+  "P5-SNAP7-V2": "One click at X 1.00, Y 39.00 advanced A to revision 156. The footer and Session showed one accepted and committed action with HTTP 200. A kept 1 CP and B stayed at 0. The Scout saved and retained both wounds. A’s Choose a shooter request remained unanswered.",
+  "limits": "Windows x64, Core 49.4.0, a five-model Scout choice after one kept armour die. No second allocation, paid re-roll or later response. Linux remains untested."
+}
