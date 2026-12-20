@@ -78,6 +78,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4fury-client-executable.txt' -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $taskExe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p4fury-native.json) and [P4FURY-V1 and V2](../plans/evidence/2026-12-20-p4fury-visible.json) passed. Reproduction is optional.
+
 ## P4FURY-V1 — Inspect B’s reaction
 
 1. Open the prepared game as A. Confirm that A has no payment controls. Use the private handoff to B. Check the curtain hides the board. Verify B sees the reacting Forgefiend, Goaded to Fury, the 1 CP price and an option to decline.

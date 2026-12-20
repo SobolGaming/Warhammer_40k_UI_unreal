@@ -1,0 +1,81 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "c921641c477e39a8247b6f0a5354eb645f23c72c",
+  "criteria": "4906f74dd1f3e6126987f607041a733a62f3065f",
+  "runtimeSource": "e8ab9cd0051a48cf44261b46f6b3130f0f5092dd",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 993546417,
+    "executableSha256": "ce31a036b617adab7b19db5f188283bf701b77d662363c65c6a806cca2caf139",
+    "inventory": {
+      "privatePath": ".local/development/p4fury-outside-copy.json",
+      "sha256": "cdc0d253d6e77b681231803a2c16bb06e1723328ae1efbd19484c69d50aa227d"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4fury-package-result.json",
+      "sha256": "8d3c586b521e91db2a638e0d7bb671b7308ceeac88ed355a3fd09ef17f870e2e"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "ccbf0c62b6a19246d17cee36c3e5b4f45ec5b848",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4fury-visible-20261220T064649Z-421df0a793444c02823f1192e89f520f/result.json",
+    "sha256": "b2db3f76cfcfb557c4220eb8dd31c9961a521cb97c5defc56e777d0b48d0d541"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T06:46:49.3638874Z",
+    "finishedUtc": "2026-12-20T06:49:44.1661529Z",
+    "gameLifetimeSeconds": 171.8242785,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 17,
+    "index": {
+      "privatePath": ".local/development/p4fury-visible-captures/index.json",
+      "sha256": "af5bb8e2e79937a2436a612bcf1a81d84c3a0d4eda06bdb765ac41e91efe57ce"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4fury-screen-verify.json",
+    "sha256": "bd99ea13024fdd9a6fefa0998240166dd0999059007d76897690654a02870496"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4fury-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T06:49:46.5826256Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4fury-visible-20261220T064649Z-421df0a793444c02823f1192e89f520f/native.log",
+    "sha256": "87fcf58905f540b121a2ff3535fce0429cbd7611adb68a5e765e805247520613"
+  },
+  "closeMarkers": 1,
+  "P4FURY-V1": "At revision 123 A could see the board but had no response controls. The private handoff hid the board. B saw the Rangers shooter, Forgefiend target, 1 CP price and separate decline and payment buttons. Refresh kept both players at 1 CP with zero accepted actions.",
+  "P4FURY-V2": "One payment cleared the controls while syncing. HTTP 200 at revision 130 showed one accepted action, A at 1 CP and B at 0 CP. All six models stayed put, including the Forgefiend at (41, 58). Core offered a 5-inch Surge towards the Rangers. B left it unanswered and A had no response controls after the private handoff.",
+  "limits": "Decline, target selection, movement, alternative participants and Linux remain unverified in this milestone."
+}

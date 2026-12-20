@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 419, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 420, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Run both source reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated live payment check. Verify the successor and stop before moving.
-- [ ] **P4FURY-V1 — Inspect B’s reaction.** Open as A and check that A cannot pay. Hand off privately. Check B’s unit, 1 CP price and both options through Refresh.
-- [ ] **P4FURY-V2 — Pay once and inspect the offer.** Check HTTP 200, one acceptance, a newer revision, one debit and the next Surge distance and target. Leave the decision unanswered. Hand back privately and confirm A cannot act.
+- [x] **P4FURY-V1 — Inspect B’s reaction.** Open as A and check that A cannot pay. Hand off privately. Check B’s unit, 1 CP price and both options through Refresh.
+- [x] **P4FURY-V2 — Pay once and inspect the offer.** Check HTTP 200, one acceptance, a newer revision, one debit and the next Surge distance and target. Leave the decision unanswered. Hand back privately and confirm A cannot act.
 
 Codex runs the packaged Windows x64 checks using [the full procedure](../development/p4-goaded-to-fury.md). One visible game at a time for up to ten minutes. Both screen checks block merge. No owner decision is required.
 
@@ -37,6 +37,10 @@ The Windows x64 Development Game built from `e8ab9cd` has 50 files (993,546,417 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4fury\e8ab9cd\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4FURY-V1 and P4FURY-V2 passed](evidence/2026-12-20-p4fury-visible.json) using Computer Use from 06:46:49 to 06:49:44 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `e8ab9cd` at checkpoint `ccbf0c6` with a separate Core 49.3.0 host. At revision 123 A could see the board but had no response controls. The private handoff hid the board. B saw the Rangers shooter, Forgefiend target, 1 CP price and separate decline and payment buttons. Refresh kept both players at 1 CP with zero accepted actions. One payment cleared the controls while syncing. HTTP 200 at revision 130 showed one accepted action, A at 1 CP and B at 0 CP. All six models stayed put, including the Forgefiend at (41, 58). Core offered a 5-inch Surge towards the Rangers. B left it unanswered and A had no response controls after the private handoff. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 17 screenshots. No owner retest is required.
 
 ## P5-SH11 — Declare one Ranger long rifle
 
