@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 504, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 505, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-IN5 — Place a squad offered only Strategic Reserves
+
+[PR #117](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/117) merged at 2026-12-20 18:32:40 UTC as `558044aced146fbb85ed54eb87ca13f172c62a3d`. Start `codex/p4-reserve-squad-494` from that merge. On optional Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`, support an ordinary round-two Ingress proposal for a single unit of two to five circular models when the only method is Strategic Reserves.
+
+### Implementation
+
+- [ ] Validate the authenticated delivery, both proposal copies, public interaction and ordered reserve members. Present the direct position editor with Strategic Reserves identified. Do not offer a Deep Strike selector or infer placement legality. Preserve existing single models, dual-method offers, prebattle setup, Deep Strike and the default 49.3.0 behavior.
+- [ ] Bind review and confirmation to the same offer. Preserve the exact issued model order and chosen poses, clear stale drafts and isolate viewers. Exercise stale, malformed and uncertain outcomes without resubmission.
+- [ ] Verify one five-model arrival via Unreal in each fresh disposable game. Check one committed receipt, both player histories, five new poses, eleven unchanged models and unchanged balances. Stop at A’s next unit choice.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run the verifier and launcher suites, both Windows builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and a live squad arrival.
+- [ ] **P4-IN5-V1 — Review the squad.** Open as A. Verify five placed and eleven unplaced and a five-row Strategic Reserves editor with no method selector. Enter (2,56), (4,56), (6,56), (2,58), (4,58) in inches in order with facing 0°. Review all five positions, check the preview and zero accepted actions.
+- [ ] **P4-IN5-V2 — Confirm once.** Confirm the reviewed placement once. Verify HTTP 200, one accepted action, the committed receipt, ten placed and six unplaced. Pass to B, verify the private handoff and B’s board without A’s controls. Leave the next request unanswered. Close and check both histories.
+
+Codex runs both graphical checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p4-reserve-squad-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
 
 ## P4-IN4 — Place a group from Strategic Reserves
 
