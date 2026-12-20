@@ -552,18 +552,36 @@ struct FLiveCoreShootingOffer
     FString SourceRequestId;
     FString SourceResultId;
     FString VisibilityKey;
-    // AttackerModelId names the sole eligible observer, even on the squad offer.
+    // Normal shooting has one eligible observer. Snap binds a bearer on each row.
     bool bRangerRifle = false;
+    bool bOverwatchSnap = false;
+    FString SnapGameId;
     TArray<FLiveCoreShot> Weapons;
     // Only the original single-choice workflow may infer a selection.
     int32 EligibleIndex = INDEX_NONE;
     int32 EligibleCount = 0;
 
+    int32 EligibleLimit() const { return bOverwatchSnap ? 4 : MaxEligibleWeapons; }
+    const TCHAR* ShootingType() const { return bOverwatchSnap ? TEXT("snap") : TEXT("normal"); }
+
+    bool AllowsSelection(ELiveCoreShootingChoice Intent, int32 Count) const
+    {
+        if (bOverwatchSnap)
+        {
+            return Intent == ELiveCoreShootingChoice::Fire && Count == 1 && EligibleCount == EligibleLimit() &&
+                EligibleIndex == INDEX_NONE && Weapons.Num() == 5 && !bRangerRifle && !SnapGameId.IsEmpty();
+        }
+        if (EligibleCount < 1 || EligibleCount > MaxEligibleWeapons || Count > EligibleCount) { return false; }
+        // Only explicit Hold Fire can send an empty Normal declaration.
+        return Intent == ELiveCoreShootingChoice::HoldFire ? Count == 0 :
+            Intent == ELiveCoreShootingChoice::Fire && Count > 0;
+    }
+
     FString WeaponLabel(int32 Index) const
     {
         if (!Weapons.IsValidIndex(Index)) { return {}; }
         const auto& Shot = Weapons[Index];
-        if (bRangerRifle)
+        if (bRangerRifle || bOverwatchSnap)
         { return FString::Printf(TEXT("%s\n%d. %s"), *Shot.AttackerModelId, Index + 1, *Shot.WeaponName); }
         return EligibleCount > 1 ? FString::Printf(TEXT("%d. %s"), Index + 1, *Shot.WeaponName) : Shot.WeaponName;
     }
@@ -887,6 +905,7 @@ private:
         bool bStratagemDecline = false;
         bool bCounterUse = false;
         bool bOverwatchUse = false;
+        bool bOverwatchSnap = false;
         TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;
@@ -922,6 +941,7 @@ private:
     friend struct FLiveCoreOpenBTestAccess;
     friend struct FLiveCoreCounterTestAccess;
     friend struct FLiveCoreOverwatchTestAccess;
+    friend struct FLiveCoreSnap494TestAccess;
     // A focused test can count/block requests before HTTP or credentials are touched.
     TFunction<void(const FString&, const FString&, bool, bool)> RequestAttemptForTests;
     // Nonblocking real-integration observation: verb/path, mutation and admin flags only.

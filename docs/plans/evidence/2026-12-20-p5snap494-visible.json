@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "2630f8197fb4492fb0014bde92ed8c4e3e461556",
+  "criteria": "a89ef1a4955654fe1f2d89c69ece822f5075b9a2",
+  "runtimeSource": "e813d64e69204f9e93bb1d853280bb893326d93e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 995456177,
+    "executableSha256": "d1872bf6ababe28f281d58d6291527c72ee7020b6dc79c0fb5f6a050ce0c1be2",
+    "inventory": {
+      "privatePath": ".local/development/p5snap494-outside-copy.json",
+      "sha256": "5298f67394b8d42b683d9f184d2786f371ec1ef82199f210fd2df079199a7f2f"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5snap494-package-result.json",
+      "sha256": "d6051671f612fa487c6c511bebc3600c92b62a8cedc1d426b1ad18d7b20a17b9"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "436ea4230092b91db985c008beced04c5de47138",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5snap494-visible-20261220T115831Z-d9265027076d41b9a479e52507fe1793/result.json",
+    "sha256": "b1f31fc0dadaa004eff0e7949e8c3c12d00495d797f65fdb091c6ae79a2c64dd"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T11:58:31.2457141Z",
+    "finishedUtc": "2026-12-20T12:00:58.3600537Z",
+    "gameLifetimeSeconds": 144.5624416,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 24,
+    "index": {
+      "privatePath": ".local/development/p5snap494-visible-captures/index.json",
+      "sha256": "e46b05e73438f77ad364a51f1347ab7285e5b1e5d7590d03a55c5733331ec8fe"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5snap494-screen-verify.json",
+    "sha256": "1e691e91722ff2ca6fc7257f1eb151836a9ac03497f1d3cd4e5747915a4e50f2"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5snap494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T12:01:00.9857384Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5snap494-visible-20261220T115831Z-d9265027076d41b9a479e52507fe1793/native.log",
+    "sha256": "c1a99b5ed73c85a08ba94860504d6112f783d7996b448de12f0ddd3373c8d8eb"
+  },
+  "closeMarkers": 1,
+  "P5-SNAP1-V1": "B saw four selectable rifles, one out of range and no Hold fire. Selecting the Scout at (1, 17) replaced (1, 15.2). Review showed one Snap copy and A’s squad. Cancel left zero acceptances. Private handoffs hid the board, A waited and B returned with a cleared selection and review.",
+  "P5-SNAP1-V2": "B selected (1, 17) again and confirmed once. HTTP 200 advanced B from revision 107 to 129 with one acceptance, A at 1 CP and B at 0. B waited without the old controls and A saw Choose a shooter at revision 136. That choice remained unanswered.",
+  "limits": "Windows x64. One of four eligible Scout rifles against one enemy after Fire Overwatch. No multiple-rifle fire, empty declaration, other reactions or subsequent decisions. Linux remains untested."
+}

@@ -9,14 +9,7 @@ public:
     bool Begin(const TSharedPtr<const FLiveCoreShootingOffer>& Current, const TArray<int32>& Selected,
         ELiveCoreShootingChoice Intent = ELiveCoreShootingChoice::Fire)
     {
-        if (!Current || Reviewed.IsValid() || Current->EligibleCount < 1 ||
-            Current->EligibleCount > FLiveCoreShootingOffer::MaxEligibleWeapons ||
-            Selected.Num() > Current->EligibleCount) { return false; }
-        if (Intent == ELiveCoreShootingChoice::HoldFire)
-        {
-            if (!Selected.IsEmpty()) { return false; }
-        }
-        else if (Intent != ELiveCoreShootingChoice::Fire || Selected.IsEmpty()) { return false; }
+        if (!Current || Reviewed.IsValid() || !Current->AllowsSelection(Intent, Selected.Num())) { return false; }
         for (int32 I = 0; I < Selected.Num(); ++I)
         {
             const int32 Index = Selected[I];
