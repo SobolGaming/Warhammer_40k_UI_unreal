@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 516, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 517, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-CH6 — Choose one or both of two reachable Charge targets
+
+[PR #121](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/121) merged at 2026-12-20 19:35:40 UTC as `93cf8f87476ec0b2b63c4decbe546a5222b2fe79`. Branch `codex/p5-charge-pair-494` starts there. Extend [P5-CH3](#p5-ch3--select-a-charge-target) for Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Show the charging unit, settled roll, movement limit and both enemy IDs with their issued distances. Identify each single target, both together and the choice to decline. Bind by issued option ID even if rows change order. Keep one-target and constrained or larger lists working as before.
+- [ ] Check the two-target context, roll, membership, labels, choices and decline across the public copies. Prevent submission on contradictory supported offers. Bind to the authenticated actor, game, revision and request. Require a committed same-game advance and keep the original command for uncertain outcomes.
+- [ ] In a fresh disposable game B selects both targets once. Verify both public histories and the matching move request, unchanged units, VP and CP. Do not choose a path or submit the move. Multi-target path editing remains separate.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the dedicated target selection on 49.4.0.
+- [ ] **P5-CH6-V1 — Inspect the choices.** Open as A and verify no target controls. Pass to B and check the charging unit, roll, movement limit, both distances, two individual choices, both targets and decline against preparation. Refresh and verify no submission.
+- [ ] **P5-CH6-V2 — Select both.** Choose both targets once. Check a single committed HTTP 200 action, unchanged points and no leftover target buttons. Check that the move stays unanswered and multi-target movement is unavailable. Close and verify the two targets in both histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-charge-pair-494.md). Both block merge. Record the UTC date, tester, exact source, Core and package identities, outcomes and private capture index. No owner retest is required. Linux remains untested.
+
 
 ## P5-SQUAD4 — Keep the second Scout hit and identify the next die
 
