@@ -70,8 +70,9 @@ struct FLiveCoreSessionCreationTestAccess
     {
         Client.HandleCreateReply(Status, Body);
     }
-    static void ProjectionReply(FLiveCoreSession& Client, int32 Status, const FString& Body)
-    { Client.HandleProjectionReply(Status, Body); }
+    static void ProjectionReply(FLiveCoreSession& Client, int32 Status, const FString& Body,
+        TOptional<LiveCoreAttackOutcome::FRead> History = {})
+    { Client.HandleProjectionReply(Status, Body, MoveTemp(History)); }
     static void CommandReply(FLiveCoreSession& Client, int32 Status, const FString& Body)
     {
         Client.State.LastHttpStatus = Status;
@@ -1583,7 +1584,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 { return false; }
                 // Reused option IDs must not authorize an old request.
                 const FString Current = State.RequestId;
-                State.RequestId = TEXT("view-request-") + FString::ChrN(64, TEXT('b'));
+                State.RequestId = TEXT("view-request-") + FString::ChrN(64, Current.EndsWith(TEXT("b")) ? TEXT('c') : TEXT('b'));
                 if (!RejectStale()) { return false; }
                 State.RequestId = Current;
                 State.Options[Selection].Id = TEXT("other-option");
@@ -1662,12 +1663,25 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 State.SessionRevision == Advanced && State.ProjectionRevision == Before && Access::PendingBody(Client.Get()).IsEmpty() &&
                 Attempts.Num() == 3 && Attempts.Last().Verb == TEXT("GET") && !Attempts.Last().bAdministrator &&
                 !Attempts.Last().bMutation && Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/projection"));
+            if (bTerror && Attack != 0)
+            {
+                // RequestAttemptForTests intercepts the GET. Deliver its
+                // projection callback with the accepted choice but no range.
+                LiveCoreAttackOutcome::FRead Missing;
+                Missing.Choice.bFightUse = true;
+                TSharedPtr<FJsonObject> After;
+                if (!Wire::ParseObject(Projection, After, Error)) { return false; }
+                After->SetNumberField(TEXT("session_revision"), Advanced);
+                Access::ProjectionReply(Client.Get(), 200, DeclarationWire(After), MoveTemp(Missing));
+                Test.TestTrue(TEXT("No range keeps acceptance explicit and never fetches unscoped events"),
+                    Attempts.Num() == 3 && State.ProjectionRevision == Advanced && State.bLastCommandAccepted &&
+                    State.bLastCommandCommitted && !State.ShockOutcome && State.Status.Contains(TEXT("Battle-shock history unavailable")));
+            }
         }
         Client->Shutdown();
     }
     return true;
 }
-
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightPairReceiptsTest,
     "Warhammer.LiveCore.Unit.Fight.TargetPairReceipts494", CreationFlags)

@@ -5660,6 +5660,52 @@ bool FLiveCoreTerrorPair494Test::RunTest(const FString& Parameters)
     };
     const auto Str = [](const TCHAR* Value) { return MakeShared<FJsonValueString>(FString(Value)); };
     const auto List = [](TArray<TSharedPtr<FJsonValue>> Rows) { return MakeShared<FJsonValueArray>(MoveTemp(Rows)); };
+    E01::FReadError Failure;
+    TSharedPtr<FJsonObject> Copy;
+    if (!E01::ParseObject(Serialize(Pending.ToSharedRef()), Copy, Failure)) { return false; }
+    Copy->SetObjectField(TEXT("payload"), MakeShared<FJsonObject>());
+    const auto Bare = Copy->GetArrayField(TEXT("options"));
+    for (const auto& Row : Bare) { Row->AsObject()->SetObjectField(TEXT("payload"), MakeShared<FJsonObject>()); }
+    Bare[1]->AsObject()->SetStringField(TEXT("label"), TEXT("Select sentinel"));
+    Bare[2]->AsObject()->SetStringField(TEXT("label"), TEXT("Select Alpha"));
+    Block(TEXT("Issued IDs guard missing payloads and swapped labels"), View,
+        TEXT("pending_decision"), MakeShared<FJsonValueObject>(Copy));
+    for (int32 Index = 0; Index < Bare.Num(); ++Index)
+    { Bare[Index]->AsObject()->SetStringField(TEXT("option_id"), FString::FromInt(Index)); }
+    Block(TEXT("Descriptor IDs alone identify a damaged pair"), View,
+        TEXT("pending_decision"), MakeShared<FJsonValueObject>(Copy));
+
+    const auto Cards = View->GetObjectField(TEXT("model_display_by_id"));
+    const auto Squad = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(TEXT("sentinel"));
+    const auto OriginalMembers = Squad->GetArrayField(TEXT("model_instance_ids"));
+    TSharedPtr<FJsonObject> Member, Card;
+    if (!E01::ParseObject(Serialize(Models->GetObjectField(TEXT("m2")).ToSharedRef()), Member, Failure) ||
+        !E01::ParseObject(Serialize(Cards->GetObjectField(TEXT("m2")).ToSharedRef()), Card, Failure)) { return false; }
+    Member->SetStringField(TEXT("model_instance_id"), TEXT("m-squad"));
+    Member->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"))->SetNumberField(TEXT("x_inches"), 8.0);
+    Card->SetStringField(TEXT("model_instance_id"), TEXT("m-squad"));
+    Models->SetObjectField(TEXT("m-squad"), Member);
+    Cards->SetObjectField(TEXT("m-squad"), Card);
+    Squad->SetArrayField(TEXT("model_instance_ids"), {Str(TEXT("m2")), Str(TEXT("m-squad"))});
+    TestTrue(TEXT("A squad is one enemy with its original button"), Matches() && Button(2, 2));
+    Block(TEXT("Another owner's squad member"), Member, TEXT("owner_player_id"), Str(TEXT("player-b")));
+    Member->SetStringField(TEXT("state"), TEXT("destroyed"));
+    TestTrue(TEXT("A surviving squad member keeps the offer"), Matches());
+    Models->RemoveField(TEXT("m-squad"));
+    Cards->RemoveField(TEXT("m-squad"));
+    Squad->SetArrayField(TEXT("model_instance_ids"), OriginalMembers);
+
+    TSharedPtr<FJsonObject> Attached;
+    const FString Joined = Serialize(Pending.ToSharedRef()).Replace(TEXT("sentinel"), TEXT("attached-unit:sentinel"), ESearchCase::CaseSensitive);
+    if (!E01::ParseObject(Joined, Attached, Failure)) { return false; }
+    View->SetObjectField(TEXT("pending_decision"), Attached);
+    const auto Component = Models->GetObjectField(TEXT("m2"));
+    Component->SetStringField(TEXT("rules_unit_instance_id"), TEXT("attached-unit:sentinel"));
+    TestTrue(TEXT("An attached target uses the rules ID and physical card"), Read() && State.FightStart &&
+        State.Options.Num() == 3 && State.FiniteOptionLabel(2).Equals(TEXT("Select attached-unit:sentinel"), ESearchCase::CaseSensitive));
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    TestTrue(TEXT("A physical component cannot stand in for its attached unit"), Blocked());
+    Component->SetStringField(TEXT("rules_unit_instance_id"), TEXT("sentinel"));
     Block(TEXT("Stale game"), Root, TEXT("game_id"), Str(TEXT("other")));
     Block(TEXT("Other active player"), View, TEXT("active_player_id"), Str(TEXT("player-a")));
     Block(TEXT("Stale battlefield request"), Board->GetObjectField(TEXT("interaction")), TEXT("request_id"),
@@ -5762,6 +5808,11 @@ bool FLiveCoreTerrorPairShock494Test::RunTest(const FString& Parameters)
         Root->SetStringField(TEXT("projection_state_hash"), Range.ProjectionHash);
         Root->SetStringField(TEXT("event_cursor"), Range.ToCursor);
         Root->SetField(TEXT("session_revision"), MakeShared<FJsonValueNumberString>(LexToString(Range.ToRevision)));
+        Root->SetStringField(TEXT("game_id"), TEXT("stale"));
+        TestTrue(TEXT("Mismatched envelope cannot authorize a history read"),
+            !LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Range.Session, State, Error,
+                Range.Viewer, Range.Game, &History, nullptr, Profile::Core494) || History.NextDigest.IsEmpty());
+        Root->SetStringField(TEXT("game_id"), Range.Game);
         if (!TestTrue(TEXT("B waits for A's own single choice"), LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()),
             Range.Session, State, Error, Range.Viewer, Range.Game, &History, nullptr, Profile::Core494) &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && State.Options.IsEmpty() && !State.FightStart &&

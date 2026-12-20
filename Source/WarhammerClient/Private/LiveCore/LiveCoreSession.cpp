@@ -2756,30 +2756,46 @@ TOptional<FLiveCoreFightStart> FightStartOffer(const TSharedPtr<FJsonObject>& Pr
     auto Result = FightAbility(Pending, Options, GameId, Actor, Active, Round);
     if (!Result.IsSet()) { return {}; }
     const FString Enemy = Exact(Actor, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a");
-    FString SourceModel, TargetModel;
-    if (!SinglePlacedModel(Models, Result->UnitId, Actor, SourceModel) ||
-        !SinglePlacedModel(Models, Result->TargetId, Enemy, TargetModel)) { return {}; }
-
-    if (PairView)
+    if (!PairView)
+    {
+        FString SourceModel, TargetModel;
+        if (!SinglePlacedModel(Models, Result->UnitId, Actor, SourceModel) ||
+            !SinglePlacedModel(Models, Result->TargetId, Enemy, TargetModel)) { return {}; }
+    }
+    else
     {
         const auto Board = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
-        const auto Living = [&](const FString& ModelId, const FString& Unit, const FString& Owner)
+        // The option names a rules unit. A squad has several rows and an
+        // attached unit has distinct physical components. Do not use the
+        // ordinary-unit inspector grouping to decide which may be targeted.
+        const auto Present = [&](const FString& Unit, const FString& Owner)
         {
-            return PairView->Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+            bool bLiving = false;
+            for (const auto& Pair : Models->Values)
             {
-                return Model.Wounds.IsSet() &&
-                    Exact(Model.Id, ModelId) && Exact(Model.PlacedUnitId, Unit) && Exact(Model.OwnerPlayerId, Owner);
-            });
+                const auto Row = Pair.Value->AsObject();
+                const bool bRules = IsString(Row, TEXT("rules_unit_instance_id"), *Unit);
+                const bool bPhysical = IsString(Row, TEXT("unit_instance_id"), *Unit);
+                if (!bRules && !bPhysical) { continue; }
+                if (!bRules || !IsString(Row, TEXT("owner_player_id"), *Owner)) { return false; }
+                if (IsString(Row, TEXT("state"), TEXT("destroyed")) || IsString(Row, TEXT("state"), TEXT("removed")))
+                { continue; }
+                if (!MatchesUnitLocation(Row, ELiveCoreUnitLocation::Battlefield, FString())) { return false; }
+                const auto* Token = PairView->Models.FindByPredicate([&](const FLiveCoreModel& Model)
+                { return IsString(Row, TEXT("model_instance_id"), *Model.Id) && Exact(Model.OwnerPlayerId, Owner); });
+                if (!Token) { return false; }
+                // Wounds come from the visible physical unit and model cards.
+                bLiving |= Token->Wounds.IsSet();
+            }
+            return bLiving;
         };
-        FString OtherModel;
         if (!IsString(Pending, TEXT("decision_type"), TEXT("select_faction_rule_fight_phase_start_option")) ||
             Pending->Values.Num() != 8 || !ScoringAlias(Id, TEXT("view-request-")) ||
             !IsString(Board, TEXT("request_id"), *Id) || !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) ||
             !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
             !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
-            !SinglePlacedModel(Models, Result->SecondTargetId, Enemy, OtherModel) ||
-            !Living(SourceModel, Result->UnitId, Actor) || !Living(TargetModel, Result->TargetId, Enemy) ||
-            !Living(OtherModel, Result->SecondTargetId, Enemy)) { return {}; }
+            !Present(Result->UnitId, Actor) || !Present(Result->TargetId, Enemy) ||
+            !Present(Result->SecondTargetId, Enemy)) { return {}; }
         Result->GameId = GameId;
         Result->Viewer = Actor;
         Result->RequestId = Id;
@@ -9112,8 +9128,20 @@ static bool NeedsFightPairCheck(const TSharedPtr<FJsonObject>& Pending,
         return IsString(Value, TEXT("ability_name"), TEXT("Terror of Khorne")) ||
             IsString(Value, TEXT("selection_clause_id"), TEXT("terror-01-target"));
     };
+    // A stripped descriptor cannot downgrade a recognizable pair to
+    // ordinary finite buttons, even when every option payload is gone.
+    const auto TerrorId = [](const FString& Id)
+    {
+        return Id.StartsWith(TEXT("catalog-ir:selected-target:gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:rampaging-terrors:rule:"), ESearchCase::CaseSensitive) ||
+            Exact(Id, TEXT("catalog-ir:selected-target-effect:gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:rampaging-terrors:rule:decline"));
+    };
     const bool bTerror = Terror(Payload) || Options.ContainsByPredicate([&](const auto& Option)
-    { return Terror(Object(Option->AsObject(), TEXT("payload"))); });
+    {
+        FString Id;
+        return Terror(Object(Option->AsObject(), TEXT("payload"))) ||
+            (String(Option->AsObject(), TEXT("option_id"), Id) && TerrorId(Id));
+    }) || (Array(Constraints, TEXT("candidate_option_ids"), List) && List->ContainsByPredicate([&](const auto& Id)
+    { return Id->Type == EJson::String && TerrorId(Id->AsString()); }));
     if (!bTerror) { return false; }
     if (Options.Num() == 3 || Candidates == 3 || Targets == 2 || Mappings == 2) { return true; }
     return Options.Num() == 2 && !Options.ContainsByPredicate([](const auto& Row)
@@ -10036,6 +10064,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             IsString(Pending, TEXT("actor_id"), *NextPlayer);
         bool bNextParameterized = true;
         const bool bNextFight = Candidate.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+            (Profile != ECoreProfile::Core494 || IsString(O, TEXT("game_id"), *History->Range.Game)) &&
             IsString(P, TEXT("stage"), TEXT("battle")) && Null(P, TEXT("current_setup_step")) &&
             IsString(P, TEXT("current_battle_phase"), TEXT("fight")) && Null(P, TEXT("pending_proposal")) &&
             MatchesInteger(P, TEXT("battle_round"), 1) && IsString(P, TEXT("active_player_id"), TEXT("player-b")) &&
