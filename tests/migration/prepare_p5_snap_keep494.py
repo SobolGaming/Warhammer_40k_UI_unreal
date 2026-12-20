@@ -33,6 +33,10 @@ def require(ok, reason):
 
 def prepare():
     saved, summary = armour.prepare()
+    return receipt(saved), summary
+
+
+def receipt(saved):
     baseline = {}
     for viewer in PLAYERS:
         # Keep the group cursor so verify can read the exact checked prefix
@@ -41,7 +45,7 @@ def prepare():
         row = {k: group[k] for k in ("viewer", "revision", "request", "cursor", *HASHES)}
         baseline[viewer] = dict(row, offered_revision=offer["revision"], events=offer["events"])
     return dict(session_id=saved["session_id"], version=saved["version"], build=saved["build"],
-                rifles=saved["rifles"], baseline=baseline), summary
+                rifles=saved["rifles"], baseline=baseline)
 
 
 def check_receipt(saved):
@@ -133,16 +137,20 @@ def check_history(view, events, old):
     return face, order.REROLL, other
 
 
-def verify(saved):
+def verify(saved, *, capture=False):
     check_receipt(saved)
-    results = {}
+    results, checked = {}, {}
     for viewer in PLAYERS:
         old = saved["baseline"][viewer]
         row, view, events = snap.read_view(saved["session_id"], viewer, old)
         order.unchanged(row, old, view)
         armour.check_payment(view)
         results[viewer] = check_history(view, events, old)
+        if capture:
+            checked[viewer] = row, view, events
     require(results[A] == results[B], "players disagree on the public outcome")
+    if capture:
+        return checked
     face, kind, facts = results[A]
     pending = "model selection" if kind == order.ALLOCATE else f"Command Re-roll on the second original die ({facts})"
     return f"Armour die {face} kept. A has 1 CP, B has 0. A's {pending} is unanswered."

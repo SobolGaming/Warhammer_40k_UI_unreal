@@ -1145,6 +1145,199 @@ bool FLiveCoreOverwatchArmourUnitTest::RunTest(const FString& Parameters)
         !State.OverwatchArmour && State.Options.IsEmpty() && State.AcceptedActionCount == 0);
 }
 
+namespace LiveCoreDeclarationTest
+{
+bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face)
+{
+    if (!LoadSnapArmour(Test, Root, Face)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Roll = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"))
+        ->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto& Members = Units->GetObjectField(TEXT("army-alpha:scout-redeploy-unit"))->GetArrayField(TEXT("model_instance_ids"));
+    const auto& Shooters = Units->GetObjectField(TEXT("army-beta:scout-redeploy-unit"))->GetArrayField(TEXT("model_instance_ids"));
+    if (Members.Num() != 5 || Shooters.Num() != 5) { return false; }
+
+    // Only hit and wound fields consumed by this reader are included.
+    FString Json = TEXT(R"({
+        "selection_kind":"damage_allocation_model",
+        "attack_context":{"source_phase":"shooting","sequence_id":"$sequence","attack_context_id":"$sequence:pool-002:attack-001",
+            "pool_index":1,"attack_index":0,"generated_hit_index":0,"attacker_player_id":"player-b","defender_player_id":"player-a",
+            "attacking_unit_instance_id":"army-beta:scout-redeploy-unit","attacker_model_instance_id":"$bearer",
+            "target_unit_instance_id":"$target","weapon_instance_id":"$weapon","weapon_profile_id":"core-bolt-rifle:standard",
+            "is_psychic_attack":false,"selected_weapon_ability_ids":[],"damage_profile":{"fixed_damage":1,"dice_expression":null},
+            "hit_roll":{"successful":true,"minimum_unmodified_success":6},"wound_roll":{"successful":true},"allocation":null,"save_options":[]},
+        "allocation_context":{"target_unit_instance_id":"$target","already_allocated_model_ids":[],"wounded_model_ids":[],
+            "attached_unit_bodyguard_model_ids":[],"attached_unit_character_model_ids":[],"attacker_constraint":null},
+        "allocation_group":{"group_id":"allocation-group:synthetic","target_unit_instance_id":"$target","role":"non_character",
+            "wounds":2,"save":3,"invulnerable_save":null,"wounded":false,"already_allocated_model_ids":[],"wounded_model_ids":[],
+            "bodyguard_model_ids":[],"character_model_ids":[],"role_evidence":["allocation-role:non_character"],
+            "legality_reasons":["legal_allocation_group"]},
+        "save_die":{}
+    })");
+    Json.ReplaceInline(TEXT("$sequence"), *(TEXT("out-of-phase-attack-sequence:view-result-") + FString::ChrN(64, TEXT('e'))));
+    Json.ReplaceInline(TEXT("$weapon"), *(TEXT("weapon-instance:") + FString::ChrN(64, TEXT('b'))));
+    Json.ReplaceInline(TEXT("$bearer"), *Shooters[1]->AsString());
+    Json.ReplaceInline(TEXT("$target"), TEXT("army-alpha:scout-redeploy-unit"));
+    TSharedPtr<FJsonObject> Payload;
+    Boundary::FReadError Error;
+    if (!Boundary::ParseObject(Json, Payload, Error)) { return false; }
+
+    const auto Die = Payload->GetObjectField(TEXT("save_die"));
+    Die->SetNumberField(TEXT("value"), Face);
+    Die->SetObjectField(TEXT("roll_state"), Roll);
+    Die->SetObjectField(TEXT("attack_context"), MakeShared<FJsonObject>(*Payload->GetObjectField(TEXT("attack_context"))));
+    Payload->GetObjectField(TEXT("allocation_context"))->SetArrayField(TEXT("alive_model_ids"), Members);
+    Payload->GetObjectField(TEXT("allocation_group"))->SetArrayField(TEXT("model_ids"), Members);
+
+    const FString Kind = TEXT("select_damage_allocation_model");
+    TArray<TSharedPtr<FJsonValue>> Options, Refs, Ids;
+    for (int32 I : {4, 2, 0, 3, 1})
+    {
+        const auto Choice = MakeShared<FJsonObject>();
+        Choice->SetStringField(TEXT("submission_kind"), Kind);
+        Choice->SetField(TEXT("selected_model_id"), Members[I]);
+        const auto Row = MakeShared<FJsonObject>();
+        Row->SetField(TEXT("option_id"), Members[I]);
+        Row->SetField(TEXT("label"), Members[I]);
+        Row->SetObjectField(TEXT("payload"), Choice);
+        const auto Ref = MakeShared<FJsonObject>();
+        Ref->SetStringField(TEXT("reference_kind"), TEXT("decision_option"));
+        Ref->SetField(TEXT("reference_id"), Members[I]);
+        Options.Add(MakeShared<FJsonValueObject>(Row));
+        Refs.Add(MakeShared<FJsonValueObject>(Ref));
+        Ids.Add(Members[I]);
+    }
+    Root->SetNumberField(TEXT("session_revision"), 137);
+    Pending->SetStringField(TEXT("request_id"), TEXT("view-request-") + FString::ChrN(64, TEXT('9')));
+    Pending->SetStringField(TEXT("decision_type"), Kind);
+    Pending->SetArrayField(TEXT("options"), MoveTemp(Options));
+    Pending->SetObjectField(TEXT("payload"), Payload);
+    Payload->SetArrayField(TEXT("legal_model_ids"), Ids);
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    Board->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    Board->SetArrayField(TEXT("legal_candidate_refs"), MoveTemp(Refs));
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    const auto Limits = UI->GetObjectField(TEXT("constraints"));
+    Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    Limits->SetArrayField(TEXT("entity_kinds"), {MakeShared<FJsonValueString>(TEXT("model"))});
+    const auto Hints = UI->GetObjectField(TEXT("display_hints"));
+    Hints->SetStringField(TEXT("confirm_label"), TEXT("Confirm Selection"));
+    Hints->SetField(TEXT("decline_label"), MakeShared<FJsonValueNull>());
+    const auto Variant = UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject();
+    Variant->SetStringField(TEXT("display_label"), TEXT("Confirm Selection"));
+    for (const auto& Shape : {UI, Variant})
+    {
+        Shape->SetStringField(TEXT("interaction_kind"), TEXT("entity_selection"));
+        Shape->SetArrayField(TEXT("required_inputs"), {MakeShared<FJsonValueString>(TEXT("selected_entities"))});
+    }
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutAllocationTest,
+    "Warhammer.LiveCore.Unit.Shooting.ScoutAllocation494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreScoutAllocationTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic Scout allocation"), LoadScoutAllocation(*this, Root, 6))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Die = Payload->GetObjectField(TEXT("save_die"));
+    const auto Roll = Die->GetObjectField(TEXT("roll_state"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const auto& Options = Pending->GetArrayField(TEXT("options"));
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    const auto Read = [&](const TCHAR* Player = TEXT("player-a"), ECoreProfile Profile = ECoreProfile::Core494)
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Player, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    if (!TestTrue(TEXT("Six still offers all five choices"), Read() && State.ScoutAllocation && State.ScoutAllocation->Die == 6 &&
+        !State.OverwatchArmour && !State.SaveRoll && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+        State.Options.Num() == 5 && State.ScoutAllocation->Labels.Num() == 5)) { return false; }
+    TestEqualSensitive(TEXT("Verified game"), State.ScoutAllocation->GameId, FString(TEXT("game-Test")));
+    TestEqualSensitive(TEXT("Current request"), State.ScoutAllocation->RequestId, Pending->GetStringField(TEXT("request_id")));
+    TestEqual(TEXT("Current revision"), State.ScoutAllocation->Revision, State.ProjectionRevision);
+    const TCHAR* Expected[] = {TEXT("X 6.80   Y 52.80"), TEXT("X 5.00   Y 54.60"), TEXT("X 5.00   Y 51.00"),
+        TEXT("X 6.80   Y 51.00"), TEXT("X 5.00   Y 52.80")};
+    for (int32 I = 0; I < 5; ++I)
+    {
+        const FString Id = Options[I]->AsObject()->GetStringField(TEXT("option_id"));
+        TestEqualSensitive(TEXT("Issued ID"), State.Options[I].Id, Id);
+        TestEqualSensitive(TEXT("Original label"), State.Options[I].Label, Id);
+        TestEqualSensitive(TEXT("Position of this exact model"), State.FiniteOptionLabel(I), FString(Expected[I]));
+        TestTrue(TEXT("Immediately available"), State.Options[I].bAvailable);
+    }
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("B waits"), Read(TEXT("player-b")) && !State.ScoutAllocation && State.Options.IsEmpty() &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    const auto Generic = [&]()
+    {
+        return !State.ScoutAllocation && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            State.Options.Num() == 5 && State.Options[0].bAvailable &&
+            State.FiniteOptionLabel(0).Equals(State.Options[0].Id, ESearchCase::CaseSensitive);
+    };
+    TestTrue(TEXT("Default profile stays generic"), Read(TEXT("player-a"), ECoreProfile::Core493) && Generic());
+    const auto Context = Payload->GetObjectField(TEXT("allocation_context"));
+    Context->SetField(TEXT("already_allocated_model_ids"), Context->TryGetField(TEXT("alive_model_ids")));
+    TestTrue(TEXT("An already allocated group keeps its ordinary buttons"), Read() && Generic());
+    Context->SetArrayField(TEXT("already_allocated_model_ids"), {});
+    const auto Paid = View->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
+    for (const auto& Row : {View, Paid}) { Row->SetNumberField(TEXT("battle_round"), 2); }
+    TestTrue(TEXT("Another round keeps its ordinary buttons"), Read() && Generic());
+    for (const auto& Row : {View, Paid}) { Row->SetNumberField(TEXT("battle_round"), 1); }
+    for (const TCHAR* Part : {TEXT("army-alpha:scout-redeploy-unit"), TEXT("army-beta:scout-redeploy-unit"),
+        TEXT("core-bolt-rifle:standard")})
+    {
+        FString Wire = DeclarationWire(Root);
+        Wire.ReplaceInline(Part, *(FString(Part) + TEXT("-other")), ESearchCase::CaseSensitive);
+        TestTrue(TEXT("Other squads and weapons keep their actions"),
+            ReadProjection(Wire, State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494) &&
+            Generic());
+    }
+    const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Obj, const TCHAR* Key, const TSharedPtr<FJsonValue>& Bad)
+    {
+        const auto Saved = Obj->TryGetField(Key);
+        Obj->SetField(Key, Bad);
+        TestTrue(Label, Read() && !State.ScoutAllocation && State.Options.IsEmpty() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedScoutAllocation);
+        Obj->SetField(Key, Saved);
+    };
+    const auto Other = MakeShared<FJsonValueString>(TEXT("other"));
+    const auto Second = Options[1]->AsObject()->TryGetField(TEXT("option_id"));
+    Block(TEXT("Game"), Root, TEXT("game_id"), Other);
+    Block(TEXT("Decision"), Pending, TEXT("decision_type"), Other);
+    Block(TEXT("Board request"), Board, TEXT("request_id"), Other);
+    Block(TEXT("Board model"), Board->GetArrayField(TEXT("legal_candidate_refs"))[0]->AsObject(), TEXT("reference_id"), Second);
+    Block(TEXT("Payment"), Paid, TEXT("effects_resolved"), MakeShared<FJsonValueBoolean>(false));
+    Block(TEXT("Current round disagrees with payment"), View, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Missing legal IDs"), Payload, TEXT("legal_model_ids"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{}));
+    Block(TEXT("Stale candidates"), Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints")),
+        TEXT("candidate_option_ids"), Context->TryGetField(TEXT("alive_model_ids")));
+    Block(TEXT("Only one selection"), Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints")),
+        TEXT("maximum_selections"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Wrong selected model"), Options[0]->AsObject()->GetObjectField(TEXT("payload")), TEXT("selected_model_id"), Second);
+    Block(TEXT("Mismatched attack"), Die->GetObjectField(TEXT("attack_context")), TEXT("weapon_profile_id"), Other);
+    Block(TEXT("Group target"), Payload->GetObjectField(TEXT("allocation_group")), TEXT("target_unit_instance_id"), Other);
+    Block(TEXT("Current total"), Roll, TEXT("current_total"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Die copy"), Die, TEXT("value"), MakeShared<FJsonValueNumber>(1));
+    Block(TEXT("Representative"), Roll->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec")), TEXT("reason"), Other);
+    TestTrue(TEXT("Even a consistent seven is invalid"), LoadScoutAllocation(*this, Root, 7) && Read() &&
+        State.Options.IsEmpty() && !State.ScoutAllocation &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedScoutAllocation);
+    TestTrue(TEXT("Read a fresh low die"), LoadScoutAllocation(*this, Root, 1) && Read() &&
+        State.ScoutAllocation && State.ScoutAllocation->Die == 1 && State.Options.Num() == 5);
+    InvalidateProjectionPresentation(State);
+    return TestTrue(TEXT("No stale options or allocation on refresh"),
+        !State.ScoutAllocation && State.Options.IsEmpty() && State.AcceptedActionCount == 0);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRangerRifleTest,
     "Warhammer.LiveCore.Unit.Shooting.RangerRifle", LiveCoreDeclarationTest::DeclarationFlags)
 bool FLiveCoreRangerRifleTest::RunTest(const FString& Parameters)

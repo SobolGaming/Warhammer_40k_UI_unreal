@@ -559,6 +559,7 @@ public:
                     }
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
+                    if (V.ScoutAllocation.IsSet()) { return FText::FromString(TEXT("Choose a defending Scout")); }
                     if (V.OverwatchArmour.IsSet()) { return FText::FromString(TEXT("Armour save")); }
                     if (V.SaveRoll.IsSet()) { return FText::FromString(TEXT("Invulnerable save")); }
                     if (V.WoundRoll.IsSet()) { return FText::FromString(TEXT("Melee wound roll")); }
@@ -784,6 +785,8 @@ public:
                             return FText::FromString(TEXT("Unsupported Battle Focus offer. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedFuryReaction:
                             return FText::FromString(TEXT("Unsupported or incomplete Goaded to Fury reaction. Refresh to check the choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedScoutAllocation:
+                            return FText::FromString(TEXT("Cannot verify these Scouts. Refresh to check the current model choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour:
                             return FText::FromString(TEXT("Cannot verify this armour save. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedSnapGroups:
@@ -901,6 +904,12 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("Charging   /   %s\nRoll   /   %d     Move limit   /   %.2f in\n\nTarget   /   %s\nDistance   /   %.2f in\n\nChoose the target to proceed to movement, or decline."),
                                     *Target.UnitId, Target.Roll, Target.Limit, *Target.TargetId, Target.Distance));
+                            }
+                            if (Value.ScoutAllocation.IsSet())
+                            {
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Fire Overwatch   /   Armour die %d\n\nChoose one Scout by board position in inches. Submit now sends your choice immediately. Core then resolves the save."),
+                                    Value.ScoutAllocation->Die));
                             }
                             if (Value.OverwatchArmour.IsSet())
                             {
