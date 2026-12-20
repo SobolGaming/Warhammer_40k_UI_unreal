@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5snap494-client-executable.txt -Raw).
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5snap494-native.json) and [P5-SNAP1-V1 and V2](../plans/evidence/2026-12-20-p5snap494-visible.json) passed. Reproduction is optional.
+
 ## P5-SNAP1-V1 — Inspect, select and cancel
 
 1. Open as B with the printed game ID. Use the Action panel scrollbar to inspect the five physical rifles. Expect four eligible choices and one out of range, no Hold fire and no initial selection. Check A has 1 CP and B has 0.
