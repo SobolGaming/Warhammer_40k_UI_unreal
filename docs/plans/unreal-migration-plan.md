@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 456, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 457, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SNAP2 — Choose multiple rifles for Fire Overwatch
+
+[PR #101](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/101) merged at 2026-12-20 12:02:19 UTC as `773b6975e711f81951cb8a06fa2abdf98139a110`. Branch `codex/p5-overwatch-volley-494` starts there. Extend [the single-rifle declaration](../development/p5-overwatch-snap-494.md) for the same two Scout squads on Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Allow B to toggle any nonempty subset of the four offered rifles. A separate disposable game confirmed that all four lead to four attack pools and B’s choice of weapon group. Stop before answering that choice. Keep 49.3.0 as default and leave the [Normal Ranger timing issue](https://github.com/SobolGaming/Warhammer_40k_AI/issues/875) separate.
+
+### Implementation
+
+- [ ] Preserve the paid reaction, issued target and per-copy checks. Show the selected count, allow independent toggles and review only the chosen bearers, positions and weapon copies. Support cancellation. Clear stale controls on refresh, handoff and dispatch.
+- [ ] Require one to four distinct eligible rifles. Send one declaration in the order Core supplied with the issued visibility key. Reject no selection, Hold fire, duplicate indices and unavailable copies. Keep single-rifle Snap and ordinary Normal behavior.
+- [ ] Verify the same-game committed receipt and both viewer histories. For all four rifles, verify four matching attack pools, automatic target selection, no further CP spend, B’s unanswered group request and A waiting. Do not select a group or retry a command.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows Editor and Game builds, Unit and Camera including every nonempty subset, Resources, Managed, Attach and default checks. Use separate fresh games for the Normal Ranger rifle, one Snap rifle and four Snap rifles.
+- [ ] **P5-SNAP2-V1 — Toggle and cancel.** Open as B. Check zero selected, one unavailable and no Hold fire. Select two eligible rifles, remove one and check the count. Add it back and review only the pair. Cancel with zero acceptances. Review again, hand off to A and back and check that selections and confirmation are cleared.
+- [ ] **P5-SNAP2-V2 — Submit a volley.** Select the four eligible rifles and review all four positions, copies and the same target. Confirm once. Check one HTTP 200 acceptance, A at 1 CP and B at 0, and four options for B. Hand off to A, verify A waits and leave the choice unanswered. Close normally and verify both histories.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-volley-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
 
 ## P5-SNAP1 — Fire one Scout rifle during Fire Overwatch
 
