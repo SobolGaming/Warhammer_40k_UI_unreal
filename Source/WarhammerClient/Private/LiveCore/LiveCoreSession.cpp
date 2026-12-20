@@ -3409,14 +3409,14 @@ void BindScoringOrder(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
 }
 
 bool WeaponGroupInteraction(const TSharedPtr<FJsonObject>& Pending, const FString& Target,
-    const TArray<FLiveCoreOption>& Choices, bool bSnap)
+    const TArray<FLiveCoreOption>& Choices, bool bScoutGroups)
 {
     const auto Context = Object(Pending, TEXT("payload"));
     const auto UI = Object(Pending, TEXT("interaction"));
     const auto Constraints = Object(UI, TEXT("constraints"));
-    const auto MatchesIds = [&Choices, bSnap](const TSharedPtr<FJsonObject>& Source, const TCHAR* Key)
+    const auto MatchesIds = [&Choices, bScoutGroups](const TSharedPtr<FJsonObject>& Source, const TCHAR* Key)
     {
-        if (!bSnap)
+        if (!bScoutGroups)
         {
             const auto& A = Choices[0].Id;
             const auto& B = Choices[1].Id;
@@ -3446,7 +3446,7 @@ bool WeaponGroupInteraction(const TSharedPtr<FJsonObject>& Pending, const FStrin
         !IsString(Variant, TEXT("interaction_kind"), TEXT("weapon_allocation_matrix")) ||
         !ExactStrings(Variant, TEXT("required_inputs"), {TEXT("weapon_allocations"), TEXT("target_allocations")})) { return false; }
 
-    if (!bSnap) { return true; }
+    if (!bScoutGroups) { return true; }
     const auto Hints = Object(UI, TEXT("display_hints"));
     return Pending->Values.Num() == 8 && UI->Values.Num() == 9 && Variant->Values.Num() == 5 &&
         Hints && Hints->Values.Num() == 2 && IsString(Hints, TEXT("confirm_label"), TEXT("Submit Allocations")) && Null(Hints, TEXT("decline_label")) &&
@@ -4198,9 +4198,160 @@ bool IsSnapGroupOffer(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
             Sequence.StartsWith(TEXT("out-of-phase-attack-sequence:"), ESearchCase::CaseSensitive));
 }
 
+// Opening A-first rifle controls assume a single Command grant each.
+// B can go first, or a different Command action can change a balance.
+// Preserve ordinary finite controls only with corroborating transactions.
+bool OtherOpeningLedger(const TSharedPtr<FJsonObject>& Projection)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Ledgers = nullptr;
+    if (!Array(Projection, TEXT("public_command_point_ledgers"), Ledgers) || Ledgers->Num() != 2) { return false; }
+    TSet<FString> Players, Seen;
+    FString SharedOrder;
+    bool bOtherTransaction = false;
+    for (const auto& Entry : *Ledgers)
+    {
+        if (Entry->Type != EJson::Object) { return false; }
+        const auto Ledger = Entry->AsObject();
+        const TArray<TSharedPtr<FJsonValue>>* History = nullptr;
+        FString Player, Turns;
+        if (!String(Ledger, TEXT("player_id"), Player) || !KnownPlayer(Player) || Players.Contains(Player) ||
+            !Array(Ledger, TEXT("transactions"), History)) { return false; }
+        Players.Add(Player);
+        int64 Balance = 0;
+        for (const auto& Item : *History)
+        {
+            if (Item->Type != EJson::Object) { return false; }
+            const auto Tx = Item->AsObject();
+            FString Id, Source, Kind;
+            double Amount = 0.0;
+            bool bExempt = false;
+            if (!IsString(Tx, TEXT("player_id"), *Player) || !MatchesInteger(Tx, TEXT("battle_round"), 1) ||
+                !String(Tx, TEXT("transaction_id"), Id) || !SafeId(Id) || Seen.Contains(Id) ||
+                !String(Tx, TEXT("source_id"), Source) || Source.IsEmpty() || !String(Tx, TEXT("source_kind"), Kind) ||
+                !Boolean(Tx, TEXT("cap_exempt"), bExempt) || !Number(Tx, TEXT("amount"), Amount) ||
+                Amount == 0 || Amount != static_cast<int64>(Amount)) { return false; }
+            Seen.Add(Id);
+            Balance += static_cast<int64>(Amount);
+            if (Balance < 0) { return false; }
+            if (Exact(Kind, TEXT("command_phase_start")))
+            {
+                if (!bExempt || Amount != 1) { return false; }
+                if (Exact(Source, TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-b"))) { Turns += TEXT("B"); }
+                else if (Exact(Source, TEXT("gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-player-a"))) { Turns += TEXT("A"); }
+                else { return false; }
+            }
+            else if (Exact(Kind, TEXT("stratagem_spend")) ? Amount < 0 :
+                (Exact(Kind, TEXT("other")) || Exact(Kind, TEXT("stratagem_refund"))) && Amount > 0)
+            { bOtherTransaction = true; }
+            else { return false; }
+        }
+        if (!MatchesInteger(Ledger, TEXT("command_points"), Balance) ||
+            (!Exact(Turns, TEXT("A")) && !Exact(Turns, TEXT("BA"))) ||
+            (!SharedOrder.IsEmpty() && !Exact(Turns, SharedOrder))) { return false; }
+        SharedOrder = Turns;
+    }
+    return bOtherTransaction || Exact(SharedOrder, TEXT("BA"));
+}
+
+// Later groups still have a valid generic finite path. A changed balance
+// alone is not evidence of a later choice.
+bool BeyondOpeningGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
+    const TSharedPtr<FJsonObject>& Models, const FLiveCoreState& State)
+{
+    int64 Round = 0;
+    if (Revision(Projection, TEXT("battle_round"), Round) && Round > 1 &&
+        MatchesInteger(Context, TEXT("battle_round"), Round)) { return true; }
+    if (IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) &&
+        IsString(Context, TEXT("phase"), TEXT("fight"))) { return true; }
+    if (Models)
+    {
+        for (const auto& Pair : Models->Values)
+        {
+            if (Pair.Value->Type != EJson::Object) { continue; }
+            const auto Row = Pair.Value->AsObject();
+            // A destroyed Scout can retain a pose. Other deployed units
+            // must not mask that casualty by increasing the board total.
+            if (!IsString(Row, TEXT("state"), TEXT("destroyed"))) { continue; }
+            const bool bAlpha = IsString(Row, TEXT("owner_player_id"), TEXT("player-a"));
+            if ((bAlpha || IsString(Row, TEXT("owner_player_id"), TEXT("player-b"))) &&
+                IsString(Row, TEXT("rules_unit_instance_id"), bAlpha ? TEXT("army-alpha:scout-redeploy-unit") :
+                    TEXT("army-beta:scout-redeploy-unit"))) { return true; }
+        }
+    }
+    const TArray<TSharedPtr<FJsonValue>>* Uses = nullptr;
+    if (!State.PublicPoints || !Array(Projection, TEXT("public_stratagem_use_records"), Uses)) { return false; }
+    if (OtherOpeningLedger(Projection)) { return true; }
+    for (const auto& Value : *Uses)
+    {
+        if (Value->Type != EJson::Object) { continue; }
+        const auto Use = Value->AsObject();
+        const bool bA = IsString(Use, TEXT("player_id"), TEXT("player-a"));
+        if (!bA && !IsString(Use, TEXT("player_id"), TEXT("player-b"))) { continue; }
+        if ((bA ? State.PublicPoints->CommandA : State.PublicPoints->CommandB) == 0 &&
+            MatchesInteger(Use, TEXT("battle_round"), 1) && MatchesInteger(Use, TEXT("command_point_cost"), 1) &&
+            SnapDebit(Projection, Use, bA ? TEXT("player-a") : TEXT("player-b"))) { return true; }
+    }
+    return false;
+}
+
+// Core can offer the same units other shooting types. Route a coherent
+// alternative to the existing finite controls, never a mixed Normal offer.
+bool OtherScoutVolley(const TArray<TSharedPtr<FJsonValue>>& Options)
+{
+    if (Options.Num() < 2) { return false; }
+    FString Kind;
+    for (const auto& Option : Options)
+    {
+        const auto Group = Object(Object(Option->AsObject(), TEXT("payload")), TEXT("gathered_group"));
+        const auto Signature = Object(Group, TEXT("signature"));
+        FString Type;
+        TArray<FString> Rules;
+        if (!String(Signature, TEXT("shooting_type"), Type) || (!Kind.IsEmpty() && !Exact(Kind, Type)) ||
+            !StringIds(Signature, TEXT("targeting_rule_ids"), Rules)) { return false; }
+        Kind = Type;
+        const auto HasRule = [&Rules](const TCHAR* Rule)
+        { return Rules.ContainsByPredicate([Rule](const FString& Item) { return Exact(Item, Rule); }); };
+        if (HasRule(TEXT("core:snap-shooting")) || HasRule(TEXT("core:fire-overwatch"))) { return false; }
+        if (Exact(Type, TEXT("assault")) != HasRule(TEXT("weapon-ability:assault")) ||
+            Exact(Type, TEXT("close_quarters")) != HasRule(TEXT("weapon-ability:close-quarters"))) { return false; }
+    }
+    return Exact(Kind, TEXT("assault")) || Exact(Kind, TEXT("close_quarters")) || Exact(Kind, TEXT("indirect")) ||
+        (Exact(Kind, TEXT("normal")) && Options.Num() > 4);
+}
+
+bool IsNormalScoutGroupOffer(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
+    const TSharedPtr<FJsonObject>& Models, const FLiveCoreState& State, const TArray<TSharedPtr<FJsonValue>>& Options)
+{
+    if (!Exact(State.RequestType, TEXT("select_attack_weapon_group")) &&
+        !IsString(Context, TEXT("submission_kind"), TEXT("select_attack_weapon_group"))) { return false; }
+    const bool bScoutShooter = IsString(Context, TEXT("attacking_unit_instance_id"), TEXT("army-alpha:scout-redeploy-unit"));
+    const bool bScoutTarget = IsString(Context, TEXT("target_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit"));
+    if (BeyondOpeningGroups(Projection, Context, Models, State) || OtherScoutVolley(Options)) { return false; }
+    if (bScoutShooter && bScoutTarget) { return true; }
+    // Check the underlying rifle and target too. A damaged unit reference
+    // must not enable raw submission or suppress an unrelated pairing.
+    for (const auto& Value : Options)
+    {
+        const auto Group = Object(Object(Value->AsObject(), TEXT("payload")), TEXT("gathered_group"));
+        const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+        if (!IsString(Group, TEXT("target_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit")) ||
+            !Array(Group, TEXT("contributions"), Rows)) { continue; }
+        for (const auto& Row : *Rows)
+        {
+            FString Bearer;
+            if (Row->Type == EJson::Object && IsString(Row->AsObject(), TEXT("wargear_id"), TEXT("core-bolt-rifle")) &&
+                String(Row->AsObject(), TEXT("attacker_model_instance_id"), Bearer) &&
+                State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+                { return Exact(Model.Id, Bearer) && Exact(Model.PlacedUnitId, TEXT("army-alpha:scout-redeploy-unit")); }))
+            { return true; }
+        }
+    }
+    return false;
+}
+
 // These are the Core profile's serialized fields. Check their shapes without
 // recalculating hit thresholds, weapon stats or damage in the client.
-bool SnapProfile(const TSharedPtr<FJsonObject>& Signature)
+bool ScoutGroupProfile(const TSharedPtr<FJsonObject>& Signature)
 {
     FString Value;
     TArray<FString> Tokens;
@@ -4218,51 +4369,94 @@ bool SnapProfile(const TSharedPtr<FJsonObject>& Signature)
     return true;
 }
 
-// Each offered group names its own bearer. Option order is independent of pool order.
-bool SnapGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOption& Entry, const FString& Sequence,
+bool ScoutGroupRules(const TSharedPtr<FJsonObject>& Signature, bool bNormal, int64 Attacks)
+{
+    // Use the count Core issued for this contribution. No client-side
+    // range measurement or bonus calculation is involved.
+    if (bNormal && Attacks == 3)
+    {
+        return IsString(Signature, TEXT("shooting_type"), TEXT("normal")) &&
+            IsString(Signature, TEXT("hit_basis"), TEXT("hit_target:3")) &&
+            (ExactStrings(Signature, TEXT("targeting_rule_ids"), {TEXT("weapon-ability:rapid-fire:1")}) ||
+                ExactStrings(Signature, TEXT("targeting_rule_ids"),
+                    {TEXT("core-rules:benefit-of-cover"), TEXT("weapon-ability:rapid-fire:1")}));
+    }
+    if (Attacks != 2) { return false; }
+    if (bNormal)
+    {
+        return IsString(Signature, TEXT("shooting_type"), TEXT("normal")) &&
+            IsString(Signature, TEXT("hit_basis"), TEXT("hit_target:3")) &&
+            (ExactStrings(Signature, TEXT("targeting_rule_ids"), {}) ||
+                ExactStrings(Signature, TEXT("targeting_rule_ids"), {TEXT("core-rules:benefit-of-cover")}));
+    }
+    return IsString(Signature, TEXT("shooting_type"), TEXT("snap")) &&
+        (ExactStrings(Signature, TEXT("targeting_rule_ids"), {TEXT("core:fire-overwatch"), TEXT("core:snap-shooting")}) ||
+            ExactStrings(Signature, TEXT("targeting_rule_ids"),
+                {TEXT("core-rules:benefit-of-cover"), TEXT("core:fire-overwatch"), TEXT("core:snap-shooting")}));
+}
+
+// Option order is independent of pool order. The first contribution supplies the signature.
+bool ScoutGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOption& Entry, const FString& Sequence,
     const FLiveCoreWeaponGroups& Groups, const FLiveCoreState& State, TSet<int64>& Pools, TSet<FString>& Weapons,
     TSet<FString>& Bearers, FString& Label)
 {
+    const bool bNormal = Groups.bNormalSquad;
     const auto Payload = Object(Option, TEXT("payload"));
     const auto Group = Object(Payload, TEXT("gathered_group"));
     const auto Signature = Object(Group, TEXT("signature"));
     const TArray<TSharedPtr<FJsonValue>> *Indices = nullptr, *Contributions = nullptr;
     E01::FReadError Error;
-    int64 Pool = -1;
     bool bCharacter = true;
+    int64 Attacks = 0;
     if (!Option || Option->Values.Num() != 3 || !Exact(Entry.Label, Entry.Id) || !Entry.Id.StartsWith(TEXT("attack-group:"), ESearchCase::CaseSensitive) ||
         Entry.Id.Len() != 29 ||
         !IsString(Payload, TEXT("submission_kind"), TEXT("select_attack_weapon_group")) ||
         !IsString(Payload, TEXT("sequence_id"), *Sequence) ||
         !IsString(Payload, TEXT("target_unit_instance_id"), *Groups.TargetId) ||
         !IsString(Group, TEXT("group_id"), *Entry.Id) || !IsString(Group, TEXT("target_unit_instance_id"), *Groups.TargetId) ||
-        !MatchesInteger(Group, TEXT("total_attacks"), 2) || !Boolean(Group, TEXT("target_has_character"), bCharacter) || bCharacter ||
-        Group->Values.Num() != 7 || Payload->Values.Num() != 4 || !Array(Group, TEXT("pool_indices"), Indices) || Indices->Num() != 1 ||
-        !E01::ReadExactRevision((*Indices)[0], Pool, Error) || Pool < 0 || Pool >= 4 || Pools.Contains(Pool) ||
-        !Array(Group, TEXT("contributions"), Contributions) || Contributions->Num() != 1 ||
-        (*Contributions)[0]->Type != EJson::Object) { return false; }
+        !Boolean(Group, TEXT("target_has_character"), bCharacter) || bCharacter ||
+        Group->Values.Num() != 7 || Payload->Values.Num() != 4 || !Array(Group, TEXT("pool_indices"), Indices) ||
+        Indices->IsEmpty() || Indices->Num() > (bNormal ? 5 : 1) ||
+        !Array(Group, TEXT("contributions"), Contributions) || Contributions->Num() != Indices->Num() ||
+        (*Contributions)[0]->Type != EJson::Object || !Revision((*Contributions)[0]->AsObject(), TEXT("attacks"), Attacks) ||
+        !ScoutGroupProfile(Signature) || !ScoutGroupRules(Signature, bNormal, Attacks) ||
+        !MatchesInteger(Group, TEXT("total_attacks"), Attacks * Contributions->Num()) ||
+        !MatchesInteger(Signature, TEXT("hit_roll_modifier"), 0) ||
+        !Null(Signature, TEXT("firing_deck_source_unit_instance_id")) || !Null(Signature, TEXT("firing_deck_source_model_instance_id")))
+    { return false; }
     for (int32 I = 13; I < Entry.Id.Len(); ++I)
     {
         if (!FChar::IsHexDigit(Entry.Id[I]) || FChar::IsUpper(Entry.Id[I])) { return false; }
     }
-    const auto Row = (*Contributions)[0]->AsObject();
-    FString Bearer, Weapon;
-    if (!MatchesInteger(Row, TEXT("pool_index"), Pool) || !MatchesInteger(Row, TEXT("attacks"), 2) ||
-        !String(Row, TEXT("attacker_model_instance_id"), Bearer) || Bearers.Contains(Bearer) ||
-        !String(Row, TEXT("weapon_instance_id"), Weapon) || !ScoringAlias(Weapon, TEXT("weapon-instance:")) || Weapons.Contains(Weapon) ||
-        !IsString(Row, TEXT("target_unit_instance_id"), *Groups.TargetId) ||
-        Row->Values.Num() != 9 || !IsString(Row, TEXT("wargear_id"), TEXT("core-bolt-rifle")) ||
-        !IsString(Row, TEXT("weapon_profile_id"), TEXT("core-bolt-rifle:standard")) ||
-        !Null(Row, TEXT("firing_deck_source_unit_instance_id")) || !Null(Row, TEXT("firing_deck_source_model_instance_id")) ||
-        !SnapProfile(Signature) || !IsString(Signature, TEXT("attacker_model_instance_id"), *Bearer) ||
-        (!ExactStrings(Signature, TEXT("targeting_rule_ids"), {TEXT("core:fire-overwatch"), TEXT("core:snap-shooting")}) &&
-         !ExactStrings(Signature, TEXT("targeting_rule_ids"),
-             {TEXT("core-rules:benefit-of-cover"), TEXT("core:fire-overwatch"), TEXT("core:snap-shooting")})) ||
-        !IsString(Signature, TEXT("shooting_type"), TEXT("snap")) || !MatchesInteger(Signature, TEXT("hit_roll_modifier"), 0) ||
-        !Null(Signature, TEXT("firing_deck_source_unit_instance_id")) || !Null(Signature, TEXT("firing_deck_source_model_instance_id")))
-    { return false; }
-    const auto* Model = State.Models.FindByPredicate([&](const FLiveCoreModel& Item)
-    { return Exact(Item.Id, Bearer) && Exact(Item.PlacedUnitId, Groups.ShooterId) && Exact(Item.OwnerPlayerId, TEXT("player-b")); });
+    // Indices refer to the original pools. Pool 4 can survive into a pair
+    // from a five-Scout declaration. Core can also gather several bearers.
+    const FLiveCoreModel* Model = nullptr;
+    for (int32 I = 0; I < Indices->Num(); ++I)
+    {
+        int64 Pool = -1;
+        if (!E01::ReadExactRevision((*Indices)[I], Pool, Error) || Pool < 0 || Pool >= (bNormal ? 5 : 4) ||
+            Pools.Contains(Pool) || (*Contributions)[I]->Type != EJson::Object) { return false; }
+        const auto Row = (*Contributions)[I]->AsObject();
+        FString Bearer, Weapon;
+        if (!MatchesInteger(Row, TEXT("pool_index"), Pool) || !MatchesInteger(Row, TEXT("attacks"), Attacks) ||
+            !String(Row, TEXT("attacker_model_instance_id"), Bearer) || Bearers.Contains(Bearer) ||
+            !String(Row, TEXT("weapon_instance_id"), Weapon) || !ScoringAlias(Weapon, TEXT("weapon-instance:")) || Weapons.Contains(Weapon) ||
+            !IsString(Row, TEXT("target_unit_instance_id"), *Groups.TargetId) ||
+            Row->Values.Num() != 9 || !IsString(Row, TEXT("wargear_id"), TEXT("core-bolt-rifle")) ||
+            !IsString(Row, TEXT("weapon_profile_id"), TEXT("core-bolt-rifle:standard")) ||
+            !Null(Row, TEXT("firing_deck_source_unit_instance_id")) || !Null(Row, TEXT("firing_deck_source_model_instance_id")) ||
+            (I == 0 && !IsString(Signature, TEXT("attacker_model_instance_id"), *Bearer)))
+        { return false; }
+        Model = State.Models.FindByPredicate([&](const FLiveCoreModel& Item)
+        {
+            return Exact(Item.Id, Bearer) && Exact(Item.PlacedUnitId, Groups.ShooterId) &&
+                Exact(Item.OwnerPlayerId, bNormal ? TEXT("player-a") : TEXT("player-b"));
+        });
+        if (!Model) { return false; }
+        Pools.Add(Pool);
+        Weapons.Add(Weapon);
+        Bearers.Add(Bearer);
+    }
     const auto CountTargets = [&](const TCHAR* Key)
     {
         TArray<FString> Ids;
@@ -4270,7 +4464,7 @@ bool SnapGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOption
         for (const auto& Id : Ids)
         {
             if (!State.Models.ContainsByPredicate([&](const FLiveCoreModel& Item)
-                { return Exact(Item.Id, Id) && Exact(Item.PlacedUnitId, Groups.TargetId) && Exact(Item.OwnerPlayerId, TEXT("player-a")); }))
+                { return Exact(Item.Id, Id) && Exact(Item.PlacedUnitId, Groups.TargetId) && Exact(Item.OwnerPlayerId, bNormal ? TEXT("player-b") : TEXT("player-a")); }))
             { return 0; }
         }
         return Ids.Num();
@@ -4278,11 +4472,8 @@ bool SnapGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOption
     const int32 Visible = CountTargets(TEXT("target_visible_model_ids"));
     const int32 InRange = CountTargets(TEXT("target_in_range_model_ids"));
     if (!Model || !Visible || !InRange) { return false; }
-    Label = FString::Printf(TEXT("X %.2f   Y %.2f\n2 attacks   /   %d visible   /   %d in range"),
-        Model->PositionInches.X, Model->PositionInches.Y, Visible, InRange);
-    Pools.Add(Pool);
-    Weapons.Add(Weapon);
-    Bearers.Add(Bearer);
+    Label = FString::Printf(TEXT("X %.2f   Y %.2f\n%d attacks   /   %d visible   /   %d in range"),
+        Model->PositionInches.X, Model->PositionInches.Y, static_cast<int32>(Attacks), Visible, InRange);
     return true;
 }
 
@@ -4326,36 +4517,70 @@ bool PaidSnapEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
         PaidSnapUse(Projection, Command, TEXT("player-a"), TEXT("army-alpha:scout-redeploy-unit"));
 }
 
-bool BindSnapGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Request,
+// The other units may be on the battlefield or in reserve. Bind only
+// the two participating squads to their placed models and public cards.
+bool NormalScoutEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const FLiveCoreState& State, const FString& TargetId)
+{
+    const auto Cards = Object(Projection, TEXT("unit_display_by_id"));
+    const auto Details = Object(Projection, TEXT("model_display_by_id"));
+    constexpr const TCHAR* Alpha = TEXT("army-alpha:scout-redeploy-unit");
+    constexpr const TCHAR* Sheet = TEXT("core-intercessor-like-infantry");
+    if (!Models || !Exact(TargetId, TEXT("army-beta:scout-redeploy-unit"))) { return false; }
+    int32 Shooters = 0, Targets = 0;
+    for (const auto& Model : State.Models)
+    {
+        const bool bShooter = Exact(Model.PlacedUnitId, Alpha);
+        if (!bShooter && !Exact(Model.PlacedUnitId, TargetId)) { continue; }
+        if (!Exact(Model.OwnerPlayerId, bShooter ? TEXT("player-a") : TEXT("player-b")) ||
+            !IsString(Object(Cards, *Model.PlacedUnitId), TEXT("datasheet_id"), Sheet) ||
+            !IsString(Object(Details, *Model.Id), TEXT("datasheet_id"), Sheet)) { return false; }
+        if (bShooter) { ++Shooters; }
+        else { ++Targets; }
+    }
+    const auto& Points = State.PublicPoints;
+    return Points && Points->Revision == State.ProjectionRevision && Points->ProjectionVersion == State.ProjectionVersion &&
+        Exact(Points->SessionId, State.SessionId) && Exact(Points->ViewerPlayerId, State.ViewerPlayerId) &&
+        Points->CommandA == 1 && Points->CommandB == 1 && ExactStrings(Projection, TEXT("public_stratagem_use_records"), {}) &&
+        Shooters == 5 && Targets == 5;
+}
+
+bool BindScoutGroups(bool bNormal, const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Request,
     const TSharedPtr<FJsonObject>& Models, const TArray<TSharedPtr<FJsonValue>>& Options,
     const FString& Game, FLiveCoreState& State)
 {
     const auto Context = Object(Request, TEXT("payload"));
     const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
     FLiveCoreWeaponGroups Groups;
+    Groups.bNormalSquad = bNormal;
+    Groups.bOverwatchSnap = !bNormal;
+    const TCHAR* Actor = bNormal ? TEXT("player-a") : TEXT("player-b");
+    const TCHAR* SequencePrefix = bNormal ? TEXT("attack-sequence:") : TEXT("out-of-phase-attack-sequence:");
     FString Sequence;
-    if (!Models || Game.IsEmpty() || Options.Num() < 2 || Options.Num() > 4 || !Exact(State.ViewerPlayerId, TEXT("player-b")) ||
+    if (!Models || Game.IsEmpty() || Options.Num() < 2 || Options.Num() > 4 || !Exact(State.ViewerPlayerId, Actor) ||
         !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
         !IsString(Request, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
-        !Null(Projection, TEXT("pending_proposal")) || !IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) ||
+        !Null(Projection, TEXT("pending_proposal")) || !IsString(Projection, TEXT("current_battle_phase"), bNormal ? TEXT("shooting") : TEXT("movement")) ||
         !IsString(Projection, TEXT("active_player_id"), TEXT("player-a")) || !MatchesInteger(Projection, TEXT("battle_round"), 1) ||
         !IsString(Context, TEXT("game_id"), *Game) || !MatchesInteger(Context, TEXT("battle_round"), 1) ||
-        !IsString(Context, TEXT("phase"), TEXT("shooting")) || !IsString(Context, TEXT("attacker_player_id"), TEXT("player-b")) ||
+        !IsString(Context, TEXT("phase"), TEXT("shooting")) || !IsString(Context, TEXT("attacker_player_id"), Actor) ||
         !IsString(Context, TEXT("submission_kind"), TEXT("select_attack_weapon_group")) ||
         !String(Context, TEXT("sequence_id"), Sequence) || !SafeId(Sequence) ||
-        !Sequence.StartsWith(TEXT("out-of-phase-attack-sequence:"), ESearchCase::CaseSensitive) ||
+        !Sequence.StartsWith(SequencePrefix, ESearchCase::CaseSensitive) || Sequence.Len() <= FCString::Strlen(SequencePrefix) ||
         !String(Context, TEXT("attacking_unit_instance_id"), Groups.ShooterId) ||
-        !Exact(Groups.ShooterId, TEXT("army-beta:scout-redeploy-unit")) ||
+        !Exact(Groups.ShooterId, bNormal ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit")) ||
         !String(Context, TEXT("target_unit_instance_id"), Groups.TargetId) ||
-        !Exact(Groups.TargetId, TEXT("army-alpha:scout-redeploy-unit")) || Context->Values.Num() != 9 ||
+        !Exact(Groups.TargetId, bNormal ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit")) || Context->Values.Num() != 9 ||
         !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
         !IsString(BoardUI, TEXT("request_id"), *State.RequestId) ||
         !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {*Groups.TargetId}) ||
         !ExactStrings(BoardUI, TEXT("legal_candidate_refs"), {}) ||
         !ExactStrings(BoardUI, TEXT("measurement_overlays"), {}) || !ExactStrings(BoardUI, TEXT("path_overlays"), {}) ||
         BoardUI->Values.Num() != 5 || !WeaponGroupInteraction(Request, Groups.TargetId, State.Options, true) ||
-        !PaidSnapEvidence(Projection, Models, State, Groups.ShooterId))
+        !(bNormal ? NormalScoutEvidence(Projection, Models, State, Groups.TargetId)
+                  : PaidSnapEvidence(Projection, Models, State, Groups.ShooterId)))
     { return false; }
 
     TSet<int64> Pools;
@@ -4363,11 +4588,17 @@ bool BindSnapGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     FString Labels[4];
     for (int32 I = 0; I < Options.Num(); ++I)
     {
-        if (!SnapGroupLabel(Options[I]->AsObject(), State.Options[I], Sequence, Groups, State,
+        if (!ScoutGroupLabel(Options[I]->AsObject(), State.Options[I], Sequence, Groups, State,
             Pools, Weapons, Bearers, Labels[I])) { return false; }
     }
-    Groups.bOverwatchSnap = true;
-    Groups.SnapGameId = Game;
+    // Do not label a multi-bearer option with just one position. All of
+    // its physical contributions were checked, so keep the issued buttons.
+    if (Pools.Num() != Options.Num()) { return true; }
+    if (bNormal) { Groups.NormalGameId = Game; }
+    else { Groups.SnapGameId = Game; }
+    Groups.RequestId = State.RequestId;
+    Groups.Revision = State.ProjectionRevision;
+    for (const auto& Option : State.Options) { Groups.OptionIds.Add(Option.Id); }
     State.WeaponGroups = MoveTemp(Groups);
     for (int32 I = 0; I < Options.Num(); ++I) { State.Options[I].Label = MoveTemp(Labels[I]); }
     return true;
@@ -8337,6 +8568,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     Ids.Add(Item.Id); Candidate.Options.Add(MoveTemp(Item));
                 }
                 const auto FinitePayload = Object(Pending, TEXT("payload"));
+                const bool bSnapGroups = IsSnapGroupOffer(P, FinitePayload, Candidate.RequestType);
                 FString TriggerSource;
                 const bool bTriggered = Exact(Candidate.RequestType, TEXT("select_triggered_movement"));
                 const bool bMissingSource = bTriggered && (!String(FinitePayload, TEXT("source_rule_id"), TriggerSource) ||
@@ -8361,14 +8593,17 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                         Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour;
                     }
                 }
-                else if (IsSnapGroupOffer(P, FinitePayload, Candidate.RequestType))
+                else if (bSnapGroups ||
+                    (Profile == ECoreProfile::Core494 && IsNormalScoutGroupOffer(P, FinitePayload, Models, Candidate, *Options)))
                 {
+                    const bool bNormal = !bSnapGroups;
                     if (Profile != ECoreProfile::Core494 || !IsString(O, TEXT("game_id"), *ExpectedGameId) ||
                         !Exact(Candidate.RequestType, TEXT("select_attack_weapon_group")) ||
-                        !BindSnapGroups(P, Pending, Models, *Options, ExpectedGameId, Candidate))
+                        !BindScoutGroups(bNormal, P, Pending, Models, *Options, ExpectedGameId, Candidate))
                     {
                         Candidate.Options.Reset();
-                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedSnapGroups;
+                        Candidate.DecisionPresentation = bNormal ? ELiveCoreDecisionPresentation::UnsupportedNormalGroups
+                                                                 : ELiveCoreDecisionPresentation::UnsupportedSnapGroups;
                     }
                 }
                 else if (IsBattleFocusWindow(P, FinitePayload, Candidate))
@@ -9508,14 +9743,24 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
             (!Exact(OptionId, Save.DeclineId) && !Exact(OptionId, Save.RerollId))) { return; }
         Command.bOverwatchSave = true;
     }
-    if (State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)
+    if (State.WeaponGroups && (State.WeaponGroups->bOverwatchSnap || State.WeaponGroups->bNormalSquad))
     {
+        const auto& Groups = State.WeaponGroups.GetValue();
+        const bool bNormal = Groups.bNormalSquad;
         if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || VerifiedGameId.IsEmpty() ||
-            !Exact(VerifiedGameId, State.WeaponGroups->SnapGameId) || State.SessionRevision != State.ProjectionRevision ||
-            !Exact(State.ViewerPlayerId, TEXT("player-b")) || !Exact(State.RequestType, TEXT("select_attack_weapon_group")) ||
+            bNormal == Groups.bOverwatchSnap || !Exact(VerifiedGameId, bNormal ? Groups.NormalGameId : Groups.SnapGameId) ||
+            State.SessionRevision != State.ProjectionRevision || Groups.Revision != State.ProjectionRevision ||
+            !Exact(State.RequestId, Groups.RequestId) || Groups.OptionIds.Num() != State.Options.Num() ||
+            !Exact(ExpectedViewerPlayerId, State.ViewerPlayerId) ||
+            !Exact(State.ViewerPlayerId, bNormal ? TEXT("player-a") : TEXT("player-b")) || !Exact(State.RequestType, TEXT("select_attack_weapon_group")) ||
             State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
             State.bHandoffPending || State.bCanReconcile) { return; }
-        Command.bOverwatchSnap = true;
+        for (int32 I = 0; I < Groups.OptionIds.Num(); ++I)
+        {
+            if (!Exact(Groups.OptionIds[I], State.Options[I].Id)) { return; }
+        }
+        Command.bOverwatchSnap = Groups.bOverwatchSnap;
+        Command.bNormalSquad = bNormal;
     }
     if (State.ChargeRoll.IsSet() && !State.ChargeRoll->RequestDigest.IsEmpty() &&
         Exact(OptionId, TEXT("decline_stratagem_window")))
