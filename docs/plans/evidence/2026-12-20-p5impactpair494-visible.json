@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "ffe6b7572049c38ffd81305c57f04d6314678bbd",
+  "criteria": "7ad223254c4fd35bb38cffbc7c9be5c3f81d9cc6",
+  "runtimeSource": "805967e66494a4d98ceacc154cff4c4d6d194e9d",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 999967921,
+    "executableSha256": "6a05595df0fc010e8c3a874e3d2d4796ef7f31133f5b3cb233c44f9785267479",
+    "inventory": {
+      "privatePath": ".local/development/p5impactpair494-outside-copy.json",
+      "sha256": "07a5d46e82fa8d380b8febb2b0e38f31bb0c8e4795f2820f9ffeccd697784577"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5impactpair494-package-result.json",
+      "sha256": "28621a67a9e8055d0717c253db8874af935862b9c24571b46607e4731f71636f"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "815a42de4e07df2b5d23a20748e95fb6c0174d75",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5impactpair494-visible-20261220T205104Z-8f5053a5b4ad4862bac6935a2bbf8ca5/result.json",
+    "sha256": "6fd894cabd0363776d593ceba42485a9fae25029f47a9d368ef01f07b6372103"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T20:51:04.0378489Z",
+    "finishedUtc": "2026-12-20T20:54:52.2034549Z",
+    "gameLifetimeSeconds": 225.6176118,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 12,
+    "index": {
+      "privatePath": ".local/development/p5impactpair494-visible-captures/index.json",
+      "sha256": "fb2ba6e1537ed8cc5e9a6dc0a88dc462568aa4bbdfc8db08757f14c7f601120a"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5impactpair494-screen-verify.json",
+    "sha256": "fb39491bcfb2d5cf10b855fa5767275b6307b2bf7d2d96889ed2ad4a4c08df02"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5impactpair494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T20:54:55.2702570Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5impactpair494-visible-20261220T205104Z-8f5053a5b4ad4862bac6935a2bbf8ca5/native.log",
+    "sha256": "d659d0ae76fe2399ddb5d6f19a02b196cbb599737ce1f5ef3d6980656ec0fae1"
+  },
+  "closeMarkers": 1,
+  "P5-CH7-V1": "A saw the waiting view. After the privacy handoff B saw the charging Lord and its model, Khârn and the opposing Lord as Enemy 1 and 2 with distinct 1 CP actions, plus a free decline at 1200×720. Refresh kept revision 212 and zero accepted actions.",
+  "P5-CH7-V2": "One free decline advanced to Fight at revision 222 with one accepted action, HTTP 200 and accepted=true, committed=true. Both players still had 2 CP and 0 VP. B saw both generic target choices and the skip. No Fight action was sent.",
+  "limits": "Windows x64 on Core 49.4.0. One charging vehicle with two different Crushing Impact targets. Both paid choices checked synthetically. Only the free decline is sent in the live proof. No subsequent Fight action. Linux remains untested."
+}
