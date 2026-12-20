@@ -38,6 +38,8 @@ docs/plans/                         Canonical plan, supporting research and publ
 
 `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/` and IDE output are generated and ignored. Authored `Source/`, `Config/`, `Content/` and `Plugins/` are tracked. A runnable package is generated output, not a second source tree.
 
+The [separate 49.4.0 development host](docs/development/p10-core494-runtime.md) is available to the Windows preparation and server scripts with `-CoreVersion 49.4.0`. The opt-in profile pins `743670faed17002c2dfbb846c682e4aa34f8c23e` in `.local/core-source-49.4.0` and `.local/core-49.4.0`. Managed verifies the build and all 3,512 resources. Attach verifies catalog health only. The client and delayed spectator still use 49.3.0.
+
 The [Warhammer_40k_AI](../Warhammer_40k_AI/) checkout stays at `5f509724da25a2f6ded0c2739a8e7c84bdf59c91` for the historical 44.3.33 preview. [Preparation](scripts/Prepare-CoreDevelopmentRuntime.ps1) clones the selected Git object into `.local/core-source-49.3.0` and installs a separate Python environment at `.local/core-49.3.0`. The [runtime profiles](scripts/CoreRuntimeProfile.ps1) default to commit `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` and retain independent 46.0.0, 44.5.0 and 44.3.33 identities. The [Core 46 delta](docs/plans/research/2026-11-16-core-46-reference.md) and [44.5 capability inventory](docs/plans/research/2026-10-24-latest-core-capabilities.md) preserve earlier scope.
 
 [Warhammer_40k_UI_arcade](../Warhammer_40k_UI_arcade/) at `5088c1c49dcaff29eb59fb64b3063d30214dde73` provides the Python UI parity baseline. The longer-term goal covers the selected Core’s full public interface and presentation of automatic rule outcomes. Neither sibling requires edits for client development.

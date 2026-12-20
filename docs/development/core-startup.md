@@ -11,6 +11,8 @@ Run commands from `Warhammer_40k_UI_unreal`. The client targets [Core 49.3.0](ht
 | Earlier previews | Use explicit `-CoreVersion 46.0.0`, `44.5.0` or `44.3.33` with its matching old executable and environment. |
 | Native Linux x86-64 | Separate native Python/UE, foreground Core and `Start-Client.py`; **all Linux execution remains UNTESTED**. |
 
+For host development only, follow [the 49.4.0 opt-in procedure](p10-core494-runtime.md) to prepare a separate runtime and check Managed and Attach. Do not point this preview at that server. Attach authenticates catalog access without proving the remote build.
+
 The current client requires the exact 49.3.0 Core build. Old sessions remain tied to their own build. Keep the complete copied Game folder together. Omit `-ClientExecutable` only for the built Editor route. See the [README](../../README.md) for Editor and package instructions.
 
 ## Prepare a fresh native Windows Core environment
