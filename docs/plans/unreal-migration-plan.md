@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 520, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 521, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,18 +14,30 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let one ground vehicle edit a Charge Move after committing one or both of two enemies. Bind each selected ID and both reachable IDs, distances, roll, budget, player, selection, board and proposal copies. Preserve single-enemy behavior. Leave mandatory commitments, flight and larger sets unsupported.
-- [ ] Show all committed targets and move limit in the editor and review. Preserve the original target order in one path submission. Confirm explicitly. Cancel, stale drafts and handoff must never submit. Retain the exact command on uncertain outcomes. Require a committed same-game advance.
-- [ ] Check both public histories for one vehicle moving toward both chosen enemies, with unchanged CP, VP and wounds. Verify the resulting engagement and stop at the next unanswered stratagem request. Cover an individual target from this set synthetically.
+- [x] Let one ground vehicle edit a Charge Move after committing one or both of two enemies. Bind each selected ID and both reachable IDs, distances, roll, budget, player, selection, board and proposal copies. Preserve single-enemy behavior. Leave mandatory commitments, flight and larger sets unsupported.
+- [x] Show all committed targets and move limit in the editor and review. Preserve the original target order in one path submission. Confirm explicitly. Cancel, stale drafts and handoff must never submit. Retain the exact command on uncertain outcomes. Require a committed same-game advance.
+- [x] Check both public histories for one vehicle moving toward both chosen enemies, with unchanged CP, VP and wounds. Verify the resulting engagement and stop at the next unanswered stratagem request. Cover an individual target from this set synthetically.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the dedicated two-target Charge Move on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the dedicated two-target Charge Move on 49.4.0.
 - [ ] **P4-CH3-V1 — Review both targets.** Open as A, check that A waits, then pass to B. Verify both targets and the rolled limit. Enter the endpoint and review. Inspect the preview, cancel and check zero accepted actions.
 - [ ] **P4-CH3-V2 — Confirm the move.** Review the same path again and confirm once. Check one committed HTTP 200 action, the vehicle’s new position, unchanged points and the next stratagem window. Leave it unanswered. Close and compare both histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p4-charge-pair-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core identity, observations and private screenshots. No owner retest is required. Linux remains untested.
 
+
+### Windows verification
+
+[PR #123](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/123) uses runtime `2b63197c929d2b0cb5cfb3d2468ccc473aa012e4` on Windows x64 with UE 5.8.3. Codex verified [all 1372 automated checks and both independent reviews](evidence/2026-12-20-p4chargepair494-native.json) on 2026-12-20 UTC. The dedicated game rolled 11 (5 + 6). B moved 3.25 inches. A's Khârn the Betrayer is 0.91 in away and A's Khorne Lord of Skulls is 0.50 in away. A has 2 CP and 0 VP. B has 2 CP and 0 VP. B gained Fights First until end of turn. B's two 1 CP Crushing Impact choices and decline remain unanswered. Two early catalog reads closed during server startup. Both histories and the subsequent server health check passed. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 999,688,881 bytes. The executable SHA-256 is `7a4d26afcbb0fe2f0a445f2c1aab05ef108d8ff14db81b40228bf04010fb7f8a`. After the [dedicated game setup](../development/p4-charge-pair-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4chargepair494\2b63197\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-CH6 — Choose one or both of two reachable Charge targets
 

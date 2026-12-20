@@ -1,0 +1,149 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "48c94112863366d976314e6dd239840555b1a5fd",
+  "criteria": "71b73f117910f0b5c508953afe0992deb7f7f0a6",
+  "runtimeSource": "2b63197c929d2b0cb5cfb3d2468ccc473aa012e4",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 999688881,
+    "executableSha256": "7a4d26afcbb0fe2f0a445f2c1aab05ef108d8ff14db81b40228bf04010fb7f8a",
+    "inventory": {
+      "privatePath": ".local/development/p4chargepair494-outside-copy.json",
+      "sha256": "5810dd966d4136c82f7c955c7423e2779a07419bbaf0f684508b40b4e3beb360"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4chargepair494-package-result.json",
+      "sha256": "200ef2fee6aee6a32921be51f24d8db1735a23577945f35fea920b08387c6465"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T200859Z-10849d5a/uat-stdout.log",
+      "sha256": "6c62a6fda78ce214377c79df02947285b2c1fb5551b6153027e673cfe4e2524f"
+    },
+    "startedUtc": "2026-12-20T20:09:00.0002951Z",
+    "finishedUtc": "2026-12-20T20:11:22.6237764Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4chargepair494-offline.json",
+    "sha256": "95fed293bfd1ef762e3bcbb0c658f11ba9eef3f4c6860663fa71f56f0b650999"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T201243Z-b4ef1010185944ae8f761b5c8c11d5e9/result.json",
+        "sha256": "b578f6ea85dc2e71b2df66c3b86ce25b63ebfc4a1a7cb2a5316a39fd3f00d84b"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T201304Z-3f14ab850e9940c9b19b3b7a3e3d6850/result.json",
+        "sha256": "e2ee429b63e2e569680aec590441ceda802794cd7e9a907a7077f67191af5f68"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T201304Z-bc945fedd19a4657b7c36e2fe61971fd/receipt.json",
+        "sha256": "4a2f0328b8094f9a1799ded72802529e7420670391633e48db7fd6665a58a057"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 266,
+      "report": {
+        "privatePath": ".local/development/p4chargepair494-unit-20261220T201127Z/result.json",
+        "sha256": "279d20614034013cb726d73a5138658e710017a5cfc7cbd6dfcc7cdd93b67030"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T201359Z-5bc4a3ea4fe049a784df2055fa0eba9a/result.json",
+        "sha256": "2efb6dc0a26c43831dbacece08e3ea7262e4f9207755edc693e964646d150e79"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4chargepair494-attach-result.json",
+        "sha256": "7b3df2c16b1f42e8de8beb2b6e828ed24f4e038e01b051f7318f3c9615b276ba"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T201346Z-7a2a85eca0814a1381cd73ea7917478d/receipt.json",
+        "sha256": "495bf6ba72dca067b6b44070c5b17e1ac47239c0fecbfb6ea53020605d512247"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T201425Z-9a81d14e1e284fc7b8a8314d3e28b8ef/result.json",
+        "sha256": "65743bc8467902089ff1abb42e705e6afab1ea2a9382f24aaf64ea1789887fee"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T201426Z-762f4890705545d9bcd4fa1a2a72e473/receipt.json",
+        "sha256": "5eeaef14503f8d2630829e9aa411fcdce54e4cb75d01ea9c4bdb7d54d1bafb02"
+      }
+    },
+    "PairMove494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4chargepair494-ingress-20261220T201756Z/result.json",
+        "sha256": "99b3aa4bc9bb8a4dbc6e94209600dc5dc376892bb6b16292099cc2b44e297ef5"
+      },
+      "resultSummary": "PASS - B moved 3.25 in. A's Khârn the Betrayer is 0.91 in away and A's Khorne Lord of Skulls is 0.50 in away. A has 2 CP and 0 VP. B has 2 CP and 0 VP. B gained Fights First until end of turn. B's two 1 CP Crushing Impact choices and decline remain unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p4chargepair494-real-recovery-check.json",
+        "sha256": "857b50f5870182ea5b0790a52a22a637ff7e1a87b6be33e1ad52d8b83d8ee8d9"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T201515Z-a5f7566b9b3145c1a88a785212488018/receipt.json",
+        "sha256": "1930d783f50845f27d6ab71814ebddee4b6bb848467f26ac8e5b80d9f0988018"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 842,
+    "report": {
+      "privatePath": ".local/development/p4chargepair494-verifier.json",
+      "sha256": "a0120eaab6b4221c1a31e948f71952006232ce6ec2c2a6db355721e5a64748d3"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1372,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4chargepair494-code.md",
+      "sha256": "ad2c2050fea912091c628f08d95d7c2fe5c0caaefe1d1d03d215e04c0a3cf7a6"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4chargepair494-req.md",
+      "sha256": "7237f0d2c93ea91640296fe9488ea04b119be43302749363da9eca54004c519d"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-charge-pair-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 on 49.4.0. One grounded charging vehicle and two reachable enemy units. One or both targets committed, both live. No mandatory target, flight, multi-model unit path or follow-up stratagem submission. Linux remains untested.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}
