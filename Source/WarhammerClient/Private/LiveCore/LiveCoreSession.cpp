@@ -651,7 +651,7 @@ bool GroundInteraction(const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<
         !ExactStrings(Constraints, TEXT("placement_kinds"), {bSetup ? Offer.SetupPlacementKind() : Offer.MovementPlacementKind()}) ||
         !Null(Constraints, TEXT("may_enter_engagement_range")))) { return false; }
     if (Offer.IsFallBack() && Pending->Values.Num() != 8) { return false; }
-    if ((Offer.IsFightMovement() || Offer.IsFallBack() || Offer.IsTriggeredPath() || Offer.IsFlittingShadows()) && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
+    if ((Offer.IsFightMovement() || Offer.IsFallBack() || Offer.IsTriggeredPath() || Offer.IsBattleFocusMove()) && (!IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) ||
         !IsString(Hints, TEXT("confirm_label"), TEXT("Submit Paths")) ||
         !IsString(Variant, TEXT("display_label"), TEXT("Submit Paths")))) { return false; }
     if (!bArrival && (!ExactStrings(Constraints, TEXT("placement_kinds"), {}) ||
@@ -1662,13 +1662,13 @@ bool BattleProposal(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
         return !Offer.RetreatBoardDigest.IsEmpty();
     }
     if (!IsString(Context, TEXT("source_selected_option_id"), Offer.ProposalKind())) { return false; }
-    if (Offer.IsFlittingShadows())
+    if (Offer.IsBattleFocusMove())
     {
         // BattleFocusPath already checked both copies, the request and result
         // aliases, five visible Rangers, and the exact replay, spend and effect.
         // Bind the rest of the board as well for same-revision recovery.
-        Offer.FlittingBoardDigest = OfferDigest(Object(Projection, TEXT("battlefield_view")));
-        return !Offer.FlittingBoardDigest.IsEmpty() && !Offer.FlittingGrantDigest.IsEmpty();
+        Offer.BattleFocusBoardDigest = OfferDigest(Object(Projection, TEXT("battlefield_view")));
+        return !Offer.BattleFocusBoardDigest.IsEmpty();
     }
     int32 Fields = 2;
     if (Offer.IsAdvance())
@@ -4129,8 +4129,18 @@ TOptional<FLiveCoreBattleFocus> BattleFocusOffer(const TSharedPtr<FJsonObject>& 
     return Out;
 }
 
-// Read either grant from this viewer's current request. Only a validated
-// Flitting Shadows path can use the five-model editor below.
+// The finite choice may present both grants. The current path must name exactly one.
+bool BindBattleFocusMove(const FLiveCoreBattleFocus& Focus, FLiveCoreDeploymentRequest& Offer)
+{
+    const bool bShadows = !Focus.ShadowsDigest.IsEmpty();
+    const bool bSwift = !Focus.SwiftDigest.IsEmpty();
+    if (!Focus.bPathPending || bShadows == bSwift) { return false; }
+    Offer.Action = bShadows ? ELiveCoreGroundAction::FlittingShadows : ELiveCoreGroundAction::SwiftAsTheWind;
+    Offer.FlittingGrantDigest = Focus.ShadowsDigest;
+    Offer.SwiftGrantDigest = Focus.SwiftDigest;
+    return true;
+}
+
 TOptional<FLiveCoreBattleFocus> BattleFocusPath(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const FString& Game, const FLiveCoreState& State)
 {
@@ -4156,10 +4166,9 @@ TOptional<FLiveCoreBattleFocus> BattleFocusPath(const TSharedPtr<FJsonObject>& P
     const auto Option = (*Options)[0]->AsObject();
     FLiveCoreDeploymentRequest Shape;
     Shape.UnitId = Out.UnitId;
-    Shape.Action = ELiveCoreGroundAction::NormalMove;
-    if (!IsString(Option, TEXT("option_id"), TEXT("submit_parameterized_payload")) ||
-        !IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) || !GroundInteraction(Pending, Option, Shape)) { return {}; }
     Out.bPathPending = true;
+    if (!BindBattleFocusMove(Out, Shape) || !IsString(Option, TEXT("option_id"), TEXT("submit_parameterized_payload")) ||
+        !GroundInteraction(Pending, Option, Shape)) { return {}; }
     return Out;
 }
 
@@ -4879,10 +4888,8 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
             if (State.BattleFocus)
             {
                 const auto& Focus = State.BattleFocus.GetValue();
-                if (!Focus.bPathPending || Focus.ShadowsDigest.IsEmpty() || !Focus.SwiftDigest.IsEmpty() ||
-                    !IsString(Proposal, TEXT("unit_instance_id"), *Focus.UnitId)) { return {}; }
-                Offer.Action = ELiveCoreGroundAction::FlittingShadows;
-                Offer.FlittingGrantDigest = Focus.ShadowsDigest;
+                if (!IsString(Proposal, TEXT("unit_instance_id"), *Focus.UnitId) ||
+                    !BindBattleFocusMove(Focus, Offer)) { return {}; }
             }
         }
         else if (IsString(Proposal, TEXT("proposal_kind"), TEXT("surge_move")))
@@ -5113,14 +5120,17 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
         if (Members.Num() != 1 || !Members[0].HasSupport() || Members[0].ModelId.TrimStartAndEnd().IsEmpty()) { return false; }
     }
     else if (Members.ContainsByPredicate([](const auto& Member) { return Member.Rectangle.IsSet(); })) { return false; }
-    if (IsFlittingShadows())
+    const bool bShadows = !FlittingGrantDigest.IsEmpty();
+    const bool bSwift = !SwiftGrantDigest.IsEmpty();
+    if (IsFlittingShadows() != bShadows || IsSwiftAsTheWind() != bSwift) { return false; }
+    if (IsBattleFocusMove())
     {
         if (!KnownPlayer(PlayerId) || !SafeId(UnitId) || Members.Num() != 5 ||
-            FlittingGrantDigest.IsEmpty() || FlittingBoardDigest.IsEmpty() ||
+            BattleFocusBoardDigest.IsEmpty() ||
             Members.ContainsByPredicate([](const auto& Member)
             { return !SafeId(Member.ModelId) || !Member.HasSupport(); })) { return false; }
     }
-    else if (!FlittingGrantDigest.IsEmpty() || !FlittingBoardDigest.IsEmpty()) { return false; }
+    else if (!BattleFocusBoardDigest.IsEmpty()) { return false; }
     if (IsRangerMove())
     {
         if (!KnownPlayer(PlayerId) || !SafeId(UnitId) || RangerBoardDigest.IsEmpty() ||
@@ -5201,7 +5211,8 @@ bool FLiveCoreDeploymentRequest::Matches(const FLiveCoreDeploymentRequest& Other
     return Action == Other.Action && ScoutDistanceInches == Other.ScoutDistanceInches &&
         bCombatDisembarkOffered == Other.bCombatDisembarkOffered &&
         Exact(OrdinaryBoardDigest, Other.OrdinaryBoardDigest) &&
-        Exact(FlittingBoardDigest, Other.FlittingBoardDigest) && Exact(FlittingGrantDigest, Other.FlittingGrantDigest) &&
+        Exact(BattleFocusBoardDigest, Other.BattleFocusBoardDigest) &&
+        Exact(FlittingGrantDigest, Other.FlittingGrantDigest) && Exact(SwiftGrantDigest, Other.SwiftGrantDigest) &&
         FuryLimitInches == Other.FuryLimitInches && Exact(FuryTargetId, Other.FuryTargetId) &&
         Exact(FuryBoardDigest, Other.FuryBoardDigest) &&
         RangerLimitInches == Other.RangerLimitInches && Exact(RangerBoardDigest, Other.RangerBoardDigest) &&

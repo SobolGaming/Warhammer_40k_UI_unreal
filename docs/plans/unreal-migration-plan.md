@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 423, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 426, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-BF3 — Move five Rangers under Swift as the Wind
+
+[PR #90](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/90) merged at 2026-12-20 07:09:26 UTC as `8d7ad3a7299dbb596a61dd1c730a1993998271c7`. Branch `codex/p4-swift-as-the-wind` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Extend [Battle Focus](../development/p4-battle-focus.md) to a Normal Move with the second grant. Leave Advance, other unit configurations, maximum distance and the Overwatch response outside this milestone.
+
+### Implementation
+
+- [x] Let A choose Swift for one Battle Focus token and see the 2-inch bonus through phase end. Keep Flitting Shadows distinct. Require the current actor, issued grant, original movement action, board and five eligible Ranger models. Withhold contradictory offers.
+- [x] Support five direct paths. Review and edit the endpoints together, then explicitly confirm one Normal Move. Clear stale drafts on refresh, handoff or submission. Core resolves legality and movement.
+- [x] Check each player’s history for the Swift selection, token cost, time-limited effect, five paths, stationary Forgefiend, unchanged CP and VP and B’s unbound Fire Overwatch offer.
+
+### Verification
+
+- [x] Run independent CODE and requirements reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated `Warhammer.LiveCore.Shooting.SwiftSession` test.
+- [x] **P4SWIFT-V1 — Choose Swift as the Wind.** Open as A and check both grants and decline, prices, effects and unchanged options after refresh. Verify B cannot act after private handoff. Return to A and select Swift once. Expect HTTP 200, one acceptance, unchanged poses and the five Ranger rows with the bonus.
+- [x] **P4SWIFT-V2 — Review the five paths.** Add 0.25 inch to each Ranger’s X and preserve Y and facing. Review, edit and review again. Confirm once. Expect HTTP 200, two total acceptances and only the five Rangers moved. Inspect a moved Ranger. Check A waits, each side has 1 CP and 0 VP and the preview clears. Pass privately to B and leave Fire Overwatch unanswered.
+
+Codex runs both required checks on the frozen Windows x64 package in one visible game for up to ten minutes. Follow [the build, Core setup, launch and endpoint instructions](../development/p4-swift-as-the-wind.md). Record UTC date, tester, source, package, Core, private captures and results before merge. No owner decision is required.
+
+### Windows checks on 2026-12-20
+
+[PR #91](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/91) uses runtime `fa7595732923f1a6be82494d3f539e07d71b8dad` on Windows x64 with UE 5.8.3 and Core `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` / 49.3.0. Codex verified the copied package and [all 940 automated checks and both source reviews](evidence/2026-12-20-p4swift-native.json). The reproduction guide now expects 204 Unit and Camera tests, including the two new Swift cases. The test runner checked the actual set of names. PASS - both histories confirm one Swift token, five Ranger paths and B's unanswered Fire Overwatch. Advance, other unit configurations, maximum movement distance, resolving Fire Overwatch and Linux remain unverified.
+
+### Verified Windows copy
+
+The Windows x64 Development Game built from `fa75957` has 50 files (993,842,865 bytes). The nested executable SHA-256 is `de2d35397aff4ca096010f41856ebc101ff152763c4b569595c9a756331b6d2a`. On this workstation, start Core and prepare a fresh disposable game using the [two-terminal setup](../development/p4-swift-as-the-wind.md#dedicated-game). Use this absolute command in place of the final two launcher lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4swift\fa75957\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4SWIFT-V1 and P4SWIFT-V2 passed](evidence/2026-12-20-p4swift-visible.json) using Computer Use from 07:19:10 to 07:23:10 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `fa75957` at checkpoint `b671764` with a separate Core 49.3.0 host. At revision 74 A saw both grants, the one-token cost and decline. Refresh kept revision 74 and zero acceptances. The curtain hid the board and B could not act. After handing back to A, one Swift selection gave HTTP 200 and one acceptance at revision 78, five path rows, a 2-inch bonus through phase end and no Flitting Shadows effect or waypoint controls. Positions and balances were unchanged. All five endpoints added 0.25 inch to X, preserving Y and facing. The five pink markers cleared on Edit, the entries remained and review restored the preview. One confirmation gave HTTP 200 and two acceptances at A’s revision 85. The preview cleared, the Forgefiend stayed put, and inspection showed the first Ranger at (3.75, 58). Each player kept 1 CP and 0 VP. A waited while B’s private view showed Fire Overwatch with the existing target and decline limitations. No response was sent. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 45 screenshots. No owner retest is required.
 
 ## P4-FURY2 — Move the Forgefiend toward the selected Surge target
 

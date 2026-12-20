@@ -211,7 +211,7 @@ struct FLiveCoreScene
                 // Short vehicle and Ranger paths can fit entirely under the destination.
                 // Raise the advisory line above the pink marker (top at 2.1 cm).
                 const double LiftCm = (Member.Rectangle.IsSet() || Member.Ellipse.IsSet() ||
-                    Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove() || Draft.Offer->IsFlittingShadows()) ? 2.2 : 0.0;
+                    Draft.Offer->RequiresSingleMover() || Draft.Offer->IsRangerMove() || Draft.Offer->IsBattleFocusMove()) ? 2.2 : 0.0;
                 auto Segment = [&](const FVector& To)
                 {
                     const FVector Delta = To - From;
@@ -618,7 +618,7 @@ public:
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
                             { return FText::FromString(TEXT("Unsupported placement. Round one supports one passenger using Tactical Disembark before transport movement or Rapid Disembark after a Normal Move. Round two supports ordinary Deep Strike (up to five models) or Strategic Reserves (one model). Use an unattached, unsplit unit with circular bases.")); }
                             if (Value.RequestType == TEXT("submit_movement_proposal"))
-                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Normal Move also supports one centered rectangle or ellipse on a direct ground path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Only the five-Ranger Flitting Shadows grant is supported. Attachments are unsupported.")); }
+                            { return FText::FromString(TEXT("Unsupported movement offer. Normal Move and Advance support up to five ordinary ground models with circular bases. Normal Move also supports one centered rectangle or ellipse on a direct ground path. Fall Back needs A's ordinary round-two offer with one ground vehicle per player. Charge Move supports one ground model with one committed target. Pile In requires a 3-inch offer and one ground model per side. Consolidate supports staying in place for two surviving vehicles or for B after A loses its vehicle. Five Rangers can use Flitting Shadows or Swift as the Wind for a Normal Move. Attachments are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_scout_move"))
                             { return FText::FromString(TEXT("Unsupported Scout move. This editor needs one standard Scout unit of up to five placed circular models on the ground, without attachments or splits.")); }
                             if (Value.RequestType == TEXT("submit_redeploy_placement"))
@@ -686,11 +686,14 @@ public:
                             }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsAdvance())
                             { return FText::FromString(TEXT("Advance\nCore rolled the bonus shown below. Pick or type each destination in inches and facing in degrees. Add up to 8 waypoints per model on the ground (Z 0). Core checks the paths.")); }
-                            if (Value.Deployment && Value.Deployment->IsFlittingShadows())
+                            if (Value.Deployment && Value.Deployment->IsBattleFocusMove())
                             {
+                                const TCHAR* Effect = Value.Deployment->IsSwiftAsTheWind()
+                                    ? TEXT("Swift as the Wind adds 2 inches until phase end.")
+                                    : TEXT("Flitting Shadows blocks Fire Overwatch against this unit until turn end.");
                                 return FText::FromString(FString::Printf(
-                                    TEXT("%s   /   %s\nFlitting Shadows blocks Fire Overwatch against this unit until turn end.\nPick or type each destination in inches and facing in degrees. Core checks the direct paths."),
-                                    *Value.ViewerPlayerId, *Value.Deployment->UnitId));
+                                    TEXT("%s   /   %s\n%s\nPick or type each destination in inches and facing in degrees. Core checks the direct paths."),
+                                    *Value.ViewerPlayerId, *Value.Deployment->UnitId, Effect));
                             }
                             if (Value.Deployment && Value.Deployment->IsFurySurge())
                             {
@@ -735,7 +738,7 @@ public:
                                 if (!Focus.ShadowsDigest.IsEmpty())
                                 { Summary += TEXT("\nFlitting Shadows blocks Fire Overwatch against this unit until turn end. Supports direct paths."); }
                                 if (!Focus.SwiftDigest.IsEmpty())
-                                { Summary += TEXT("\nSwift as the Wind adds 2 inches until phase end. Its path is read-only."); }
+                                { Summary += TEXT("\nSwift as the Wind adds 2 inches until phase end. Supports direct paths."); }
                                 return FText::FromString(Summary);
                             }
                             if (Value.FuryReaction.IsSet())
@@ -1930,6 +1933,7 @@ private:
             : Offer.IsFallBack() ? Offer.FallBackLabel()
             : Offer.IsChargeMove() ? TEXT("Charge Move")
             : Offer.IsFlittingShadows() ? TEXT("Flitting Shadows")
+            : Offer.IsSwiftAsTheWind() ? TEXT("Swift as the Wind")
             : Offer.IsFurySurge() ? TEXT("Surge")
             : Offer.IsRangerMove() ? TEXT("Path of the Outcast")
             : Offer.IsNormalMove() ? TEXT("Normal Move") : Offer.IsScoutMove() ? TEXT("Scout move")
@@ -1939,7 +1943,7 @@ private:
             ? FString::Printf(TEXT("Charge Move   /   %.2f in limit   /   %s"), Offer.ChargeLimitInches, *Offer.ChargeTargetId)
             : Offer.IsFurySurge()
             ? FString::Printf(TEXT("Surge   /   %d in limit   /   Towards %s"), Offer.FuryLimitInches, *Offer.FuryTargetId)
-            : Offer.IsFlittingShadows() ? FString(TEXT("Flitting Shadows   /   Normal Move"))
+            : Offer.IsBattleFocusMove() ? FString::Printf(TEXT("%s   /   Normal Move"), Title)
             : Offer.IsRangerMove()
             ? FString::Printf(TEXT("Rangers   /   Normal Move up to %d in"), Offer.RangerLimitInches)
             : (Offer.IsEllipticalDeployment() || Offer.IsEllipticalNormalMove())
