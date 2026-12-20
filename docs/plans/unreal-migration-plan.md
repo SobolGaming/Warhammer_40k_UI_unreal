@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 459, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 460, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SNAP3 — Choose the first rifle to resolve during Fire Overwatch
+
+[PR #102](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/102) merged at 2026-12-20 12:21:38 UTC as `f4de3acb4c9fcbb61a11d6c23f7377524a46ad62`. Branch `codex/p5-overwatch-order-494` starts there. Continue [the four-rifle declaration](../development/p5-overwatch-volley-494.md) on Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. The first live declaration returned groups in pool order 1, 0, 2, 3, each labelled with a group identifier. Show which Scout will fire. Keep 49.3.0 as default and preserve ordinary Normal weapon choices.
+
+### Implementation
+
+- [ ] Bind the four groups to B’s paid Overwatch and A’s target in Movement. Verify the finite Shooting request, per-group contribution, unique pool, bearer and weapon. Use each option’s own evidence even when options are reordered. Keep A waiting. Disable malformed four-group Snap requests.
+- [ ] Name the shooter, target, mode and weapon. Label each choice by position and show attack count, visible count and in-range count separately. Make immediate submission clear. Preserve the original option ID. Guard stale controls, duplicate commands and uncertain results.
+- [ ] Confirm the first choice through a committed same-game receipt on B’s newer revision. Check both histories for the selected group, two hit rolls on the chosen pool and the next request. Leave the three remaining groups or a defender interruption unanswered. Extend the synthetic verifier to include the complete group signature and display metadata.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and default workflows. Use separate fresh games for the Normal group, the four-rifle Snap declaration and B’s first Snap group choice.
+- [ ] **P5-SNAP3-V1 — Inspect the four groups.** Open as B after the four-rifle declaration. Verify four distinct positions with two attacks each, the shooter, target and separate visibility and range counts. Refresh and check that no selection was sent. Hand off privately to A, verify A waits, then return to B.
+- [ ] **P5-SNAP3-V2 — Resolve one group.** Choose the bearer at X 1, Y 17 with five visible and four in range. Press its submit control once. Check one HTTP 200 acceptance, no second payment, an updated request and no stale four-group controls. Hand off to A. Leave the next decision unanswered and verify both histories after closing.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-order-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
 
 ## P5-SNAP2 — Choose multiple rifles for Fire Overwatch
 
