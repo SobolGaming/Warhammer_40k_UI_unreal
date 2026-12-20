@@ -1225,12 +1225,18 @@ namespace LiveCoreTacticalTest
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& GameId);
 }
 
-enum class EScoutReceipt { Group, NormalGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, Tactical };
+namespace LiveCoreOrdersTest
+{
+bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& GameId);
+}
+
+enum class EScoutReceipt { Group, NormalGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, Tactical, Orders };
 static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int32 Attack = 1)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
     using namespace LiveCoreDeclarationTest;
     namespace Wire = Warhammer::Migration::E01;
+    const bool bOrders = Path == EScoutReceipt::Orders;
     const bool bDraw = Path == EScoutReceipt::Tactical;
     const bool bNormal = Path == EScoutReceipt::NormalGroup;
     const bool bHit = Path == EScoutReceipt::NormalHitKeep || Path == EScoutReceipt::NormalHitReroll;
@@ -1243,7 +1249,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     Wire::FReadError Error;
     if (!LoadActivePlayerMetadata(Test, Legacy, Id) ||
         !Test.TestTrue(TEXT("Synthetic Scout decision"),
-            (bDraw ? LiveCoreTacticalTest::Build(Test, Root, TEXT("game-Test")) :
+            (bOrders ? LiveCoreOrdersTest::Build(Test, Root, TEXT("game-Test")) :
+                bDraw ? LiveCoreTacticalTest::Build(Test, Root, TEXT("game-Test")) :
                 bHit ? LoadNormalHit(Test, Root, 4, Attack) : bAllocate ? LoadScoutAllocation(Test, Root, 5) :
                 bSave ? LoadSnapArmour(Test, Root, 4) :
                 bNormal ? LoadNormalOrder(Test, Root, 2) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
@@ -1251,7 +1258,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto Options = Pending->GetArrayField(TEXT("options"));
-    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), bDraw ? 1 : bAllocate ? 5 : (bDie || bNormal) ? 2 : 4)) { return false; }
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), bOrders ? 3 : bDraw ? 1 : bAllocate ? 5 : (bDie || bNormal) ? 2 : 4)) { return false; }
     // Exercise both option orders. The original offer lists the decline first.
     if (bPay)
     {
@@ -1261,8 +1268,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
         Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
     }
-    const int32 Selection = bAllocate ? 3 : (bDie || bDraw) ? 0 : bNormal ? 1 : 2;
-    const TCHAR* Viewer = (bAllocate || bDie || bNormal || bDraw) ? TEXT("player-a") : TEXT("player-b");
+    const int32 Selection = bOrders ? Attack : bAllocate ? 3 : (bDie || bDraw) ? 0 : bNormal ? 1 : 2;
+    const TCHAR* Viewer = (bAllocate || bDie || bNormal || bDraw || bOrders) ? TEXT("player-a") : TEXT("player-b");
     const FString Issued = Options[bPay ? 1 : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
@@ -1295,6 +1302,15 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             if (!Test.TestTrue(TEXT("A sees the position for the fourth offered model"), State.ScoutAllocation &&
                 Access::UsesPlayerACredential(Client.Get()) &&
                 State.FiniteOptionLabel(Selection).Equals(TEXT("X 6.80   Y 51.00"), ESearchCase::CaseSensitive))) { return false; }
+        }
+        else if (bOrders)
+        {
+            const TCHAR* Labels[] = {TEXT("Keep both missions"), TEXT("Replace Behind Enemy Lines (1 CP)"),
+                TEXT("Replace Beacon (1 CP)")};
+            if (!Test.TestTrue(TEXT("A sees the matching action and target"),
+                State.NewOrders && State.TacticalCards.Num() == 2 && Access::UsesPlayerACredential(Client.Get()) &&
+                State.FiniteOptionLabel(Selection).Equals(Labels[Selection], ESearchCase::CaseSensitive)))
+            { return false; }
         }
         else if (bDraw)
         {
@@ -1352,7 +1368,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             if (!RejectStale()) { return false; }
             State.Options[Selection].Id = Selected;
         }
-        if (bAllocate || bDie || bDraw)
+        if (bAllocate || bDie || bDraw || bOrders)
         {
             const auto RejectStale = [&]()
             {
@@ -1361,7 +1377,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 return Test.TestTrue(TEXT("Stale authority cannot send the command"), Attempts.IsEmpty() &&
                     Access::PendingBody(Client.Get()).IsEmpty() && State.ScoutAllocation.IsSet() == bAllocate &&
                     State.OverwatchArmour.IsSet() == bSave && State.NormalHit.IsSet() == bHit &&
-                    State.TacticalDraw.IsSet() == bDraw && State.Options.Num() == Options.Num());
+                    State.TacticalDraw.IsSet() == bDraw && State.NewOrders.IsSet() == bOrders && State.Options.Num() == Options.Num());
             };
             State.ViewerPlayerId = TEXT("player-b");
             if (!RejectStale()) { return false; }
@@ -1388,9 +1404,24 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 if (!RejectStale()) { return false; }
                 Allocation.ModelIds.Swap(0, Selection);
             }
-            else if (bHit || bDraw)
+            else if (bHit || bDraw || bOrders)
             {
-                if (bHit ? !CheckIdentity(State.NormalHit.GetValue()) : !CheckIdentity(State.TacticalDraw.GetValue()))
+                if (bOrders)
+                {
+                    auto& Offer = State.NewOrders.GetValue();
+                    if (!CheckIdentity(Offer)) { return false; }
+                    const auto Valid = Offer;
+                    Offer.OptionIds.Swap(1, 2);
+                    if (!RejectStale()) { return false; }
+                    Offer = Valid;
+                    Offer.Titles.Swap(1, 2);
+                    if (!RejectStale()) { return false; }
+                    Offer = Valid;
+                    Offer.WindowId.Reset();
+                    if (!RejectStale()) { return false; }
+                    Offer = Valid;
+                }
+                else if (bHit ? !CheckIdentity(State.NormalHit.GetValue()) : !CheckIdentity(State.TacticalDraw.GetValue()))
                 { return false; }
                 // Reused option IDs must not authorize an old request.
                 const FString Current = State.RequestId;
@@ -1416,7 +1447,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Wire::FCommandEnvelope Command;
         if (!Test.TestTrue(TEXT("One finite POST retires all controls"), Attempts.Num() == 1 && PlayerPost() &&
             !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.NormalHit &&
-            !State.TacticalDraw && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
+            !State.TacticalDraw && !State.NewOrders && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.SubmissionKind.Equals(TEXT("finite_option"), ESearchCase::CaseSensitive) &&
             Command.Json->GetObjectField(TEXT("submission"))->Values.Num() == 2 &&
@@ -1448,7 +1479,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Client->SelectOfferedOption(Selected);
         Test.TestTrue(TEXT("No automatic retry, replacement or handoff"), Attempts.Num() == 1 && !Client->CanRefresh() &&
             !Client->CanBeginPlayerHandoff() && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.NormalHit &&
-            !State.TacticalDraw && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.AcceptedActionCount == 0 &&
+            !State.TacticalDraw && !State.NewOrders && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.AcceptedActionCount == 0 &&
             Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
         if (First == EReply::Rejected || First == EReply::Recorded)
         {
@@ -1475,6 +1506,17 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 !Attempts.Last().bMutation && Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/projection"));
         }
         Client->Shutdown();
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNewOrdersReceiptsTest,
+    "Warhammer.LiveCore.Unit.Command.NewOrdersReceipts494", CreationFlags)
+bool FLiveCoreNewOrdersReceiptsTest::RunTest(const FString&)
+{
+    for (int32 Choice = 0; Choice < 3; ++Choice)
+    {
+        if (!CheckScoutReceipt(*this, EScoutReceipt::Orders, Choice)) { return false; }
     }
     return true;
 }

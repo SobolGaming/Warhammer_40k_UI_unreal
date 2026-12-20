@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "2f2ff8e1ed63f6a56019e54f2ec9ba8f482e79bb",
+  "criteria": "2d47d55502025343ef383f2f16171f2bc87ebd0a",
+  "runtimeSource": "ce57bf348be764202043e29eb94099026954166c",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 998095537,
+    "executableSha256": "624c691522e14699b17cbafbbe5ef17c3fedfab60e517ab1f935d03ac64abf23",
+    "inventory": {
+      "privatePath": ".local/development/p5orders494-outside-copy.json",
+      "sha256": "a0bcd061af4abb113387ff282fdae6b5723e69c93686e40f146ccc2e84ec1216"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5orders494-package-result.json",
+      "sha256": "69a4aa4962f7e1a0d56e6144ae8f5f4308e3c5c1414c6ef6cfecbe7a2467e024"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f1fd59bb7f6730d2f9760db168f53ed7b3fde720",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5orders494-visible-20261220T172848Z-1bb806a956e8418fa236fd186b6447d9/result.json",
+    "sha256": "27a72ef2a5565a9712c10019b9be45a249d9b299983fec27d23e3d5faeef7c33"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T17:28:48.9954868Z",
+    "finishedUtc": "2026-12-20T17:32:38.3006866Z",
+    "gameLifetimeSeconds": 226.644314,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 16,
+    "index": {
+      "privatePath": ".local/development/p5orders494-visible-captures/index.json",
+      "sha256": "8c73cdb2008c5e160da39b2fcafc2195c4bfbdcb2f3ddce6da5e1fd80300d7aa"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5orders494-screen-verify.json",
+    "sha256": "695e7296b3f2f75c3464c3b3c7c972604332fca19f0e5b8420e7fa680015f6b8"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5orders494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T17:32:40.1299196Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5orders494-visible-20261220T172848Z-1bb806a956e8418fa236fd186b6447d9/native.log",
+    "sha256": "b248a93bc5d4fcfdc336453c3d14bacc086ce277b1023376c5e64c9f5f026879"
+  },
+  "closeMarkers": 1,
+  "P5-TAC2-V1": "At 1201×721 A saw New Orders, Keep both missions and separate 1 CP replacements for Burden of Trust and Overwhelming Force. Refresh and A → B → A preserved both choices at zero accepted actions. B saw Fixed missions and waited without controls.",
+  "P5-TAC2-V2": "A chose Keep both missions once. HTTP 200, one accepted and committed command, both full titles in Session, 1 CP and 0 VP each. Action returned to the separate unanswered replacement.",
+  "limits": "Windows x64 on Core 49.4.0. Two Tactical cards for A and Fixed for B. Live New Orders decline only. No paid replacement, later decision or scoring. Linux remains untested. A mandatory shuffle and reissued opponent-side card reference are covered synthetically only."
+}

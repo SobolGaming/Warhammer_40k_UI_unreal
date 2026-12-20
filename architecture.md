@@ -2,6 +2,8 @@
 
 This repository is a C++ Unreal Engine 5.8 presentation client for the separately maintained Python rules Core. It displays authenticated projections and collects player intent; **Core alone validates rules and changes authoritative game state**.
 
+[New Orders](docs/development/p5-new-orders-494.md) pairs each issued option with the active Tactical mission in its target binding. The reader matches the viewer’s timing window, catalog, phase and cost before exposing the choice. The free decline and card targets share the guarded finite receipt path. Only Core decides when the separate end-of-Command replacement is available.
+
 On Core 49.4.0 the [Tactical mission reader](docs/development/p5-tactical-draw-494.md) matches the Command request against the active viewer, game, round, count and issued finite option. It submits only the option ID under the current request and revision. The existing guarded receipt path handles rejection or uncertainty. Display names come from the viewer’s revealed active card IDs. The client ignores selection payloads and clears the offer and titles when it invalidates a view. Core draws, shuffles and scores cards.
 
 This guide describes the source tree and current component boundaries. The [canonical migration plan](docs/plans/unreal-migration-plan.md) owns scope, priorities and implementation/verification status. P1b completed bounded Windows build, affected-source review, non-visible checks and visible packaged Managed/Attach workflows for typed decision presentation/invalidation, immediate-submission labels and focus guidance. These results cover the limited setup-choice preview. Use the [README](README.md) for commands and the [evidence index](docs/plans/README.md) for exact results and remaining limits.
