@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-SQUAD3** covers [Normal Scout hit dice on Core 49.4](../development/p5-normal-hit-494.md).
+**P5-SQUAD3** in [PR #111](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/111) covers [Normal Scout hit dice on Core 49.4](../development/p5-normal-hit-494.md). [1213 automated checks](evidence/2026-12-20-p5normalhit494-native.json) passed.
 
 **P5-SQUAD2** in [PR #110](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/110) covers [Normal Scout weapon order on Core 49.4](../development/p5-normal-order-494.md). [1201 automated checks](evidence/2026-12-20-p5normalorder494-native.json) and [both screen checks](evidence/2026-12-20-p5normalorder494-visible.json) passed.
 

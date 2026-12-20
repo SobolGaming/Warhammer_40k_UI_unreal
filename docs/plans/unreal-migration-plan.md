@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 484, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 485, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] For A’s Scout bolt rifle, show the current attack number, hit die, free Keep die and issued Command Re-roll cost. Validate the current roll, opportunity, target and both issued actions. Preserve Fight, Overwatch and other finite decisions.
-- [ ] Bind a choice to the current player, game, request and revision. Check the receipt, prevent duplicate submission after rejection and retain the same command for reconciliation on uncertain results.
-- [ ] Keep the first die once. Verify both players’ histories through the recorded hit step and the second original die’s unanswered offer. Verify 1 CP each, unchanged models and VP, and no new die or second submission.
+- [x] For A’s Scout bolt rifle, show the current attack number, hit die, free Keep die and issued Command Re-roll cost. Validate the current roll, opportunity, target and both issued actions. Preserve Fight, Overwatch and other finite decisions.
+- [x] Bind a choice to the current player, game, request and revision. Check the receipt, prevent duplicate submission after rejection and retain the same command for reconciliation on uncertain results.
+- [x] Keep the first die once. Verify both players’ histories through the recorded hit step and the second original die’s unanswered offer. Verify 1 CP each, unchanged models and VP, and no new die or second submission.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live first-die decline on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live first-die decline on 49.4.0.
 - [ ] **P5-SQUAD3-V1 — Inspect attack one.** Open as A. Match the first prepared face and verify both choices and price. Refresh and pass to B and back. Verify B waits and no choice is submitted.
 - [ ] **P5-SQUAD3-V2 — Keep the first die.** Choose Keep die once. Check one committed HTTP 200 action, 1 CP each and attack two with the second prepared face. Leave it unanswered. Close and check both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-normal-hit-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. Paid and stale choices use synthetic controls. No owner retest is required. Linux remains untested.
+### Windows verification
+
+[PR #111](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/111) uses runtime `619aad4c66f96791523d7320469211f6b121437f` on Windows x64 with UE 5.8.3. Review of `50f701b` found that missing details or a missing model card could leave ordinary actions enabled. The repaired reader recognizes the hit from the issued options and board records, then requires complete details before enabling either action. New regression checks cover both cases. Review of `d2311be` found that an attached six-model squad could lose the two ordinary controls. Regression tests now distinguish a larger consistent formation from incomplete model cards and check the timing descriptor. Review of `670ef60` identified a joined formation that could remove the ordinary controls. The new tests exercise a separate component with a shared rules unit and a missing display card. Both reviews of `f2058a4` passed. Review of `05b531d` caught a false positive in the split test. It was still reading an invalid die. The revised tests isolate that die, check both indices against the physical successor and reject an unrelated origin or inconsistent membership. Codex verified [all 1213 automated checks and both independent reviews](evidence/2026-12-20-p5normalhit494-native.json) on 2026-12-20 UTC. PASS - both histories confirm A kept hit die 2, 1 CP each and the unanswered offer on die 4. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 997,503,153 bytes. The executable SHA-256 is `21a9181cb9ad34d891c9b81106bad170cc9d39cfe08172e28689ad9059116de9`. After the [dedicated game setup](../development/p5-normal-hit-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5normalhit494\619aad4\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## P5-SQUAD2 — Choose the first Normal Scout rifle to resolve
 
 [PR #109](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/109) merged at 2026-12-20 15:29:59 UTC as `6da1998e30bef5dfe09fbf86c4a3f6fc7284e18e`. Branch `codex/p5-normal-order-494` starts there. A’s four-inch move, B’s Fire Overwatch decline and A’s two-rifle declaration leave a choice between two opaque group IDs on **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Let A choose by position. Keep 49.3.0 as default.

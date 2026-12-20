@@ -1,0 +1,209 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "8fd77b5fd1eed8df9e560957296b11a0248cef04",
+  "criteria": "5e8b15f7bd93b944339545ddaca682399bafcc0a",
+  "runtimeSource": "619aad4c66f96791523d7320469211f6b121437f",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 997503153,
+    "executableSha256": "21a9181cb9ad34d891c9b81106bad170cc9d39cfe08172e28689ad9059116de9",
+    "inventory": {
+      "privatePath": ".local/development/p5normalhit494-outside-copy.json",
+      "sha256": "1ccdf2866760bf6ba34a70b119506fb1de9618c28c90e48932be408dc7dffb0d"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5normalhit494-package-result.json",
+      "sha256": "d71ab44c179da4fb8bc56e3d6a6f9c3ab69e8d9187d5ab697a292771ce8915f0"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T164346Z-96768929/uat-stdout.log",
+      "sha256": "1a0f6f4c047831a3fb6f97b8a654d9db8ebf869e72e4fde3abd24fc785d4cb71"
+    },
+    "startedUtc": "2026-12-20T16:43:46.9694085Z",
+    "finishedUtc": "2026-12-20T16:44:47.5762741Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5normalhit494-offline.json",
+    "sha256": "9ae11108321e09ac47aec3240259230f63b3e5f46fb960a304925522d4f65675"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T164553Z-4fbe62f8948c47c096038e31f98f88fe/result.json",
+        "sha256": "83530e57bcba5794129f1f50912b96fd160c7aaf705d622dc4efd3a942745a69"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T164608Z-2f8f1298ee704bd8b9567e628b579453/result.json",
+        "sha256": "076dea10e5968ee6635770d3a2e6899bf2d4cbf055a5c75ed95335a31c16729e"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T164609Z-e6432f1159fc4f2aae7742ba8238e416/receipt.json",
+        "sha256": "c6752529a95c26341773b96105235ae114828118a8df2c57ea4b372e7536c18f"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 239,
+      "report": {
+        "privatePath": ".local/development/p5normalhit494-unit-20261220T164452Z/result.json",
+        "sha256": "ea14e22e9e9d7b0da6706ae3f6ac7104a4d55d910ca7d1862ae0538381873ef5"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T164700Z-115ed4b260cc47369af5ad6a8183cafb/result.json",
+        "sha256": "dbf1f8d7e5c0415913fa570ef28bd6bb88568e33105e9549e296594ded7e0dee"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5normalhit494-attach-result.json",
+        "sha256": "38855014c3ae59b5b67c25f974c1c38c06f64afd6d5a9c1381d25a28b12d8ac4"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T164647Z-d09cc0660fdc49c5aea701b0be52eb5e/receipt.json",
+        "sha256": "5bb77e619cb2036e2cbd8aaea721133b1aae0bd35f3e43a989061ec475891a9f"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T164726Z-110dfe5050c745e2908581c0e03ec3de/result.json",
+        "sha256": "b71bdef11d7330a18105c245d90b584c1ae6da29982df56f3c390073a9e788d7"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T164726Z-9dbf05a0a0c444f689f1f2d6fb83bbd0/receipt.json",
+        "sha256": "12a9e6af804b3b210deb4b931fbf44a8d9e2a2c93ab2d8c923dcbfc322776151"
+      }
+    },
+    "NormalHit494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5normalhit494-ingress-20261220T165020Z/result.json",
+        "sha256": "54cb0a09df7911b597d791a8a9d162369974cb7e3d58071be6d734709d73383c"
+      },
+      "resultSummary": "PASS - both histories confirm A kept hit die 2, 1 CP each and the unanswered offer on die 4.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5normalhit494-real-recovery-check.json",
+        "sha256": "89a6e3b05d86d8d195a40271518f7737fdddef5ee4365f8615b3e46ab84225f2"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T164840Z-fbbbb29d33254d2c8df68c346cdca6ea/receipt.json",
+        "sha256": "ad011768a9c02104a6fe8167b5ba431357e1d305a2eb14360399c87f622ee7ab"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 710,
+    "report": {
+      "privatePath": ".local/development/p5normalhit494-verifier.json",
+      "sha256": "60f967314326a712a9fef87fcd01cf5f3e25db4971cada23fa02ab2df7918116"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1213,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5normalhit494-code.md",
+      "sha256": "8f0e4e9e05abec57b0802ddec14d2b072a881461f4830f9a1e86a8c72f55562b"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5normalhit494-req.md",
+      "sha256": "3545ed6fccbc5d4e4cb27f2f11a230de7f7bc4b61d151b83cba2ec88eb77bff2"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-normal-hit-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview": {
+    "runtimeSource": "50f701b4c24624ca922da31a35009d9c251784e0",
+    "code": {
+      "privatePath": ".local/development/p5normalhit494-initial-50f701b/p5normalhit494-code.md",
+      "sha256": "d9675fc36c8158641775ecae8fb768a690dd3961cd3790766880d73f91d2c74f"
+    },
+    "requirementsFinding": {
+      "privatePath": ".local/development/p5normalhit494-initial-50f701b/p5normalhit494-req.md",
+      "sha256": "ce910b2e9d6862f80a01b6441eb46b47e6cf47684f9ae15e9cc1a03f1ab4c0f2"
+    },
+    "result": "CODE requested changes and the requirements reviewer raised the same blocker before its session ended without a final verdict. Empty offer details and missing model cards could leave generic controls active. Added detection from options and board records, regression cases and fresh reviews and checks."
+  },
+  "secondReview": {
+    "runtimeSource": "d2311bed9bfa88ea159beb4f3193a94fac1464f9",
+    "code": {
+      "privatePath": ".local/development/p5normalhit494-initial-d2311be/p5normalhit494-code.md",
+      "sha256": "1c39863256bbbdc8bce8c9a263cef6a43bab1c22ee500a8956acb4f3b26933b6"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5normalhit494-initial-d2311be/p5normalhit494-req.md",
+      "sha256": "661d13cd778869f1a0505c31b4820ce32bec8ca69c777eb5d91a95fae2aa352b"
+    },
+    "result": "CODE passed. Requirements found a larger attached squad could lose both actions. Added controls to protect larger consistent formations, verified descriptor identity, repeated reviews and checks."
+  },
+  "thirdReview": {
+    "runtimeSource": "670ef60e32ec15c26d296d09c7f3a50b7223c515",
+    "code": {
+      "privatePath": ".local/development/p5normalhit494-initial-670ef60/p5normalhit494-code.md",
+      "sha256": "e455005b6dfd958fde839a323779d62cf29e0a42b29686e7adafcf742070351c"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5normalhit494-initial-670ef60/p5normalhit494-req.md",
+      "sha256": "d1e77d68ae0b0a98c1ec233b0f7998fea61a58bd5978e4e8ad4b35f36702eb19"
+    },
+    "result": "Requirements passed. CODE found a conflict with joined units. Preserved ordinary choices for corroborated alternate formations. Repeated reviews and checks."
+  },
+  "fourthReview": {
+    "runtimeSource": "f2058a48bd2da032e76be65bbaa0fed7f76526ee",
+    "code": {
+      "privatePath": ".local/development/p5normalhit494-initial-f2058a4/p5normalhit494-code.md",
+      "sha256": "79da5df87d962fd5d2a7a92e1f6e4a927edeb50e7b2b937b17f8ba3af7ecbfb7"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5normalhit494-initial-f2058a4/p5normalhit494-req.md",
+      "sha256": "cb6add4ef779455d7dc8e2c0780359a3a3de9e9263811bb2c6d85727e7fae635"
+    },
+    "result": "Both passed. Also addressed the optional split index check with an invalid-index regression and fresh reviews and tests."
+  },
+  "fifthReview": {
+    "runtimeSource": "05b531da937665dc524a3a1b4de057e44683e5be",
+    "code": {
+      "privatePath": ".local/development/p5normalhit494-initial-05b531d/p5normalhit494-code.md",
+      "sha256": "86d5b7b26b76db0fea33a32f59b5f02ca814558e3af222b4f14d7c63e84e5e26"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5normalhit494-initial-05b531d/p5normalhit494-req.md",
+      "sha256": "f670737de2cc48f99836388f166298a052422628e616b71ea850582d1c39c08d"
+    },
+    "result": "CODE requested verifying the actual split identity and isolating a malformed die fixture. Requirements passed and noted the same improvement. Replaced the false positive and checked physical origin, shared membership and real successor IDs. Repeated reviews and checks."
+  },
+  "limits": "Windows x64 on Core 49.4.0. First and second hit offers, one live decline, no paid submission or second answer. Linux remains untested.",
+  "compiler": "No C4701 in this build log."
+}
