@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5normalhit494-client-executable.txt -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5normalhit494-native.json) and [P5-SQUAD3-V1 and V2](../plans/evidence/2026-12-20-p5normalhit494-visible.json) passed. Reproduction is optional.
+
 ## P5-SQUAD3-V1 — Inspect attack one
 
 1. Enter the printed session ID and choose **Open existing session** as A. Check Shooting and 1 CP each. Compare the first hit die with the first number printed by preparation. Check attack one, **Keep die** and **Command Re-roll (1 CP)**.
