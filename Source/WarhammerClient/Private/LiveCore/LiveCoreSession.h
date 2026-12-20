@@ -482,6 +482,17 @@ struct FLiveCoreRollOffer
     int32 Sides = 0;
 };
 
+// Model IDs and position labels use the issued option order.
+struct FLiveCoreScoutAllocation
+{
+    int32 Die = 0;
+    FString GameId;
+    FString RequestId;
+    int64 Revision = -1;
+    TArray<FString> ModelIds;
+    TArray<FString> Labels;
+};
+
 // The defender's current finite opportunity. A save during Fire Overwatch
 // has no Fight roll history or follow-up dice editor.
 struct FLiveCoreOverwatchArmour
@@ -644,6 +655,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedFuryReaction,
     UnsupportedRangerReaction,
     UnsupportedSnapGroups,
+    UnsupportedScoutAllocation,
     UnsupportedOverwatchArmour,
     UnsupportedScoringOrder,
     Overwatch,
@@ -748,6 +760,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreRollOffer> HitRoll;
     TOptional<FLiveCoreRollOffer> WoundRoll;
     TOptional<FLiveCoreRollOffer> SaveRoll;
+    TOptional<FLiveCoreScoutAllocation> ScoutAllocation;
     TOptional<FLiveCoreOverwatchArmour> OverwatchArmour;
     TOptional<LiveCoreAttackOutcome::FSaveResult> SaveOutcome;
     TOptional<LiveCoreAttackOutcome::FWoundResult> WoundOutcome;
@@ -926,6 +939,7 @@ private:
         bool bCounterUse = false;
         bool bOverwatchUse = false;
         bool bOverwatchSnap = false;
+        bool bScoutAllocation = false;
         bool bOverwatchKeep = false;
         TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;
     };

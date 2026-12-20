@@ -1201,27 +1201,32 @@ namespace LiveCoreDeclarationTest
 {
 bool LoadSnapOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
+bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face);
 }
 
-static bool CheckSnapReceipt(FAutomationTestBase& Test, bool bKeep)
+enum class ESnapReceipt { Group, Keep, Allocate };
+static bool CheckSnapReceipt(FAutomationTestBase& Test, ESnapReceipt Path)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
     using namespace LiveCoreDeclarationTest;
     namespace Wire = Warhammer::Migration::E01;
+    const bool bKeep = Path == ESnapReceipt::Keep;
+    const bool bAllocate = Path == ESnapReceipt::Allocate;
+    const bool bDefender = bKeep || bAllocate;
     FString Legacy, Id;
     TSharedPtr<FJsonObject> Metadata, Root;
     Wire::FReadError Error;
     if (!LoadActivePlayerMetadata(Test, Legacy, Id) ||
         !Test.TestTrue(TEXT("Synthetic paid Scout decision"),
-            (bKeep ? LoadSnapArmour(Test, Root, 4) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
+            (bAllocate ? LoadScoutAllocation(Test, Root, 5) : bKeep ? LoadSnapArmour(Test, Root, 4) : LoadSnapOrder(Test, Root)) && Wire::ParseObject(Legacy, Metadata, Error)))
     { return false; }
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto& Options = Pending->GetArrayField(TEXT("options"));
-    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), bKeep ? 2 : 4)) { return false; }
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), bAllocate ? 5 : bKeep ? 2 : 4)) { return false; }
     // The fixture offers the decline first. Pool zero is the third group.
-    const int32 Selection = bKeep ? 0 : 2;
-    const TCHAR* Viewer = bKeep ? TEXT("player-a") : TEXT("player-b");
+    const int32 Selection = bAllocate ? 3 : bKeep ? 0 : 2;
+    const TCHAR* Viewer = bDefender ? TEXT("player-a") : TEXT("player-b");
     const FString Issued = Options[Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
@@ -1249,7 +1254,13 @@ static bool CheckSnapReceipt(FAutomationTestBase& Test, bool bKeep)
             State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
             State.Options.Num() == Options.Num() && State.Options[Selection].bAvailable &&
             State.ProjectionRevision == Before && State.SessionRevision == Before)) { return false; }
-        if (bKeep)
+        if (bAllocate)
+        {
+            if (!Test.TestTrue(TEXT("A sees the position for the fourth offered model"), State.ScoutAllocation &&
+                Access::UsesPlayerACredential(Client.Get()) &&
+                State.FiniteOptionLabel(Selection).Equals(TEXT("X 6.80   Y 51.00"), ESearchCase::CaseSensitive))) { return false; }
+        }
+        else if (bKeep)
         {
             if (!Test.TestTrue(TEXT("A can keep the die at no charge"), State.OverwatchArmour &&
                 Access::UsesPlayerACredential(Client.Get()) &&
@@ -1260,26 +1271,41 @@ static bool CheckSnapReceipt(FAutomationTestBase& Test, bool bKeep)
             State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)) { return false; }
         Attempts.Reset();
         const FString Selected = State.Options[Selection].Id;
-        if (bKeep)
+        if (bDefender)
         {
+            const auto RejectStale = [&]()
+            {
+                Client->SelectOfferedOption(Selected);
+                return Test.TestTrue(TEXT("Stale authority cannot send the command"), Attempts.IsEmpty() &&
+                    Access::PendingBody(Client.Get()).IsEmpty() && State.ScoutAllocation.IsSet() == bAllocate &&
+                    State.OverwatchArmour.IsSet() == bKeep);
+            };
             State.ViewerPlayerId = TEXT("player-b");
-            Client->SelectOfferedOption(Selected);
-            if (!Test.TestTrue(TEXT("Wrong viewer cannot submit"), Attempts.IsEmpty() && State.OverwatchArmour.IsSet())) { return false; }
+            if (!RejectStale()) { return false; }
             State.ViewerPlayerId = Viewer;
-            auto& Save = State.OverwatchArmour.GetValue();
-            const auto Valid = Save;
-            Save.RequestId = TEXT("old");
-            Client->SelectOfferedOption(Selected);
-            if (!Test.TestTrue(TEXT("Stale authority leaves controls intact"), Attempts.IsEmpty() && State.OverwatchArmour.IsSet())) { return false; }
-            Save = Valid;
-            Save.GameId = TEXT("other");
-            Client->SelectOfferedOption(Selected);
-            if (!Test.TestTrue(TEXT("Stale authority leaves controls intact"), Attempts.IsEmpty() && State.OverwatchArmour.IsSet())) { return false; }
-            Save = Valid;
-            --Save.Revision;
-            Client->SelectOfferedOption(Selected);
-            if (!Test.TestTrue(TEXT("Stale authority leaves controls intact"), Attempts.IsEmpty() && State.OverwatchArmour.IsSet())) { return false; }
-            Save = Valid;
+            auto CheckIdentity = [&](auto& Offer)
+            {
+                const auto Valid = Offer;
+                Offer.RequestId = TEXT("old");
+                if (!RejectStale()) { return false; }
+                Offer = Valid;
+                Offer.GameId = TEXT("other");
+                if (!RejectStale()) { return false; }
+                Offer = Valid;
+                --Offer.Revision;
+                if (!RejectStale()) { return false; }
+                Offer = Valid;
+                return true;
+            };
+            if (bAllocate)
+            {
+                auto& Allocation = State.ScoutAllocation.GetValue();
+                if (!CheckIdentity(Allocation)) { return false; }
+                Allocation.ModelIds.Swap(0, Selection);
+                if (!RejectStale()) { return false; }
+                Allocation.ModelIds.Swap(0, Selection);
+            }
+            else if (!CheckIdentity(State.OverwatchArmour.GetValue())) { return false; }
         }
         State.ProjectionRevision = INDEX_NONE;
         Client->SelectOfferedOption(Selected);
@@ -1293,7 +1319,7 @@ static bool CheckSnapReceipt(FAutomationTestBase& Test, bool bKeep)
             Attempts.Last().Verb == TEXT("POST") && Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/commands"); };
         Wire::FCommandEnvelope Command;
         if (!Test.TestTrue(TEXT("One finite POST retires all controls"), Attempts.Num() == 1 && PlayerPost() &&
-            !State.WeaponGroups && !State.OverwatchArmour && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
+            !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.SubmissionKind.Equals(TEXT("finite_option"), ESearchCase::CaseSensitive) &&
             Command.SessionId.Equals(Id, ESearchCase::CaseSensitive) && Command.ExpectedSessionRevision == Before &&
@@ -1323,7 +1349,7 @@ static bool CheckSnapReceipt(FAutomationTestBase& Test, bool bKeep)
         Client->Refresh();
         Client->SelectOfferedOption(Selected);
         Test.TestTrue(TEXT("No automatic retry, replacement or handoff"), Attempts.Num() == 1 && !Client->CanRefresh() &&
-            !Client->CanBeginPlayerHandoff() && !State.WeaponGroups && !State.OverwatchArmour && State.Options.IsEmpty() &&
+            !Client->CanBeginPlayerHandoff() && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && State.Options.IsEmpty() &&
             State.AcceptedActionCount == 0 && Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
         if (First == EReply::Rejected || First == EReply::Recorded)
         {
@@ -1358,14 +1384,21 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchOrderReceiptsTest,
     "Warhammer.LiveCore.Unit.Shooting.OverwatchOrderReceipts494", CreationFlags)
 bool FLiveCoreOverwatchOrderReceiptsTest::RunTest(const FString&)
 {
-    return CheckSnapReceipt(*this, false);
+    return CheckSnapReceipt(*this, ESnapReceipt::Group);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchKeepReceiptsTest,
     "Warhammer.LiveCore.Unit.Shooting.OverwatchKeepReceipts494", CreationFlags)
 bool FLiveCoreOverwatchKeepReceiptsTest::RunTest(const FString&)
 {
-    return CheckSnapReceipt(*this, true);
+    return CheckSnapReceipt(*this, ESnapReceipt::Keep);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutAllocationReceiptsTest,
+    "Warhammer.LiveCore.Unit.Shooting.ScoutAllocationReceipts494", CreationFlags)
+bool FLiveCoreScoutAllocationReceiptsTest::RunTest(const FString&)
+{
+    return CheckSnapReceipt(*this, ESnapReceipt::Allocate);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreChargeDeclineReceiptTest,
