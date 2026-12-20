@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 444, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 445, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-OWUSE494 — Review and use Fire Overwatch
+
+[PR #97](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/97) merged at 2026-12-20 10:32:31 UTC as `4c8211c6fee5996f2ff89968635610e984f1c2f7`. Branch `codex/p5-overwatch-use-494` starts there. On **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e` let B propose a visible friendly Scout unit for [Fire Overwatch](../development/p5-overwatch-494.md) at the end of A’s Movement. Keep decline available. Exclude multiple shooter choices, other costs, submitting the resulting shooting declaration, other reactions and changing the default version.
+
+### Implementation
+
+- [ ] Show B the proposed shooter and 1 CP cost for the two Scout squads. The offer does not list eligible shooters. Use B’s visible rules unit identity and explicitly leave legality to Core. Require the verified profile, matching catalog and context, B’s current player revision and balance of 1 CP. Preserve the earlier diagnostic.
+- [ ] Review and cancel locally. Confirm once against Core’s original offer. Invalidate old controls on refresh, handoff or dispatch. Check the game and advanced viewer revision on acceptance. Preserve the exact command on uncertainty.
+- [ ] Verify one accepted proposal, debit and use in each public history. Check the out-of-phase shooting request belongs to B, the models stay in place, B has 0 CP left and A keeps 1 CP.
+
+### Verification
+
+- [ ] Obtain fresh CODE and requirements reviews. Run fixtures and launcher tests, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach, default version, the 49.4 Fire Overwatch decline, a paid Counteroffensive regression and the dedicated paid Fire Overwatch workflow.
+- [ ] **P5-OWUSE494-V1 — Review without spending.** Open as B. Inspect the proposed shooter, Core validation notice and cost. Review and cancel. Check unchanged balances and acceptance count. Hand off privately to A. Check A cannot use B’s controls. Return to B and check confirmation requires another review.
+- [ ] **P5-OWUSE494-V2 — Confirm once.** Review again, confirm once and wait for HTTP 200 and one acceptance. Verify B has 0 CP and A has 1. Check both squads remain, the reaction is gone and B has a new declaration request. Leave it unanswered. Verify both histories and normal host cleanup.
+
+Codex runs both merge-blocking checks on the Windows x64 packaged candidate, one visible game for up to ten minutes. Follow the [build, launch and verification procedure](../development/p5-overwatch-use-494.md). Record the time, tester, source, Core identity, executable hash, results and private captures. No owner judgment is required. Linux remains untested.
 
 ## P5-COUSE494 — Review and use Counteroffensive
 
