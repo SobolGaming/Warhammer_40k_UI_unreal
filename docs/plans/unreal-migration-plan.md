@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 486, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 487, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-TAC1 — Draw Tactical missions and check the active cards
+
+[PR #111](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/111) merged at 2026-12-20 16:55:58 UTC as `8f839decbeed5de6ea5721442e3c8c284ce5a3a8`. Branch `codex/p5-tactical-draw-494` starts there. In Command on **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`, give the current player the draw count and the names of their active Tactical missions. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Show the issued draw count to the acting player and bind the action to the current game, viewer, request and revision. Preserve Fixed missions and unrelated choices.
+- [ ] List the current viewer’s revealed active Tactical cards in the HUD with full names in Session. Keep hidden data and selection details out of the list. Clear the list on handoff and stale views.
+- [ ] Draw two cards once as A. Check the receipt and both histories. Keep B’s two Fixed cards, CP, VP and models unchanged. Leave the next decision unanswered. Card effects, replacement and scoring are separate work.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live two-card draw on 49.4.0.
+- [ ] **P5-TAC1-V1 — Check the draw.** Open as A. Verify the count and balances. Refresh and hand off to B. Check B’s Fixed missions, no draw button and no A hand. Return to A with no accepted actions.
+- [ ] **P5-TAC1-V2 — Draw once.** Submit the draw. Check two active titles, 1 CP and 0 VP each, one accepted and committed HTTP 200 action and full names in Session. Leave the next decision unanswered. Verify B still sees Fixed missions and A’s hand returns on handoff. Close and compare the titles with both histories.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-tactical-draw-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
 
 ## P5-SQUAD3 — Keep the first Normal Scout hit die
 
