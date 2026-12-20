@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 519, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 520, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-CH3 — Move one charging vehicle toward two targets
+
+[PR #122](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/122) merged at 2026-12-20 20:06:44 UTC as `48c94112863366d976314e6dd239840555b1a5fd`. Branch `codex/p4-charge-pair-494` starts there. Continue [P5-CH6](#p5-ch6--choose-one-or-both-of-two-reachable-charge-targets) on Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Let one ground vehicle edit a Charge Move after committing one or both of two enemies. Bind each selected ID and both reachable IDs, distances, roll, budget, player, selection, board and proposal copies. Preserve single-enemy behavior. Leave mandatory commitments, flight and larger sets unsupported.
+- [ ] Show all committed targets and move limit in the editor and review. Preserve the original target order in one path submission. Confirm explicitly. Cancel, stale drafts and handoff must never submit. Retain the exact command on uncertain outcomes. Require a committed same-game advance.
+- [ ] Check both public histories for one vehicle moving toward both chosen enemies, with unchanged CP, VP and wounds. Verify the resulting engagement and stop at the next unanswered stratagem request. Cover an individual target from this set synthetically.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the dedicated two-target Charge Move on 49.4.0.
+- [ ] **P4-CH3-V1 — Review both targets.** Open as A, check that A waits, then pass to B. Verify both targets and the rolled limit. Enter the endpoint and review. Inspect the preview, cancel and check zero accepted actions.
+- [ ] **P4-CH3-V2 — Confirm the move.** Review the same path again and confirm once. Check one committed HTTP 200 action, the vehicle’s new position, unchanged points and the next stratagem window. Leave it unanswered. Close and compare both histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p4-charge-pair-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core identity, observations and private screenshots. No owner retest is required. Linux remains untested.
+
 
 ## P5-CH6 — Choose one or both of two reachable Charge targets
 
