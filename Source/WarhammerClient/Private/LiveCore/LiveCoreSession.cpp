@@ -4234,6 +4234,31 @@ bool BeyondOpeningGroups(const TSharedPtr<FJsonObject>& Projection, const TShare
     return false;
 }
 
+// Core can offer the same units other shooting types. Route a coherent
+// alternative to the existing finite controls, never a mixed Normal offer.
+bool OtherScoutVolley(const TArray<TSharedPtr<FJsonValue>>& Options)
+{
+    if (Options.Num() < 2) { return false; }
+    FString Kind;
+    for (const auto& Option : Options)
+    {
+        const auto Group = Object(Object(Option->AsObject(), TEXT("payload")), TEXT("gathered_group"));
+        const auto Signature = Object(Group, TEXT("signature"));
+        FString Type;
+        TArray<FString> Rules;
+        if (!String(Signature, TEXT("shooting_type"), Type) || (!Kind.IsEmpty() && !Exact(Kind, Type)) ||
+            !StringIds(Signature, TEXT("targeting_rule_ids"), Rules)) { return false; }
+        Kind = Type;
+        const auto HasRule = [&Rules](const TCHAR* Rule)
+        { return Rules.ContainsByPredicate([Rule](const FString& Item) { return Exact(Item, Rule); }); };
+        if (HasRule(TEXT("core:snap-shooting")) || HasRule(TEXT("core:fire-overwatch"))) { return false; }
+        if (Exact(Type, TEXT("assault")) != HasRule(TEXT("weapon-ability:assault")) ||
+            Exact(Type, TEXT("close_quarters")) != HasRule(TEXT("weapon-ability:close-quarters"))) { return false; }
+    }
+    return Exact(Kind, TEXT("assault")) || Exact(Kind, TEXT("close_quarters")) || Exact(Kind, TEXT("indirect")) ||
+        (Exact(Kind, TEXT("normal")) && Options.Num() > 4);
+}
+
 bool IsNormalScoutGroupOffer(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
     const TSharedPtr<FJsonObject>& Models, const FLiveCoreState& State, const TArray<TSharedPtr<FJsonValue>>& Options)
 {
@@ -4241,7 +4266,7 @@ bool IsNormalScoutGroupOffer(const TSharedPtr<FJsonObject>& Projection, const TS
         !IsString(Context, TEXT("submission_kind"), TEXT("select_attack_weapon_group"))) { return false; }
     const bool bScoutShooter = IsString(Context, TEXT("attacking_unit_instance_id"), TEXT("army-alpha:scout-redeploy-unit"));
     const bool bScoutTarget = IsString(Context, TEXT("target_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit"));
-    if (BeyondOpeningGroups(Projection, Context, Models, State)) { return false; }
+    if (BeyondOpeningGroups(Projection, Context, Models, State) || OtherScoutVolley(Options)) { return false; }
     if (bScoutShooter && bScoutTarget) { return true; }
     // Check the underlying rifle and target too. A damaged unit reference
     // must not enable raw submission or suppress an unrelated pairing.

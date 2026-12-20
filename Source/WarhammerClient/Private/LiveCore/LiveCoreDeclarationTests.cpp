@@ -1164,6 +1164,19 @@ bool FLiveCoreNormalOrderScopeTest::RunTest(const FString& Parameters)
             for (const auto& Part : {Body, Attack, Contribution}) { Part->SetStringField(TEXT("target_unit_instance_id"), Id); }
         }
     };
+    // Both signatures and rule IDs must agree before deferring to the
+    // ordinary finite path. A single incorrect field is still unsupported.
+    const auto PeerSignature = Other->GetObjectField(TEXT("signature"));
+    for (const auto& Part : {Signature, PeerSignature}) { Part->SetStringField(TEXT("shooting_type"), TEXT("assault")); }
+    TestTrue(TEXT("Assault without rule is incomplete"), Blocked(Presentation::UnsupportedNormalGroups));
+    for (const auto& Part : {Signature, PeerSignature})
+    { Part->SetArrayField(TEXT("targeting_rule_ids"), {Str(TEXT("weapon-ability:assault"))}); }
+    TestTrue(TEXT("Assault after Advance keeps both finite controls"), Generic());
+    Signature->SetStringField(TEXT("shooting_type"), TEXT("normal"));
+    Signature->SetArrayField(TEXT("targeting_rule_ids"), {});
+    TestTrue(TEXT("Mixed Assault and Normal cannot bypass checks"), Blocked(Presentation::UnsupportedNormalGroups));
+    PeerSignature->SetStringField(TEXT("shooting_type"), TEXT("normal"));
+    PeerSignature->SetArrayField(TEXT("targeting_rule_ids"), {});
     SetTarget(TEXT("other-unit"));
     TestTrue(TEXT("Unrelated target keeps the original finite choices"), Generic());
     SetTarget(TEXT("army-beta:scout-redeploy-unit"));
