@@ -250,6 +250,17 @@ bool FDelayedSpectatorProfileTest::RunTest(const FString&)
     Access::Reply(Watch.Get(), Access::Pending(Watch.Get()), 403, Active);
     TestTrue(TEXT("49.4 permission loss clears details"), State.LastHttpStatus == 403 &&
         !State.Details.IsSet() && !State.Error.IsEmpty());
+    for (const FString& Regressed : {Created, Created.Replace(TEXT("\"session_revision\":17"), TEXT("\"session_revision\":18"))})
+    {
+        Watch->Refresh();
+        Access::Reply(Watch.Get(), Access::Pending(Watch.Get()), 200, Regressed);
+        TestTrue(TEXT("49.4 cannot return to created after active even across errors"), Watch->CanRefresh() &&
+            State.LastHttpStatus == 200 && !State.Details.IsSet() && !State.Error.IsEmpty());
+    }
+    Watch->Refresh();
+    Access::Reply(Watch.Get(), Access::Pending(Watch.Get()), 200, Active);
+    TestTrue(TEXT("Rejected lifecycle does not raise the revision floor"), State.Details.IsSet() &&
+        State.Details->Lifecycle == TEXT("active") && State.Details->Revision == 17 && State.Error.IsEmpty());
     return true;
 }
 

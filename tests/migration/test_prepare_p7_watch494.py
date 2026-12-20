@@ -310,6 +310,7 @@ class Audit(unittest.TestCase):
         self.reject(B, 2, "/projection", lambda row: row["projection"].update(viewer_player_id=A))
 
     def test_disclosure_and_option_guards(self):
+        self.reject(B, 1, "/events", lambda row: row["events"][0]["payload"].update(mode="fixed"))
         self.reject(WATCH, 3, "", lambda row: row["lifecycle_status"].update(actor_id=B))
         self.reject(WATCH, 3, "/projection", lambda row: row["projection"]["pending_decision"].update(options=[{}]))
         self.reject(WATCH, 3, "/projection", lambda row: row["projection"].update(pending_proposal={"bad": 1}))

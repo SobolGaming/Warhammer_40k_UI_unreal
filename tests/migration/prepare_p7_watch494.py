@@ -212,6 +212,10 @@ def page(before, after):
 def history(order, step, before, after, events):
     first, second = order
     viewer = after.viewer
+    if viewer == second and step in (1, 2):
+        # The second player may see the available options in their own
+        # request. Other events must not expose the first player's choice.
+        no_secondary_details([event for event in events if event["event_type"] != "decision_requested"])
     if viewer == WATCH and step < 4:
         no_secondary_details(events)
     if viewer == WATCH and step in (1, 2):

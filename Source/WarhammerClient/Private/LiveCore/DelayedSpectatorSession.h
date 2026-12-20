@@ -51,6 +51,7 @@ private:
     FString SessionId;
     FString MetadataURL;
     int64 RevisionFloor = -1;
+    bool bObservedActiveSetup = false;
     FRequest ActiveRequest;
     bool bStopped = false;
 

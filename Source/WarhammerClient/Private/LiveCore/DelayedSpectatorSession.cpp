@@ -158,11 +158,16 @@ void FDelayedSpectatorSession::Receive(const FRequest& Completed, int32 Status, 
         return;
     }
     FDelayedSpectatorDetails Details;
-    if (!LiveCoreProtocol::ReadDelayedSpectator(*Body, SessionId, RevisionFloor, Profile, Details))
+    // A delayed change of lifecycle can share a visible revision. Refresh
+    // failures clear the displayed details, but must preserve both floors.
+    if (!LiveCoreProtocol::ReadDelayedSpectator(*Body, SessionId, RevisionFloor, Profile, Details) ||
+        (bObservedActiveSetup && Details.Lifecycle == TEXT("created")))
     {
         State.Error = TEXT("Spectator status is incompatible, out of date or outside this viewer's scope.");
         return;
     }
+    if (Profile == LiveCoreProtocol::ECoreProfile::Core494 && Details.Lifecycle == TEXT("active"))
+    { bObservedActiveSetup = true; }
     RevisionFloor = Details.Revision;
     State.Details = MoveTemp(Details);
 }
@@ -184,4 +189,5 @@ void FDelayedSpectatorSession::Shutdown()
     SessionId.Reset();
     MetadataURL.Reset();
     RevisionFloor = -1;
+    bObservedActiveSetup = false;
 }
