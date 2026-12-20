@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 523, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 524, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,18 +14,30 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Distinguish two identically named Crushing Impact choices after one vehicle completes a Charge Move. Show the friendly unit, model, each enemy, the base cost of 1 CP and a free decline. Map by issued IDs, including reordered choices. Preserve the single-target and unrelated stratagem routes.
-- [ ] Bind the current game, request, active viewer, revision, trigger, source, model, targets, option copies and decline. Keep contradictory supported offers unavailable. Require an accepted command to commit in the same game and advance the visible revision. Retain the original command when uncertain.
-- [ ] Check both paid choices synthetically. In a disposable game B declines once. Verify both public histories, models, health and points. Confirm the transition to Fight. Leave the next decision unanswered.
+- [x] Distinguish two identically named Crushing Impact choices after one vehicle completes a Charge Move. Show the friendly unit, model, each enemy, the base cost of 1 CP and a free decline. Map by issued IDs, including reordered choices. Preserve the single-target and unrelated stratagem routes.
+- [x] Bind the current game, request, active viewer, revision, trigger, source, model, targets, option copies and decline. Keep contradictory supported offers unavailable. Require an accepted command to commit in the same game and advance the visible revision. Retain the original command when uncertain.
+- [x] Check both paid choices synthetically. In a disposable game B declines once. Verify both public histories, models, health and points. Confirm the transition to Fight. Leave the next decision unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the dedicated Crushing Impact decline on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and the dedicated Crushing Impact decline on 49.4.0.
 - [ ] **P5-CH7-V1 — Inspect the two choices.** Open as A, verify that A waits and pass to B through the privacy curtain. Check the charging vehicle and model, both target IDs, the 1 CP choices and free decline. Refresh and check zero submissions.
 - [ ] **P5-CH7-V2 — Decline for free.** Decline once. Check one committed HTTP 200 action, unchanged CP and VP, the transition to Fight and no leftover Crushing Impact controls. Leave the next decision unanswered, close and compare both histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-impact-pair-494.md). Both block merge. Record UTC, tester, exact source and executable hashes, Core, observations and private capture index. No owner retest is required. Linux remains untested.
 
+
+### Windows verification
+
+[PR #124](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/124) uses runtime `805967e66494a4d98ceacc154cff4c4d6d194e9d` on Windows x64 with UE 5.8.3. Review of `4b47297` found that omitting the decline in both lists could expose two identical paid buttons. The repaired client blocks this, including a missing candidate list. The receipt tests rotate all three rows and verify each original ID. Review of `aeba1b7` identified contradictory health data. The final controls require positive visible wounds on the source and at least one model in each target. They exercise injured survivors and uncommitted receipts. Codex verified [all 1385 automated checks and both independent reviews](evidence/2026-12-20-p5impactpair494-native.json) on 2026-12-20 UTC. PASS - both histories confirm one free Crushing Impact decline by B, unchanged models, wounds, objectives, CP and VP, and B's unanswered Terror of Khorne against either enemy or decline. The reviewers also suggested a separate regression for two different friendly sources. That route keeps its generic controls and is outside this one-model test. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 999,967,921 bytes. The executable SHA-256 is `6a05595df0fc010e8c3a874e3d2d4796ef7f31133f5b3cb233c44f9785267479`. After the [dedicated game setup](../development/p5-impact-pair-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5impactpair494\805967e\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-CH3 — Move one charging vehicle toward two targets
 

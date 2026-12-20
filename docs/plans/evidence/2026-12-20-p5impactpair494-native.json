@@ -1,0 +1,173 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "ffe6b7572049c38ffd81305c57f04d6314678bbd",
+  "criteria": "7ad223254c4fd35bb38cffbc7c9be5c3f81d9cc6",
+  "runtimeSource": "805967e66494a4d98ceacc154cff4c4d6d194e9d",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 999967921,
+    "executableSha256": "6a05595df0fc010e8c3a874e3d2d4796ef7f31133f5b3cb233c44f9785267479",
+    "inventory": {
+      "privatePath": ".local/development/p5impactpair494-outside-copy.json",
+      "sha256": "07a5d46e82fa8d380b8febb2b0e38f31bb0c8e4795f2820f9ffeccd697784577"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5impactpair494-package-result.json",
+      "sha256": "28621a67a9e8055d0717c253db8874af935862b9c24571b46607e4731f71636f"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T203938Z-79f7f017/uat-stdout.log",
+      "sha256": "13962559c3182c4ecccf795def8acfbc3dd04f263167df299c304706c2baaa6a"
+    },
+    "startedUtc": "2026-12-20T20:39:38.2683960Z",
+    "finishedUtc": "2026-12-20T20:40:53.2951898Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5impactpair494-offline.json",
+    "sha256": "aa3f6118318060ab0c45bc43081cf8df8cf97f579d1cbc965e309b61e6ae6d7b"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T204212Z-0102236cf4ce48198250faca7151b356/result.json",
+        "sha256": "784d8a21f1b93b8c2ffe0bbacf8d2bdc03db08e503bcf26857004dddab1a8ad8"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T204229Z-9302a0ab25024269a1c368a7d89490b4/result.json",
+        "sha256": "3253ea640a334d07d2c0b54a73f733219ef049eb2d4273ee502d7e5d168bcb13"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T204230Z-131ac5ec1c394ba2825ed39ba5d6bbac/receipt.json",
+        "sha256": "df7357fc879b9b79425d489f1d80eb96670494425f573f9670c3f7272760afec"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 268,
+      "report": {
+        "privatePath": ".local/development/p5impactpair494-unit-20261220T204057Z/result.json",
+        "sha256": "a3381d47bb18331292da05978aa44249665394c64af274a304d927dcfbb45982"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T204320Z-1ae845d07a7345d9ac85f26ad16fc540/result.json",
+        "sha256": "659e76f25fea9a65158f2b5af5a8c3a12841fb84e6fee0d79d658b4eeeab3378"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5impactpair494-attach-result.json",
+        "sha256": "58640a57b738cce015e1ef53ee0b8c094ac1ec753bc55dad8b21124af4c8a6d9"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T204307Z-020e55fc7f114c8296b22861b9af67cf/receipt.json",
+        "sha256": "1618de8324d0e5b2d874749b4249588a0ad94abce96a78272ae75b2dcc8d8162"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T204346Z-c99fdf14650145af98c36f37f5cddcdd/result.json",
+        "sha256": "f7795f297c0fa840f9df1966145ba6cd5e8d9bb3a942ca5ebbc98917fe84eb81"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T204347Z-49b74530d5c941c68ab30a666cbc0bb0/receipt.json",
+        "sha256": "a4ee1e805cccc75bc6284ffdabda3e1523a6534064ef2afc7a64b6de04c00c5a"
+      }
+    },
+    "ImpactPair494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5impactpair494-ingress-20261220T204716Z/result.json",
+        "sha256": "88b9898d78802d46971ff581be6446e1a57a8304c19d45e3ba5a2e399c365302"
+      },
+      "resultSummary": "PASS - both histories confirm one free Crushing Impact decline by B, unchanged models, wounds, objectives, CP and VP, and B's unanswered Terror of Khorne against either enemy or decline.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5impactpair494-real-recovery-check.json",
+        "sha256": "ac742f0db679d1bec7922dd259dd8f98e4907728ada1391be0c24cff64fb707b"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T204431Z-d4ba57e6f28245eca6e02f3085564202/receipt.json",
+        "sha256": "6a0d8377c39ba8d08bab9d2fa8651fa45f3baa7af508239386761fafb1a6dd62"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 853,
+    "report": {
+      "privatePath": ".local/development/p5impactpair494-verifier.json",
+      "sha256": "496016bbf27211e398dec580cafc200b103e5b5d0a75d1b35c6838b2e8b5a906"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1385,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5impactpair494-code.md",
+      "sha256": "470a85e927321d174e784f7b59ba3f22d7de05302e0abc98801a628589eff02d"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5impactpair494-req.md",
+      "sha256": "0157746fc8d623f3480d36b70982942f2ceaff2921ef2945978f34426f7ddaf1"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-impact-pair-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview4b47297": {
+    "runtimeSource": "4b472974986e3a561b3def5d78efa1aec88cfc55",
+    "code": {
+      "privatePath": ".local/development/p5impactpair494-initial-4b47297/p5impactpair494-code.md",
+      "sha256": "897231a790b96de737caad6f630790c4a444622c4d594898c4a288bda4654b49"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5impactpair494-initial-4b47297/p5impactpair494-req.md",
+      "sha256": "35b5cf443b4c1a869dc8b9b83c6c8e0a2987b7dea68543c2e012d0f7f814a79c"
+    },
+    "result": "Both reviews requested a fix for missing decline in both lists. No live game on this revision."
+  },
+  "earlierReviewaeba1b7": {
+    "runtimeSource": "aeba1b708b4f5130f106df86ea71fb13e2a0e62f",
+    "code": {
+      "privatePath": ".local/development/p5impactpair494-initial-aeba1b7/p5impactpair494-code.md",
+      "sha256": "ec4aeaa2543025b95d45a3d89ea89ea4f7c4bf968a971d8dd94f1d83ce708799"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5impactpair494-initial-aeba1b7/p5impactpair494-req.md",
+      "sha256": "926490154f5ba55191fd8cbbbc2e5caac7f12b4ff4eccaaf4d9ea3953e95f41b"
+    },
+    "result": "Both reviewers found a zero-wound source could pass as living. No live game on this revision."
+  },
+  "limits": "Windows x64 on Core 49.4.0. One charging vehicle with two different Crushing Impact targets. Both paid choices checked synthetically. Only the free decline is sent in the live proof. No subsequent Fight action. Linux remains untested.",
+  "compiler": "No C4701 in this build log."
+}
