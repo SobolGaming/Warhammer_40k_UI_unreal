@@ -113,7 +113,7 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
 {
     if (Stage != EStage::Editing || Current.IsConsolidate() ||
         ((Current.IsFallBack() || Current.IsTriggeredPath() || Current.IsNormalMove() ||
-          Current.IsRectangularDeployment() || Current.HasEllipticalMember()) && !Current.HasPlacementContext())) { return false; }
+          Current.IsRectangularDeployment() || Current.bTwoReachable || Current.HasEllipticalMember()) && !Current.HasPlacementContext())) { return false; }
     if (Current.ArrivalMethods && !Current.RequiresArrivalChoice())
     {
         if (!Current.AcceptsArrivalChoice(Choice) || !Current.HasPlacementContext() ||
@@ -208,9 +208,9 @@ void FDeploymentDraft::Edit()
 
 void FDeploymentDraft::OnSessionChanged(const FLiveCoreState& State)
 {
-    if (Choice == ELiveCorePlacementChoice::DeclineCharge || (Offer && Offer->ArrivalMethods))
+    if (Choice == ELiveCorePlacementChoice::DeclineCharge || (Offer && (Offer->ArrivalMethods || Offer->bTwoReachable)))
     {
-        // No-move reviews and reserve group drafts belong to one delivery.
+        // No-move reviews, paired charges and reserve group drafts belong to one delivery.
         *this = FDeploymentDraft();
         return;
     }
