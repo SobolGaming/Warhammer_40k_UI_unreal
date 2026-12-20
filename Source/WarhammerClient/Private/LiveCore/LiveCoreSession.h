@@ -22,6 +22,8 @@ struct FLiveCoreOption
     bool bAvailable = true;
     // Present only when this exact finite option matches the viewer's public model map.
     TOptional<FLiveCoreOfferedUnit> OfferedUnit = {};
+    // An issued pair must never fall back to a generic button if its binding is lost.
+    bool bRequiresImpactPair = false;
 
     bool OffersDesperateEscape() const;
 };
@@ -491,6 +493,13 @@ struct FLiveCoreFightStart
 
 struct FLiveCoreImpact
 {
+    FString SecondTargetId;
+    FString OptionId;
+    FString SecondOptionId;
+    FString Viewer;
+    FString GameId;
+    FString RequestId;
+    int64 Revision = INDEX_NONE;
     FString UnitId;
     FString TargetId;
     FString ModelId;
@@ -749,6 +758,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedScoutAllocation,
     UnsupportedOverwatchArmour,
     UnsupportedChargeTargets,
+    UnsupportedImpactTargets,
     UnsupportedScoutAttackRoll,
     UnsupportedTacticalDraw,
     UnsupportedNewOrders,
@@ -1045,6 +1055,7 @@ private:
         bool bNormalSquad = false;
         bool bAssaultSquad = false;
         bool bChargeTargets = false;
+        bool bImpactTargets = false;
         bool bScoutAllocation = false;
         bool bOverwatchSave = false;
         bool bTacticalDraw = false;

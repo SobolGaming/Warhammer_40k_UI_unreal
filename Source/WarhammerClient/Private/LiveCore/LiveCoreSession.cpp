@@ -2720,9 +2720,20 @@ TOptional<FLiveCoreFightStart> FightStartOffer(const TSharedPtr<FJsonObject>& Pr
 
 // Annotate only the acting viewer's finite offer. Core supplies the selected
 // model and enemy. The catalog reports only the base CP price.
+// Compare each issued ID to Core 49.4's target and effect fields. Always
+// send the original ID. The user can distinguish two identically named actions.
+FString ImpactOptionId(const FString& Unit, const FString& Target, const FString& Model)
+{
+    return TEXT("use-stratagem:crushing-impact:target:") + Unit + TEXT(":effect:enemy:") +
+        Target + TEXT(":model:") + Model;
+}
+
+bool ScoringAlias(FString Id, const TCHAR* Prefix);
+
 TOptional<FLiveCoreImpact> ImpactOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
-    const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor)
+    const TSharedPtr<FJsonObject>& Models, const FString& GameId, const FString& Actor,
+    const FLiveCoreState* PairView = nullptr)
 {
     const auto HasId = [](const TSharedPtr<FJsonObject>& Source, const TCHAR* Key)
     {
@@ -2736,7 +2747,7 @@ TOptional<FLiveCoreImpact> ImpactOffer(const TSharedPtr<FJsonObject>& Projection
     int64 Round = 0;
     bool bFinite = false;
     FLiveCoreImpact Result;
-    if (!Models || Options.Num() != 2 || GameId.IsEmpty() || !KnownPlayer(Actor) ||
+    if (!Models || Options.Num() != (PairView ? 3 : 2) || GameId.IsEmpty() || !KnownPlayer(Actor) ||
         !IsString(Projection, TEXT("game_id"), *GameId) || !IsString(Projection, TEXT("viewer_player_id"), *Actor) ||
         !IsString(Pending, TEXT("actor_id"), *Actor) || !IsString(Pending, TEXT("decision_type"), TEXT("use_stratagem")) ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
@@ -2751,51 +2762,106 @@ TOptional<FLiveCoreImpact> ImpactOffer(const TSharedPtr<FJsonObject>& Projection
         !HasId(Trigger, TEXT("trigger_event_id")) || !String(Trigger, TEXT("triggering_unit_instance_id"), Result.UnitId) ||
         Result.UnitId.TrimStartAndEnd().IsEmpty()) { return {}; }
 
-    if (!PairOpportunity(Pending, Options)) { return {}; }
-    auto Use = Options[0]->AsObject();
-    auto Decline = Options[1]->AsObject();
     const TCHAR* Pass = TEXT("decline_stratagem_window");
-    if (IsString(Use, TEXT("option_id"), Pass)) { Swap(Use, Decline); }
+    if (!PairView && !PairOpportunity(Pending, Options)) { return {}; }
+    TSharedPtr<FJsonObject> Decline;
+    TArray<TSharedPtr<FJsonObject>> Uses;
+    for (const auto& Option : Options)
+    {
+        const auto Item = Option->AsObject();
+        if (IsString(Item, TEXT("option_id"), Pass)) { Decline = Item; }
+        else { Uses.Add(Item); }
+    }
     const auto DeclinePayload = Object(Decline, TEXT("payload"));
-    const auto Choice = Object(Use, TEXT("payload"));
-    const auto Binding = Object(Choice, TEXT("target_binding"));
-    const auto Selection = Object(Choice, TEXT("effect_selection"));
-    if (!IsString(Decline, TEXT("option_id"), Pass) || !IsString(Decline, TEXT("label"), TEXT("Decline Stratagem Window")) ||
+    if (!IsString(Decline, TEXT("label"), TEXT("Decline Stratagem Window")) ||
         !IsString(DeclinePayload, TEXT("submission_kind"), Pass) || DeclinePayload->Values.Num() != 1 ||
-        !IsString(Use, TEXT("label"), TEXT("Crushing Impact")) ||
-        !IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) || Choice->Values.Num() != 5 ||
-        !Exact(OfferDigest(Object(Choice, TEXT("context"))), OfferDigest(Context)) ||
-        !IsString(Binding, TEXT("target_kind"), TEXT("friendly_unit")) || !IsString(Binding, TEXT("target_player_id"), *Actor) ||
-        !IsString(Binding, TEXT("target_unit_instance_id"), *Result.UnitId) || Binding->Values.Num() != 3 ||
-        !String(Selection, TEXT("enemy_target_unit_instance_id"), Result.TargetId) || Result.TargetId.TrimStartAndEnd().IsEmpty() ||
-        !String(Selection, TEXT("model_instance_id"), Result.ModelId) || Result.ModelId.TrimStartAndEnd().IsEmpty() ||
-        Selection->Values.Num() != 2 || Exact(Result.UnitId, Result.TargetId)) { return {}; }
-    if (Trigger->Values.Num() != 2 && (Trigger->Values.Num() != 3 ||
-        !ExactStrings(Trigger, TEXT("engaged_enemy_unit_instance_ids"), {*Result.TargetId}))) { return {}; }
-
-    const auto Catalog = Object(Choice, TEXT("catalog_record"));
-    const auto Definition = Object(Catalog, TEXT("definition"));
-    const auto Timing = Object(Definition, TEXT("timing"));
-    const auto Spec = Object(Definition, TEXT("target_spec"));
-    bool bDisabled = true, bEnumerable = false;
-    int64 Cost = 0;
-    if (!HasId(Catalog, TEXT("record_id")) || !IsString(Catalog, TEXT("availability_kind"), TEXT("core")) ||
-        !Null(Catalog, TEXT("detachment_id")) || !Boolean(Catalog, TEXT("disabled"), bDisabled) || bDisabled ||
-        !IsString(Definition, TEXT("stratagem_id"), TEXT("crushing-impact")) ||
-        !IsString(Definition, TEXT("handler_id"), TEXT("core:crushing-impact")) ||
-        !IsString(Definition, TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:crushing-impact")) ||
-        !IsString(Definition, TEXT("name"), TEXT("Crushing Impact")) || !Null(Definition, TEXT("effect_payload")) ||
-        !IsString(Timing, TEXT("trigger_kind"), TriggerKind) || !IsString(Timing, TEXT("phase"), TEXT("charge")) ||
-        !Null(Timing, TEXT("timing_window_id")) || !IsString(Spec, TEXT("target_kind"), TEXT("friendly_unit")) ||
-        !IsString(Spec, TEXT("target_policy_id"), TEXT("crushing_impact_unit")) ||
-        !Boolean(Spec, TEXT("enumerable"), bEnumerable) || !bEnumerable ||
-        !Revision(Definition, TEXT("command_point_cost"), Cost) || Cost > MAX_int32) { return {}; }
-
+        Uses.Num() != (PairView ? 2 : 1)) { return {}; }
+    const auto ReadUse = [&](const TSharedPtr<FJsonObject>& Use, FLiveCoreImpact& Item)
+    {
+        const auto Choice = Object(Use, TEXT("payload"));
+        const auto Binding = Object(Choice, TEXT("target_binding"));
+        const auto Selection = Object(Choice, TEXT("effect_selection"));
+        if (!IsString(Use, TEXT("label"), TEXT("Crushing Impact")) ||
+            !IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) || Choice->Values.Num() != 5 ||
+            !Exact(OfferDigest(Object(Choice, TEXT("context"))), OfferDigest(Context)) ||
+            !IsString(Binding, TEXT("target_kind"), TEXT("friendly_unit")) || !IsString(Binding, TEXT("target_player_id"), *Actor) ||
+            !IsString(Binding, TEXT("target_unit_instance_id"), *Item.UnitId) || Binding->Values.Num() != 3 ||
+            !String(Selection, TEXT("enemy_target_unit_instance_id"), Item.TargetId) || Item.TargetId.TrimStartAndEnd().IsEmpty() ||
+            !String(Selection, TEXT("model_instance_id"), Item.ModelId) || Item.ModelId.TrimStartAndEnd().IsEmpty() ||
+            Selection->Values.Num() != 2 || Exact(Item.UnitId, Item.TargetId)) { return false; }
+        const auto Catalog = Object(Choice, TEXT("catalog_record"));
+        const auto Definition = Object(Catalog, TEXT("definition"));
+        const auto Timing = Object(Definition, TEXT("timing"));
+        const auto Spec = Object(Definition, TEXT("target_spec"));
+        bool bDisabled = true, bEnumerable = false;
+        int64 Cost = 0;
+        if (!HasId(Catalog, TEXT("record_id")) || !IsString(Catalog, TEXT("availability_kind"), TEXT("core")) ||
+            !Null(Catalog, TEXT("detachment_id")) || !Boolean(Catalog, TEXT("disabled"), bDisabled) || bDisabled ||
+            !IsString(Definition, TEXT("stratagem_id"), TEXT("crushing-impact")) ||
+            !IsString(Definition, TEXT("handler_id"), TEXT("core:crushing-impact")) ||
+            !IsString(Definition, TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:crushing-impact")) ||
+            !IsString(Definition, TEXT("name"), TEXT("Crushing Impact")) || !Null(Definition, TEXT("effect_payload")) ||
+            !IsString(Timing, TEXT("trigger_kind"), TriggerKind) || !IsString(Timing, TEXT("phase"), TEXT("charge")) ||
+            !Null(Timing, TEXT("timing_window_id")) || !IsString(Spec, TEXT("target_kind"), TEXT("friendly_unit")) ||
+            !IsString(Spec, TEXT("target_policy_id"), TEXT("crushing_impact_unit")) ||
+            !Boolean(Spec, TEXT("enumerable"), bEnumerable) || !bEnumerable ||
+            !Revision(Definition, TEXT("command_point_cost"), Cost) || Cost > MAX_int32) { return false; }
+        Item.Cost = static_cast<int32>(Cost);
+        if (!PairView) { return true; }
+        FString Record;
+        return Item.Cost == 1 && SafeId(Item.TargetId) && SafeId(Item.ModelId) &&
+            String(Catalog, TEXT("record_id"), Record) && ScoringAlias(Record, TEXT("view-record-")) &&
+            String(Use, TEXT("option_id"), Item.OptionId) &&
+            Exact(Item.OptionId, ImpactOptionId(Item.UnitId, Item.TargetId, Item.ModelId));
+    };
+    if (!ReadUse(Uses[0], Result)) { return {}; }
     const FString Enemy = Exact(Actor, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a");
-    FString SourceModel, EnemyModel;
-    if (!SinglePlacedModel(Models, Result.UnitId, Actor, SourceModel) || !Exact(SourceModel, Result.ModelId) ||
-        !SinglePlacedModel(Models, Result.TargetId, Enemy, EnemyModel)) { return {}; }
-    Result.Cost = static_cast<int32>(Cost);
+    if (!PairView)
+    {
+        if (Trigger->Values.Num() != 2 && (Trigger->Values.Num() != 3 ||
+            !ExactStrings(Trigger, TEXT("engaged_enemy_unit_instance_ids"), {*Result.TargetId}))) { return {}; }
+        FString SourceModel, EnemyModel;
+        if (!SinglePlacedModel(Models, Result.UnitId, Actor, SourceModel) || !Exact(SourceModel, Result.ModelId) ||
+            !SinglePlacedModel(Models, Result.TargetId, Enemy, EnemyModel)) { return {}; }
+        return Result;
+    }
+
+    FLiveCoreImpact Second;
+    Second.UnitId = Result.UnitId;
+    const auto RecordDigest = [&](int32 Index)
+    { return OfferDigest(Object(Object(Uses[Index], TEXT("payload")), TEXT("catalog_record"))); };
+    const auto Board = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+    FString Event, Window, Participant;
+    if (!ReadUse(Uses[1], Second) || !Exact(Second.ModelId, Result.ModelId) || !SafeId(Result.UnitId) ||
+        Exact(Second.TargetId, Result.TargetId) || RecordDigest(0).IsEmpty() || !Exact(RecordDigest(0), RecordDigest(1)) ||
+        !ScoringAlias(PairView->RequestId, TEXT("view-request-")) ||
+        !String(Trigger, TEXT("trigger_event_id"), Event) || !ScoringAlias(Event, TEXT("view-event-")) ||
+        !String(Context, TEXT("timing_window_id"), Window) || !ScoringAlias(Window, TEXT("view-window-")) ||
+        !String(Payload, TEXT("timing_participant_id"), Participant) || !ScoringAlias(Participant, TEXT("view-derived-")) ||
+        !IsString(Board, TEXT("request_id"), *PairView->RequestId) ||
+        !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
+        !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) || !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}))
+    { return {}; }
+    // PlacedUnitId already binds the public owner, model and unit display inventories.
+    const auto HasModel = [&](const FString& Unit, const FString& Owner, const FString& Id)
+    {
+        return PairView->Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+        {
+            return Exact(Model.PlacedUnitId, Unit) && Exact(Model.OwnerPlayerId, Owner) &&
+                (Id.IsEmpty() || Exact(Model.Id, Id));
+        });
+    };
+    if (!HasModel(Result.UnitId, Actor, Result.ModelId) || !HasModel(Result.TargetId, Enemy, {}) ||
+        !HasModel(Second.TargetId, Enemy, {})) { return {}; }
+    if (Result.TargetId.Compare(Second.TargetId, ESearchCase::CaseSensitive) > 0) { Swap(Result, Second); }
+    if (Trigger->Values.Num() != 2 && (Trigger->Values.Num() != 3 ||
+        !ExactStrings(Trigger, TEXT("engaged_enemy_unit_instance_ids"), {*Result.TargetId, *Second.TargetId}))) { return {}; }
+    Result.SecondOptionId = Second.OptionId;
+    Result.SecondTargetId = Second.TargetId;
+    Result.Viewer = Actor;
+    Result.GameId = GameId;
+    Result.RequestId = PairView->RequestId;
+    Result.Revision = PairView->ProjectionRevision;
     return Result;
 }
 
@@ -8932,6 +8998,56 @@ static bool TacticalInteraction(const TSharedPtr<FJsonObject>& Request, const TC
         ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")});
 }
 
+// Identify the pair from the issued choices or their descriptor so a
+// truncated copy cannot bring back ambiguous generic payment buttons.
+static bool NeedsImpactPairCheck(const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const FLiveCoreState& State)
+{
+    const auto Constraints = Object(Object(Pending, TEXT("interaction")), TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>>* Candidates = nullptr;
+    const bool bList = Array(Constraints, TEXT("candidate_option_ids"), Candidates);
+    if (Options.Num() != 3 && (!bList || Candidates->Num() != 3)) { return false; }
+    const TCHAR* Prefix = TEXT("use-stratagem:crushing-impact:");
+    int32 Hints = 0;
+    TArray<FString> Sources;
+    FString Charger;
+    String(Object(Object(Object(Pending, TEXT("payload")), TEXT("stratagem_context")), TEXT("trigger_payload")),
+        TEXT("triggering_unit_instance_id"), Charger);
+    for (const auto& Value : Options)
+    {
+        const auto Option = Value->AsObject();
+        const auto Choice = Object(Option, TEXT("payload"));
+        const auto Rule = Object(Object(Choice, TEXT("catalog_record")), TEXT("definition"));
+        FString Id;
+        if (IsString(Rule, TEXT("stratagem_id"), TEXT("crushing-impact")) ||
+            IsString(Option, TEXT("label"), TEXT("Crushing Impact")) ||
+            (String(Option, TEXT("option_id"), Id) && Id.StartsWith(Prefix, ESearchCase::CaseSensitive)))
+        {
+            ++Hints;
+            const auto Effect = Object(Choice, TEXT("effect_selection"));
+            FString Source, Target;
+            if (String(Effect, TEXT("model_instance_id"), Source) &&
+                String(Effect, TEXT("enemy_target_unit_instance_id"), Target) &&
+                IsString(Option, TEXT("option_id"), *ImpactOptionId(Charger, Target, Source)) &&
+                State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+                { return Exact(Model.Id, Source) && Exact(Model.PlacedUnitId, Charger) &&
+                    Exact(Model.OwnerPlayerId, State.ViewerPlayerId); })) { Sources.Add(Source); }
+        }
+    }
+    int32 Listed = 0;
+    if (bList)
+    {
+        for (const auto& Id : *Candidates)
+        {
+            if (Id->Type == EJson::String && Id->AsString().StartsWith(Prefix, ESearchCase::CaseSensitive)) { ++Listed; }
+        }
+    }
+    // Two different friendly models can each offer the same stratagem.
+    // Keep those genuinely different sources on the pre-existing list.
+    if (Sources.Num() == 2 && !Exact(Sources[0], Sources[1])) { return false; }
+    return Hints >= 2 || Listed >= 2;
+}
+
 static bool MatchesHand(const FLiveCoreState& State, const FLiveCoreMissionChoice& Offer,
     const TCHAR* Prefix, const TCHAR* Decline)
 {
@@ -9528,7 +9644,22 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 const bool bChargePair = Profile == ECoreProfile::Core494 &&
                     (bChargeTargets || Ids.Contains(TEXT("charge-targets:0002"))) &&
                     NeedsChargePairCheck(Pending, *Options, Ids);
-                if (bChargePair)
+                if (Profile == ECoreProfile::Core494 && NeedsImpactPairCheck(Pending, *Options, Candidate))
+                {
+                    if (IsString(O, TEXT("game_id"), *ExpectedGameId) &&
+                        TacticalInteraction(Pending, TEXT("opportunity_window"), Candidate.Options))
+                    { Candidate.Impact = ImpactOffer(P, Pending, *Options, Models, ExpectedGameId, Actor, &Candidate); }
+                    if (Candidate.Impact)
+                    {
+                        for (auto& Option : Candidate.Options) { Option.bRequiresImpactPair = true; }
+                    }
+                    else
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedImpactTargets;
+                    }
+                }
+                else if (bChargePair)
                 {
                     if (bChargeTargets && IsString(O, TEXT("game_id"), *ExpectedGameId))
                     { Candidate.ChargeTarget = ChargeTargetOffer(P, Pending, *Options, Models, ExpectedGameId, Actor, &Candidate); }
@@ -10693,6 +10824,22 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
+    if (Options[Index].bRequiresImpactPair && (!Impact || Impact->SecondTargetId.IsEmpty())) { return {}; }
+    if (Impact && !Impact->SecondTargetId.IsEmpty())
+    {
+        const auto& Offer = Impact.GetValue();
+        const auto& Item = Options[Index];
+        if (Options.Num() != 3 || !Item.bRequiresImpactPair || !Item.bAvailable || Offer.Cost != 1 ||
+            Offer.TargetId.Compare(Offer.SecondTargetId, ESearchCase::CaseSensitive) >= 0 ||
+            !Exact(Offer.OptionId, ImpactOptionId(Offer.UnitId, Offer.TargetId, Offer.ModelId)) ||
+            !Exact(Offer.SecondOptionId, ImpactOptionId(Offer.UnitId, Offer.SecondTargetId, Offer.ModelId))) { return {}; }
+        if (Exact(Item.Id, TEXT("decline_stratagem_window")) && Exact(Item.Label, TEXT("Decline Stratagem Window")))
+        { return TEXT("Decline (free)"); }
+        if (!Exact(Item.Label, TEXT("Crushing Impact"))) { return {}; }
+        if (Exact(Item.Id, Offer.OptionId)) { return TEXT("Enemy 1 (1 CP)"); }
+        if (Exact(Item.Id, Offer.SecondOptionId)) { return TEXT("Enemy 2 (1 CP)"); }
+        return {};
+    }
     if (ChargeTarget && !ChargeTarget->BothOptionId.IsEmpty())
     {
         const auto& Offer = ChargeTarget.GetValue();
@@ -10808,6 +10955,27 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
             State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
             State.bHandoffPending || State.bCanReconcile) { return; }
         Command.bTacticalDraw = true;
+    }
+    if (State.Options.ContainsByPredicate([](const FLiveCoreOption& Item) { return Item.bRequiresImpactPair; }) ||
+        (State.Impact && (!State.Impact->SecondOptionId.IsEmpty() || !State.Impact->SecondTargetId.IsEmpty() ||
+            !State.Impact->GameId.IsEmpty() || State.Options.Num() == 3)))
+    {
+        if (!State.Impact) { return; }
+        const auto& Offer = State.Impact.GetValue();
+        if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || VerifiedGameId.IsEmpty() ||
+            Offer.SecondTargetId.IsEmpty() || !Exact(VerifiedGameId, Offer.GameId) ||
+            !Exact(Offer.RequestId, State.RequestId) || !Exact(ExpectedViewerPlayerId, Offer.Viewer) ||
+            !Exact(Offer.Viewer, State.ViewerPlayerId) || State.SessionRevision != State.ProjectionRevision ||
+            State.ProjectionRevision != Offer.Revision || !Exact(State.RequestType, TEXT("use_stratagem")) ||
+            State.Options.Num() != 3 || State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
+            State.bHandoffPending || State.bCanReconcile) { return; }
+        TSet<FString> Ids;
+        for (int32 Index = 0; Index < State.Options.Num(); ++Index)
+        {
+            if (State.FiniteOptionLabel(Index).IsEmpty() || Ids.Contains(State.Options[Index].Id)) { return; }
+            Ids.Add(State.Options[Index].Id);
+        }
+        Command.bImpactTargets = true;
     }
     if ((State.ChargeTarget && !State.ChargeTarget->BothOptionId.IsEmpty()) ||
         (Profile == LiveCoreProtocol::ECoreProfile::Core494 && Exact(State.RequestType, TEXT("select_charge_targets")) &&
@@ -11121,7 +11289,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 TEXT("Decline receipt has a different game or no visible revision advance.")), false);
         return;
     }
-    const bool bGuardedChoice = Retained.bChargeTargets || Retained.bMissionReplacement || Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad || Retained.bAssaultSquad ||
+    const bool bGuardedChoice = Retained.bImpactTargets || Retained.bChargeTargets || Retained.bMissionReplacement || Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad || Retained.bAssaultSquad ||
         Retained.bOverwatchSave ||
         Retained.bScoutAllocation;
     if (bGuardedChoice &&
@@ -11129,6 +11297,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         (Outcome.bAccepted && (!Outcome.bCommitted || Status != 200 || Outcome.Revision <= Retained.ExpectedRevision))))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            Retained.bImpactTargets ? TEXT("Crushing Impact receipt has a different game or lacks a committed visible advance.") :
             Retained.bChargeTargets ? TEXT("Charge target receipt has a different game or lacks a committed visible advance.") :
             Retained.bMissionReplacement ? TEXT("Replacement receipt has a different game or lacks a committed visible advance.") :
             Retained.bNewOrders ? TEXT("New Orders receipt has a different game or lacks a committed visible advance.") :
@@ -11148,7 +11317,9 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         // Preserve the bound rejection and block replay, including a journaled rejection.
         State.bUnknown = false;
         State.bCanReconcile = false;
-        State.Status = Retained.bChargeTargets
+        State.Status = Retained.bImpactTargets
+            ? TEXT("Core rejected the Crushing Impact choice. Reopen the session to inspect the current decision.")
+            : Retained.bChargeTargets
             ? TEXT("Core rejected the Charge targets. Reopen the session to inspect the current decision.")
             : Retained.bMissionReplacement
             ? TEXT("Core rejected the replacement choice. Reopen the session to inspect the current decision.")
