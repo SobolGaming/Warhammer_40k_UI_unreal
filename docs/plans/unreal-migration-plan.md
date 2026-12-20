@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 448, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 449, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Offer the separate decline only for the exact 49.4.0 request with no required target, the selected enemy, both public models, B as actor and a current viewer revision. Preserve the restriction on 49.3.0.
-- [ ] Review the unit, target and consequence. Cancel locally and allow a path instead. Invalidate stale controls on refresh, handoff or dispatch. Confirm once with the issued identities and no path witness. Check the receipt. Retain the command on uncertainty.
-- [ ] Check both viewer histories for one decline, no move, no Fights First from the charge and an unanswered round-two Blessings choice for A. Verify unchanged models, wounds and CP.
+- [x] Offer the separate decline only for the exact 49.4.0 request with no required target, the selected enemy, both public models, B as actor and a current viewer revision. Preserve the restriction on 49.3.0.
+- [x] Review the unit, target and consequence. Cancel locally and allow a path instead. Invalidate stale controls on refresh, handoff or dispatch. Confirm once with the issued identities and no path witness. Check the receipt. Retain the command on uncertainty.
+- [x] Check both viewer histories for one decline, no move, no Fights First from the charge and an unanswered round-two Blessings choice for A. Verify unchanged models, wounds and CP.
 
 ### Verification
 
-- [ ] Obtain fresh CODE and requirements reviews. Run fixture and launcher controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach, default version, the regular 49.3.0 Charge Move and the dedicated 49.4.0 Charge Move test.
+- [x] Obtain fresh CODE and requirements reviews. Run fixture and launcher controls, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach, default version, the regular 49.3.0 Charge Move and the dedicated 49.4.0 Charge Move test.
 - [ ] **P4-CH2-V1 — Inspect and cancel.** Open as B. Inspect the target and move limit. Review declining, check the consequence, then cancel. Verify the original path editor, zero acceptances, two vehicles and 2 CP each. Hand off privately to A and back and check the pending confirmation is gone.
 - [ ] **P4-CH2-V2 — Decline once.** Review and confirm the decline once. Wait for HTTP 200 and one acceptance. Verify B waits with no old controls, the vehicles have stayed in place and both players have 2 CP. Hand off to A. Inspect the new Blessings decision without answering it. Verify both histories and normal host cleanup.
 
 Codex runs both merge-blocking checks on the Windows x64 packaged candidate, one visible game for up to ten minutes. Follow the [build, launch and verification procedure](../development/p4-charge-decline-494.md). Record the time, tester, source, Core identity, executable hash, results and private captures. No owner judgment is required. Linux remains untested.
+
+### Windows verification
+
+[PR #99](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/99) uses runtime `bbf60946bfadbedb87dc0fc4703a58a55e2efe2b` on Windows x64 with UE 5.8.3. Codex verified [all 1035 automated checks and both independent reviews](evidence/2026-12-20-p4ch494-native.json) on 2026-12-20 UTC. Both initial reviews suggested aligning the synthetic path label with Core. The fixture now checks both published labels and rejects mismatches. A fresh 49.3.0 game confirmed the existing Charge path. The 49.4.0 live test verified B’s optional Charge Move decline. Both players’ histories showed no move and no Fights First from this charge. A’s round-two Blessings decision was left unanswered. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 994,988,721 bytes. The executable SHA-256 is `667e41c504c33f85e676068d27764338f6b5e63c18f673babe37ca62d20c6b61`. After the [dedicated game setup](../development/p4-charge-decline-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4ch494\bbf6094\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-OWUSE494 — Review and use Fire Overwatch
 

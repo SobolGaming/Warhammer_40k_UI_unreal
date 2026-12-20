@@ -1,0 +1,178 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "390a24ff1737386c081101da7b6555a9c14a5311",
+  "criteria": "ac04d71386d6f592725c6caa4c9fa007da2d8ed3",
+  "runtimeSource": "bbf60946bfadbedb87dc0fc4703a58a55e2efe2b",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 994988721,
+    "executableSha256": "667e41c504c33f85e676068d27764338f6b5e63c18f673babe37ca62d20c6b61",
+    "inventory": {
+      "privatePath": ".local/development/p4ch494-outside-copy.json",
+      "sha256": "ac503d261f5f093f365da407c89b3ec09933fbe70666e08b3dcd21f52de7af50"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4ch494-package-result.json",
+      "sha256": "94f773274e505840b274604f5102d5474b567d9256c9fd9f6989c54ada094899"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T110516Z-bb69c2e4/uat-stdout.log",
+      "sha256": "31dbe0d0c8e71eca8d87c499222c4c8b5eb53064a54f3ebddc5d91e1e4ae12c2"
+    },
+    "startedUtc": "2026-12-20T11:05:16.4038481Z",
+    "finishedUtc": "2026-12-20T11:05:38.2142399Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 38,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 31,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4ch494-offline.json",
+    "sha256": "f7a0f671f30fe819eb3220c08fd8fc4250c0421405d87828b5a87b29504705a1"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T110644Z-5b8c7db7ba2c43c1878c9a5881a9a7c0/result.json",
+        "sha256": "9a3218a5b0df583fbc4a9d445837489709881adb0cc6b639bae0c2e046c2c0cd"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T110806Z-71fa50afdcb141ad8c427e9bb0cfba30/result.json",
+        "sha256": "2e39aab0e01d9b1f6fc9f7563f11cea7425088b7fbf88e88c1a1e7624f9f657d"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T110807Z-8ae8c839ed9f4733b9978f51991f067e/receipt.json",
+        "sha256": "0cbc4feff0483ad32e9196fa5ff606a2498a4afd45afec6cb64ad13a368dfba7"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 217,
+      "report": {
+        "privatePath": ".local/development/p4ch494-unit-20261220T110543Z/result.json",
+        "sha256": "08b2469af823475e943b449e3432af5eacecb5f2e940327b4fa64e2468fc32bc"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T110857Z-1cc1ea2c279b4e38b60191ef613c62cd/result.json",
+        "sha256": "a1cc7e7a846eff5d138bc7e91bc5d69ed121baa367d378b08a7fdd3c0a72121e"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4ch494-attach-result.json",
+        "sha256": "70a6a36a7ea2e4963a2bc3dc48287776ec8b8a01a5a7e2e91420ecbab4d97b33"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T110845Z-21b37ecf57cc4f22b3b973a27a336039/receipt.json",
+        "sha256": "274102f039b5a71afa5dd8438e5b74d307493c8a3f9872f0f1a84054f08bdc3e"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T110923Z-c491f1bf42a74e17ac26e8f5514bf1fc/result.json",
+        "sha256": "2d0dbb5d0685646b0213ae7c9d3ec4c7199f53e1e599c8c8515607b55cbc8a4d"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T110923Z-bb86dd051420417db84f216276d97802/receipt.json",
+        "sha256": "93559dbc65ff6e29f64d05f4be92dded083ba990f050c9597d4a41f803d04e0d"
+      }
+    },
+    "MoveSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4ch494-legacy-ingress-20261220T111200Z/result.json",
+        "sha256": "e3e073cf7e4dc65ff6af67cf6caf3e03ae61560f4b2b02d974267dc066f48acf"
+      },
+      "resultSummary": "PASS – one completed Charge Move, both viewer histories and pending stratagem",
+      "viewCheck": {
+        "privatePath": ".local/development/p4ch494-legacy-real-recovery-check.json",
+        "sha256": "c0b4a144dfef4f2b1ad8df3f79132c08794c4310398fc662f7c8809a7466993c"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T111000Z-8780a0c896e74fcdaa254d4c407a3837/receipt.json",
+        "sha256": "d02e4a72bc552acbfad1516329604c9b2215e3367f84a3a0bfe28234996259d3"
+      }
+    },
+    "Decline494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4ch494-ingress-20261220T111456Z/result.json",
+        "sha256": "0e8b7bb07b4386b654f422fc2c041c0cdf0a006f6abbeeac2d051c630da4844d"
+      },
+      "resultSummary": "PASS - both histories confirm one decline, unchanged vehicles, no Fights First and A's next offer.",
+      "viewCheck": {
+        "privatePath": ".local/development/p4ch494-real-recovery-check.json",
+        "sha256": "5ac60ce14c15bdcc717b08dba81a54160702a9c77983b3feec502c87da4c96d4"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T111246Z-11ae1fb108f1459cb706d51dd4051338/receipt.json",
+        "sha256": "5abf846aab2fdfffcbc407153055ee40cddd0e12a55cb47328983e08711d3a0f"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 569,
+    "report": {
+      "privatePath": ".local/development/p4ch494-verifier.json",
+      "sha256": "a56c87fba16eb8bb86f3d52f89c43c753ff4828c99745b00b6b55a829b802710"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1035,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4ch494-code.md",
+      "sha256": "69185c10e2bb0616fafef6084361a41e4846c6614b6b7707dcc598613afcc73b"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4ch494-req.md",
+      "sha256": "0bfa49236fc35bbec9eb457d972d6ae6e100055b0e6796cfa4aa82d11f433090"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-charge-decline-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "The successful 49.4.0 path covers one optional Charge Move decline. No subsequent Blessings submission or Linux.",
+  "compiler": "No C4701 in this build log.",
+  "earlierReview": {
+    "runtimeSource": "20b0964c2e3907b490b1917db9acbc3dc4dac57d",
+    "code": {
+      "privatePath": ".local/development/p4ch494-initial-20b0964/p4ch494-code.md",
+      "sha256": "074bbbc14a52b3c10d49261d587667f4cc0f53d6dba4fc21f35386a51327a920"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4ch494-initial-20b0964/p4ch494-req.md",
+      "sha256": "8df28e92612e8b40d7e8e9156fff482cc4b198376a542f289738808e0e6f3e78"
+    },
+    "result": "Both passed. Aligned the synthetic Charge descriptor with the two published Submit Paths labels and added negative controls. Rebuilt and repeated both reviews on the final candidate."
+  },
+  "contractProbe": "Both player histories on a disposable 49.4.0 host confirmed charge_move_declined and the next battle round decision. No declaration beyond that decision."
+}
