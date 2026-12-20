@@ -1117,6 +1117,25 @@ bool FLiveCoreOverwatchArmourUnitTest::RunTest(const FString& Parameters)
             TEXT("source_id"), Str(TEXT("Use.Other"))); }
     }
     TestTrue(TEXT("Restored data binds the original choices"), Read() && Choices() && State.OverwatchArmour);
+    // Change each unit consistently across the board, display, payment,
+    // decision and legal actions. Neither other roster needs this special HUD.
+    for (const TCHAR* Unit : {TEXT("army-alpha:scout-redeploy-unit"), TEXT("army-beta:scout-redeploy-unit")})
+    {
+        FString Wire = DeclarationWire(Root);
+        const FString NewUnit = FString(Unit) + TEXT("-other");
+        Wire.ReplaceInline(Unit, *NewUnit, ESearchCase::CaseSensitive);
+        TSharedPtr<FJsonObject> Other;
+        Boundary::FReadError ParseError;
+        if (!TestTrue(TEXT("Other squad projection"), Boundary::ParseObject(Wire, Other, ParseError))) { return false; }
+        const auto OtherChoices = Other->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"))
+            ->GetArrayField(TEXT("options"));
+        TestTrue(TEXT("A different squad retains the exact generic finite actions"),
+            ReadProjection(Wire, State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494) &&
+            !State.OverwatchArmour && State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable &&
+            State.Options[0].Id.Equals(OtherChoices[0]->AsObject()->GetStringField(TEXT("option_id")), ESearchCase::CaseSensitive) &&
+            State.Options[1].Id.Equals(OtherChoices[1]->AsObject()->GetStringField(TEXT("option_id")), ESearchCase::CaseSensitive));
+    }
     TestTrue(TEXT("Show the issued face even on a six"), LoadSnapArmour(*this, Root, 6) && Read() &&
         State.OverwatchArmour && State.OverwatchArmour->Die == 6);
     TestTrue(TEXT("Consistently copied seven is still invalid"), LoadSnapArmour(*this, Root, 7) && Blocked());

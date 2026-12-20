@@ -4323,27 +4323,60 @@ bool BindSnapGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
 // Recognize the defender's opportunity before generic finite dispatch. One
 // damaged copy of the roll or phase must not expose the unverified options.
 bool IsOverwatchArmour(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Payload,
-    const TArray<TSharedPtr<FJsonValue>>& Options)
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FLiveCoreState& State)
 {
     const auto Context = Object(Payload, TEXT("stratagem_context"));
     const auto Window = Object(Payload, TEXT("opportunity_window"));
     if (!IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) &&
         !IsString(Context, TEXT("phase"), TEXT("movement"))) { return false; }
-    const auto Descriptor = Object(Object(Window, TEXT("timing_window")), TEXT("descriptor"));
+    const auto Timing = Object(Window, TEXT("timing_window"));
+    const auto Descriptor = Object(Timing, TEXT("descriptor"));
     const auto Trigger = Object(Context, TEXT("trigger_payload"));
     const auto Spec = Object(Object(Object(Trigger, TEXT("dice_roll_state")), TEXT("original_result")), TEXT("spec"));
+
     const auto Armour = [](const TSharedPtr<FJsonObject>& Row)
     { return IsString(Row, TEXT("roll_type"), OverwatchArmourKind.RollType); };
-    if (Armour(Trigger) || Armour(Spec) || Armour(Object(Window, TEXT("metadata"))) ||
-        IsString(Descriptor, TEXT("source_step"), OverwatchArmourKind.RollType)) { return true; }
+    bool bArmour = Armour(Trigger) || Armour(Spec) || Armour(Object(Window, TEXT("metadata"))) ||
+        IsString(Descriptor, TEXT("source_step"), OverwatchArmourKind.RollType);
     for (const auto& Value : Options)
     {
         const auto Choice = Object(Value->AsObject(), TEXT("payload"));
         const auto Action = Object(Object(Choice, TEXT("opportunity_submission")), TEXT("action"));
         if (Armour(Object(Object(Choice, TEXT("context")), TEXT("trigger_payload"))) ||
-            Armour(Object(Action, TEXT("target_spec")))) { return true; }
+            Armour(Object(Action, TEXT("target_spec")))) { bArmour = true; break; }
     }
-    return false;
+    if (!bArmour) { return false; }
+
+    // Other turns and squads retain their ordinary finite buttons. Check
+    // independent copies so a single damaged field cannot bypass validation.
+    int64 Round = 0;
+    if ((IsString(Projection, TEXT("active_player_id"), TEXT("player-b")) &&
+        IsString(Context, TEXT("active_player_id"), TEXT("player-b")) &&
+        IsString(Timing, TEXT("active_player_id"), TEXT("player-b"))) ||
+        (Revision(Projection, TEXT("battle_round"), Round) && Round > 1 &&
+        MatchesInteger(Context, TEXT("battle_round"), Round) && MatchesInteger(Timing, TEXT("battle_round"), Round)))
+    { return false; }
+
+    FString Target;
+    const auto IsPlaced = [&State](const TCHAR* Owner, const FString& Unit)
+    {
+        return State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+        { return Exact(Model.OwnerPlayerId, Owner) && Exact(Model.PlacedUnitId, Unit); });
+    };
+    if (String(Trigger, TEXT("affected_unit_instance_id"), Target) && !Target.IsEmpty() &&
+        !Exact(Target, TEXT("army-alpha:scout-redeploy-unit")) && IsPlaced(TEXT("player-a"), Target) &&
+        IsString(Object(Descriptor, TEXT("metadata")), TEXT("affected_unit_instance_id"), *Target))
+    { return false; }
+    const TCHAR* Shooter = TEXT("army-beta:scout-redeploy-unit");
+    const TArray<TSharedPtr<FJsonValue>>* Uses = nullptr;
+    if (!IsPlaced(TEXT("player-b"), Shooter) && Array(Projection, TEXT("public_stratagem_use_records"), Uses) &&
+        !Uses->ContainsByPredicate([Shooter](const TSharedPtr<FJsonValue>& Row)
+        {
+            return Row->Type == EJson::Object && IsString(Object(Row->AsObject(), TEXT("target_binding")),
+                TEXT("target_unit_instance_id"), Shooter);
+        }))
+    { return false; }
+    return true;
 }
 
 // The save spec identifies an A model and an out-of-phase attack. Its
@@ -7983,7 +8016,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 const bool bTriggered = Exact(Candidate.RequestType, TEXT("select_triggered_movement"));
                 const bool bMissingSource = bTriggered && (!String(FinitePayload, TEXT("source_rule_id"), TriggerSource) ||
                     TriggerSource.TrimStartAndEnd().IsEmpty());
-                if (Profile == ECoreProfile::Core494 && IsOverwatchArmour(P, FinitePayload, *Options))
+                if (Profile == ECoreProfile::Core494 && IsOverwatchArmour(P, FinitePayload, *Options, Candidate))
                 {
                     if (IsString(O, TEXT("game_id"), *ExpectedGameId))
                     { Candidate.OverwatchArmour = OverwatchArmourOffer(P, Pending, Models, *Options, ExpectedGameId, Candidate); }
