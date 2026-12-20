@@ -720,12 +720,12 @@ public:
                                 return FText::FromString(FString::Printf(TEXT("Disembark from %s\nEnter X/Y in inches and facing in degrees. Core checks Tactical availability before allowing Combat."),
                                     *Value.Deployment->TransportUnitId));
                             }
-                            if (Value.Deployment && Value.Deployment->ArrivalMethods)
+                            if (Value.Deployment && Value.Deployment->RequiresArrivalChoice())
                             {
                                 return FText::FromString(TEXT("Choose how to arrive, then pick or type each X/Y in inches and facing in degrees. Changing methods clears every position. Core checks the arrival."));
                             }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsStrategicReserves())
-                            { return FText::FromString(TEXT("Strategic Reserves\nChoose a ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees. Core checks the edge distance.")); }
+                            { return FText::FromString(TEXT("Strategic Reserves\nChoose each model's ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees. Core checks the edge distance.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsDeepStrike())
                             { return FText::FromString(TEXT("Deep Strike from reserves\nChoose each model's ground position (Z 0). Type X/Y in inches or choose Pick X/Y and click the board. Enter facing in degrees.")); }
                             if (Value.Deployment.IsSet() && Value.Deployment->IsConsolidate())
@@ -2176,7 +2176,7 @@ private:
         const TCHAR* Title = bCombat ? TEXT("Combat Disembark")
             : Offer.IsRapidDisembark() ? TEXT("Rapid Disembark")
             : Offer.IsTacticalDisembark() ? TEXT("Tactical Disembark")
-            : Offer.ArrivalMethods && Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered ? TEXT("Choose arrival method")
+            : Offer.RequiresArrivalChoice() && Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered ? TEXT("Choose arrival method")
             : Draft.PlacementChoice() == ELiveCorePlacementChoice::DeepStrike ? TEXT("Deep Strike")
             : Offer.IsStrategicReserves() ? TEXT("Strategic Reserves")
             : Offer.IsDeepStrike() ? TEXT("Deep Strike") : Offer.IsAdvance() ? TEXT("Advance")
@@ -2234,7 +2234,7 @@ private:
                     .Text(FText::FromString(bReviewing ? ReviewTitle
                         : FString::Printf(TEXT("%s  /  %d %s"), *Heading, Offer.Members.Num(), Offer.Members.Num() == 1 ? TEXT("model") : TEXT("models"))))]
             ]];
-        if (Offer.ArrivalMethods && !bReviewing)
+        if (Offer.RequiresArrivalChoice() && !bReviewing)
         {
             auto AddMethod = [&](ELiveCorePlacementChoice Method, const TCHAR* Label)
             {

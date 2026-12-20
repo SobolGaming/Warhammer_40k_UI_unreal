@@ -23,7 +23,14 @@ class FReserveArrivalCheck final : public IAutomationLatentCommand
 
 public:
     FReserveArrivalCheck(FAutomationTestBase* InTest, FString InId, Choice InMethod)
-        : Test(InTest), Id(MoveTemp(InId)), Method(InMethod), Started(FPlatformTime::Seconds()) {}
+        : Test(InTest), Id(MoveTemp(InId)), Method(InMethod), Started(FPlatformTime::Seconds())
+    {
+        if (Method == Choice::Offered)
+        {
+            Targets.Emplace(2, 58);
+            Targets.Emplace(4, 58);
+        }
+    }
 
     virtual bool Update() override
     {
@@ -59,10 +66,10 @@ public:
         auto& Before = bA ? BeforeA : BeforeB;
         if (bAfter) { return Result(State, Before, bA); }
         if (!Exact(State.RequestType, TEXT("submit_placement_proposal")) || !State.Options.IsEmpty() ||
-            State.Models.Num() != 5 || State.UnplacedModelCount != 9 ||
+            State.Models.Num() != 5 || State.UnplacedModelCount != Targets.Num() + 6 ||
             State.Models.ContainsByPredicate([](const FLiveCoreModel& Row)
             { return Row.Id.IsEmpty() || !Exact(Row.OwnerPlayerId, PlayerA) || !Exact(Row.PlacedUnitId, ScoutUnit); }))
-        { return Finish(TEXT("Expected five placed Scouts, nine unplaced models and one unanswered placement.")); }
+        { return Finish(TEXT("Expected five placed Scouts, the arriving group and six other unplaced models.")); }
         Before = {State.Models, State.RequestId, State.ProjectionRevision};
         if (!bA)
         {
@@ -72,7 +79,7 @@ public:
         }
         if (State.DecisionPresentation != Presentation::Deployment || !State.Deployment ||
             !Review(State, *State.Deployment) || Requests.Posts)
-        { return Finish(TEXT("Expected A's explicit arrival method and three reviewed poses before any POST.")); }
+        { return Finish(TEXT("Expected A's current arrival method and all reviewed poses before any POST.")); }
 
         // Copy the frozen review as the HUD does. Dispatch invalidates the draft synchronously.
         Reviewed = *Draft.Offer;
@@ -97,20 +104,24 @@ private:
     bool Review(const FLiveCoreState& State, const FLiveCoreDeploymentRequest& Offer)
     {
         using Warhammer::LiveCore::FDeploymentRow;
-        const FVector2D Targets[] = {{2, 56}, {4, 56}, {6, 56}};
+        const bool bChooseMethod = Method != Choice::Offered;
         if (!Offer.ArrivalMethods || Offer.ArrivalMethods->ProjectionVersion != State.ProjectionVersion ||
-            !Offer.AllowsArrivalMethod(Choice::DeepStrike) || !Offer.AllowsArrivalMethod(Choice::StrategicReserves) ||
-            !Offer.HasPlacementContext() || Offer.Members.Num() != static_cast<int32>(UE_ARRAY_COUNT(Targets)) ||
+            Offer.ArrivalMethods->BoardDigest.IsEmpty() || !Offer.IsStrategicReserves() ||
+            Offer.RequiresArrivalChoice() != bChooseMethod || !Offer.AcceptsArrivalChoice(Method) ||
+            Offer.AllowsArrivalMethod(Choice::DeepStrike) != bChooseMethod ||
+            Offer.AllowsArrivalMethod(Choice::StrategicReserves) != bChooseMethod ||
+            !Offer.HasPlacementContext() || Offer.Members.Num() != Targets.Num() ||
             !Exact(Offer.UnitId, TEXT("army-alpha:strategic-reserve-unit")) || !Exact(Offer.PlayerId, PlayerA) ||
             !Exact(Offer.RequestId, State.RequestId) || !Exact(Offer.SessionId, Id) ||
             Offer.Revision != State.ProjectionRevision || !FLiveCoreSnap494TestAccess::SameGame(*Session, Offer.GameId) ||
-            !Draft.SelectArrivalMethod(Offer, Method) ||
+            (bChooseMethod && !Draft.SelectArrivalMethod(Offer, Method)) ||
             Draft.PlacementChoice() != Method || !Draft.Rows.IsEmpty() || !Draft.Poses.IsEmpty()) { return false; }
         TArray<FDeploymentRow> Rows;
         for (int32 Index = 0; Index < Offer.Members.Num(); ++Index)
         {
             const auto& Member = Offer.Members[Index];
-            if (!Member.PlacedPoseDigest.IsEmpty() || FindModel(State, Member.ModelId)) { return false; }
+            if (!Member.HasSupport() || Member.Rectangle || Member.Ellipse ||
+                !Member.PlacedPoseDigest.IsEmpty() || FindModel(State, Member.ModelId)) { return false; }
             Rows.Add(FDeploymentRow{Member.ModelId, FString::SanitizeFloat(Targets[Index].X),
                 FString::SanitizeFloat(Targets[Index].Y), TEXT("0")});
         }
@@ -135,7 +146,7 @@ private:
     // eleven non-arriving rows, including the six models still in reserve.
     bool BoardMatches(const FLiveCoreState& State, const FBefore& Before) const
     {
-        if (State.Models.Num() != 8 || State.UnplacedModelCount != 6) { return false; }
+        if (State.Models.Num() != Before.Scouts.Num() + Targets.Num() || State.UnplacedModelCount != 6) { return false; }
         for (const auto& Scout : Before.Scouts)
         {
             const auto* Row = FindModel(State, Scout.Id);
@@ -182,9 +193,9 @@ private:
             State.ProjectionRevision <= Before.Revision || Exact(State.RequestId, Before.RequestId) || !NextDecision(State, bA))
         { return Finish(TEXT("Expected the next unanswered Movement unit choice for A and no placement controls.")); }
         if (!BoardMatches(State, Before))
-        { return Finish(TEXT("Expected three matching arrivals, five unchanged Scouts and six unplaced models.")); }
+        { return Finish(TEXT("Expected all reviewed arrivals, five unchanged Scouts and six unplaced models.")); }
         if (bA) { return Handoff(State, PlayerB, EStep::ResultB); }
-        Test->AddInfo(TEXT("One committed placement POST. Both viewers see the three reviewed poses and unchanged Scouts."));
+        Test->AddInfo(TEXT("One committed placement POST. Both viewers see all reviewed poses and unchanged Scouts."));
         return Finish(nullptr);
     }
 
@@ -210,6 +221,7 @@ private:
     FString Id;
     Choice Method;
     double Started;
+    TArray<FVector2D> Targets = {{2, 56}, {4, 56}, {6, 56}};
     TSharedPtr<FLiveCoreSession> Session;
     FLiveCoreSnap494TestAccess Requests;
     EStep Step = EStep::OpenB;
@@ -239,6 +251,17 @@ bool FLiveCoreReserveStrategic494RealTest::RunTest(const FString&)
     FString Id;
     if (!ReadGame(*this, ReserveStrategicGame, Id)) { return false; }
     ADD_LATENT_AUTOMATION_COMMAND(FReserveArrivalCheck(this, Id, ELiveCorePlacementChoice::StrategicReserves));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReserveSquad494RealTest,
+    "Warhammer.LiveCore.Movement.ReserveSquad494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreReserveSquad494RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreSnap494Integration;
+    FString Id;
+    if (!ReadGame(*this, ReserveSquadGame, Id)) { return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(FReserveArrivalCheck(this, Id, ELiveCorePlacementChoice::Offered));
     return true;
 }
 #endif

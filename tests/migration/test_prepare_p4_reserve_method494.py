@@ -1,4 +1,4 @@
-"""Synthetic 49.4.0 dual-method Ingress checks. No live credentials, sessions or network."""
+"""Synthetic 49.4.0 Ingress checks. No live credentials, sessions or network."""
 
 import importlib.util
 import json
@@ -14,11 +14,13 @@ check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check)
 A, B, ADMIN = check.A, check.B, check.core.ADMIN
 GAME = "dual494-" + "a" * 32
+SQUAD_GAME = "squad494-" + "a" * 32
 SESSION = "session-" + GAME
 TURN = dict(game_id=GAME, battle_round=2, phase="movement", active_player_id=A)
 UNIT = "army-alpha:strategic-reserve-unit"
 KINDS = ["deep_strike", "strategic_reserves"]
 MEMBERS = [f"{UNIT}:{i}" for i in range(3)]
+SQUAD_MEMBERS = [f"{UNIT}:{i}" for i in range(5)]
 PROPOSAL = "strategic_reserves_placement"
 PLACEMENT = "submit_placement_proposal"
 SCHEMA = "proposal-payload.schema.json#/$defs/generic_placement"
@@ -27,9 +29,10 @@ REQUEST = "decision-request-view-v6-viewer-identities"
 REVISIONS = {A: 163, B: 127}
 
 
-def board():
+def board(reserve_count=3):
     rows = {}
-    for actor, unit, count, kind in ((A, "army-alpha:scout-redeploy-unit", 5, None), (A, UNIT, 3, "strategic_reserves"),
+    for actor, unit, count, kind in ((A, "army-alpha:scout-redeploy-unit", 5, None),
+                                     (A, UNIT, reserve_count, "strategic_reserves"),
                                      (A, "army-alpha:deep-strike-unit", 3, "deep_strike"),
                                      (B, "army-beta:deep-strike-unit", 3, "deep_strike")):
         for i in range(count):
@@ -42,17 +45,21 @@ def board():
     return dict(authoritative=dict(models_by_id=rows))
 
 
-def fixture(viewer):
+def fixture(viewer, *, squad=False):
+    game = SQUAD_GAME if squad else GAME
+    turn = dict(TURN, game_id=game)
+    members = SQUAD_MEMBERS if squad else MEMBERS
+    kinds = ["strategic_reserves"] if squad else KINDS
     action = dict(unit_instance_id=UNIT, movement_phase_action="ingress", unit_location="strategic_reserves",
                   reserve_kind="strategic_reserves", reserve_origin="declare_battle_formations")
     before = dict(actor_id=A, request_id=viewer + "-action", decision_type="select_movement_action")
     options = [dict(option_id="remain_stationary", label="Remain Stationary", payload={}),
                dict(option_id="ingress", label="Ingress", payload=action)]
-    source = dict(TURN, unit_instance_id=UNIT, source_rule_id="gw-11e-core-rules:movement-phase:move-units-step")
+    source = dict(turn, unit_instance_id=UNIT, source_rule_id="gw-11e-core-rules:movement-phase:move-units-step")
     movement = dict(before, is_parameterized=False, schema_version=REQUEST, payload=source, options=options)
-    start = dict(game_id=GAME, active_player_id=A, battle_round=2, current_battle_phase="movement", stage="battle",
+    start = dict(game_id=game, active_player_id=A, battle_round=2, current_battle_phase="movement", stage="battle",
                  current_setup_step=None, viewer_role="player", viewer_player_id=viewer, pending_decision=movement,
-                 nested_interaction_requests=[], projection_state_hash="b" * 64, battlefield_view=board(),
+                 nested_interaction_requests=[], projection_state_hash="b" * 64, battlefield_view=board(len(members)),
                  pending_proposal=None, public_stratagem_use_records=[],
                  public_command_point_ledgers=[dict(player_id=p, command_points=3) for p in (A, B)],
                  public_victory_point_ledgers=[dict(player_id=p, victory_points=0) for p in (A, B)])
@@ -61,16 +68,16 @@ def fixture(viewer):
                    source_rule_ids=["strategic_reserves"], required_arrival_placement_kind=None,
                    required_arrival_battle_round=None, required_arrival_phase=None, required_arrival_source_rule_id=None,
                    arrived_battle_round=None, arrived_phase=None, embarked_unit_instance_ids=[], large_model_exception_used=False)
-    context = dict(step="move_units", model_instance_ids=MEMBERS.copy(), component_unit_instance_ids=[UNIT],
+    context = dict(step="move_units", model_instance_ids=members.copy(), component_unit_instance_ids=[UNIT],
                    reserve_state=reserve)
     who = dict(actor_id=A, request_id=viewer + "-place", decision_type=PLACEMENT)
     identity = dict(source_decision_request_id=before["request_id"], source_decision_result_id=viewer + "-result",
-                    spatial_context_hash="e" * 64, placement_kinds=KINDS.copy(), proposal_kind=PROPOSAL)
-    proposal = dict(who, **identity, game_id=GAME, phase="movement", battle_round=2, unit_instance_id=UNIT,
+                    spatial_context_hash="e" * 64, placement_kinds=kinds.copy(), proposal_kind=PROPOSAL)
+    proposal = dict(who, **identity, game_id=game, phase="movement", battle_round=2, unit_instance_id=UNIT,
                     movement_phase_action=None, context=context)
     fields = dict(interaction_kind="multi_model_placement", required_inputs=["model_poses"])
     variant = dict(fields, proposal_schema_ref=SCHEMA, variant_id=PROPOSAL)
-    limits = dict(candidate_option_ids=[SUBMIT], placement_kinds=KINDS.copy(), entity_kinds=["unit", "model"],
+    limits = dict(candidate_option_ids=[SUBMIT], placement_kinds=kinds.copy(), entity_kinds=["unit", "model"],
                   exact_model_count=None, minimum_selections=None, maximum_selections=None, must_preserve_coherency=True,
                   submission_schema_ref="parameterized-submission.schema.json", proposal_schema_ref=SCHEMA)
     ui = dict(fields, schema_version="interaction-descriptor-v2-variants", constraints=limits, selected_entity_ids=[UNIT],
@@ -81,9 +88,9 @@ def fixture(viewer):
     end = dict(deepcopy(start), pending_proposal=proposal, pending_decision=request, projection_state_hash="d" * 64)
     result = dict(before, selected_option_id="ingress", result_id=viewer + "-result", payload=action)
     record = dict(record_id=viewer + "-record", request=check.ow.decision(movement), result=result)
-    selected = dict(TURN, step="move_units", unit_instance_id=UNIT, request_id=before["request_id"],
+    selected = dict(turn, step="move_units", unit_instance_id=UNIT, request_id=before["request_id"],
                     result_id=result["result_id"], selected_move_type="ingress", phase_body_status="reinforcement_unit_selected")
-    placed = dict(TURN, step="move_units", unit_instance_id=UNIT, request_id=who["request_id"], **identity,
+    placed = dict(turn, step="move_units", unit_instance_id=UNIT, request_id=who["request_id"], **identity,
                   phase_body_status="placement_proposal_required")
     bodies = [("decision_recorded", record), ("reinforcement_unit_selected", selected),
               ("decision_requested", check.ow.decision(request)), ("placement_proposal_requested", placed)]
@@ -92,8 +99,8 @@ def fixture(viewer):
     return start, end, events
 
 
-def metadata(actor, revision, view=None):
-    meta = dict(schema_version="session-metadata-v47-contract", session_id=SESSION, game_id=GAME,
+def metadata(actor, revision, view=None, *, game=GAME):
+    meta = dict(schema_version="session-metadata-v47-contract", session_id="session-" + game, game_id=game,
                 server_contract_version="49.4.0", engine_build_id=check.ow.BUILD, session_revision=revision,
                 projection_state_hash="b" * 64, session_state="created" if actor == ADMIN else "active",
                 visibility=dict(role=ADMIN if actor == ADMIN else "player", player_id=None if actor == ADMIN else actor),
@@ -110,16 +117,22 @@ class ReserveMethodTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(check.os, "environ", {check.VARIABLE: SESSION}))
         self.enterContext(patch.object(check.http.client, "HTTPConnection", side_effect=AssertionError("unexpected HTTP")))
-        self.enterContext(patch.object(check, "start", return_value=SESSION))
+        self.start = self.enterContext(patch.object(check, "start"))
         self.commands = self.enterContext(patch.object(check.ow, "command", side_effect=self.command))
         self.projections = self.enterContext(patch.object(check.core, "projection", side_effect=self.projection))
         self.reads = self.enterContext(patch.object(check.core, "request", side_effect=self.read))
-        self.views = {p: fixture(p) for p in (A, B)}
+        self.configure(check.DUAL)
+
+    def configure(self, mode):
+        self.game = SQUAD_GAME if mode == check.SQUAD else GAME
+        self.session = self.start.return_value = "session-" + self.game
+        self.views = {p: fixture(p, squad=mode == check.SQUAD) for p in (A, B)}
         self.index = 0
         self.verifying = False
         self.delta_changes = {}
-        self.saved = json.loads(json.dumps(check.prepare()))
+        self.saved = json.loads(json.dumps(check.prepare(mode)))
         self.commands.assert_called_once()
+        self.assertEqual(self.commands.call_args.kwargs["prefix"], mode.prefix)
         self.commands.reset_mock()
         self.projections.reset_mock()
         self.reads.reset_mock()
@@ -127,23 +140,23 @@ class ReserveMethodTests(unittest.TestCase):
 
     def command(self, session, actor, revision, submission, key, *, prefix):
         self.assertFalse(self.verifying)
-        self.assertEqual((session, actor, revision, key), (SESSION, A, REVISIONS[A], A + "-action"))
+        self.assertEqual((session, actor, revision, key), (self.session, A, REVISIONS[A], A + "-action"))
         self.assertEqual(submission, dict(submission_kind="finite_option", option_id="ingress"))
         self.index = 1
 
     def projection(self, session, actor):
-        self.assertEqual(session, SESSION)
+        self.assertEqual(session, self.session)
         return REVISIONS[actor] + 4 * self.index, self.views[actor][self.index]
 
     def read(self, actor, path):
-        revision, view = self.projection(SESSION, actor)
-        meta = metadata(actor, revision, view)
-        if path == f"/sessions/{SESSION}":
+        revision, view = self.projection(self.session, actor)
+        meta = metadata(actor, revision, view, game=self.game)
+        if path == f"/sessions/{self.session}":
             return meta
         previous = revision if self.verifying else REVISIONS[actor]
         cursor = f"{actor}-{previous}"
-        self.assertEqual(path, f"/sessions/{SESSION}/events?" + urlencode(dict(cursor=cursor, limit=4)))
-        page = dict(schema_version="event-delta-v6-viewer-identities", game_id=GAME, session_id=SESSION,
+        self.assertEqual(path, f"/sessions/{self.session}/events?" + urlencode(dict(cursor=cursor, limit=4)))
+        page = dict(schema_version="event-delta-v6-viewer-identities", game_id=self.game, session_id=self.session,
                     supplied_cursor=cursor, next_cursor=meta["event_cursor"], visibility_role="player",
                     projection_state_hash=view["projection_state_hash"], from_revision=previous, to_revision=revision,
                     command_id=None, has_more=False, resync_required=False, resync_reason=None,
@@ -159,6 +172,53 @@ class ReserveMethodTests(unittest.TestCase):
         self.commands.assert_not_called()
         for key in ("private_rng_seed", "options", "models_by_id", "proposal_request"):
             self.assertNotIn(key, json.dumps(self.saved))
+
+    def test_squad_stops_after_uncommitted_ingress_and_checks_both_offers(self):
+        self.configure(check.SQUAD)
+        self.start.assert_called_with(check.SQUAD)
+        self.assertEqual(self.saved["session_id"], "session-" + SQUAD_GAME)
+        self.assertEqual(set(self.saved["baseline"]), {A, B})
+        for viewer in (A, B):
+            start, end, events = self.views[viewer]
+            rows = start["battlefield_view"]["authoritative"]["models_by_id"]
+            self.assertEqual(sum(row["state"] == "placed" for row in rows.values()), 5)
+            self.assertEqual(sum(row["state"] == "reserves" for row in rows.values()), 11)
+            self.assertEqual(self.saved["baseline"][viewer]["request"], end["pending_decision"]["request_id"])
+            self.assertEqual(events[-1]["payload"]["placement_kinds"], ["strategic_reserves"])
+
+    def test_squad_requires_five_unplaced_circles_and_plain_ingress_before_command(self):
+        self.configure(check.SQUAD)
+        self.verifying = False
+        self.index = 0
+        view = self.views[B][0]
+        rows = view["battlefield_view"]["authoritative"]["models_by_id"]
+        fifth = rows[SQUAD_MEMBERS[-1]]
+        ingress = view["pending_decision"]["options"][1]
+        for target, change in ((fifth["geometry"]["support_shape"], dict(kind="ellipse")),
+                               (fifth, dict(state="placed", pose={})), (fifth, dict(unit_instance_id="wrong")),
+                               (ingress["payload"], dict(ingress_placement_kind="strategic_reserves")),
+                               (ingress, dict(option_id="ingress:strategic_reserves"))):
+            with self.subTest(change=change), patch.dict(target, change), self.assertRaises(SystemExit):
+                check.prepare(check.SQUAD)
+        self.commands.assert_not_called()
+
+    def test_squad_rejects_other_methods_changed_members_or_bound_ingress(self):
+        self.configure(check.SQUAD)
+        self.verifying = False
+        _, end, events = self.views[B]
+        proposal = end["pending_proposal"]
+        request = end["pending_decision"]
+        limits = request["interaction"]["constraints"]
+        for target, change in ((proposal, dict(placement_kinds=KINDS)), (proposal, dict(placement_kinds=["deep_strike"])),
+                               (proposal["context"], dict(model_instance_ids=MEMBERS)),
+                               (proposal["context"], dict(model_instance_ids=SQUAD_MEMBERS[::-1])),
+                               (proposal["context"], dict(ingress_placement_kind="strategic_reserves")),
+                               (limits, dict(placement_kinds=KINDS)), (limits, dict(exact_model_count=5)),
+                               (events[3]["payload"], dict(placement_kinds=KINDS))):
+            self.index = 0
+            with self.subTest(change=change), patch.dict(target, change), patch.dict(
+                    request["payload"], proposal_request=deepcopy(proposal)), self.assertRaises(SystemExit):
+                check.prepare(check.SQUAD)
 
     def test_no_command_if_either_ingress_is_already_bound_or_wrong(self):
         self.verifying = False
@@ -254,7 +314,27 @@ class ReserveMethodTests(unittest.TestCase):
 
 
 class SetupTests(unittest.TestCase):
+    def test_squad_retains_scout_infantry_and_copies_deep_strike_to_b(self):
+        with patch.object(check.secrets, "token_hex", side_effect=["e" * 32, "b" * 64, "a" * 32]) as random:
+            config = check.creation_payload(check.SQUAD)["config"]
+        self.assertEqual([call.args[0] for call in random.call_args_list], [16, 32, 16])
+        self.assertEqual((config["game_id"], config["private_rng_seed"]), (SQUAD_GAME, "b" * 64))
+        a, b = config["army_muster_requests"]
+        scouts, reserve, deep = a["unit_selections"]
+        self.assertEqual(a["army_id"] + ":" + reserve["unit_selection_id"], UNIT)
+        self.assertEqual(reserve, dict(scouts, unit_selection_id="strategic-reserve-unit"))
+        self.assertEqual(reserve["datasheet_id"], "core-intercessor-like-infantry")
+        self.assertEqual(reserve["model_profile_selections"][0]["model_count"], 5)
+        self.assertEqual(b["unit_selections"], [deep])
+        self.assertIsNot(b["unit_selections"][0], deep)
+
     def test_setup_commands_use_the_issued_actor_and_stop_at_unit_selection(self):
+        for mode, game in ((check.DUAL, GAME), (check.SQUAD, SQUAD_GAME)):
+            with self.subTest(mode=mode.prefix):
+                self.check_setup(mode, game)
+
+    def check_setup(self, mode, game):
+        session = "session-" + game
         scouts = "army-alpha:scout-redeploy-unit"
         steps = [(A, "select_secondary_missions", check.core.FIXED),
                  (B, "select_secondary_missions", check.core.FIXED),
@@ -268,7 +348,7 @@ class SetupTests(unittest.TestCase):
                  (B, "select_movement_unit", "army-beta:deep-strike-unit"),
                  (B, "select_movement_action", "remain_stationary"),
                  (A, "select_movement_unit", UNIT)]
-        replies, metadata_reads = [], [metadata(ADMIN, 0)]
+        replies, metadata_reads = [], [metadata(ADMIN, 0, game=game)]
         for index, (actor, kind, option) in enumerate(steps):
             key, revision = f"{actor}-request-{index}", (50 if actor == A else 10) + 2 * index
             choice = dict(option_id=option, payload=dict(unit_instance_id=option, unit_location="strategic_reserves"))
@@ -276,28 +356,29 @@ class SetupTests(unittest.TestCase):
                            is_parameterized=option is None, options=[choice])
             proposal = None
             if option is None:
-                proposal = dict(game_id=GAME, request_id=key, proposal_kind="deployment_placement",
+                proposal = dict(game_id=game, request_id=key, proposal_kind="deployment_placement",
                                 player_id=A, unit_instance_id=scouts, model_instance_ids=[f"scout-{i}" for i in range(5)],
                                 ruleset_descriptor_hash="e" * 64, setup_step="deploy_armies", placement_kind="deployment",
                                 context={})
                 request["payload"] = dict(proposal_request=deepcopy(proposal))
-            view = dict(viewer_role="player", viewer_player_id=actor, game_id=GAME, stage="setup",
+            view = dict(viewer_role="player", viewer_player_id=actor, game_id=game, stage="setup",
                         projection_state_hash="c" * 64, pending_decision=request, pending_proposal=proposal)
             if kind.startswith("select_movement_"):
                 view.update(stage="battle", active_player_id=actor, current_battle_phase="movement",
                             battle_round=2 if option == UNIT else 1)
             replies.append((actor, revision, view, request))
-            metadata_reads.append(metadata(actor, revision, view))
+            metadata_reads.append(metadata(actor, revision, view, game=game))
         with (
             patch.object(check.secrets, "token_hex", side_effect=["e" * 32, "b" * 64, "a" * 32]),
             patch.object(check.core, "request", side_effect=metadata_reads),
             patch.object(check.old, "current", side_effect=replies),
             patch.object(check.ow, "command") as send,
         ):
-            self.assertEqual(check.start(), SESSION)
-        self.assertEqual(send.call_args_list[0].args, (SESSION, ADMIN, 0, dict(submission_kind="start_session")))
+            self.assertEqual(check.start(mode), session)
+        self.assertEqual(send.call_args_list[0].args, (session, ADMIN, 0, dict(submission_kind="start_session")))
+        self.assertTrue(all(sent.kwargs["prefix"] == mode.prefix for sent in send.call_args_list))
         for sent, (actor, revision, _, request) in zip(send.call_args_list[1:], replies, strict=True):
-            self.assertEqual(sent.args[:3], (SESSION, actor, revision))
+            self.assertEqual(sent.args[:3], (session, actor, revision))
             self.assertEqual(sent.args[4], request["request_id"])
             if request["is_parameterized"]:
                 self.assertEqual(sent.args[3]["payload"]["proposal_kind"], "deployment_placement")

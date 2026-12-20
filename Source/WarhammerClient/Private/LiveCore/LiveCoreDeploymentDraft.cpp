@@ -114,7 +114,13 @@ bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<
     if (Stage != EStage::Editing || Current.IsConsolidate() ||
         ((Current.IsFallBack() || Current.IsTriggeredPath() || Current.IsNormalMove() ||
           Current.IsRectangularDeployment() || Current.HasEllipticalMember()) && !Current.HasPlacementContext())) { return false; }
-    if (Current.ArrivalMethods || Choice == ELiveCorePlacementChoice::DeepStrike ||
+    if (Current.ArrivalMethods && !Current.RequiresArrivalChoice())
+    {
+        if (!Current.AcceptsArrivalChoice(Choice) || !Current.HasPlacementContext() ||
+            (Offer && (Offer->ArrivalMethods != Current.ArrivalMethods || !Offer->Matches(Current))))
+        { return false; }
+    }
+    else if (Current.RequiresArrivalChoice() || Choice == ELiveCorePlacementChoice::DeepStrike ||
         Choice == ELiveCorePlacementChoice::StrategicReserves)
     {
         if (!Current.AllowsArrivalMethod(Choice) || !Current.HasPlacementContext() || !Offer ||
@@ -204,7 +210,7 @@ void FDeploymentDraft::OnSessionChanged(const FLiveCoreState& State)
 {
     if (Choice == ELiveCorePlacementChoice::DeclineCharge || (Offer && Offer->ArrivalMethods))
     {
-        // No-move reviews and explicit arrival methods belong to one delivery.
+        // No-move reviews and reserve group drafts belong to one delivery.
         *this = FDeploymentDraft();
         return;
     }

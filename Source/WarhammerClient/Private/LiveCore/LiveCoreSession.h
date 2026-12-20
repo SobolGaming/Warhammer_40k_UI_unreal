@@ -217,12 +217,13 @@ enum class ELiveCoreGroundAction : uint8 { Deployment, Redeployment, ScoutMove, 
 // Stay is an explicit Fight movement answer with no destination. Cancel remains local.
 enum class ELiveCorePlacementChoice : uint8 { Offered, Combat, Stay, DeclineCharge, DeepStrike, StrategicReserves };
 
-// Only the exact, uncommitted two-method Strategic Reserves proposal on Core 49.4.
+// Round-two Strategic Reserves groups on Core 49.4. The proposal specifies one or two methods.
 // Bind controls to a single delivery, but let recovery compare the underlying board.
 struct FLiveCoreArrivalMethods
 {
     uint64 ProjectionVersion;
     FString BoardDigest;
+    bool bRequiresChoice;
 };
 
 // Identity is unique per projection, even after a handoff resets the delivery counter.
@@ -286,10 +287,16 @@ struct FLiveCoreDeploymentRequest
 
     TSharedPtr<const FLiveCoreArrivalMethods> ArrivalMethods;
 
+    bool RequiresArrivalChoice() const { return ArrivalMethods && ArrivalMethods->bRequiresChoice; }
     bool AllowsArrivalMethod(ELiveCorePlacementChoice Method) const
     {
-        return ArrivalMethods && IsStrategicReserves() && (Method == ELiveCorePlacementChoice::DeepStrike ||
+        return RequiresArrivalChoice() && IsStrategicReserves() && (Method == ELiveCorePlacementChoice::DeepStrike ||
             Method == ELiveCorePlacementChoice::StrategicReserves);
+    }
+    bool AcceptsArrivalChoice(ELiveCorePlacementChoice Method) const
+    {
+        return ArrivalMethods && IsStrategicReserves() && (RequiresArrivalChoice()
+            ? AllowsArrivalMethod(Method) : Method == ELiveCorePlacementChoice::Offered);
     }
     bool IsScoutReserveSetup() const { return Action == ELiveCoreGroundAction::ScoutReserveSetup; }
     bool IsScoutMove() const { return Action == ELiveCoreGroundAction::ScoutMove; }
