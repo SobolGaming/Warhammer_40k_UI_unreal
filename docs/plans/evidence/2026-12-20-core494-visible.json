@@ -1,0 +1,72 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64",
+  "base": "b6b3f7b1417a113fbe0b54a7ae3a5d62d515aea3",
+  "criteria": "9e74d5007cca9a305803afed7d752dd650f8c114",
+  "runtimeSource": "f5716be9435f27af74b24d50906bc0d53fb51689",
+  "guide": "docs/development/p10-core494-runtime.md",
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "a67cb96576de20bfa7989e1e60ffaf009be39cf2",
+  "mode": "Managed",
+  "launch": {
+    "privatePath": ".local/development/core494-visible-20261220T075014Z-4e4be8acb77a48b6a3f182f535c83b32/result.json",
+    "sha256": "10762b69c519a47d14a6ea0d3f096fec3dd2f5888526637a1f06df77a730f98a"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T07:50:14.4377967Z",
+    "finishedUtc": "2026-12-20T07:51:00.2063185Z",
+    "gameLifetimeSeconds": 30.2417337,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 5,
+    "index": {
+      "privatePath": ".local/development/core494-visible-captures/index.json",
+      "sha256": "fe231a8350ca9deb829c2a25ab109cb9cbf3dc71cf64f2cff98d892ef93e8f1d"
+    },
+    "initial": [
+      1201,
+      721
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "owner": {
+    "privatePath": ".local/development/core-host/20261220T075015Z-8c16eeba6ca84fc98d78f3e25d8176ab/receipt.json",
+    "sha256": "8aefee0542a5c6dc2f1df1888159bd841385db959e0f1820c7208532806eeb59"
+  },
+  "core": {
+    "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+    "contractVersion": "49.3.0",
+    "status": "STOPPED",
+    "runtimeResourceCount": 3480,
+    "runtimeBuildId": "warhammer40k-core-v2:runtime-tree-sha256-v1:c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"
+  },
+  "package": {
+    "source": "3699249737c38c35e0d01cd0cfd48c3871d4d876",
+    "files": 50,
+    "bytes": 993906865,
+    "executableSha256": "7abc9e81126e13e92bc82ee9b5be35938b6ce33a9a6bf85d245dddf38d31a2a8",
+    "inventory": {
+      "privatePath": ".local/development/p6compact-outside-copy.json",
+      "sha256": "e1257b0caa074eed72af4c9b1fad54d3be9fe6ac774b7d74f6ae1d484b2affc6"
+    }
+  },
+  "log": {
+    "privatePath": ".local/development/core494-visible-20261220T075014Z-4e4be8acb77a48b6a3f182f535c83b32/native.log",
+    "sha256": "2e4bcde34d7c1f74bb6470b5245d8bd35fc7cda2af183ffbdc25a9395a7117ee"
+  },
+  "closeMarkers": 1,
+  "P10-R494-V1": "One click created the game. A saw four secondary mission choices, the public rosters and 14 unplaced models. Refresh retained revision 9, HTTP 200 and zero accepted choices. The first decision stayed unanswered.",
+  "limits": "Default 49.3.0 only. No 49.4 client, spectator, or Linux execution."
+}

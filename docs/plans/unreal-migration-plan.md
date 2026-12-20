@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 431, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 432, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -22,7 +22,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 - [x] Obtain fresh independent CODE and requirements reviews on the frozen implementation. Run launcher, credential, runtime profile, package guard, stop, spectator and Python controls including unsupported client selections and wrong provenance.
 - [x] Prepare and verify the 3,512-resource Python 3.14 installation, clean source and unchanged reference. Check Managed readiness, non-owning Attach, survival and normal owner shutdown.
-- [ ] **P10-R494-V1 — Check the existing default.** Codex runs one packaged Windows x64 game for up to ten minutes on the new scripts with the unchanged PR #92 executable from `3699249`. Follow the [full setup, command and evidence steps](../development/p10-core494-runtime.md#p10-r494-v1--check-the-existing-default) below the host checks. Omit the version switch. Click Create a game once, let startup finish, verify the first issued player choice, close and check the owned 49.3.0 receipt. This blocks merge and requires no owner design review. It covers only the default path.
+- [x] **P10-R494-V1 — Check the existing default.** Codex runs one packaged Windows x64 game for up to ten minutes on the new scripts with the unchanged PR #92 executable from `3699249`. Follow the [full setup, command and evidence steps](../development/p10-core494-runtime.md#p10-r494-v1--check-the-existing-default) below the host checks. Omit the version switch. Click Create a game once, let startup finish, verify the first issued player choice, close and check the owned 49.3.0 receipt. This blocks merge and requires no owner design review. It covers only the default path.
 
 ### Ordered follow-ups
 
@@ -33,6 +33,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Windows verification
 
 [PR #93](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/93) used scripts at `f5716be9435f27af74b24d50906bc0d53fb51689` with 49.4.0 at `743670faed17002c2dfbb846c682e4aa34f8c23e`. The first preparation stopped at the path guard because the default Python path traversed a junction. The guide now resolves the physical interpreter path. With that correction Codex verified the installed Python 3.14 package, source identity, Managed readiness, Attach health and non-ownership, host survival and normal owner shutdown on 2026-12-20 UTC. [All 744 offline checks and both source reviews passed](evidence/2026-12-20-core494-native.json). Client gameplay on 49.4.0 remains pending.
+
+### Packaged result
+
+[P10-R494-V1 passed](evidence/2026-12-20-core494-visible.json). Codex used Computer Use at 07:50:14–07:51:00 UTC on 2026-12-20, script checkpoint `a67cb96`, unchanged Windows x64 Game `3699249` (SHA-256 `7abc9e81126e13e92bc82ee9b5be35938b6ce33a9a6bf85d245dddf38d31a2a8`) and default Core 49.3.0 at `c343c5b`. One click created the game. A saw four secondary mission choices, the public rosters and 14 unplaced models. Refresh retained revision 9, HTTP 200 and zero accepted choices. The first decision stayed unanswered. The game, launcher and owned server exited normally. The evidence links the private records and 5 captures. No owner retest is required.
 
 ## P6-HUD2 — Keep the Action panel stable during path review
 
