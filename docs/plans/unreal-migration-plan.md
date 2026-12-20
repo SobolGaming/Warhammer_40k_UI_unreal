@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 514, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 515, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,18 +14,30 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show a Scout wound die with its original attack number, face, free Keep die and issued re-roll cost. Distinguish it from the hit die even on identical faces. Check the rifle, context, original die and both offered actions. Keep unrelated rolls, Snap and Fight intact.
-- [ ] Bind the selection to the current player, game, request and revision. Require a committed same-game advance. Preserve rejection and uncertain-command reconciliation. Never manufacture a new roll or submit the following choice.
-- [ ] Decline once on attack two. Check both histories for the second original hit step, any critical hit and the next offer. After a success, check the wound rolls in attack order. If both shots miss, verify Core’s automatic switch to the remaining rifle and both new hit dice. Require unchanged models, VP and 1 CP each. Cover both paths synthetically and record which occurred live.
+- [x] Show a Scout wound die with its original attack number, face, free Keep die and issued re-roll cost. Distinguish it from the hit die even on identical faces. Check the rifle, context, original die and both offered actions. Keep unrelated rolls, Snap and Fight intact.
+- [x] Bind the selection to the current player, game, request and revision. Require a committed same-game advance. Preserve rejection and uncertain-command reconciliation. Never manufacture a new roll or submit the following choice.
+- [x] Decline once on attack two. Check both histories for the second original hit step, any critical hit and the next offer. After a success, check the wound rolls in attack order. If both shots miss, verify Core’s automatic switch to the remaining rifle and both new hit dice. Require unchanged models, VP and 1 CP each. Cover both paths synthetically and record which occurred live.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live second-die decline on 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live second-die decline on 49.4.0.
 - [ ] **P5-SQUAD4-V1 — Inspect attack two.** Open as A. Match the prepared second hit, both choices and cost. Refresh and pass to B and back. Verify B waits and no choice is submitted.
 - [ ] **P5-SQUAD4-V2 — Keep the second die.** Select Keep die once. Check one committed HTTP 200 action, 1 CP each and the next wound or hit offer. Leave it unanswered. Close and compare the roll type, attack and face with both histories.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-second-hit-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
 
+
+### Windows verification
+
+[PR #121](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/121) uses runtime `606727b1bcaf0e5ef7a16ee75f40d4f3e0986df1` on Windows x64 with UE 5.8.3. Codex verified [all 1347 automated checks and both independent reviews](evidence/2026-12-20-p5secondhit494-native.json) on 2026-12-20 UTC. PASS - both histories confirm 1 (miss) and 3 (hit), 1 CP each. A left the chosen rifle's attack 2 wound die 3 unanswered. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 999,146,673 bytes. The executable SHA-256 is `fd525bb8f1e34f1456eefe082403572af9b8e230923166c3b6e3d39aedfbef8a`. After the [dedicated game setup](../development/p5-second-hit-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5secondhit494\606727b\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-ASSAULT2 — Choose the first Assault Scout rifle to resolve
 
