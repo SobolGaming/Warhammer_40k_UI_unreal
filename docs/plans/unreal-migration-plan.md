@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 446, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 447, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain fresh CODE and requirements reviews. Run fixtures and launcher tests, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach, default version, the 49.4 Fire Overwatch decline, a paid Counteroffensive regression and the dedicated paid Fire Overwatch workflow.
-- [ ] **P5-OWUSE494-V1 — Review without spending.** Open as B. Inspect the proposed shooter, Core validation notice and cost. Review and cancel. Check unchanged balances and acceptance count. Hand off privately to A. Check A cannot use B’s controls. Return to B and check confirmation requires another review.
-- [ ] **P5-OWUSE494-V2 — Confirm once.** Review again, confirm once and wait for HTTP 200 and one acceptance. Verify B has 0 CP and A has 1. Check both squads remain, the reaction is gone and B has a new declaration request. Leave it unanswered. Verify both histories and normal host cleanup.
+- [x] **P5-OWUSE494-V1 — Review without spending.** Open as B. Inspect the proposed shooter, Core validation notice and cost. Review and cancel. Check unchanged balances and acceptance count. Hand off privately to A. Check A cannot use B’s controls. Return to B and check confirmation requires another review.
+- [x] **P5-OWUSE494-V2 — Confirm once.** Review again, confirm once and wait for HTTP 200 and one acceptance. Verify B has 0 CP and A has 1. Check both squads remain, the reaction is gone and B has a new declaration request. Leave it unanswered. Verify both histories and normal host cleanup.
 
 Codex runs both merge-blocking checks on the Windows x64 packaged candidate, one visible game for up to ten minutes. Follow the [build, launch and verification procedure](../development/p5-overwatch-use-494.md). Record the time, tester, source, Core identity, executable hash, results and private captures. No owner judgment is required. Linux remains untested.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 994,694,833 bytes. Th
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5owuse494\acf2df2\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-OWUSE494-V1 and P5-OWUSE494-V2 passed](evidence/2026-12-20-p5owuse494-visible.json) using Computer Use from 10:54:53 to 10:56:33 UTC on 2026-12-20. Codex launched the Windows x64 copy built from `acf2df2` at checkpoint `2f50f47` with a separate Core 49.4.0 host. At 1201 × 721, B saw the proposed Scout squad, 1 CP cost and notice that Core checks eligibility. Cancel restored both choices at revision 98 with one CP each and zero acceptances. A second review cleared on handoff. Both privacy screens concealed the game. A could only wait. B needed a fresh review. B confirmed once. HTTP 200 and one acceptance advanced B’s revision to 107. A kept 1 CP and B had 0. Ten models remained placed and four unplaced. The inspector identified models from both squads. The reaction controls disappeared and the HUD reported the pending shooting declaration during Movement. It remained read-only and unanswered. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 17 screenshots. No owner retest is required.
 
 ## P5-COUSE494 — Review and use Counteroffensive
 

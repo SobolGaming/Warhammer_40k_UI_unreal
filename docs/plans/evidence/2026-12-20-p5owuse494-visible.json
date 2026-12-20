@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "4c8211c6fee5996f2ff89968635610e984f1c2f7",
+  "criteria": "232eda14ccdcd36278be3c84fa0f697625fc3500",
+  "runtimeSource": "acf2df25636ee8014cfd89bd00e0f93e456df5a2",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 994694833,
+    "executableSha256": "4701e9cdab072688b1248e2235062d295a211ffb19cf8a8be89b7171e6400d93",
+    "inventory": {
+      "privatePath": ".local/development/p5owuse494-outside-copy.json",
+      "sha256": "0db40e8023883e967dab9939c5400fe1bb06bf8ff37b49dddcf8c298fe9bbf7a"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5owuse494-package-result.json",
+      "sha256": "ce8ea7e6d0c1c02c3ab73cb61f834e829c205e7684983bf44595e49ac8bd3a68"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "2f50f47199639bed8e638c420718b1148ac3cd1e",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5owuse494-visible-20261220T105453Z-6d5a68347ac0406ab70dfe3d78ead784/result.json",
+    "sha256": "7ba8df1f74f36209b85de67e271e20abe7193e1ebe206ab1f7485e26718e2e06"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T10:54:53.4997642Z",
+    "finishedUtc": "2026-12-20T10:56:33.6920862Z",
+    "gameLifetimeSeconds": 97.6240667,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 17,
+    "index": {
+      "privatePath": ".local/development/p5owuse494-visible-captures/index.json",
+      "sha256": "dad3823a31a8a1455f32d72a294372f998cefa8f00c29e048424f1fa8e29b5f7"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5owuse494-screen-verify.json",
+    "sha256": "f499de73c8292e43712348eacb7a253aa703415ccbe8c5a3f9cc5498ccf1a4c5"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5owuse494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T10:56:35.8495490Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5owuse494-visible-20261220T105453Z-6d5a68347ac0406ab70dfe3d78ead784/native.log",
+    "sha256": "a01bb537562cfe5f84ab538577bdb5db7633132d5cb4244da9096995c7e7671d"
+  },
+  "closeMarkers": 1,
+  "P5-OWUSE494-V1": "At 1201 × 721, B saw the proposed Scout squad, 1 CP cost and notice that Core checks eligibility. Cancel restored both choices at revision 98 with one CP each and zero acceptances. A second review cleared on handoff. Both privacy screens concealed the game. A could only wait. B needed a fresh review.",
+  "P5-OWUSE494-V2": "B confirmed once. HTTP 200 and one acceptance advanced B’s revision to 107. A kept 1 CP and B had 0. Ten models remained placed and four unplaced. The inspector identified models from both squads. The reaction controls disappeared and the HUD reported the pending shooting declaration during Movement. It remained read-only and unanswered.",
+  "limits": "Windows x64. One proposed Fire Overwatch shooter only. No shooting declaration submission, alternative units or discounts. Linux remains untested."
+}

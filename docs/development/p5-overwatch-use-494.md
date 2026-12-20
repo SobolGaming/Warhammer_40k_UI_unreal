@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5owuse494-client-executable.txt -Raw)
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5owuse494-native.json) and [P5-OWUSE494-V1 and V2](../plans/evidence/2026-12-20-p5owuse494-visible.json) passed. Reproduction is optional.
+
 ## P5-OWUSE494-V1 — Inspect the offer
 
 1. Open the printed ID as B. Check the Movement phase, two squads, 1 CP each, B’s proposed shooter and the notice that Core will check legality. Review the shooter and 1 CP cost. Cancel and verify unchanged CP and acceptance count.
