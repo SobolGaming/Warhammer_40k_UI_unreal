@@ -529,6 +529,7 @@ struct FLiveCoreScoutRoll
     FString RequestId;
     int64 Revision = -1;
     int32 Attack = 0;
+    bool bWound = false;
 };
 
 // IDs and faces are indexed by position in the roll, independent of option order.
@@ -722,7 +723,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedNormalGroups,
     UnsupportedScoutAllocation,
     UnsupportedOverwatchArmour,
-    UnsupportedNormalHit,
+    UnsupportedScoutAttackRoll,
     UnsupportedTacticalDraw,
     UnsupportedNewOrders,
     UnsupportedMissionReplacement,
@@ -835,7 +836,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreRollOffer> SaveRoll;
     TOptional<FLiveCoreScoutAllocation> ScoutAllocation;
     TOptional<FLiveCoreScoutRoll> OverwatchArmour;
-    TOptional<FLiveCoreScoutRoll> NormalHit;
+    TOptional<FLiveCoreScoutRoll> ScoutAttackRoll;
     TOptional<LiveCoreAttackOutcome::FSaveResult> SaveOutcome;
     TOptional<LiveCoreAttackOutcome::FWoundResult> WoundOutcome;
     TOptional<LiveCoreAttackOutcome::FHitResult> HitOutcome;

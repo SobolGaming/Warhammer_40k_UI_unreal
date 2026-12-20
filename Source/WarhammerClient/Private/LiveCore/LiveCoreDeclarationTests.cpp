@@ -1607,15 +1607,15 @@ bool FLiveCoreSnapRemainingUnitTest::RunTest(const FString& Parameters)
 
 namespace LiveCoreDeclarationTest
 {
-// Both 49.4 Scout opportunities target A's own squad. A Normal hit uses
+// These 49.4 Scout opportunities target A's own squad. A hit or wound uses
 // Shooting throughout. A Snap armour save belongs to B's paid reaction in Movement.
-static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 HitAttack)
+static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack, bool bWound = false)
 {
-    const bool bHit = HitAttack != 0;
-    if (!(bHit ? LoadNormalOrder(Test, Root, 2) : LoadSnapOrder(Test, Root))) { return false; }
+    const bool bInPhase = Attack != 0;
+    if (!(bInPhase ? LoadNormalOrder(Test, Root, 2) : LoadSnapOrder(Test, Root))) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Order = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
-    const FString Target = Order->GetStringField(bHit ? TEXT("attacking_unit_instance_id") : TEXT("target_unit_instance_id"));
+    const FString Target = Order->GetStringField(bInPhase ? TEXT("attacking_unit_instance_id") : TEXT("target_unit_instance_id"));
     const auto& Members = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Target)
         ->GetArrayField(TEXT("model_instance_ids"));
     if (Members.Num() != 5) { return false; }
@@ -1690,17 +1690,17 @@ static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& 
         "current_values":[$face],"current_total":$face,"rerolls":[],"result_override":null})"));
     Json.ReplaceInline(TEXT("$use"), TEXT("use-stratagem:command-reroll:target:$unit"));
     Json.ReplaceInline(TEXT("$decline"), TEXT("decline_stratagem_window"));
-    const FString Reason = bHit
-        ? FString::Printf(TEXT("Hit roll for core-bolt-rifle:standard attack $sequence:pool-001:attack-%03d"), HitAttack)
+    const FString Reason = bInPhase
+        ? FString::Printf(TEXT("%s roll for core-bolt-rifle:standard attack $sequence:pool-001:attack-%03d"), bWound ? TEXT("Wound") : TEXT("Hit"), Attack)
         : FString(TEXT("armour save for $member from $sequence:pool-002:attack-001"));
     Json.ReplaceInline(TEXT("$reason"), *Reason);
-    Json.ReplaceInline(TEXT("$kind"), bHit ? TEXT("attack_sequence.hit") : TEXT("attack_sequence.save.armour"));
-    Json.ReplaceInline(TEXT("$parent"), bHit ? TEXT("shooting") : TEXT("movement"));
+    Json.ReplaceInline(TEXT("$kind"), bInPhase ? (bWound ? TEXT("attack_sequence.wound") : TEXT("attack_sequence.hit")) : TEXT("attack_sequence.save.armour"));
+    Json.ReplaceInline(TEXT("$parent"), bInPhase ? TEXT("shooting") : TEXT("movement"));
     Json.ReplaceInline(TEXT("$unit"), *Target);
     Json.ReplaceInline(TEXT("$member"), *Members[0]->AsString());
     Json.ReplaceInline(TEXT("$sequence"), *Sequence);
     Json.ReplaceInline(TEXT("$face"), *FString::FromInt(Face));
-    const bool bSecond = HitAttack == 2;
+    const bool bSecond = Attack == 2;
     Json.ReplaceInline(TEXT("$number"), bSecond ? TEXT("136") : TEXT("131"));
     Json.ReplaceInline(TEXT("$request"), *FString::ChrN(64, bSecond ? TEXT('9') : TEXT('1')));
     Json.ReplaceInline(TEXT("$record"), *FString::ChrN(64, TEXT('2')));
@@ -1727,21 +1727,24 @@ bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, in
     return LoadScoutReroll(Test, Root, Face, 0);
 }
 
+bool LoadScoutWound(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack)
+{
+    return Attack > 0 && LoadScoutReroll(Test, Root, Face, Attack, true);
+}
+
 bool LoadNormalHit(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack)
 {
     return Attack > 0 && LoadScoutReroll(Test, Root, Face, Attack);
 }
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalHitUnitTest,
-    "Warhammer.LiveCore.Unit.Shooting.NormalHit494", LiveCoreDeclarationTest::DeclarationFlags)
-bool FLiveCoreNormalHitUnitTest::RunTest(const FString&)
+static bool CheckScoutAttackDie(FAutomationTestBase& Test, bool bWound)
 {
     using namespace LiveCoreDeclarationTest;
     using namespace LiveCoreProtocol;
     using Presentation = ELiveCoreDecisionPresentation;
     TSharedPtr<FJsonObject> Root;
-    if (!TestTrue(TEXT("Synthetic Normal hit"), LoadNormalHit(*this, Root, 6, 1))) { return false; }
+    if (!Test.TestTrue(TEXT("Synthetic Scout attack die"), LoadScoutReroll(Test, Root, 6, 1, bWound))) { return false; }
     FLiveCoreState State;
     State.SessionId = Root->GetStringField(TEXT("session_id"));
     State.bHasSession = true;
@@ -1755,9 +1758,9 @@ bool FLiveCoreNormalHitUnitTest::RunTest(const FString&)
     const auto Reroll = Options[1]->AsObject()->GetStringField(TEXT("option_id"));
     const auto Choices = [&](int32 Attack, int32 Keep)
     {
-        const auto& Hit = State.NormalHit;
+        const auto& Hit = State.ScoutAttackRoll;
         return State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
-            State.Options[0].bAvailable && State.Options[1].bAvailable && Hit && Hit->Attack == Attack &&
+            State.Options[0].bAvailable && State.Options[1].bAvailable && Hit && Hit->bWound == bWound && Hit->Attack == Attack &&
             Hit->Die == 6 && Hit->Cost == 1 && Hit->Revision == State.ProjectionRevision &&
             Hit->GameId.Equals(TEXT("game-Test"), ESearchCase::CaseSensitive) &&
             Hit->RequestId.Equals(State.RequestId, ESearchCase::CaseSensitive) &&
@@ -1771,29 +1774,68 @@ bool FLiveCoreNormalHitUnitTest::RunTest(const FString&)
             !State.WeaponGroups && !State.Shooting && !State.OverwatchArmour && !State.ScoutAllocation &&
             !State.HitRoll && !State.SaveRoll && !State.WoundRoll && !State.AttackDice && !State.AttackCount;
     };
-    if (!TestTrue(TEXT("A can keep or reroll even a six"), Read() && Choices(1, 0))) { return false; }
+    if (!Test.TestTrue(TEXT("A can keep or reroll even a six"), Read() && Choices(1, 0))) { return false; }
     const FString First = State.RequestId;
     const auto Limits = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
     const auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
     Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
     Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
-    TestTrue(TEXT("Permuting options alone leaves the price with its issued ID"), Read() && Choices(1, 1));
+    Test.TestTrue(TEXT("Permuting options alone leaves the price with its issued ID"), Read() && Choices(1, 1));
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
-    TestTrue(TEXT("B waits without A's choices or die"), Read(TEXT("player-b")) &&
-        State.DecisionPresentation == Presentation::OtherActor && !State.NormalHit && State.Options.IsEmpty());
+    Test.TestTrue(TEXT("B waits without A's choices or die"), Read(TEXT("player-b")) &&
+        State.DecisionPresentation == Presentation::OtherActor && !State.ScoutAttackRoll && State.Options.IsEmpty());
     View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
-    TestTrue(TEXT("49.3 keeps the generic finite buttons in the issued order"), Read(TEXT("player-a"), ECoreProfile::Core493) &&
-        State.DecisionPresentation == Presentation::FiniteOptions && !State.NormalHit && State.Options.Num() == 2 &&
+    Test.TestTrue(TEXT("49.3 keeps the generic finite buttons in the issued order"), Read(TEXT("player-a"), ECoreProfile::Core493) &&
+        State.DecisionPresentation == Presentation::FiniteOptions && !State.ScoutAttackRoll && State.Options.Num() == 2 &&
         State.Options[0].bAvailable && State.Options[1].bAvailable &&
         State.Options[0].Id.Equals(Reroll, ESearchCase::CaseSensitive) && State.Options[1].Id.Equals(Decline, ESearchCase::CaseSensitive) &&
         State.FiniteOptionLabel(0).Equals(TEXT("Command Re-roll"), ESearchCase::CaseSensitive) &&
         State.FiniteOptionLabel(1).Equals(TEXT("Decline Stratagem Window"), ESearchCase::CaseSensitive));
-    if (!TestTrue(TEXT("The same face and option IDs belong to a new attack and request"),
-        LoadNormalHit(*this, Root, 6, 2) && Read() && Choices(2, 0) && !First.Equals(State.RequestId, ESearchCase::CaseSensitive)))
+    if (!Test.TestTrue(TEXT("The same face and option IDs belong to a new attack and request"),
+        LoadScoutReroll(Test, Root, 6, 2, bWound) && Read() && Choices(2, 0) && !First.Equals(State.RequestId, ESearchCase::CaseSensitive)))
     { return false; }
+    if (bWound)
+    {
+        const auto Fresh = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
+        const auto Payload = Fresh->GetObjectField(TEXT("payload"));
+        const auto Context = Payload->GetObjectField(TEXT("stratagem_context"));
+        const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+        const auto Roll = Trigger->GetObjectField(TEXT("dice_roll_state"));
+        const auto Reject = [&]() { return Read() && State.DecisionPresentation == Presentation::UnsupportedScoutAttackRoll &&
+            !State.ScoutAttackRoll && State.Options.IsEmpty(); };
+        Trigger->SetStringField(TEXT("roll_type"), TEXT("attack_sequence.hit"));
+        Test.TestTrue(TEXT("A hit trigger cannot replace a wound"), Reject());
+        Trigger->SetStringField(TEXT("roll_type"), TEXT("attack_sequence.wound"));
+        Roll->SetNumberField(TEXT("current_total"), 5);
+        Test.TestTrue(TEXT("Contradictory current wound face"), Reject());
+        Roll->SetNumberField(TEXT("current_total"), 6);
+        const auto Original = Roll->GetObjectField(TEXT("original_result"));
+        Original->SetStringField(TEXT("source"), TEXT("manual"));
+        Test.TestTrue(TEXT("Only the initial random wound die is supported"), Reject());
+        Original->SetStringField(TEXT("source"), TEXT("rng"));
+        Test.TestTrue(TEXT("Restored wound is selectable"), Read() && Choices(2, 0));
+        const auto Choice = Fresh->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"));
+        const auto Definition = Choice->GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition"));
+        Definition->SetArrayField(TEXT("eligible_roll_types"), {MakeShared<FJsonValueString>(TEXT("hit_roll"))});
+        Test.TestTrue(TEXT("Hit eligibility does not permit a wound re-roll"), Reject());
+    }
     InvalidateProjectionPresentation(State);
-    return TestTrue(TEXT("Invalidation clears the die and both buttons without submission"),
-        !State.NormalHit && State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.AcceptedActionCount == 0);
+    return Test.TestTrue(TEXT("Invalidation clears the die and both buttons without submission"),
+        !State.ScoutAttackRoll && State.Options.IsEmpty() && State.RequestId.IsEmpty() && State.AcceptedActionCount == 0);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalHitUnitTest,
+    "Warhammer.LiveCore.Unit.Shooting.NormalHit494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreNormalHitUnitTest::RunTest(const FString&)
+{
+    return CheckScoutAttackDie(*this, false);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutWoundUnitTest,
+    "Warhammer.LiveCore.Unit.Shooting.ScoutWound494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreScoutWoundUnitTest::RunTest(const FString&)
+{
+    return CheckScoutAttackDie(*this, true);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalHitMalformedTest,
@@ -1813,8 +1855,8 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
     { return ReadProjection(Wire, State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
     const auto Blocked = [&](const FString& Wire)
     {
-        return Read(Wire) && State.DecisionPresentation == Presentation::UnsupportedNormalHit &&
-            !State.NormalHit && State.Options.IsEmpty() && !State.OverwatchArmour && !State.HitRoll;
+        return Read(Wire) && State.DecisionPresentation == Presentation::UnsupportedScoutAttackRoll &&
+            !State.ScoutAttackRoll && State.Options.IsEmpty() && !State.OverwatchArmour && !State.HitRoll;
     };
     const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key, TSharedPtr<FJsonValue> Bad)
     {
@@ -1843,7 +1885,7 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
     const auto Limits = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
     const auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
     const FString Original = DeclarationWire(Root);
-    if (!TestTrue(TEXT("Original hit offer"), Read(Original) && State.NormalHit && State.NormalHit->Die == 3)) { return false; }
+    if (!TestTrue(TEXT("Original hit offer"), Read(Original) && State.ScoutAttackRoll && State.ScoutAttackRoll->Die == 3)) { return false; }
 
     Block(TEXT("Options identify the hit even without the outer details"), Pending, TEXT("payload"),
         MakeShared<FJsonValueObject>(MakeShared<FJsonObject>()));
@@ -1900,9 +1942,9 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
     TestTrue(TEXT("Zero attack index"), Blocked(ReplaceAll(TEXT(":attack-001"), TEXT(":attack-000"))));
     TestTrue(TEXT("Invalid attack index"), Blocked(ReplaceAll(TEXT(":attack-001"), TEXT(":attack-01X"))));
     TestTrue(TEXT("Rapid Fire third attack stays usable"), Read(ReplaceAll(TEXT(":attack-001"), TEXT(":attack-003"))) &&
-        State.NormalHit && State.NormalHit->Attack == 3 && State.Options.Num() == 2);
+        State.ScoutAttackRoll && State.ScoutAttackRoll->Attack == 3 && State.Options.Num() == 2);
     TestTrue(TEXT("Gathered rifle attack uses the issued ordinal"), Read(ReplaceAll(TEXT(":attack-001"), TEXT(":attack-012"))) &&
-        State.NormalHit && State.NormalHit->Attack == 12 && State.Options.Num() == 2);
+        State.ScoutAttackRoll && State.ScoutAttackRoll->Attack == 12 && State.Options.Num() == 2);
     TestTrue(TEXT("Invalid pool"), Blocked(ReplaceAll(TEXT(":pool-001"), TEXT(":pool-000"))));
     TestTrue(TEXT("Unsafe sequence"), Blocked(ReplaceAll(TEXT("attack-sequence:view-result-"), TEXT("attack-sequence:bad/"))));
     TestTrue(TEXT("Out-of-phase sequence"), Blocked(ReplaceAll(TEXT("attack-sequence:"), TEXT("out-of-phase-attack-sequence:"))));
@@ -1910,7 +1952,7 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
     TestTrue(TEXT("Consistently out of range"), LoadNormalHit(*this, InvalidDie, 7, 1) && Blocked(DeclarationWire(InvalidDie)));
     const auto Generic = [&](const FString& Wire)
     {
-        return Read(Wire) && State.DecisionPresentation == Presentation::FiniteOptions && !State.NormalHit &&
+        return Read(Wire) && State.DecisionPresentation == Presentation::FiniteOptions && !State.ScoutAttackRoll &&
             State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable &&
             State.Options[0].Id.Equals(Ids[0]->AsString(), ESearchCase::CaseSensitive) &&
             State.Options[1].Id.Equals(Ids[1]->AsString(), ESearchCase::CaseSensitive);
@@ -1927,7 +1969,7 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
     TestTrue(TEXT("An unrelated split on a Scout cannot enable ordinary actions"), Blocked(DeclarationWire(Root)));
     Token->RemoveField(TEXT("split_origin"));
     TestTrue(TEXT("Split checks use the original valid die"), Read(DeclarationWire(Root)) &&
-        State.NormalHit && State.NormalHit->Die == 3);
+        State.ScoutAttackRoll && State.ScoutAttackRoll->Die == 3);
 
     // Add a separate physical unit with two members from PreviousUnit.
     // The expected ID is independent of the client implementation.
@@ -2018,10 +2060,13 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
     }
     FString Wound = ReplaceAll(TEXT("attack_sequence.hit"), TEXT("attack_sequence.wound"));
     Wound.ReplaceInline(TEXT("Hit roll for"), TEXT("Wound roll for"), ESearchCase::CaseSensitive);
-    TestTrue(TEXT("The same rifle's wound roll remains generic"), Generic(Wound));
+    TestTrue(TEXT("The same rifle's wound roll identifies the current die"), Read(Wound) && State.ScoutAttackRoll &&
+        State.ScoutAttackRoll->bWound && State.ScoutAttackRoll->Attack == 1 && State.ScoutAttackRoll->Die == 3);
+    Wound.ReplaceInline(TEXT("Wound roll for"), TEXT("Hit roll for"), ESearchCase::CaseSensitive);
+    TestTrue(TEXT("A wound offer cannot use the hit reason"), Blocked(Wound));
     TestTrue(TEXT("An unrelated opponent retains both ordinary actions"),
         Generic(ReplaceAll(TEXT("army-beta:scout-redeploy-unit"), TEXT("army-beta:other-unit"))));
-    TestTrue(TEXT("A restored hit rebinds the die"), Read(Original) && State.NormalHit && State.NormalHit->Attack == 1);
+    TestTrue(TEXT("A restored hit rebinds the die"), Read(Original) && State.ScoutAttackRoll && State.ScoutAttackRoll->Attack == 1);
     return true;
 }
 

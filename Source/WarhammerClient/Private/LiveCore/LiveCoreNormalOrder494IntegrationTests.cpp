@@ -134,7 +134,8 @@ private:
             State.WeaponGroups || !Exact(State.RequestType, TEXT("use_stratagem")))
         { return Finish(TEXT("Expected a fresh unanswered decision after the one manual group selection.")); }
         const bool bOwn = State.DecisionPresentation == Presentation::FiniteOptions;
-        if (bA != bOwn || (bA && State.Options.Num() != 2))
+        if (bA != bOwn || bA != State.ScoutAttackRoll.IsSet() ||
+            (bA && (State.Options.Num() != 2 || State.ScoutAttackRoll->bWound || State.ScoutAttackRoll->Attack != 1)))
         { return Finish(TEXT("A should have the two Command Re-roll actions while B waits.")); }
         if (bOwn)
         {

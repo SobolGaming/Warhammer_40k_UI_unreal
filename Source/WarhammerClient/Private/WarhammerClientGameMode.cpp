@@ -569,7 +569,8 @@ public:
                     if (V.MissionReplacement.IsSet()) { return FText::FromString(TEXT("End of Command")); }
                     if (V.NewOrders.IsSet()) { return FText::FromString(TEXT("New Orders")); }
                     if (V.TacticalDraw.IsSet()) { return FText::FromString(TEXT("Draw Tactical missions")); }
-                    if (V.NormalHit.IsSet()) { return FText::FromString(TEXT("Bolt rifle hit roll")); }
+                    if (V.ScoutAttackRoll.IsSet())
+                    { return FText::FromString(V.ScoutAttackRoll->bWound ? TEXT("Bolt rifle wound roll") : TEXT("Bolt rifle hit roll")); }
                     if (V.OverwatchArmour.IsSet()) { return FText::FromString(TEXT("Armour save")); }
                     if (V.SaveRoll.IsSet()) { return FText::FromString(TEXT("Invulnerable save")); }
                     if (V.WoundRoll.IsSet()) { return FText::FromString(TEXT("Melee wound roll")); }
@@ -813,8 +814,8 @@ public:
                             return FText::FromString(TEXT("Cannot verify New Orders. Refresh to check your missions."));
                         case ELiveCoreDecisionPresentation::UnsupportedTacticalDraw:
                             return FText::FromString(TEXT("Cannot verify the mission draw. Refresh to check the current choice."));
-                        case ELiveCoreDecisionPresentation::UnsupportedNormalHit:
-                            return FText::FromString(TEXT("Cannot verify this Scout hit roll. Refresh to check the current choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedScoutAttackRoll:
+                            return FText::FromString(TEXT("Cannot verify this Scout attack roll. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour:
                             return FText::FromString(TEXT("Cannot verify this armour save. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedNormalGroups:
@@ -964,12 +965,12 @@ public:
                             {
                                 return FText::FromString(TEXT("Submit now draws your missions immediately. Open Session to read the full names of your active cards."));
                             }
-                            if (Value.NormalHit.IsSet())
+                            if (Value.ScoutAttackRoll.IsSet())
                             {
-                                const auto& Hit = Value.NormalHit.GetValue();
+                                const auto& Die = Value.ScoutAttackRoll.GetValue();
                                 return FText::FromString(FString::Printf(
-                                    TEXT("Shooter   /   %s\nAttack %d   /   Hit die   /   %d\n\nKeep this die for free or spend %d CP to re-roll it. Submit now applies the choice immediately."),
-                                    *Hit.TargetId, Hit.Attack, Hit.Die, Hit.Cost));
+                                    TEXT("Shooter   /   %s\nAttack %d   /   %s die   /   %d\n\nKeep this die for free or spend %d CP to re-roll it. Submit now applies the choice immediately."),
+                                    *Die.TargetId, Die.Attack, Die.bWound ? TEXT("Wound") : TEXT("Hit"), Die.Die, Die.Cost));
                             }
                             if (Value.OverwatchArmour.IsSet())
                             {
