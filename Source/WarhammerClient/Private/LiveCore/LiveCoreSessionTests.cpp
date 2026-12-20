@@ -1,4 +1,5 @@
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/LiveCoreCounterReview.h"
 #include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreDeploymentDraft.h"
 #include "LiveCore/LiveCoreDeploymentAim.h"
@@ -6174,6 +6175,190 @@ bool FLiveCoreOverwatch494Test::RunTest(const FString& Parameters)
     TestTrue(TEXT("Only one decline key, without a target, proposal or cost"), Body->Values.Num() == 1 &&
         Body->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive));
 
+    return true;
+}
+
+namespace
+{
+// Synthetic 49.4 catalog and public balances for the same two vehicles as the decline test.
+bool BuildCounterUseControl(FAutomationTestBase& Test, FPileInControl& C)
+{
+    if (!BuildCounterControl(Test, C)) { return false; }
+    C.Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    C.View->SetArrayField(TEXT("nested_interaction_requests"), {});
+    const auto Units = C.View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Models = C.View->GetObjectField(TEXT("model_display_by_id"));
+    for (const auto& Card : {Units->GetObjectField(*C.Unit), Units->GetObjectField(*C.Target),
+        Models->GetObjectField(TEXT("m1")), Models->GetObjectField(TEXT("m5"))})
+    { Card->SetStringField(TEXT("datasheet_id"), TEXT("000002642")); }
+
+    const auto UI = C.Pending->GetObjectField(TEXT("interaction"));
+    for (const auto& Part : {UI->GetObjectField(TEXT("constraints")), UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject()})
+    {
+        Part->SetStringField(TEXT("proposal_schema_ref"), TEXT("proposal-payload.schema.json#/$defs/stratagem_target_submission"));
+    }
+    const auto Catalog = C.Proposal->GetObjectField(TEXT("catalog_record"));
+    const auto Definition = Catalog->GetObjectField(TEXT("definition"));
+    Catalog->SetStringField(TEXT("record_id"), TEXT("view-record-") + FString::ChrN(64, TEXT('e')));
+    Definition->SetStringField(TEXT("when_descriptor"),
+        TEXT("Fight step of your opponent's Fight phase, just after an enemy unit has resolved its attacks."));
+    Definition->SetStringField(TEXT("target_descriptor"), TEXT("one eligible unit from the player's army that can fight"));
+    Definition->SetStringField(TEXT("effect_descriptor"), TEXT("the target unit fights next"));
+    Definition->SetStringField(TEXT("restrictions_descriptor"), TEXT("matched play same stratagem per phase"));
+    const auto Policy = Definition->GetObjectField(TEXT("restriction_policy"));
+    Policy->SetBoolField(TEXT("same_unit_target_per_phase"), true);
+    for (const TCHAR* Flag : {TEXT("once_per_turn"), TEXT("once_per_battle"), TEXT("once_per_target_per_phase"),
+        TEXT("allow_battle_shocked_targets")})
+    { Policy->SetBoolField(Flag, false); }
+    for (bool bCommand : {true, false})
+    {
+        TArray<TSharedPtr<FJsonValue>> Rows;
+        for (const TCHAR* Player : {TEXT("player-a"), TEXT("player-b")})
+        {
+            auto Row = MakeShared<FJsonObject>();
+            Row->SetStringField(TEXT("player_id"), Player);
+            Row->SetNumberField(bCommand ? TEXT("command_points") : TEXT("victory_points"), bCommand ? 2 : 0);
+            Row->SetArrayField(TEXT("transactions"), {});
+            Rows.Add(MakeShared<FJsonValueObject>(Row));
+        }
+        C.View->SetArrayField(bCommand ? TEXT("public_command_point_ledgers") : TEXT("public_victory_point_ledgers"), MoveTemp(Rows));
+    }
+    return true;
+}
+}
+
+// Reuse the actual parser in the blocked-transport session tests.
+namespace LiveCoreCounterTest
+{
+FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId)
+{
+    FPileInControl C;
+    if (!BuildCounterUseControl(Test, C)) { return {}; }
+    C.Root->SetStringField(TEXT("session_id"), SessionId);
+    const auto Timing = C.Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("reaction_window"))
+        ->GetObjectField(TEXT("timing_window"));
+    for (const auto& Row : {C.Root, C.View, C.Proposal->GetObjectField(TEXT("context")), Timing})
+    { Row->SetStringField(TEXT("game_id"), GameId); }
+    return Serialize(C.Root.ToSharedRef());
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCounterBinding494Test,
+    "Warhammer.LiveCore.Unit.Fight.CounterBinding494", LiveSessionTestFlags)
+bool FLiveCoreCounterBinding494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreProtocol;
+    FPileInControl C;
+    if (!BuildCounterUseControl(*this, C)) { return false; }
+    FLiveCoreCounterReview Review;
+    TestFalse(TEXT("49.3 cannot review a target"), Review.Begin(C.State));
+    FString Error;
+    auto Read = [&]()
+    {
+        return ReadProjection(Serialize(C.Root.ToSharedRef()), C.State.SessionId, C.State, Error, C.Actor,
+            TEXT("game-1"), nullptr, nullptr, ECoreProfile::Core494);
+    };
+    if (!TestTrue(TEXT("Only the current eligible Lord can be reviewed"), Read() && C.State.Counteroffensive &&
+        C.State.Counteroffensive->Binding && C.State.Counteroffensive->EligibleUnitId == C.Unit &&
+        C.State.Counteroffensive->Cost == 2 && C.State.PublicPoints && C.State.PublicPoints->CommandA == 2 &&
+        C.State.CurrentDecline() && Review.Begin(C.State) && Review.Matches(C.State) && !Review.Begin(C.State)))
+    { return false; }
+    const auto First = C.State.Counteroffensive;
+    const FString Id = TEXT("use-counter-494");
+    Review.Cancel();
+    TestTrue(TEXT("Cancel restores the two choices without a mutation"), !Review.Matches(C.State) &&
+        C.State.AcceptedActionCount == 0 && !MakeStratagemDecline(C.State, *First, Id).IsEmpty() && Review.Begin(C.State));
+    if (!TestTrue(TEXT("Same revision refresh invalidates review and command"), Read() && C.State.Counteroffensive &&
+        C.State.ProjectionRevision == First->Revision && !Review.Matches(C.State) &&
+        MakeCounteroffensiveCommand(C.State, *First, Id).IsEmpty())) { return false; }
+    Review.Cancel();
+    const auto Current = C.State.Counteroffensive;
+    const auto Copy = *Current;
+    TestTrue(TEXT("No copied offer or malformed command ID"), MakeCounteroffensiveCommand(C.State, Copy, Id).IsEmpty() &&
+        MakeCounteroffensiveCommand(C.State, *Current, TEXT("bad id")).IsEmpty());
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("Current session, request, command and exact player revision"),
+        E01::ReadCommandEnvelope(MakeCounteroffensiveCommand(C.State, *Current, Id), Envelope, ParseError, E01::EWireProfile::Contract49) &&
+        Envelope.ExpectedSessionRevision == 79 && Envelope.SessionId.Equals(C.State.SessionId, ESearchCase::CaseSensitive) &&
+        Envelope.RequestId && Envelope.RequestId->Equals(C.Request, ESearchCase::CaseSensitive) &&
+        Envelope.CommandId.Equals(Id, ESearchCase::CaseSensitive) && Envelope.ResultId &&
+        Envelope.ResultId->Equals(Id + TEXT("-result"), ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto Proposal = Payload->GetObjectField(TEXT("proposal"));
+    const auto Target = Proposal->GetObjectField(TEXT("target_binding"));
+    TestTrue(TEXT("One nested five-field proposal with explicit null effect and one friendly binding"),
+        Payload->Values.Num() == 1 && Proposal->Values.Num() == 5 && Target->Values.Num() == 3 &&
+        Proposal->GetStringField(TEXT("proposal_kind")).Equals(TEXT("stratagem_target_binding"), ESearchCase::CaseSensitive) &&
+        Proposal->HasTypedField<EJson::Null>(TEXT("effect_selection")) &&
+        Target->GetStringField(TEXT("target_kind")).Equals(TEXT("friendly_unit"), ESearchCase::CaseSensitive) &&
+        Target->GetStringField(TEXT("target_player_id")).Equals(C.Actor, ESearchCase::CaseSensitive) &&
+        Target->GetStringField(TEXT("target_unit_instance_id")).Equals(C.Unit, ESearchCase::CaseSensitive));
+    for (const TCHAR* Key : {TEXT("context"), TEXT("catalog_record")})
+    {
+        const auto Issued = C.Proposal->TryGetField(Key);
+        const auto Sent = Proposal->TryGetField(Key);
+        TestTrue(TEXT("Preserve each complete issued object"), Issued && Sent && FJsonValue::CompareEqual(*Issued, *Sent));
+    }
+    auto Block = [&](const TCHAR* Label, auto Mutate)
+    {
+        auto Changed = C.State;
+        Mutate(Changed);
+        TestTrue(Label, !Review.Begin(Changed) && MakeCounteroffensiveCommand(Changed, *Current, Id).IsEmpty());
+    };
+    Block(TEXT("Session mismatch"), [](auto& S) { S.SessionId += TEXT("-other"); });
+    Block(TEXT("Viewer mismatch"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Block(TEXT("Request mismatch"), [](auto& S) { S.RequestId += TEXT("-other"); });
+    Block(TEXT("Session revision drift"), [](auto& S) { ++S.SessionRevision; });
+    Block(TEXT("Projection drift"), [](auto& S) { ++S.ProjectionVersion; });
+    Block(TEXT("Stale points"), [](auto& S) { ++S.PublicPoints->ProjectionVersion; });
+    Block(TEXT("Busy"), [](auto& S) { S.bBusy = true; });
+    Block(TEXT("Unknown"), [](auto& S) { S.bUnknown = true; });
+    Block(TEXT("Reconcile"), [](auto& S) { S.bCanReconcile = true; });
+    Block(TEXT("Privacy screen"), [](auto& S) { S.bHandoffPending = true; });
+
+    const auto Balance = C.View->GetArrayField(TEXT("public_command_point_ledgers"))[0]->AsObject();
+    Balance->SetNumberField(TEXT("command_points"), 1);
+    TestTrue(TEXT("Unreviewed balance keeps only decline"), Read() && C.State.CurrentDecline() && !Review.Begin(C.State));
+    Balance->SetNumberField(TEXT("command_points"), 3);
+    TestTrue(TEXT("Only the exact 2 CP case can be reviewed"), Read() && C.State.CurrentDecline() && !Review.Begin(C.State));
+    Balance->SetNumberField(TEXT("command_points"), 2);
+    const auto Catalog = C.Proposal->GetObjectField(TEXT("catalog_record"));
+    const auto Definition = Catalog->GetObjectField(TEXT("definition"));
+    const auto Policy = Definition->GetObjectField(TEXT("restriction_policy"));
+    Policy->SetBoolField(TEXT("once_per_target_per_phase"), true);
+    TestTrue(TEXT("An unexpected restriction blocks payment"), Read() && C.State.CurrentDecline() && !Review.Begin(C.State));
+    Policy->SetBoolField(TEXT("once_per_target_per_phase"), false);
+    const FString TriggerText = Definition->GetStringField(TEXT("when_descriptor"));
+    Definition->SetStringField(TEXT("when_descriptor"), TEXT("Different timing"));
+    TestTrue(TEXT("Changed timing text blocks payment"), Read() && C.State.CurrentDecline() && !Review.Begin(C.State));
+    Definition->SetStringField(TEXT("when_descriptor"), TriggerText);
+    TestTrue(TEXT("The original offer still binds"), Read() && CanReviewCounteroffensive(C.State));
+    const FString IssuedRecord = Catalog->GetStringField(TEXT("record_id"));
+    const FString SourceId = Definition->GetStringField(TEXT("source_id"));
+    for (const FString& Invalid : {SourceId, TEXT("view-record-") + FString::ChrN(63, TEXT('e')),
+        TEXT("view-request-") + FString::ChrN(64, TEXT('e')), TEXT("view-record-") + FString::ChrN(64, TEXT('G'))})
+    {
+        Catalog->SetStringField(TEXT("record_id"), Invalid);
+        TestTrue(TEXT("A source ID or malformed record cannot be sent"), Read() &&
+            C.State.CurrentDecline() && !Review.Begin(C.State));
+    }
+    Catalog->SetStringField(TEXT("record_id"), IssuedRecord);
+    Definition->SetStringField(TEXT("source_id"), IssuedRecord);
+    TestTrue(TEXT("The catalog alias cannot replace the rule source"), Read() && !Review.Begin(C.State));
+    Definition->SetStringField(TEXT("source_id"), SourceId);
+    TestTrue(TEXT("The two issued identities restore review"), Read() && CanReviewCounteroffensive(C.State));
+    const auto Trigger = C.Proposal->GetObjectField(TEXT("context"))->GetObjectField(TEXT("trigger_payload"));
+    Trigger->SetArrayField(TEXT("eligible_unit_instance_ids"),
+        {MakeShared<FJsonValueString>(C.Unit), MakeShared<FJsonValueString>(C.Target)});
+    TestTrue(TEXT("Multiple eligible IDs cannot arm a preselected target"), Read() && !Review.Begin(C.State));
+    Trigger->SetArrayField(TEXT("eligible_unit_instance_ids"), {MakeShared<FJsonValueString>(C.Target)});
+    TestTrue(TEXT("An enemy ID cannot be bound"), Read() && !Review.Begin(C.State));
+    Trigger->SetArrayField(TEXT("eligible_unit_instance_ids"), {MakeShared<FJsonValueString>(C.Unit)});
+    C.Actor = TEXT("player-b");
+    C.View->SetStringField(TEXT("viewer_player_id"), C.Actor);
+    TestTrue(TEXT("B cannot review A's offer"), Read() && !C.State.Counteroffensive && !Review.Begin(C.State));
     return true;
 }
 

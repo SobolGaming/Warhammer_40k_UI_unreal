@@ -8,7 +8,9 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 **[End of turn scoring order](docs/development/p5-score-order.md)** lets B choose whether Outmanoeuvre or fixed Bring It Down resolves first when both are due after the Fight. Core handles the scoring. The [public points display](docs/development/p5-public-points.md) above the mission shows both players’ command points (CP) and victory points (VP). It clears while a view reloads or changes hands.
 
-**[Decline Counteroffensive on Core 49.4.0](docs/development/p5-counteroffensive-494.md)** after the opposing Lord of Skulls fights. A can inspect the eligible vehicle, decline the response without spending 2 CP and continue to Remaining Combats. Target submission remains unavailable.
+**[Use Counteroffensive on Core 49.4.0](docs/development/p5-counteroffensive-use-494.md)** with the eligible Lord of Skulls. Review the target and 2 CP cost, then cancel or confirm once. The client waits for Core to spend the points and issue the next action.
+
+**[Decline Counteroffensive on Core 49.4.0](docs/development/p5-counteroffensive-494.md)** after the opposing Lord of Skulls fights. A can inspect the eligible vehicle, decline the response without spending 2 CP and continue to Remaining Combats. Target submission is limited to the reviewed 2 CP response above.
 
 **[Counteroffensive diagnostic on 49.3.0](docs/development/p5-counteroffensive.md)** shows the eligible vehicle and CP price after the enemy fights. This earlier Core blocks the documented decline. Test once in a disposable game and expect the reaction to remain open. See [Core #868](https://github.com/SobolGaming/Warhammer_40k_AI/issues/868).
 

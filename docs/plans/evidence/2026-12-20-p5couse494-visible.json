@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "aaa5b8664d2d1a7961c5bcb83b0c115c6117465e",
+  "criteria": "c9db9f7b63d6cb162aa5f4f1b2e442546c53681b",
+  "runtimeSource": "76f1ae69ce51254b0142fc0bfd7a58d31ffed84d",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 994537649,
+    "executableSha256": "893d2d9ae516bab45a0d1b384b1ce7dd975114bb19fc0f78aac165ab783dbab4",
+    "inventory": {
+      "privatePath": ".local/development/p5couse494-outside-copy.json",
+      "sha256": "d57ea00914acabce15b832c607f5b0963bba86f13643457676bd1b5944aebde8"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5couse494-package-result.json",
+      "sha256": "7b05f4b28dcb59f491775752aa1d9717e93f2214cfeee1045e34c81c7ec509c2"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "7bd3c37068c6ed83ca305c07dfc5d06a31995737",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5couse494-visible-20261220T102850Z-81f5eaf0780946bebe9024bd005df5db/result.json",
+    "sha256": "7a71851435a13a97b4d3d3c5ef568d28f6351df40ea41a0c6f15f6615b879052"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T10:28:50.6369057Z",
+    "finishedUtc": "2026-12-20T10:31:13.1497675Z",
+    "gameLifetimeSeconds": 139.7292956,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 20,
+    "index": {
+      "privatePath": ".local/development/p5couse494-visible-captures/index.json",
+      "sha256": "8e2350e465c69edce9ee6de0309df8e7b5ef23b2ef58f1574540cb91c6fc20d4"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5couse494-screen-verify.json",
+    "sha256": "043360293c446f56e8d2ffd78818d0723e9761bffd9b5dc549a0d33292236283"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5couse494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T10:31:17.1717585Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5couse494-visible-20261220T102850Z-81f5eaf0780946bebe9024bd005df5db/native.log",
+    "sha256": "46748a60c29bf90c49cb746e28c5f12377594389f05cd5ffcc60f8f922203477"
+  },
+  "closeMarkers": 1,
+  "P5-COUSE494-V1": "At 1201 × 721, A saw both vehicles, B’s Fight phase, the eligible Lord and the 2 CP cost. Cancel restored both actions at revision 461 with zero acceptances and 2 CP each. Handing off during a second review hid the board and session. B could only wait. Returning privately to A restored the original choice without confirmation.",
+  "P5-COUSE494-V2": "A reviewed again and confirmed once. The controls cleared during dispatch. HTTP 200 and one acceptance advanced A’s revision to 469. A had 0 CP and B retained 2. The inspector showed 18 of 24 wounds for A and 24 of 24 for B. The new melee declaration offered Strike and Sweep. Neither was selected.",
+  "limits": "Windows x64. One issued Counteroffensive activation only. No melee submission, other targets or discounts. Linux remains untested."
+}

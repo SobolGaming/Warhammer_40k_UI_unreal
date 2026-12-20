@@ -572,10 +572,12 @@ struct FLiveCoreDeclineOffer
     bool bDiagnostic = true;
 };
 
+struct FLiveCoreCounterBinding;
 struct FLiveCoreCounterOffer : FLiveCoreDeclineOffer
 {
     FString EligibleUnitId;
     int32 Cost = 0;
+    TSharedPtr<const FLiveCoreCounterBinding> Binding = nullptr;
 };
 
 // Presentation of the authenticated projection only; never a second legality path.
@@ -803,6 +805,8 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
     const TArray<int32>& Selected, ELiveCoreShootingChoice Choice = ELiveCoreShootingChoice::Fire);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
 FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId);
+bool CanReviewCounteroffensive(const FLiveCoreState& State);
+FString MakeCounteroffensiveCommand(const FLiveCoreState& State, const FLiveCoreCounterOffer& Offer, const FString& CommandId);
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
     const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered);
 }
@@ -847,6 +851,8 @@ public:
     FSimpleDelegate OnChanged;
 
 private:
+    friend class FLiveCoreCounterReview;
+    bool SubmitCounteroffensive(const FLiveCoreCounterOffer& Offer);
     enum class ECredential { Administrator, Player };
     struct FPendingCommand
     {
@@ -860,6 +866,7 @@ private:
         TOptional<FLiveCoreDeploymentRequest> Deployment;
         FString InvalidDeploymentResponse;
         bool bStratagemDecline = false;
+        bool bCounterUse = false;
         TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;

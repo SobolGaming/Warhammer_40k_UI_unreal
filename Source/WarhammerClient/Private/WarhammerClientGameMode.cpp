@@ -4,6 +4,7 @@
 #include "LiveCore/LiveCoreViewport.h"
 #include "LiveCore/LiveCoreShootingReview.h"
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/LiveCoreCounterReview.h"
 #include "LiveCore/LiveCoreCamera.h"
 #include "LiveCore/LiveCoreDeploymentAim.h"
 #include "LiveCore/LiveCoreDeploymentDraft.h"
@@ -563,6 +564,8 @@ public:
                     if (V.HitRoll.IsSet()) { return FText::FromString(TEXT("Melee hit roll")); }
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
+                    if (LiveCoreProtocol::CanReviewCounteroffensive(V))
+                    { return FText::FromString(ReviewingCounter.Matches(V) ? TEXT("Review Counteroffensive") : TEXT("Counteroffensive")); }
                     if (V.Melee)
                     { return FText::FromString(ReviewingMelee.Pin() == V.Melee ? TEXT("Review melee") : TEXT("Declare melee")); }
                     if (V.Shooting)
@@ -635,6 +638,17 @@ public:
                             if (!Value.Counteroffensive) { return FText::GetEmpty(); }
                             if (!Value.Counteroffensive->bDiagnostic)
                             {
+                                if (LiveCoreProtocol::CanReviewCounteroffensive(Value))
+                                {
+                                    const auto& Offer = *Value.Counteroffensive;
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("B's Fight phase. B has fought. A's Lord of Skulls can fight next.\n")
+                                        TEXT("Target    %s\nA has %d CP    /    Cost %d CP\n%s"),
+                                        *Offer.EligibleUnitId, Value.PublicPoints->CommandA, Offer.Cost,
+                                        ReviewingCounter.Matches(Value)
+                                            ? TEXT("Confirm to spend the CP on this unit. Cancel to go back.")
+                                            : TEXT("Review before spending. Decline to keep your CP.")));
+                                }
                                 return FText::FromString(FString::Printf(
                                     TEXT("Counteroffensive   /   %d CP\nB's Fight phase. B has fought. A may respond.\n")
                                     TEXT("A's eligible Lord of Skulls    %s\n")
@@ -1617,6 +1631,59 @@ public:
         }
     }
 
+    FLiveCoreCounterReview ReviewingCounter;
+
+    enum class ECounterAction : uint8 { Review, Cancel, Confirm, Decline };
+
+    FReply CounterAction(ECounterAction Action, uint64 Version)
+    {
+        if (!Scene || !Scene->Session || Version != EditorVersion || EditorProjection != State().ProjectionVersion ||
+            !LiveCoreProtocol::CanReviewCounteroffensive(State())) { return FReply::Handled(); }
+        const bool bReview = Action == ECounterAction::Confirm || Action == ECounterAction::Cancel;
+        if (bReview != ReviewingCounter.Matches(State())) { return FReply::Handled(); }
+        if (Action == ECounterAction::Confirm)
+        {
+            ReviewingCounter.Confirm(*Scene->Session);
+            return FReply::Handled();
+        }
+        if (Action == ECounterAction::Decline)
+        {
+            const auto Current = State().Counteroffensive;
+            Scene->Session->DeclineStratagem(*Current);
+            return FReply::Handled();
+        }
+        if (Action == ECounterAction::Cancel) { ReviewingCounter.Cancel(); }
+        else if (!ReviewingCounter.Begin(State())) { return FReply::Handled(); }
+        RefreshOptions();
+        OrdersScroll->ScrollToStart();
+        return FReply::Handled();
+    }
+
+    void AddCounteroffensive()
+    {
+        using namespace LiveHud;
+        const auto Choice = [this](const FString& Text, ECounterAction Action, bool bPrimary)
+        {
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SNew(SButton).ButtonStyle(Button(bPrimary)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
+                .OnClicked(this, &SLiveCorePanel::CounterAction, Action, EditorVersion)
+                [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bPrimary ? Ink : Ice).AutoWrapText(true)
+                    .Text(FText::FromString(Text))]];
+        };
+        const int32 Cost = State().Counteroffensive->Cost;
+        if (ReviewingCounter.Matches(State()))
+        {
+            // Keep confirmation away from the original Use button.
+            Choice(TEXT("Cancel"), ECounterAction::Cancel, false);
+            Choice(FString::Printf(TEXT("Confirm • Spend %d CP"), Cost), ECounterAction::Confirm, true);
+        }
+        else
+        {
+            Choice(FString::Printf(TEXT("Use Counteroffensive • %d CP"), Cost), ECounterAction::Review, true);
+            Choice(TEXT("Decline Counteroffensive"), ECounterAction::Decline, false);
+        }
+    }
+
     void RefreshOptions()
     {
         // Keep the attached identity available for ordinary select/copy without
@@ -1637,7 +1704,11 @@ public:
         {
             AddShooting();
         }
-        if (const auto Decline = State().CurrentDecline())
+        if (LiveCoreProtocol::CanReviewCounteroffensive(State()))
+        {
+            AddCounteroffensive();
+        }
+        else if (const auto Decline = State().CurrentDecline())
         {
             const TWeakPtr<const FLiveCoreDeclineOffer> Offer = Decline;
             const TCHAR* DeclineLabel = Decline->bDiagnostic ? TEXT("Send decline now (diagnostic)") :
@@ -1725,6 +1796,7 @@ public:
             IntelScroll->ScrollToStart();
         }
         if (State().bBusy || State().bHandoffPending) { OrdersScroll->ScrollToStart(); }
+        ReviewingCounter.Cancel();
         ReviewingMelee.Reset();
         SelectedProfile = INDEX_NONE;
         ReviewingShot.Cancel();

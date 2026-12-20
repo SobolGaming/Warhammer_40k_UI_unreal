@@ -1,0 +1,231 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "aaa5b8664d2d1a7961c5bcb83b0c115c6117465e",
+  "criteria": "c9db9f7b63d6cb162aa5f4f1b2e442546c53681b",
+  "runtimeSource": "76f1ae69ce51254b0142fc0bfd7a58d31ffed84d",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 994537649,
+    "executableSha256": "893d2d9ae516bab45a0d1b384b1ce7dd975114bb19fc0f78aac165ab783dbab4",
+    "inventory": {
+      "privatePath": ".local/development/p5couse494-outside-copy.json",
+      "sha256": "d57ea00914acabce15b832c607f5b0963bba86f13643457676bd1b5944aebde8"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5couse494-package-result.json",
+      "sha256": "7b05f4b28dcb59f491775752aa1d9717e93f2214cfeee1045e34c81c7ec509c2"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T095329Z-86a7df19/uat-stdout.log",
+      "sha256": "5890d21a22927dde0a0b88512b5fbd7cc443d44eaf5faad077f94bd0088c0bc7"
+    },
+    "startedUtc": "2026-12-20T09:53:29.2884242Z",
+    "finishedUtc": "2026-12-20T09:54:36.4499941Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 38,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 31,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5couse494-offline.json",
+    "sha256": "0694f155f6e9061c209e45c93db8d7fcc1e595594118189598b91b3a9aafdcd5"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T095541Z-dafbbae187174d8eb2a3849bfc01e23c/result.json",
+        "sha256": "42b6ad96039da72b5f2944ed7ac67c98b277057be951f814ccd5c1e1071bdd59"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T100023Z-84562322b990406abb61be2fc3dcdf60/result.json",
+        "sha256": "ca408afc28f91fc785d2bf0fdec174c359ebecba3fd7a42482b17efccc04f993"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T100024Z-82deaeb22c074f80be899ec9d08ba19b/receipt.json",
+        "sha256": "b4fa364a0998194e7906dd2883ba8dfb98a7d97d7c1c5486b84ee561033d96b2"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 213,
+      "report": {
+        "privatePath": ".local/development/p5couse494-unit-20261220T095440Z/result.json",
+        "sha256": "a35c4c5013634a9d88465a477614602b08e4e9052d27213f87f6df549db9dc9b"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T100115Z-09853cf6b89f4d08a1fda533f08231e7/result.json",
+        "sha256": "6c830b93ad9a17a5b536f095ad90f8a417649679a23bf1248233fe3d9a7f9cbe"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5couse494-attach-result.json",
+        "sha256": "7729e90d155b44e6ea9f5ab96e6eb52d4ce27664b4c5758d787cdef01016f510"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T100101Z-370395259a9e473186ae4c48551aa56c/receipt.json",
+        "sha256": "4ab20a3aa89ec8e90467044feb21df3c5fe0541548dffba13edd59c3eb123457"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T100139Z-aad18518d3d54b368f20089ce303cd30/result.json",
+        "sha256": "12ac13cd066b5fce99cc5913c942d12ff506b30a18f4db72c051c960d4cb541b"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T100140Z-139eb155eabc444a951e4dfd05599cea/receipt.json",
+        "sha256": "bbfbbd8fcc3510882e0ce4a062d6299549ecc7b34ae7e22e0463fed3b3a482f9"
+      }
+    },
+    "CounterDecline494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5couse494-legacy-ingress-20261220T101042Z/result.json",
+        "sha256": "f166ca3c3b06ebf1cecf725532035822b76091770ff0b48a441da6ce126bb17b"
+      },
+      "resultSummary": "PASS - both histories confirm one decline, no spend or use, unchanged vehicles and A's Fight choice.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5couse494-legacy-real-recovery-check.json",
+        "sha256": "40433a6f0e9d20e704c5898eb0d010ebbd83f11bb9ccbc765567979536aa3ce5"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T100215Z-287d44785e444bdd9d55fda6c434b657/receipt.json",
+        "sha256": "851b30dee429a09b417ebe685e210e0097a7b18068b6c4274a393126f0be1c4e"
+      }
+    },
+    "CounterUse494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5couse494-ingress-20261220T101912Z/result.json",
+        "sha256": "a6a7703e497e8336a876d4cf2b040f3c5178da65a5ea2d0502d5673614acdf97"
+      },
+      "resultSummary": "PASS - both histories confirm one 2 CP use, unchanged vehicles and A's pending melee declaration.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5couse494-real-recovery-check.json",
+        "sha256": "8ae11522f0800409b3c6c66c79508420156f00efab8e57fec162174bf67f32d4"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T101126Z-9c80a744971348e587cf8cf298f196e0/receipt.json",
+        "sha256": "c6866b4628a3cb58153e94e3916974d1dc6806a2d54c377c95ae73f874c35855"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 555,
+    "report": {
+      "privatePath": ".local/development/p5couse494-verifier.json",
+      "sha256": "43494edb780568c0448e31673221b70981be678511cb6510c6dab0baffbbffae"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1017,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5couse494-code.md",
+      "sha256": "6727782fc8784def2d35d8b9a4717177140c01d4e08db58f1924c3036f7efee8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5couse494-req.md",
+      "sha256": "f3797e134bbdab2b6968c1e9241d88a2a70ec0a7d66d7025c38daedf3e185bf4"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-counteroffensive-use-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "The successful 49.4.0 path covers the Counteroffensive activation and decline only. No subsequent melee submission or Linux.",
+  "compiler": "No C4701 in this build log.",
+  "contractProbe": {
+    "result": "One HTTP proposal accepted in a separate game. A and B both saw eight events including one spend, one use, the interrupt and the unanswered melee declaration.",
+    "owner": {
+      "privatePath": ".local/development/core-host/20261220T092010Z-f49fd35947b745488a1fff999264aa22/receipt.json",
+      "sha256": "aca461395d7f216dcd35bf5b16af5d9d9505150a5fe2b83829727a1bbd7cc9ed"
+    },
+    "script": {
+      "privatePath": ".local/development/ending-draft/co494-target-fixture/probe.py",
+      "sha256": "4db43490f4c712680bdb0d82d68a3fb2a86a5a431681d79bbc46166559845eef"
+    }
+  },
+  "previousAttempt": {
+    "source": "5ffbb53d4c4827cf582edff25c9758f71ca5083b",
+    "result": "FAILED",
+    "failure": "Live paid-use test stopped before the first review. Core received only session and projection reads after fixture preparation.",
+    "repair": "The client now uses Core’s viewer-scoped record ID and separately verifies the rule source. Tests reject raw or malformed IDs, wrong source, balance, descriptor and policy.",
+    "failedReport": {
+      "privatePath": ".local/development/p5couse494-ingress-20261220T094828Z/report/index.json",
+      "sha256": "5776bc828a34ab771499ff65901a84aa855cd8c65438c9e05c9a3c0fc2385444"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261220T094115Z-ece80ca973e9496aa16b4ef28e945621/receipt.json",
+      "sha256": "e655d2dba0666783920299c4971c507e66ef68b439707b08fa457ca06c5c5ab3"
+    },
+    "originalReports": [
+      {
+        "privatePath": ".local/development/p5couse494-initial-5ffbb53/p5couse494-code.md",
+        "sha256": "663e06f866815a4d43bbc8663b003fb1b964267b614621ae8f449e7fe62ed022"
+      },
+      {
+        "privatePath": ".local/development/p5couse494-initial-5ffbb53/p5couse494-req.md",
+        "sha256": "8f19b5f48235594194907abc5210523a0d15d4cce20fa66f55ea965ab46148c0"
+      },
+      {
+        "privatePath": ".local/development/p5couse494-initial-5ffbb53/p5couse494-package-result.json",
+        "sha256": "3f39fe9dd226811e1262421f22c9a8c1f8e6977e20242351d9883eb4cc88a0b6"
+      },
+      {
+        "privatePath": ".local/development/p5couse494-initial-5ffbb53/p5couse494-unit-summary.json",
+        "sha256": "5725b64704053bdabaebc93a801fe6fd303b3b16cf8a1d95e23c8f7b342eb38e"
+      },
+      {
+        "privatePath": ".local/development/p5couse494-initial-5ffbb53/p5couse494-verifier.json",
+        "sha256": "dbb4a1603c39b21e42a0df16c813ccf08a64ec34bf4d6ece72cd89699b2e6370"
+      },
+      {
+        "privatePath": ".local/development/p5couse494-initial-5ffbb53/p5couse494-offline.json",
+        "sha256": "26ab8400134153b4970f42a3f5eba50dcef8bf06dedb515e61509ea9164407f2"
+      },
+      {
+        "privatePath": ".local/development/p5couse494-initial-5ffbb53/p5couse494-legacy-ingress-summary.json",
+        "sha256": "0a32f2273615b04121d526749d79f08c1b8edd174d23616301148b72cb78395a"
+      }
+    ]
+  },
+  "projectedCatalogCheck": {
+    "result": "The live record differed from both the public source and the raw rule record. All 15 definition fields matched. No payment attempted in this diagnostic.",
+    "owner": {
+      "privatePath": ".local/development/core-host/20261220T094956Z-5fe9d7708a1d425b8824d20e4023c685/receipt.json",
+      "sha256": "d74acab26d6be96164f0cda6adee96fd8345f96a47f790af3fb5e55829a4de6c"
+    },
+    "script": {
+      "privatePath": ".local/development/ending-draft/co494-target-fixture/compare.py",
+      "sha256": "1f733f0cf1cfa59ecd043ab4d9a694d24f93d1b5f7892819d7fa8c3fa2a2e16c"
+    }
+  }
+}
