@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 423, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 424, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-BF3 — Move five Rangers under Swift as the Wind
+
+[PR #90](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/90) merged at 2026-12-20 07:09:26 UTC as `8d7ad3a7299dbb596a61dd1c730a1993998271c7`. Branch `codex/p4-swift-as-the-wind` starts there. Use Core 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Extend [Battle Focus](../development/p4-battle-focus.md) to a Normal Move with the second grant. Leave Advance, other unit configurations, maximum distance and the Overwatch response outside this milestone.
+
+### Implementation
+
+- [ ] Let A choose Swift for one Battle Focus token and see the 2-inch bonus through phase end. Keep Flitting Shadows distinct. Require the current actor, issued grant, original movement action, board and five eligible Ranger models. Withhold contradictory offers.
+- [ ] Support five direct paths. Review and edit the endpoints together, then explicitly confirm one Normal Move. Clear stale drafts on refresh, handoff or submission. Core resolves legality and movement.
+- [ ] Check each player’s history for the Swift selection, token cost, time-limited effect, five paths, stationary Forgefiend, unchanged CP and VP and B’s unbound Fire Overwatch offer.
+
+### Verification
+
+- [ ] Run independent CODE and requirements reviews, offline checks, Windows Editor and Game builds, Unit and Camera, Resources, Managed, Attach and the dedicated `Warhammer.LiveCore.Shooting.SwiftSession` test.
+- [ ] **P4SWIFT-V1 — Choose Swift as the Wind.** Open as A and check both grants and decline, prices, effects and unchanged options after refresh. Verify B cannot act after private handoff. Return to A and select Swift once. Expect HTTP 200, one acceptance, unchanged poses and the five Ranger rows with the bonus.
+- [ ] **P4SWIFT-V2 — Review the five paths.** Add 0.25 inch to each Ranger’s X and preserve Y and facing. Review, edit and review again. Confirm once. Expect HTTP 200, two total acceptances and only the five Rangers moved. Inspect a moved Ranger. Check A waits, each side has 1 CP and 0 VP and the preview clears. Pass privately to B and leave Fire Overwatch unanswered.
+
+Codex runs both required checks on the frozen Windows x64 package in one visible game for up to ten minutes. Follow [the build, Core setup, launch and endpoint instructions](../development/p4-swift-as-the-wind.md). Record UTC date, tester, source, package, Core, private captures and results before merge. No owner decision is required.
 
 ## P4-FURY2 — Move the Forgefiend toward the selected Surge target
 
