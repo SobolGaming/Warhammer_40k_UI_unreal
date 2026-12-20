@@ -1,5 +1,6 @@
 #include "LiveCore/LiveCoreSession.h"
 #include "LiveCore/LiveCoreInspection.h"
+#include "LiveCore/LiveCoreStratagemReview.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/PlatformMisc.h"
@@ -10,6 +11,15 @@
 struct FLiveCoreOverwatchTestAccess
 {
     int32 Posts = 0;
+    int32 ProjectionReadsAfterPost = 0;
+    static bool RetainedUse(const FLiveCoreSession& Client, const FLiveCoreDeclineOffer& Offer)
+    {
+        const auto& Command = Client.PendingCommand;
+        return Command.IsSet() && Command->bOverwatchUse && !Command->bCounterUse && !Command->bStratagemDecline &&
+            !Command->Id.IsEmpty() && Command->ExpectedRevision == Offer.Revision &&
+            Command->ViewerPlayerId.Equals(Offer.ViewerId, ESearchCase::CaseSensitive);
+    }
+
     bool bUnexpected = false;
 
     void Observe(FLiveCoreSession& Client, const FString& Id)
@@ -24,6 +34,7 @@ struct FLiveCoreOverwatchTestAccess
                 if (Verb != TEXT("POST") || Path != Base + TEXT("/commands")) { bUnexpected = true; }
             }
             else if (Verb != TEXT("GET") || (Path != Base && Path != Base + TEXT("/projection"))) { bUnexpected = true; }
+            else if (Posts && Path == Base + TEXT("/projection")) { ++ProjectionReadsAfterPost; }
         };
     }
 };
@@ -33,8 +44,11 @@ namespace
 class FOverwatchSessionCheck final : public IAutomationLatentCommand
 {
 public:
-    FOverwatchSessionCheck(FAutomationTestBase* InTest, FString InId, bool bInCore494 = false)
-        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()), bCore494(bInCore494) {}
+    FOverwatchSessionCheck(FAutomationTestBase* InTest, FString InId, bool bInCore494 = false, bool bInUse = false)
+        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()), bCore494(bInCore494), bUse(bInUse)
+    {
+        if (bUse) { Step = EStep::PlayerB; }
+    }
 
     virtual bool Update() override
     {
@@ -42,7 +56,16 @@ public:
         {
             Session = FLiveCoreSession::Create();
             Requests.Observe(*Session, Id);
-            Session->OpenExistingSession(TEXT("http://127.0.0.1:19159"), Id);
+            if (bUse)
+            {
+                Session->OnChanged.BindLambda([this]()
+                {
+                    const auto& Current = Session->GetState();
+                    if (Step == EStep::Accepted && ReceiptStatus < 0 && Current.bBusy && Current.bLastCommandHasOutcome)
+                    { ReceiptStatus = Current.LastHttpStatus; }
+                });
+            }
+            Session->OpenExistingSession(TEXT("http://127.0.0.1:19159"), Id, bUse ? TEXT("player-b") : TEXT("player-a"));
             return false;
         }
         if (FPlatformTime::Seconds() - Started > 150.0) { return Finish(TEXT("Overwatch check timed out.")); }
@@ -52,6 +75,7 @@ public:
             State.SessionRevision != State.ProjectionRevision || State.Models.Num() != 10 || State.Deployment ||
             State.Counteroffensive || Requests.bUnexpected || Requests.Posts != (Submitted ? 1 : 0))
         { return Finish(TEXT("Unexpected board, scope or number of commands.")); }
+        if (bUse) { return CheckUse(State); }
         if (bCore494 && (!State.PublicPoints || State.PublicPoints->CommandA != 1 || State.PublicPoints->CommandB != 1 ||
             State.PublicPoints->VictoryA != 0 || State.PublicPoints->VictoryB != 0))
         { return Finish(TEXT("Expected both players to retain one CP and zero VP.")); }
@@ -107,6 +131,104 @@ public:
     }
 
 private:
+    enum class EStep { PlayerA, PlayerB, Refreshed, ReturnB, Rejected, Accepted, Returned };
+
+    bool Handoff(const FLiveCoreState& State, EStep Next)
+    {
+        if (!Session->BeginPlayerHandoff() || !State.bHandoffPending || !State.Models.IsEmpty() ||
+            !State.SessionId.IsEmpty() || !State.ViewerPlayerId.IsEmpty() || !State.RequestId.IsEmpty() ||
+            State.Overwatch || State.CurrentDecline() || State.PublicPoints || Review.Matches(State) ||
+            Review.Confirm(*Session) || !State.PublicArmyRosters.IsEmpty())
+        { return Finish(TEXT("Handoff retained a player's display or reviewed action.")); }
+        Step = Next;
+        Session->ContinuePlayerHandoff();
+        return false;
+    }
+
+    bool CheckUse(const FLiveCoreState& State)
+    {
+        using Presentation = ELiveCoreDecisionPresentation;
+        const bool bPlayerA = Step == EStep::PlayerA || Step == EStep::Returned;
+        if (!Warhammer::LiveCore::CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot ||
+            !State.ViewerPlayerId.Equals(bPlayerA ? TEXT("player-a") : TEXT("player-b"), ESearchCase::CaseSensitive) ||
+            !State.Phase.Equals(TEXT("battle / movement"), ESearchCase::CaseSensitive) || State.Shooting ||
+            !State.Options.IsEmpty() || State.RequestId.IsEmpty() || State.UnplacedModelCount != 4 ||
+            !State.Error.IsEmpty() || !State.RecordedCommandError.IsEmpty() || State.LastHttpStatus != 200 ||
+            !State.PublicPoints || State.PublicPoints->CommandA != 1 || State.PublicPoints->CommandB != (Submitted ? 0 : 1) ||
+            State.PublicPoints->VictoryA != 0 || State.PublicPoints->VictoryB != 0)
+        { return Finish(TEXT("Unexpected Movement viewer, editor, CP or VP.")); }
+        if (Submitted)
+        {
+            if (ReceiptStatus != 200 || !State.RequestType.Equals(TEXT("submit_shooting_declaration"), ESearchCase::CaseSensitive) ||
+                State.CurrentDecline() || State.Overwatch || Review.Matches(State) || Review.Begin(State) ||
+                !LiveCoreProtocol::MakeStratagemUse(State, *Submitted, TEXT("stale-use")).IsEmpty() ||
+                Session->DeclineStratagem(*Submitted) || Requests.ProjectionReadsAfterPost != (bPlayerA ? 2 : 1))
+            { return Finish(TEXT("Expected one paid response and an unanswered shooting declaration in Movement.")); }
+            if (bPlayerA)
+            {
+                if (State.DecisionPresentation != Presentation::OtherActor || State.ProjectionRevision <= OriginalRevisionA ||
+                    State.bLastCommandHasOutcome || State.AcceptedActionCount != 0)
+                { return Finish(TEXT("Expected A to wait for B's shooting declaration.")); }
+                Test->AddInfo(TEXT("B reviewed and cancelled, refreshed, handed off and confirmed once. ")
+                    TEXT("One HTTP 200 acceptance. A has 1 CP and B has 0 CP. B's declaration remains unanswered."));
+                return Finish(nullptr);
+            }
+            if (State.DecisionPresentation != Presentation::ParameterizedUnsupported ||
+                !State.bLastCommandHasOutcome || !State.bLastCommandCommitted || !State.bLastCommandAccepted ||
+                State.AcceptedActionCount != 1 || State.ProjectionRevision <= Submitted->Revision ||
+                State.ProjectionVersion <= SubmittedVersion || State.RequestId.Equals(Submitted->RequestId, ESearchCase::CaseSensitive))
+            { return Finish(TEXT("Expected acceptance, refreshed CP and B's read-only declaration.")); }
+            return Handoff(State, EStep::Returned);
+        }
+        if (State.bLastCommandHasOutcome || State.AcceptedActionCount ||
+            !State.RequestType.Equals(TEXT("submit_stratagem_target_proposal"), ESearchCase::CaseSensitive))
+        { return Finish(TEXT("Unexpected response before confirmation.")); }
+        if (bPlayerA)
+        {
+            if (State.DecisionPresentation != Presentation::OtherActor || State.Overwatch ||
+                Review.Matches(State) || Review.Confirm(*Session) || LiveCoreProtocol::ReviewableStratagem(State))
+            { return Finish(TEXT("A must wait for B without seeing B's controls.")); }
+            OriginalRevisionA = State.ProjectionRevision;
+            return Handoff(State, EStep::ReturnB);
+        }
+
+        const auto* Target = LiveCoreProtocol::ReviewableStratagem(State);
+        if (!Target || !State.Overwatch || Target->Cost != 1 ||
+            !Target->UnitId.Equals(TEXT("army-beta:scout-redeploy-unit"), ESearchCase::CaseSensitive) ||
+            Review.Confirm(*Session) || (Original && (Original->Revision != State.SessionRevision ||
+                !Original->RequestId.Equals(State.RequestId, ESearchCase::CaseSensitive) ||
+                !LiveCoreProtocol::MakeStratagemUse(State, *Original, TEXT("stale-use")).IsEmpty() ||
+                Session->DeclineStratagem(*Original))))
+        { return Finish(TEXT("Expected only the current unvalidated shooter proposal for B.")); }
+        Review.Cancel();
+        if (!Review.Begin(State) || !Review.Matches(State)) { return Finish(TEXT("Review unavailable.")); }
+        if (Step == EStep::PlayerB)
+        {
+            Review.Cancel();
+            if (Review.Confirm(*Session) || !Review.Begin(State) || Requests.Posts || State.bBusy)
+            { return Finish(TEXT("Cancelling must keep the offer and spend nothing.")); }
+            Original = State.Overwatch;
+            Step = EStep::Refreshed;
+            Session->Refresh();
+            if (!State.bBusy || State.CurrentDecline() || Review.Matches(State))
+            { return Finish(TEXT("Refresh retained the review.")); }
+            return false;
+        }
+        if (Step == EStep::Refreshed)
+        {
+            Original = State.Overwatch;
+            return Handoff(State, EStep::PlayerA);
+        }
+        Submitted = State.Overwatch;
+        SubmittedVersion = State.ProjectionVersion;
+        Step = EStep::Accepted;
+        if (!Review.Confirm(*Session) || !State.bBusy || State.CurrentDecline() || !State.RequestId.IsEmpty() ||
+            State.PublicPoints || !Requests.RetainedUse(*Session, *Submitted) || Review.Confirm(*Session) ||
+            Session->DeclineStratagem(*Submitted) || Session->CanBeginPlayerHandoff() || Requests.Posts != 1)
+        { return Finish(TEXT("Expected exactly one pending Fire Overwatch use with both responses retired.")); }
+        return false;
+    }
+
     bool CheckShooting(const FLiveCoreState& State)
     {
         using Presentation = ELiveCoreDecisionPresentation;
@@ -147,11 +269,13 @@ private:
         Session->Shutdown();
         return true;
     }
-    enum class EStep { PlayerA, PlayerB, Refreshed, Rejected, Accepted, Returned };
     FAutomationTestBase* Test;
     FString Id;
     double Started;
     bool bCore494;
+    bool bUse;
+    int32 ReceiptStatus = -1;
+    FLiveCoreStratagemReview Review;
     FLiveCoreOverwatchTestAccess Requests;
     int64 OriginalRevisionA = -1;
     TSharedPtr<const FLiveCoreDeclineOffer> Submitted;
@@ -189,6 +313,21 @@ bool FLiveCoreOverwatch494RealTest::RunTest(const FString& Parameters)
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix))
     { AddError(TEXT("Select Core 49.4.0 and prepare a fresh Overwatch game on loopback port 19159.")); return false; }
     ADD_LATENT_AUTOMATION_COMMAND(FOverwatchSessionCheck(this, Id, true));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchUse494RealTest,
+    "Warhammer.LiveCore.Reaction.OverwatchUse494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreOverwatchUse494RealTest::RunTest(const FString& Parameters)
+{
+    const FString Id = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION"));
+    const FString Prefix = TEXT("session-p5owuse494-");
+    FGuid Suffix;
+    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core494 ||
+        !Id.StartsWith(Prefix, ESearchCase::CaseSensitive) || Id.Len() != Prefix.Len() + 32 ||
+        !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix))
+    { AddError(TEXT("Select Core 49.4.0 and prepare a fresh Fire Overwatch use on loopback port 19159.")); return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(FOverwatchSessionCheck(this, Id, true, true));
     return true;
 }
 #endif

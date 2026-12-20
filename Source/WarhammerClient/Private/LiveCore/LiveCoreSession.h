@@ -561,6 +561,13 @@ struct FLiveCoreShootingOffer
     }
 };
 
+struct FLiveCoreStratagemBinding;
+struct FLiveCoreStratagemTarget
+{
+    FString UnitId;
+    int32 Cost = 0;
+};
+
 struct FLiveCoreDeclineOffer
 {
     FString SessionId;
@@ -570,14 +577,13 @@ struct FLiveCoreDeclineOffer
     uint64 ProjectionVersion = 0;
     // Only the 49.3 profile issues diagnostic controls.
     bool bDiagnostic = true;
+    TSharedPtr<const FLiveCoreStratagemBinding> Binding = nullptr;
 };
 
-struct FLiveCoreCounterBinding;
 struct FLiveCoreCounterOffer : FLiveCoreDeclineOffer
 {
     FString EligibleUnitId;
     int32 Cost = 0;
-    TSharedPtr<const FLiveCoreCounterBinding> Binding = nullptr;
 };
 
 // Presentation of the authenticated projection only; never a second legality path.
@@ -805,8 +811,8 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
     const TArray<int32>& Selected, ELiveCoreShootingChoice Choice = ELiveCoreShootingChoice::Fire);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
 FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId);
-bool CanReviewCounteroffensive(const FLiveCoreState& State);
-FString MakeCounteroffensiveCommand(const FLiveCoreState& State, const FLiveCoreCounterOffer& Offer, const FString& CommandId);
+const FLiveCoreStratagemTarget* ReviewableStratagem(const FLiveCoreState& State);
+FString MakeStratagemUse(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId);
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
     const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered);
 }
@@ -851,8 +857,8 @@ public:
     FSimpleDelegate OnChanged;
 
 private:
-    friend class FLiveCoreCounterReview;
-    bool SubmitCounteroffensive(const FLiveCoreCounterOffer& Offer);
+    friend class FLiveCoreStratagemReview;
+    bool SubmitStratagemUse(const FLiveCoreDeclineOffer& Offer);
     enum class ECredential { Administrator, Player };
     struct FPendingCommand
     {
@@ -867,6 +873,7 @@ private:
         FString InvalidDeploymentResponse;
         bool bStratagemDecline = false;
         bool bCounterUse = false;
+        bool bOverwatchUse = false;
         TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;

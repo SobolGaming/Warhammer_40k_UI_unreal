@@ -4,7 +4,7 @@
 #include "LiveCore/LiveCoreViewport.h"
 #include "LiveCore/LiveCoreShootingReview.h"
 #include "LiveCore/LiveCoreSession.h"
-#include "LiveCore/LiveCoreCounterReview.h"
+#include "LiveCore/LiveCoreStratagemReview.h"
 #include "LiveCore/LiveCoreCamera.h"
 #include "LiveCore/LiveCoreDeploymentAim.h"
 #include "LiveCore/LiveCoreDeploymentDraft.h"
@@ -564,8 +564,10 @@ public:
                     if (V.HitRoll.IsSet()) { return FText::FromString(TEXT("Melee hit roll")); }
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
-                    if (LiveCoreProtocol::CanReviewCounteroffensive(V))
-                    { return FText::FromString(ReviewingCounter.Matches(V) ? TEXT("Review Counteroffensive") : TEXT("Counteroffensive")); }
+                    if (V.Overwatch && LiveCoreProtocol::ReviewableStratagem(V))
+                    { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review Fire Overwatch") : TEXT("Fire Overwatch")); }
+                    if (V.Counteroffensive && LiveCoreProtocol::ReviewableStratagem(V))
+                    { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review Counteroffensive") : TEXT("Counteroffensive")); }
                     if (V.Melee)
                     { return FText::FromString(ReviewingMelee.Pin() == V.Melee ? TEXT("Review melee") : TEXT("Declare melee")); }
                     if (V.Shooting)
@@ -617,6 +619,9 @@ public:
                             }
                             if (Value.RequestType == TEXT("submit_melee_declaration"))
                             { return FText::FromString(TEXT("Unsupported melee offer. This editor needs one fighter with two fixed profiles on one weapon and one engaged target, without extra selections.")); }
+                            if (Value.RequestType == TEXT("submit_shooting_declaration") &&
+                                Value.Phase.Equals(TEXT("battle / movement"), ESearchCase::CaseSensitive))
+                            { return FText::FromString(TEXT("Core requests a shooting declaration during Movement. This editor cannot submit it.")); }
                             if (Value.RequestType == TEXT("submit_shooting_declaration"))
                             { return FText::FromString(TEXT("Unsupported declaration. Normal shooting supports one to three weapons between single models, or one eligible long rifle from A’s five Rangers against B’s Forgefiend. Extra selections are unsupported.")); }
                             if (Value.RequestType == TEXT("submit_placement_proposal"))
@@ -638,14 +643,14 @@ public:
                             if (!Value.Counteroffensive) { return FText::GetEmpty(); }
                             if (!Value.Counteroffensive->bDiagnostic)
                             {
-                                if (LiveCoreProtocol::CanReviewCounteroffensive(Value))
+                                if (LiveCoreProtocol::ReviewableStratagem(Value))
                                 {
                                     const auto& Offer = *Value.Counteroffensive;
                                     return FText::FromString(FString::Printf(
                                         TEXT("B's Fight phase. B has fought. A's Lord of Skulls can fight next.\n")
                                         TEXT("Target    %s\nA has %d CP    /    Cost %d CP\n%s"),
                                         *Offer.EligibleUnitId, Value.PublicPoints->CommandA, Offer.Cost,
-                                        ReviewingCounter.Matches(Value)
+                                        ReviewingStratagem.Matches(Value)
                                             ? TEXT("Confirm to spend the CP on this unit. Cancel to go back.")
                                             : TEXT("Review before spending. Decline to keep your CP.")));
                                 }
@@ -664,6 +669,16 @@ public:
                             if (!Value.Overwatch) { return FText::GetEmpty(); }
                             if (!Value.Overwatch->bDiagnostic)
                             {
+                                if (const auto* Target = LiveCoreProtocol::ReviewableStratagem(Value))
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("End of A's Movement. B may respond.\nProposed shooter    %s\n")
+                                        TEXT("B has %d CP    /    Cost %d CP\nCore checks eligibility on submission.\n%s"),
+                                        *Target->UnitId, Value.PublicPoints->CommandB, Target->Cost,
+                                        ReviewingStratagem.Matches(Value)
+                                            ? TEXT("Confirm to propose this unit. Cancel to go back.")
+                                            : TEXT("Review before spending. Decline to keep your CP.")));
+                                }
                                 return FText::FromString(TEXT("Fire Overwatch   /   Optional response\n")
                                     TEXT("Movement is paused. Decline without spending CP. Target selection is unavailable."));
                             }
@@ -1631,56 +1646,60 @@ public:
         }
     }
 
-    FLiveCoreCounterReview ReviewingCounter;
+    FLiveCoreStratagemReview ReviewingStratagem;
 
-    enum class ECounterAction : uint8 { Review, Cancel, Confirm, Decline };
+    enum class EStratagemAction : uint8 { Review, Cancel, Confirm, Decline };
 
-    FReply CounterAction(ECounterAction Action, uint64 Version)
+    FReply StratagemAction(EStratagemAction Action, uint64 Version)
     {
         if (!Scene || !Scene->Session || Version != EditorVersion || EditorProjection != State().ProjectionVersion ||
-            !LiveCoreProtocol::CanReviewCounteroffensive(State())) { return FReply::Handled(); }
-        const bool bReview = Action == ECounterAction::Confirm || Action == ECounterAction::Cancel;
-        if (bReview != ReviewingCounter.Matches(State())) { return FReply::Handled(); }
-        if (Action == ECounterAction::Confirm)
+            !LiveCoreProtocol::ReviewableStratagem(State())) { return FReply::Handled(); }
+        const bool bReview = Action == EStratagemAction::Confirm || Action == EStratagemAction::Cancel;
+        if (bReview != ReviewingStratagem.Matches(State())) { return FReply::Handled(); }
+        if (Action == EStratagemAction::Confirm)
         {
-            ReviewingCounter.Confirm(*Scene->Session);
+            ReviewingStratagem.Confirm(*Scene->Session);
             return FReply::Handled();
         }
-        if (Action == ECounterAction::Decline)
+        if (Action == EStratagemAction::Decline)
         {
-            const auto Current = State().Counteroffensive;
+            const auto Current = State().CurrentDecline();
             Scene->Session->DeclineStratagem(*Current);
             return FReply::Handled();
         }
-        if (Action == ECounterAction::Cancel) { ReviewingCounter.Cancel(); }
-        else if (!ReviewingCounter.Begin(State())) { return FReply::Handled(); }
+        if (Action == EStratagemAction::Cancel) { ReviewingStratagem.Cancel(); }
+        else if (!ReviewingStratagem.Begin(State())) { return FReply::Handled(); }
         RefreshOptions();
         OrdersScroll->ScrollToStart();
         return FReply::Handled();
     }
 
-    void AddCounteroffensive()
+    void AddStratagem(int32 Cost)
     {
         using namespace LiveHud;
-        const auto Choice = [this](const FString& Text, ECounterAction Action, bool bPrimary)
+        const auto Choice = [this](const FString& Text, EStratagemAction Action, bool bPrimary)
         {
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(SButton).ButtonStyle(Button(bPrimary)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
-                .OnClicked(this, &SLiveCorePanel::CounterAction, Action, EditorVersion)
+                .OnClicked(this, &SLiveCorePanel::StratagemAction, Action, EditorVersion)
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bPrimary ? Ink : Ice).AutoWrapText(true)
                     .Text(FText::FromString(Text))]];
         };
-        const int32 Cost = State().Counteroffensive->Cost;
-        if (ReviewingCounter.Matches(State()))
+        if (ReviewingStratagem.Matches(State()))
         {
             // Keep confirmation away from the original Use button.
-            Choice(TEXT("Cancel"), ECounterAction::Cancel, false);
-            Choice(FString::Printf(TEXT("Confirm • Spend %d CP"), Cost), ECounterAction::Confirm, true);
+            Choice(TEXT("Cancel"), EStratagemAction::Cancel, false);
+            Choice(FString::Printf(TEXT("Confirm • Spend %d CP"), Cost), EStratagemAction::Confirm, true);
+        }
+        else if (State().Overwatch)
+        {
+            Choice(FString::Printf(TEXT("Review Fire Overwatch • %d CP"), Cost), EStratagemAction::Review, true);
+            Choice(TEXT("Decline Fire Overwatch"), EStratagemAction::Decline, false);
         }
         else
         {
-            Choice(FString::Printf(TEXT("Use Counteroffensive • %d CP"), Cost), ECounterAction::Review, true);
-            Choice(TEXT("Decline Counteroffensive"), ECounterAction::Decline, false);
+            Choice(FString::Printf(TEXT("Use Counteroffensive • %d CP"), Cost), EStratagemAction::Review, true);
+            Choice(TEXT("Decline Counteroffensive"), EStratagemAction::Decline, false);
         }
     }
 
@@ -1704,9 +1723,9 @@ public:
         {
             AddShooting();
         }
-        if (LiveCoreProtocol::CanReviewCounteroffensive(State()))
+        if (const auto* Target = LiveCoreProtocol::ReviewableStratagem(State()))
         {
-            AddCounteroffensive();
+            AddStratagem(Target->Cost);
         }
         else if (const auto Decline = State().CurrentDecline())
         {
@@ -1796,7 +1815,7 @@ public:
             IntelScroll->ScrollToStart();
         }
         if (State().bBusy || State().bHandoffPending) { OrdersScroll->ScrollToStart(); }
-        ReviewingCounter.Cancel();
+        ReviewingStratagem.Cancel();
         ReviewingMelee.Reset();
         SelectedProfile = INDEX_NONE;
         ReviewingShot.Cancel();
