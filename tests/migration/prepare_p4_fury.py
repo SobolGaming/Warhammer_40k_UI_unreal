@@ -109,13 +109,16 @@ def fire_once():
             "declaration changed before submission")
     core.command(session, A, row["revision"], focus.parameterized(proposal), row["request"])
 
-    # Validate the exact rifle and pending hit before declining the first re-roll.
+    # Track each viewer's own sequence. No identifiers are joined across viewers.
+    sequences = {}
     for viewer in PLAYERS:
         old = baseline[viewer]
         hit, view, request = rifle.snapshot(session, viewer, decl.STRATAGEM)
         require(hit["revision"] > old["revision"] and hit["request"] != old["request"]
                 and hit["rows"] == old["rows"] and hit["ledgers"] == old["ledgers"], "stale or altered hit")
-        rifle.check_events(rifle.multi.viewer_events(session, viewer, old, hit, view), old, view)
+        events = rifle.multi.viewer_events(session, viewer, old, hit, view)
+        rifle.check_events(events, old, view)
+        sequences[viewer] = events[2]["payload"]["payload"]["sequence_id"]
         if viewer == A:
             first = hit["revision"], digest(request)
     seen = {(viewer, baseline[viewer]["request"]) for viewer in PLAYERS}
@@ -139,9 +142,11 @@ def fire_once():
         if kind == decl.STRATAGEM:
             if request["payload"]["stratagem_context"]["trigger_kind"] == STEP:
                 require(actor == B, "wrong reaction owner")
-                offer(request, view["game_id"])
-                return session, revision, digest(request)
+                offer(request, view["game_id"], sequence=sequences[actor])
+                return session, revision, digest(request), sequences
             if request["payload"]["stratagem_context"]["trigger_kind"] == "just_after_friendly_unit_has_shot":
+                require(request["payload"]["stratagem_context"]["trigger_payload"]["attack_sequence_id"] == sequences[actor],
+                        "wrong attacker sequence")
                 selected = decline_after_shooting(request, view["game_id"])
             else:
                 selected = reroll_decline(request, view["game_id"])
@@ -173,6 +178,9 @@ def snapshot(session, player, kind):
     for model, item in display.items():
         owner = models[model]["owner_player_id"]
         left, top = item["wounds_remaining"], item["starting_wounds"]
+        sheet = "000000592" if owner == A else "000002638"
+        require(item["datasheet_id"] == view["unit_display_by_id"][UNITS[owner]]["datasheet_id"] == sheet,
+                "wrong unit or model datasheet")
         require(item["visible_status"] == "visible" and item["unit_instance_id"] == UNITS[owner]
                 and item["model_instance_id"] == model and type(top) is int and top == (1 if owner == A else 12)
                 and type(left) is int and 0 < left <= top, "wrong Ranger or Forgefiend wounds")
@@ -187,7 +195,7 @@ def snapshot(session, player, kind):
     return row, view, request
 
 
-def offer(request, game):
+def offer(request, game, *, sequence=None):
     payload = request["payload"]
     ctx = payload["stratagem_context"]
     decl.context(ctx, game)
@@ -195,7 +203,7 @@ def offer(request, game):
     require(payload["finite"] is True and ctx["player_id"] == B and ctx["trigger_kind"] == STEP
             and ctx["timing_window_id"].strip() and trigger["shot_unit_instance_id"] == UNITS[A]
             and trigger["shooting_player_id"] == A and trigger["targeted_unit_instance_ids"] == [UNITS[B]]
-            and trigger["attack_sequence_id"].strip()
+            and trigger["attack_sequence_id"].strip() and (sequence is None or trigger["attack_sequence_id"] == sequence)
             and ("attack_sequence_completed_event_id" not in trigger
                  or re.fullmatch(r"view-event-[a-f0-9]{64}", trigger["attack_sequence_completed_event_id"]))
             and trigger["hit_target_unit_instance_ids"] in ([], [UNITS[B]])
@@ -216,12 +224,21 @@ def offer(request, game):
             and rule["handler_id"] == "generic:rule-ir" and type(rule["command_point_cost"]) is int
             and rule["command_point_cost"] == 1 and rule["timing"]["trigger_kind"] == STEP
             and rule["timing"]["phase"] == "shooting", "wrong price, source or binding")
-    rule_ir = rule["effect_payload"]["rule_ir"]
+    payload = rule["effect_payload"]
+    require(set(payload) == {"rule_ir", "requires_opponent_turn", "target_required_trigger_context_list_key",
+                             "target_requires_surge_eligibility"} and payload["requires_opponent_turn"] is True
+            and payload["target_required_trigger_context_list_key"] == "targeted_unit_instance_ids"
+            and payload["target_requires_surge_eligibility"] is True, "unsupported effect payload")
+    rule_ir = payload["rule_ir"]
     clause, = rule_ir["clauses"]
+    require(rule_ir["diagnostics"] == clause["diagnostics"] == clause["conditions"] == []
+            and clause["unsupported_reason"] is clause["trigger"] is clause["duration"] is None
+            and clause["template_id"] == "phase17c:grant-ability"
+            and clause["target"]["kind"] == "friendly_unit" and clause["target"]["parameters"] == [], "unsupported rule")
     effect, = clause["effects"]
     parameters = dict(ability="triggered_normal_move", movement_kind="surge", roll_sides=6, source_step=STEP, one_per_phase=True)
     require(rule_ir["source_id"] == SOURCE and rule_ir["rule_id"] == SOURCE + ":rule"
-            and re.fullmatch(SHA, rule_ir["ir_hash"]) and clause["clause_id"] == "targeted-vehicle-surge"
+            and rule_ir["ir_hash"] == "52593b25af76583a164c5a647cd57bc0324457d9eb3c435612e3dd54410188aa" and clause["clause_id"] == "targeted-vehicle-surge"
             and effect["kind"] == "grant_ability" and len(effect["parameters"]) == len(parameters)
             and digest({p["key"]: p["value"] for p in effect["parameters"]}) == digest(parameters),
             "wrong Surge effect")
@@ -229,11 +246,11 @@ def offer(request, game):
 
 
 def prepare():
-    session, revision, pending = fire_once()
+    session, revision, pending, sequences = fire_once()
     baseline = {}
     for player in PLAYERS:
         row, view, request = snapshot(session, player, decl.STRATAGEM)
-        offer(request, view["game_id"])
+        offer(request, view["game_id"], sequence=sequences[player])
         if player == B:
             require(revision == row["revision"] and pending == digest(request), "stale offer")
         baseline[player] = row

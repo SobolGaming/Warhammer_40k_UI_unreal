@@ -4168,6 +4168,8 @@ namespace Fury
 constexpr const TCHAR* Source = TEXT("gw-11e-world-eaters-faction-pack-2026-09-v1.3:p2:goaded-to-fury");
 constexpr const TCHAR* Trigger = TEXT("just_after_enemy_unit_has_shot");
 constexpr const TCHAR* Pay = TEXT("use-stratagem:goaded-to-fury:target:");
+// Published IR identity of the one reviewed Core 49.3.0 rule.
+constexpr const TCHAR* RuleIdentity = TEXT("52593b25af76583a164c5a647cd57bc0324457d9eb3c435612e3dd54410188aa");
 
 using FObject = TSharedPtr<FJsonObject>;
 using FArray = TArray<TSharedPtr<FJsonValue>>;
@@ -4262,7 +4264,8 @@ bool NeedsValidation(const FObject& Projection)
             const auto Detail = Object(Cards, *Member);
             if (!SafeId(Member) || Claimed.Contains(Member) ||
                 !IsString(Row, TEXT("model_instance_id"), *Member) || !IsString(Row, TEXT("unit_instance_id"), *Entry.Key) ||
-                !IsString(Detail, TEXT("model_instance_id"), *Member) || !IsString(Detail, TEXT("unit_instance_id"), *Entry.Key))
+                !IsString(Detail, TEXT("model_instance_id"), *Member) || !IsString(Detail, TEXT("unit_instance_id"), *Entry.Key) ||
+                !IsString(Detail, TEXT("datasheet_id"), *Sheet))
             { return true; }
             Claimed.Add(Member);
         }
@@ -4287,6 +4290,9 @@ bool MatchesUnits(const FObject& Projection, const FLiveCoreState& State, const 
     int32 Rangers = 0;
     for (const auto& Model : State.Models)
     {
+        const auto Card = Object(Cards, *Model.Id);
+        if (!IsString(Card, TEXT("datasheet_id"), Exact(Model.PlacedUnitId, Reaction.OpponentId) ?
+            TEXT("000000592") : TEXT("000002638"))) { return false; }
         if (Exact(Model.PlacedUnitId, Reaction.OpponentId))
         {
             if (!Exact(Model.OwnerPlayerId, Active) || Model.RadiusInches <= 0) { return false; }
@@ -4338,10 +4344,18 @@ bool Catalog(const FObject& Record)
         !IsString(Target, TEXT("target_policy_id"), TEXT("canonical_friendly_rules_unit")) || !Flag(Target, TEXT("enumerable"), true) ||
         !ExactStrings(Target, TEXT("required_keywords"), {TEXT("DAEMON"), TEXT("VEHICLE")}) ||
         !ExactStrings(Target, TEXT("excluded_keywords"), {TEXT("TITANIC")}) ||
+        !ExactStrings(Target, TEXT("excluded_faction_keywords"), {}) || !ExactStrings(Target, TEXT("required_faction_keywords"), {}) ||
+        !ExactStrings(Target, TEXT("required_keywords_any"), {}) || Target->Values.Num() != 8 ||
         !IsString(Effect, TEXT("target_required_trigger_context_list_key"), TEXT("targeted_unit_instance_ids")) ||
+        Effect->Values.Num() != 4 ||
         !Flag(Effect, TEXT("requires_opponent_turn"), true) || !Flag(Effect, TEXT("target_requires_surge_eligibility"), true) ||
         !IsString(Rule, TEXT("source_id"), Source) || !IsString(Rule, TEXT("rule_id"), *(FString(Source) + TEXT(":rule"))) ||
+        !IsString(Rule, TEXT("ir_hash"), RuleIdentity) || !ExactStrings(Rule, TEXT("diagnostics"), {}) ||
         !IsString(Clause, TEXT("clause_id"), TEXT("targeted-vehicle-surge")) ||
+        !ExactStrings(Clause, TEXT("diagnostics"), {}) || !ExactStrings(Clause, TEXT("conditions"), {}) ||
+        !Null(Clause, TEXT("trigger")) || !Null(Clause, TEXT("duration")) ||
+        !IsString(Clause, TEXT("template_id"), TEXT("phase17c:grant-ability")) ||
+        !ExactStrings(Object(Clause, TEXT("target")), TEXT("parameters"), {}) ||
         !IsString(Object(Clause, TEXT("target")), TEXT("kind"), TEXT("friendly_unit")) ||
         !Null(Clause, TEXT("unsupported_reason")) || !IsString(Grant, TEXT("kind"), TEXT("grant_ability")) ||
         !Array(Grant, TEXT("parameters"), Params)) { return false; }
@@ -4424,7 +4438,7 @@ bool GrantMatches(const FObject& Replay, const FString& Unit, const FString& Gam
     const FArray* Params = nullptr;
     return IsString(Execution, TEXT("source_id"), Source) && IsString(Execution, TEXT("status"), TEXT("applied")) &&
         IsString(Execution, TEXT("rule_id"), *(FString(Source) + TEXT(":rule"))) &&
-        String(Execution, TEXT("rule_ir_hash"), RuleHash) && FightHexId(RuleHash) &&
+        String(Execution, TEXT("rule_ir_hash"), RuleHash) && Exact(RuleHash, RuleIdentity) &&
         ExactStrings(Execution, TEXT("applied_clause_ids"), {TEXT("targeted-vehicle-surge")}) &&
         ExactStrings(Execution, TEXT("command_point_transactions"), {}) && ExactStrings(Execution, TEXT("victory_point_transactions"), {}) &&
         Exact(OfferDigest(Only(Execution, TEXT("effect_payloads"))), OfferDigest(Effect)) &&

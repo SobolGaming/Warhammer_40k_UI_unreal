@@ -42,8 +42,10 @@ def scene(player):
     view = prior.shooting(player)
     view.update(game_id=GAME)
     models = view["battlefield_view"]["authoritative"]["models_by_id"]
+    view["unit_display_by_id"] = {SHOOTER: dict(datasheet_id="000000592"), TARGET: dict(datasheet_id="000002638")}
     view["model_display_by_id"] = {
         m: dict(model_instance_id=m, unit_instance_id=r["unit_instance_id"], visible_status="visible",
+                datasheet_id="000002638" if m == MODEL else "000000592",
                 starting_wounds=12 if m == MODEL else 1, wounds_remaining=10 if m == MODEL else 1)
         for m, r in models.items()
     }
@@ -67,8 +69,10 @@ def order(actor, key):
 def rule_ir():
     params = dict(ability="triggered_normal_move", movement_kind="surge", roll_sides=6, source_step=STEP, one_per_phase=True)
     effect = dict(kind="grant_ability", parameters=[dict(key=k, value=v) for k, v in params.items()])
-    return dict(source_id=SOURCE, rule_id=SOURCE + ":rule", ir_hash="e" * 64,
-                clauses=[dict(clause_id="targeted-vehicle-surge", effects=[effect])])
+    return dict(source_id=SOURCE, rule_id=SOURCE + ":rule", ir_hash="52593b25af76583a164c5a647cd57bc0324457d9eb3c435612e3dd54410188aa",
+                diagnostics=[], clauses=[dict(clause_id="targeted-vehicle-surge", effects=[effect], diagnostics=[],
+                                               unsupported_reason=None, trigger=None, duration=None, conditions=[],
+                                               template_id="phase17c:grant-ability", target=dict(kind="friendly_unit", parameters=[]))])
 
 
 def opportunity(options):
@@ -79,13 +83,14 @@ def opportunity(options):
 def offer(player):
     view = scene(player)
     trigger = dict(shot_unit_instance_id=SHOOTER, targeted_unit_instance_ids=[TARGET], shooting_player_id=A,
-                   hit_target_unit_instance_ids=[TARGET], attack_sequence_id="seq-" + player,
+                   hit_target_unit_instance_ids=[TARGET], attack_sequence_id="attack-sequence",
                    destroyed_target_unit_instance_ids=[], destroyed_enemy_unit_instance_ids=[])
     context = dict(game_id=GAME, player_id=B, active_player_id=A, phase="shooting", battle_round=1, trigger_kind=STEP,
                    timing_window_id="window-" + player, trigger_payload=trigger)
     definition = dict(name="Goaded to Fury", handler_id="generic:rule-ir", stratagem_id="goaded-to-fury",
                       source_id=SOURCE, command_point_cost=1, timing=dict(trigger_kind=STEP, phase="shooting"),
-                      effect_payload=dict(rule_ir=rule_ir()))
+                      effect_payload=dict(rule_ir=rule_ir(), requires_opponent_turn=True, target_requires_surge_eligibility=True,
+                                          target_required_trigger_context_list_key="targeted_unit_instance_ids"))
     record = dict(definition=definition, disabled=False, detachment_id="brazen-engines", availability_kind="detachment")
     pay = dict(submission_kind="use_stratagem", catalog_record=record, context=deepcopy(context),
                target_binding=deepcopy(BINDING), effect_selection=None)
@@ -117,7 +122,7 @@ def history(player, face=4):
                targeted_unit_instance_ids=[TARGET], affected_unit_instance_ids=[TARGET],
                effect_payload=deepcopy(body["catalog_record"]["definition"]["effect_payload"]))
     effect = dict(source_id=SOURCE, clause_id="targeted-vehicle-surge", target_unit_instance_ids=[TARGET],
-                  rule_ir_hash="e" * 64, effect=rule_ir()["clauses"][0]["effects"][0],
+                  rule_ir_hash=rule_ir()["ir_hash"], effect=rule_ir()["clauses"][0]["effects"][0],
                   context=dict(target_player_id=B, player_id=B, source_unit_instance_id=TARGET, target_unit_instance_ids=[TARGET],
                                game_id=GAME, active_player_id=A, phase="shooting", battle_round=1, timing_window_id=ctx["timing_window_id"],
                                trigger_payload=dict(deepcopy(ctx["trigger_payload"]), stratagem_id="goaded-to-fury",
@@ -256,7 +261,7 @@ class PaidSurge(unittest.TestCase):
         ctx = req["payload"]["stratagem_context"]
         ctx.update(trigger_kind="just_after_friendly_unit_has_shot", timing_window_id="after-shot",
                    trigger_payload=dict(shot_unit_instance_id=SHOOTER, hit_target_unit_instance_ids=[TARGET],
-                                        attack_sequence_id="attack", destroyed_target_unit_instance_ids=[],
+                                        attack_sequence_id="attack-sequence", destroyed_target_unit_instance_ids=[],
                                         destroyed_enemy_unit_instance_ids=[]))
         action = req["options"][0]
         action.update(option_id=f"use-stratagem:{name}:target:{SHOOTER}:effect:hit_enemy_unit:{TARGET}")
@@ -362,7 +367,11 @@ class PaidSurge(unittest.TestCase):
     def test_no_payment_or_decline_when_source_or_current_request_changes(self):
         req = self.initial[B]["pending_decision"]
         body = req["options"][0]["payload"]
+        effect = body["catalog_record"]["definition"]["effect_payload"]
         for row, drift in ((body["catalog_record"]["definition"], dict(command_point_cost=True)),
+                           (effect, dict(runtime_clause_id="unknown")), (effect["rule_ir"], dict(diagnostics=[{}])),
+                           (effect["rule_ir"]["clauses"][0], dict(diagnostics=[{}])),
+                           (self.initial[B]["model_display_by_id"][MODEL], dict(datasheet_id="000000592")),
                            (body["target_binding"], dict(target_unit_instance_id=SHOOTER)),
                            (req["payload"]["stratagem_context"]["trigger_payload"], dict(targeted_unit_instance_ids=[])),
                            (req["payload"]["stratagem_context"]["trigger_payload"], dict(attack_sequence_completed_event_id="wrong")),
@@ -377,6 +386,18 @@ class PaidSurge(unittest.TestCase):
         with patch.dict(changed, stratagem_id="goaded-to-fury"), self.assertRaises(SystemExit):
             self.prepare()
         self.assertEqual(self.command.call_count, 1)
+
+    def test_reject_different_attack_even_when_context_copies_match(self):
+        for viewer in (A, B):
+            req = self.initial[viewer]["pending_decision"]
+            ctx = req["payload"]["stratagem_context"]
+            other = deepcopy(ctx)
+            other["trigger_payload"].update(attack_sequence_id="unrelated")
+            body = req["options"][0]["payload"]
+            self.command.reset_mock()
+            with self.subTest(viewer=viewer), patch.dict(ctx, other), patch.dict(body, context=other), self.assertRaises(SystemExit):
+                self.prepare()
+            self.assertEqual(self.command.call_count, 4)
 
     def test_block_foreign_session_and_stale_or_repeated_attack_choice(self):
         saved = self.prepare()

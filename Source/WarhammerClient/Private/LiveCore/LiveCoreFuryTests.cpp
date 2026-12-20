@@ -28,7 +28,7 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, b
                     "model_instance_ids":["A1","A2","A3","A4","A5"],@visible},
                 "Defender-B":{"unit_instance_id":"Defender-B","owner_player_id":"player-b","datasheet_id":"000002638",
                     "model_instance_ids":["B"],@visible}},
-            "model_display_by_id":{@rangerCards,"B":{"model_instance_id":"B","unit_instance_id":"Defender-B",@visible}},
+            "model_display_by_id":{@rangerCards,"B":{"model_instance_id":"B","unit_instance_id":"Defender-B","datasheet_id":"000002638",@visible}},
             "battlefield_view":{
                 "coordinate_space":"battlefield_inches_right_handed_z_up",
                 "bounds":{"min_x_inches":0,"min_y_inches":0,"max_x_inches":44,"max_y_inches":60},
@@ -64,7 +64,7 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, b
                 "radius_inches":0.55,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0}}},
             "pose":{"position":{"x_inches":%s,"y_inches":%d,"z_inches":0},"facing_degrees":0}})"),
             Index, Index, Index == 1 ? TEXT("3.75") : TEXT("1.25"), Index == 1 ? 58 : 62 - 2 * Index);
-        Cards += FString::Printf(TEXT(R"("A%d":{"model_instance_id":"A%d","unit_instance_id":"Shooter-A",@visible})"),
+        Cards += FString::Printf(TEXT(R"("A%d":{"model_instance_id":"A%d","unit_instance_id":"Shooter-A","datasheet_id":"000000592",@visible})"),
             Index, Index);
     }
     if (bMissingRow) { Rangers.LeftInline(Rangers.Find(TEXT(R"(,"A5":)"))); }
@@ -100,7 +100,7 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, b
             "distance_reroll_permission":null,"distance_roll_bonus_inches":0,"replay_payload":{
                 "effect_kind":"generic_rule_ir_triggered_normal_move","stratagem_use_id":"Use-B",
                 "generic_rule_execution_result":{"source_id":"@source","status":"applied","effect_payloads":[@grant],
-                    "rule_id":"@source:rule","rule_ir_hash":"@hex","applied_clause_ids":["targeted-vehicle-surge"],
+                    "rule_id":"@source:rule","rule_ir_hash":"@ruleHash","applied_clause_ids":["targeted-vehicle-surge"],
                     "command_point_transactions":[],"victory_point_transactions":[]},
                 "generic_rule_effect":@grant,
                 "distance_roll":{"original_result":{"roll_id":"view-roll-@hex","source":"rng","spec":{
@@ -122,15 +122,18 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, b
                     "handler_id":"generic:rule-ir","category":"strategic_ploy","command_point_cost":1,
                     "timing":{"trigger_kind":"just_after_enemy_unit_has_shot","phase":"shooting","timing_window_id":null},
                     "target_spec":{"target_kind":"friendly_unit","target_policy_id":"canonical_friendly_rules_unit","enumerable":true,
-                        "required_keywords":["DAEMON","VEHICLE"],"excluded_keywords":["TITANIC"]},
+                        "required_keywords":["DAEMON","VEHICLE"],"excluded_keywords":["TITANIC"],
+                        "excluded_faction_keywords":[],"required_faction_keywords":[],"required_keywords_any":[]},
                     "effect_payload":{"target_required_trigger_context_list_key":"targeted_unit_instance_ids","requires_opponent_turn":true,
                         "target_requires_surge_eligibility":true,"rule_ir":{"source_id":"@source","rule_id":"@source:rule",
-                            "clauses":[{"clause_id":"targeted-vehicle-surge","target":{"kind":"friendly_unit"},"unsupported_reason":null,
+                            "ir_hash":"@ruleHash","diagnostics":[],
+                            "clauses":[{"clause_id":"targeted-vehicle-surge","target":{"kind":"friendly_unit","parameters":[]},"unsupported_reason":null,
+                                "template_id":"phase17c:grant-ability","diagnostics":[],"conditions":[],"trigger":null,"duration":null,
                                 "effects":[{"kind":"grant_ability","parameters":[
                                     @parameters]}]}]}}}}}})"));
     }
     Result.ReplaceInline(TEXT("@grant"), TEXT(R"({"source_id":"@source","clause_id":"targeted-vehicle-surge",
-        "rule_id":"@source:rule","rule_ir_hash":"@hex","effect_kind":"generic_rule_execution","effect_index":0,
+        "rule_id":"@source:rule","rule_ir_hash":"@ruleHash","effect_kind":"generic_rule_execution","effect_index":0,
         "target":{"kind":"friendly_unit"},"target_unit_instance_ids":["Defender-B"],"effect":{"kind":"grant_ability","parameters":[@parameters]},
         "context":{"game_id":"Game","player_id":"player-b","active_player_id":"player-a","battle_round":1,
             "phase":"shooting","source_unit_instance_id":"Defender-B","timing_window_id":"view-window-@hex",
@@ -147,6 +150,7 @@ FString Wire(bool bSelection, bool bReverse = false, bool bMissingRow = false, b
         "shot_unit_instance_id":"Shooter-A","targeted_unit_instance_ids":["Defender-B"],
         "hit_target_unit_instance_ids":[],"destroyed_target_unit_instance_ids":[],"destroyed_enemy_unit_instance_ids":[])"));
     Result.ReplaceInline(TEXT("@request"), bSelection ? TEXT("view-request-@hex") : TEXT("view-request-@other"));
+    Result.ReplaceInline(TEXT("@ruleHash"), TEXT("52593b25af76583a164c5a647cd57bc0324457d9eb3c435612e3dd54410188aa"));
     Result.ReplaceInline(TEXT("@hex"), *FString::ChrN(64, TEXT('a')));
     Result.ReplaceInline(TEXT("@other"), *FString::ChrN(64, TEXT('b')));
     Result.ReplaceInline(TEXT("@use"), bSelection ? Surge : Use);
@@ -253,6 +257,9 @@ bool FLiveCoreFuryScopeTest::RunTest(const FString& Parameters)
             State.Options.IsEmpty() && !State.FuryReaction);
         Block(TEXT("Extra card cannot claim A1"), TEXT(R"("unit_display_by_id":{)"),
             TEXT(R"("unit_display_by_id":{"Ghost":{"unit_instance_id":"Ghost","owner_player_id":"player-a","datasheet_id":"Other","model_instance_ids":["A1"],"visible_status":"visible","redaction":{"hidden":false,"reason":null}},)"));
+        Block(TEXT("Only the unit card changes sheet"), TEXT("000000592"), TEXT("Other"), true);
+        Block(TEXT("Only the model changes sheet"), TEXT(R"("unit_instance_id":"Defender-B","datasheet_id":"000002638")"),
+            TEXT(R"("unit_instance_id":"Defender-B","datasheet_id":"Other")"));
         Block(TEXT("Missing defender datasheet"), TEXT(R"("datasheet_id":"000002638",)"), TEXT(""));
         Block(TEXT("Missing attacker datasheet"), TEXT(R"("datasheet_id":"000000592",)"), TEXT(""));
         Block(TEXT("Wrong event type"), TEXT(R"("attack_sequence_id":"Attack")"),
@@ -302,6 +309,9 @@ bool FLiveCoreFuryScopeTest::RunTest(const FString& Parameters)
         else
         {
             Block(TEXT("Missing timing participant"), TEXT("view-derived-"), TEXT("other-"));
+            Block(TEXT("Rule diagnostic"), TEXT(R"("diagnostics":[])"), TEXT(R"("diagnostics":[{}])"), true);
+            Block(TEXT("Clause diagnostic"), TEXT(R"("diagnostics":[],"conditions":[])"), TEXT(R"("diagnostics":[{}],"conditions":[])"));
+            Block(TEXT("Override of the reviewed clause"), TEXT(R"("rule_ir":{)"), TEXT(R"("runtime_clause_id":"unknown","rule_ir":{)"));
             Block(TEXT("Spoofed price"), TEXT(R"("command_point_cost":1)"), TEXT(R"("command_point_cost":2)"));
             Block(TEXT("Disabled"), TEXT(R"("disabled":false)"), TEXT(R"("disabled":true)"));
             Block(TEXT("Wrong defender"), TEXT(R"("target_player_id":"player-b")"), TEXT(R"("target_player_id":"player-a")"));
