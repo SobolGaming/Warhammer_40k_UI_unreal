@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p4squad494-client-executable.txt -Raw)
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p4squad494-native.json) and [P4-IN5-V1 and V2](../plans/evidence/2026-12-20-p4squad494-visible.json) passed. Reproduction is optional.
+
 ## P4-IN5-V1 — Review the squad
 
 1. Enter the printed session ID and choose **Open existing session** as A. Check Movement, five placed and eleven unplaced. Check for **Strategic Reserves**, five rows and no method selector.

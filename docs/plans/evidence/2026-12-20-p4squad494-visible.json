@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "558044aced146fbb85ed54eb87ca13f172c62a3d",
+  "criteria": "4f2a9965951124b515830cbcd2bc48640c28b4f5",
+  "runtimeSource": "7ccc0b2ad1f9bd4491e96b2d53684a53d7a58c2e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 998977713,
+    "executableSha256": "0bf147bc9a73ec419a7d2e7e38f187c0f33832e974b73aa2dc280aebbf1bd5b7",
+    "inventory": {
+      "privatePath": ".local/development/p4squad494-outside-copy.json",
+      "sha256": "1b6d313b7d41188848e3b7cdfc112c03fd487f8734992e8f33a946d2dcc8d45f"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4squad494-package-result.json",
+      "sha256": "c6b73b0ac66fff8b0701ba1e324f0284560a3066522b2a1b634a7046b50d3930"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "a3d8bc3431dcaf1847ec2d2590f7e45ff84fd685",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4squad494-visible-20261220T184605Z-e3ebfd3fd8144e5fa63365cd93c66e49/result.json",
+    "sha256": "2532f81306ff5fd2813eb2a860ba081e108207f392e94955bd6c0b34807393b8"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T18:46:05.8072744Z",
+    "finishedUtc": "2026-12-20T18:49:59.2752384Z",
+    "gameLifetimeSeconds": 230.619091,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 46,
+    "index": {
+      "privatePath": ".local/development/p4squad494-visible-captures/index.json",
+      "sha256": "0b869fffff43df5f99baa2b7c879a0f28458a3b9e2a5e2550ce2d0cc7a39477a"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4squad494-screen-verify.json",
+    "sha256": "4954c209e06ff830936fee856a7105fc62eafbdae93f2f4b9e3c2d7880f1b168"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4squad494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T18:50:01.0556532Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4squad494-visible-20261220T184605Z-e3ebfd3fd8144e5fa63365cd93c66e49/native.log",
+    "sha256": "35e68af095dfb521a49334e4d9a05520f56d280acde970350350337c9b471d15"
+  },
+  "closeMarkers": 1,
+  "P4-IN5-V1": "A saw a direct five-row Strategic Reserves editor in Movement. The review showed (2,56), (4,56), (6,56), (2,58) and (4,58) at zero facing, five pink markers, five placed models and zero accepted actions.",
+  "P4-IN5-V2": "A confirmed once. Session showed HTTP 200 and one accepted, committed action at revision 222. Ten models were placed, six unplaced and both players kept 3 CP and 0 VP. After the privacy screen B saw the same formation and waited without A’s unit selection controls.",
+  "limits": "Windows x64, 49.4.0. Round two, one Strategic Reserves method, one group of 2–5 circular models. Live five-model squad only. No follow-up actions, new profiles or Linux run."
+}

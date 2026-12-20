@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P4-IN5** in [PR #118](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/118) covers [Strategic Reserves for ordinary squads on Core 49.4](../development/p4-reserve-squad-494.md). [1290 automated checks](evidence/2026-12-20-p4squad494-native.json) passed.
+**P4-IN5** in [PR #118](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/118) covers [Strategic Reserves for ordinary squads on Core 49.4](../development/p4-reserve-squad-494.md). [1290 automated checks](evidence/2026-12-20-p4squad494-native.json) and [both screen checks](evidence/2026-12-20-p4squad494-visible.json) passed.
 
 **P4-IN4** in [PR #117](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/117) covers [Three-model reserve arrivals on Core 49.4](../development/p4-reserve-arrivals-494.md). [1282 automated checks](evidence/2026-12-20-p4arrivals494-native.json) and [both screen checks](evidence/2026-12-20-p4arrivals494-visible.json) passed.
 
