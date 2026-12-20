@@ -766,6 +766,15 @@ bool FLiveCoreOverwatchOrderUnitTest::RunTest(const FString& Parameters)
     const auto& Ids = Context->GetArrayField(TEXT("group_ids"));
     Block(TEXT("Wrong debit"), Use, TEXT("command_point_transaction_id"), Str(TEXT("Debit.2")));
     Block(TEXT("Wrong stratagem"), Use, TEXT("handler_id"), Str(TEXT("other")));
+    Block(TEXT("Outer decision contradicts weapon groups"), Pending, TEXT("decision_type"), Str(TEXT("select_resolve_target_unit")));
+    Block(TEXT("Wrong group submission"), Context, TEXT("submission_kind"), Str(TEXT("select_resolve_target_unit")));
+    for (const TCHAR* Key : {TEXT("hit_basis"), TEXT("strength"), TEXT("armor_penetration"), TEXT("damage"),
+        TEXT("weapon_rule_tokens"), TEXT("wound_roll_modifiers")})
+    {
+        Block(TEXT("Invalid Snap profile field"), Signature, Key, MakeShared<FJsonValueNull>());
+    }
+    Block(TEXT("Malformed encoded damage"), Signature, TEXT("damage"), Str(TEXT("bad")));
+    Block(TEXT("Invalid rule token"), Signature, TEXT("weapon_rule_tokens"), List({MakeShared<FJsonValueNull>()}));
     Block(TEXT("Wrong Movement turn"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
     Block(TEXT("Shooting context required"), Context, TEXT("phase"), Str(TEXT("movement")));
     Block(TEXT("Wrong target"), Context, TEXT("target_unit_instance_id"), Context->TryGetField(TEXT("attacking_unit_instance_id")));

@@ -4143,6 +4143,41 @@ bool ReadOverwatchOrigin(const TSharedPtr<FJsonObject>& Projection, const TShare
         PaidOverwatch(Projection, Use, Models, State, Offer.UnitId);
 }
 
+// Classify the offer before generic finite dispatch. A mismatched decision
+// type must not expose the raw option IDs without the paid Snap checks.
+bool IsSnapGroupOffer(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
+    const FString& Type, int32 Count)
+{
+    if (!Exact(Type, TEXT("select_attack_weapon_group")) &&
+        !IsString(Context, TEXT("submission_kind"), TEXT("select_attack_weapon_group"))) { return false; }
+    const TArray<TSharedPtr<FJsonValue>>* Ids = nullptr;
+    if (Count != 4 && !(Array(Context, TEXT("group_ids"), Ids) && Ids->Num() == 4)) { return false; }
+    FString Sequence;
+    return IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) ||
+        (String(Context, TEXT("sequence_id"), Sequence) &&
+            Sequence.StartsWith(TEXT("out-of-phase-attack-sequence:"), ESearchCase::CaseSensitive));
+}
+
+// These are the Core profile's serialized fields. Check their shapes without
+// recalculating hit thresholds, weapon stats or damage in the client.
+bool SnapProfile(const TSharedPtr<FJsonObject>& Signature)
+{
+    FString Value;
+    TArray<FString> Tokens;
+    if (!Signature || Signature->Values.Num() != 14 ||
+        !String(Signature, TEXT("hit_basis"), Value) || Value.TrimStartAndEnd().IsEmpty() ||
+        !ExactStrings(Signature, TEXT("wound_roll_modifiers"), {}) ||
+        !StringIds(Signature, TEXT("weapon_rule_tokens"), Tokens) || Tokens.IsEmpty()) { return false; }
+    for (const TCHAR* Key : {TEXT("strength"), TEXT("armor_penetration"), TEXT("damage")})
+    {
+        TSharedPtr<FJsonObject> Stat;
+        E01::FReadError Error;
+        if (!String(Signature, Key, Value) || !E01::ParseObject(Value, Stat, Error) || !Stat || Stat->Values.IsEmpty())
+        { return false; }
+    }
+    return true;
+}
+
 // Each offered group names its own bearer. Option order is independent of pool order.
 bool SnapGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOption& Entry, const FString& Sequence,
     const FLiveCoreWeaponGroups& Groups, const FLiveCoreState& State, TSet<int64>& Pools, TSet<FString>& Weapons,
@@ -4179,7 +4214,7 @@ bool SnapGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOption
         Row->Values.Num() != 9 || !IsString(Row, TEXT("wargear_id"), TEXT("core-bolt-rifle")) ||
         !IsString(Row, TEXT("weapon_profile_id"), TEXT("core-bolt-rifle:standard")) ||
         !Null(Row, TEXT("firing_deck_source_unit_instance_id")) || !Null(Row, TEXT("firing_deck_source_model_instance_id")) ||
-        !IsString(Signature, TEXT("attacker_model_instance_id"), *Bearer) ||
+        !SnapProfile(Signature) || !IsString(Signature, TEXT("attacker_model_instance_id"), *Bearer) ||
         (!ExactStrings(Signature, TEXT("targeting_rule_ids"), {TEXT("core:fire-overwatch"), TEXT("core:snap-shooting")}) &&
          !ExactStrings(Signature, TEXT("targeting_rule_ids"),
              {TEXT("core-rules:benefit-of-cover"), TEXT("core:fire-overwatch"), TEXT("core:snap-shooting")})) ||
@@ -7798,7 +7833,17 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 const bool bTriggered = Exact(Candidate.RequestType, TEXT("select_triggered_movement"));
                 const bool bMissingSource = bTriggered && (!String(FinitePayload, TEXT("source_rule_id"), TriggerSource) ||
                     TriggerSource.TrimStartAndEnd().IsEmpty());
-                if (IsBattleFocusWindow(P, FinitePayload, Candidate))
+                if (IsSnapGroupOffer(P, FinitePayload, Candidate.RequestType, Options->Num()))
+                {
+                    if (Profile != ECoreProfile::Core494 || !IsString(O, TEXT("game_id"), *ExpectedGameId) ||
+                        !Exact(Candidate.RequestType, TEXT("select_attack_weapon_group")) ||
+                        !BindSnapGroups(P, Pending, Models, *Options, ExpectedGameId, Candidate))
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedSnapGroups;
+                    }
+                }
+                else if (IsBattleFocusWindow(P, FinitePayload, Candidate))
                 {
                     bool bGeneric = false;
                     if (Exact(Candidate.RequestType, TEXT("select_movement_action_grant")) &&
@@ -7916,24 +7961,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 { BindScoringOrder(P, Pending, *Options, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_attack_weapon_group")))
                 {
-                    // A four-group Movement reaction must never fall back to raw submit
-                    // buttons when its bearer or target evidence is incomplete.
-                    FString Sequence;
-                    const TArray<TSharedPtr<FJsonValue>>* GroupIds = nullptr;
-                    const bool bFour = Options->Num() == 4 ||
-                        (Array(FinitePayload, TEXT("group_ids"), GroupIds) && GroupIds->Num() == 4);
-                    const bool bOutOfPhase = String(FinitePayload, TEXT("sequence_id"), Sequence) &&
-                        Sequence.StartsWith(TEXT("out-of-phase-attack-sequence:"), ESearchCase::CaseSensitive);
-                    if (bFour && (bOutOfPhase || IsString(P, TEXT("current_battle_phase"), TEXT("movement"))))
-                    {
-                        if (Profile != ECoreProfile::Core494 || !IsString(O, TEXT("game_id"), *ExpectedGameId) ||
-                            !BindSnapGroups(P, Pending, Models, *Options, ExpectedGameId, Candidate))
-                        {
-                            Candidate.Options.Reset();
-                            Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedSnapGroups;
-                        }
-                    }
-                    else { BindWeaponGroups(P, Pending, Models, *Options, ExpectedGameId, Actor, Candidate); }
+                    BindWeaponGroups(P, Pending, Models, *Options, ExpectedGameId, Actor, Candidate);
                 }
                 else if (Exact(Candidate.RequestType, TEXT("select_dice_reroll")))
                 {
