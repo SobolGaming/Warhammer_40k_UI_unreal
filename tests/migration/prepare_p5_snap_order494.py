@@ -344,7 +344,7 @@ def check_history(events, old, view, *, count=4):
     return request["actor_id"], request["decision_type"], outcomes, facts
 
 
-def verify(saved, *, count=4):
+def verify(saved, *, count=4, capture=False):
     _, _, variable = MODES[count]
     session, baseline = saved["session_id"], saved["baseline"]
     fields = {"session_id", "version", "build", "baseline"}
@@ -360,14 +360,19 @@ def verify(saved, *, count=4):
                 and type(old["revision"]) is int and old["revision"] > 0 and old["request"].strip()
                 and old["cursor"].strip() and len(old["cursor"]) <= 2048
                 and all(re.fullmatch(ow.SHA, old[k]) for k in HASHES), "invalid viewer receipt")
-    observed = {}
+    observed, verified = {}, {}
     for viewer in PLAYERS:
         old = baseline[viewer]
         row, view, events = snap.read_view(session, viewer, old)
         completed = count == 2 and view["pending_decision"]["decision_type"] == ow.shoot.UNIT
         unchanged(row, old, view, phase="shooting" if completed else "movement")
         observed[viewer] = check_history(events, old, view, count=count)
+        if capture:
+            verified[viewer] = row, view, events
     require(observed[A] == observed[B], "players disagree on the public results or next choice")
+    if capture:
+        # Reuse exactly the checked responses for a read-only inspection proof.
+        return verified
 
 
 def main(args):

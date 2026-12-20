@@ -1806,6 +1806,8 @@ struct FInitialRollKind
     const TCHAR* CatalogType = nullptr;
     int32 Quantity = 2;
     int32 Sides = 6;
+    // Out-of-phase attacks keep the turn's phase on the stratagem context.
+    const TCHAR* ParentPhase = nullptr;
 };
 
 constexpr FInitialRollKind AttackRollKind{TEXT("shooting"), TEXT("number_of_attacks_roll"), TEXT("ranged_attack_count_scope_id"), false};
@@ -1815,6 +1817,8 @@ constexpr FInitialRollKind ChargeRollKind{TEXT("charge"), TEXT("charge_roll"), T
 constexpr FInitialRollKind FightSaveKind{TEXT("fight"), TEXT("attack_sequence.save.invulnerable"), nullptr, true, TEXT("save_roll"), 1};
 constexpr FInitialRollKind FightWoundKind{TEXT("fight"), TEXT("attack_sequence.wound"), nullptr, true, TEXT("wound_roll"), 1};
 constexpr FInitialRollKind FightHitKind{TEXT("fight"), TEXT("attack_sequence.hit"), nullptr, true, TEXT("hit_roll"), 1};
+constexpr FInitialRollKind OverwatchArmourKind{TEXT("shooting"), TEXT("attack_sequence.save.armour"),
+    nullptr, true, TEXT("save_roll"), 1, 6, TEXT("movement")};
 
 bool ReadInitialDice(const FInitialRollKind& Kind, const TSharedPtr<FJsonObject>& Trigger, const FString& Actor, FLiveCoreRollOffer& Out)
 {
@@ -1839,7 +1843,7 @@ bool ReadInitialDice(const FInitialRollKind& Kind, const TSharedPtr<FJsonObject>
         !Array(Roll, TEXT("current_values"), Current) || Current->Num() != Kind.Quantity ||
         !Array(Original, TEXT("values"), Initial) || Initial->Num() != Kind.Quantity ||
         !Revision(Roll, TEXT("current_total"), Total) || !MatchesInteger(Original, TEXT("total"), Total)) { return false; }
-    if (&Kind == &D3AttackRollKind)
+    if (&Kind == &D3AttackRollKind || &Kind == &OverwatchArmourKind)
     {
         FString Reason;
         if (Roll->Values.Num() != 5 || Original->Values.Num() != 5 || Spec->Values.Num() != 5 ||
@@ -2003,9 +2007,10 @@ TOptional<FLiveCoreRollOffer> RerollOffer(const FInitialRollKind& Kind, const TS
     const auto Context = Object(Payload, TEXT("stratagem_context"));
     const auto Window = Object(Payload, TEXT("opportunity_window"));
     const auto Timing = Object(Window, TEXT("timing_window"));
-    // This defender roll is issued to A during B's turn. The priority, actor,
-    // die and unit checks still bind to the actual responder.
+    // Only the Fight save is issued to A during B's turn. For Overwatch,
+    // A remains active and responds to a Shooting roll during Movement.
     const TCHAR* ActivePlayer = &Kind == &FightSaveKind ? TEXT("player-b") : *Actor;
+    const TCHAR* ParentPhase = Kind.ParentPhase ? Kind.ParentPhase : Kind.Phase;
     FLiveCoreRollOffer Result;
     FString RequestId, WindowId, Fingerprint;
     int64 Round = 0;
@@ -2014,7 +2019,8 @@ TOptional<FLiveCoreRollOffer> RerollOffer(const FInitialRollKind& Kind, const TS
         (&Kind == &D3AttackRollKind && !MatchesInteger(Window, TEXT("revision"), 1)) ||
         !String(Pending, TEXT("request_id"), RequestId) || RequestId.TrimStartAndEnd().IsEmpty() ||
         !Null(Projection, TEXT("current_setup_step")) || !Null(Projection, TEXT("pending_proposal")) ||
-        !IsString(Projection, TEXT("current_battle_phase"), Kind.Phase) ||
+        !IsString(Projection, TEXT("current_battle_phase"), ParentPhase) ||
+        !IsString(Context, TEXT("phase"), ParentPhase) || !IsString(Timing, TEXT("phase"), Kind.Phase) ||
         !IsString(Projection, TEXT("active_player_id"), ActivePlayer) || !Revision(Projection, TEXT("battle_round"), Round) ||
         Round < 1 || !Boolean(Payload, TEXT("finite"), bFinite) || !bFinite ||
         !IsString(Payload, TEXT("submission_family"), TEXT("opportunity_window")) ||
@@ -2030,7 +2036,7 @@ TOptional<FLiveCoreRollOffer> RerollOffer(const FInitialRollKind& Kind, const TS
         !IsString(Context, TEXT("trigger_kind"), TEXT("after_dice_roll"))) { return {}; }
     for (const auto& Part : {Context, Timing})
     {
-        if (!IsString(Part, TEXT("phase"), Kind.Phase) || !IsString(Part, TEXT("game_id"), *GameId) ||
+        if (!IsString(Part, TEXT("game_id"), *GameId) ||
             !MatchesInteger(Part, TEXT("battle_round"), Round) ||
             !IsString(Part, TEXT("active_player_id"), ActivePlayer)) { return {}; }
     }
@@ -3997,6 +4003,7 @@ bool PaidStratagemPolicy(const TSharedPtr<FJsonObject>& Policy)
 }
 
 // The only supported board has one ordinary Scout squad on each side.
+// B remains the shooter when the authenticated viewer is the defender.
 // PlacedUnitId already requires visible, consistent card and rules-unit joins.
 // No check here predicts which shots, if any, Core will allow.
 bool OverwatchSquads(const FLiveCoreState& State, const FString& Proposed)
@@ -4032,7 +4039,7 @@ bool OverwatchBoard(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     {
         if (Model.PlacedUnitId.IsEmpty() || !IsString(Object(Cards, *Model.PlacedUnitId), TEXT("datasheet_id"), Sheet) ||
             !IsString(Object(Details, *Model.Id), TEXT("datasheet_id"), Sheet)) { return false; }
-        if (Exact(Model.OwnerPlayerId, State.ViewerPlayerId) && Proposed.IsEmpty() &&
+        if (Exact(Model.OwnerPlayerId, TEXT("player-b")) && Proposed.IsEmpty() &&
             !String(Object(Models, *Model.Id), TEXT("rules_unit_instance_id"), Proposed)) { return false; }
     }
     if (!OverwatchSquads(State, Proposed)) { return false; }
@@ -4103,7 +4110,7 @@ bool PaidOverwatch(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
     FString Shooter;
     bool bResolved = false;
     if (!Use || Use->Values.Num() != 23 ||
-        !IsString(Use, TEXT("player_id"), *State.ViewerPlayerId) || !IsString(Use, TEXT("active_player_id"), TEXT("player-a")) ||
+        !IsString(Use, TEXT("player_id"), TEXT("player-b")) || !IsString(Use, TEXT("active_player_id"), TEXT("player-a")) ||
         !MatchesInteger(Use, TEXT("battle_round"), 1) || !IsString(Use, TEXT("phase"), TEXT("movement")) ||
         !IsString(Use, TEXT("selected_option_id"), TEXT("submit_parameterized_payload")) ||
         !IsString(Use, TEXT("stratagem_id"), TEXT("fire-overwatch")) ||
@@ -4114,7 +4121,7 @@ bool PaidOverwatch(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<F
         !MatchesInteger(Use, TEXT("command_point_cost"), 1) || !ExactStrings(Use, TEXT("command_point_modifier_ids"), {}) ||
         !ExactStrings(Use, TEXT("command_point_modifier_source_ids"), {}) || !OverwatchDebit(Projection, Use) ||
         !IsString(Target, TEXT("target_kind"), TEXT("friendly_unit")) || Target->Values.Num() != 3 ||
-        !IsString(Target, TEXT("target_player_id"), *State.ViewerPlayerId) ||
+        !IsString(Target, TEXT("target_player_id"), TEXT("player-b")) ||
         !IsString(Target, TEXT("target_unit_instance_id"), *Unit) ||
         !ExactStrings(Use, TEXT("targeted_unit_instance_ids"), {*Unit}) ||
         !ExactStrings(Use, TEXT("affected_unit_instance_ids"), {*Unit})) { return false; }
@@ -4245,13 +4252,32 @@ bool SnapGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOption
     return true;
 }
 
+// Both B's group choice and A's save use the same public evidence. All
+// aliases, balances and revisions come from the current viewer's snapshot.
+bool PaidSnapEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const FLiveCoreState& State, const FString& Shooter, const FString& CurrentWindow = FString())
+{
+    const TArray<TSharedPtr<FJsonValue>>* Uses = nullptr;
+    const auto& Points = State.PublicPoints;
+    if (!Points || Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion ||
+        !Exact(Points->SessionId, State.SessionId) || !Exact(Points->ViewerPlayerId, State.ViewerPlayerId) ||
+        Points->CommandA != 1 || Points->CommandB != 0 ||
+        !Array(Projection, TEXT("public_stratagem_use_records"), Uses) || Uses->Num() != 1 ||
+        (*Uses)[0]->Type != EJson::Object) { return false; }
+
+    const auto Use = (*Uses)[0]->AsObject();
+    FString Source, Result, Window;
+    return String(Use, TEXT("request_id"), Source) && ScoringAlias(Source, TEXT("view-request-")) && !Exact(Source, State.RequestId) &&
+        String(Use, TEXT("result_id"), Result) && ScoringAlias(Result, TEXT("view-result-")) &&
+        String(Use, TEXT("timing_window_id"), Window) && ScoringAlias(Window, TEXT("view-window-")) && !Exact(Window, CurrentWindow) &&
+        PaidOverwatch(Projection, Use, Models, State, Shooter);
+}
+
 bool BindSnapGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Request,
     const TSharedPtr<FJsonObject>& Models, const TArray<TSharedPtr<FJsonValue>>& Options,
     const FString& Game, FLiveCoreState& State)
 {
     const auto Context = Object(Request, TEXT("payload"));
-    const TArray<TSharedPtr<FJsonValue>>* Uses = nullptr;
-    const auto& Points = State.PublicPoints;
     const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
     FLiveCoreWeaponGroups Groups;
     FString Sequence;
@@ -4275,20 +4301,9 @@ bool BindSnapGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
         !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {*Groups.TargetId}) ||
         !ExactStrings(BoardUI, TEXT("legal_candidate_refs"), {}) ||
         !ExactStrings(BoardUI, TEXT("measurement_overlays"), {}) || !ExactStrings(BoardUI, TEXT("path_overlays"), {}) ||
-        BoardUI->Values.Num() != 5 ||
-        !Points || Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion ||
-        !Exact(Points->SessionId, State.SessionId) || !Exact(Points->ViewerPlayerId, State.ViewerPlayerId) ||
-        Points->CommandA != 1 || Points->CommandB != 0 ||
-        !Array(Projection, TEXT("public_stratagem_use_records"), Uses) || Uses->Num() != 1 ||
-        (*Uses)[0]->Type != EJson::Object || !WeaponGroupInteraction(Request, Groups.TargetId, State.Options, true))
+        BoardUI->Values.Num() != 5 || !WeaponGroupInteraction(Request, Groups.TargetId, State.Options, true) ||
+        !PaidSnapEvidence(Projection, Models, State, Groups.ShooterId))
     { return false; }
-
-    const auto Use = (*Uses)[0]->AsObject();
-    FString Source, Result, Window;
-    if (!String(Use, TEXT("request_id"), Source) || !ScoringAlias(Source, TEXT("view-request-")) || Exact(Source, State.RequestId) ||
-        !String(Use, TEXT("result_id"), Result) || !ScoringAlias(Result, TEXT("view-result-")) ||
-        !String(Use, TEXT("timing_window_id"), Window) || !ScoringAlias(Window, TEXT("view-window-")) ||
-        !PaidOverwatch(Projection, Use, Models, State, Groups.ShooterId)) { return false; }
 
     TSet<int64> Pools;
     TSet<FString> Weapons, Bearers;
@@ -4303,6 +4318,167 @@ bool BindSnapGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<
     State.WeaponGroups = MoveTemp(Groups);
     for (int32 I = 0; I < Options.Num(); ++I) { State.Options[I].Label = MoveTemp(Labels[I]); }
     return true;
+}
+
+// Recognize the defender's opportunity before generic finite dispatch. One
+// damaged copy of the roll or phase must not expose the unverified options.
+bool IsOverwatchArmour(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Payload,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FLiveCoreState& State)
+{
+    const auto Context = Object(Payload, TEXT("stratagem_context"));
+    const auto Window = Object(Payload, TEXT("opportunity_window"));
+    if (!IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) &&
+        !IsString(Context, TEXT("phase"), TEXT("movement"))) { return false; }
+    const auto Timing = Object(Window, TEXT("timing_window"));
+    const auto Descriptor = Object(Timing, TEXT("descriptor"));
+    const auto Trigger = Object(Context, TEXT("trigger_payload"));
+    const auto Spec = Object(Object(Object(Trigger, TEXT("dice_roll_state")), TEXT("original_result")), TEXT("spec"));
+
+    const auto Armour = [](const TSharedPtr<FJsonObject>& Row)
+    { return IsString(Row, TEXT("roll_type"), OverwatchArmourKind.RollType); };
+    bool bArmour = Armour(Trigger) || Armour(Spec) || Armour(Object(Window, TEXT("metadata"))) ||
+        IsString(Descriptor, TEXT("source_step"), OverwatchArmourKind.RollType);
+    for (const auto& Value : Options)
+    {
+        const auto Choice = Object(Value->AsObject(), TEXT("payload"));
+        const auto Action = Object(Object(Choice, TEXT("opportunity_submission")), TEXT("action"));
+        if (Armour(Object(Object(Choice, TEXT("context")), TEXT("trigger_payload"))) ||
+            Armour(Object(Action, TEXT("target_spec")))) { bArmour = true; break; }
+    }
+    if (!bArmour) { return false; }
+
+    // Other turns and squads retain their ordinary finite buttons. Check
+    // independent copies so a single damaged field cannot bypass validation.
+    int64 Round = 0;
+    if ((IsString(Projection, TEXT("active_player_id"), TEXT("player-b")) &&
+        IsString(Context, TEXT("active_player_id"), TEXT("player-b")) &&
+        IsString(Timing, TEXT("active_player_id"), TEXT("player-b"))) ||
+        (Revision(Projection, TEXT("battle_round"), Round) && Round > 1 &&
+        MatchesInteger(Context, TEXT("battle_round"), Round) && MatchesInteger(Timing, TEXT("battle_round"), Round)))
+    { return false; }
+
+    FString Target;
+    const auto IsPlaced = [&State](const TCHAR* Owner, const FString& Unit)
+    {
+        return State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+        { return Exact(Model.OwnerPlayerId, Owner) && Exact(Model.PlacedUnitId, Unit); });
+    };
+    if (String(Trigger, TEXT("affected_unit_instance_id"), Target) && !Target.IsEmpty() &&
+        !Exact(Target, TEXT("army-alpha:scout-redeploy-unit")) && IsPlaced(TEXT("player-a"), Target) &&
+        IsString(Object(Descriptor, TEXT("metadata")), TEXT("affected_unit_instance_id"), *Target))
+    { return false; }
+    const TCHAR* Shooter = TEXT("army-beta:scout-redeploy-unit");
+    const TArray<TSharedPtr<FJsonValue>>* Uses = nullptr;
+    if (!IsPlaced(TEXT("player-b"), Shooter) && Array(Projection, TEXT("public_stratagem_use_records"), Uses) &&
+        !Uses->ContainsByPredicate([Shooter](const TSharedPtr<FJsonValue>& Row)
+        {
+            return Row->Type == EJson::Object && IsString(Object(Row->AsObject(), TEXT("target_binding")),
+                TEXT("target_unit_instance_id"), Shooter);
+        }))
+    { return false; }
+    return true;
+}
+
+// The save spec identifies an A model and an out-of-phase attack. Its
+// position in the batch does not identify the die or the selected rifle.
+bool OverwatchArmourReason(const TSharedPtr<FJsonObject>& Trigger, const FString& Target, const FLiveCoreState& State)
+{
+    const auto Roll = Object(Trigger, TEXT("dice_roll_state"));
+    const auto Spec = Object(Object(Roll, TEXT("original_result")), TEXT("spec"));
+    FString Reason, Model, Attack, Sequence, Step, Pool, Index;
+    return String(Spec, TEXT("reason"), Reason) && Reason.RemoveFromStart(TEXT("armour save for "), ESearchCase::CaseSensitive) &&
+        Reason.Split(TEXT(" from out-of-phase-attack-sequence:"), &Model, &Attack, ESearchCase::CaseSensitive) &&
+        Attack.Split(TEXT(":pool-"), &Sequence, &Step, ESearchCase::CaseSensitive, ESearchDir::FromEnd) && SafeId(Sequence) &&
+        Step.Split(TEXT(":attack-"), &Pool, &Index, ESearchCase::CaseSensitive) &&
+        (Exact(Pool, TEXT("001")) || Exact(Pool, TEXT("002")) || Exact(Pool, TEXT("003")) || Exact(Pool, TEXT("004"))) &&
+        (Exact(Index, TEXT("001")) || Exact(Index, TEXT("002"))) &&
+        State.Models.ContainsByPredicate([&](const FLiveCoreModel& Item)
+        { return Exact(Item.Id, Model) && Exact(Item.OwnerPlayerId, TEXT("player-a")) && Exact(Item.PlacedUnitId, Target); });
+}
+
+// RerollChoices has already joined the option to its legal action, target
+// and roll, independently of option order. Check the paid catalog and the
+// two complete option envelopes for the current 49.4 Scout fixture.
+bool OverwatchArmourOptions(const TArray<TSharedPtr<FJsonValue>>& Options, const FLiveCoreRollOffer& Roll)
+{
+    for (const auto& Value : Options)
+    {
+        const auto Option = Value->AsObject();
+        const auto Choice = Object(Option, TEXT("payload"));
+        const auto Submission = Object(Choice, TEXT("opportunity_submission"));
+        const auto Action = Object(Submission, TEXT("action"));
+        if (Option->Values.Num() != 3 || !Submission || Submission->Values.Num() != 7 ||
+            !Action || Action->Values.Num() != 10) { return false; }
+        if (!IsString(Option, TEXT("option_id"), *Roll.RerollOption))
+        {
+            if (Choice->Values.Num() != 2) { return false; }
+            continue;
+        }
+        const auto Catalog = Object(Choice, TEXT("catalog_record"));
+        const auto Definition = Object(Catalog, TEXT("definition"));
+        const auto Spec = Object(Definition, TEXT("target_spec"));
+        const auto Binding = Object(Choice, TEXT("target_binding"));
+        const auto Target = Object(Action, TEXT("target_spec"));
+        const auto Details = Object(Action, TEXT("payload"));
+        FString Record;
+        bool bEnumerable = false;
+        if (Choice->Values.Num() != 6 || !Binding || Binding->Values.Num() != 3 ||
+            !Target || Target->Values.Num() != 3 || !Details || Details->Values.Num() != 3 ||
+            !String(Catalog, TEXT("record_id"), Record) || !ScoringAlias(Record, TEXT("view-record-")) ||
+            !Null(Catalog, TEXT("detachment_id")) || !IsString(Definition, TEXT("category"), TEXT("battle_tactic")) ||
+            !IsString(Definition, TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:command-reroll")) ||
+            !MatchesInteger(Definition, TEXT("command_point_cost"), Roll.Cost) || !Null(Definition, TEXT("effect_payload")) ||
+            !PaidStratagemPolicy(Object(Definition, TEXT("restriction_policy"))) ||
+            !Boolean(Spec, TEXT("enumerable"), bEnumerable) || !bEnumerable ||
+            !IsString(Spec, TEXT("target_policy_id"), TEXT("command_reroll_unit"))) { return false; }
+    }
+    return true;
+}
+
+TOptional<FLiveCoreOverwatchArmour> OverwatchArmourOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Request, const TSharedPtr<FJsonObject>& Models,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, const FLiveCoreState& State)
+{
+    const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+    const auto Payload = Object(Request, TEXT("payload"));
+    const auto Context = Object(Payload, TEXT("stratagem_context"));
+    const auto Trigger = Object(Context, TEXT("trigger_payload"));
+    const auto Window = Object(Payload, TEXT("opportunity_window"));
+    const auto Timing = Object(Window, TEXT("timing_window"));
+    const auto UI = Object(Request, TEXT("interaction"));
+    const auto Hints = Object(UI, TEXT("display_hints"));
+    const auto Constraints = Object(UI, TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    FString WindowId, Anchor, RollId, Hash, Fingerprint, DeclineId;
+    if (!Exact(State.ViewerPlayerId, TEXT("player-a")) || !Exact(State.RequestType, TEXT("use_stratagem")) ||
+        !ScoringAlias(State.RequestId, TEXT("view-request-")) || !MatchesInteger(Projection, TEXT("battle_round"), 1) ||
+        !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) || !PairOpportunity(Request, Options) ||
+        Request->Values.Num() != 8 || UI->Values.Num() != 9 || Constraints->Values.Num() != 12 ||
+        !IsString(Hints, TEXT("confirm_label"), TEXT("Resolve Opportunity")) ||
+        !IsString(Hints, TEXT("decline_label"), TEXT("Decline")) || Hints->Values.Num() != 2 ||
+        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
+        !IsString((*Variants)[0]->AsObject(), TEXT("display_label"), TEXT("Resolve Opportunity")) ||
+        (*Variants)[0]->AsObject()->Values.Num() != 5 ||
+        !ExactStrings(Constraints, TEXT("entity_kinds"), {}) || !ExactStrings(Constraints, TEXT("placement_kinds"), {}) ||
+        !Null(Constraints, TEXT("proposal_schema_ref")) || !Null(Constraints, TEXT("exact_model_count")) ||
+        !Null(Constraints, TEXT("maximum_distance_in")) || !Null(Constraints, TEXT("minimum_enemy_distance_in")) ||
+        !Null(Constraints, TEXT("may_enter_engagement_range")) || !Null(Constraints, TEXT("must_preserve_coherency")) ||
+        !IsString(BoardUI, TEXT("request_id"), *State.RequestId) || !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {}) ||
+        !ExactStrings(BoardUI, TEXT("legal_candidate_refs"), {}) || !ExactStrings(BoardUI, TEXT("measurement_overlays"), {}) ||
+        !ExactStrings(BoardUI, TEXT("path_overlays"), {}) || BoardUI->Values.Num() != 5 ||
+        !String(Window, TEXT("window_id"), WindowId) || !ScoringAlias(WindowId, TEXT("view-window-")) ||
+        !String(Timing, TEXT("trigger_event_id"), Anchor) || !ScoringAlias(Anchor, TEXT("view-event-")) ||
+        !String(Trigger, TEXT("roll_id"), RollId) || !ScoringAlias(RollId, TEXT("view-roll-")) ||
+        !String(Window, TEXT("state_hash"), Hash) || !FightHexId(Hash) ||
+        !String(Payload, TEXT("legal_action_fingerprint"), Fingerprint) || !FightHexId(Fingerprint) ||
+        !String(Window, TEXT("default_action_id"), DeclineId) || !MatchesInteger(Window, TEXT("revision"), 1) ||
+        Window->Values.Num() != 13 || Timing->Values.Num() != 7 || Context->Values.Num() != 8 || Payload->Values.Num() != 6 ||
+        !PaidSnapEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"), WindowId)) { return {}; }
+
+    const auto Roll = RerollOffer(OverwatchArmourKind, Projection, Request, Options, Game, State.ViewerPlayerId);
+    if (!Roll || Roll->Cost != 1 || !SafeId(Roll->RerollOption) || !Exact(Roll->UnitId, TEXT("army-alpha:scout-redeploy-unit")) ||
+        !OverwatchArmourReason(Trigger, Roll->UnitId, State) || !OverwatchArmourOptions(Options, *Roll)) { return {}; }
+    return FLiveCoreOverwatchArmour{Roll->First, Roll->Cost, Roll->UnitId, DeclineId, Roll->RerollOption};
 }
 
 TSharedPtr<const FLiveCoreStratagemBinding> OverwatchBinding(const TSharedPtr<FJsonObject>& Projection,
@@ -7573,6 +7749,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.BattleFocus.Reset();
     Candidate.FuryReaction.Reset();
     Candidate.RangerReaction.Reset();
+    Candidate.OverwatchArmour.Reset();
     Candidate.bEndTurnScoring = false;
     Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Counteroffensive.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
@@ -7839,7 +8016,17 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 const bool bTriggered = Exact(Candidate.RequestType, TEXT("select_triggered_movement"));
                 const bool bMissingSource = bTriggered && (!String(FinitePayload, TEXT("source_rule_id"), TriggerSource) ||
                     TriggerSource.TrimStartAndEnd().IsEmpty());
-                if (IsSnapGroupOffer(P, FinitePayload, Candidate.RequestType))
+                if (Profile == ECoreProfile::Core494 && IsOverwatchArmour(P, FinitePayload, *Options, Candidate))
+                {
+                    if (IsString(O, TEXT("game_id"), *ExpectedGameId))
+                    { Candidate.OverwatchArmour = OverwatchArmourOffer(P, Pending, Models, *Options, ExpectedGameId, Candidate); }
+                    if (!Candidate.OverwatchArmour)
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour;
+                    }
+                }
+                else if (IsSnapGroupOffer(P, FinitePayload, Candidate.RequestType))
                 {
                     if (Profile != ECoreProfile::Core494 || !IsString(O, TEXT("game_id"), *ExpectedGameId) ||
                         !Exact(Candidate.RequestType, TEXT("select_attack_weapon_group")) ||
@@ -8058,6 +8245,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.BattleFocus.Reset();
     State.FuryReaction.Reset();
     State.RangerReaction.Reset();
+    State.OverwatchArmour.Reset();
     State.bEndTurnScoring = false;
     State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Counteroffensive.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.SaveRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;

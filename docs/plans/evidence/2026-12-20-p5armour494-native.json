@@ -1,0 +1,178 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "78fe6f83d8bd97da93217e587890dc1d97d62cb9",
+  "criteria": "ca022d9348cc8036612a381dfd63a1f1207f1686",
+  "runtimeSource": "9e2085907bbdf4080f0e2615391acf4c0f3d08ba",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 996143281,
+    "executableSha256": "0c8b23ee03bfa42f1049962220a50d26ca8611798fa173a9af99882eb11272d7",
+    "inventory": {
+      "privatePath": ".local/development/p5armour494-outside-copy.json",
+      "sha256": "40ac9cf38cf21af128f7b19466c07b013e1566be188382905cc58d60f1f74eb9"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5armour494-package-result.json",
+      "sha256": "3d43d636265a80d67f872edc934cb1386253b09323f463538c8b6702a62376b0"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T133509Z-85cebacf/uat-stdout.log",
+      "sha256": "65818d5c27cece5b3cc21d672f4d9c2fd96be61762a6481219bc6c6d72b76c3e"
+    },
+    "startedUtc": "2026-12-20T13:35:09.8763564Z",
+    "finishedUtc": "2026-12-20T13:36:06.8304058Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5armour494-offline.json",
+    "sha256": "b8b9a46153330c5c27eeee373b11409b6245914e0eb1c86895ef9396d64745ba"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T133706Z-12e2f56c0b94497e8e8aeab247967bbe/result.json",
+        "sha256": "cca5c30d30056f7b729af063eb7a7c4b8a7ea41a54bb221d1c3c82dd91c845c0"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T133744Z-f31776ccc3664e77b15240197e16388a/result.json",
+        "sha256": "8e2bf3730322c60c052df95c14107d8194ef0dc9734bf8b651b2c1c566a3dbd3"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T133745Z-d9be7cca7449437e91ca388beacf92da/receipt.json",
+        "sha256": "932b588467e0012bc130b184b777e4e8eebb6bd26aa6ccfece324037d999039f"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 225,
+      "report": {
+        "privatePath": ".local/development/p5armour494-unit-20261220T133611Z/result.json",
+        "sha256": "1ef3b72c46e5b868bbdf4a1b2b7b1e2fe7fb02fde64a0e92691bf51ce6838143"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T133836Z-ec5fe612b7404ca9a05884bf1c0b1630/result.json",
+        "sha256": "a96d3d2ff428c9e2e49260b6c8b025a91cae09d2632d0055c4cd1a7a1d53081c"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5armour494-attach-result.json",
+        "sha256": "086888d1d9c5d9aec242cd34e457fdc72f283f7226ac52428055f190de391b6a"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T133823Z-da0ce65c52ca47fc8f1c8b6da95f6169/receipt.json",
+        "sha256": "51b60e45bb722073fcdeb6921857349b7451aa764592ed064f9a050eeb065be1"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T133902Z-d8a989ebb2db4b4798d384f0e8c433ca/result.json",
+        "sha256": "cc2af8e5d4800ae3ea2a95fb72c4246db9546ef5fa22883307bd7a3c61bbb0a6"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T133902Z-bf2d9f7296894bb0a4fb206bd9551e6a/receipt.json",
+        "sha256": "0b6ee40561846ad3fea1f8e1ccd1f08612e05ca4cde1d348162040112c62498d"
+      }
+    },
+    "OverwatchPair494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5armour494-pair-ingress-20261220T134100Z/result.json",
+        "sha256": "779ba73521490f2d96f18042c3674604e5d6ed2bbabc59800911767fff5329d4"
+      },
+      "resultSummary": "PASS - both histories confirm one player choice, the Overwatch rolls and the next unanswered request.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5armour494-pair-real-recovery-check.json",
+        "sha256": "c2761e05ccfdbba0bb3c93617690d498663bdde1272faf7b2df1744e2774ec88"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T133939Z-0b109d359d144f50bb45c6dd1d643703/receipt.json",
+        "sha256": "9d61709dae05503117f72e8ae074466b6f9e4a356da65bbfc58f1418e4d434d7"
+      }
+    },
+    "OverwatchArmour494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5armour494-ingress-20261220T134406Z/result.json",
+        "sha256": "56eeaaab8593cee8fd652c478e64e5c89b21fa2a0da1dce2581556bad7f91df3"
+      },
+      "resultSummary": "PASS - both views and histories unchanged. Armour die 5 (1 of 1, automatic second rifle), A's Scouts, Command Re-roll 1 CP, Movement, unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5armour494-real-recovery-check.json",
+        "sha256": "08be774c1a2fe4f8a014e246d525a9685978011d3f0ef55e2827c3912c39ff10"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T134130Z-26a4dd8dd4a94aa1808c2d564db65106/receipt.json",
+        "sha256": "75ff506a9c8601a29a30bc873b681a483c977b9342e3d0259d21915297047697"
+      },
+      "verifiedDie": 5
+    }
+  },
+  "offlineVerifier": {
+    "passed": 652,
+    "report": {
+      "privatePath": ".local/development/p5armour494-verifier.json",
+      "sha256": "1e6e534250e310cd65e163d9e03788d28c1270d93b481b4f056b11407e9948b3"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1142,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5armour494-code.md",
+      "sha256": "44de1f7f4ab6fb9945ade2ae82dd733920d2f819832e33d90d07e2ce1ab040be"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5armour494-req.md",
+      "sha256": "2f007a4e6faf7c9f668e47e82f380d31f96333dc40cefbda3f87e7c68a0fa182"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-overwatch-armour-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview": {
+    "runtimeSource": "5f935ae48db4f2786a95b0de2afdca611c502f0a",
+    "code": {
+      "privatePath": ".local/development/p5armour494-initial-5f935ae/p5armour494-code.md",
+      "sha256": "a860a0089a9831cf8eed5f9768581ad1b5158ca5c3ffb4d4e96a82d86302c622"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5armour494-initial-5f935ae/p5armour494-req.md",
+      "sha256": "aceff2e0f9ecf3cd046a68d6b72c2c21bfddceb1084e44f819d6924db8ab8e00"
+    },
+    "result": "Both requested changes. Scoped the armour presentation to avoid suppressing other Movement saves and added regressions for a different shooter and defender. Repeated reviews and automated checks."
+  },
+  "limits": "Windows x64. Inspect the current armour Save offer during paid Scout Fire Overwatch on Core 49.4.0. Neither response nor any later allocation is tested here. Linux remains untested.",
+  "compiler": "No C4701 in this build log."
+}

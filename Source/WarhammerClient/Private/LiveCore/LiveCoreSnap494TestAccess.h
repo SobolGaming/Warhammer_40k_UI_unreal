@@ -15,6 +15,7 @@ inline constexpr TCHAR PlayerA[] = TEXT("player-a");
 inline constexpr TCHAR PlayerB[] = TEXT("player-b");
 inline constexpr TCHAR SingleGame[] = TEXT("WH_P5SNAP494_DISPOSABLE_SESSION");
 inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
+inline constexpr TCHAR ArmourGame[] = TEXT("WH_P5ARMOUR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR PairGame[] = TEXT("WH_P5PAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR TrioGame[] = TEXT("WH_P5TRIO494_DISPOSABLE_SESSION");
 inline constexpr TCHAR OrderGame[] = TEXT("WH_P5ORDER494_DISPOSABLE_SESSION");
@@ -32,7 +33,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
         !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
     { Test.AddError(TEXT("Select Core 49.4.0 and prepare a fresh paid Overwatch game on port 19159.")); return false; }
-    const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame, PairGame, TrioGame};
+    const TCHAR* Games[] = {SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame};
     for (const TCHAR* Other : Games)
     {
         if (!Exact(Variable, Other) && Exact(Id, FPlatformMisc::GetEnvironmentVariable(Other)))
@@ -44,7 +45,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
 inline bool ClearedOffer(const FLiveCoreState& State)
 {
     return State.DecisionPresentation == Presentation::Unavailable && !State.Shooting && !State.PublicPoints &&
-        !State.WeaponGroups && !State.AttackCount && !State.AttackDice && State.Options.IsEmpty() &&
+        !State.WeaponGroups && !State.OverwatchArmour && !State.AttackCount && !State.AttackDice && State.Options.IsEmpty() &&
         State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
 }
 
