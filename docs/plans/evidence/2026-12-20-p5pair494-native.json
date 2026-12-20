@@ -1,0 +1,181 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "4ed6ecf1927117b82e8cc987ae71f0a77474832a",
+  "criteria": "6fad88fe0f4ecc7c655ba615ebb9fc060cb2e27f",
+  "runtimeSource": "1ac90aba786779eac6c7029662a9830ce61411fa",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 995851953,
+    "executableSha256": "bb09b0fb330a4e44f4b307bd21a252509d98634641bb38fa88e4d6141b6f9b28",
+    "inventory": {
+      "privatePath": ".local/development/p5pair494-outside-copy.json",
+      "sha256": "3d2303bf336a1b8205661dc080e297f3687987958a5834b1cda4215ac08e8b61"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5pair494-package-result.json",
+      "sha256": "75a25dce4ec876667537be3645e287487ddab138a76b20f3633b49ae49e56262"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T130351Z-535d7d0f/uat-stdout.log",
+      "sha256": "0509bd35cfa42d66ed4d5b1a8c3019cd7619bf8704022de76e6333ea2f63d59a"
+    },
+    "startedUtc": "2026-12-20T13:03:51.1094673Z",
+    "finishedUtc": "2026-12-20T13:05:47.0744580Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5pair494-offline.json",
+    "sha256": "63b04371cf331059497d309ce4b8a051c39b838e3d6de4e3c67f14f60c7915ba"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T130642Z-7ec8b29f9d2c40ad8e3bf9f13271a327/result.json",
+        "sha256": "e9fdc19a9d03fc5dca49fbb1607ccb516741e29237d8b5c28702569044533d74"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T130708Z-fb03842f333043e89caad69ae26b8439/result.json",
+        "sha256": "2dedb4850604a589440e9f4c17f62859d39ab88b0238a4866e1ec7615cdc1d06"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T130709Z-2126bc3091bc41b88ffaaea5290d57f8/receipt.json",
+        "sha256": "acc958476c9ad2c2afe3787b8cf9299f457b775b41257a81d3fa410eab0d37ba"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 224,
+      "report": {
+        "privatePath": ".local/development/p5pair494-unit-20261220T130551Z/result.json",
+        "sha256": "f9636aab6696c0e5ac993df2a767b2c5bb39a431ba07affac07562e99c222f54"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T130800Z-69198b335ea64431939a13baf919f06b/result.json",
+        "sha256": "ed1078d815df3a331945f6de29c3c5acbb0a19a65df5480edeeaee9e91289140"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5pair494-attach-result.json",
+        "sha256": "1c878ea8cb73afc6d1f2cd0b822960bafc0953b32924bc0129add3e47bd7d804"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T130747Z-37d945740d1f4597acfd67ef0b16205a/receipt.json",
+        "sha256": "5ba435f5a3eb230781b50cc819772d130cc7a30911af13da9d5f00f5c70fa89b"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T130827Z-5121f8b458394997908c4f3a479c3a00/result.json",
+        "sha256": "927b5988c016b5e3331716841f628c37bc6b0c4ce6b93f8d6cd22a5e910baa3d"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T130827Z-4e560e6609d8481a81757d0492f19f0d/receipt.json",
+        "sha256": "4eedcb8af9495c71829ef06f6e409ba2a169607828aeaa90305656936dd35586"
+      }
+    },
+    "OverwatchOrder494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5pair494-order-ingress-20261220T131031Z/result.json",
+        "sha256": "e4807096b220ad5c4249506ca4582b3212615944eadca63679b64a7b03ff4d1d"
+      },
+      "resultSummary": "PASS - both histories confirm one player choice, the Overwatch rolls and the next unanswered request.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5pair494-order-real-recovery-check.json",
+        "sha256": "9016d3dd5ab471600afead448d61d5f3fba67778f59c6e6f6284bc3dfc6654a1"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T130906Z-ced8c21fba4544f49d410e096c9a8750/receipt.json",
+        "sha256": "dd0149f2e41a1d198af56e439d7fa83a77ce134281f624eb6da99c71c947db3b"
+      }
+    },
+    "OverwatchTrio494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5pair494-trio-ingress-20261220T131231Z/result.json",
+        "sha256": "70b64f4e7b1e9ce20f5b4c830b0ef12cedc1c6b7d9c595e537dd36ad8ee6791e"
+      },
+      "resultSummary": "PASS - both histories confirm one player choice, the Overwatch rolls and the next unanswered request.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5pair494-trio-real-recovery-check.json",
+        "sha256": "d48e6777f434b4d96d79f4364f1e898d45d27b8c72aaa128160ce963d1571202"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T131107Z-be92f1dba7994f09a1bc32dba6b356ac/receipt.json",
+        "sha256": "9e642d1632e7af836b971bb4c21d36c3a46603b5d160d738858734bfa9171c72"
+      }
+    },
+    "OverwatchPair494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5pair494-ingress-20261220T131422Z/result.json",
+        "sha256": "f66a3d9828fbda40acf3bd64c6e7df5c4f3a152a5d60d63283abf1df48990a63"
+      },
+      "resultSummary": "PASS - both histories confirm one player choice, the Overwatch rolls and the next unanswered request.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5pair494-real-recovery-check.json",
+        "sha256": "27812bccd7a1ec7c6b6958eeb8c771fd0d2a9e7b2ed735d7fdc5530d03f61a8c"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T131300Z-60964242d8564139b28d49a0dd8ed7ec/receipt.json",
+        "sha256": "08e386c6c24b35b924d661770d5827d481888f1d8bc6d5a39b74ca08bf51fae4"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 641,
+    "report": {
+      "privatePath": ".local/development/p5pair494-verifier.json",
+      "sha256": "f19fa4a0455d1c69d0a72956b0423c6dffa88eb4f52a451e884baae650382baa"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1131,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5pair494-code.md",
+      "sha256": "09f6c99e4fee0fd9394ee50af2cb2873571012a3bf77f4c839f972921dde2620"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5pair494-req.md",
+      "sha256": "d9b60651f82bcf47ce713f6d5b6ac7608fbf148558d23456373244f542ba24b9"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-overwatch-remaining-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64. Paid Scout Fire Overwatch during Movement on Core 49.4.0. The first defender decision or next player choice remains unanswered. Linux remains untested.",
+  "compiler": "Existing E02 C4701 warning repeated."
+}

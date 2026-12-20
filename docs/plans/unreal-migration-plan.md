@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 463, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 464, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Extend B’s paid Movement reaction to two or three groups. Keep Core’s option identities and original pool indices, including gaps. Verify each bearer and weapon, independent visibility and range counts, CP debit and target. Keep A waiting. Reject malformed offers and never create a one-rifle choice.
-- [ ] Show the current count and position of each bearer. Explain that Core handles the final rifle automatically if play continues. Keep submissions immediate and single. Retain receipt, refresh, private handoff and stale command guards.
-- [ ] Verify the two players’ histories in separate games with two and three rifles. Distinguish a new player request, a defender interruption and Core’s automatic last selection. Match that selection to the unchosen option and its own rolls. Stop before the next player decision.
+- [x] Extend B’s paid Movement reaction to two or three groups. Keep Core’s option identities and original pool indices, including gaps. Verify each bearer and weapon, independent visibility and range counts, CP debit and target. Keep A waiting. Reject malformed offers and never create a one-rifle choice.
+- [x] Show the current count and position of each bearer. Explain that Core handles the final rifle automatically if play continues. Keep submissions immediate and single. Retain receipt, refresh, private handoff and stale command guards.
+- [x] Verify the two players’ histories in separate games with two and three rifles. Distinguish a new player request, a defender interruption and Core’s automatic last selection. Match that selection to the unchosen option and its own rolls. Stop before the next player decision.
 
 ### Verification
 
-- [ ] Obtain fresh CODE and requirements reviews. Run offline, launcher, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach and default checks. Exercise the two-, three- and four-group workflows with separate 49.4.0 games. Include sparse pool indices and interrupted and automatic resolution in synthetic controls.
+- [x] Obtain fresh CODE and requirements reviews. Run offline, launcher, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach and default checks. Exercise the two-, three- and four-group workflows with separate 49.4.0 games. Include sparse pool indices and interrupted and automatic resolution in synthetic controls.
 - [ ] **P5-SNAP4-V1 — Check a pair.** Open as B in the dedicated two-rifle game. Verify positions X 1, Y 17 and X 1, Y 15.20, both showing two attacks. Check the final-rifle explanation. Refresh without submitting. Hand off privately to A, confirm A waits, then return to B.
 - [ ] **P5-SNAP4-V2 — Submit once.** Use the button for X 1, Y 17 once. Verify one HTTP 200 acceptance, A at 1 CP and B at 0, and no remaining B controls for the pair. Hand off to A. Check the defender offer or Shooting unit choice. Leave it unanswered. Verify both histories on close.
 
 Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-remaining-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #104](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/104) uses runtime `1ac90aba786779eac6c7029662a9830ce61411fa` on Windows x64 with UE 5.8.3. Codex verified [all 1131 automated checks and both independent reviews](evidence/2026-12-20-p5pair494-native.json) on 2026-12-20 UTC. Separate games confirmed four-, three- and two-rifle choices on Core 49.4.0. An initial negative test exposed an unhandled missing die specification. The verifier now rejects incomplete rolls explicitly. The histories distinguish Core’s automatic selections from player input. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 995,851,953 bytes. The executable SHA-256 is `bb09b0fb330a4e44f4b307bd21a252509d98634641bb38fa88e4d6141b6f9b28`. After the [dedicated game setup](../development/p5-overwatch-remaining-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5pair494\1ac90ab\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SNAP3 — Choose the first rifle to resolve during Fire Overwatch
 
