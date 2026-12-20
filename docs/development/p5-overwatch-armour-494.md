@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5armour494-client-executable.txt -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-20-p5armour494-native.json) and [P5-SNAP5-V1 and V2](../plans/evidence/2026-12-20-p5armour494-visible.json) passed. Reproduction is optional.
+
 ## P5-SNAP5-V1 — Inspect the offer
 
 1. Enter the printed session ID and select **Open existing session** as A. Check Movement, A at 1 CP and B at 0. Read the **Armour save** panel. Match the die to the preparation output and the defending unit to A’s Scout unit. Check the 1 CP price, the decline explanation and both immediate actions.
