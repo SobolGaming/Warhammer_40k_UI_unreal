@@ -4254,6 +4254,38 @@ bool OtherOpeningLedger(const TSharedPtr<FJsonObject>& Projection)
     return bOtherTransaction || Exact(SharedOrder, TEXT("BA"));
 }
 
+// The board inspector deliberately clears placed-unit links for split
+// and attached formations. Keep the usual finite actions when independent
+// physical cards corroborate that board. A missing card is not a formation.
+bool ScoutBoardHasComponents(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const FLiveCoreState& State)
+{
+    if (State.Models.IsEmpty() || !State.Models[0].PlacedUnitId.IsEmpty()) { return false; }
+    TMap<FString, FString> FirstComponent;
+    bool bAlternate = false;
+    for (const auto& Model : State.Models)
+    {
+        const auto Row = Object(Models, *Model.Id);
+        FString Physical, Rules;
+        if (!InspectorDetail(Projection, Row, Model, Physical) ||
+            !String(Row, TEXT("rules_unit_instance_id"), Rules) || !SafeId(Rules)) { return false; }
+        if (const auto Origin = Object(Row, TEXT("split_origin")))
+        {
+            FString Source, Split;
+            int64 Index = 0;
+            if (!String(Origin, TEXT("source_unit_instance_id"), Source) || !SafeId(Source) ||
+                !String(Origin, TEXT("split_id"), Split) || !SafeId(Split) ||
+                !Revision(Origin, TEXT("successor_index"), Index)) { return false; }
+            bAlternate = true;
+        }
+        if (Exact(Rules, Physical)) { continue; }
+        const FString Key = Model.OwnerPlayerId + TEXT(":") + Rules;
+        if (const auto* First = FirstComponent.Find(Key)) { bAlternate |= !Exact(*First, Physical); }
+        else { FirstComponent.Add(Key, Physical); }
+    }
+    return bAlternate;
+}
+
 // Later groups still have a valid generic finite path. A changed balance
 // alone is not evidence of a later choice.
 bool BeyondOpeningGroups(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
@@ -4264,6 +4296,7 @@ bool BeyondOpeningGroups(const TSharedPtr<FJsonObject>& Projection, const TShare
         MatchesInteger(Context, TEXT("battle_round"), Round)) { return true; }
     if (IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) &&
         IsString(Context, TEXT("phase"), TEXT("fight"))) { return true; }
+    if (ScoutBoardHasComponents(Projection, Models, State)) { return true; }
     // Other formations keep their existing finite decisions. Count only
     // members already joined to a visible card, a placed token and its
     // unit. Incomplete cards clear PlacedUnitId and cannot qualify.

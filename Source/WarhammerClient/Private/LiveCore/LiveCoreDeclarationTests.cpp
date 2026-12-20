@@ -1870,6 +1870,24 @@ bool FLiveCoreNormalHitMalformedTest::RunTest(const FString&)
         ExtraCard->SetStringField(TEXT("model_instance_id"), Extra);
         ExpandedCards->SetObjectField(Extra, ExtraCard);
         TestTrue(TEXT("A larger verified squad keeps both choices"), Generic(DeclarationWire(Expanded)));
+
+        // Reuse the sixth token as a separate physical component. Both
+        // components have their own cards but the same rules identity.
+        const FString Joined = TEXT("JoinedFormation");
+        const FString Component = TEXT("LeaderComponent");
+        for (const auto& Name : Members)
+        { Models->GetObjectField(Name->AsString())->SetStringField(TEXT("rules_unit_instance_id"), Joined); }
+        Members.Pop();
+        Squad->SetArrayField(TEXT("model_instance_ids"), Members);
+        const auto Leader = MakeShared<FJsonObject>(*Squad);
+        Leader->SetStringField(TEXT("unit_instance_id"), Component);
+        Leader->SetArrayField(TEXT("model_instance_ids"), {Str(*Extra)});
+        ExpandedView->GetObjectField(TEXT("unit_display_by_id"))->SetObjectField(Component, Leader);
+        ExtraCard->SetStringField(TEXT("unit_instance_id"), Component);
+        Member->SetStringField(TEXT("unit_instance_id"), Component);
+        TestTrue(TEXT("A joined formation keeps its existing choices"), Generic(DeclarationWire(Expanded)));
+        ExpandedCards->RemoveField(Extra);
+        TestTrue(TEXT("A missing component card does not confirm a formation"), Blocked(DeclarationWire(Expanded)));
     }
     FString Wound = ReplaceAll(TEXT("attack_sequence.hit"), TEXT("attack_sequence.wound"));
     Wound.ReplaceInline(TEXT("Hit roll for"), TEXT("Wound roll for"), ESearchCase::CaseSensitive);
