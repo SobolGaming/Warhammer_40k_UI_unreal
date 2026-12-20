@@ -5793,6 +5793,17 @@ bool FLiveCoreTerrorPairShock494Test::RunTest(const FString& Parameters)
         Root->SetStringField(TEXT("event_cursor"), Range.FromCursor);
         FLiveCoreState State;
         FString Error;
+        if (bSecond)
+        {
+            // Use the reverse mapping order. The matching
+            // wire request must still retain the same timing window.
+            const auto PairPayload = Pending->GetObjectField(TEXT("payload"));
+            for (const TCHAR* Key : {TEXT("available_target_unit_instance_ids"), TEXT("available_catalog_selected_target_options")})
+            {
+                const auto OriginalRows = PairPayload->GetArrayField(Key);
+                PairPayload->SetArrayField(Key, {OriginalRows[1], OriginalRows[0]});
+            }
+        }
         if (!TestTrue(TEXT("Bind the retained selection to the full pair"), LiveCoreProtocol::ReadProjection(
             Serialize(Root.ToSharedRef()), Range.Session, State, Error, Range.Viewer, Range.Game, nullptr, nullptr, Profile::Core494) &&
             State.FightStart && !State.FightStart->SecondSelectId.IsEmpty())) { return false; }

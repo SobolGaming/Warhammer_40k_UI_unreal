@@ -2549,7 +2549,7 @@ bool ScoringAlias(FString Id, const TCHAR* Prefix);
 // Fight starts with an optional catalog ability. Actors can alternate while the turn stays with the charger.
 TOptional<FLiveCoreFightStart> FightAbilityTarget(const TSharedPtr<FJsonObject>& Pending,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& GameId, const FString& Actor,
-    const FString& Active, int64 Round, int32 TargetIndex, FString& OutWindow)
+    const FString& Active, int64 Round, int32 TargetIndex)
 {
     const auto Payload = Object(Pending, TEXT("payload"));
     FLiveCoreFightStart Result;
@@ -2699,7 +2699,7 @@ TOptional<FLiveCoreFightStart> FightAbilityTarget(const TSharedPtr<FJsonObject>&
         !IsString(Parameter(Effect, TEXT("status")), TEXT("value"), TEXT("force_battle_shock_test")) ||
         !Boolean(Parameter(Effect, TEXT("required")), TEXT("value"), bRequired) || !bRequired ||
         !IsMinusOne(Parameter(Effect, TEXT("roll_modifier")), TEXT("value"))) { return {}; }
-    OutWindow = TimingId;
+    Result.Window = TimingId;
     Result.SelectId = SelectId;
     Result.Modifier = -1;
     return Result;
@@ -2723,13 +2723,11 @@ TOptional<FLiveCoreFightStart> FightAbility(const TSharedPtr<FJsonObject>& Pendi
     const FString& Active, int64 Round)
 {
     if (Options.Num() != 2 && Options.Num() != 3) { return {}; }
-    FString FirstWindow, SecondWindow;
-    auto First = FightAbilityTarget(Pending, Options, GameId, Actor, Active, Round, 0, FirstWindow);
+    auto First = FightAbilityTarget(Pending, Options, GameId, Actor, Active, Round, 0);
     if (!First) { return {}; }
-    First->Window = FirstWindow;
     if (Options.Num() == 2) { return First; }
-    auto Second = FightAbilityTarget(Pending, Options, GameId, Actor, Active, Round, 1, SecondWindow);
-    if (!Second || Exact(First->TargetId, Second->TargetId) || !Exact(FirstWindow, SecondWindow) ||
+    auto Second = FightAbilityTarget(Pending, Options, GameId, Actor, Active, Round, 1);
+    if (!Second || Exact(First->TargetId, Second->TargetId) || !Exact(First->Window, Second->Window) ||
         !Exact(First->DeclineId, Second->DeclineId)) { return {}; }
     if (First->TargetId.Compare(Second->TargetId, ESearchCase::CaseSensitive) > 0) { Swap(First, Second); }
     First->SecondTargetId = Second->TargetId;
