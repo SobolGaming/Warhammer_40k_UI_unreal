@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 432, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 433, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P10-C494 — Choose an exact Core build for player sessions
+
+[PR #93](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/93) merged at 2026-12-20 07:51:44 UTC as `d15ea3d136956b6dd8e78c01388f1ee4888a5f25`. Branch `codex/p10-core494-client` starts there. Extend the [host profiles](../development/p10-core494-runtime.md) to player sessions. Use [49.4.0 at 743670f](https://github.com/SobolGaming/Warhammer_40k_AI/commit/743670faed17002c2dfbb846c682e4aa34f8c23e) explicitly. Omission keeps 49.3.0 at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep earlier proof executables and sessions bound to their original versions.
+
+### Implementation
+
+- [ ] Forward explicit 49.4.0 selection through the Windows interactive and package-test launchers and the Python launcher. Preserve legacy invocations. Reject invalid or repeated native selectors before traffic. Leave delayed spectator on 49.3.0 Attach only.
+- [ ] Bind each native session to one version and build pair. Enforce it on creation, player metadata across handoff and reopen, command receipts and reconciliation. Fail closed on malformed, mixed or unexpected identities. Retain the original command on uncertainty and prevent duplicate submission.
+- [ ] Reuse the identical creation fixture with fresh private randomness. Keep 49.3.0 diagnostic declines isolated. Leave 49.4.0 parameterized stratagem targets read-only pending dedicated adaptation. Exclude new gameplay, remote hosting and default promotion.
+
+### Verification
+
+- [ ] Run fresh CODE and requirements reviews, launcher and fixture controls, Windows Editor and Game builds, Unit and Camera including cross-version and selector failures, copied resources, 49.4.0 Managed and Attach create/reopen/handoff workflows and a default 49.3.0 regression.
+- [ ] **P10-C494-V1 — Managed 49.4.0.** Create a fresh game, inspect the public roster and first option, submit one fixed choice, refresh and hand off privately. Verify B can act and the owned server closes normally.
+- [ ] **P10-C494-V2 — Attach 49.4.0.** Create on a separate server, hand off before answering and verify B cannot submit for A. Hand back, refresh, verify A’s original choice, close and check that the server survives until its owner stops it.
+- [ ] **P10-C494-V3 — Default 49.3.0.** Omit the version argument. Create once, verify the first decision and successful refresh without answering, then close. Confirm the original build and normal cleanup.
+
+Codex runs the three merge-blocking graphical checks in separate Windows x64 packaged launches, one at a time for up to ten minutes each. Use the [full prerequisites, compile, copy, launch and evidence instructions](../development/p10-core494-client.md). Record UTC date, tester, exact package and Core identities, visible outcomes and private reports. No new visual decision or owner-only step is required. Linux remains untested.
 
 ## P10-R494 — Prepare Core 49.4.0 separately
 
