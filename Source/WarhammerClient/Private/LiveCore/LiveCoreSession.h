@@ -650,16 +650,20 @@ struct FLiveCoreCounterOffer : FLiveCoreDeclineOffer
     int32 Cost = 0;
 };
 
-struct FLiveCoreNewOrders
+struct FLiveCoreMissionChoice
 {
     FString GameId;
     FString RequestId;
     FString Viewer;
-    FString WindowId;
     int64 Revision = -1;
     // Aligned with the offered options. The free decline has no target title.
     TArray<FString> OptionIds;
     TArray<FString> Titles;
+};
+
+struct FLiveCoreNewOrders : FLiveCoreMissionChoice
+{
+    FString WindowId;
 };
 
 struct FLiveCoreTacticalDraw
@@ -692,6 +696,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedNormalHit,
     UnsupportedTacticalDraw,
     UnsupportedNewOrders,
+    UnsupportedMissionReplacement,
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
@@ -770,6 +775,7 @@ struct FLiveCoreState
     TArray<FString> TacticalCards;
     TOptional<FLiveCoreTacticalDraw> TacticalDraw;
     TOptional<FLiveCoreNewOrders> NewOrders;
+    TOptional<FLiveCoreMissionChoice> MissionReplacement;
     TOptional<FLiveCoreFinalResult> FinalResult;
     TOptional<FLiveCorePublicPoints> PublicPoints;
     FString LastOutcomeCode;
@@ -983,6 +989,7 @@ private:
         bool bOverwatchSave = false;
         bool bTacticalDraw = false;
         bool bNewOrders = false;
+        bool bMissionReplacement = false;
         TOptional<LiveCoreAttackOutcome::FChoice> RollChoice;
     };
     using FReadReply = TFunction<void(int32, const FString&)>;

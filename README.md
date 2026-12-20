@@ -2,6 +2,8 @@
 
 This C++ client presents the game state supplied by the separate Python Core. The internal preview supports a Windows Development Game package and an Unreal Editor launch. Players can create a session, choose secondary missions, inspect the public roster, hand off to another local player and reopen an active or completed game on a running service.
 
+**[End of Command](docs/development/p5-mission-replace-494.md)** can offer a separate 1 CP replacement under the Event Companion pack. Choose **Keep both missions** for free to enter Movement in the prepared game. Use disposable local games and avoid both paid redraws while [Core #877](https://github.com/SobolGaming/Warhammer_40k_AI/issues/877) remains unresolved. A discarded card’s event can contain a choice hidden in the opponent’s card view.
+
 **[New Orders on Core 49.4.0](docs/development/p5-new-orders-494.md)** names the Tactical mission you would replace and shows the 1 CP base cost. **Keep both missions** declines New Orders for free. A separate replacement offer can appear at the end of Command. Each button submits immediately.
 
 **[Tactical missions on Core 49.4.0](docs/development/p5-tactical-draw-494.md)** let the acting player draw the number of cards offered in Command. The button submits immediately. The header lists your active Tactical cards. For full titles open Session. A new choice can follow the draw, depending on the cards.
