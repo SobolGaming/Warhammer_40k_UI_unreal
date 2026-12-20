@@ -1472,6 +1472,57 @@ bool BothFightVehicles(const TSharedPtr<FJsonObject>& Models)
     return bHasA && bHasB;
 }
 
+// ChargeMoveContext and GroundInteraction have already checked the roll, target,
+// explicitly empty required-target list, both proposal copies and path descriptor.
+// Add no new controls outside the reviewed round-one pair of visible Lords.
+bool OptionalVehicleCharge(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const TSharedPtr<FJsonObject>& Models, const FLiveCoreState& State, const FLiveCoreDeploymentRequest& Offer)
+{
+    if (!Exact(Offer.PlayerId, TEXT("player-b")) || !BothFightVehicles(Models) || State.Models.Num() != 2 ||
+        !MatchesInteger(Projection, TEXT("battle_round"), 1) ||
+        !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+        !SafeId(Offer.RequestId) || !SafeId(Offer.GameId) || Pending->Values.Num() != 8 ||
+        !State.PublicPoints || State.PublicPoints->CommandA != 2 || State.PublicPoints->CommandB != 2) { return false; }
+    const auto Interaction = Object(Pending, TEXT("interaction"));
+    const auto Proposal = Object(Projection, TEXT("pending_proposal"));
+    const auto Context = Object(Proposal, TEXT("context"));
+    const auto Selection = Object(Context, TEXT("target_selection"));
+    const auto Request = Object(Object(Context, TEXT("charge_roll")), TEXT("request"));
+    const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    if (!Array(Pending, TEXT("options"), Options) || Options->Num() != 1 ||
+        !IsString((*Options)[0]->AsObject(), TEXT("label"), TEXT("Submit Parameterized Payload")) ||
+        !Array(Interaction, TEXT("submission_variants"), Variants) || Variants->Num() != 1 ||
+        !IsString((*Variants)[0]->AsObject(), TEXT("display_label"), TEXT("Submit Paths")) ||
+        !IsString(Object(Interaction, TEXT("display_hints")), TEXT("confirm_label"), TEXT("Submit Paths")))
+    { return false; }
+
+    // A malformed result must not alias any of the earlier decisions or the current request.
+    TSet<FString> Seen;
+    Seen.Add(Offer.RequestId);
+    auto Add = [&Seen](const TSharedPtr<FJsonObject>& Row, const TCHAR* Key)
+    {
+        FString Id;
+        if (!String(Row, Key, Id) || !SafeId(Id) || Seen.Contains(Id)) { return false; }
+        Seen.Add(Id);
+        return true;
+    };
+    if (!Add(Proposal, TEXT("source_decision_request_id")) || !Add(Proposal, TEXT("source_decision_result_id")) ||
+        !Add(Request, TEXT("request_id")) || !Add(Selection, TEXT("request_id")) ||
+        !Add(Selection, TEXT("result_id"))) { return false; }
+
+    for (const auto& Model : State.Models)
+    {
+        const FString& Unit = Exact(Model.OwnerPlayerId, Offer.PlayerId) ? Offer.UnitId : Offer.ChargeTargetId;
+        if (!Exact(Model.PlacedUnitId, Unit) || !Model.Wounds || Model.Wounds->Starting != 24 ||
+            Model.Wounds->Remaining != 24 ||
+            !IsString(Object(Object(Projection, TEXT("unit_display_by_id")), *Unit), TEXT("datasheet_id"), TEXT("000002642")) ||
+            !IsString(Object(Object(Projection, TEXT("model_display_by_id")), *Model.Id), TEXT("datasheet_id"), TEXT("000002642")))
+        { return false; }
+    }
+    return true;
+}
+
 // Ongoing requires both vehicles placed. The separate Objective offer still
 // requires B to act after A's destruction without a retained base.
 bool ConsolidateContext(const TSharedPtr<FJsonObject>& Proposal, FLiveCoreDeploymentRequest& Offer,
@@ -7338,6 +7389,13 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                          ((Candidate.Deployment->RequiresOrdinaryBoard() || Candidate.Deployment->IsFurySurge()) &&
                           (ExpectedGameId.IsEmpty() || !IsString(O, TEXT("game_id"), *ExpectedGameId)))))
                     { Candidate.Deployment.Reset(); }
+                    if (Candidate.Deployment && Candidate.Deployment->IsChargeMove() && Profile == ECoreProfile::Core494 &&
+                        !ExpectedGameId.IsEmpty() && IsString(O, TEXT("game_id"), *ExpectedGameId) &&
+                        OptionalVehicleCharge(P, Pending, Models, Candidate, *Candidate.Deployment))
+                    {
+                        Candidate.Deployment->ChargeDecline = MakeShared<FLiveCoreChargeDecline>(
+                            FLiveCoreChargeDecline{Candidate.ProjectionVersion});
+                    }
                 }
                 Candidate.DecisionPresentation = Candidate.Deployment.IsSet() ? ELiveCoreDecisionPresentation::Deployment :
                     ELiveCoreDecisionPresentation::ParameterizedUnsupported;
@@ -7961,6 +8019,43 @@ static TSharedRef<FJsonObject> GroundPose(const FVector2D& PositionInches, doubl
     return Pose;
 }
 
+bool CanDeclineChargeMove(const FLiveCoreState& State, const FLiveCoreDeploymentRequest& Offer)
+{
+    const auto& Points = State.PublicPoints;
+    return State.bHasSession && !State.bBusy && !State.bUnknown && !State.bCanReconcile && !State.bHandoffPending &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Deployment &&
+        Offer.IsChargeMove() && Offer.ChargeDecline && Offer.ChargeDecline == State.Deployment->ChargeDecline &&
+        Offer.ChargeDecline->ProjectionVersion == State.ProjectionVersion && State.Deployment->Matches(Offer) &&
+        State.ProjectionVersion != 0 && Exact(State.Phase, TEXT("battle / charge")) &&
+        Exact(Offer.PlayerId, TEXT("player-b")) && Exact(State.ViewerPlayerId, Offer.PlayerId) &&
+        Exact(State.RequestId, Offer.RequestId) && Exact(State.RequestType, Offer.DecisionType()) &&
+        Exact(State.SessionId, Offer.SessionId) && State.SessionRevision == Offer.Revision &&
+        State.ProjectionRevision == Offer.Revision && Offer.Revision >= 0 && Offer.Revision < E01::MaximumExactRevision &&
+        Points && Points->CommandA == 2 && Points->CommandB == 2 && Points->Revision == Offer.Revision &&
+        Points->ProjectionVersion == State.ProjectionVersion && Exact(Points->SessionId, Offer.SessionId) &&
+        Exact(Points->ViewerPlayerId, Offer.PlayerId) && SafeId(Offer.SessionId) && SafeId(Offer.RequestId) &&
+        SafeId(Offer.UnitId) && SafeId(Offer.ChargeTargetId) && SafeId(Offer.GameId) &&
+        !Offer.ProposalDigest.IsEmpty() && Offer.HasPlacementContext() && Offer.Members[0].Rectangle.IsSet();
+}
+
+FString MakeChargeMoveDecline(const FLiveCoreState& State, const FLiveCoreDeploymentRequest& Offer, const FString& CommandId)
+{
+    if (!SafeId(CommandId) || !CanDeclineChargeMove(State, Offer)) { return {}; }
+    // An optional Charge Move has a no-move answer on this same proposal.
+    // No path, witness, null placeholder or finite target-selection option.
+    auto Payload = MakeShared<FJsonObject>();
+    Payload->SetStringField(TEXT("proposal_request_id"), Offer.RequestId);
+    Payload->SetStringField(TEXT("proposal_kind"), Offer.ProposalKind());
+    Payload->SetStringField(TEXT("unit_instance_id"), Offer.UnitId);
+    Payload->SetStringField(TEXT("movement_phase_action"), Offer.ProposalKind());
+    Payload->SetStringField(TEXT("movement_mode"), Offer.MovementMode());
+    Payload->SetArrayField(TEXT("charge_target_unit_instance_ids"), TArray<TSharedPtr<FJsonValue>>{});
+    auto Submission = MakeShared<FJsonObject>();
+    Submission->SetStringField(TEXT("submission_kind"), TEXT("parameterized_payload"));
+    Submission->SetObjectField(TEXT("payload"), Payload);
+    return Command(State.SessionId, CommandId, State.SessionRevision, &State.RequestId, Submission);
+}
+
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
     const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice)
 {
@@ -8577,6 +8672,25 @@ bool FLiveCoreSession::DeclineStratagem(const FLiveCoreDeclineOffer& Offer)
     BeginPlayerCommand(MoveTemp(Command));
     return true;
 }
+bool FLiveCoreSession::SubmitChargeMoveDecline(const FLiveCoreDeploymentRequest& Offer)
+{
+    check(IsInGameThread());
+    if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || bStopped || bCompletedSession ||
+        PendingCommand || ActiveRequest || !Exact(Offer.GameId, VerifiedGameId) ||
+        !Exact(ExpectedViewerPlayerId, Offer.PlayerId)) { return false; }
+
+    FPendingCommand Command;
+    Command.Id = TEXT("unreal-charge-decline-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Command.ExpectedRevision = Offer.Revision;
+    Command.Operation = TEXT("submit_parameterized_decision");
+    Command.bChargeMoveDecline = true;
+    // No path was attempted. A bare error must never enter placement edit recovery.
+    Command.Body = LiveCoreProtocol::MakeChargeMoveDecline(State, Offer, Command.Id);
+    if (Command.Body.IsEmpty()) { return false; }
+    BeginPlayerCommand(MoveTemp(Command));
+    return true;
+}
+
 bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
     const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice)
 {
@@ -8663,8 +8777,24 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
                 TEXT("Decline receipt has a different game or no visible revision advance.")), false);
         return;
     }
+    if (Retained.bChargeMoveDecline && (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
+        (Outcome.bAccepted && (!Outcome.bCommitted || Status != 200 || Outcome.Revision <= Retained.ExpectedRevision))))
+    {
+        MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            TEXT("Charge Move decline receipt has a different game or lacks a committed visible advance.")), false);
+        return;
+    }
     if (!LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, Status, !bAdministrator, State))
     { MarkUnknown(TEXT("Known command receipt could not be applied without regressing session state."), false); return; }
+    if (Retained.bChargeMoveDecline && !Outcome.bAccepted)
+    {
+        // Preserve the bound rejection and block replay, including a journaled rejection.
+        State.bUnknown = false;
+        State.bCanReconcile = false;
+        State.Status = TEXT("Core rejected the Charge Move decline. Reopen the session to inspect the current decision.");
+        Changed();
+        return;
+    }
     if (bStratagem494 && !Outcome.bAccepted)
     {
         // This is a known rejection, including when Core journaled it. Never replay it.

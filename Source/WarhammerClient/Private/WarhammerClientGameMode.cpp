@@ -716,6 +716,12 @@ public:
                             if (Value.Deployment.IsSet() && Value.Deployment->IsChargeMove())
                             {
                                 const auto& Move = Value.Deployment.GetValue();
+                                if (LiveCoreProtocol::CanDeclineChargeMove(Value, Move))
+                                {
+                                    return FText::FromString(FString::Printf(
+                                        TEXT("Charge Move   /   %s\nTarget   /   %s\nLimit   /   %.2f in\nPlan a path or review declining the move. Cancel only clears the draft."),
+                                        *Move.UnitId, *Move.ChargeTargetId, Move.ChargeLimitInches));
+                                }
                                 return FText::FromString(FString::Printf(
                                     TEXT("Charge Move   /   %s\nTarget   /   %s\nLimit   /   %.2f in\nEnter the destination and facing. Core checks the path. Cancel only discards the draft."),
                                     *Move.UnitId, *Move.ChargeTargetId, Move.ChargeLimitInches));
@@ -2030,6 +2036,7 @@ private:
         const auto& Offer = State().Deployment.GetValue();
         const bool bReviewing = Draft.Stage == FDeploymentDraft::EStage::Review;
         const bool bStay = Draft.PlacementChoice() == ELiveCorePlacementChoice::Stay;
+        const bool bDecline = Draft.PlacementChoice() == ELiveCorePlacementChoice::DeclineCharge;
         const bool bCombat = Draft.PlacementChoice() == ELiveCorePlacementChoice::Combat;
         const TCHAR* Title = bCombat ? TEXT("Combat Disembark")
             : Offer.IsRapidDisembark() ? TEXT("Rapid Disembark")
@@ -2066,7 +2073,10 @@ private:
             : Offer.IsFallBack()
             ? FString::Printf(TEXT("%s   /   %s   /   %s"), Title, Offer.MovementMode(), *Offer.FallBackMode)
             : FString(Title);
-        const FString ReviewTitle = bStay
+        const FString ReviewTitle = bDecline
+            ? FString::Printf(TEXT("Decline Charge Move?\n%s stays in place and gains no Fights First from this charge.\nTarget   /   %s"),
+                *Offer.UnitId, *Offer.ChargeTargetId)
+            : bStay
             ? FString::Printf(TEXT("Stay in place   /   %s will finish %s without moving."), *Offer.UnitId, Title)
             : Offer.IsPathMove()
             ? FString::Printf(TEXT("%s   /   Pink destinations, amber paths. Core checks movement."), *Heading)
@@ -2095,6 +2105,17 @@ private:
                 .HAlign(HAlign_Center).Text(FText::FromString(TEXT("Review staying in place")))
                 .OnClicked(this, &SLiveCorePanel::ReviewStay, EditorVersion)];
         }
+        if (!bReviewing && LiveCoreProtocol::CanDeclineChargeMove(State(), Offer))
+        {
+            Content->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
+            [SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)
+                [SNew(SButton).HAlign(HAlign_Center)
+                    .OnClicked(this, &SLiveCorePanel::ReviewChargeDecline, EditorVersion)
+                    [SNew(STextBlock).AutoWrapText(true).Justification(ETextJustify::Center)
+                        .Text(FText::FromString(TEXT("Review decline")))]]
+                + SHorizontalBox::Slot().FillWidth(1)[SNew(SBox)]];
+        }
         if (Offer.AllowsCombatDisembark() && !bReviewing)
         {
             Content->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
@@ -2102,7 +2123,7 @@ private:
                 .OnClicked(this, &SLiveCorePanel::ToggleDisembark, EditorVersion)
                 [LiveHud::Label(bCombat ? TEXT("Switch to Tactical") : TEXT("Switch to Combat"), 10, LiveHud::Ice, true)]];
         }
-        for (int32 Index = 0; !Offer.IsConsolidate() && !bStay && Index < Offer.Members.Num(); ++Index)
+        for (int32 Index = 0; !Offer.IsConsolidate() && !bStay && !bDecline && Index < Offer.Members.Num(); ++Index)
         {
             FDeploymentRow Row;
             Row.ModelId = Offer.Members[Index].ModelId;
@@ -2137,7 +2158,8 @@ private:
             // A scrolled list can jump when its content changes. Keep Confirm
             // entirely to the right of Review even if the last row shifts up.
             const FString ConfirmLabel =
-                bStay ? FString(TEXT("Confirm stay in place"))
+                bDecline ? FString(TEXT("Confirm decline"))
+                : bStay ? FString(TEXT("Confirm stay in place"))
                 : Offer.IsPathMove() || Offer.IsMovementPlacement() || Offer.IsScoutReserveSetup() ? FString::Printf(TEXT("Confirm %s"), Title)
                 : Offer.IsRedeployment() ? FString(TEXT("Confirm unit redeployment"))
                 : Offer.Members.Num() == 1 ? FString(TEXT("Confirm deployment"))
@@ -2165,6 +2187,14 @@ private:
         return Scene && Version == EditorVersion && EditorProjection == State().ProjectionVersion &&
             State().Deployment.IsSet() && !State().bBusy && !State().bUnknown &&
             !State().bHandoffPending && Draft.Stage != FDeploymentDraft::EStage::Submitted;
+    }
+
+    FReply ReviewChargeDecline(uint64 Version)
+    {
+        if (!IsCurrentDraft(Version) || !Draft.ReviewChargeDecline(State(), ReadRows())) { return FReply::Handled(); }
+        Scene->ClearPreview();
+        RebuildDeployment();
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
 
     FReply ReviewStay(uint64 Version)
@@ -2209,6 +2239,17 @@ private:
         if (!IsCurrentDraft(Version) || !Scene->Session || Draft.Stage != FDeploymentDraft::EStage::Review ||
             !Draft.Offer.IsSet() || !Draft.Offer->Matches(*State().Deployment)) { return FReply::Handled(); }
         const bool bStay = Draft.PlacementChoice() == ELiveCorePlacementChoice::Stay;
+        if (Draft.PlacementChoice() == ELiveCorePlacementChoice::DeclineCharge)
+        {
+            Scene->ClearPreview();
+            if (!Draft.ConfirmChargeDecline(*Scene->Session))
+            {
+                Draft = FDeploymentDraft();
+                Draft.Error = TEXT("Decline was not sent. Review the current offer again.");
+                RefreshOptions();
+            }
+            return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
+        }
         if (bStay ? (!Draft.Offer->AllowsStay() || !Draft.Poses.IsEmpty())
                   : (Draft.Offer->IsConsolidate() || !Scene->HasFullPreview(Draft.Poses.Num())))
         { return FReply::Handled(); }
