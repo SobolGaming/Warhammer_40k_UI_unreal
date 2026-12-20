@@ -885,6 +885,247 @@ bool FLiveCoreSnapRemainingUnitTest::RunTest(const FString& Parameters)
     return TestTrue(TEXT("Never offer the automatic last group"), Read() && State.Options.IsEmpty() && !State.WeaponGroups);
 }
 
+namespace LiveCoreDeclarationTest
+{
+// Synthetic Core 49.4 player projection. Keep the two Scout squads and B's paid
+// reaction. The Stratagem belongs to Movement, the attack and die to Shooting.
+bool LoadSnapArmour(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face)
+{
+    if (!LoadSnapOrder(Test, Root)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Order = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
+    const FString Target = Order->GetStringField(TEXT("target_unit_instance_id"));
+    const auto& Members = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Target)
+        ->GetArrayField(TEXT("model_instance_ids"));
+    if (Members.Num() != 5) { return false; }
+    const FString Sequence = Order->GetStringField(TEXT("sequence_id"));
+    FString Json = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","request_id":"view-request-$request",
+        "decision_type":"use_stratagem","actor_id":"player-a","is_parameterized":false,
+        "options":[
+            {"option_id":"$decline","label":"Decline Stratagem Window","payload":{
+                "submission_kind":"$decline","opportunity_submission":{$submission,"action":$pass}}},
+            {"option_id":"$use","label":"Command Re-roll","payload":{
+                "submission_kind":"use_stratagem","context":$context,"effect_selection":null,
+                "target_binding":{"target_kind":"friendly_unit","target_player_id":"player-a","target_unit_instance_id":"$unit"},
+                "catalog_record":{"record_id":"view-record-$record","availability_kind":"core","disabled":false,
+                    "detachment_id":null,"definition":{
+                        "stratagem_id":"command-reroll","name":"Command Re-roll","handler_id":"core:command-reroll",
+                        "source_id":"gw-11e-core-stratagems:core:command-reroll","category":"battle_tactic","command_point_cost":1,
+                        "when_descriptor":"after dice roll","target_descriptor":"That unit or model.",
+                        "effect_descriptor":"reroll that dice roll","restrictions_descriptor":"same stratagem and same targeted unit per phase",
+                        "timing":{"trigger_kind":"after_dice_roll","phase":null,"timing_window_id":null},
+                        "target_spec":{"target_kind":"friendly_unit","enumerable":true,"target_policy_id":"command_reroll_unit",
+                            "required_keywords":[],"required_keywords_any":[],"required_faction_keywords":[],
+                            "excluded_keywords":[],"excluded_faction_keywords":[]},
+                        "restriction_policy":{"same_stratagem_per_phase":true,"same_unit_target_per_phase":true,
+                            "once_per_turn":false,"once_per_battle":false,"once_per_target_per_phase":false,
+                            "allow_battle_shocked_targets":false},
+                        "eligible_roll_types":["advance_roll","charge_roll","damage_roll","hazardous_test","hit_roll",
+                            "number_of_attacks_roll","save_roll","wound_roll"],"effect_payload":null}},
+                "opportunity_submission":{$submission,"action":$reroll}}}
+        ],
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"opportunity_window",
+            "submission_kind":"finite","proposal_kind":null,"selected_entity_ids":[],"required_inputs":["selected_option"],
+            "constraints":{"candidate_option_ids":["$decline","$use"],"entity_kinds":[],"placement_kinds":[],
+                "exact_model_count":null,"minimum_selections":1,"maximum_selections":1,"maximum_distance_in":null,
+                "minimum_enemy_distance_in":null,"may_enter_engagement_range":null,"must_preserve_coherency":null,
+                "proposal_schema_ref":null,"submission_schema_ref":"finite-submission.schema.json"},
+            "display_hints":{"confirm_label":"Resolve Opportunity","decline_label":"Decline"},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"opportunity_window",
+                "required_inputs":["selected_option"],"display_label":"Resolve Opportunity","proposal_schema_ref":null}]},
+        "payload":{"finite":true,"stratagem_context":$context,"submission_family":"opportunity_window",
+            "opportunity_window_id":"view-window-$window","legal_action_fingerprint":"$fingerprint",
+            "opportunity_window":{"window_id":"view-window-$window","state_hash":"$state","sequence_number":131,"revision":1,
+                "anchor_event_ids":["view-event-$event"],"acting_player_id":"player-a","priority_order":["player-a"],
+                "eligible_player_ids":["player-a"],"default_action_id":"$decline","legal_actions":[$pass,$reroll],
+                "closes_on":"all_players_pass_current_revision",
+                "metadata":{"roll_id":"view-roll-$die","roll_type":"attack_sequence.save.armour","phase":"shooting"},
+                "timing_window":{"window_id":"view-window-$window","game_id":"game-Test","battle_round":1,
+                    "phase":"shooting","active_player_id":"player-a","trigger_event_id":"view-event-$event",
+                    "descriptor":{"descriptor_id":"view-derived-$descriptor","trigger_kind":"after_dice_roll","phase":"shooting",
+                        "source_rule_id":"core:command-reroll","source_step":"attack_sequence.save.armour","metadata":{$target}}}
+            }
+        }
+    })");
+    Json.ReplaceInline(TEXT("$submission"), TEXT(R"("submission_kind":"opportunity_action","window_id":"view-window-$window",
+        "legal_action_fingerprint":"$fingerprint","sequence_number":131,"revision":1,"state_hash":"$state")"));
+    Json.ReplaceInline(TEXT("$pass"), TEXT(R"({"action_id":"$decline","action_kind":"pass","controller_id":null,
+        "source_id":"core:pass","label":"Decline Command Re-roll","cost":[],"target_ids":[],"target_spec":null,
+        "batching_mode":"none","payload":{"pass":true}})"));
+    Json.ReplaceInline(TEXT("$reroll"), TEXT(R"({"action_id":"$use","action_kind":"reroll","controller_id":"player-a",
+        "source_id":"core:command-reroll","label":"Command Re-roll","cost":[{"resource":"cp","amount":1}],
+        "target_ids":["$unit"],"target_spec":{$target},"batching_mode":"one_of",
+        "payload":{"stratagem_id":"command-reroll","option_id":"$use","roll_state":$roll}})"));
+    Json.ReplaceInline(TEXT("$context"), TEXT(R"({"player_id":"player-a","game_id":"game-Test","battle_round":1,
+        "phase":"movement","active_player_id":"player-a","trigger_kind":"after_dice_roll","timing_window_id":"view-window-$window",
+        "trigger_payload":{$target,"source_phase":"shooting","dice_roll_state":$roll}})"));
+    Json.ReplaceInline(TEXT("$target"), TEXT(R"("affected_unit_instance_id":"$unit","roll_id":"view-roll-$die",
+        "roll_type":"attack_sequence.save.armour")"));
+    Json.ReplaceInline(TEXT("$roll"), TEXT(R"({"original_result":{"roll_id":"view-roll-$die","source":"rng",
+        "values":[$face],"total":$face,"spec":{"expression":{"quantity":1,"sides":6,"modifier":0},
+            "actor_id":"player-a","roll_type":"attack_sequence.save.armour","reroll_forbidden_rule_ids":[],
+            "reason":"armour save for $member from $sequence:pool-002:attack-001"}},
+        "current_values":[$face],"current_total":$face,"rerolls":[],"result_override":null})"));
+    Json.ReplaceInline(TEXT("$use"), TEXT("use-stratagem:command-reroll:target:$unit"));
+    Json.ReplaceInline(TEXT("$decline"), TEXT("decline_stratagem_window"));
+    Json.ReplaceInline(TEXT("$unit"), *Target);
+    Json.ReplaceInline(TEXT("$member"), *Members[0]->AsString());
+    Json.ReplaceInline(TEXT("$sequence"), *Sequence);
+    Json.ReplaceInline(TEXT("$face"), *FString::FromInt(Face));
+    Json.ReplaceInline(TEXT("$request"), *FString::ChrN(64, TEXT('1')));
+    Json.ReplaceInline(TEXT("$record"), *FString::ChrN(64, TEXT('2')));
+    Json.ReplaceInline(TEXT("$window"), *FString::ChrN(64, TEXT('3')));
+    Json.ReplaceInline(TEXT("$descriptor"), *FString::ChrN(64, TEXT('4')));
+    Json.ReplaceInline(TEXT("$event"), *FString::ChrN(64, TEXT('5')));
+    Json.ReplaceInline(TEXT("$die"), *FString::ChrN(64, TEXT('6')));
+    Json.ReplaceInline(TEXT("$state"), *FString::ChrN(64, TEXT('7')));
+    Json.ReplaceInline(TEXT("$fingerprint"), *FString::ChrN(64, TEXT('8')));
+    TSharedPtr<FJsonObject> Pending;
+    Boundary::FReadError Error;
+    if (!Boundary::ParseObject(Json, Pending, Error)) { return false; }
+    Root->SetNumberField(TEXT("session_revision"), 132);
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    Board->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchArmourUnitTest,
+    "Warhammer.LiveCore.Unit.Shooting.OverwatchArmour494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreOverwatchArmourUnitTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic Scout armour offer"), LoadSnapArmour(*this, Root, 2))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    const auto Read = [&](const TCHAR* Viewer = TEXT("player-a"), ECoreProfile Profile = ECoreProfile::Core494)
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Choices = [&]()
+    {
+        if (State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || State.Options.Num() != 2 ||
+            !State.RequestId.Equals(Pending->GetStringField(TEXT("request_id")), ESearchCase::CaseSensitive)) { return false; }
+        for (int32 I = 0; I < 2; ++I)
+        {
+            const auto Issued = Pending->GetArrayField(TEXT("options"))[I]->AsObject();
+            if (!State.Options[I].bAvailable ||
+                !State.Options[I].Id.Equals(Issued->GetStringField(TEXT("option_id")), ESearchCase::CaseSensitive) ||
+                !State.Options[I].Label.Equals(Issued->GetStringField(TEXT("label")), ESearchCase::CaseSensitive)) { return false; }
+        }
+        return true;
+    };
+    if (!TestTrue(TEXT("A keeps both issued choices without a second editor"), Read() && Choices() &&
+        State.OverwatchArmour && !State.SaveRoll && !State.WeaponGroups && !State.Overwatch && !State.Shooting &&
+        State.PublicPoints && State.PublicPoints->CommandA == 1 && State.PublicPoints->CommandB == 0)) { return false; }
+    TestTrue(TEXT("Display the current face and the offered price"), State.OverwatchArmour->Die == 2 &&
+        State.OverwatchArmour->Cost == 1);
+    TestEqualSensitive(TEXT("A's targeted squad"), State.OverwatchArmour->TargetId, FString(TEXT("army-alpha:scout-redeploy-unit")));
+    TestEqualSensitive(TEXT("Decline ID"), State.OverwatchArmour->DeclineId, Options[0]->AsObject()->GetStringField(TEXT("option_id")));
+    TestEqualSensitive(TEXT("Re-roll ID"), State.OverwatchArmour->RerollId, Options[1]->AsObject()->GetStringField(TEXT("option_id")));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("B waits without the armour offer or controls"), Read(TEXT("player-b")) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && State.Options.IsEmpty() && !State.OverwatchArmour);
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("49.3 retains the ordinary finite presentation"), Read(TEXT("player-a"), ECoreProfile::Core493) &&
+        Choices() && !State.OverwatchArmour);
+    if (!TestTrue(TEXT("Return to the paid 49.4 offer"), Read() && State.OverwatchArmour)) { return false; }
+
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Context = Payload->GetObjectField(TEXT("stratagem_context"));
+    const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+    const auto Roll = Trigger->GetObjectField(TEXT("dice_roll_state"));
+    const auto Window = Payload->GetObjectField(TEXT("opportunity_window"));
+    const auto Use = Options[1]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Submission = Use->GetObjectField(TEXT("opportunity_submission"));
+    const auto Limits = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const auto Paid = View->GetArrayField(TEXT("public_stratagem_use_records"))[0]->AsObject();
+    // Keep legal_actions fixed. Each button must still refer to its own action.
+    const auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
+    Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
+    Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
+    TestTrue(TEXT("Follow the issued order and match the price by ID"), Read() && Choices() && State.OverwatchArmour &&
+        State.OverwatchArmour->RerollId.Equals(State.Options[0].Id, ESearchCase::CaseSensitive) &&
+        State.OverwatchArmour->DeclineId.Equals(State.Options[1].Id, ESearchCase::CaseSensitive) &&
+        State.OverwatchArmour->Cost == 1);
+    Pending->SetArrayField(TEXT("options"), Options);
+    Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
+    const auto Blocked = [&]()
+    {
+        return Read() && !State.OverwatchArmour && State.Options.IsEmpty() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour;
+    };
+    const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Object, const TCHAR* Key,
+        const TSharedPtr<FJsonValue>& Bad)
+    {
+        const auto Saved = Object->TryGetField(Key);
+        Object->SetField(Key, Bad);
+        TestTrue(Label, Blocked());
+        Object->SetField(Key, Saved);
+    };
+    const auto Str = [](const TCHAR* S) { return MakeShared<FJsonValueString>(FString(S)); };
+    Block(TEXT("Mismatched decision type"), Pending, TEXT("decision_type"), Str(TEXT("wrong_type")));
+    Block(TEXT("Stale battlefield request"), Board, TEXT("request_id"), Paid->TryGetField(TEXT("request_id")));
+    Block(TEXT("Stale finite inventory"), Limits, TEXT("candidate_option_ids"), MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{}));
+    Block(TEXT("Wrong turn"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    Block(TEXT("Misleading decline hint"), UI->GetObjectField(TEXT("display_hints")), TEXT("decline_label"), Str(TEXT("Pay")));
+    Block(TEXT("Misleading action hint"), UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject(),
+        TEXT("display_label"), Str(TEXT("Other")));
+    Block(TEXT("Stratagem outside Movement"), Context, TEXT("phase"), Str(TEXT("shooting")));
+    Block(TEXT("Source is not Shooting"), Trigger, TEXT("source_phase"), Str(TEXT("movement")));
+    Block(TEXT("Wrong timing phase"), Window->GetObjectField(TEXT("timing_window")), TEXT("phase"), Str(TEXT("movement")));
+    Block(TEXT("Wrong die class"), Trigger, TEXT("roll_type"), Str(TEXT("attack_sequence.save.invulnerable")));
+    Block(TEXT("Mismatched roll actor"), Roll->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec")),
+        TEXT("actor_id"), Str(TEXT("player-b")));
+    Block(TEXT("Disagreeing current face"), Roll, TEXT("current_values"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{MakeShared<FJsonValueNumber>(3)}));
+    Block(TEXT("Replaced die"), Roll, TEXT("result_override"), MakeShared<FJsonValueObject>(MakeShared<FJsonObject>()));
+    Block(TEXT("Wrong squad"), Use->GetObjectField(TEXT("target_binding")), TEXT("target_unit_instance_id"),
+        Str(TEXT("army-beta:scout-redeploy-unit")));
+    Block(TEXT("Wrong catalog"), Use->GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition")),
+        TEXT("handler_id"), Str(TEXT("core:fire-overwatch")));
+    Block(TEXT("Reused paid reaction window"), Submission, TEXT("window_id"), Paid->TryGetField(TEXT("timing_window_id")));
+    Block(TEXT("Stale fingerprint"), Submission, TEXT("legal_action_fingerprint"), Window->TryGetField(TEXT("state_hash")));
+    const auto LegalCost = Window->GetArrayField(TEXT("legal_actions"))[1]->AsObject()->GetArrayField(TEXT("cost"))[0]->AsObject();
+    const auto UseCost = Submission->GetObjectField(TEXT("action"))->GetArrayField(TEXT("cost"))[0]->AsObject();
+    Block(TEXT("Legal price disagrees with the option"), LegalCost, TEXT("amount"), MakeShared<FJsonValueNumber>(0));
+    UseCost->SetNumberField(TEXT("amount"), 0);
+    Block(TEXT("Both prices changed on the paid Scout offer"), LegalCost, TEXT("amount"), MakeShared<FJsonValueNumber>(0));
+    UseCost->SetNumberField(TEXT("amount"), 1);
+    Block(TEXT("Pass cannot spend CP"), Options[0]->AsObject()->GetObjectField(TEXT("payload"))
+        ->GetObjectField(TEXT("opportunity_submission"))->GetObjectField(TEXT("action")), TEXT("cost"),
+        Submission->GetObjectField(TEXT("action"))->TryGetField(TEXT("cost")));
+    Block(TEXT("Unresolved Overwatch"), Paid, TEXT("effects_resolved"), MakeShared<FJsonValueBoolean>(false));
+    for (const auto& Row : View->GetArrayField(TEXT("public_command_point_ledgers")))
+    {
+        const auto Ledger = Row->AsObject();
+        if (Ledger->GetStringField(TEXT("player_id")) == TEXT("player-a"))
+        { Block(TEXT("No CP remaining for A"), Ledger, TEXT("command_points"), MakeShared<FJsonValueNumber>(0)); }
+        else
+        { Block(TEXT("B's debit is unrelated"), Ledger->GetArrayField(TEXT("transactions")).Last()->AsObject(),
+            TEXT("source_id"), Str(TEXT("Use.Other"))); }
+    }
+    TestTrue(TEXT("Restored data binds the original choices"), Read() && Choices() && State.OverwatchArmour);
+    TestTrue(TEXT("Show the issued face even on a six"), LoadSnapArmour(*this, Root, 6) && Read() &&
+        State.OverwatchArmour && State.OverwatchArmour->Die == 6);
+    TestTrue(TEXT("Consistently copied seven is still invalid"), LoadSnapArmour(*this, Root, 7) && Blocked());
+    TestTrue(TEXT("Refresh the original offer"), LoadSnapArmour(*this, Root, 2) && Read() && State.OverwatchArmour);
+    InvalidateProjectionPresentation(State);
+    return TestTrue(TEXT("Refresh clears armour details and both buttons without submission"),
+        !State.OverwatchArmour && State.Options.IsEmpty() && State.AcceptedActionCount == 0);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRangerRifleTest,
     "Warhammer.LiveCore.Unit.Shooting.RangerRifle", LiveCoreDeclarationTest::DeclarationFlags)
 bool FLiveCoreRangerRifleTest::RunTest(const FString& Parameters)

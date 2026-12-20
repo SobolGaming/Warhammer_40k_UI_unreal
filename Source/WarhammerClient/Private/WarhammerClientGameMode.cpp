@@ -559,6 +559,7 @@ public:
                     }
                     if (V.Impact.IsSet()) { return FText::FromString(TEXT("Crushing Impact")); }
                     if (V.ChargeTarget.IsSet()) { return FText::FromString(TEXT("Choose a Charge target")); }
+                    if (V.OverwatchArmour.IsSet()) { return FText::FromString(TEXT("Armour save")); }
                     if (V.SaveRoll.IsSet()) { return FText::FromString(TEXT("Invulnerable save")); }
                     if (V.WoundRoll.IsSet()) { return FText::FromString(TEXT("Melee wound roll")); }
                     if (V.HitRoll.IsSet()) { return FText::FromString(TEXT("Melee hit roll")); }
@@ -783,6 +784,8 @@ public:
                             return FText::FromString(TEXT("Unsupported Battle Focus offer. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedFuryReaction:
                             return FText::FromString(TEXT("Unsupported or incomplete Goaded to Fury reaction. Refresh to check the choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour:
+                            return FText::FromString(TEXT("Cannot verify this armour save. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedSnapGroups:
                             return FText::FromString(TEXT("Cannot verify these Fire Overwatch groups. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedRangerReaction:
@@ -898,6 +901,13 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("Charging   /   %s\nRoll   /   %d     Move limit   /   %.2f in\n\nTarget   /   %s\nDistance   /   %.2f in\n\nChoose the target to proceed to movement, or decline."),
                                     *Target.UnitId, Target.Roll, Target.Limit, *Target.TargetId, Target.Distance));
+                            }
+                            if (Value.OverwatchArmour.IsSet())
+                            {
+                                const auto& Save = Value.OverwatchArmour.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Fire Overwatch   /   Snap Shooting\nDefender   /   %s\nArmour die   /   %d\n\nCommand Re-roll costs %d CP. Decline to keep this die. Submit now sends your choice immediately."),
+                                    *Save.TargetId, Save.Die, Save.Cost));
                             }
                             if (Value.SaveRoll.IsSet())
                             {
