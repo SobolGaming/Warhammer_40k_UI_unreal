@@ -82,6 +82,8 @@ def group_request(viewer, identity, context, selected, shots, pools):
                   '"parameters":[{"name":"value","value":1}],"target_keywords":[],"timing":"attack_sequence"}')
     options = []
     for index in ((1, 3, 2, 0) if viewer == A else (2, 0, 3, 1)):
+        if index >= len(pools):
+            continue
         pool = pools[index]
         key = f"{viewer}-weapon-group-{index}"
         contribution = dict(shots[index], pool_index=index, attacks=2)
@@ -113,14 +115,15 @@ def group_request(viewer, identity, context, selected, shots, pools):
                 schema_version="decision-request-view-v6-viewer-identities")
 
 
-def history(viewer, view, activation, *, interrupted=False, grouped=False):
+def history(viewer, view, activation, *, interrupted=False, grouped=False, copies=(4, 1, 3, 0)):
     # Build the submitted body independently from the verifier.
     proposal = view["pending_proposal"]
     issued = snap.ow.decision(view["pending_decision"])
     candidates = {c["weapon_instance_id"]: c for c in proposal["target_candidates"]}
     shots, pools = [], []
-    # B's projected order with out-of-range copy 2 omitted, in each viewer's own IDs.
-    for i in ((4, 1, 3, 0) if grouped else (0,)):
+    # The default follows B's projected order. Short volleys supply their own
+    # explicit order. Every case uses each viewer's own IDs.
+    for i in (copies if grouped else (0,)):
         key = f"{viewer}-copy-{i}"
         c = candidates[key]
         shot = dict(weapon_instance_id=key, attacker_model_instance_id=SCOUTS[B][i],
@@ -200,19 +203,29 @@ def history(viewer, view, activation, *, interrupted=False, grouped=False):
         emit("decision_requested", snap.ow.decision(request))
         emit("reaction_window_continued", dict(resume, next_request_id=request["request_id"]))
     else:
-        request = prior.prior.fixture(viewer)[1]["pending_decision"]
-        request["payload"]["game_id"] = GAME
-        emit("attack_sequence_models_attacked", dict(attack, model_instance_ids=[SCOUTS[B][0]]))
-        emit("attack_sequence_completed", attack)
-        emit("out_of_phase_shooting_completed", dict(source, selected_unit_instance_id=SHOOTER, removed_grant_effects=[]))
-        emit("reaction_window_resolved", resume)
-        emit("reaction_parent_resumed", resume)
-        for e in prior.prior.fixture(viewer)[2][4:-1]:
-            emit(e["event_type"], dict(e["payload"], game_id=GAME))
-        emit("decision_requested", snap.ow.decision(request))
+        emit("attack_sequence_models_attacked", dict(game_id=GAME, active_player_id=A, phase="movement", battle_round=1,
+                                                     sequence_id=sequence, attack_phase="shooting",
+                                                     attacking_unit_instance_id=SHOOTER, model_instance_ids=[SCOUTS[B][0]]))
+        request = shooting(viewer, emit, attack, resume)
     end = dict(deepcopy(view), current_battle_phase="movement" if interrupted else "shooting",
                pending_decision=request, pending_proposal=None, projection_state_hash="d" * 64)
     return end, events
+
+
+def shooting(viewer, emit, attack, resume):
+    _, end, events = prior.prior.fixture(viewer)
+    request = end["pending_decision"]
+    request["payload"]["game_id"] = GAME
+    emit("attack_sequence_completed", attack)
+    emit("out_of_phase_shooting_completed", dict(game_id=GAME, player_id=B, parent_phase="movement",
+                                                 source_rule_id="core:fire-overwatch", battle_round=1,
+                                                 selected_unit_instance_id=SHOOTER, removed_grant_effects=[]))
+    emit("reaction_window_resolved", resume)
+    emit("reaction_parent_resumed", resume)
+    for e in events[4:-1]:
+        emit(e["event_type"], dict(e["payload"], game_id=GAME))
+    emit("decision_requested", snap.ow.decision(request))
+    return request
 
 
 class SnapCase(unittest.TestCase):

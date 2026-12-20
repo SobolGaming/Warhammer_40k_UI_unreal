@@ -166,7 +166,21 @@ def expected_declaration(view, order=((1, 17),)):
                 firing_deck_selection=None, declarations=[eligible[position] for position in order])
 
 
-def prepare(*, grouped=False):
+def volley(view, order, count=4):
+    # Keep all four issued copies and their eligibility checks. Short games
+    # declare specific bearers in a fixed order, using only this viewer's IDs.
+    body = expected_declaration(view, order)
+    require(len(order) == 4 and type(count) is int and count in (2, 3, 4), "wrong volley size")
+    if count != 4:
+        positions = ((1, 17), (1, 15.2), (2.8, 17))[:count]
+        by_position = dict(zip(order, body["declarations"], strict=True))
+        body["declarations"] = [by_position[p] for p in positions]
+    return body
+
+
+def prepare(*, grouped=False, group_count=4):
+    require(type(group_count) is int and (group_count == 4 or (grouped and group_count in (2, 3))),
+            "wrong preparation mode")
     session = use.start()
     require(re.fullmatch(use.SESSION, session), "wrong disposable game")
     before = {A: use.before_use(session, A)[0]}
@@ -185,9 +199,10 @@ def prepare(*, grouped=False):
                                 window=digest(events[-1]["payload"]["reaction_window"]))
         if grouped:
             baseline[viewer]["models"] = old["models"]
-    order = volley_order(views[B]) if grouped else ((1, 17),)
+    order = volley_order(views[B]) if grouped else None
     for viewer, view in views.items():
-        baseline[viewer]["expected"] = digest(expected_declaration(view, order))
+        proposal = volley(view, order, group_count) if grouped else expected_declaration(view)
+        baseline[viewer]["expected"] = digest(proposal)
     return dict(session_id=session, version=ow.VERSION, build=ow.BUILD, baseline=baseline)
 
 
@@ -237,28 +252,37 @@ def contribution(shot, index):
     return dict(fields, pool_index=index, attacks=2)
 
 
-def automatic(events, kind, accepted, shot=None):
+def automatic_record(events, kind):
     choice, record, attestation = (e["payload"] for e in events)
-    result, ctx = record["result"], choice["payload"]
-    require(record["record_id"].strip() and digest(record["request"]) == digest(choice)
-            and choice["actor_id"] == result["actor_id"] == ctx["attacker_player_id"] == B
-            and choice["decision_type"] == result["decision_type"] == ctx["submission_kind"] == kind
-            and choice["request_id"] == result["request_id"] and len(choice["options"]) == 1
-            and ctx["game_id"] == accepted["game_id"] and ctx["phase"] == "shooting"
-            and type(ctx["battle_round"]) is int and ctx["battle_round"] == 1 and ctx["attacking_unit_instance_id"] == SHOOTER,
+    result = record["result"]
+    require(set(record) == {"record_id", "request", "result"} and record["record_id"].strip()
+            and digest(record["request"]) == digest(choice) and choice["request_id"].strip()
+            and set(choice) == {"request_id", "actor_id", "decision_type", "options", "payload"}
+            and choice["actor_id"] == B and choice["decision_type"] == kind and len(choice["options"]) == 1,
             "wrong automatic selection")
-    option, selected = choice["options"][0], result["payload"]
-    require(option["option_id"].strip() and option["option_id"] == result["selected_option_id"]
-            and digest(option["payload"]) == digest(selected) and selected["submission_kind"] == kind
-            and ctx["sequence_id"] == selected["sequence_id"] == accepted["attack_sequence_id"]
-            and selected["target_unit_instance_id"] == TARGET
-            and attestation == {k: result[k] for k in ("request_id", "result_id", "selected_option_id", "decision_type")},
+    option, = choice["options"]
+    expected = dict(request_id=choice["request_id"], result_id=result["result_id"],
+                    selected_option_id=option["option_id"], decision_type=kind)
+    require(option["option_id"].strip() and result["result_id"].strip() and attestation == expected
+            and digest(result) == digest(dict(expected, actor_id=B, payload=option["payload"])),
             "wrong automatic result or evidence")
+    return record
+
+
+def automatic(events, kind, accepted, shot=None):
+    record = automatic_record(events, kind)
+    ctx, result = record["request"]["payload"], record["result"]
+    selected = result["payload"]
+    require(ctx["attacker_player_id"] == B and ctx["submission_kind"] == selected["submission_kind"] == kind
+            and ctx["game_id"] == accepted["game_id"] and ctx["phase"] == "shooting"
+            and type(ctx["battle_round"]) is int and ctx["battle_round"] == 1 and ctx["attacking_unit_instance_id"] == SHOOTER
+            and ctx["sequence_id"] == selected["sequence_id"] == accepted["attack_sequence_id"]
+            and selected["target_unit_instance_id"] == TARGET, "wrong automatic context")
     if kind == RESOLVE:
         require(ctx["target_unit_instance_ids"] == [TARGET], "wrong automatic target")
     else:
         group = selected["gathered_group"]
-        require(ctx["group_ids"] == [group["group_id"]] == [option["option_id"]]
+        require(ctx["group_ids"] == [group["group_id"]] == [result["selected_option_id"]]
                 and ctx["target_unit_instance_id"] == group["target_unit_instance_id"] == TARGET
                 and digest(group["pool_indices"]) == digest([0]) and type(group["total_attacks"]) is int
                 and group["total_attacks"] == 2
@@ -273,7 +297,7 @@ def check_reaction(resume, old, record):
             "unrelated reaction or declaration")
 
 
-def group_offer(view, offered, sequence):
+def group_offer(view, offered, sequence, count=4):
     request = view["pending_decision"]
     require(view["current_battle_phase"] == "movement" and view["pending_proposal"] is None
             and view["nested_interaction_requests"] == [] and request["is_parameterized"] is False
@@ -283,7 +307,7 @@ def group_offer(view, offered, sequence):
     context = dict(game_id=view["game_id"], battle_round=1, phase="shooting", sequence_id=sequence,
                    attacker_player_id=B, attacking_unit_instance_id=SHOOTER, submission_kind=GROUP,
                    target_unit_instance_id=TARGET, group_ids=ids)
-    require(len(ids) == len(set(ids)) == 4 and all(i.strip() for i in ids)
+    require(type(count) is int and count in (2, 3, 4) and len(ids) == len(set(ids)) == count and all(i.strip() for i in ids)
             and digest(offered["payload"]) == digest(context), "wrong attack context or group identities")
     # The decision event omits interaction metadata. Check the projection in full.
     inputs = ["weapon_allocations", "target_allocations"]
@@ -325,7 +349,7 @@ def group_signature(pool):
 def pending_groups(events, old, view, record, accepted, shots):
     offered, continued = (e["payload"] for e in events[-2:])
     sequence = accepted["attack_sequence_id"]
-    group_offer(view, offered, sequence)
+    group_offer(view, offered, sequence, len(shots))
     require(continued["next_request_id"] == offered["request_id"], "wrong reaction continuation")
     check_reaction(continued, old, record)
 
@@ -361,6 +385,35 @@ def pending_groups(events, old, view, record, accepted, shots):
     return inventory
 
 
+def completed_model(completed, game, sequence, shot):
+    expected = dict(game_id=game, battle_round=1, phase="movement", active_player_id=A,
+                    attack_phase="shooting", sequence_id=sequence, attacking_unit_instance_id=SHOOTER,
+                    model_instance_ids=[shot["attacker_model_instance_id"]])
+    require(digest(completed) == digest(expected), "wrong completed model or sequence")
+
+
+def shooting_transition(events, view, sequence, shot):
+    # An uninterrupted single rifle and an automatically resolved final rifle
+    # close the same reaction and return control to A in Shooting.
+    ow.shoot.check_offer(view, ow.shoot.UNIT)
+    require([e["event_type"] for e in events] == COMPLETION, "incomplete Shooting transition")
+    models, finished, closed, resume, resumed, movement, transition, opened, resolved, asked = (
+        e["payload"] for e in events)
+    completed_model(models, view["game_id"], sequence, shot)
+    attack = dict(sequence_id=sequence, attacker_player_id=B, attacking_unit_instance_id=SHOOTER)
+    source = dict(game_id=view["game_id"], battle_round=1, player_id=B, parent_phase="movement",
+                  source_rule_id=RULE, selected_unit_instance_id=SHOOTER, removed_grant_effects=[])
+    expected = dict(game_id=view["game_id"], active_player_id=A, battle_round=1, completed_phase="movement",
+                    next_phase="shooting", phase_body_status="move_units_complete")
+    require(digest(finished) == digest(attack) and digest(closed) == digest(source)
+            and "next_request_id" not in resume and digest(resume) == digest(resumed)
+            and movement["timing_window"]["phase"] == "movement" and digest(transition) == digest(expected)
+            and opened["timing_window"]["phase"] == "shooting" and digest(opened) == digest(resolved)
+            and digest(asked) == digest(ow.decision(view["pending_decision"])),
+            "wrong attack completion or parent reaction")
+    return resume
+
+
 def follow_up(events, old, view, record, accepted, shot):
     request, phase = view["pending_decision"], view["current_battle_phase"]
     sequence = accepted["attack_sequence_id"]
@@ -385,23 +438,9 @@ def follow_up(events, old, view, record, accepted, shot):
                 and hit["weapon_profile_id"] == RIFLE and type(hit["successful"]) is bool
                 and digest(hit["roll_state"]["original_result"]) == digest(roll), "wrong hit evidence")
     if phase == "shooting":
-        ow.shoot.check_offer(view, ow.shoot.UNIT)
-        require(kinds[-len(COMPLETION):] == COMPLETION and not set(COMPLETION).intersection(kinds[:-len(COMPLETION)])
-                and "reaction_window_continued" not in kinds,
-                "incomplete Shooting transition")
-        tail = [e["payload"] for e in events[-len(COMPLETION):]]
-        models, finished, closed, resume, resumed, movement, transition, opened, resolved, _ = tail
-        expected = dict(game_id=view["game_id"], active_player_id=A, battle_round=1, completed_phase="movement",
-                        next_phase="shooting", phase_body_status="move_units_complete")
-        require(models["sequence_id"] == finished["sequence_id"] == sequence and finished["attacker_player_id"] == B
-                and models["model_instance_ids"] == [shot["attacker_model_instance_id"]]
-                and models["attacking_unit_instance_id"] == finished["attacking_unit_instance_id"] == SHOOTER
-                and closed["game_id"] == view["game_id"] and closed["source_rule_id"] == RULE
-                and closed["parent_phase"] == "movement" and closed["player_id"] == B
-                and closed["selected_unit_instance_id"] == SHOOTER and digest(resume) == digest(resumed)
-                and movement["timing_window"]["phase"] == "movement" and digest(transition) == digest(expected)
-                and opened["timing_window"]["phase"] == "shooting" and digest(opened) == digest(resolved),
-                "wrong attack completion or parent reaction")
+        require(not set(COMPLETION).intersection(kinds[:-len(COMPLETION)]) and "reaction_window_continued" not in kinds,
+                "unexpected event before Shooting transition")
+        resume = shooting_transition(events[-len(COMPLETION):], view, sequence, shot)
     else:
         require(phase == "movement" and kinds[-2:] == ["decision_requested", "reaction_window_continued"]
                 and request["decision_type"] != ow.shoot.UNIT and request["options"]
@@ -416,14 +455,14 @@ def follow_up(events, old, view, record, accepted, shot):
     return phase, request["actor_id"], request["decision_type"], outcomes
 
 
-def check_history(events, old, view, *, grouped=False):
+def check_history(events, old, view, *, grouped=False, group_count=4):
     kinds = [e["event_type"] for e in events]
     if grouped:
         require(kinds == GROUP_EVENTS, "expected exactly one declaration and unanswered weapon groups before any dice")
     else:
         require(kinds[:len(OPENING)] == OPENING, "missing declaration or automatic choices")
     record, accepted = events[0]["payload"], events[1]["payload"]
-    shots = acceptance(record, accepted, old, view["game_id"], 4 if grouped else 1)
+    shots = acceptance(record, accepted, old, view["game_id"], group_count if grouped else 1)
     choices = [automatic(events[2:5], RESOLVE, accepted)]
     if not grouped:
         choices.append(automatic(events[5:8], GROUP, accepted, shots[0]))

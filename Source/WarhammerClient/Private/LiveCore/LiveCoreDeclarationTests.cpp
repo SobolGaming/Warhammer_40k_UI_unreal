@@ -832,6 +832,59 @@ bool FLiveCoreOverwatchOrderUnitTest::RunTest(const FString& Parameters)
     return TestTrue(TEXT("Only a complete offer restores the four controls"), Read() && State.WeaponGroups && State.Options.Num() == 4);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSnapRemainingUnitTest,
+    "Warhammer.LiveCore.Unit.Shooting.OverwatchRemaining494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreSnapRemainingUnitTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Paid Scout groups"), LoadSnapOrder(*this, Root))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Context = Pending->GetObjectField(TEXT("payload"));
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    const auto Limits = UI->GetObjectField(TEXT("constraints"));
+    // The first two options in this offer retain pools 1 and 3.
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    const auto Ids = Context->GetArrayField(TEXT("group_ids"));
+    using FValues = TArray<TSharedPtr<FJsonValue>>;
+    const auto SetCount = [&](int32 Count)
+    {
+        Pending->SetArrayField(TEXT("options"), FValues(Options.GetData(), Count));
+        Context->SetArrayField(TEXT("group_ids"), FValues(Ids.GetData(), Count));
+        Limits->SetArrayField(TEXT("candidate_option_ids"), FValues(Ids.GetData(), Count));
+    };
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    const auto Read = [&]()
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, TEXT("player-b"),
+        TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
+    if (!TestTrue(TEXT("Initial groups"), Read() && State.WeaponGroups && State.Options.Num() == 4)) { return false; }
+    const auto Before = State.Options;
+    for (int32 Count : {3, 2})
+    {
+        SetCount(Count);
+        if (!TestTrue(TEXT("Bind remaining paid groups"), Read() && State.WeaponGroups &&
+            State.WeaponGroups->bOverwatchSnap && State.Options.Num() == Count)) { return false; }
+        for (int32 I = 0; I < Count; ++I)
+        {
+            TestEqualSensitive(TEXT("Same option"), State.Options[I].Id, Before[I].Id);
+            TestEqualSensitive(TEXT("Same physical rifle"), State.Options[I].Label, Before[I].Label);
+        }
+        Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
+        TestTrue(TEXT("Reject stale inventory"), Read() && State.Options.IsEmpty() && !State.WeaponGroups);
+        SetCount(Count);
+        View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+        TestTrue(TEXT("Reject wrong Movement turn"), Read() && State.Options.IsEmpty() && !State.WeaponGroups);
+        View->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    }
+    SetCount(1);
+    return TestTrue(TEXT("Never offer the automatic last group"), Read() && State.Options.IsEmpty() && !State.WeaponGroups);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRangerRifleTest,
     "Warhammer.LiveCore.Unit.Shooting.RangerRifle", LiveCoreDeclarationTest::DeclarationFlags)
 bool FLiveCoreRangerRifleTest::RunTest(const FString& Parameters)
