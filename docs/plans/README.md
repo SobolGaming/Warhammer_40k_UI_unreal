@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-FI15** in [PR #125](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/125) covers [Terror of Khorne against two enemies on Core 49.4](../development/p5-fight-pair-494.md). [1399 automated checks](evidence/2026-12-20-p5fightpair494-native.json) and [both screen checks](evidence/2026-12-20-p5fightpair494-visible.json) passed.
+
 **P5-CH7** in [PR #124](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/124) covers [Two Crushing Impact choices on Core 49.4](../development/p5-impact-pair-494.md). [1385 automated checks](evidence/2026-12-20-p5impactpair494-native.json) and [both screen checks](evidence/2026-12-20-p5impactpair494-visible.json) passed.
 
 **P4-CH3** in [PR #123](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/123) covers [Charge Move against two targets on Core 49.4](../development/p4-charge-pair-494.md). [1372 automated checks](evidence/2026-12-20-p4chargepair494-native.json) and [both screen checks](evidence/2026-12-20-p4chargepair494-visible.json) passed.

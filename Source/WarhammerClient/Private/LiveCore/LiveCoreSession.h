@@ -24,6 +24,7 @@ struct FLiveCoreOption
     TOptional<FLiveCoreOfferedUnit> OfferedUnit = {};
     // An issued pair must never fall back to a generic button if its binding is lost.
     bool bRequiresImpactPair = false;
+    bool bRequiresFightPair = false;
 
     bool OffersDesperateEscape() const;
 };
@@ -488,6 +489,9 @@ struct FLiveCoreFightStart
 {
     FString Ability, UnitId, TargetId;
     FString RequestDigest, SelectId;
+    FString SecondTargetId, SecondSelectId, DeclineId, Window;
+    FString GameId, Viewer, RequestId;
+    int64 Revision = INDEX_NONE;
     int32 Modifier = 0;
 };
 
@@ -759,6 +763,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedOverwatchArmour,
     UnsupportedChargeTargets,
     UnsupportedImpactTargets,
+    UnsupportedFightTargets,
     UnsupportedScoutAttackRoll,
     UnsupportedTacticalDraw,
     UnsupportedNewOrders,
@@ -1056,6 +1061,7 @@ private:
         bool bAssaultSquad = false;
         bool bChargeTargets = false;
         bool bImpactTargets = false;
+        bool bFightTargets = false;
         bool bScoutAllocation = false;
         bool bOverwatchSave = false;
         bool bTacticalDraw = false;
@@ -1111,7 +1117,7 @@ private:
     void CreateCanonicalSession();
     void HandleCreateReply(int32 Status, const FString& Response);
     void FetchPlayerMetadata(const FString& SessionId);
-    void PublishProjection(FLiveCoreState&& Candidate);
+    void PublishProjection(FLiveCoreState&& Candidate, bool bMissingShock = false);
     void HandleExistingReply(int32 Status, const FString& Response, const FString& ExpectedSessionId);
     void BeginPlayerCommand(FPendingCommand&& Command);
     void SendPendingCommand();

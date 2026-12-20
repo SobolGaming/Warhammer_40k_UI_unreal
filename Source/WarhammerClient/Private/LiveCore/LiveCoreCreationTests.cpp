@@ -70,8 +70,9 @@ struct FLiveCoreSessionCreationTestAccess
     {
         Client.HandleCreateReply(Status, Body);
     }
-    static void ProjectionReply(FLiveCoreSession& Client, int32 Status, const FString& Body)
-    { Client.HandleProjectionReply(Status, Body); }
+    static void ProjectionReply(FLiveCoreSession& Client, int32 Status, const FString& Body,
+        TOptional<LiveCoreAttackOutcome::FRead> History = {})
+    { Client.HandleProjectionReply(Status, Body, MoveTemp(History)); }
     static void CommandReply(FLiveCoreSession& Client, int32 Status, const FString& Body)
     {
         Client.State.LastHttpStatus = Status;
@@ -1246,6 +1247,11 @@ TSharedPtr<FJsonObject> BeaconSelection();
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& GameId);
 }
 
+namespace LiveCoreTerrorPairTest
+{
+bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
+}
+
 namespace LiveCoreImpactPairTest
 {
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
@@ -1256,7 +1262,7 @@ namespace LiveCoreChargePairTest
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 }
 
-enum class EScoutReceipt { ImpactPair, ChargeTargets, Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace };
+enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace };
 static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int32 Attack = 1)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
@@ -1269,6 +1275,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const bool bAssault = Path == EScoutReceipt::AssaultGroup;
     const bool bInPhase = bAssault || Path == EScoutReceipt::NormalGroup;
     const bool bImpact = Path == EScoutReceipt::ImpactPair;
+    const bool bTerror = Path == EScoutReceipt::TerrorPair;
     const bool bTargets = Path == EScoutReceipt::ChargeTargets;
     const bool bWound = Path == EScoutReceipt::WoundKeep || Path == EScoutReceipt::WoundReroll;
     const bool bAttackDie = bWound || Path == EScoutReceipt::NormalHitKeep || Path == EScoutReceipt::NormalHitReroll;
@@ -1281,7 +1288,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     Wire::FReadError Error;
     if (!LoadActivePlayerMetadata(Test, Legacy, Id) ||
         !Test.TestTrue(TEXT("Synthetic Scout decision"),
-            (bImpact ? LiveCoreImpactPairTest::Build(Test, Root) : bTargets ? LiveCoreChargePairTest::Build(Test, Root) :
+            (bTerror ? LiveCoreTerrorPairTest::Build(Test, Root) :
+                bImpact ? LiveCoreImpactPairTest::Build(Test, Root) : bTargets ? LiveCoreChargePairTest::Build(Test, Root) :
                 bReplace ? LiveCoreMissionReplaceTest::Build(Test, Root, TEXT("game-Test")) :
                 bOrders ? LiveCoreOrdersTest::Build(Test, Root, TEXT("game-Test")) :
                 bDraw ? LiveCoreTacticalTest::Build(Test, Root, TEXT("game-Test")) :
@@ -1292,7 +1300,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto Options = Pending->GetArrayField(TEXT("options"));
-    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bCard || bImpact) ? 3 : bDraw ? 1 : bAllocate ? 5 : (bDie || bInPhase) ? 2 : 4)) { return false; }
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bCard || bImpact || bTerror) ? 3 : bDraw ? 1 : bAllocate ? 5 : (bDie || bInPhase) ? 2 : 4)) { return false; }
     // Exercise both option orders. The original offer lists the decline first.
     if (bPay)
     {
@@ -1302,20 +1310,20 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Pending->SetArrayField(TEXT("options"), {Options[1], Options[0]});
         Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[0]});
     }
-    // Rotate all three rows so no Impact action is at its original index.
+    // Rotate all three rows so no paired action is at its original index.
     // Compare the wire submission with the original, unrotated issued ID.
-    if (bImpact)
+    if (bImpact || bTerror)
     {
         const auto Limits = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
         const auto Ids = Limits->GetArrayField(TEXT("candidate_option_ids"));
-        if (!Test.TestEqual(TEXT("Three Impact candidates"), Ids.Num(), 3)) { return false; }
+        if (!Test.TestEqual(TEXT("Two candidates plus decline"), Ids.Num(), 3)) { return false; }
         Pending->SetArrayField(TEXT("options"), {Options[1], Options[2], Options[0]});
         Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[2], Ids[0]});
     }
-    const int32 Selection = bImpact ? (Attack + 2) % 3 :
+    const int32 Selection = (bImpact || bTerror) ? (Attack + 2) % 3 :
         (bCard || bTargets) ? Attack : bAllocate ? 3 : (bDie || bDraw) ? 0 : bInPhase ? 1 : 2;
     const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || bInPhase || bDraw || bCard) ? TEXT("player-a") : TEXT("player-b");
-    const FString Issued = Options[bPay ? 1 : bImpact ? Attack : Selection]->AsObject()->GetStringField(TEXT("option_id"));
+    const FString Issued = Options[bPay ? 1 : (bImpact || bTerror) ? Attack : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
     const int32 Advanced = Before + (bPay ? 9 : bDie ? 5 : 7);
@@ -1365,7 +1373,14 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
             State.Options.Num() == Options.Num() && State.Options[Selection].bAvailable &&
             State.ProjectionRevision == Before && State.SessionRevision == Before)) { return false; }
-        if (bImpact)
+        if (bTerror)
+        {
+            const TCHAR* Labels[] = {TEXT("Do not use this ability"), TEXT("Select Alpha"), TEXT("Select sentinel")};
+            if (!Test.TestTrue(TEXT("B sees both enemies and decline after reordering"), State.FightStart &&
+                Access::UsesPlayerBCredential(Client.Get()) &&
+                State.FiniteOptionLabel(Selection).Equals(Labels[Attack], ESearchCase::CaseSensitive))) { return false; }
+        }
+        else if (bImpact)
         {
             const TCHAR* Labels[] = {TEXT("Enemy 1 (1 CP)"), TEXT("Enemy 2 (1 CP)"), TEXT("Decline (free)")};
             if (!Test.TestTrue(TEXT("A sees two distinct Impact targets and the free choice"), State.Impact &&
@@ -1452,19 +1467,19 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             if (!RejectStale()) { return false; }
             State.Options[Selection].Id = Selected;
         }
-        if (bImpact || bTargets || bAllocate || bDie || bDraw || bCard)
+        if (bTerror || bImpact || bTargets || bAllocate || bDie || bDraw || bCard)
         {
             const auto RejectStale = [&]()
             {
                 const FString Choice = State.Options[Selection].Id;
                 Client->SelectOfferedOption(Choice);
                 return Test.TestTrue(TEXT("Stale authority cannot send the command"), Attempts.IsEmpty() &&
-                    Access::PendingBody(Client.Get()).IsEmpty() && State.Impact.IsSet() == bImpact && State.ChargeTarget.IsSet() == bTargets && State.ScoutAllocation.IsSet() == bAllocate &&
+                    Access::PendingBody(Client.Get()).IsEmpty() && State.FightStart.IsSet() == bTerror && State.Impact.IsSet() == bImpact && State.ChargeTarget.IsSet() == bTargets && State.ScoutAllocation.IsSet() == bAllocate &&
                     State.OverwatchArmour.IsSet() == bSave && State.ScoutAttackRoll.IsSet() == bAttackDie &&
                     State.TacticalDraw.IsSet() == bDraw && State.NewOrders.IsSet() == bOrders &&
                     State.MissionReplacement.IsSet() == bReplace && State.Options.Num() == Options.Num());
             };
-            State.ViewerPlayerId = TEXT("player-b");
+            State.ViewerPlayerId = bTerror ? TEXT("player-a") : TEXT("player-b");
             if (!RejectStale()) { return false; }
             State.ViewerPlayerId = Viewer;
             auto CheckIdentity = [&](auto& Offer)
@@ -1489,7 +1504,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 if (!RejectStale()) { return false; }
                 Allocation.ModelIds.Swap(0, Selection);
             }
-            else if (bImpact || bTargets || bAttackDie || bDraw || bCard)
+            else if (bTerror || bImpact || bTargets || bAttackDie || bDraw || bCard)
             {
                 if (bCard)
                 {
@@ -1510,6 +1525,27 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                         if (!RejectStale()) { return false; }
                         State.NewOrders->WindowId = Window;
                     }
+                }
+                else if (bTerror)
+                {
+                    const auto Current = State.FightStart;
+                    State.FightStart.Reset();
+                    Client->SelectOfferedOption(Selected);
+                    if (!Test.TestTrue(TEXT("A lost Fight binding cannot submit a generic choice"), Attempts.IsEmpty() &&
+                        Access::PendingBody(Client.Get()).IsEmpty() && State.FiniteOptionLabel(Selection).IsEmpty())) { return false; }
+                    State.FightStart = Current;
+                    auto& Offer = State.FightStart.GetValue();
+                    if (!CheckIdentity(Offer)) { return false; }
+                    const auto Valid = Offer;
+                    Swap(Offer.SelectId, Offer.SecondSelectId);
+                    if (!RejectStale()) { return false; }
+                    Offer = Valid;
+                    Offer.Viewer = TEXT("player-a");
+                    if (!RejectStale()) { return false; }
+                    Offer = Valid;
+                    Offer.Modifier = 0;
+                    if (!RejectStale()) { return false; }
+                    Offer = Valid;
                 }
                 else if (bImpact)
                 {
@@ -1548,7 +1584,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 { return false; }
                 // Reused option IDs must not authorize an old request.
                 const FString Current = State.RequestId;
-                State.RequestId = TEXT("view-request-") + FString::ChrN(64, TEXT('b'));
+                State.RequestId = TEXT("view-request-") + FString::ChrN(64, Current.EndsWith(TEXT("b")) ? TEXT('c') : TEXT('b'));
                 if (!RejectStale()) { return false; }
                 State.RequestId = Current;
                 State.Options[Selection].Id = TEXT("other-option");
@@ -1569,7 +1605,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             Attempts.Last().Verb == TEXT("POST") && Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/commands"); };
         Wire::FCommandEnvelope Command;
         if (!Test.TestTrue(TEXT("One finite POST retires all controls"), Attempts.Num() == 1 && PlayerPost() &&
-            !State.Impact && !State.ChargeTarget && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
+            !State.FightStart && !State.Impact && !State.ChargeTarget && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
             !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.SubmissionKind.Equals(TEXT("finite_option"), ESearchCase::CaseSensitive) &&
@@ -1601,7 +1637,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Client->Refresh();
         Client->SelectOfferedOption(Selected);
         Test.TestTrue(TEXT("No automatic retry, replacement or handoff"), Attempts.Num() == 1 && !Client->CanRefresh() &&
-            !Client->CanBeginPlayerHandoff() && !State.Impact && !State.ChargeTarget && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
+            !Client->CanBeginPlayerHandoff() && !State.FightStart && !State.Impact && !State.ChargeTarget && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
             !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.AcceptedActionCount == 0 &&
             Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
         if (First == EReply::Rejected || First == EReply::Recorded)
@@ -1627,8 +1663,33 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 State.SessionRevision == Advanced && State.ProjectionRevision == Before && Access::PendingBody(Client.Get()).IsEmpty() &&
                 Attempts.Num() == 3 && Attempts.Last().Verb == TEXT("GET") && !Attempts.Last().bAdministrator &&
                 !Attempts.Last().bMutation && Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/projection"));
+            if (bTerror && Attack != 0)
+            {
+                // RequestAttemptForTests intercepts the GET. Deliver its
+                // projection callback with the accepted choice but no range.
+                LiveCoreAttackOutcome::FRead Missing;
+                Missing.Choice.bFightUse = true;
+                TSharedPtr<FJsonObject> After;
+                if (!Wire::ParseObject(Projection, After, Error)) { return false; }
+                After->SetNumberField(TEXT("session_revision"), Advanced);
+                Access::ProjectionReply(Client.Get(), 200, DeclarationWire(After), MoveTemp(Missing));
+                Test.TestTrue(TEXT("No range keeps acceptance explicit and never fetches unscoped events"),
+                    Attempts.Num() == 3 && State.ProjectionRevision == Advanced && State.bLastCommandAccepted &&
+                    State.bLastCommandCommitted && !State.ShockOutcome && State.Status.Contains(TEXT("Battle-shock history unavailable")));
+            }
         }
         Client->Shutdown();
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightPairReceiptsTest,
+    "Warhammer.LiveCore.Unit.Fight.TargetPairReceipts494", CreationFlags)
+bool FLiveCoreFightPairReceiptsTest::RunTest(const FString&)
+{
+    for (int32 Selection = 0; Selection != 3; ++Selection)
+    {
+        if (!CheckScoutReceipt(*this, EScoutReceipt::TerrorPair, Selection)) { return false; }
     }
     return true;
 }

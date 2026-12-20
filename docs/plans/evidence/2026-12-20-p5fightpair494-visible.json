@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "379be0f520ca7e60d8c1cd457ac4d635aa56548c",
+  "criteria": "91c7cca1812476e61b41de92ce4b6d63fd64ce6c",
+  "runtimeSource": "737c4cf44d7450f04f41879515273e502a6e07f5",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000266417,
+    "executableSha256": "90dfa647b5ef9b0f8a9b97b20541bccaa605ac45aa635039167ed3e952574ee7",
+    "inventory": {
+      "privatePath": ".local/development/p5fightpair494-outside-copy.json",
+      "sha256": "c079f5c35c2344a29d723919c0a2bee30f12439bb806776a55d10de909e2aea4"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5fightpair494-package-result.json",
+      "sha256": "f05cf3fd0dd961dbef5038e53f7566bb708247d85c16ed3b4e4f612894df6637"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "16f84ac7e8cd08e796ea90f36ff0a572302cd56f",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5fightpair494-visible-20261220T211725Z-56d0ef7ce2d64ec789215ab8b28a7f06/result.json",
+    "sha256": "d2978ca570c84b1cf682ad79b3437450da4c9287213c1f16cf46524a5eaa7ad4"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T21:17:25.9632537Z",
+    "finishedUtc": "2026-12-20T21:19:13.2207112Z",
+    "gameLifetimeSeconds": 104.6454359,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 14,
+    "index": {
+      "privatePath": ".local/development/p5fightpair494-visible-captures/index.json",
+      "sha256": "cbbe20a976a882a4ab7c109397a25c0c85afb2c0141f66ae8a88a4c25122138f"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5fightpair494-screen-verify.json",
+    "sha256": "4cdc062b621a1da19cf701840f4cdcc959336f87d6515db452be9a667cdf5fdc"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5fightpair494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T21:19:16.3450563Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5fightpair494-visible-20261220T211725Z-56d0ef7ce2d64ec789215ab8b28a7f06/native.log",
+    "sha256": "1534e5b0c4f6ff6e77b43762251184107949fb06719e7616213d116ac096663c"
+  },
+  "closeMarkers": 1,
+  "P5-FI15-V1": "At 1201×721 A waited. After the privacy curtain B saw Terror of Khorne from B’s Lord of Skulls, the −1 modifier, distinct Khârn and enemy Lord buttons and the option to skip. Refresh kept B at revision 222 and zero accepted actions.",
+  "P5-FI15-V2": "Selecting A’s Lord once showed HTTP 200, one accepted and committed action, revision 231 and a failed Battle-shock test for that Lord. The display and both histories agreed on 3 + 1 − 1 = 3 against Leadership 6. Each player retained 2 CP and 0 VP. A saw only the reciprocal offer after handoff. It remained unanswered.",
+  "limits": "Windows x64 on Core 49.4.0. Round one, B’s Lord of Skulls and two intact single-model enemies at Fight start. Select A’s Lord live. Khârn and decline covered synthetically. No reciprocal selection or later Fight action. Linux remains untested."
+}
