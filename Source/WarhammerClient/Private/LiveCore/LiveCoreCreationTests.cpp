@@ -1232,6 +1232,7 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FStri
 
 namespace LiveCoreMissionReplaceTest
 {
+TSharedPtr<FJsonObject> BeaconSelection();
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& GameId);
 }
 
@@ -1291,6 +1292,29 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const FString Active = DeclarationWire(Metadata), Projection = DeclarationWire(Root);
     const FString Cursor = Metadata->GetStringField(TEXT("event_cursor"));
     FScopedOpenCredentials Credentials;
+    if (bCard && Selection == 0)
+    {
+        // The old paid ID is still offered after the owner makes a private selection.
+        const auto Card = Root->GetObjectField(TEXT("projection"))->GetArrayField(TEXT("public_secondary_mission_card_states"))[3]->AsObject();
+        Card->SetObjectField(TEXT("selection_payload"), LiveCoreMissionReplaceTest::BeaconSelection());
+        const FString PrivateView = DeclarationWire(Root);
+        Card->SetField(TEXT("selection_payload"), MakeShared<FJsonValueNull>());
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, Viewer);
+        Access::ExistingReply(Client.Get(), 200, Active, Id);
+        Access::ProjectionReply(Client.Get(), 200, PrivateView);
+        const auto& Current = Client->GetState();
+        if (!Test.TestTrue(TEXT("Only private discard is blocked"), Current.Options.Num() == 3 &&
+            Current.Options[0].bAvailable && Current.Options[1].bAvailable && !Current.Options[2].bAvailable)) { return false; }
+        Attempts.Reset();
+        Client->SelectOfferedOption(Options[2]->AsObject()->GetStringField(TEXT("option_id")));
+        Test.TestTrue(TEXT("A disabled target cannot post directly"), Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty());
+        Client->SelectOfferedOption(Issued);
+        Test.TestTrue(TEXT("The free choice still dispatches"), Attempts.Num() == 1 && Attempts[0].bMutation);
+        Client->Shutdown();
+    }
     enum class EReply { Rejected, Recorded, Transport, WrongGame, NoAdvance, Accepted };
     for (const auto First : {EReply::Rejected, EReply::Recorded, EReply::Transport, EReply::WrongGame, EReply::NoAdvance})
     {

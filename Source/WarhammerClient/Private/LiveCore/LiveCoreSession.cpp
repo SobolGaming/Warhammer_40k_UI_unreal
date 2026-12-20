@@ -8488,7 +8488,31 @@ static bool RevealedTactical(const TSharedPtr<FJsonObject>& Projection, const FS
     return bFound;
 }
 
-static TArray<FString> ActiveTacticalCards(const TSharedPtr<FJsonObject>& Projection, const FString& Viewer)
+// Core #877 on 49.3 and 49.4. discard events can publish the entire selection. Only keep
+// the titles eligible for these controls, never a copy of the selection.
+static bool NoPrivateTacticalChoice(const TSharedPtr<FJsonObject>& Card, const FString& Id)
+{
+    if (Null(Card, TEXT("selection_payload"))) { return true; }
+    const auto Selection = Object(Card, TEXT("selection_payload"));
+    bool bResolved = false;
+    FString Objective;
+    const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
+    // A Tempting Target is chosen publicly. Resolution flags and scoring record
+    // references carry no unit choice. A skipped guard still resolves an objective.
+    return Selection && Selection->Values.Num() == 7 &&
+        Null(Selection, TEXT("beacon_unit_instance_id")) &&
+        Null(Selection, TEXT("guard_selection_battle_round")) &&
+        ExactStrings(Selection, TEXT("guarded_objective_unit_ids"), {}) &&
+        ExactStrings(Selection, TEXT("resolved_guard_objective_ids"), {}) &&
+        (Null(Selection, TEXT("tempting_objective_id")) || (Exact(Id, TEXT("a-tempting-target")) &&
+            String(Selection, TEXT("tempting_objective_id"), Objective))) &&
+        Boolean(Selection, TEXT("when_drawn_resolved"), bResolved) &&
+        Array(Selection, TEXT("resolved_objective_control_record_ids"), Records) &&
+        !Records->ContainsByPredicate([](const auto& Record) { return Record->Type != EJson::String || Record->AsString().IsEmpty(); });
+}
+
+static TArray<FString> ActiveTacticalCards(const TSharedPtr<FJsonObject>& Projection, const FString& Viewer,
+    TSet<FString>& PublicDiscards)
 {
     const TArray<TSharedPtr<FJsonValue>>* Cards = nullptr;
     int64 Round = 0;
@@ -8510,9 +8534,27 @@ static TArray<FString> ActiveTacticalCards(const TSharedPtr<FJsonObject>& Projec
             !Null(Card, TEXT("scored_transaction_id")) || !Null(Card, TEXT("discarded_result_id"))) { return {}; }
         FString Title = TacticalTitle(Id);
         if (Title.IsEmpty() || Titles.Contains(Title)) { return {}; }
+        if (NoPrivateTacticalChoice(Card, Id)) { PublicDiscards.Add(Title); }
         Titles.Add(MoveTemp(Title));
     }
     return Titles;
+}
+
+// Ordinary single and multi-card discards also publish full card states.
+static bool PublicDiscardSet(const TSharedPtr<FJsonObject>& Choice, const FString& OptionId,
+    const FString& Viewer, const TSet<FString>& PublicDiscards)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Ids = nullptr;
+    if (!IsString(Choice, TEXT("player_id"), *Viewer) || !Array(Choice, TEXT("secondary_mission_ids"), Ids) ||
+        Ids->IsEmpty() || Ids->Num() > PublicDiscards.Num()) { return false; }
+    TArray<FString> Targets;
+    for (const auto& Id : *Ids)
+    {
+        if (Id->Type != EJson::String || !PublicDiscards.Contains(TacticalTitle(Id->AsString())) ||
+            Targets.Contains(Id->AsString())) { return false; }
+        Targets.Add(Id->AsString());
+    }
+    return Exact(OptionId, TEXT("discard:") + FString::Join(Targets, TEXT("+")));
 }
 
 static bool TacticalInteraction(const TSharedPtr<FJsonObject>& Request, const TCHAR* Kind,
@@ -8760,6 +8802,38 @@ TOptional<FLiveCoreNewOrders> Read(const TSharedPtr<FJsonObject>& Projection,
 }
 }
 
+// 49.3 keeps generic controls. Apply the same privacy guard before either
+// profile presents them. Both the Slate button and direct submission check bAvailable.
+static void GuardTacticalDiscards(FLiveCoreState& State, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const TSet<FString>& PublicDiscards)
+{
+    const bool bOrders = Exact(State.RequestType, TEXT("use_stratagem"));
+    const bool bReplace = Exact(State.RequestType, MissionReplacement::Type);
+    if (!bOrders && !bReplace && !Exact(State.RequestType, TEXT("discard_tactical_secondary_mission"))) { return; }
+    for (int32 Index = 0; Index < Options.Num(); ++Index)
+    {
+        auto& Item = State.Options[Index];
+        const auto Choice = Object(Options[Index]->AsObject(), TEXT("payload"));
+        FString Card;
+        if (bOrders)
+        {
+            const auto Target = Object(Choice, TEXT("target_binding"));
+            if (!Item.Id.StartsWith(Orders::Prefix, ESearchCase::CaseSensitive) &&
+                !IsString(Target, TEXT("target_kind"), TEXT("tactical_secondary_card"))) { continue; }
+            Item.bAvailable = IsString(Target, TEXT("target_player_id"), *State.ViewerPlayerId) &&
+                String(Target, TEXT("target_secondary_mission_id"), Card) && Exact(Item.Id, FString(Orders::Prefix) + Card) &&
+                PublicDiscards.Contains(TacticalTitle(Card));
+        }
+        else if (bReplace)
+        {
+            Item.bAvailable = Exact(Item.Id, MissionReplacement::Decline) ||
+                (IsString(Choice, TEXT("player_id"), *State.ViewerPlayerId) && String(Choice, TEXT("secondary_mission_id"), Card) &&
+                    Exact(Item.Id, FString(MissionReplacement::Prefix) + Card) && PublicDiscards.Contains(TacticalTitle(Card)));
+        }
+        else { Item.bAvailable = PublicDiscardSet(Choice, Item.Id, State.ViewerPlayerId, PublicDiscards); }
+    }
+}
+
 static TOptional<FLiveCoreTacticalDraw> TacticalDrawOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Request, const TArray<TSharedPtr<FJsonValue>>& Options,
     const FString& Game, const FLiveCoreState& State)
@@ -8975,9 +9049,13 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         for (const auto& M : *Missions) { FString S; if (M->Type != EJson::String || !M->TryGetString(S)) { OutError = TEXT("Invalid mission ID."); return false; } Names.Add(S); }
         Candidate.MissionSummary = Mode + (Names.IsEmpty() ? FString() : TEXT(": ") + FString::Join(Names, TEXT(", ")));
     }
-    if (Profile == ECoreProfile::Core494 && !ExpectedGameId.IsEmpty() &&
-        IsString(O, TEXT("game_id"), *ExpectedGameId))
-    { Candidate.TacticalCards = ActiveTacticalCards(P, ExpectedViewerPlayerId); }
+    TSet<FString> PublicDiscards;
+    if (!ExpectedGameId.IsEmpty() && IsString(O, TEXT("game_id"), *ExpectedGameId))
+    {
+        auto Active = ActiveTacticalCards(P, ExpectedViewerPlayerId, PublicDiscards);
+        if (Active.IsEmpty()) { PublicDiscards.Reset(); }
+        if (Profile == ECoreProfile::Core494) { Candidate.TacticalCards = MoveTemp(Active); }
+    }
     const auto PendingValue = Field(P, TEXT("pending_decision"));
     if (!PendingValue.IsValid()) { OutError = TEXT("Missing pending decision field."); return false; }
     if (PendingValue->Type != EJson::Null)
@@ -9089,6 +9167,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     { OutError = TEXT("Invalid or duplicate offered option ID."); return false; }
                     Ids.Add(Item.Id); Candidate.Options.Add(MoveTemp(Item));
                 }
+                GuardTacticalDiscards(Candidate, *Options, PublicDiscards);
                 const auto FinitePayload = Object(Pending, TEXT("payload"));
                 const bool bSnapGroups = IsSnapGroupOffer(P, FinitePayload, Candidate.RequestType);
                 FString TriggerSource;
