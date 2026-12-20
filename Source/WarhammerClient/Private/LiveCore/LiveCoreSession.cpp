@@ -4208,15 +4208,19 @@ bool BeyondOpeningGroups(const TSharedPtr<FJsonObject>& Projection, const TShare
         MatchesInteger(Context, TEXT("battle_round"), Round)) { return true; }
     if (IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) &&
         IsString(Context, TEXT("phase"), TEXT("fight"))) { return true; }
-    if (Models && State.Models.Num() < 10)
+    if (Models)
     {
         for (const auto& Pair : Models->Values)
         {
             if (Pair.Value->Type != EJson::Object) { continue; }
             const auto Row = Pair.Value->AsObject();
-            if (IsString(Row, TEXT("state"), TEXT("destroyed")) && Null(Row, TEXT("pose")) &&
-                IsString(Row, TEXT("owner_player_id"), TEXT("player-b")) &&
-                IsString(Row, TEXT("rules_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit"))) { return true; }
+            // A destroyed Scout can retain a pose. Other deployed units
+            // must not mask that casualty by increasing the board total.
+            if (!IsString(Row, TEXT("state"), TEXT("destroyed"))) { continue; }
+            const bool bAlpha = IsString(Row, TEXT("owner_player_id"), TEXT("player-a"));
+            if ((bAlpha || IsString(Row, TEXT("owner_player_id"), TEXT("player-b"))) &&
+                IsString(Row, TEXT("rules_unit_instance_id"), bAlpha ? TEXT("army-alpha:scout-redeploy-unit") :
+                    TEXT("army-beta:scout-redeploy-unit"))) { return true; }
         }
     }
     const TArray<TSharedPtr<FJsonValue>>* Uses = nullptr;
@@ -4457,15 +4461,32 @@ bool PaidSnapEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPt
         PaidSnapUse(Projection, Command, TEXT("player-a"), TEXT("army-alpha:scout-redeploy-unit"));
 }
 
-bool NormalGroupEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
-    const FLiveCoreState& State, const FLiveCoreWeaponGroups& Groups)
+// The other units may be on the battlefield or in reserve. Bind only
+// the two participating squads to their placed models and public cards.
+bool NormalScoutEvidence(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const FLiveCoreState& State, const FString& TargetId)
 {
-    FString Target;
+    const auto Cards = Object(Projection, TEXT("unit_display_by_id"));
+    const auto Details = Object(Projection, TEXT("model_display_by_id"));
+    constexpr const TCHAR* Alpha = TEXT("army-alpha:scout-redeploy-unit");
+    constexpr const TCHAR* Sheet = TEXT("core-intercessor-like-infantry");
+    if (!Models || !Exact(TargetId, TEXT("army-beta:scout-redeploy-unit"))) { return false; }
+    int32 Shooters = 0, Targets = 0;
+    for (const auto& Model : State.Models)
+    {
+        const bool bShooter = Exact(Model.PlacedUnitId, Alpha);
+        if (!bShooter && !Exact(Model.PlacedUnitId, TargetId)) { continue; }
+        if (!Exact(Model.OwnerPlayerId, bShooter ? TEXT("player-a") : TEXT("player-b")) ||
+            !IsString(Object(Cards, *Model.PlacedUnitId), TEXT("datasheet_id"), Sheet) ||
+            !IsString(Object(Details, *Model.Id), TEXT("datasheet_id"), Sheet)) { return false; }
+        if (bShooter) { ++Shooters; }
+        else { ++Targets; }
+    }
     const auto& Points = State.PublicPoints;
     return Points && Points->Revision == State.ProjectionRevision && Points->ProjectionVersion == State.ProjectionVersion &&
         Exact(Points->SessionId, State.SessionId) && Exact(Points->ViewerPlayerId, State.ViewerPlayerId) &&
         Points->CommandA == 1 && Points->CommandB == 1 && ExactStrings(Projection, TEXT("public_stratagem_use_records"), {}) &&
-        ScoutBoard(Projection, Models, State, Target) && Exact(Target, Groups.TargetId);
+        Shooters == 5 && Targets == 5;
 }
 
 bool BindScoutGroups(bool bNormal, const TSharedPtr<FJsonObject>& Projection,
@@ -4502,7 +4523,7 @@ bool BindScoutGroups(bool bNormal, const TSharedPtr<FJsonObject>& Projection,
         !ExactStrings(BoardUI, TEXT("legal_candidate_refs"), {}) ||
         !ExactStrings(BoardUI, TEXT("measurement_overlays"), {}) || !ExactStrings(BoardUI, TEXT("path_overlays"), {}) ||
         BoardUI->Values.Num() != 5 || !WeaponGroupInteraction(Request, Groups.TargetId, State.Options, true) ||
-        !(bNormal ? NormalGroupEvidence(Projection, Models, State, Groups)
+        !(bNormal ? NormalScoutEvidence(Projection, Models, State, Groups.TargetId)
                   : PaidSnapEvidence(Projection, Models, State, Groups.ShooterId)))
     { return false; }
 

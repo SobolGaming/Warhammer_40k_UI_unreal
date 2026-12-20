@@ -1246,6 +1246,37 @@ bool FLiveCoreNormalOrderScopeTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Later round keeps the original finite choices"), Generic());
     for (const auto& Part : {View, Context}) { Part->SetNumberField(TEXT("battle_round"), 1); }
 
+    // A can deploy its vehicle during setup. Only the two squads
+    // participate in this volley. A casualty can retain its last pose.
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Vehicle = Models->GetObjectField(Units->GetObjectField(TEXT("army-alpha:strategic-reserve-unit"))
+        ->GetArrayField(TEXT("model_instance_ids"))[0]->AsString());
+    const auto Scout = Models->GetObjectField(Visible.Last()->AsString());
+    const auto OldPose = Vehicle->TryGetField(TEXT("pose"));
+    const auto Pose = MakeShared<FJsonObject>(*Scout->GetObjectField(TEXT("pose")));
+    const auto Position = MakeShared<FJsonObject>(*Pose->GetObjectField(TEXT("position")));
+    Position->SetNumberField(TEXT("x_inches"), 7);
+    Position->SetNumberField(TEXT("y_inches"), 57);
+    Pose->SetObjectField(TEXT("position"), Position);
+    Vehicle->SetObjectField(TEXT("pose"), Pose);
+    Vehicle->SetStringField(TEXT("state"), TEXT("placed"));
+    TestTrue(TEXT("An unrelated deployed vehicle leaves both rifles usable"),
+        Read() && State.Models.Num() == 11 && State.UnplacedModelCount == 3 &&
+        State.WeaponGroups && State.WeaponGroups->bNormalSquad && State.Options.Num() == 2 &&
+        State.Options[0].bAvailable && State.Options[1].bAvailable &&
+        State.Options[0].Id == Ids[0]->AsString() && State.Options[1].Id == Ids[1]->AsString());
+    Scout->SetStringField(TEXT("state"), TEXT("destroyed"));
+    TestTrue(TEXT("A casualty with a pose keeps later finite actions despite the extra vehicle"), Generic());
+    Vehicle->SetField(TEXT("pose"), OldPose);
+    Vehicle->SetStringField(TEXT("state"), TEXT("reserves"));
+    const auto ScoutPose = Scout->TryGetField(TEXT("pose"));
+    Scout->SetField(TEXT("pose"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("A casualty without a pose also keeps later finite actions"), Generic());
+    Scout->SetField(TEXT("pose"), ScoutPose);
+    Scout->SetStringField(TEXT("state"), TEXT("placed"));
+
     // A paid Command Re-roll while resolving a third rifle. Two groups remain.
     const auto Use = MakeShared<FJsonObject>();
     Use->SetStringField(TEXT("use_id"), TEXT("Use.2"));
