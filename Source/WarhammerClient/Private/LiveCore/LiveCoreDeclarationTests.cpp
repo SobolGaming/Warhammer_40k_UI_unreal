@@ -1046,6 +1046,21 @@ bool FLiveCoreNormalOrderUnitTest::RunTest(const FString& Parameters)
         Context->SetArrayField(TEXT("group_ids"), Ids);
         Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
         if (!Check()) { return false; }
+        if (Count == 4)
+        {
+            // After the original pool zero resolved, Core retains pools 1–4.
+            for (const auto& Option : Options)
+            {
+                const auto Group = Option->AsObject()->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("gathered_group"));
+                const auto Shot = Group->GetArrayField(TEXT("contributions"))[0]->AsObject();
+                if (Shot->GetNumberField(TEXT("pool_index")) != 0) { continue; }
+                Shot->SetNumberField(TEXT("pool_index"), 4);
+                Group->SetArrayField(TEXT("pool_indices"), {MakeShared<FJsonValueNumber>(4)});
+            }
+            TestTrue(TEXT("All four remaining buttons survive resolving the first of five rifles"),
+                Read() && State.WeaponGroups && State.WeaponGroups->bNormalSquad && State.Options.Num() == 4 &&
+                !State.Options.ContainsByPredicate([](const FLiveCoreOption& Option) { return !Option.bAvailable; }));
+        }
         InvalidateDecisionPresentation(State);
         TestTrue(TEXT("Invalidation removes all groups"), !State.WeaponGroups && State.Options.IsEmpty() && State.RequestId.IsEmpty());
     }
@@ -1141,6 +1156,17 @@ bool FLiveCoreNormalOrderScopeTest::RunTest(const FString& Parameters)
     const auto Index = Row->TryGetField(TEXT("pool_index"));
     Row->SetField(TEXT("pool_index"), Peer->TryGetField(TEXT("pool_index")));
     Block(TEXT("Repeated pool"), Group, TEXT("pool_indices"), Other->TryGetField(TEXT("pool_indices")));
+    const auto InitialPools = Group->TryGetField(TEXT("pool_indices"));
+    Row->SetNumberField(TEXT("pool_index"), 4);
+    Group->SetArrayField(TEXT("pool_indices"), {MakeShared<FJsonValueNumber>(4)});
+    TestTrue(TEXT("Pool four retains the same bearer when only two of five groups remain"),
+        Read() && State.WeaponGroups && State.WeaponGroups->bNormalSquad && State.Options.Num() == 2 &&
+        State.Options.Last().bAvailable && State.Options.Last().Id == Ids.Last()->AsString() &&
+        State.Options.Last().Label.StartsWith(TEXT("X 1.00   Y 39.00")));
+    Row->SetNumberField(TEXT("pool_index"), 5);
+    Group->SetArrayField(TEXT("pool_indices"), {MakeShared<FJsonValueNumber>(5)});
+    TestTrue(TEXT("An index beyond the five original rifles is unsupported"), Blocked(Presentation::UnsupportedNormalGroups));
+    Group->SetField(TEXT("pool_indices"), InitialPools);
     Row->SetField(TEXT("pool_index"), Index);
     const auto Bearer = Row->TryGetField(TEXT("attacker_model_instance_id"));
     Row->SetField(TEXT("attacker_model_instance_id"), Peer->TryGetField(TEXT("attacker_model_instance_id")));
@@ -1164,6 +1190,24 @@ bool FLiveCoreNormalOrderScopeTest::RunTest(const FString& Parameters)
             for (const auto& Part : {Body, Attack, Contribution}) { Part->SetStringField(TEXT("target_unit_instance_id"), Id); }
         }
     };
+    // An equivalent third rifle can join a group. Keep the original options
+    // rather than naming a single position for a combined four-attack choice.
+    const auto FirstShot = Group->GetArrayField(TEXT("contributions"))[0];
+    const auto Extra = MakeShared<FJsonObject>(*Row);
+    const auto& Members = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(
+        Context->GetStringField(TEXT("attacking_unit_instance_id")))->GetArrayField(TEXT("model_instance_ids"));
+    Extra->SetField(TEXT("attacker_model_instance_id"), Members[3]);
+    Extra->SetStringField(TEXT("weapon_instance_id"), TEXT("weapon-instance:") + FString::ChrN(64, TEXT('d')));
+    Extra->SetNumberField(TEXT("pool_index"), 2);
+    Group->SetArrayField(TEXT("contributions"), {FirstShot, MakeShared<FJsonValueObject>(Extra)});
+    Group->SetArrayField(TEXT("pool_indices"), {Index, MakeShared<FJsonValueNumber>(2)});
+    TestTrue(TEXT("The extra row must match the total"), Blocked(Presentation::UnsupportedNormalGroups));
+    Group->SetNumberField(TEXT("total_attacks"), 4);
+    TestTrue(TEXT("An intact combined group retains its original finite option"), Generic());
+    Block(TEXT("A duplicate weapon cannot join the group"), Extra, TEXT("weapon_instance_id"), Row->TryGetField(TEXT("weapon_instance_id")));
+    Group->SetArrayField(TEXT("contributions"), {FirstShot});
+    Group->SetField(TEXT("pool_indices"), InitialPools);
+    Group->SetNumberField(TEXT("total_attacks"), 2);
     // Both signatures and rule IDs must agree before deferring to the
     // ordinary finite path. A single incorrect field is still unsupported.
     const auto PeerSignature = Other->GetObjectField(TEXT("signature"));

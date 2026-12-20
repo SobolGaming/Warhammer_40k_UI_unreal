@@ -4324,7 +4324,7 @@ bool ScoutGroupRules(const TSharedPtr<FJsonObject>& Signature, bool bNormal)
                 {TEXT("core-rules:benefit-of-cover"), TEXT("core:fire-overwatch"), TEXT("core:snap-shooting")}));
 }
 
-// Each offered group names its own bearer. Option order is independent of pool order.
+// Option order is independent of pool order. The first contribution supplies the signature.
 bool ScoutGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOption& Entry, const FString& Sequence,
     const FLiveCoreWeaponGroups& Groups, const FLiveCoreState& State, TSet<int64>& Pools, TSet<FString>& Weapons,
     TSet<FString>& Bearers, FString& Label)
@@ -4335,7 +4335,6 @@ bool ScoutGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOptio
     const auto Signature = Object(Group, TEXT("signature"));
     const TArray<TSharedPtr<FJsonValue>> *Indices = nullptr, *Contributions = nullptr;
     E01::FReadError Error;
-    int64 Pool = -1;
     bool bCharacter = true;
     if (!Option || Option->Values.Num() != 3 || !Exact(Entry.Label, Entry.Id) || !Entry.Id.StartsWith(TEXT("attack-group:"), ESearchCase::CaseSensitive) ||
         Entry.Id.Len() != 29 ||
@@ -4343,30 +4342,48 @@ bool ScoutGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOptio
         !IsString(Payload, TEXT("sequence_id"), *Sequence) ||
         !IsString(Payload, TEXT("target_unit_instance_id"), *Groups.TargetId) ||
         !IsString(Group, TEXT("group_id"), *Entry.Id) || !IsString(Group, TEXT("target_unit_instance_id"), *Groups.TargetId) ||
-        !MatchesInteger(Group, TEXT("total_attacks"), 2) || !Boolean(Group, TEXT("target_has_character"), bCharacter) || bCharacter ||
-        Group->Values.Num() != 7 || Payload->Values.Num() != 4 || !Array(Group, TEXT("pool_indices"), Indices) || Indices->Num() != 1 ||
-        !E01::ReadExactRevision((*Indices)[0], Pool, Error) || Pool < 0 || Pool >= 4 || Pools.Contains(Pool) ||
-        !Array(Group, TEXT("contributions"), Contributions) || Contributions->Num() != 1 ||
-        (*Contributions)[0]->Type != EJson::Object) { return false; }
+        !Boolean(Group, TEXT("target_has_character"), bCharacter) || bCharacter ||
+        Group->Values.Num() != 7 || Payload->Values.Num() != 4 || !Array(Group, TEXT("pool_indices"), Indices) ||
+        Indices->IsEmpty() || Indices->Num() > (bNormal ? 5 : 1) ||
+        !Array(Group, TEXT("contributions"), Contributions) || Contributions->Num() != Indices->Num() ||
+        !MatchesInteger(Group, TEXT("total_attacks"), 2 * Contributions->Num()) ||
+        !ScoutGroupProfile(Signature) || !ScoutGroupRules(Signature, bNormal) ||
+        !MatchesInteger(Signature, TEXT("hit_roll_modifier"), 0) ||
+        !Null(Signature, TEXT("firing_deck_source_unit_instance_id")) || !Null(Signature, TEXT("firing_deck_source_model_instance_id")))
+    { return false; }
     for (int32 I = 13; I < Entry.Id.Len(); ++I)
     {
         if (!FChar::IsHexDigit(Entry.Id[I]) || FChar::IsUpper(Entry.Id[I])) { return false; }
     }
-    const auto Row = (*Contributions)[0]->AsObject();
-    FString Bearer, Weapon;
-    if (!MatchesInteger(Row, TEXT("pool_index"), Pool) || !MatchesInteger(Row, TEXT("attacks"), 2) ||
-        !String(Row, TEXT("attacker_model_instance_id"), Bearer) || Bearers.Contains(Bearer) ||
-        !String(Row, TEXT("weapon_instance_id"), Weapon) || !ScoringAlias(Weapon, TEXT("weapon-instance:")) || Weapons.Contains(Weapon) ||
-        !IsString(Row, TEXT("target_unit_instance_id"), *Groups.TargetId) ||
-        Row->Values.Num() != 9 || !IsString(Row, TEXT("wargear_id"), TEXT("core-bolt-rifle")) ||
-        !IsString(Row, TEXT("weapon_profile_id"), TEXT("core-bolt-rifle:standard")) ||
-        !Null(Row, TEXT("firing_deck_source_unit_instance_id")) || !Null(Row, TEXT("firing_deck_source_model_instance_id")) ||
-        !ScoutGroupProfile(Signature) || !IsString(Signature, TEXT("attacker_model_instance_id"), *Bearer) ||
-        !ScoutGroupRules(Signature, bNormal) || !MatchesInteger(Signature, TEXT("hit_roll_modifier"), 0) ||
-        !Null(Signature, TEXT("firing_deck_source_unit_instance_id")) || !Null(Signature, TEXT("firing_deck_source_model_instance_id")))
-    { return false; }
-    const auto* Model = State.Models.FindByPredicate([&](const FLiveCoreModel& Item)
-    { return Exact(Item.Id, Bearer) && Exact(Item.PlacedUnitId, Groups.ShooterId) && Exact(Item.OwnerPlayerId, bNormal ? TEXT("player-a") : TEXT("player-b")); });
+    // Indices refer to the original pools. Pool 4 can survive into a pair
+    // from a five-Scout declaration. Core can also gather several bearers.
+    const FLiveCoreModel* Model = nullptr;
+    for (int32 I = 0; I < Indices->Num(); ++I)
+    {
+        int64 Pool = -1;
+        if (!E01::ReadExactRevision((*Indices)[I], Pool, Error) || Pool < 0 || Pool >= (bNormal ? 5 : 4) ||
+            Pools.Contains(Pool) || (*Contributions)[I]->Type != EJson::Object) { return false; }
+        const auto Row = (*Contributions)[I]->AsObject();
+        FString Bearer, Weapon;
+        if (!MatchesInteger(Row, TEXT("pool_index"), Pool) || !MatchesInteger(Row, TEXT("attacks"), 2) ||
+            !String(Row, TEXT("attacker_model_instance_id"), Bearer) || Bearers.Contains(Bearer) ||
+            !String(Row, TEXT("weapon_instance_id"), Weapon) || !ScoringAlias(Weapon, TEXT("weapon-instance:")) || Weapons.Contains(Weapon) ||
+            !IsString(Row, TEXT("target_unit_instance_id"), *Groups.TargetId) ||
+            Row->Values.Num() != 9 || !IsString(Row, TEXT("wargear_id"), TEXT("core-bolt-rifle")) ||
+            !IsString(Row, TEXT("weapon_profile_id"), TEXT("core-bolt-rifle:standard")) ||
+            !Null(Row, TEXT("firing_deck_source_unit_instance_id")) || !Null(Row, TEXT("firing_deck_source_model_instance_id")) ||
+            (I == 0 && !IsString(Signature, TEXT("attacker_model_instance_id"), *Bearer)))
+        { return false; }
+        Model = State.Models.FindByPredicate([&](const FLiveCoreModel& Item)
+        {
+            return Exact(Item.Id, Bearer) && Exact(Item.PlacedUnitId, Groups.ShooterId) &&
+                Exact(Item.OwnerPlayerId, bNormal ? TEXT("player-a") : TEXT("player-b"));
+        });
+        if (!Model) { return false; }
+        Pools.Add(Pool);
+        Weapons.Add(Weapon);
+        Bearers.Add(Bearer);
+    }
     const auto CountTargets = [&](const TCHAR* Key)
     {
         TArray<FString> Ids;
@@ -4384,9 +4401,6 @@ bool ScoutGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOptio
     if (!Model || !Visible || !InRange) { return false; }
     Label = FString::Printf(TEXT("X %.2f   Y %.2f\n2 attacks   /   %d visible   /   %d in range"),
         Model->PositionInches.X, Model->PositionInches.Y, Visible, InRange);
-    Pools.Add(Pool);
-    Weapons.Add(Weapon);
-    Bearers.Add(Bearer);
     return true;
 }
 
@@ -4487,6 +4501,9 @@ bool BindScoutGroups(bool bNormal, const TSharedPtr<FJsonObject>& Projection,
         if (!ScoutGroupLabel(Options[I]->AsObject(), State.Options[I], Sequence, Groups, State,
             Pools, Weapons, Bearers, Labels[I])) { return false; }
     }
+    // Do not label a multi-bearer option with just one position. All of
+    // its physical contributions were checked, so keep the issued buttons.
+    if (Pools.Num() != Options.Num()) { return true; }
     if (bNormal) { Groups.NormalGameId = Game; }
     else { Groups.SnapGameId = Game; }
     Groups.RequestId = State.RequestId;
