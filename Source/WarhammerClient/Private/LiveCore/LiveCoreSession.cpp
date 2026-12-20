@@ -1089,6 +1089,48 @@ bool ReadChargePair(const TSharedPtr<FJsonObject>& Pending, const TArray<TShared
         Result.TargetId.Compare(Result.SecondTargetId, ESearchCase::CaseSensitive) < 0;
 }
 
+// Core may apply roll modifiers in a different order from the issued list.
+// Match each record once by its exact ID. Only distance modifiers require a source.
+bool ChargeModifierRecords(const TArray<TSharedPtr<FJsonValue>>& Modifiers, TArray<FString>& Applied,
+    const TArray<TSharedPtr<FJsonValue>>& Distances)
+{
+    const auto HasSource = [](const TSharedPtr<FJsonObject>& Row)
+    {
+        FString Source;
+        return String(Row, TEXT("source_id"), Source) && !Source.TrimStartAndEnd().IsEmpty();
+    };
+    for (const auto& Entry : Modifiers)
+    {
+        if (Entry->Type != EJson::Object) { return false; }
+        const auto Row = Entry->AsObject();
+        FString Id, Op;
+        double Operand, Priority;
+        if (Row->Values.Num() != 5 || !String(Row, TEXT("modifier_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
+            (!Null(Row, TEXT("source_id")) && !HasSource(Row)) || !String(Row, TEXT("operation"), Op) ||
+            !Number(Row, TEXT("operand"), Operand) || FMath::TruncToDouble(Operand) != Operand ||
+            !Number(Row, TEXT("priority"), Priority) || FMath::TruncToDouble(Priority) != Priority ||
+            !(Exact(Op, TEXT("set")) || Exact(Op, TEXT("add")) || Exact(Op, TEXT("subtract")) ||
+                Exact(Op, TEXT("multiply")) || (Exact(Op, TEXT("divide")) && Operand > 0) ||
+                Exact(Op, TEXT("floor")) || Exact(Op, TEXT("ceiling")))) { return false; }
+        const int32 Index = Applied.IndexOfByPredicate([&](const FString& Key) { return Exact(Key, Id); });
+        if (Index == INDEX_NONE) { return false; }
+        Applied.RemoveAtSwap(Index);
+    }
+    TArray<FString> Seen;
+    for (const auto& Entry : Distances)
+    {
+        if (Entry->Type != EJson::Object) { return false; }
+        const auto Row = Entry->AsObject();
+        FString Id;
+        double Delta;
+        if (Row->Values.Num() != 3 || !String(Row, TEXT("modifier_id"), Id) || Id.TrimStartAndEnd().IsEmpty() ||
+            !HasSource(Row) || !Number(Row, TEXT("delta_inches"), Delta) ||
+            Seen.ContainsByPredicate([&](const FString& Key) { return Exact(Key, Id); })) { return false; }
+        Seen.Add(MoveTemp(Id));
+    }
+    return Applied.IsEmpty();
+}
+
 // Validate the published roll trace, independently of subsequent distance
 // adjustments. Never resolve a modifier or decide which enemies are legal.
 bool ConsistentPairRoll(const TSharedPtr<FJsonObject>& Charge, int64 Settled)
@@ -1104,13 +1146,16 @@ bool ConsistentPairRoll(const TSharedPtr<FJsonObject>& Charge, int64 Settled)
         !MatchesInteger(Modified, TEXT("intrinsic_offset"), 0) ||
         !Array(Modified, TEXT("modifiers"), Modifiers) || !StringIds(Modified, TEXT("applied_modifier_ids"), Applied) ||
         Applied.Num() != Modifiers->Num() || !Array(Budget, TEXT("distance_modifiers"), Distances)) { return false; }
-    if (Modifiers->IsEmpty() &&
-        (!MatchesInteger(Modified, TEXT("unbounded_value"), Value) ||
-         !MatchesInteger(Object(Modified, TEXT("unmodified")), TEXT("value"), Value))) { return false; }
+    double Unbounded;
+    if (!ChargeModifierRecords(*Modifiers, Applied, *Distances) ||
+        !Number(Modified, TEXT("unbounded_value"), Unbounded) || FMath::TruncToDouble(Unbounded) != Unbounded ||
+        FMath::Max(1.0, Unbounded) != Value ||
+        (Modifiers->IsEmpty() && !MatchesInteger(Object(Modified, TEXT("unmodified")), TEXT("value"), Value)))
+    { return false; }
     if (!Null(Budget, TEXT("roll_limit")))
     {
         FString Source;
-        if (!String(Limit, TEXT("source_id"), Source) || Source.TrimStartAndEnd().IsEmpty() ||
+        if (!String(Limit, TEXT("source_id"), Source) || Limit->Values.Num() != 2 || Source.TrimStartAndEnd().IsEmpty() ||
             !Revision(Limit, TEXT("maximum"), Maximum) || Maximum < 1 || Maximum > 12) { return false; }
     }
     double Distance;

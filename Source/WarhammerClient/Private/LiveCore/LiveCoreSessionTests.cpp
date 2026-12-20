@@ -6207,6 +6207,63 @@ bool FLiveCoreChargePair494Test::RunTest(const FString& Parameters)
     SetRoll(8);
     TestTrue(TEXT("An unmodified 7 cannot become 8"), Blocked());
     SetRoll(7);
+    using FRows = TArray<TSharedPtr<FJsonValue>>;
+    const auto SetModifiers = [&](const FRows& Rows, const FRows& Applied, const FRows& Adjustments, double Limit)
+    {
+        for (const auto& Context : Contexts)
+        {
+            const auto Original = Context->GetObjectField(TEXT("charge_roll"));
+            Original->GetObjectField(TEXT("request"))->SetArrayField(TEXT("roll_modifiers"), Rows);
+            for (const auto& Part : {Original, Original->GetObjectField(TEXT("movement_budget")),
+                Context->GetObjectField(TEXT("movement_budget"))})
+            {
+                const auto Modified = Part->GetObjectField(TEXT("modified_roll"));
+                Modified->SetArrayField(TEXT("modifiers"), Rows);
+                Modified->SetArrayField(TEXT("applied_modifier_ids"), Applied);
+                if (Part != Original)
+                {
+                    Part->SetArrayField(TEXT("distance_modifiers"), Adjustments);
+                    Part->SetNumberField(TEXT("maximum_distance_inches"), Limit);
+                }
+            }
+        }
+    };
+    SetModifiers({}, {}, {MakeShared<FJsonValueNull>()}, 99);
+    TestTrue(TEXT("A null adjustment cannot justify a 99-inch limit"), Blocked());
+    const auto Delta = MakeShared<FJsonObject>();
+    Delta->SetStringField(TEXT("modifier_id"), TEXT("step"));
+    Delta->SetStringField(TEXT("source_id"), TEXT("ability"));
+    Delta->SetNumberField(TEXT("delta_inches"), 0.5);
+    const auto Adjustment = MakeShared<FJsonValueObject>(Delta);
+    SetModifiers({}, {}, {Adjustment}, 7.5);
+    TestTrue(TEXT("Core may publish a fractional distance adjustment"), Read() && State.ChargeTarget &&
+        State.ChargeTarget->Limit == 7.5 && State.ChargeTarget->Roll == 7);
+    Block(TEXT("Distance adjustment requires a source"), Delta, TEXT("source_id"), Str(TEXT(" ")));
+    Block(TEXT("Distance delta must be numeric"), Delta, TEXT("delta_inches"), Str(TEXT("0.5")));
+    SetModifiers({}, {}, {Adjustment, Adjustment}, 8);
+    TestTrue(TEXT("Distance modifier IDs must be unique"), Blocked());
+    auto MakeRollModifier = [](const TCHAR* Id, const TCHAR* Operation)
+    {
+        const auto Row = MakeShared<FJsonObject>();
+        Row->SetStringField(TEXT("modifier_id"), Id);
+        Row->SetField(TEXT("source_id"), MakeShared<FJsonValueNull>());
+        Row->SetStringField(TEXT("operation"), Operation);
+        Row->SetNumberField(TEXT("operand"), 1);
+        Row->SetNumberField(TEXT("priority"), -1);
+        return MakeShared<FJsonValueObject>(Row);
+    };
+    const auto Minus = MakeRollModifier(TEXT("A"), TEXT("subtract"));
+    const auto Plus = MakeRollModifier(TEXT("B"), TEXT("add"));
+    SetModifiers({Minus, Plus}, {Str(TEXT("B")), Str(TEXT("A"))}, {}, 7);
+    TestTrue(TEXT("Core can apply modifiers in operation order"), Matches());
+    Block(TEXT("Unknown operation"), Minus->AsObject(), TEXT("operation"), Str(TEXT("unknown")));
+    Block(TEXT("Fractional priority"), Plus->AsObject(), TEXT("priority"), MakeShared<FJsonValueNumber>(0.5));
+    SetModifiers({Minus, Plus}, {Str(TEXT("B")), Str(TEXT("a"))}, {}, 7);
+    TestTrue(TEXT("Equal count cannot mask a different applied ID"), Blocked());
+    SetModifiers({Minus, Minus}, {Str(TEXT("A")), Str(TEXT("B"))}, {}, 7);
+    TestTrue(TEXT("An issued ID cannot be applied twice"), Blocked());
+    SetModifiers({}, {}, {}, 7);
+    if (!TestTrue(TEXT("Unmodified pair restored"), Matches())) { return false; }
     SetDistance(5.0, true);
     TestTrue(TEXT("Second distance differs from roll"), Blocked());
     SetDistance(-1, true);
