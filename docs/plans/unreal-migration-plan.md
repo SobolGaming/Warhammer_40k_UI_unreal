@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 513, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 514, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SQUAD4 — Keep the second Scout hit and identify the next die
+
+[PR #120](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/120) merged at 2026-12-20 19:21:35 UTC as `aad028fbebf7751e9dc85a2e14963760d659c19d`. Branch `codex/p5-second-hit-494` starts there. Continue [P5-SQUAD3](#p5-squad3--keep-the-first-normal-scout-hit-die) on Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. A’s Scout at (1,39) fired two shots and kept the first hit die. Core now asks about the second. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Show a Scout wound die with its original attack number, face, free Keep die and issued re-roll cost. Distinguish it from the hit die even on identical faces. Check the rifle, context, original die and both offered actions. Keep unrelated rolls, Snap and Fight intact.
+- [ ] Bind the selection to the current player, game, request and revision. Require a committed same-game advance. Preserve rejection and uncertain-command reconciliation. Never manufacture a new roll or submit the following choice.
+- [ ] Decline once on attack two. Check both histories for the second original hit step, any critical hit and the next offer. After a success, check the wound rolls in attack order. If both shots miss, verify Core’s automatic switch to the remaining rifle and both new hit dice. Require unchanged models, VP and 1 CP each. Cover both paths synthetically and record which occurred live.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and one live second-die decline on 49.4.0.
+- [ ] **P5-SQUAD4-V1 — Inspect attack two.** Open as A. Match the prepared second hit, both choices and cost. Refresh and pass to B and back. Verify B waits and no choice is submitted.
+- [ ] **P5-SQUAD4-V2 — Keep the second die.** Select Keep die once. Check one committed HTTP 200 action, 1 CP each and the next wound or hit offer. Leave it unanswered. Close and compare the roll type, attack and face with both histories.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-second-hit-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
+
 
 ## P5-ASSAULT2 — Choose the first Assault Scout rifle to resolve
 
