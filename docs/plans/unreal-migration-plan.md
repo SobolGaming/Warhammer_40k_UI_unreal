@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 462, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 463, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SNAP4 — Choose among two or three remaining rifles
+
+[PR #103](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/103) merged at 2026-12-20 13:00:14 UTC as `4ed6ecf1927117b82e8cc987ae71f0a77474832a`. Branch `codex/p5-overwatch-remaining-494` starts there. Continue [Fire Overwatch weapon order](../development/p5-overwatch-order-494.md) on Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. B can receive a shorter list after another rifle fires or when declaring fewer rifles. Keep 49.3.0 as default and preserve ordinary Normal shooting.
+
+### Implementation
+
+- [ ] Extend B’s paid Movement reaction to two or three groups. Keep Core’s option identities and original pool indices, including gaps. Verify each bearer and weapon, independent visibility and range counts, CP debit and target. Keep A waiting. Reject malformed offers and never create a one-rifle choice.
+- [ ] Show the current count and position of each bearer. Explain that Core handles the final rifle automatically if play continues. Keep submissions immediate and single. Retain receipt, refresh, private handoff and stale command guards.
+- [ ] Verify the two players’ histories in separate games with two and three rifles. Distinguish a new player request, a defender interruption and Core’s automatic last selection. Match that selection to the unchosen option and its own rolls. Stop before the next player decision.
+
+### Verification
+
+- [ ] Obtain fresh CODE and requirements reviews. Run offline, launcher, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach and default checks. Exercise the two-, three- and four-group workflows with separate 49.4.0 games. Include sparse pool indices and interrupted and automatic resolution in synthetic controls.
+- [ ] **P5-SNAP4-V1 — Check a pair.** Open as B in the dedicated two-rifle game. Verify positions X 1, Y 17 and X 1, Y 15.20, both showing two attacks. Check the final-rifle explanation. Refresh without submitting. Hand off privately to A, confirm A waits, then return to B.
+- [ ] **P5-SNAP4-V2 — Submit once.** Use the button for X 1, Y 17 once. Verify one HTTP 200 acceptance, A at 1 CP and B at 0, and no remaining B controls for the pair. Hand off to A. Check the defender offer or Shooting unit choice. Leave it unanswered. Verify both histories on close.
+
+Codex runs both checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-overwatch-remaining-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, observed results and private captures. No owner retest is required. Linux remains untested.
 
 ## P5-SNAP3 — Choose the first rifle to resolve during Fire Overwatch
 
