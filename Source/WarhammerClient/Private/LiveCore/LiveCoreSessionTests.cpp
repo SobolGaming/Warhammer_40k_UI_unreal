@@ -6770,6 +6770,18 @@ bool FLiveCoreImpactPair494Test::RunTest(const FString& Parameters)
         TEXT("submission_kind"), Str(TEXT("use_stratagem")));
     Block(TEXT("Source no longer placed"), Models->GetObjectField(TEXT("m1")), TEXT("state"), Str(TEXT("destroyed")));
     Block(TEXT("Second enemy is friendly"), Models->GetObjectField(TEXT("m2")), TEXT("owner_player_id"), Str(TEXT("player-a")));
+    const auto Display = View->GetObjectField(TEXT("model_display_by_id"));
+    for (const TCHAR* Id : {TEXT("m1"), TEXT("m2"), TEXT("m5")})
+    {
+        const auto Card = Display->GetObjectField(Id);
+        Block(TEXT("Zero visible wounds contradict a living source or enemy"), Card,
+            TEXT("wounds_remaining"), MakeShared<FJsonValueNumber>(0));
+        Block(TEXT("Unknown health cannot bind the last model of a target or the source"), Card,
+            TEXT("wounds_remaining"), MakeShared<FJsonValueNull>());
+        Card->SetNumberField(TEXT("wounds_remaining"), 1);
+        TestTrue(TEXT("A living wounded model remains available"), Matches());
+        Card->SetNumberField(TEXT("wounds_remaining"), 2);
+    }
     if (!TestTrue(TEXT("Restoring the original copies restores the pair"), Matches())) { return false; }
     LiveCoreProtocol::InvalidateDecisionPresentation(State);
     TestTrue(TEXT("Invalidation drops both paid choices and decline"), !State.Impact && State.Options.IsEmpty() &&

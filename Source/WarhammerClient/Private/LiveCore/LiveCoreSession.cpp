@@ -2847,8 +2847,9 @@ TOptional<FLiveCoreImpact> ImpactOffer(const TSharedPtr<FJsonObject>& Projection
     {
         return PairView->Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
         {
-            return Exact(Model.PlacedUnitId, Unit) && Exact(Model.OwnerPlayerId, Owner) &&
-                (Id.IsEmpty() || Exact(Model.Id, Id));
+            // InspectorWounds requires positive remaining wounds on placed models.
+            return Model.Wounds.IsSet() && Exact(Model.PlacedUnitId, Unit) &&
+                Exact(Model.OwnerPlayerId, Owner) && (Id.IsEmpty() || Exact(Model.Id, Id));
         });
     };
     if (!HasModel(Result.UnitId, Actor, Result.ModelId) || !HasModel(Result.TargetId, Enemy, {}) ||
@@ -9032,7 +9033,7 @@ static bool NeedsImpactPairCheck(const TSharedPtr<FJsonObject>& Pending, const T
                 String(Effect, TEXT("enemy_target_unit_instance_id"), Target) &&
                 IsString(Option, TEXT("option_id"), *ImpactOptionId(Charger, Target, Source)) &&
                 State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
-                { return Exact(Model.Id, Source) && Exact(Model.PlacedUnitId, Charger) &&
+                { return Model.Wounds.IsSet() && Exact(Model.Id, Source) && Exact(Model.PlacedUnitId, Charger) &&
                     Exact(Model.OwnerPlayerId, State.ViewerPlayerId); })) { Sources.Add(Source); }
         }
     }

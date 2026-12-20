@@ -1351,8 +1351,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Test.TestTrue(TEXT("The free choice still dispatches"), Attempts.Num() == 1 && Attempts[0].bMutation);
         Client->Shutdown();
     }
-    enum class EReply { Rejected, Recorded, Transport, WrongGame, NoAdvance, Accepted };
-    for (const auto First : {EReply::Rejected, EReply::Recorded, EReply::Transport, EReply::WrongGame, EReply::NoAdvance})
+    enum class EReply { Rejected, Recorded, Transport, WrongGame, NoAdvance, Uncommitted, Accepted };
+    for (const auto First : {EReply::Rejected, EReply::Recorded, EReply::Transport, EReply::WrongGame, EReply::NoAdvance, EReply::Uncommitted})
     {
         TArray<FOpenRequestAttempt> Attempts;
         const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
@@ -1593,7 +1593,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                     "event_cursor":"%s","projection_state_hash":"%s"},
                 "event_range":{"from_cursor":"synthetic-cursor","to_cursor":"%s"}
             })"), *Command.CommandId, bRejected ? TEXT("false") : TEXT("true"),
-                Kind == EReply::Rejected ? TEXT("false") : TEXT("true"),
+                (Kind == EReply::Rejected || Kind == EReply::Uncommitted) ? TEXT("false") : TEXT("true"),
                 bRejected ? TEXT("proposal_invalid") : TEXT("command_committed"), *DeclarationWire(Metadata), Revision, Viewer,
                 *Cursor, *Metadata->GetStringField(TEXT("projection_state_hash")), *Cursor));
         };
