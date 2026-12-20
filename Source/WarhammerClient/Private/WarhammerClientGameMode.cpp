@@ -639,6 +639,12 @@ public:
                                 TEXT("The command will remain unresolved. Close the game after this test."),
                                 Value.Counteroffensive->Cost, *Value.Counteroffensive->EligibleUnitId));
                         case ELiveCoreDecisionPresentation::Overwatch:
+                            if (!Value.Overwatch) { return FText::GetEmpty(); }
+                            if (!Value.Overwatch->bDiagnostic)
+                            {
+                                return FText::FromString(TEXT("Fire Overwatch   /   Optional response\n")
+                                    TEXT("Movement is paused. Decline without spending CP. Target selection is unavailable."));
+                            }
                             return FText::FromString(TEXT("Fire Overwatch   /   Optional response\nMovement is paused. Target selection is unavailable. Core 49.3.0 rejects declines over HTTP. Test only on a disposable game. The command will remain unresolved."));
                         case ELiveCoreDecisionPresentation::Deployment:
                             if (Value.Deployment.IsSet() && Value.Deployment->IsRapidDisembark())
@@ -1635,7 +1641,8 @@ public:
                     if (Pinned && Scene && Scene->Session.IsValid()) { Scene->Session->DeclineStratagem(*Pinned); }
                     return FReply::Handled();
                 })
-                [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Send decline now (diagnostic)")))]];
+                [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(Decline->bDiagnostic
+                    ? TEXT("Send decline now (diagnostic)") : TEXT("Decline Fire Overwatch")))]];
         }
         for (int32 Index = 0; Index < State().Options.Num(); ++Index)
         {

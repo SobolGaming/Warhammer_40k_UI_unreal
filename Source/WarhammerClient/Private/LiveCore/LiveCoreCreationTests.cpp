@@ -907,6 +907,65 @@ bool FLiveCoreCounterRetainedTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchRetained494Test,
+    "Warhammer.LiveCore.Unit.Overwatch.Retained494", CreationFlags)
+bool FLiveCoreOverwatchRetained494Test::RunTest(const FString& Parameters)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    for (const bool bSchemaError : {false, true})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        Access::SeedPrivateDisplay(Client.Get());
+        auto& State = Access::MutableState(Client.Get());
+        State.Options.Reset();
+        State.RequestType = TEXT("submit_stratagem_target_proposal");
+        State.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
+        const auto Legacy = MakeShared<FLiveCoreDeclineOffer>(FLiveCoreDeclineOffer{
+            State.SessionId, State.ViewerPlayerId, State.RequestId, State.SessionRevision, State.ProjectionVersion});
+        State.Overwatch = Legacy;
+        TestFalse(TEXT("A 49.3 diagnostic cannot make a 49.4 choice"), Client->DeclineStratagem(*Legacy));
+        const auto Offer = MakeShared<FLiveCoreDeclineOffer>(*Legacy);
+        Offer->bDiagnostic = false;
+        State.Overwatch = Offer;
+        const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
+        Access::RecordAndBlockRequests(Default.Get(), Attempts);
+        Access::MutableState(Default.Get()) = State;
+        TestFalse(TEXT("A 49.4 offer cannot dispatch on the default"), Default->DeclineStratagem(*Offer));
+        TestTrue(TEXT("Both foreign profiles were blocked before traffic"), Attempts.IsEmpty());
+        Default->Shutdown();
+        if (!TestTrue(TEXT("Dispatch once"), Client->DeclineStratagem(*Offer))) { return false; }
+        const FString Original = Access::PendingBody(Client.Get());
+        TestTrue(TEXT("No stale controls or diagnostic snapshot"), !State.CurrentDecline() &&
+            !State.bDisplayDeclineSnapshot && !Client->DeclineStratagem(*Offer));
+        if (bSchemaError)
+        {
+            Access::CommandReply(Client.Get(), 400, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{
+                "code":"canonical_schema_invalid","message":"Unexpected schema failure at $.submission."}})"));
+            TestTrue(TEXT("Preserve the actual unexpected error"), State.Error.Contains(TEXT("HTTP 400")) &&
+                State.Error.Contains(TEXT("canonical_schema_invalid")) && State.Error.Contains(TEXT("$.submission")));
+        }
+        else { Access::CommandReply(Client.Get(), 503, FString()); }
+        Client->Refresh();
+        TestTrue(TEXT("No receipt, handoff, retry or further action"), State.bUnknown &&
+            State.bCanReconcile == !bSchemaError && !State.bLastCommandHasOutcome && !State.bLastCommandAccepted &&
+            !State.bLastCommandCommitted && !State.bDisplayDeclineSnapshot && State.AcceptedActionCount == 9 &&
+            State.SessionRevision == Offer->Revision && !Client->BeginPlayerHandoff() &&
+            !Client->DeclineStratagem(*Offer) && Attempts.Num() == 1);
+        Client->ReconcileUnknown();
+        TestTrue(TEXT("Reconcile only the exact retained transport failure"), Attempts.Num() == (bSchemaError ? 1 : 2) &&
+            !Original.IsEmpty() && Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+        for (const auto& Attempt : Attempts)
+        {
+            TestTrue(TEXT("Player command only"), Attempt.bMutation && !Attempt.bAdministrator &&
+                Attempt.Verb == TEXT("POST") && Attempt.Path == TEXT("/sessions/session-synthetic-handoff/commands"));
+        }
+        Client->Shutdown();
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchReconcileTest,
     "Warhammer.LiveCore.Unit.Overwatch.RetainedDecline", CreationFlags)
 bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)

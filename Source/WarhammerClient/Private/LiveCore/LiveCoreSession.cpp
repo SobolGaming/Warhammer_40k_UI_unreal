@@ -3687,7 +3687,7 @@ TSharedPtr<const FLiveCoreMeleeOffer> MeleeOffer(const TSharedPtr<FJsonObject>& 
 
 // These two optional reactions share one decline payload and player binding.
 bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
-    const FLiveCoreState& State, bool bFight)
+    const FLiveCoreState& State, bool bFight, LiveCoreProtocol::ECoreProfile Profile)
 {
     const TCHAR* Phase = bFight ? TEXT("fight") : TEXT("movement");
     const TCHAR* Step = bFight ? TEXT("fight") : TEXT("end_movement_phase_reactions");
@@ -3776,7 +3776,14 @@ bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
     const auto Option = (*Options)[0]->AsObject();
     const auto OptionPayload = Object(Option, TEXT("payload"));
     const auto Variant = (*Variants)[0]->AsObject();
-    const TCHAR* Schema = TEXT("proposal-payload.schema.json#/$defs/stratagem_target_binding");
+    // The issued proposal and variant keep their binding IDs. Both schema refs describe the submission.
+    const bool bCore494 = Profile == LiveCoreProtocol::ECoreProfile::Core494;
+    if (bCore494 && (!ExactStrings(Interaction, TEXT("selected_entity_ids"), {}) ||
+        !MatchesInteger(Constraints, TEXT("minimum_selections"), 1) ||
+        !MatchesInteger(Constraints, TEXT("maximum_selections"), 1))) { return false; }
+    const TCHAR* Schema = bCore494
+        ? TEXT("proposal-payload.schema.json#/$defs/stratagem_target_submission")
+        : TEXT("proposal-payload.schema.json#/$defs/stratagem_target_binding");
     return IsString(Option, TEXT("option_id"), TEXT("submit_parameterized_payload")) &&
         Option->Values.Num() == 3 && IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) &&
         IsString(OptionPayload, TEXT("submission_kind"), TEXT("parameterized")) && OptionPayload->Values.Num() == 1 &&
@@ -7209,9 +7216,11 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             {
                 Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::ParameterizedUnsupported;
                 const bool bFight = IsString(P, TEXT("current_battle_phase"), TEXT("fight"));
-                // The 49.3 decline is a diagnostic. Core 49.4 accepts real submissions for this window.
-                if (Profile == ECoreProfile::Core493 && Parameterized && !ExpectedGameId.IsEmpty() &&
-                    IsDeclineWindow(P, Pending, Candidate, bFight))
+                const bool bDiagnostic = Profile == ECoreProfile::Core493;
+                const bool bOverwatch494 = Profile == ECoreProfile::Core494 && !bFight &&
+                    IsString(O, TEXT("game_id"), *ExpectedGameId);
+                if ((bDiagnostic || bOverwatch494) && Parameterized && !ExpectedGameId.IsEmpty() &&
+                    IsDeclineWindow(P, Pending, Candidate, bFight, Profile))
                 {
                     if (bFight)
                     {
@@ -7222,7 +7231,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     {
                         Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch;
                         Candidate.Overwatch = MakeShared<FLiveCoreDeclineOffer>(FLiveCoreDeclineOffer{
-                            SessionId, Actor, Candidate.RequestId, NewRevision, Candidate.ProjectionVersion});
+                            SessionId, Actor, Candidate.RequestId, NewRevision, Candidate.ProjectionVersion, bDiagnostic});
                     }
                 }
             }
@@ -7731,8 +7740,7 @@ FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDecline
         !Exact(State.ViewerPlayerId, Offer.ViewerId) || State.ProjectionRevision != Offer.Revision ||
         State.ProjectionVersion != Offer.ProjectionVersion) { return {}; }
 
-    // Core 49.3 documents this payload, but its HTTP schema rejects it.
-    // Keep this diagnostic on the normal serialized player-command route.
+    // Both versions use this one-key decline. The 49.3 HTTP schema rejects it.
     auto Payload = MakeShared<FJsonObject>();
     Payload->SetStringField(TEXT("submission_kind"), TEXT("decline_stratagem_window"));
     auto Submission = MakeShared<FJsonObject>();
@@ -7928,7 +7936,7 @@ void FLiveCoreSession::MarkUnknown(const FString& Message, bool bCreation, bool 
     if (PendingCommand.IsSet())
     { PendingCommand->InvalidDeploymentResponse = bInvalidDeployment ? Message : FString(); }
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
-    State.bDisplayDeclineSnapshot = bDeclineSchemaError;
+    State.bDisplayDeclineSnapshot = bDeclineSchemaError && Profile == LiveCoreProtocol::ECoreProfile::Core493;
     State.Error = Message;
     State.Status = bCreation ? TEXT("Session creation UNKNOWN. No retry or recreation is safe in this client.") :
         TEXT("Command outcome UNKNOWN. No new action is allowed; explicitly reconcile the retained command.");
@@ -8335,7 +8343,10 @@ bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index
 bool FLiveCoreSession::DeclineStratagem(const FLiveCoreDeclineOffer& Offer)
 {
     check(IsInGameThread());
-    if (Profile != LiveCoreProtocol::ECoreProfile::Core493 || bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
+    const bool bSupported = Offer.bDiagnostic
+        ? Profile == LiveCoreProtocol::ECoreProfile::Core493
+        : Profile == LiveCoreProtocol::ECoreProfile::Core494 && State.Overwatch.Get() == &Offer;
+    if (!bSupported || bStopped || bCompletedSession || PendingCommand.IsSet() || ActiveRequest.IsValid() ||
         !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId)) { return false; }
     FPendingCommand Command;
     Command.Id = TEXT("unreal-decline-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
@@ -8374,7 +8385,7 @@ void FLiveCoreSession::BeginPlayerCommand(FPendingCommand&& Command)
     Command.ViewerPlayerId = ExpectedViewerPlayerId;
     PendingCommand = MoveTemp(Command);
     LiveCoreProtocol::InvalidateProjectionPresentation(State);
-    State.bDisplayDeclineSnapshot = PendingCommand->bStratagemDecline;
+    State.bDisplayDeclineSnapshot = PendingCommand->bStratagemDecline && Profile == LiveCoreProtocol::ECoreProfile::Core493;
     State.Error.Reset(); State.RecordedCommandError.Reset(); State.LastOutcomeCode.Reset();
     State.bLastCommandHasOutcome = false; State.bLastCommandAccepted = false; State.bLastCommandCommitted = false;
     SendPendingCommand();
