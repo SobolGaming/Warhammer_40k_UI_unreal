@@ -2,6 +2,14 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use only one local server at a time on free port 19159. This packaged graphical check uses the default **49.3.0**. The non-visible tests also cover **49.4.0**.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,000,374,449 bytes. The executable SHA-256 is `82b9d3788246b65f1eb1b6b72eb861ee9e548fe1b25db22bff78dccd63f6e55c`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3overlap\e9b3ad5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -86,7 +94,7 @@ $exe = (Get-Content -LiteralPath ./.local/p3overlap-client-executable.txt -Raw).
 ## P3-SEL6-V1 — Inspect an overlap
 
 1. Enter the printed session ID and select **Open existing session** as A. Check for five placed and nine unplaced models. Do not enter placement mode. Note the revision and zero accepted actions.
-2. Use a wide window. Zoom toward B's blue tokens near the far edge, keeping them on screen. Point where two bases overlap in this view. Look for **2 models here. Click again to cycle.** The five positions in inches are (3, 3), (3, 4.8), (3, 6.6), (4.8, 3) and (4.8, 4.8).
+2. Use a wide window. Click empty board space to focus, then zoom in while keeping B's blue tokens near the far edge on screen. Point where two bases overlap in this view. Look for **2 models here. Click again to cycle.** The five positions in inches are (3, 3), (3, 4.8), (3, 6.6), (4.8, 3) and (4.8, 4.8).
 3. Left-click once and record the position shown by the inspector. Move the pointer to another token without clicking and verify that the inspector keeps the first selection. Return to the same overlap. Click once for the other model, then once again for the first. Check the selected model in the inspector each time.
 
 ## P3-SEL6-V2 — Reset selection

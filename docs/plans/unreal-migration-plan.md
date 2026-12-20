@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 529, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 530, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,18 +14,30 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Keep nearest-hit picking on the first click and on hover. Identify overlapping tokens under the pointer and show the count and how to cycle. A hover alone cannot change the selected model.
-- [ ] On another primary click over the same ordered model IDs, advance through all hits and wrap to the first. Use ray entry and case-sensitive ID order. Preserve the inspector, UI and active ground targeting.
-- [ ] Clear the cycle when the clicked group, selection route, viewer, session or projection changes. Keep selection local. No gameplay command may be sent.
+- [x] Keep nearest-hit picking on the first click and on hover. Identify overlapping tokens under the pointer and show the count and how to cycle. A hover alone cannot change the selected model.
+- [x] On another primary click over the same ordered model IDs, advance through all hits and wrap to the first. Use ray entry and case-sensitive ID order. Preserve the inspector, UI and active ground targeting.
+- [x] Clear the cycle when the clicked group, selection route, viewer, session or projection changes. Keep selection local. No gameplay command may be sent.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline, launcher, Windows builds, Unit and Camera including overlap and reset tests, Resources, Managed, Attach and default profile tests.
+- [x] Obtain independent CODE and requirements reviews. Run offline, launcher, Windows builds, Unit and Camera including overlap and reset tests, Resources, Managed, Attach and default profile tests.
 - [ ] **P3-SEL6-V1 — Inspect an overlap.** Open the prepared deployment as A. Zoom toward B’s models. Hover over two overlapping tokens and verify the hint. Click three times and record the first, second and first again by ID or position. Check that hovering alone preserves selection.
 - [ ] **P3-SEL6-V2 — Reset selection.** Click empty ground and return to the overlap. Confirm the first model is selected again. Refresh and verify zero accepted actions. Close and verify that both players’ revisions and projection hashes are unchanged.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p3-overlap-selection.md). Both block merge. Record UTC, tester, exact source and executable hashes, Core, observations and private capture index. No owner retest is required. Physical groups and Linux remain open.
 
+
+### Windows verification
+
+[PR #126](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/126) uses runtime `e9b3ad56df2f17522d98663b3f80f68c9c2f8c40` on Windows x64 with UE 5.8.3. Codex verified [all 1400 automated checks and both independent reviews](evidence/2026-12-20-p3overlap-native.json) on 2026-12-20 UTC. The two synthetic overlap tests exercise cycling, nearest hover, selection order and resets. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,000,374,449 bytes. The executable SHA-256 is `82b9d3788246b65f1eb1b6b72eb861ee9e548fe1b25db22bff78dccd63f6e55c`. After the [dedicated game setup](../development/p3-overlap-selection.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3overlap\e9b3ad5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-FI15 — Choose either Terror of Khorne target and show the Battle-shock result
 
