@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 526, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 527, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,18 +14,30 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show B’s optional Terror of Khorne at the start of Fight with two enemies, the charging source, the −1 Battle-shock modifier and the choice to skip. Bind each issued option to its enemy even if the buttons are reordered. Preserve the single-target and unrelated routes.
-- [ ] Check the authenticated player, active turn, request, game, revision, both target mappings and the nested effects. Block contradictory pairs. Require a committed visible advance and preserve the exact original command if uncertain.
-- [ ] Read the chosen enemy, dice, modifier, final total, Leadership and result from the matching public history. Keep absent or contradictory history explicit. Check both targets and decline synthetically. In a fresh game choose A’s Lord once as B. Leave A’s reciprocal ability unanswered.
+- [x] Show B’s optional Terror of Khorne at the start of Fight with two enemies, the charging source, the −1 Battle-shock modifier and the choice to skip. Bind each issued option to its enemy even if the buttons are reordered. Preserve the single-target and unrelated routes.
+- [x] Check the authenticated player, active turn, request, game, revision, both target mappings and the nested effects. Block contradictory pairs. Require a committed visible advance and preserve the exact original command if uncertain.
+- [x] Read the chosen enemy, dice, modifier, final total, Leadership and result from the matching public history. Keep absent or contradictory history explicit. Check both targets and decline synthetically. In a fresh game choose A’s Lord once as B. Leave A’s reciprocal ability unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run the offline and launcher suites, both Windows builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and dedicated two-target Fight checks with both public histories.
+- [x] Obtain independent CODE and requirements reviews. Run the offline and launcher suites, both Windows builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and dedicated two-target Fight checks with both public histories.
 - [ ] **P5-FI15-V1 — Inspect both enemies.** Open as A and check that A waits. Pass through the privacy curtain to B. Check the source, ability, both enemy IDs, modifier and skip. Refresh and confirm zero submissions.
 - [ ] **P5-FI15-V2 — Check Battle-shock.** Choose A’s Lord of Skulls once. Check HTTP 200, a committed receipt, both dice and the result for the selected unit. Compare with the public history. Confirm A’s next choice and unchanged points. Close without submitting another command.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-fight-pair-494.md). Both block merge. Record UTC, tester, exact source and executable hashes, Core, observations and private capture index. No owner retest is required. Linux remains untested.
 
+
+### Windows verification
+
+[PR #125](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/125) uses runtime `737c4cf44d7450f04f41879515273e502a6e07f5` on Windows x64 with UE 5.8.3. Review of `8a749c1` found that a squad could lose its choices and stripped payloads could enable generic buttons. Both are now guarded by the issued IDs and current rules-unit membership. The first native run passed 270 of 271 tests. TargetPairReceipts494 reused the live request ID as its stale control. It now chooses a different ID. Added controls for missing history and a contradictory game envelope. Review of `1da63bf` passed both roles and the 271 native tests. The Code reviewer identified a way that reversing the mappings could hide a result. Each target now retains the common window ID, with a reversed-order regression. The missing-range test supplies a synthetic callback. Codex verified [all 1399 automated checks and both independent reviews](evidence/2026-12-20-p5fightpair494-native.json) on 2026-12-20 UTC. PASS - both histories confirm B selected A's Lord of Skulls once. Unchanged models, wounds, objectives, CP and VP. A's Terror of Khorne remains unanswered. Battle-shock {"dice": [4, 2], "leadership": 6, "modifier": -1, "passed": false, "total": 5} No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,000,266,417 bytes. The executable SHA-256 is `90dfa647b5ef9b0f8a9b97b20541bccaa605ac45aa635039167ed3e952574ee7`. After the [dedicated game setup](../development/p5-fight-pair-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5fightpair494\737c4cf\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-CH7 — Distinguish two Crushing Impact targets and decline for free
 
