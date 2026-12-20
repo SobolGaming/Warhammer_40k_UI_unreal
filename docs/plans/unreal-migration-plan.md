@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 502, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 503, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Extend the round-two three-model fixture through one committed arrival. Use separate fresh games for Deep Strike and Strategic Reserves. Review each method and send exactly one placement per game from Unreal. Preserve the issued Strategic Reserves proposal and model order. Never retry an uncertain submission.
-- [ ] Check both player histories for the issued method, receipt, model identities and positions, all 11 unaffected models and public balances. Verify that the next Movement choice remains unanswered. Exercise changed or missing evidence synthetically.
-- [ ] Test both methods through the native client and Strategic Reserves through the packaged UI. Use A’s offered unit only. Do not change the other placement workflows or expand into later actions.
+- [x] Extend the round-two three-model fixture through one committed arrival. Use separate fresh games for Deep Strike and Strategic Reserves. Review each method and send exactly one placement per game from Unreal. Preserve the issued Strategic Reserves proposal and model order. Never retry an uncertain submission.
+- [x] Check both player histories for the issued method, receipt, model identities and positions, all 11 unaffected models and public balances. Verify that the next Movement choice remains unanswered. Exercise changed or missing evidence synthetically.
+- [x] Test both methods through the native client and Strategic Reserves through the packaged UI. Use A’s offered unit only. Do not change the other placement workflows or expand into later actions.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and both live arrivals.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Editor and Game builds, Unit and Camera, packaged Resources, Managed, Attach, default launch and both live arrivals.
 - [ ] **P4-IN4-V1 — Review the group.** Open as A. Check five placed and nine unplaced, then select Strategic Reserves. Enter (2,56), (4,56), (6,56) in inches with facing 0° in order. Review, edit, verify the retained method and fields and review again. Check the preview and zero accepted actions.
 - [ ] **P4-IN4-V2 — Confirm once.** Submit the reviewed placement once. Check HTTP 200, one accepted action, eight placed and six unplaced and the next pending choice. Check the receipt, pass to B and verify that B sees the group without A’s controls. Close and verify both histories.
 
 Codex runs both graphical checks in one Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p4-reserve-arrivals-494.md). Both block merge. Record UTC time, tester, source, Core and executable identities, actual results and private captures. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #117](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/117) uses runtime `499b086fd629467981d6cea4a060ddaad83e226c` on Windows x64 with UE 5.8.3. Both reviews of `3b0106e` caught a test that required an internal field removed by Core’s public adapter. The corrected verifier rejects that field and checks the method on the recorded answer, arrival and every transition. No placement ran on the earlier build. Codex verified [all 1282 automated checks and both independent reviews](evidence/2026-12-20-p4arrivals494-native.json) on 2026-12-20 UTC. Deep Strike and Strategic Reserves each completed in a separate game. PASS - both histories confirm one arrival, eleven unchanged models, unchanged CP and VP and A's unanswered choice of Scouts or Deep Strike Unit. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 998,914,737 bytes. The executable SHA-256 is `7be2251fcca08f97747c765d56515790adf9d0c77dca20b5bd76e6031b23708b`. After the [dedicated game setup](../development/p4-reserve-arrivals-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4arrivals494\499b086\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-IN3 — Choose a reserve arrival method
 

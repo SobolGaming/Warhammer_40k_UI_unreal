@@ -1,0 +1,177 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "4aaee979763fe5131aceb675c7b04bcce46687fe",
+  "criteria": "30eeeacf998e71fd1b14b398a03825588c46f95c",
+  "runtimeSource": "499b086fd629467981d6cea4a060ddaad83e226c",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 998914737,
+    "executableSha256": "7be2251fcca08f97747c765d56515790adf9d0c77dca20b5bd76e6031b23708b",
+    "inventory": {
+      "privatePath": ".local/development/p4arrivals494-outside-copy.json",
+      "sha256": "6e99dce979c14f64c33c2a16e234c13ff4af1f3be3f809e757e9204615f8815b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4arrivals494-package-result.json",
+      "sha256": "a25ad4c56ce4d19807655c898780d2b45cb0bf82b7d1700aab5bf68cb974a864"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261220T181953Z-e16af70e/uat-stdout.log",
+      "sha256": "c774d84e910e01420833912106e044780154272faa6d2957fe650bd17fbaf3ea"
+    },
+    "startedUtc": "2026-12-20T18:19:53.4194133Z",
+    "finishedUtc": "2026-12-20T18:20:16.3775988Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4arrivals494-offline.json",
+    "sha256": "9c17a3b4fbc0c065fc378401c84854084d1fdf08abb7cc67b433e28a7ed915ac"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T182131Z-2b710fdfb44e4503b7cbe5068f81a9c4/result.json",
+        "sha256": "8e6aa4d124cf6bd5f81ab8ed7f7a30137ba68af962c3b662851beb0b71dc1b50"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T182146Z-88c9c11fa8d34253be172a9083236549/result.json",
+        "sha256": "d9b886b1b637dfac26cc33e35556d485b5172d6c793c02559a36d58f61284653"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T182147Z-9dbc84cc38a54a24a338696847de528a/receipt.json",
+        "sha256": "13f4d884cc21fc4383aeeb7b090e126749e6e853be05cc529b9426fab9193516"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 254,
+      "report": {
+        "privatePath": ".local/development/p4arrivals494-unit-20261220T182021Z/result.json",
+        "sha256": "622c2dfb3ee8f19379fd686b9e79124d80fd0e3717c5fbe36afc070086da1b67"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T182237Z-e5788e3f1ca6490ba799bbdc95f14678/result.json",
+        "sha256": "97d4fdc32b86cf43b13e862bd537999ad7386e822549b22cbc3aebe6a253e19a"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4arrivals494-attach-result.json",
+        "sha256": "96e3dff51c772e358d96d09f9638f511a25087dea72a4c1fc876db784076d28c"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T182225Z-50834b923cf94e839801727c5c165a9f/receipt.json",
+        "sha256": "46b430843716d9854c60f46897a22d4a2d40030d080ed03913aafb24d0073ef1"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261220T182303Z-4535a1c7bdea4d969a21004f6a343a3f/result.json",
+        "sha256": "6d98e9ca07502da01db272825129ce7dd7af659d2e7c2595c5823d93203abef8"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T182304Z-d3170d77b93a4466b9e2ac5fd4afddc1/receipt.json",
+        "sha256": "f29ddbb02311158fadbc540c0ae7c61b175bc5e41da927668fc5b239d995eb87"
+      }
+    },
+    "ReserveStrategic494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4arrivals494-ingress-20261220T182504Z/result.json",
+        "sha256": "10ec08f629b62ddeb3fa90a22a88269d86f5ebe81195d618c482eab0902f594b"
+      },
+      "resultSummary": "PASS - both histories confirm one arrival, eleven unchanged models, unchanged CP and VP and A's unanswered choice of Scouts or Deep Strike Unit.",
+      "viewCheck": {
+        "privatePath": ".local/development/p4arrivals494-real-recovery-check.json",
+        "sha256": "5a78c5609d1be1031747ee35eb36a4c813df16babb65dc4db01e9a66b3c241fa"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T182348Z-bfda9807a86c4a448d6e7bd58cc1e042/receipt.json",
+        "sha256": "ef9c63aa21bf17cb50d062aa5c72702e655f7b901d5a677c91e171cb663bccd2"
+      }
+    },
+    "ReserveDeep494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4arrivals494-deep-ingress-20261220T182648Z/result.json",
+        "sha256": "174e011cf4da22b83cc22b3b10d540003ec546a68d434bdb3844ee6596793c8b"
+      },
+      "resultSummary": "PASS - both histories confirm one arrival, eleven unchanged models, unchanged CP and VP and A's unanswered choice of Scouts or Deep Strike Unit.",
+      "viewCheck": {
+        "privatePath": ".local/development/p4arrivals494-deep-real-recovery-check.json",
+        "sha256": "66e52bafa6bb6e58f16fe56ff8f77ff634ad0253e075cf63afc95eafe6674c81"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261220T182533Z-a633e4f894f54c99bf0da886f445097a/receipt.json",
+        "sha256": "8477eb903aa2aec2b813d11541bee401418eb4fce423227bccce0af372f4cd5b"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 763,
+    "report": {
+      "privatePath": ".local/development/p4arrivals494-verifier.json",
+      "sha256": "c1ada7d38e31e48140baa8b7bd05dfd4c16c9356665b5906f7a94b84fcd1fb44"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1282,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4arrivals494-code.md",
+      "sha256": "b74d10d867924d3edf0e89afcfbd7522e9931f1af965ce47a17c32f8e104a967"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4arrivals494-req.md",
+      "sha256": "642512169838b864441e13319313638bf59f3b7bdce5aad531ca5b7f87e95c96"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-reserve-arrivals-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview": {
+    "runtimeSource": "3b0106e8bc1b7f2ebd8d812d155366f6c720e1ad",
+    "code": {
+      "privatePath": ".local/development/p4arrivals494-initial-3b0106e/p4arrivals494-code.md",
+      "sha256": "4f792fd9ff9ebf6c9fe9baeb1a2c09e73bc4aa40fb81fa3dc5d30456e12d2bb9"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4arrivals494-initial-3b0106e/p4arrivals494-req.md",
+      "sha256": "9223c0781db2e75809054030aa2d6143b68577a38d0a8e6a77a2c982ab803675"
+    },
+    "result": "Both requested changes. The original history check expected an internal field that Core removes from both public events. Corrected the check and tested rejection of that field before running the first live placement."
+  },
+  "limits": "Windows x64, 49.4.0 only for the live dual-method offer. One unit in round two. Both methods in separate native games. Strategic Reserves in the packaged graphical run. No next decision or Linux run.",
+  "compiler": "No C4701 in this build log."
+}
