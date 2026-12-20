@@ -1,4 +1,5 @@
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/LiveCoreCounterReview.h"
 #include "LiveCore/LiveCoreInspection.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -904,6 +905,153 @@ bool FLiveCoreCounterRetainedTest::RunTest(const FString& Parameters)
         Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive) &&
         Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator && Attempts[0].Verb == TEXT("POST"));
     Client->Shutdown();
+    return true;
+}
+
+namespace LiveCoreCounterTest
+{
+FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCounterUse494Test,
+    "Warhammer.LiveCore.Unit.Fight.CounterUse494", CreationFlags)
+bool FLiveCoreCounterUse494Test::RunTest(const FString& Parameters)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    namespace Wire = Warhammer::Migration::E01;
+    FString Legacy, Id;
+    if (!LoadActivePlayerMetadata(*this, Legacy, Id)) { return false; }
+    FString Active = Legacy;
+    Active.ReplaceInline(TEXT("49.3.0"), TEXT("49.4.0"));
+    Active.ReplaceInline(TEXT("c139c8bdc39f37182b4576e6ea98460087b13c38b18527e4be47be538956e75f"),
+        TEXT("0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+    TSharedPtr<FJsonObject> Metadata;
+    Wire::FReadError Error;
+    if (!TestTrue(TEXT("Synthetic player metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
+    const FString Game = Metadata->GetStringField(TEXT("game_id"));
+    const FString Projection = LiveCoreCounterTest::Projection(*this, Id, Game);
+    if (Projection.IsEmpty()) { return false; }
+
+    FScopedOpenCredentials Credentials;
+    enum class EReply { Transport, NoReceipt, DifferentGame, NoAdvance, Recorded, Rejected, Accepted };
+    for (const auto Reply : {EReply::Transport, EReply::NoReceipt, EReply::DifferentGame, EReply::NoAdvance,
+        EReply::Recorded, EReply::Rejected, EReply::Accepted})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id);
+        Access::ExistingReply(Client.Get(), 200, Active, Id);
+        Access::ProjectionReply(Client.Get(), 200, Projection);
+        const auto& State = Client->GetState();
+        FLiveCoreCounterReview Review;
+        if (!TestTrue(TEXT("A can review once without submitting"), Attempts.Num() == 2 && !Review.Confirm(*Client) &&
+            Review.Begin(State) && Review.Matches(State) && State.PublicPoints && State.PublicPoints->CommandA == 2))
+        { return false; }
+        Review.Cancel();
+        TestTrue(TEXT("Cancel spends nothing and sends nothing"), !Review.Confirm(*Client) && Attempts.Num() == 2 &&
+            State.PublicPoints->CommandA == 2 && State.CurrentDecline() && State.AcceptedActionCount == 0);
+        const auto Previous = State.Counteroffensive;
+        Review.Begin(State);
+        Client->Refresh();
+        Access::ProjectionReply(Client.Get(), 200, Projection);
+        TestTrue(TEXT("Even an unchanged refresh needs fresh review"), !Review.Confirm(*Client) &&
+            State.Counteroffensive != Previous && !Client->DeclineStratagem(*Previous) && Attempts.Num() == 3);
+        Review.Cancel();
+        if (Reply == EReply::Transport)
+        {
+            const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
+            Access::RecordAndBlockRequests(Default.Get(), Attempts);
+            Default->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id);
+            Access::ExistingReply(Default.Get(), 200, Legacy, Id);
+            Access::MutableState(Default.Get()) = State;
+            TestTrue(TEXT("Default client cannot submit the same 49.4 offer"), Review.Begin(State) &&
+                !Review.Confirm(*Default) && Attempts.Num() == 5);
+            Default->Shutdown();
+        }
+
+        Attempts.Reset();
+        const auto Offer = State.Counteroffensive;
+        if (!TestTrue(TEXT("One explicit confirmation"), Offer && Review.Begin(State) && Review.Confirm(*Client)))
+        { return false; }
+        const FString Original = Access::PendingBody(Client.Get());
+        Wire::FCommandEnvelope Command;
+        if (!TestTrue(TEXT("One player command, no stale control"), Attempts.Num() == 1 &&
+            Attempts[0].bMutation && !Attempts[0].bAdministrator && Attempts[0].Verb == TEXT("POST") &&
+            Attempts[0].Path == TEXT("/sessions/") + Id + TEXT("/commands") && !Review.Confirm(*Client) &&
+            !Review.Begin(State) && !State.CurrentDecline() && !State.PublicPoints && !State.bDisplayDeclineSnapshot &&
+            !Client->DeclineStratagem(*Offer) && !Client->BeginPlayerHandoff() &&
+            Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
+            Command.ExpectedSessionRevision == Offer->Revision && Command.RequestId &&
+            Command.RequestId->Equals(Offer->RequestId, ESearchCase::CaseSensitive) &&
+            Command.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"))->HasField(TEXT("proposal"))))
+        { return false; }
+
+        if (Reply == EReply::Transport) { Access::CommandReply(Client.Get(), 503, FString()); }
+        else if (Reply == EReply::NoReceipt)
+        {
+            Access::CommandReply(Client.Get(), 422, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics","error":{
+                "code":"proposal_invalid","message":"Unbound test error."}})"));
+            TestTrue(TEXT("A bare HTTP error is not a receipt"), State.Error.Contains(TEXT("HTTP 422")) &&
+                State.Error.Contains(TEXT("proposal_invalid")));
+        }
+        else
+        {
+            const bool bRejected = Reply == EReply::Recorded || Reply == EReply::Rejected;
+            const int32 Revision = Reply == EReply::NoAdvance || Reply == EReply::Rejected ? 79 : 91;
+            Metadata->SetNumberField(TEXT("session_revision"), Revision);
+            Metadata->SetStringField(TEXT("game_id"), Reply == EReply::DifferentGame ? FString(TEXT("wrong-game")) : Game);
+            FString Session;
+            FJsonSerializer::Serialize(Metadata.ToSharedRef(), TJsonWriterFactory<>::Create(&Session));
+            const FString Cursor = Metadata->GetStringField(TEXT("event_cursor"));
+            Access::CommandReply(Client.Get(), bRejected ? 422 : 200, FString::Printf(TEXT(R"({
+                "schema_version":"session-command-outcome-v47-contract","operation":"submit_parameterized_decision",
+                "command_id":"%s","accepted":%s,"committed":%s,"outcome_code":"%s","session":%s,
+                "checkpoint":{"session_revision":%d,"visibility_role":"player","viewer_player_id":"player-a",
+                    "event_cursor":"%s","projection_state_hash":"%s"},
+                "event_range":{"from_cursor":"synthetic-cursor","to_cursor":"%s"}
+            })"), *Command.CommandId, bRejected ? TEXT("false") : TEXT("true"),
+                Reply == EReply::Rejected ? TEXT("false") : TEXT("true"),
+                bRejected ? TEXT("proposal_invalid") : TEXT("command_committed"), *Session, Revision, *Cursor,
+                *Metadata->GetStringField(TEXT("projection_state_hash")), *Cursor));
+            if (bRejected)
+            {
+                Client->Refresh();
+                Client->ReconcileUnknown();
+                TestTrue(TEXT("Known rejection blocks replay, handoff and refresh"), State.bLastCommandHasOutcome &&
+                    !State.bUnknown && !State.bCanReconcile && !State.bLastCommandAccepted &&
+                    State.bLastCommandCommitted == (Reply == EReply::Recorded) && State.AcceptedActionCount == 0 &&
+                    State.LastHttpStatus == 422 && State.Error.Contains(TEXT("proposal_invalid")) &&
+                    State.Status.Contains(TEXT("Counteroffensive")) && State.SessionRevision == Revision &&
+                    !Client->BeginPlayerHandoff() && Attempts.Num() == 1 && !Review.Begin(State));
+                Client->Shutdown();
+                continue;
+            }
+            if (Reply == EReply::Accepted)
+            {
+                TestTrue(TEXT("Matching newer receipt retires use and requests A's projection"),
+                    State.bLastCommandAccepted && State.bLastCommandCommitted && State.AcceptedActionCount == 1 &&
+                    State.SessionRevision == Revision && !State.PublicPoints && !State.Counteroffensive &&
+                    Access::PendingBody(Client.Get()).IsEmpty() && Attempts.Num() == 2 &&
+                    Attempts.Last().Verb == TEXT("GET") && !Attempts.Last().bAdministrator &&
+                    Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/projection"));
+                Client->Shutdown();
+                continue;
+            }
+            TestTrue(TEXT("Unusable success shows HTTP 200 and a specific reason"), State.LastHttpStatus == 200 &&
+                State.Error.Contains(TEXT("HTTP 200")) && State.Error.Contains(TEXT("Counteroffensive receipt")));
+        }
+        Client->Refresh();
+        TestTrue(TEXT("No usable receipt keeps only reconciliation"), State.bUnknown && State.bCanReconcile &&
+            !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.AcceptedActionCount == 0 &&
+            State.SessionRevision == Offer->Revision && !State.CurrentDecline() && !Review.Begin(State) &&
+            !Client->BeginPlayerHandoff() && Attempts.Num() == 1);
+        Client->ReconcileUnknown();
+        TestTrue(TEXT("Only explicit reconciliation repeats the original bytes"), Attempts.Num() == 2 &&
+            Attempts[1].bMutation && !Attempts[1].bAdministrator && Attempts[1].Path == Attempts[0].Path &&
+            Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+        Client->Shutdown();
+    }
     return true;
 }
 

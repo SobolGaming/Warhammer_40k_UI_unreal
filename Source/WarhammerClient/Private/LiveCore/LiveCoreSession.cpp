@@ -15,6 +15,14 @@
 #include "Serialization/JsonWriter.h"
 #include <initializer_list>
 
+// Issued, validated subtrees of the current player's offer. Only this translation
+// unit can access the retained JSON. Never put a complete projection in a command.
+struct FLiveCoreCounterBinding
+{
+    TSharedPtr<FJsonObject> Context;
+    TSharedPtr<FJsonObject> Catalog;
+};
+
 namespace
 {
 namespace E01 = Warhammer::Migration::E01;
@@ -3815,8 +3823,8 @@ bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
         ExactStrings(Constraints, TEXT("candidate_option_ids"), {TEXT("submit_parameterized_payload")});
 }
 
-// After B's normal activation, show only the sole target named by Core. The
-// offer is informational. No target or CP choice goes in the decline.
+// After B's normal activation, show only the sole target named by Core.
+// A decline on either profile remains independent of the optional 49.4 binding.
 TSharedPtr<const FLiveCoreCounterOffer> CounterOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Models,
     const FString& SessionId, const FLiveCoreState& State, bool bDiagnostic)
@@ -3882,9 +3890,31 @@ TSharedPtr<const FLiveCoreCounterOffer> CounterOffer(const TSharedPtr<FJsonObjec
         !ExactStrings(Target, TEXT("required_keywords"), {}) || !ExactStrings(Target, TEXT("required_keywords_any"), {}) ||
         !ExactStrings(Target, TEXT("required_faction_keywords"), {}) || !ExactStrings(Target, TEXT("excluded_keywords"), {}) ||
         !ExactStrings(Target, TEXT("excluded_faction_keywords"), {}) || Target->Values.Num() != 8) { return {}; }
-    return MakeShared<FLiveCoreCounterOffer>(FLiveCoreCounterOffer{
+    FLiveCoreCounterOffer Offer{
         {SessionId, State.ViewerPlayerId, State.RequestId, State.ProjectionRevision, State.ProjectionVersion, bDiagnostic},
-        Eligible[0], static_cast<int32>(Cost)});
+        Eligible[0], static_cast<int32>(Cost)};
+
+    // The diagnostic and the 49.4 decline need no target payload. Only retain Core's
+    // two complete objects for the reviewed 2 CP response. Never reconstruct either.
+    const auto PolicyFlag = [&Policy](const TCHAR* Key, bool Expected)
+    {
+        bool Value = false;
+        return Boolean(Policy, Key, Value) && Value == Expected;
+    };
+    if (!bDiagnostic && State.PublicPoints && State.PublicPoints->CommandA == 2 &&
+        IsString(Definition, TEXT("source_id"), *Record) && Definition->Values.Num() == 15 &&
+        IsString(Definition, TEXT("when_descriptor"),
+            TEXT("Fight step of your opponent's Fight phase, just after an enemy unit has resolved its attacks.")) &&
+        IsString(Definition, TEXT("target_descriptor"), TEXT("one eligible unit from the player's army that can fight")) &&
+        IsString(Definition, TEXT("effect_descriptor"), TEXT("the target unit fights next")) &&
+        IsString(Definition, TEXT("restrictions_descriptor"), TEXT("matched play same stratagem per phase")) &&
+        Policy->Values.Num() == 6 && PolicyFlag(TEXT("same_unit_target_per_phase"), true) &&
+        PolicyFlag(TEXT("once_per_turn"), false) && PolicyFlag(TEXT("once_per_battle"), false) &&
+        PolicyFlag(TEXT("once_per_target_per_phase"), false) && PolicyFlag(TEXT("allow_battle_shocked_targets"), false))
+    {
+        Offer.Binding = MakeShared<FLiveCoreCounterBinding>(FLiveCoreCounterBinding{Context, Catalog});
+    }
+    return MakeShared<FLiveCoreCounterOffer>(MoveTemp(Offer));
 }
 
 constexpr const TCHAR* ShadowsHook = TEXT("warhammer_40000_11th:aeldari:army_rule:flitting_shadows");
@@ -7748,26 +7778,67 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
     return Command(State.SessionId, CommandId, State.SessionRevision, &State.RequestId, Submission);
 }
 
-FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId)
+static bool CurrentStratagem(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer)
 {
-    if (State.CurrentDecline().Get() != &Offer ||
-        !State.bHasSession || State.bBusy || State.bHandoffPending || State.bUnknown ||
-        !SafeId(CommandId) || !SafeId(State.SessionId) || !KnownPlayer(State.ViewerPlayerId) ||
-        !Exact(State.RequestType, TEXT("submit_stratagem_target_proposal")) || State.RequestId.TrimStartAndEnd().IsEmpty() ||
-        State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision ||
-        State.ProjectionRevision != State.SessionRevision) { return {}; }
-    if (!Exact(State.RequestId, Offer.RequestId) || !Exact(State.SessionId, Offer.SessionId) ||
-        !Exact(State.ViewerPlayerId, Offer.ViewerId) || State.ProjectionRevision != Offer.Revision ||
-        State.ProjectionVersion != Offer.ProjectionVersion) { return {}; }
+    return State.CurrentDecline().Get() == &Offer && State.bHasSession && !State.bBusy && !State.bHandoffPending &&
+        !State.bUnknown && !State.bCanReconcile && SafeId(State.SessionId) && KnownPlayer(State.ViewerPlayerId) &&
+        Exact(State.RequestType, TEXT("submit_stratagem_target_proposal")) && !State.RequestId.TrimStartAndEnd().IsEmpty() &&
+        State.SessionRevision >= 0 && State.SessionRevision < E01::MaximumExactRevision &&
+        State.ProjectionRevision == State.SessionRevision && State.ProjectionRevision == Offer.Revision &&
+        State.ProjectionVersion == Offer.ProjectionVersion && Exact(State.RequestId, Offer.RequestId) &&
+        Exact(State.SessionId, Offer.SessionId) && Exact(State.ViewerPlayerId, Offer.ViewerId);
+}
 
-    // Both versions use this one-key decline. The 49.3 HTTP schema rejects it.
-    auto Payload = MakeShared<FJsonObject>();
-    Payload->SetStringField(TEXT("submission_kind"), TEXT("decline_stratagem_window"));
+static FString StratagemCommand(const FLiveCoreState& State, const FString& CommandId, const TSharedRef<FJsonObject>& Payload)
+{
     auto Submission = MakeShared<FJsonObject>();
     Submission->SetStringField(TEXT("submission_kind"), TEXT("parameterized_payload"));
     Submission->SetObjectField(TEXT("payload"), Payload);
     return Command(State.SessionId, CommandId, State.SessionRevision, &State.RequestId, Submission);
 }
+
+FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId)
+{
+    if (!SafeId(CommandId) || !CurrentStratagem(State, Offer)) { return {}; }
+    // Both versions use this one-key decline. The 49.3 HTTP schema rejects it.
+    auto Payload = MakeShared<FJsonObject>();
+    Payload->SetStringField(TEXT("submission_kind"), TEXT("decline_stratagem_window"));
+    return StratagemCommand(State, CommandId, Payload);
+}
+
+bool CanReviewCounteroffensive(const FLiveCoreState& State)
+{
+    const auto& Offer = State.Counteroffensive;
+    const auto& Points = State.PublicPoints;
+    return Offer && Offer->Binding && !Offer->bDiagnostic && CurrentStratagem(State, *Offer) &&
+        Exact(Offer->ViewerId, TEXT("player-a")) && Exact(State.Phase, TEXT("battle / fight")) &&
+        Points && Points->CommandA == 2 && Offer->Cost == 2 && Points->Revision == Offer->Revision &&
+        Points->ProjectionVersion == Offer->ProjectionVersion && Exact(Points->SessionId, Offer->SessionId) &&
+        Exact(Points->ViewerPlayerId, Offer->ViewerId) && SafeId(Offer->EligibleUnitId) &&
+        ExactStrings(Object(Offer->Binding->Context, TEXT("trigger_payload")), TEXT("eligible_unit_instance_ids"),
+            {*Offer->EligibleUnitId});
+}
+
+FString MakeCounteroffensiveCommand(const FLiveCoreState& State, const FLiveCoreCounterOffer& Offer, const FString& CommandId)
+{
+    if (!SafeId(CommandId) || State.Counteroffensive.Get() != &Offer || !CanReviewCounteroffensive(State)) { return {}; }
+    auto Target = MakeShared<FJsonObject>();
+    Target->SetStringField(TEXT("target_kind"), TEXT("friendly_unit"));
+    Target->SetStringField(TEXT("target_player_id"), Offer.ViewerId);
+    Target->SetStringField(TEXT("target_unit_instance_id"), Offer.EligibleUnitId);
+
+    // Only the five submission fields. Request identity belongs to the command envelope.
+    auto Proposal = MakeShared<FJsonObject>();
+    Proposal->SetStringField(TEXT("proposal_kind"), TEXT("stratagem_target_binding"));
+    Proposal->SetObjectField(TEXT("context"), Offer.Binding->Context);
+    Proposal->SetObjectField(TEXT("catalog_record"), Offer.Binding->Catalog);
+    Proposal->SetObjectField(TEXT("target_binding"), Target);
+    Proposal->SetField(TEXT("effect_selection"), MakeShared<FJsonValueNull>());
+    auto Payload = MakeShared<FJsonObject>();
+    Payload->SetObjectField(TEXT("proposal"), Proposal);
+    return StratagemCommand(State, CommandId, Payload);
+}
+
 static TSharedRef<FJsonObject> GroundPose(const FVector2D& PositionInches, double FacingDegrees)
 {
     auto Point = MakeShared<FJsonObject>();
@@ -8360,6 +8431,24 @@ bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index
     BeginPlayerCommand(MoveTemp(Command));
     return true;
 }
+bool FLiveCoreSession::SubmitCounteroffensive(const FLiveCoreCounterOffer& Offer)
+{
+    check(IsInGameThread());
+    if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || bStopped || bCompletedSession ||
+        PendingCommand.IsSet() || ActiveRequest.IsValid() || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
+        !Offer.Binding || VerifiedGameId.IsEmpty() || !IsString(Offer.Binding->Context, TEXT("game_id"), *VerifiedGameId))
+    { return false; }
+    FPendingCommand Command;
+    Command.Id = TEXT("unreal-counter-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Command.ExpectedRevision = State.SessionRevision;
+    Command.Operation = TEXT("submit_parameterized_decision");
+    Command.bCounterUse = true;
+    Command.Body = LiveCoreProtocol::MakeCounteroffensiveCommand(State, Offer, Command.Id);
+    if (Command.Body.IsEmpty()) { return false; }
+    BeginPlayerCommand(MoveTemp(Command));
+    return true;
+}
+
 bool FLiveCoreSession::DeclineStratagem(const FLiveCoreDeclineOffer& Offer)
 {
     check(IsInGameThread());
@@ -8451,24 +8540,28 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         MarkUnknown(Diagnostic, false, bInvalidDeployment, bDeclineSchemaError);
         return;
     }
-    // A 49.4 decline produces visible events for the responder. The size of the advance belongs to Core.
-    const bool bDecline494 = Retained.bStratagemDecline && Profile == LiveCoreProtocol::ECoreProfile::Core494;
-    if (bDecline494 &&
+    // A 49.4 stratagem response produces visible events. The size of the advance belongs to Core.
+    const bool bStratagem494 = (Retained.bStratagemDecline || Retained.bCounterUse) &&
+        Profile == LiveCoreProtocol::ECoreProfile::Core494;
+    if (bStratagem494 &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
             (Outcome.bAccepted && Outcome.Revision <= Retained.ExpectedRevision)))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
-            TEXT("Decline receipt has a different game or no visible revision advance.")), false);
+            Retained.bCounterUse ? TEXT("Counteroffensive receipt has a different game or no visible revision advance.") :
+                TEXT("Decline receipt has a different game or no visible revision advance.")), false);
         return;
     }
     if (!LiveCoreProtocol::ApplyKnownCommandOutcome(Outcome, Status, !bAdministrator, State))
     { MarkUnknown(TEXT("Known command receipt could not be applied without regressing session state."), false); return; }
-    if (bDecline494 && !Outcome.bAccepted)
+    if (bStratagem494 && !Outcome.bAccepted)
     {
         // This is a known rejection, including when Core journaled it. Never replay it.
         State.bUnknown = false;
         State.bCanReconcile = false;
-        State.Status = TEXT("Core rejected the decline. Close and reopen the session to inspect the current decision.");
+        State.Status = Retained.bCounterUse
+            ? TEXT("Core rejected Counteroffensive. Close and reopen the session to inspect the current decision.")
+            : TEXT("Core rejected the decline. Close and reopen the session to inspect the current decision.");
         Changed();
         return;
     }
