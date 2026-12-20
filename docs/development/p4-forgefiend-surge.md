@@ -96,6 +96,8 @@ $taskExe = (Get-Content -LiteralPath './.local/p4surgepath-client-executable.txt
 
 Codex performs both required checks in this one packaged Windows x64 game with a visible desktop, mouse and keyboard. Allow up to ten minutes. Both checks block merge. Record the tester, UTC date, candidate SHA, package path and executable SHA-256, Core revision, each result and private capture location. Keep credentials and private session data out of the reports. Compare revisions only within one viewer’s history.
 
+[Automated checks](../plans/evidence/2026-12-20-p4surgepath-native.json) and [P4SURGEPATH-V1 and V2](../plans/evidence/2026-12-20-p4surgepath-visible.json) passed. Reproduction is optional. [P6-HUD2-V1](../plans/unreal-migration-plan.md#p6--preserve-profiles-adaptive-hud-preview-and-diagnostics) tracks a separate compact layout regression. After scrolling to Edit draft at 1201 × 721, the Review button shifted. Resizing to 1177 × 709 let the test continue with the same inputs. This follow-up does not block the Surge workflow.
+
 ## P4SURGEPATH-V1 — Choose the Rangers
 
 1. Open the prepared session as A. Check Shooting, five Rangers and one Forgefiend. A should be waiting with no Surge controls. Hand off privately to B and verify the curtain hides the board and actions until B continues.

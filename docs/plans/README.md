@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P4-FURY2** in [PR #90](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/90) covers [Forgefiend Surge](../development/p4-forgefiend-surge.md). [931 automated checks](evidence/2026-12-20-p4surgepath-native.json) passed.
+**P4-FURY2** in [PR #90](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/90) covers [Forgefiend Surge](../development/p4-forgefiend-surge.md). [931 automated checks](evidence/2026-12-20-p4surgepath-native.json) and [both screen checks](evidence/2026-12-20-p4surgepath-visible.json) passed.
 
 **P4-FURY1** in [PR #89](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/89) covers [Goaded to Fury](../development/p4-goaded-to-fury.md). [921 automated checks](evidence/2026-12-20-p4fury-native.json) and [both screen checks](evidence/2026-12-20-p4fury-visible.json) passed.
 

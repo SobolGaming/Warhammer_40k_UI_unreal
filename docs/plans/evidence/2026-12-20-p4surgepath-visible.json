@@ -1,0 +1,81 @@
+{
+  "dateUtc": "2026-12-20",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "03097a0b1d28f2aebfa4703a58cb42a0bb087337",
+  "criteria": "6dea165bcf54dc2ee9da2a24a9f8dcb7cc4fe39a",
+  "runtimeSource": "91f84f5c9f775d48dca386d14d07e830ffb91f9f",
+  "coreCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "contract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 993764529,
+    "executableSha256": "a37488035b5f18ca05b06d17bb9a7913e7a742261fee3b1dcd4da5d039d52065",
+    "inventory": {
+      "privatePath": ".local/development/p4surgepath-outside-copy.json",
+      "sha256": "5b16070a2a866ee39e8deb7f63f87a15656c2eb71770e729db48ee6f8e2529ea"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4surgepath-package-result.json",
+      "sha256": "2e4d4f6b101ef17ffb12235e7af2cbc61e9a39c1bb0fabec3f457f17f9736006"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "392f6235ed983fdd7600a29d68d1bae184608679",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4surgepath-visible-20261220T070511Z-3b0e61343bc24860bfb2df3c9834aa3d/result.json",
+    "sha256": "3e02387649b9f6f5dad186bea27ce74db7eaa11c19174e4dfced2c1298a354f0"
+  },
+  "observation": {
+    "startedUtc": "2026-12-20T07:05:11.1399488Z",
+    "finishedUtc": "2026-12-20T07:08:02.8650378Z",
+    "gameLifetimeSeconds": 168.6876814,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 32,
+    "index": {
+      "privatePath": ".local/development/p4surgepath-visible-captures/index.json",
+      "sha256": "cd55c7a62182b9653916fa82609dfb6b96eaed2b789011ae9f16e227980beee8"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1177,
+      709
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4surgepath-screen-verify.json",
+    "sha256": "aac72dcc8e4ea5eb4e5af611c2a0b2f7904b44d8f46f1e5805f0a40b598f105d"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4surgepath-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-20T07:08:05.6111589Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4surgepath-visible-20261220T070511Z-3b0e61343bc24860bfb2df3c9834aa3d/native.log",
+    "sha256": "29fdcd60776a5efdb452892925d1bd559efc90e6ff47e1d0b6f2fe9f2fbccfe3"
+  },
+  "closeMarkers": 1,
+  "P4SURGEPATH-V1": "A had no response controls and the handoff hid the board. Refresh kept B’s 5-inch offer toward the Rangers at revision 147 with zero acceptances, A at 1 CP and B at 0 CP. Selecting the target once returned HTTP 200 at revision 150 with one acceptance, unchanged models and balances, and a direct oval editor starting at (41, 58) facing 180°. No Stay or waypoint controls appeared.",
+  "P4SURGEPATH-V2": "The preview showed a straight path and a pink oval at (36, 58) facing 180° beside the unmoved model. Editing cleared the preview and kept the fields. At a 1201 × 721 window the Review button shifted vertically after editing and two clicks missed it. Resizing to 1177 × 709 stabilized the panel for the second review. Track the compact layout under P6. One confirmation returned HTTP 200 at B’s revision 206 with two acceptances. The preview cleared. Inspection confirmed the reviewed pose and 12 of 12 wounds. The five Rangers stayed put. B left the sole Forgefiend Movement choice unanswered with A at 2 CP and B at 1 CP. After the privacy curtain A saw the same board and balances without B’s controls.",
+  "limits": "Tied targets, other units, flight, waypoints, further Movement actions and Linux remain unverified."
+}
