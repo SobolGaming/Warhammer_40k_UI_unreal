@@ -56,12 +56,13 @@ public:
         auto& Before = bA ? BeforeA : BeforeB;
         if (Step == EStep::OpenA || Step == EStep::WaitB)
         {
-            Before = {State.RequestId, State.ProjectionRevision, Charger->Id, Hero->Id, Lord->Id,
-                State.PublicPoints->VictoryA, State.PublicPoints->VictoryB};
+            Before = {State.RequestId, State.ProjectionRevision, Charger->Id, Hero->Id, Lord->Id};
         }
-        if (!Exact(Before.Charger, Charger->Id) || !Exact(Before.Hero, Hero->Id) || !Exact(Before.Lord, Lord->Id) ||
-            Before.VictoryA != State.PublicPoints->VictoryA || Before.VictoryB != State.PublicPoints->VictoryB)
-        { return Finish(TEXT("A model identity or VP balance changed.")); }
+        if (!Exact(Before.Charger, Charger->Id) || !Exact(Before.Hero, Hero->Id) || !Exact(Before.Lord, Lord->Id))
+        { return Finish(TEXT("A model identity changed.")); }
+        // The free decline advances through Fight and B's turn-end Outmaneuver award.
+        if (State.PublicPoints->VictoryA != 0 || State.PublicPoints->VictoryB != (bAfter ? 4 : 0))
+        { return Finish(TEXT("Expected only B to score 4 VP at turn end.")); }
         if (bAfter) { return Result(State, Before, bA); }
         if (!Exact(State.Phase, TEXT("battle / charge")) || !State.Options.IsEmpty() ||
             !Exact(State.RequestType, TEXT("submit_stratagem_target_proposal")) ||
@@ -84,7 +85,6 @@ private:
         FString Request;
         int64 Revision = -1;
         FString Charger, Hero, Lord;
-        int32 VictoryA = INDEX_NONE, VictoryB = INDEX_NONE;
     };
 
     static const FLiveCoreModel* Model(const FLiveCoreState& State, const TCHAR* Owner, const TCHAR* Unit,
@@ -199,7 +199,7 @@ private:
         }
         if (State.DecisionPresentation != Presentation::OtherActor || !State.Options.IsEmpty())
         { return Finish(TEXT("B should wait without A's Blessings controls.")); }
-        Test->AddInfo(TEXT("A declined once. All three models, wounds, CP and VP stayed fixed. B waits for A's Blessings."));
+        Test->AddInfo(TEXT("A declined once. All models, wounds and CP stayed fixed. B gained 4 VP. B waits for A's Blessings."));
         return Finish(nullptr);
     }
 

@@ -23,6 +23,13 @@ SUBMIT = "submit_parameterized_payload"
 
 def fixture(viewer, revision):
     p = base.fixture(viewer, revision)
+    for view in (p.before, p.after, p.final):
+        ledgers = view["public_victory_point_ledgers"]
+        ledgers[1]["transactions"] = []
+        if viewer == B:
+            ledgers.reverse()
+        board = view["battlefield_view"]["authoritative"]["objectives_by_id"]
+        board["disruption-vs-disruption-layout-3-expansion-01"] = board.pop("center")
     # Complete the previous slice's minimal reaction with the published 49.4 descriptor.
     req = p.final["pending_decision"]
     req["interaction"] = single.base.player(viewer, revision).before["pending_decision"]["interaction"]
@@ -74,6 +81,16 @@ def complete(viewer, p):
     offer["roll_state"].update(original_result=deepcopy(die), current_total=die["total"], current_values=die["values"])
     asked["options"][0]["payload"].update(submission_kind="select_world_eaters_blessings", dice_values=die["values"])
     delta[-2]["payload"] = deepcopy(hi.co.decision(asked))
+    rule = "outmaneuver-first-round-objectives"
+    meta = dict(scoring_rule_id=rule, scoring_rule_condition="each_non_home_objective_controlled_first_battle_round",
+                primary_scoring_achieved_rule_ids=[rule], primary_scoring_selected_rule_ids=[rule],
+                controlled_objective_ids=["disruption-vs-disruption-layout-3-expansion-01"],
+                home_objective_ids=["home"], score_count=1, victory_points_per_count=4,
+                objective_control_record_id="control-7")
+    award = dict(player_id=B, phase="fight", battle_round=1, scoring_timing="turn_end", source_id="primary-outmaneuver",
+                 source_kind="primary", amount=4, hidden=False, metadata=meta)
+    next(row for row in after["public_victory_point_ledgers"] if row["player_id"] == B).update(
+        transactions=[award], victory_points=4)
     p.delta, p.final = opening + delta[2:], after
     p.final["projection_state_hash"] = "d" * 64
 
@@ -275,6 +292,34 @@ class HeroicDeclineTests(unittest.TestCase):
                         (state, "active_activation", {}), (state, "attack_sequence", {}),
                         (state["pile_in_state"], "completed_unit_ids", [LORD]),
                         (state["consolidate_state"], "completed_unit_ids", [HERO]))
+
+    def test_require_single_public_turn_end_award_in_each_view(self):
+        self.ready()
+        for player in self.players.values():
+            rows = {row["player_id"]: row for row in player.final["public_victory_point_ledgers"]}
+            award, = rows[B]["transactions"]
+            self.reject((rows[A], "victory_points", 4), (rows[A], "transactions", [award]),
+                        (rows[B], "transactions", []), (rows[B], "transactions", [award, award]),
+                        (rows[B], "victory_points", 0), (award, "source_id", "other"), (award, "amount", 4.0),
+                        (award, "hidden", True), (award, "player_id", A), (award, "battle_round", 2),
+                        (award, "scoring_timing", "phase_end"), (award, "phase", "charge"))
+
+    def test_require_exact_scoring_objective_and_viewer_control_record(self):
+        self.ready()
+        for viewer, player in self.players.items():
+            rows = player.final["public_victory_point_ledgers"]
+            meta = next(r for r in rows if r["player_id"] == B)["transactions"][0]["metadata"]
+            self.reject((meta, "controlled_objective_ids", ["other"]), (meta, "score_count", True),
+                        (meta, "home_objective_ids", meta["controlled_objective_ids"]),
+                        (meta, "victory_points_per_count", 3), (meta, "scoring_rule_id", "other"),
+                        (meta, "objective_control_record_id", "control-3"),
+                        (self.saved["baseline"][viewer], "vp", "f" * 64))
+        control = [e["payload"] for e in self.players[B].delta
+                   if e["event_type"] == "end_boundary_objective_control_determined"][-1]
+        control["record_ids"].append("another")
+        checkpoint = next(e["payload"] for e in self.players[B].delta
+                          if e["event_type"] == "primary_scoring_commit_checkpoint_recorded")
+        self.reject((checkpoint, "objective_control_record_id", "another"))
 
     def test_both_views_keep_poses_health_public_points_and_pending_actor(self):
         self.ready()

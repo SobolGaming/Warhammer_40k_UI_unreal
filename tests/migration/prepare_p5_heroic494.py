@@ -77,6 +77,39 @@ def check_descriptor(ui):
             "wrong 49.4 target descriptor")
 
 
+def zero_vp(rows):
+    return digest([dict(player_id=row["player_id"], victory_points=0, transactions=[]) for row in rows])
+
+
+def check_award(events, frame):
+    """The free decline ends the turn. Only Outmaneuver scores, once, for B."""
+    rows = {row["player_id"]: row for row in frame.view["public_victory_point_ledgers"]}
+    awards = rows[B]["transactions"]
+    require(rows[A]["victory_points"] == 0 and rows[A]["transactions"] == []
+            and rows[B]["victory_points"] == 4 and type(awards) is list and len(awards) == 1,
+            "expected one scoring transaction for B only")
+    award = awards[0]
+    fields = dict(player_id=B, phase="fight", battle_round=1, scoring_timing="turn_end",
+                  source_id="primary-outmaneuver", source_kind="primary", amount=4, hidden=False)
+    require(digest({key: award.get(key) for key in fields}) == digest(fields), "wrong public Outmaneuver award")
+    controls = [e["payload"] for e in events if e["event_type"] == "end_boundary_objective_control_determined"]
+    meta = award["metadata"]
+    record = meta.get("objective_control_record_id")
+    rule = "outmaneuver-first-round-objectives"
+    objective = "disruption-vs-disruption-layout-3-expansion-01"
+    facts = dict(scoring_rule_id=rule, scoring_rule_condition="each_non_home_objective_controlled_first_battle_round",
+                 primary_scoring_achieved_rule_ids=[rule], primary_scoring_selected_rule_ids=[rule],
+                 controlled_objective_ids=[objective], score_count=1, victory_points_per_count=4)
+    require(digest({key: meta.get(key) for key in facts}) == digest(facts)
+            and objective in frame.view["battlefield_view"]["authoritative"]["objectives_by_id"]
+            and objective not in meta["home_objective_ids"] and isinstance(record, str) and record.strip()
+            and record in controls[-1]["record_ids"], "wrong scoring objective or control record")
+    if frame.viewer == B:
+        commits = [e["payload"] for e in events if e["event_type"] == "primary_scoring_commit_checkpoint_recorded"]
+        require(len(commits) == 1 and commits[0]["objective_control_record_id"] == record,
+                "award does not match B's checkpoint")
+
+
 def prepare():
     saved = prior.prepare()
     session, moves = saved["session_id"], saved["baseline"]
@@ -98,6 +131,7 @@ def prepare():
         check_offer(frame.issued, frame.view["game_id"])
         check_descriptor(frame.request["interaction"])
         # prior.history removes only the viewer-local record_id from the public catalog summary.
+        require(frame.row["vp"] == zero_vp(frame.view["public_victory_point_ledgers"]), "expected no prior VP")
         baseline[viewer] = dict(frame.row, summary=digest([catalog, frame.points]))
     require(baseline[A]["summary"] == baseline[B]["summary"], "public offers or points disagree")
     return dict(session_id=session, version=ow.VERSION, build=ow.BUILD, baseline=baseline)
@@ -113,7 +147,9 @@ def after(session, viewer, before):
             and view["pending_proposal"] is None and view["nested_interaction_requests"] == []
             and view["public_stratagem_use_records"] == [], "wrong round, spend or next choice")
     pair.capture_board(frame)
-    require(all(frame.row[k] == before[k] for k in pair.SHARED), "changed models, wounds, objectives, CP or VP")
+    require(all(frame.row[k] == before[k] for k in pair.SHARED if k != "vp")
+            and before["vp"] == zero_vp(view["public_victory_point_ledgers"]),
+            "changed models, wounds, objectives, CP or pre-award VP")
     return frame
 
 
@@ -151,6 +187,7 @@ def history(events, before, frame):
             and digest(declined) == digest(expected) and digest(resolved) == digest(resumed) == digest(resume),
             "wrong decline or resumed Charge")
     offer = single.check_charge_end(events[4:], turn, frame, pair.PAIR)
+    check_award(events, frame)
     check_blessings(events[-3]["payload"], events[-2]["payload"])
     return offer
 
@@ -181,7 +218,7 @@ def main():
     if single.run_cli(__doc__, PREFIX, prepare, verify):
         print("As A, decline Heroic Intervention once. Leave A's round-two Blessings unanswered.")
     else:
-        print("PASS - both histories confirm a free Heroic Intervention decline, unchanged models and points, "
+        print("PASS - both histories confirm a free Heroic Intervention decline, unchanged models and CP, B scoring 4 VP for Outmaneuver, "
               "no Fights First, engagement or activation, and A's unanswered Blessings for both units.")
 
 
