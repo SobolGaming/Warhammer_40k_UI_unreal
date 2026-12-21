@@ -225,13 +225,16 @@ def ingress(queue, move, unit, action, members, models):
 def movement(queue, current, units, view):
     move = dict(current, phase="movement")
     actor = current["active_player_id"]
+    # The script lands the two reserves first in round two. Later turns
+    # activate Scouts, Deep Strike and the vehicle, in that order.
     remaining = UNITS[actor].copy()
+    if current["battle_round"] > 2:
+        remaining.reverse()
     for index in range(len(remaining)):
         request = take(queue, "decision_requested") if index else queue[0]["payload"]["request"]
         movement_offer(request, move, remaining, units)
         unit = queue[0]["payload"]["result"]["selected_option_id"]
-        require(unit in remaining and (current["battle_round"] != 2 or unit == remaining[0]), "wrong unit order")
-        remaining.remove(unit)
+        require(unit == remaining.pop(0), "wrong unit order")
         payload, = (o["payload"] for o in request["options"] if o["option_id"] == unit)
         selected = opening.answer(queue, request, actor, first.UNIT, unit, payload)["result"]
         ctx = dict(move, source_rule_id=first.RULE, unit_instance_id=unit)
@@ -291,7 +294,7 @@ def shooting(request, current):
     choice = options.pop(opening.COMPLETE)
     skipped = choice["skipped_unit_ids"]
     # Check the entire issued inventory. Do not calculate shooting eligibility.
-    require(len(request["options"]) == len(options) + 1 and opening.volley.inventory(skipped, options)
+    require(len(request["options"]) == len(options) + 1 and skipped == list(options)
             and SCOUT[actor] in options and set(options) <= set(UNITS[actor])
             and options == {unit: dict(unit_instance_id=unit) for unit in skipped}, "wrong Shooting units")
     done = dict(phase, skipped_unit_ids=skipped, phase_body_status="shooting_phase_complete")
@@ -419,7 +422,7 @@ def history(events, old, view, units, stage, result):
     if stage == "shoot":
         same(request, fresh.decision(view["pending_decision"]), "wrong outstanding final skip")
         require(not queue, "expected unanswered final skip")
-        return
+        return done["skipped_unit_ids"]
     opening.answer(queue, request, current["active_player_id"], ow.shoot.UNIT, opening.COMPLETE, choice)
     same(take(queue, "shooting_phase_completion_declared"), done, "wrong declared skip")
     same(take(queue, "shooting_phase_completed"), dict(done, phase_body_status="complete"), "wrong skipped units")
@@ -443,12 +446,13 @@ def history(events, old, view, units, stage, result):
         same(take(queue, "decision_requested"), fresh.decision(view["pending_decision"]), "wrong pending request")
         movement_offer(view["pending_decision"], move, UNITS[following["active_player_id"]], units)
     require(not queue, "extra events after turn")
+    return done["skipped_unit_ids"]
 
 
 def observe(session, previous, stage):
     before = MODES[MODES.index(stage) - 1]
     delta = COUNTS[stage] - COUNTS[before]
-    pages, facts = {}, {}
+    pages, facts, skipped = {}, {}, {}
     for viewer in PLAYERS:
         old = previous["pages"][viewer]
         row, view, events, result = snapshot(session, viewer, old, stage)
@@ -462,12 +466,14 @@ def observe(session, previous, stage):
         else:
             if stage in ("shoot", "verify"):
                 require(row["cp"] == old["cp"], "changed final CP ledger")
-            history(events, old, view, units, stage, result)
+            skipped[viewer] = history(events, old, view, units, stage, result)
         pages[viewer] = row
         # Compare public physical identities and positions, never aliases, cursors or revisions.
         models = view["battlefield_view"]["authoritative"]["models_by_id"]
         facts[viewer] = {key: (item["unit_instance_id"], item["owner_player_id"], item["state"], item["pose"])
                          for key, item in models.items()}
+    if skipped:
+        same(skipped[A], skipped[B], "players disagree on skipped shooters")
     same(facts[A], facts[B], "players disagree on public model positions")
     return dict(stage=stage, previous=digest(previous), pages=pages)
 

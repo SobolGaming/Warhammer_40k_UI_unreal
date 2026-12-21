@@ -45,7 +45,10 @@ def final_result(viewer):
 
 
 class Journal:
-    def __init__(self, viewer, data):
+    def __init__(self, viewer, data, *, reorder_movers=False, reorder_offer=False, reorder_skip=False):
+        self.reorder_movers = reorder_movers
+        self.reorder_offer = reorder_offer
+        self.reorder_skip = reorder_skip
         self.viewer = viewer
         self.meta, self.envelope = deepcopy(data.final)
         self.view = self.envelope["projection"]
@@ -113,6 +116,8 @@ class Journal:
         remaining = UNITS[actor].copy()
         if number > 2:
             remaining.reverse()
+            if self.reorder_movers and actor == A and number == 3:
+                remaining[0], remaining[1] = remaining[1], remaining[0]
         move = dict(self.current, phase="movement")
         while remaining:
             unit = remaining.pop(0)
@@ -204,8 +209,12 @@ class Journal:
 
     def shooting(self, actor, number):
         phase = dict(self.current, phase="shooting")
-        done = dict(phase, skipped_unit_ids=sorted(UNITS[actor]), phase_body_status="shooting_phase_complete")
-        choices = {u: dict(unit_instance_id=u) for u in UNITS[actor]}
+        offered = sorted(UNITS[actor])
+        if self.reorder_offer and number == 3:
+            offered.reverse()
+        skipped = offered[::-1] if self.reorder_skip and number == 3 else offered
+        done = dict(phase, skipped_unit_ids=skipped, phase_body_status="shooting_phase_complete")
+        choices = {u: dict(unit_instance_id=u) for u in offered}
         choices[SKIP] = dict(done, submission_kind=SKIP)
         self.issue(actor, "select_shooting_unit", phase, choices)
         if actor == B and number == 5:
@@ -387,6 +396,18 @@ class MatchTests(unittest.TestCase):
                            (deep["transition_batch"]["placements"][0]["pose"]["position"], "y", 0),
                            (rows("placement_proposal_requested")[1], "source_decision_result_id", "old"),
                            (deep["rules_unit_placement"], "component_unit_placements", [])])
+
+    def test_one_view_reorders_third_turn(self):
+        self.before("b3")
+        # Generate complete alternative histories, keeping the selected options,
+        # recorded answers and resulting events consistent within that view.
+        for change, reason in (("reorder_movers", "wrong unit order"),
+                               ("reorder_skip", "wrong Shooting units"),
+                               ("reorder_offer", "players disagree on skipped shooters")):
+            self.pages[B] = Journal(B, self.players[B], **{change: True}).pages
+            with self.subTest(change=change), self.assertRaisesRegex(SystemExit, reason):
+                self.observe("b3")
+            self.assertFalse(self.path.with_suffix(".b3.json").exists())
 
     def test_changed_turn_wrong_viewer_replay_or_attack_fails(self):
         self.before("b4")
