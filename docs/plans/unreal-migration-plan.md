@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 581, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 582, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run the offline tests, launcher checks, Windows builds, Unit and Camera, Resources, Managed, Attach, default and BlessingChoice494.
-- [ ] **P5-BLS3-V1 — Choose one Blessing.** Verify A waits and B has a nine-die pool for one unit. Match the single issued Unbridled Bloodlust dice pair, submit once and check HTTP 200 with one accepted and committed action.
-- [ ] **P5-BLS3-V2 — Check the turn transition.** Check B waits, hand off to A, verify the points and two Movement choices with no old dice controls and leave them unanswered. Check both histories.
+- [x] **P5-BLS3-V1 — Choose one Blessing.** Verify A waits and B has a nine-die pool for one unit. Match the single issued Unbridled Bloodlust dice pair, submit once and check HTTP 200 with one accepted and committed action.
+- [x] **P5-BLS3-V2 — Check the turn transition.** Check B waits, hand off to A, verify the points and two Movement choices with no old dice controls and leave them unanswered. Check both histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-blessing-choice-494.md). Both block merge. Record UTC, tester, source, executable and Core identities, actual dice, outcomes and private captures. No owner retest is required. Combined Blessings, applying the effect on a later roll and Linux remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,003,494,065 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5blessingchoice494\9b385c1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-BLS3-V1 and P5-BLS3-V2 passed](evidence/2026-12-21-p5blessingchoice494-visible.json) using Computer Use from 11:54:53 to 11:58:30 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `9b385c1` at checkpoint `0e7c9e6` with a separate Core 49.4.0 host. At 1201×721 A waited without another player’s dice. The curtain concealed the game. B saw one affected unit on A’s turn in round two with base 8, Bloodshed 0, Idol 1 and dice 2 3 4 5 1 1 2 4 2. Unbridled Bloodlust alone displayed 2 2, matching the read-only check. Automated mouse clicks only focused several buttons, as in #141. The host command count was unchanged and the same offer was still pending before activation with Enter. Session showed one accepted and committed action, HTTP 200 and B’s revision advancing from 248 to 274. B waited after the choice. Handoff hid the view. A then saw Movement at revision 275 with Khârn and the Lord, no old dice, three models, 3 CP each, A at 0 VP and B at 4 VP. Neither unit was selected. P6 input follow-up remains open for intermittent mouse activation during automation. Check read-only controls before and after resizing and distinguish focus from activation. Never repeat an uncertain choice. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 36 screenshots. No owner retest is required.
 
 ## P5-BLS2 — Pass from No Blessing to the second player’s own dice
 

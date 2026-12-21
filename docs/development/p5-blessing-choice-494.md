@@ -85,9 +85,11 @@ $exe = (Get-Content -LiteralPath ./.local/p5blessingchoice494-client-executable.
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p5blessingchoice494-native.json) and [P5-BLS3-V1 and V2](../plans/evidence/2026-12-21-p5blessingchoice494-visible.json) passed. Reproduction is optional.
+
 ## P5-BLS3-V1 — Choose one Blessing
 
-1. Open the existing session as A. Verify A waits with no dice or controls. Use **Hand off** and check the privacy curtain. Choose **Ready** for B. Check round two, one affected unit, eight base dice, one Idol, zero Bloodshed spent and nine faces. Expect 2 CP each, 0 VP for A and 4 VP for B.
+1. Open the existing session as A. If a click only focuses this read-only control, use Enter to open. For decisions use keyboard navigation and Enter once when the desired option has visible focus. Never submit again when the outcome is uncertain. Verify A waits with no dice or controls. Use **Hand off** and check the privacy curtain. Choose **Ready** for B. Check round two, one affected unit, eight base dice, one Idol, zero Bloodshed spent and nine faces. Expect 2 CP each, 0 VP for A and 4 VP for B.
 2. Scroll to **Unbridled Bloodlust** by itself. Use this read-only command in a new PowerShell 7 terminal 3 to compare the offer with the two dice shown on the row. Terminal 2 is occupied by the game. When prompted, paste the private receipt path printed there before launch.
 
 ```powershell
