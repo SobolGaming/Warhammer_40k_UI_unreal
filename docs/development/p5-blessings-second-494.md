@@ -85,6 +85,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5blessingssecond494-client-executable
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p5blessingssecond494-native.json) and [P5-BLS2-V1 and V2](../plans/evidence/2026-12-21-p5blessingssecond494-visible.json) passed. Reproduction is optional.
+
 ## P5-BLS2-V1 — Submit No Blessing
 
 1. Open the prepared game as A. Check round two, two affected units, nine dice, 2 CP each, 0 VP for A and 4 VP for B.
