@@ -15,6 +15,18 @@ struct FLiveCoreOfferedUnit
     bool bRemainingCombat = false;
 };
 
+// Display only. Never use the numbers to enable a choice or construct a command.
+struct FLiveCoreReserveFigures
+{
+    FString ViewerId;
+    FString RequestId;
+    FString OptionId;
+    int64 Contribution = 0;
+    int64 Current = 0;
+    int64 After = 0;
+    int64 Limit = 0;
+};
+
 struct FLiveCoreOption
 {
     FString Id;
@@ -26,6 +38,7 @@ struct FLiveCoreOption
     bool bRequiresImpactPair = false;
     bool bRequiresFightPair = false;
     bool bRequiresScoutDefence = false;
+    TOptional<FLiveCoreReserveFigures> ReserveFigures = {};
 
     bool OffersDesperateEscape() const;
 };
@@ -862,6 +875,12 @@ struct FLiveCoreFinalResult : LiveCoreProtocol::FCompletedView
     bool HasPublicOutcome() const;
 };
 
+struct FLiveCoreActionPrompt
+{
+    const TCHAR* Title;
+    const TCHAR* Detail;
+};
+
 struct FLiveCoreState
 {
     bool bBusy = false;
@@ -947,6 +966,7 @@ struct FLiveCoreState
     TOptional<LiveCoreAttackOutcome::FShockResult> ShockOutcome;
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
     bool bEndTurnScoring = false;
+    TOptional<FLiveCoreActionPrompt> SetupPrompt(bool bCanHandOff, bool bSuggestZones) const;
     FString FiniteOptionLabel(int32 Index) const;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;

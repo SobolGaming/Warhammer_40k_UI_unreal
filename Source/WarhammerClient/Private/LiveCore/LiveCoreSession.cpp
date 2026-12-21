@@ -9841,6 +9841,104 @@ static TOptional<FLiveCoreTacticalDraw> TacticalDrawOffer(const TSharedPtr<FJson
         State.ProjectionRevision};
 }
 
+// The authenticated actor and the finite option inventory are already established.
+// Publish figures only for a complete, consistent set. A mismatch leaves all
+// issued buttons untouched. Core owns eligibility, costs and the reserve limit.
+static void BindReserveFigures(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Payload,
+    const TSharedPtr<FJsonObject>& Models, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const FString& Game, FLiveCoreState& State)
+{
+    constexpr auto Step = TEXT("declare_battle_formations");
+    const auto Request = Object(Payload, TEXT("reserve_declaration_request"));
+    const FString& Player = State.ViewerPlayerId;
+    bool bSecret = false;
+    FString Hash;
+    int64 Count, Current, Limit;
+    if (Game.IsEmpty() || !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
+        !IsString(Projection, TEXT("stage"), TEXT("setup")) || !IsString(Projection, TEXT("current_setup_step"), Step) ||
+        !Null(Projection, TEXT("current_battle_phase")) || !Null(Projection, TEXT("pending_proposal")) ||
+        !Boolean(Payload, TEXT("secret"), bSecret) || !bSecret ||
+        !IsString(Request, TEXT("decision_type"), *State.RequestType) || !IsString(Request, TEXT("request_id"), *State.RequestId) ||
+        !IsString(Request, TEXT("actor_id"), *Player) || !IsString(Request, TEXT("player_id"), *Player) ||
+        !IsString(Request, TEXT("setup_step"), Step) || !IsString(Request, TEXT("game_id"), *Game) ||
+        !String(Request, TEXT("ruleset_descriptor_hash"), Hash) || !FightHexId(Hash) ||
+        !Revision(Request, TEXT("available_declaration_count"), Count) || Count != Options.Num() - 1 ||
+        !Revision(Request, TEXT("current_strategic_reserves_points"), Current) ||
+        !Revision(Request, TEXT("strategic_reserves_points_limit"), Limit)) { return; }
+
+    TSet<FString> OwnUnits, OtherUnits;
+    for (const auto& Pair : Models->Values)
+    {
+        const auto Model = Pair.Value->AsObject();
+        FString Unit;
+        if (!IsString(Model, TEXT("owner_player_id"), *Player))
+        {
+            // Setup can redact the opponent's formation. Still reject any visible identity collision.
+            if (!IsString(Model, TEXT("owner_player_id"), Exact(Player, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a")) ||
+                !String(Model, TEXT("unit_instance_id"), Unit)) { return; }
+            OtherUnits.Add(Unit);
+            if (Null(Model, TEXT("rules_unit_instance_id"))) { continue; }
+        }
+        if (!String(Model, TEXT("rules_unit_instance_id"), Unit)) { return; }
+        if (IsString(Model, TEXT("owner_player_id"), *Player)) { OwnUnits.Add(Unit); }
+        else { OtherUnits.Add(Unit); }
+    }
+
+    const auto IsOwnUnit = [&](const FString& Id)
+    {
+        const FString* Found = OwnUnits.Find(Id);
+        return Found && Exact(*Found, Id) && !OtherUnits.Contains(Id);
+    };
+
+    TArray<TOptional<FLiveCoreReserveFigures>> Figures;
+    Figures.SetNum(Options.Num());
+    bool bComplete = false;
+    for (int32 Index = 0; Index < Options.Num(); ++Index)
+    {
+        const auto& Item = State.Options[Index];
+        const auto Choice = Object(Options[Index]->AsObject(), TEXT("payload"));
+        int64 Before, Cap, After, Contribution, UnitPoints, EmbarkedPoints;
+        TArray<FString> Sources, Cargo;
+        if (!IsString(Choice, TEXT("submission_kind"), *State.RequestType) ||
+            !IsString(Choice, TEXT("game_id"), *Game) || !IsString(Choice, TEXT("player_id"), *Player) ||
+            !IsString(Choice, TEXT("setup_step"), Step) || !IsString(Choice, TEXT("ruleset_descriptor_hash"), *Hash) ||
+            !Revision(Choice, TEXT("current_strategic_reserves_points"), Before) || Before != Current ||
+            !Revision(Choice, TEXT("strategic_reserves_points_limit"), Cap) || Cap != Limit ||
+            !Revision(Choice, TEXT("points_after_declaration"), After) || After > Cap ||
+            !Revision(Choice, TEXT("points_contribution"), Contribution) || After - Before != Contribution ||
+            !Revision(Choice, TEXT("unit_points"), UnitPoints) || !Revision(Choice, TEXT("embarked_unit_points"), EmbarkedPoints) ||
+            !StringIds(Choice, TEXT("source_ids"), Sources) || !StringIds(Choice, TEXT("embarked_unit_instance_ids"), Cargo))
+        { return; }
+
+        if (Exact(Item.Id, TEXT("complete_reserve_declarations")))
+        {
+            if (!IsString(Choice, TEXT("action_kind"), *Item.Id) || !Null(Choice, TEXT("unit_instance_id")) ||
+                !Null(Choice, TEXT("source_rule_id")) || !Null(Choice, TEXT("reserve_origin")) || !Null(Choice, TEXT("reserve_kind")) ||
+                Contribution || UnitPoints || EmbarkedPoints || !Sources.IsEmpty() || !Cargo.IsEmpty()) { return; }
+            bComplete = true;
+            continue;
+        }
+
+        FString Unit, Kind;
+        if (!IsString(Choice, TEXT("action_kind"), TEXT("declare_reserve")) ||
+            !IsString(Choice, TEXT("reserve_origin"), Step) || !String(Choice, TEXT("reserve_kind"), Kind) ||
+            !(Exact(Kind, TEXT("strategic_reserves")) || Exact(Kind, TEXT("deep_strike"))) ||
+            !IsString(Choice, TEXT("source_rule_id"), *Kind) || !String(Choice, TEXT("unit_instance_id"), Unit) ||
+            !IsOwnUnit(Unit) || Cargo.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Unit) || !IsOwnUnit(Id); }) ||
+            !Exact(Item.Id, TEXT("declare_") + Kind + TEXT(":") + Unit) ||
+            !Exact(Item.Label, FString(Exact(Kind, TEXT("deep_strike")) ? TEXT("Declare Deep Strike ") :
+                TEXT("Declare Strategic Reserves ")) + Unit)) { return; }
+        // Cross-check only the supplied values. Never price a unit or filter a Core choice here.
+        if ((Exact(Kind, TEXT("strategic_reserves")) && Sources.IsEmpty()) ||
+            Sources.ContainsByPredicate([](const FString& Id) { return Id.TrimStartAndEnd().IsEmpty(); }) ||
+            Contribution - UnitPoints != EmbarkedPoints || (Cargo.IsEmpty() && EmbarkedPoints != 0) ||
+            (Exact(Kind, TEXT("deep_strike")) && (Contribution != 0 || !Cargo.IsEmpty()))) { return; }
+        Figures[Index] = FLiveCoreReserveFigures{Player, State.RequestId, Item.Id, Contribution, Current, After, Limit};
+    }
+    if (!bComplete) { return; }
+    for (int32 Index = 0; Index < Options.Num(); ++Index) { State.Options[Index].ReserveFigures = MoveTemp(Figures[Index]); }
+}
+
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId, LiveCoreAttackOutcome::FRead* History,
     TOptional<FCompletedView>* OutCompletedView, ECoreProfile Profile)
@@ -10349,6 +10447,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                         Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedRangerReaction;
                     }
                 }
+                else if (Exact(Candidate.RequestType, TEXT("select_reserve_declaration")) && IsString(O, TEXT("game_id"), *ExpectedGameId))
+                { BindReserveFigures(P, FinitePayload, Models, *Options, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_movement_action")))
                 {
                     // Keep Core's order and labels. Do not commit a Fall Back variant without a supported editor.
@@ -11422,6 +11522,64 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
     Command.ExpectedRevision = 0; Command.Credential = ECredential::Administrator;
     PendingCommand = MoveTemp(Command); SendPendingCommand();
 }
+TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, bool bSuggestZones) const
+{
+    if (!bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending || !KnownPlayer(ViewerPlayerId) ||
+        ProjectionRevision < 0 || ProjectionRevision != SessionRevision) { return {}; }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::Hidden ||
+        DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor)
+    {
+        if (!bCanHandOff) { return {}; }
+        return FLiveCoreActionPrompt{TEXT("Waiting for a decision"),
+            TEXT("Choose Hand off to hide this view. Pass the controls, then let the next player choose Ready.")};
+    }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && Deployment &&
+        Deployment->Action == ELiveCoreGroundAction::Deployment && bSuggestZones)
+    {
+        return FLiveCoreActionPrompt{TEXT("Place models"),
+            TEXT("Session > Show zones outlines deployment areas. Return to Action. Type inches or use Pick X/Y on the board (Z 0). Set facing in degrees, then review and confirm.")};
+    }
+    if (DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || RequestId.IsEmpty() ||
+        Options.IsEmpty()) { return {}; }
+    const auto Offers = [this](const TCHAR* Id)
+    {
+        return Options.ContainsByPredicate([Id](const FLiveCoreOption& Item) { return Item.bAvailable && Exact(Item.Id, Id); });
+    };
+    if (Exact(RequestType, TEXT("select_secondary_missions")) && Exact(Phase, TEXT("setup / select_secondary_missions")))
+    {
+        const bool bFixed = Options.ContainsByPredicate([](const FLiveCoreOption& Item)
+        { return Item.bAvailable && Item.Id.StartsWith(TEXT("fixed:"), ESearchCase::CaseSensitive); });
+        return FLiveCoreActionPrompt{TEXT("Choose secondary missions"), bFixed && Offers(TEXT("tactical"))
+            ? TEXT("Choose a Fixed pair or Tactical missions. Submit now locks in your choice.")
+            : TEXT("Submit now selects your missions immediately.")};
+    }
+    if (Exact(RequestType, TEXT("select_reserve_declaration")) && Exact(Phase, TEXT("setup / declare_battle_formations")))
+    {
+        return FLiveCoreActionPrompt{TEXT("Declare reserves"), Offers(TEXT("complete_reserve_declarations"))
+            ? TEXT("Submit one declaration at a time. Choose Complete Reserve Declarations when finished.")
+            : TEXT("Submit now sends the selected reserve declaration.")};
+    }
+    if (Exact(RequestType, TEXT("select_deployment_unit")) && Exact(Phase, TEXT("setup / deploy_armies")))
+    {
+        return FLiveCoreActionPrompt{TEXT("Choose a unit to deploy"), bSuggestZones
+            ? TEXT("Use Session > Show zones, then return to Action. Submit now selects the unit before placement.")
+            : TEXT("Submit now selects the unit. Review its positions before confirming placement.")};
+    }
+    if (Exact(RequestType, TEXT("select_redeploy_unit")) && Exact(Phase, TEXT("setup / redeploy_units")))
+    {
+        return FLiveCoreActionPrompt{TEXT("Redeploy units"), Offers(TEXT("complete_redeploys"))
+            ? TEXT("Select a unit or choose Complete Redeploys to finish. Submit now sends your choice.")
+            : TEXT("Submit now sends the chosen redeployment option.")};
+    }
+    if (Exact(RequestType, TEXT("select_prebattle_action")) && Exact(Phase, TEXT("setup / resolve_prebattle_actions")))
+    {
+        return FLiveCoreActionPrompt{TEXT("Choose a pre-battle action"), Offers(TEXT("complete_prebattle_actions"))
+            ? TEXT("Select an action or choose Complete Pre-battle Actions to finish. Submit now sends your choice.")
+            : TEXT("Submit now sends the chosen pre-battle action.")};
+    }
+    return {};
+}
+
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
@@ -11520,7 +11678,29 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
     { return Exact(Options[Index].Id, RangerDecline) ? TEXT("Decline reaction") : TEXT("Choose Rangers"); }
     if (bEndTurnScoring && Options.Num() == 2)
     { return Index == 0 ? TEXT("Outmanoeuvre first") : TEXT("Bring It Down first"); }
-    return Options[Index].Label;
+    const auto& Option = Options[Index];
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && Option.ReserveFigures &&
+        Exact(RequestType, TEXT("select_reserve_declaration")) && !bHandoffPending && !bBusy && !bUnknown && !bCanReconcile &&
+        ProjectionRevision == SessionRevision && Exact(Option.ReserveFigures->ViewerId, ViewerPlayerId) &&
+        Exact(Option.ReserveFigures->RequestId, RequestId) && Exact(Option.ReserveFigures->OptionId, Option.Id))
+    {
+        const auto& Figures = Option.ReserveFigures.GetValue();
+        return FString::Printf(TEXT("%s\nStrategic Reserves   +%lld pts\n%lld now   /   %lld of %lld pts after"),
+            *Option.Label, static_cast<long long>(Figures.Contribution), static_cast<long long>(Figures.Current),
+            static_cast<long long>(Figures.After), static_cast<long long>(Figures.Limit));
+    }
+    if (DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && Exact(RequestType, TEXT("select_secondary_missions")))
+    {
+        FString Pair = Option.Id, First, Second;
+        if (Pair.RemoveFromStart(TEXT("fixed:"), ESearchCase::CaseSensitive) &&
+            Pair.Split(TEXT(":"), &First, &Second) && Exact(Option.Label, TEXT("Fixed ") + First + TEXT(" ") + Second))
+        {
+            const FString A = LiveCoreProtocol::TacticalTitle(First.Replace(TEXT("_"), TEXT("-")));
+            const FString B = LiveCoreProtocol::TacticalTitle(Second.Replace(TEXT("_"), TEXT("-")));
+            if (!A.IsEmpty() && !B.IsEmpty()) { return TEXT("Fixed   /   ") + A + TEXT(" and ") + B; }
+        }
+    }
+    return Option.Label;
 }
 
 void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)

@@ -1358,6 +1358,191 @@ bool FLiveCoreEllipticalSupportTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSetupGuidanceTest, "Warhammer.LiveCore.Unit.SetupGuidance", LiveSessionTestFlags)
+bool FLiveCoreSetupGuidanceTest::RunTest(const FString& Parameters)
+{
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionRevision = State.ProjectionRevision = 3;
+    State.RequestId = TEXT("request");
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
+    State.RequestType = TEXT("select_secondary_missions");
+    State.Phase = TEXT("setup / select_secondary_missions");
+    State.Options = {{TEXT("fixed:assassination:bring_it_down"), TEXT("Fixed assassination bring_it_down")},
+        {TEXT("tactical"), TEXT("Tactical")}};
+    auto Detail = [&](bool bHandOff = true, bool bZones = true)
+    {
+        const auto Prompt = State.SetupPrompt(bHandOff, bZones);
+        return Prompt ? FString(Prompt->Detail) : FString();
+    };
+    TestTrue(TEXT("Own choice distinguishes Fixed and Tactical"), Detail().Contains(TEXT("Fixed")) && Detail().Contains(TEXT("Tactical")));
+    TestEqual(TEXT("Readable pair"), State.FiniteOptionLabel(0), FString(TEXT("Fixed   /   Assassination and Bring It Down")));
+    TestEqual(TEXT("Original ID retained"), State.Options[0].Id, FString(TEXT("fixed:assassination:bring_it_down")));
+    State.RequestType = TEXT("select_deployment_unit");
+    State.Phase = TEXT("setup / deploy_armies");
+    State.Options = {{TEXT("deploy:unit"), TEXT("Deploy unit")}};
+    TestTrue(TEXT("Offer the zone control only when available"), Detail().Contains(TEXT("Session > Show zones")) &&
+        !Detail(true, false).Contains(TEXT("Show zones")));
+    State.RequestType = TEXT("select_redeploy_unit");
+    State.Phase = TEXT("setup / redeploy_units");
+    TestFalse(TEXT("Never invent a completion choice"), Detail().Contains(TEXT("Complete Redeploys")));
+    State.Options[0].Id = TEXT("complete_redeploys");
+    TestTrue(TEXT("Explain issued redeploy completion"), Detail().Contains(TEXT("Complete Redeploys")));
+    State.RequestType = TEXT("select_prebattle_action");
+    State.Phase = TEXT("setup / resolve_prebattle_actions");
+    State.Options[0].Id = TEXT("complete_prebattle_actions");
+    TestTrue(TEXT("Explain issued pre-battle completion"), Detail().Contains(TEXT("Complete Pre-battle Actions")));
+    State.bBusy = true;
+    TestTrue(TEXT("Busy hides the prompt"), Detail().IsEmpty());
+    State.bBusy = false;
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::Hidden;
+    const FString Waiting = Detail();
+    TestTrue(TEXT("Private handoff guidance contains no actor or action"), Waiting.Contains(TEXT("Hand off")) &&
+        Waiting.Contains(TEXT("Ready")) && !Waiting.Contains(TEXT("player-")) && !Waiting.Contains(TEXT("pre-battle")));
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::OtherActor;
+    TestEqual(TEXT("Visible other actor gets the same waiting guidance"), Detail(), Waiting);
+    TestTrue(TEXT("No instruction to use a disabled handoff"), Detail(false).IsEmpty());
+    State.bHandoffPending = true;
+    TestTrue(TEXT("Privacy screen has no prompt"), Detail().IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReserveFiguresTest, "Warhammer.LiveCore.Unit.SetupReserveFigures", LiveSessionTestFlags)
+bool FLiveCoreReserveFiguresTest::RunTest(const FString& Parameters)
+{
+    FString Text, Error;
+    E01::FReadError ReadError;
+    TSharedPtr<FJsonObject> Root, Pending;
+    // Synthetic owner-only offer in the existing projection control.
+    if (!Load(*this, TEXT("wire/view_initial/playerA.json"), Text) || !E01::ParseObject(Text, Root, ReadError)) { return false; }
+    FString Offer = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","request_id":"@request",
+        "actor_id":"player-a","decision_type":"select_reserve_declaration","is_parameterized":false,
+        "payload":{"secret":true,"reserve_declaration_request":{
+            "request_id":"@request","decision_type":"select_reserve_declaration","actor_id":"player-a",
+            "available_declaration_count":2,@common}},
+        "options":[
+            {"option_id":"declare_strategic_reserves:army-alpha:strategic-reserve-unit",
+             "label":"Declare Strategic Reserves army-alpha:strategic-reserve-unit",
+             "payload":{@common,"submission_kind":"select_reserve_declaration","action_kind":"declare_reserve",
+                "reserve_kind":"strategic_reserves","reserve_origin":"declare_battle_formations","source_rule_id":"strategic_reserves",
+                "unit_instance_id":"army-alpha:strategic-reserve-unit","unit_points":75,"embarked_unit_points":0,
+                "points_contribution":75,"points_after_declaration":125,"source_ids":["source"],"embarked_unit_instance_ids":[]}},
+            {"option_id":"declare_deep_strike:army-alpha:deep-strike-unit","label":"Declare Deep Strike army-alpha:deep-strike-unit",
+             "payload":{@common,"submission_kind":"select_reserve_declaration","action_kind":"declare_reserve",
+                "reserve_kind":"deep_strike","reserve_origin":"declare_battle_formations","source_rule_id":"deep_strike",
+                "unit_instance_id":"army-alpha:deep-strike-unit","unit_points":0,"embarked_unit_points":0,
+                "points_contribution":0,"points_after_declaration":50,"source_ids":["source"],"embarked_unit_instance_ids":[]}},
+            {"option_id":"complete_reserve_declarations","label":"Complete Reserve Declarations",
+             "payload":{@common,"submission_kind":"select_reserve_declaration","action_kind":"complete_reserve_declarations",
+                "reserve_kind":null,"reserve_origin":null,"source_rule_id":null,"unit_instance_id":null,
+                "unit_points":0,"embarked_unit_points":0,"points_contribution":0,"points_after_declaration":50,
+                "source_ids":[],"embarked_unit_instance_ids":[]}}
+        ]})");
+    Offer.ReplaceInline(TEXT("@common"), TEXT(R"("game_id":"game-1","player_id":"player-a","setup_step":"declare_battle_formations",
+        "ruleset_descriptor_hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "strategic_reserves_points_limit":500,"current_strategic_reserves_points":50)"));
+    Offer.ReplaceInline(TEXT("@request"), TEXT("view-request-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+    if (!E01::ParseObject(Offer, Pending, ReadError)) { AddError(TEXT("Invalid reserve control")); return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    View->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    View->SetStringField(TEXT("current_setup_step"), TEXT("declare_battle_formations"));
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    using EProfile = LiveCoreProtocol::ECoreProfile;
+    auto Read = [&](EProfile Profile = EProfile::Core493)
+    {
+        return TestTrue(TEXT("Read synthetic setup view"), LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()),
+            State.SessionId, State, Error, TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, Profile));
+    };
+    for (const auto Profile : {EProfile::Core493, EProfile::Core494})
+    {
+        if (!Read(Profile) || !TestEqual(TEXT("All offered choices retained"), State.Options.Num(), 3)) { return false; }
+        const auto Prompt = State.SetupPrompt(true, false);
+        TestTrue(TEXT("Explain completion"), Prompt && FString(Prompt->Detail).Contains(TEXT("Complete Reserve Declarations")));
+        TestTrue(TEXT("Contribution, total and limit from the offer"), State.FiniteOptionLabel(0).Contains(TEXT("+75 pts\n50 now   /   125 of 500 pts after")));
+        TestTrue(TEXT("Zero contribution remains visible"), State.FiniteOptionLabel(1).Contains(TEXT("+0 pts\n50 now   /   50 of 500 pts after")));
+        TestEqual(TEXT("Completion has no extra cost text"), State.FiniteOptionLabel(2), State.Options[2].Label);
+    }
+    State.ViewerPlayerId = TEXT("player-b");
+    TestEqual(TEXT("Stale viewer never receives figures"), State.FiniteOptionLabel(0), State.Options[0].Label);
+    State.ViewerPlayerId = TEXT("player-a");
+    auto Unadorned = [&]()
+    {
+        return Read() && State.Options.Num() == 3 && State.Options[0].bAvailable &&
+            State.FiniteOptionLabel(0) == State.Options[0].Label && State.FiniteOptionLabel(1) == State.Options[1].Label;
+    };
+    // The fixture already redacts B's formation. A's own model must still resolve.
+    const auto Vehicle = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"))->GetObjectField(TEXT("army-alpha:strategic-reserve-unit:core-vehicle-monster:001"));
+    Vehicle->SetField(TEXT("rules_unit_instance_id"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("A redacted own unit cannot support reserve figures"), Unadorned());
+    Vehicle->SetStringField(TEXT("rules_unit_instance_id"), TEXT("army-alpha:strategic-reserve-unit"));
+    const auto Choice = Pending->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"));
+    Choice->SetStringField(TEXT("player_id"), TEXT("player-b"));
+    TestTrue(TEXT("One foreign row suppresses every annotation"), Unadorned());
+    Choice->SetStringField(TEXT("player_id"), TEXT("player-a"));
+    Choice->SetStringField(TEXT("unit_instance_id"), TEXT("army-alpha:strategic-reserve-unit"));
+    TestTrue(TEXT("Mismatched unit and issued option"), Unadorned());
+    Choice->SetStringField(TEXT("unit_instance_id"), TEXT("army-alpha:deep-strike-unit"));
+    Choice->SetNumberField(TEXT("strategic_reserves_points_limit"), 501);
+    TestTrue(TEXT("Conflicting limits"), Unadorned());
+    Choice->SetNumberField(TEXT("strategic_reserves_points_limit"), 500);
+    Choice->SetNumberField(TEXT("points_after_declaration"), 50.5);
+    TestTrue(TEXT("No rounding"), Unadorned());
+    Choice->SetNumberField(TEXT("points_after_declaration"), 51);
+    TestTrue(TEXT("Inconsistent totals fall back"), Unadorned());
+    Choice->SetNumberField(TEXT("points_contribution"), 1);
+    Choice->SetNumberField(TEXT("unit_points"), 1);
+    TestTrue(TEXT("Even balanced positive Deep Strike figures suppress all annotations"), Unadorned());
+    Choice->SetNumberField(TEXT("unit_points"), 0);
+    Choice->SetNumberField(TEXT("points_after_declaration"), 50);
+    Choice->RemoveField(TEXT("points_contribution"));
+    TestTrue(TEXT("No missing value defaults"), Unadorned());
+    Choice->SetNumberField(TEXT("points_contribution"), 0);
+    const auto Request = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("reserve_declaration_request"));
+    const auto& Rows = Pending->GetArrayField(TEXT("options"));
+    const auto Strategic = Rows[0]->AsObject()->GetObjectField(TEXT("payload"));
+    Strategic->SetArrayField(TEXT("source_ids"), {});
+    TestTrue(TEXT("Strategic points require sources"), Unadorned());
+    Strategic->SetArrayField(TEXT("source_ids"), {MakeShared<FJsonValueString>(TEXT("source"))});
+    Strategic->SetArrayField(TEXT("embarked_unit_instance_ids"),
+        {MakeShared<FJsonValueString>(TEXT("army-alpha:strategic-reserve-unit"))});
+    TestTrue(TEXT("The declaring unit cannot also be its cargo"), Unadorned());
+    Strategic->SetArrayField(TEXT("embarked_unit_instance_ids"), {});
+    Strategic->SetNumberField(TEXT("unit_points"), 74);
+    TestTrue(TEXT("Contribution differs from the supplied components"), Unadorned());
+    Strategic->SetNumberField(TEXT("embarked_unit_points"), 1);
+    TestTrue(TEXT("Embarked points require a cargo manifest"), Unadorned());
+    Strategic->SetNumberField(TEXT("unit_points"), 75);
+    Strategic->SetNumberField(TEXT("embarked_unit_points"), 0);
+    auto SetLimit = [&](int32 Value)
+    {
+        Request->SetNumberField(TEXT("strategic_reserves_points_limit"), Value);
+        for (const auto& Row : Rows)
+        {
+            Row->AsObject()->GetObjectField(TEXT("payload"))->SetNumberField(TEXT("strategic_reserves_points_limit"), Value);
+        }
+    };
+    SetLimit(100);
+    TestTrue(TEXT("Even a consistent limit cannot be exceeded"), Unadorned());
+    SetLimit(125);
+    TestTrue(TEXT("Exactly at the limit is consistent"), Read() && State.FiniteOptionLabel(0).Contains(TEXT("125 of 125 pts")));
+    SetLimit(500);
+    Request->SetStringField(TEXT("request_id"), TEXT("different"));
+    TestTrue(TEXT("Mismatched request identity"), Unadorned());
+    Request->SetStringField(TEXT("request_id"), Pending->GetStringField(TEXT("request_id")));
+    TestTrue(TEXT("A fresh complete view recovers figures"), Read() && State.FiniteOptionLabel(0).Contains(TEXT("+75 pts")));
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    TestTrue(TEXT("Other actor clears the figures"), Read() && State.Options.IsEmpty() && State.FiniteOptionLabel(0).IsEmpty());
+    Pending->SetStringField(TEXT("decision_type"), TEXT("hidden_decision"));
+    TestTrue(TEXT("No private options or request when hidden"), Read() && State.Options.IsEmpty() && State.RequestId.IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreDecisionPresentationTest, "Warhammer.LiveCore.Unit.DecisionPresentationTransitions", LiveSessionTestFlags)
 bool FLiveCoreDecisionPresentationTest::RunTest(const FString& Parameters)
 {

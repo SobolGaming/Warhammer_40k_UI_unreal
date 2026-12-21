@@ -1,0 +1,108 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "ea596090a15160c7b5c5249479f839bbcb2d0ee4",
+  "criteria": "7b6507cedada831c243743a9afeb0a67de05a91e",
+  "runtimeSource": "cdf5be6f371a845a65cf459ab20c9f5bd764d7ab",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1002018993,
+    "executableSha256": "b8f643a5eac74bd24aa3b60b27a38b00d73e62152983c38db6cc6b500dcf41f5",
+    "inventory": {
+      "privatePath": ".local/development/p4fresh-outside-copy.json",
+      "sha256": "b05fbb66136ef06c2c7e0c1db752b562c0275324a73179757c8166e7fcb267a4"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4fresh-package-result.json",
+      "sha256": "f58d96fc317b98af2d7676dae848ff66a2c577aa29efe48d5443f244ccf3b550"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "7dfa82b14829e2c98c79b28d3c3cfb129f393dd7",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4fresh-visible-20261221T083201Z-72f5266989bd4541b981e59e4135947e/result.json",
+    "sha256": "1fa337c88eaafe3f2482320762cba8043b88ebbdd71dc3b9f0f88eedd6d11480"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T08:32:01.7203761Z",
+    "finishedUtc": "2026-12-21T08:36:24.0185015Z",
+    "gameLifetimeSeconds": 259.6062037,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 136,
+    "index": {
+      "privatePath": ".local/development/p4fresh-visible-captures/index.json",
+      "sha256": "eefdb01b18e79630f2d4774184d186065a3e10f92fb0125eedb10b0f5b50141d"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4fresh-screen-verify.json",
+    "sha256": "e31c3b669c647a2ca2cd1a1fe9757441d24fe27474343895fca77d400071b5c5"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4fresh-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T08:36:25.8466443Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4fresh-visible-20261221T083201Z-72f5266989bd4541b981e59e4135947e/native.log",
+    "sha256": "69655de433c93150e98bbaa193eee31887de7cf5f793ccd1548628f3bce8ff96"
+  },
+  "closeMarkers": 1,
+  "throughDeployments": {
+    "launch": {
+      "privatePath": ".local/development/p4fresh-visible-20261221T082307Z-88d9ac4c1204418eab09d6695db3fa91/result.json",
+      "sha256": "70cb707c44cbcdd05d01de7977af03a9e9e828e035319f977077b13a3a20cf71"
+    },
+    "log": {
+      "privatePath": ".local/development/p4fresh-visible-20261221T082307Z-88d9ac4c1204418eab09d6695db3fa91/native.log",
+      "sha256": "0cba1aa0dbe9607d67480f2de93c44c328c466c8e814a2208a39ffc99cbc0865"
+    },
+    "observations": {
+      "startedUtc": "2026-12-21T08:23:07.9762397Z",
+      "finishedUtc": "2026-12-21T08:31:49.5425960Z",
+      "gameLifetimeSeconds": 518.29268,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "P4-FRESH1-V1": "From Create a game, both players chose Fixed with Assassination and Bring It Down behind private handoffs. A saw Strategic Reserves add 300 points and Deep Strike add zero against the 1,000 point limit. Both choices committed. Both five-Scout previews appeared within the outlined zones and placement progressed from zero to five to ten placed with four unplaced.",
+  "P4-FRESH1-V2": "Opening the same game as A restored revision 37 and both formations. A then B completed redeploys and prebattle actions with matching instructions and private handoffs. A selected the placed Scouts and reviewed all five destinations four inches along X before a single confirmation. Session showed HTTP 200, accepted and committed at revision 89 with 1 CP each. Only the two reserve units remained for A. After handoff B saw the moved Scouts, B’s unchanged squad and a waiting panel without A’s controls.",
+  "scenarioContract": "49.3.0",
+  "limits": "Windows x64, default Core 49.3.0 and Fixed secondaries. The existing local starter fixture through one Normal Move. No automated player choices in the HUD, Tactical playthrough, remote setup, persistence or Linux claim."
+}

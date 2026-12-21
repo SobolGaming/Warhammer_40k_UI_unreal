@@ -476,6 +476,17 @@ public:
                     .ColorAndOpacity_Lambda([this, Target]() { return FSlateColor(Page == Target ? LiveHud::Brass : LiveHud::Muted); })]];
     }
 
+    TOptional<FLiveCoreActionPrompt> SetupPrompt() const
+    {
+        const auto& View = State();
+        const bool bWaiting = View.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden ||
+            View.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor;
+        const bool bDeploying = View.RequestType.Equals(TEXT("select_deployment_unit"), ESearchCase::CaseSensitive) ||
+            View.RequestType.Equals(TEXT("submit_deployment_placement"), ESearchCase::CaseSensitive);
+        return View.SetupPrompt(bWaiting && Scene && Scene->Session && Scene->Session->CanBeginPlayerHandoff(),
+            bDeploying && Scene && !Scene->bZonesUnavailable && !Scene->ZonesVisible() && Scene->CanDrawZones());
+    }
+
     TSharedRef<SWidget> Orders()
     {
         using namespace LiveHud;
@@ -540,10 +551,11 @@ public:
                     if (V.bUnknown) { return FText::FromString(TEXT("Command unresolved")); }
                     if (V.DecisionPresentation == ELiveCoreDecisionPresentation::GameComplete && V.FinalResult)
                     { return FText::FromString(FString::Printf(TEXT("Game complete   /   Round %lld"), static_cast<long long>(V.FinalResult->BattleRound))); }
+                    if (const auto Prompt = SetupPrompt()) { return FText::FromString(Prompt->Title); }
                     if (V.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor ||
                         V.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden)
                     { return FText::FromString(TEXT("Waiting for a decision")); }
-                    if (V.RequestType == TEXT("select_movement_unit")) { return FText::FromString(TEXT("Choose a unit")); }
+                    if (V.RequestType == TEXT("select_movement_unit")) { return FText::FromString(TEXT("Choose a unit to move")); }
                     if (V.RequestType.Equals(TEXT("select_fight_activation"), ESearchCase::CaseSensitive))
                     { return FText::FromString(TEXT("Choose a fighter")); }
                     if (V.RequestType.Equals(TEXT("select_charging_unit"), ESearchCase::CaseSensitive))
@@ -600,6 +612,7 @@ public:
             [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Muted).AutoWrapText(true).Text_Lambda([this]()
                 {
                     const auto& Value = State();
+                    if (const auto Prompt = SetupPrompt()) { return FText::FromString(Prompt->Detail); }
                         switch (Value.DecisionPresentation)
                         {
                         case ELiveCoreDecisionPresentation::GameComplete:
@@ -1099,6 +1112,9 @@ public:
                             {
                                 return FText::FromString(TEXT("Show on board previews the squad. Submit now commits your choice."));
                             }
+                            if (!Value.Options.IsEmpty() && (Value.RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
+                                Value.RequestType.Equals(TEXT("select_movement_action"), ESearchCase::CaseSensitive)))
+                            { return FText::FromString(TEXT("Submit now sends the chosen Movement option immediately.")); }
                             return FText::FromString((Value.Options.IsEmpty()
                                 ? FString(TEXT("Core currently offers no finite options for this decision."))
                                 : FString(TEXT("Submit now sends your choice immediately."))) + TEXT("\n") + Value.RequestType);
@@ -1240,7 +1256,7 @@ public:
                 .Text_Lambda([this]() { return FText::FromString(State().bHasSession ? TEXT("Session details") : TEXT("Start a game")); })]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 14)
             [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Muted).AutoWrapText(true)
-                .Text(FText::FromString(TEXT("Create or reopen as Player A, or choose Open as B. Use Attach to keep the game between launches.")))]
+                .Text(FText::FromString(TEXT("Create a game as Player A and follow Action. Reopen as A or B. Use Attach to keep the game between launches.")))]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)[Label(TEXT("Server address"), 11, Ice, true)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SAssignNew(EndpointBox, SEditableTextBox).Padding(FMargin(9,9)).Text(FText::FromString(Scene->Endpoint))
