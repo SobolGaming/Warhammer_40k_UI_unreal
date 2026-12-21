@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 553, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 554, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,13 +14,13 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Recognize A’s Heroic Intervention reaction at the end of B’s Charge and identify its base cost. Let A review and confirm the free decline only. Preserve Overwatch and Counter-offensive. Keep paid modes unavailable here.
-- [ ] Check the actor, window, unbound target and proposal, catalog rule, timing and copies. Reject stale, mandatory and contradictory offers. Revoke pending confirmations during refresh and handoff.
-- [ ] Verify one decline, both public histories, unchanged poses, wounds and CP, A at 0 VP and B at 4 VP from a single end-of-turn Outmaneuver award, the absence of a Fights First benefit and A’s unanswered round-two Blessings offer.
+- [x] Recognize A’s Heroic Intervention reaction at the end of B’s Charge and identify its base cost. Let A review and confirm the free decline only. Preserve Overwatch and Counter-offensive. Keep paid modes unavailable here.
+- [x] Check the actor, window, unbound target and proposal, catalog rule, timing and copies. Reject stale, mandatory and contradictory offers. Revoke pending confirmations during refresh and handoff.
+- [x] Verify one decline, both public histories, unchanged poses, wounds and CP, A at 0 VP and B at 4 VP from a single end-of-turn Outmaneuver award, the absence of a Fights First benefit and A’s unanswered round-two Blessings offer.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Heroic Intervention game.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Heroic Intervention game.
 - [ ] **P5-HI1-V1 — Inspect and cancel.** Check A’s reaction, review the free decline and cancel. Review again and refresh. Check privacy on both handoffs, B waiting and A with zero accepted actions.
 - [ ] **P5-HI1-V2 — Decline once.** Confirm once as A. Check one committed action, HTTP 200, both players at 2 CP, A at 0 VP, B at 4 VP, and the next Blessings offer. Pass to B and verify the waiting view. Leave Blessings unanswered. Verify both histories.
 
@@ -29,6 +29,18 @@ Codex runs both checks in one packaged Windows x64 game window for up to ten min
 ### Correction from the first live game
 
 The live test on `65cedb4` failed after the single accepted decline. It expected unchanged VP at the next decision. Both histories showed that advancing through Fight awards B 4 VP for controlling one non-home objective under Outmaneuver. No model moved or lost wounds. Require the public award and its objective-control evidence in each view, plus B’s scoring checkpoint. The free decline itself spends no CP. Keep that game closed and rerun from a fresh setup. The original criteria are at `4febd22`.
+
+### Windows verification
+
+[PR #134](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/134) uses runtime `7f29650baec3bdaaab80929c3cf170ee4638e59e` on Windows x64 with UE 5.8.3. Review of `bbec122` found that Heroic could open against a stale battlefield interaction. The client now requires matching request, selection and option references, with each disagreement covered independently. Review of `e5e11be` found that an earlier objective-control record could be counted again. Verification now checks all three boundaries for distinct records in each player’s history. Codex verified [all 1502 automated checks and both independent reviews](evidence/2026-12-21-p5heroic494-native.json) on 2026-12-21 UTC. PASS - both histories confirm a free Heroic Intervention decline, unchanged models and CP, B scoring 4 VP for Outmaneuver, no Fights First, engagement or activation, and A's unanswered Blessings for both units. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,001,441,969 bytes. The executable SHA-256 is `e915433c39e7f9f64c03d90d319476cb4bd84c38bc30a85aa553b5fa5dd00e6d`. After the [dedicated game setup](../development/p5-heroic-decline-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5heroic494\7f29650\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SQUAD9 — Play a two-rifle Scout volley through the next phase
 
