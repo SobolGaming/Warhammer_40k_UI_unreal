@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 592, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 593, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show the source of a Command ability and the modes offered by Core. Keep the order and IDs. Distinguish B’s choice from A’s turn. Leave effect application and expiry with Core.
-- [ ] Check current ownership, source and mode identities. Test malformed, stale and wrong-viewer data. Retain immediate explicit submission.
-- [ ] Choose Daemonic Speed once as B. Verify the recorded ability, its effect, unchanged Warlords and 2 CP and 0 VP each in both histories. Stop before A responds to the following stratagem window.
+- [x] Show the source of a Command ability and the modes offered by Core. Keep the order and IDs. Distinguish B’s choice from A’s turn. Leave effect application and expiry with Core.
+- [x] Check current ownership, source and mode identities. Test malformed, stale and wrong-viewer data. Retain immediate explicit submission.
+- [x] Choose Daemonic Speed once as B. Verify the recorded ability, its effect, unchanged Warlords and 2 CP and 0 VP each in both histories. Stop before A responds to the following stratagem window.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Command ability game.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Command ability game.
 - [ ] **P5-ABILITY1-V1 — Identify the source.** Check all three choices on B’s view. Confirm refresh, both privacy curtains, A waiting and B returning without a submission.
 - [ ] **P5-ABILITY1-V2 — Choose Daemonic Speed.** Submit the middle option once and inspect the committed HTTP 200 result and points. Leave A’s next stratagem offer unanswered. Verify both public histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-command-ability-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Later ability use and Linux remain open.
+
+### Windows verification
+
+[PR #147](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/147) uses runtime `a9574fec9a5ca5f3cd85162f95526fa65c22a086` on Windows x64 with UE 5.8.3. Codex verified [all 1618 automated checks and both independent reviews](evidence/2026-12-21-p5commandmode494-native.json) on 2026-12-21 UTC. PASS - both histories confirm B chose Daemonic Speed once, Fights First on B's Fulgrim until A's round-two Command phase, unchanged Warlords, 2 CP and 0 VP each and A's unanswered stratagem. Two rules catalog probes disconnected before the first POST. There were no later connection errors. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,004,810,929 bytes. The executable SHA-256 is `4b79eb06e705236bf64622ad674d0cb272d6581ce44c6fa7a4edc5b30010e348`. After the [dedicated game setup](../development/p5-command-ability-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5commandmode494\a9574fe\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-MSN1 — Explain and submit a Punishment target in Command
 

@@ -1,0 +1,160 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "1ba36b48e86381c399c532ce856e7c6dcbdc37d8",
+  "criteria": "ef9380c57d588e42ebde3f0ac47cdcc7f05f8a84",
+  "runtimeSource": "a9574fec9a5ca5f3cd85162f95526fa65c22a086",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1004810929,
+    "executableSha256": "4b79eb06e705236bf64622ad674d0cb272d6581ce44c6fa7a4edc5b30010e348",
+    "inventory": {
+      "privatePath": ".local/development/p5commandmode494-outside-copy.json",
+      "sha256": "d14ff6ff1c59a70134d44ef45deb7c60ef2fc7880472c6f03cf869d16c5058ac"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5commandmode494-package-result.json",
+      "sha256": "f6b8c5e3d80545080055f2a5c1a220d141bfcaf70c4c5f358d62e2a1484fdac1"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T133741Z-d5ab27d3/uat-stdout.log",
+      "sha256": "7d4e2423819d047bec4d2bea220f48a3910b363c08ed1955c3421574f339a735"
+    },
+    "startedUtc": "2026-12-21T13:37:41.1512562Z",
+    "finishedUtc": "2026-12-21T13:41:18.3882358Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5commandmode494-offline.json",
+    "sha256": "995a26c3f4b9bf7790ca704d839a6bece6c324b9b0ff06b3613001105eca875b"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T134250Z-c656bb223cd54191a9cead5afe189198/result.json",
+        "sha256": "6cdb241388027f19cd2249e6bf6cbc71e776ffc90373830abc0e1a4c72065a89"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T134302Z-fe528f9a2e8e49f39ad2916f94956df7/result.json",
+        "sha256": "8cb953b62f00798162992a77ccf403bf8f9fb9934bdbd7a1554380910167e4e8"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T134303Z-aaac4b8aba32472d8c1cfd726f592075/receipt.json",
+        "sha256": "2d298a475ad2379a4ae1735fd9d187ed6e53736fc5e1973ab5fc9d6d190a202e"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 305,
+      "report": {
+        "privatePath": ".local/development/p5commandmode494-unit-20261221T134122Z/result.json",
+        "sha256": "9f4d58100d5cff9581ae71c7901ae62605656fa8720b51272f93135fd62ff67d"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T134355Z-95b31f4858774f89a625266cda86551f/result.json",
+        "sha256": "6610be2daa9bc0c574902946992712f114552848c078dd860f7c028be8539461"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5commandmode494-attach-result.json",
+        "sha256": "0d36a3cefae2badbeb682c188ea97cde77885cc39edf83195c6cd937e79dd575"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T134343Z-1c27b01e3e6240c5b3925559d8798f5d/receipt.json",
+        "sha256": "78374644fef399eb788a9df59014d751459e235b9699d2b7ae8b14184aee6cce"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T134421Z-0f50153e94a3454086c434358107b907/result.json",
+        "sha256": "8e554638f805835c984a0d8ac7bab5ff9b6a67853d02b141aaa5388c9d542ac8"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T134422Z-8d20dac6a9164fdbbf688c0dc9fd99d2/receipt.json",
+        "sha256": "495fc01826f39e63aba09f8a27f41b89373a18a0b7bdb1763810f4072fb384a2"
+      }
+    },
+    "CommandMode494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5commandmode494-ingress-20261221T134658Z/result.json",
+        "sha256": "0f15281bd9467d7ea9d9bc3cac0deacdeb75647fb445c9f40781e8d32eca914b"
+      },
+      "resultSummary": "PASS - both histories confirm B chose Daemonic Speed once, Fights First on B's Fulgrim until A's round-two Command phase, unchanged Warlords, 2 CP and 0 VP each and A's unanswered stratagem.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5commandmode494-real-recovery-check.json",
+        "sha256": "959b0b03417072c977e24ca8d212e47769b5050a4ec010b181dbc9dac587204d"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T134516Z-890b21b0509746ecb63d5b07bc46368b/receipt.json",
+        "sha256": "3f7d508936a148abefb87feeb3ff461c57d705f7441e289745cb2102a61f291b"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1049,
+    "report": {
+      "privatePath": ".local/development/p5commandmode494-verifier.json",
+      "sha256": "eb48705b4a114f2af96094f84ed6f9cb23104dd7f0fa5d3b8f3959ca2ba15d01"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1618,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5commandmode494-code.md",
+      "sha256": "d15f202b2ad00999f0481fd8673a3fc7a447c131f8af44c419064d9cdb45f6b8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5commandmode494-req.md",
+      "sha256": "67647ff7babf9718bd3cbde8e961cefac0f9b8d717bebb5f467abae856f68fce"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-command-ability-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 on opt-in Core 49.4.0. One Daemonic Speed selection by B in A’s first Command phase. No later use, other ability families or Linux claim.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T134516Z-890b21b0509746ecb63d5b07bc46368b/stderr.log",
+      "sha256": "13295d43daa2eb5ff47b22be2f5c78fc350c5c71500f2a27b1e8960f683939e8"
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}
