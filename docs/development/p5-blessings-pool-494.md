@@ -2,6 +2,14 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,003,202,737 bytes. The executable SHA-256 is `8e66f5576909005372da3c717676fb14778741188b7cdeb0c6f48f1ff53d5eb1`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5blessings494\8a7baf9\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -71,6 +79,7 @@ $ErrorActionPreference = 'Stop'
 $receiptPath = Join-Path (Get-Location).Path ('.local/p5heroic494-' + [guid]::NewGuid().ToString('N') + '.json')
 & ./.local/core-49.4.0/Scripts/python.exe -I -B ./tests/migration/prepare_p5_heroic494.py --prepare $receiptPath
 if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
+Write-Host "Private receipt path for terminal 3" $receiptPath
 (Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json).session_id
 $exe = (Get-Content -LiteralPath ./.local/p5blessings494-client-executable.txt -Raw).Trim()
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
@@ -80,9 +89,13 @@ $exe = (Get-Content -LiteralPath ./.local/p5blessings494-client-executable.txt -
 
 1. Open the prepared game as A. Review the free decline of Heroic Intervention and confirm the decline once. Check 2 CP each and 4 VP for B. In Session check HTTP 200 and one committed action.
 2. In Action check **Blessings of Khorne**, round 2, two affected units and nine dice. Verify eight base dice, zero Bloodshed spent and one Idol. Scroll through all choices without pressing **Submit now**. Check No Blessing and the dice on each individual or combined Blessing.
-3. In terminal 2 compare those faces to Core's option indexes using the following read-only check. Leave the offer unanswered.
+3. In a new PowerShell 7 terminal 3 compare those faces to Core's option indexes using the following read-only check. Leave the offer unanswered. Terminal 2 is occupied by the game. When prompted, paste the private receipt path printed there before launch.
 
 ```powershell
+Set-Location -LiteralPath 'C:/SWDev/warhammer/Warhammer_40k_UI_unreal'
+$ErrorActionPreference = 'Stop'
+$receiptPath = Read-Host 'Private receipt path'
+if (!(Test-Path -LiteralPath $receiptPath -PathType Leaf)) { throw 'Check receipt path.' }
 @'
 from pathlib import Path
 import json, runpy, sys

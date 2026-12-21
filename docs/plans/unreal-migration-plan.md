@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 574, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 575, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Label the active player’s verified World Eaters round-two choice. Show the current dice, base count, Bloodshed points spent, Idol sources and number of units using the same viewer’s request. Do not compute eligibility or roll dice locally.
-- [ ] Annotate each issued Blessing with the actual faces referenced by Core. Keep No Blessing available. Preserve issued ordering, identities and immediate finite submission. Keep generic choices when annotations cannot be verified. Hide the details during refresh and handoff.
-- [ ] Exercise invalid and stale data. Verify this offer after A’s free Heroic decline in both a dedicated Unreal test and a separate packaged game. Stop without answering the Blessings choice.
+- [x] Label the active player’s verified World Eaters round-two choice. Show the current dice, base count, Bloodshed points spent, Idol sources and number of units using the same viewer’s request. Do not compute eligibility or roll dice locally.
+- [x] Annotate each issued Blessing with the actual faces referenced by Core. Keep No Blessing available. Preserve issued ordering, identities and immediate finite submission. Keep generic choices when annotations cannot be verified. Hide the details during refresh and handoff.
+- [x] Exercise invalid and stale data. Verify this offer after A’s free Heroic decline in both a dedicated Unreal test and a separate packaged game. Stop without answering the Blessings choice.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline tests, launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and Heroic494 with the new pool assertions.
+- [x] Obtain independent CODE and requirements reviews. Run offline tests, launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and Heroic494 with the new pool assertions.
 - [ ] **P5-BLS1-V1 — Read the pool.** Decline Heroic Intervention once for free. Verify HTTP 200 and commitment. Check two units, nine faces, eight base dice, zero Bloodshed and one Idol. Check the option labels and displayed dice against Core’s issued indexes. Leave all options untouched.
 - [ ] **P5-BLS1-V2 — Protect the choice.** Refresh. Hand off to B, check the private waiting view, then return to A. Check that the same dice and options return. Verify the two histories and leave the choice unanswered.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-blessings-pool-494.md). Both block merge. Record UTC, tester, source, executable and Core identities, observed dice and costs, and private captures. No owner retest is required. The second player's pool, applying a Blessing and Linux remain open.
+
+### Windows verification
+
+[PR #141](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/141) uses runtime `8a7baf9c9a653046f4b6a91be01b95600f5fb35c` on Windows x64 with UE 5.8.3. Review of `7119d0a` passed both audits. MSVC reported a possible uninitialized count. The revision initializes both counts and tests a separate double and a triple in one pair, as suggested by the reviewers. Codex verified [all 1556 automated checks and both independent reviews](evidence/2026-12-21-p5blessings494-native.json) on 2026-12-21 UTC. PASS - both histories confirm a free Heroic Intervention decline, unchanged models and CP, B scoring 4 VP for Outmaneuver, no Fights First, engagement or activation, and A's unanswered Blessings for both units. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,003,202,737 bytes. The executable SHA-256 is `8e66f5576909005372da3c717676fb14778741188b7cdeb0c6f48f1ff53d5eb1`. After the [dedicated game setup](../development/p5-blessings-pool-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5blessings494\8a7baf9\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-FRESH2 — Play a full opening turn with both reserve units and no attacks
 
