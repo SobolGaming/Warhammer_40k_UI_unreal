@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P4-CH4** on `codex/p4-pair-decline-494` from PR #129 merge `cb83e9e`. Follow [Optional two-target Charge Move on Core 49.4](docs/development/p4-pair-decline-494.md). Keep 49.3.0 as default. Preserve path editing and the earlier decline. Stop at A’s unanswered round-two Blessings decision.
+Active **P4-CH4** on `codex/p4-pair-decline-494` from PR #129 merge `cb83e9e`. Follow [Optional two-target Charge Move on Core 49.4](docs/development/p4-pair-decline-494.md). Keep 49.3.0 as default. Preserve path editing and the earlier decline. Stop at A’s unanswered Heroic Intervention offer.
 
 Completed **[P5-SQUAD7 / PR #129](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/129)** on `codex/p5-full-squad-494` from PR #128 merge `d72163f`. Follow [Five eligible Scout rifles on Core 49.4](docs/development/p5-full-squad-494.md). Keep 49.3.0 as default. Preserve Snap, Assault and other shooting choices. Acceptance ends at A’s unanswered two-group choice. [1436 checks](docs/plans/evidence/2026-12-20-p5fullsquad494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-20-p5fullsquad494-visible.json) passed. No owner retest is required.
 

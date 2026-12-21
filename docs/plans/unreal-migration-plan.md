@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 541, 2026-12-20 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 541, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -12,17 +12,21 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 [PR #129](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/129) merged at 2026-12-20 22:31:49 UTC as `cb83e9e58ff51019891a0957099a86dbc8db285c`. Branch `codex/p4-pair-decline-494` starts there. Extend [the two-target path editor](../development/p4-charge-pair-494.md) with [the separate decline review](../development/p4-charge-decline-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
 
+### Corrected continuation
+
+The initial dedicated test at `7ec1f7d` and a fresh diagnostic game both **failed** the expected jump to round-two Blessings. In the diagnostic, both histories showed one recorded decision, a declined Charge Move and an end-of-Charge reaction for A. Unlike the earlier two-vehicle game, A has a nearby character. Core offers Heroic Intervention before Charge can end. Stop there without spending CP or answering it. Check the decline record for the absence of a movement or Fights First grant. Inspecting the later Fight registry and reaching Blessings require resolving the separate reaction and remain open. No command was retried.
+
 ### Implementation
 
 - [ ] When the existing ground vehicle path editor has two reachable enemies and no required target, let either acting player review staying in place after committing one or both. Keep path editing and the original single-target decline available. Distinguish cancelling a review from submitting a decline.
 - [ ] Bind review to the current game, viewer, selection, roll, proposal and board. Reject mandatory targets, stale or contradictory evidence and conflicting drafts. Use Core’s empty decline payload with no movement witness.
-- [ ] Verify one confirmed decline after committing both. Check both public histories, unchanged poses and points, no Fights First from this charge and A’s unanswered Blessings offer.
+- [ ] Verify one confirmed decline after committing both. Check both public histories, unchanged poses and points, no movement or Fights First effect in the decline and A’s unanswered Heroic Intervention offer.
 
 ### Verification
 
 - [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated two-target decline test on Core 49.4.0.
 - [ ] **P4-CH4-V1 — Inspect and cancel.** Open B’s prepared game. Check both targets and the limit. Review decline, cancel and refresh. Pass to A and back. Verify the draft cleared with zero accepted actions.
-- [ ] **P4-CH4-V2 — Decline once.** Review again and confirm once. Check HTTP 200, one committed action, the unmoved charger and 2 CP each. Pass to A and leave Blessings unanswered. Verify both histories.
+- [ ] **P4-CH4-V2 — Decline once.** Review again and confirm once. Check HTTP 200, one committed action, the unmoved charger and 2 CP each. B waits in Charge. Pass to A and check the unsupported stratagem target proposal. Leave Heroic Intervention unanswered. Verify both histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p4-pair-decline-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Mandatory moves, flight, larger squads and Linux remain open.
 
