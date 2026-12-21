@@ -46,7 +46,7 @@ $taskUnitReport = Join-Path (Get-Location).Path ('.local/unit-reproduction-' + [
 if ($LASTEXITCODE -ne 0) { throw 'Native Unit process failed. Preserve its report/logs.' }
 $taskUnitResult = Get-Content -LiteralPath (Join-Path $taskUnitReport 'index.json') -Raw | ConvertFrom-Json
 $taskExpected = @(Select-String -Path Source/WarhammerClient/Private/LiveCore/*Tests.cpp,Source/WarhammerClient/Private/Tests/LiveCoreCameraTests.cpp -Pattern '"(Warhammer\.LiveCore\.(?:Unit|Camera)\.[^"]+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value })
-if ($taskExpected.Count -ne 313 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
+if ($taskExpected.Count -ne 314 -or (Compare-Object $taskExpected $taskUnitResult.tests.fullTestPath)) { throw 'Unexpected test membership.' }
 if ($taskUnitResult.succeeded -ne $taskExpected.Count -or $taskUnitResult.tests.Count -ne $taskExpected.Count -or $taskUnitResult.failed -ne 0 -or $taskUnitResult.succeededWithWarnings -ne 0 -or $taskUnitResult.notRun -ne 0 -or $taskUnitResult.inProcess -ne 0) { throw 'Expected successful Unit and Camera tests for this exact P4-FRESH4 source.' }
 if (@($taskUnitResult.tests | Where-Object { $_.state -cne 'Success' -or $_.errors -ne 0 -or $_.warnings -ne 0 }).Count -gt 0) { throw 'A test failed or emitted a warning.' }
 $taskUnitResult | Select-Object succeeded, failed, notRun
@@ -196,7 +196,7 @@ Codex runs all six checks. Each one blocks merge. Record UTC, Windows build, Cor
 
 ## Automated live checks
 
-Start another fresh server in terminal 1. In a fresh terminal 2 run the following. Unreal creates the game and performs the 75 decisions with private handoffs. Stop the server from terminal 1.
+Start another fresh server in terminal 1. In a fresh terminal 2 run the following. Unreal creates the game and performs the 75 decisions with private handoffs. Allow up to 30 minutes for this automated game. Late turns can take more than 30 seconds each. Check for one committed receipt per choice and no extra submission. Stop the server from terminal 1.
 
 ```powershell
 Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'

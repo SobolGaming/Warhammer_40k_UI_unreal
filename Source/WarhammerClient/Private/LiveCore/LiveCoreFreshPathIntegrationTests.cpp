@@ -183,7 +183,10 @@ public:
             Session->CreateAndStart(Endpoint);
             return false;
         }
-        if (FPlatformTime::Seconds() - Started > (Stop == EStop::Match ? 900.0 : (bCore494 ? 420.0 : 240.0)))
+        // The local development host takes longer to commit as the match grows.
+        // Bound all 75 choices and readbacks together. Keep the per-command budget separate.
+        constexpr double FullMatchSeconds = 30.0 * 60.0;
+        if (FPlatformTime::Seconds() - Started > (Stop == EStop::Match ? FullMatchSeconds : (bCore494 ? 420.0 : 240.0)))
         { return Finish(TEXT("Timed out. Discard the disposable game without retrying.")); }
         const auto& State = Session->GetState();
         if (bStale || Requests.bUnexpected) { return Finish(TEXT("Unexpected request or stale presentation.")); }

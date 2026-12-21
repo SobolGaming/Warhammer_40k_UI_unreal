@@ -1,4 +1,5 @@
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/LiveCoreHttpTimeouts.h"
 #include "LiveCore/DelayedSpectatorSession.h"
 #include "LiveCore/LiveCoreRuntimeData.h"
 
@@ -13522,7 +13523,7 @@ void FLiveCoreSession::Request(const FString& Verb, const FString& Path, ECreden
     Http->SetURL((State.bHandoffPending ? HandoffEndpoint : State.Endpoint) + Path); Http->SetVerb(Verb); Http->SetHeader(TEXT("Accept"), TEXT("application/json"));
     Http->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Token);
     if (!Body.IsEmpty()) { Http->SetHeader(TEXT("Content-Type"), TEXT("application/json")); Http->SetContentAsString(Body); }
-    Http->SetTimeout(bOptionalHistory ? 5.0f : (bMutation ? 120.0f : 30.0f));
+    LiveCoreProtocol::ConfigureTimeouts(*Http, bMutation, bOptionalHistory);
     Http->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnGameThread);
     const uint64 ExpectedGeneration = ++Generation;
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();

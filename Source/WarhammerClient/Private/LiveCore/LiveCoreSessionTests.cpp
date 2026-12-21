@@ -1,4 +1,5 @@
 #include "LiveCore/LiveCoreSession.h"
+#include "LiveCore/LiveCoreHttpTimeouts.h"
 #include "LiveCore/LiveCoreStratagemReview.h"
 #include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreDeploymentDraft.h"
@@ -164,6 +165,29 @@ bool LoadOverwatchControl(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Ro
     Payload->GetObjectField(TEXT("handler_payload"))->SetObjectField(TEXT("proposal_request"), Proposal);
     return true;
 }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreHttpTimeoutTest, "Warhammer.LiveCore.Unit.HttpTimeouts", LiveSessionTestFlags)
+bool FLiveCoreHttpTimeoutTest::RunTest(const FString& Parameters)
+{
+    struct FTimeoutRecorder
+    {
+        float Total = -1.0f;
+        float Idle = -1.0f;
+        void SetTimeout(float Seconds) { Total = Seconds; }
+        void SetActivityTimeout(float Seconds) { Idle = Seconds; }
+    };
+    FTimeoutRecorder Mutation, Read, History;
+    LiveCoreProtocol::ConfigureTimeouts(Mutation, true, false);
+    LiveCoreProtocol::ConfigureTimeouts(Read, false, false);
+    LiveCoreProtocol::ConfigureTimeouts(History, false, true);
+    TestEqual(TEXT("Total mutation budget"), Mutation.Total, 120.0f);
+    TestEqual(TEXT("Silent work can use the full mutation budget"), Mutation.Idle, Mutation.Total);
+    TestEqual(TEXT("Regular read budget"), Read.Total, 30.0f);
+    TestEqual(TEXT("Optional history budget"), History.Total, 5.0f);
+    TestEqual(TEXT("Regular read keeps engine activity setting"), Read.Idle, -1.0f);
+    TestEqual(TEXT("History keeps engine activity setting"), History.Idle, -1.0f);
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreEndpointTest, "Warhammer.LiveCore.Unit.Endpoint", LiveSessionTestFlags)

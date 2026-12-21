@@ -1,0 +1,62 @@
+{
+  "source": "16962d5b37ceeeac5c522f27773d64b2b9ad97d0",
+  "core": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "platform": "Windows x64 UE 5.8.3",
+  "status": "FAILED",
+  "observed": "After 58 player actions. Expected a verified, current player projection.",
+  "timing": {
+    "measurement": "Intervals between HTTP 200 command responses logged by the local Core development server. One-second clock resolution. Includes projection refreshes, viewer switches and client actions. Excludes creation and the first command interval.",
+    "responses": 59,
+    "segments": [
+      {
+        "segment": "Setup and round 1",
+        "responses": 25,
+        "medianSeconds": 4.5,
+        "maxSeconds": 10
+      },
+      {
+        "segment": "Round 2",
+        "responses": 14,
+        "medianSeconds": 8.0,
+        "maxSeconds": 18
+      },
+      {
+        "segment": "Round 3",
+        "responses": 12,
+        "medianSeconds": 14.5,
+        "maxSeconds": 26
+      },
+      {
+        "segment": "Round 4",
+        "responses": 8,
+        "medianSeconds": 23.5,
+        "maxSeconds": 32
+      }
+    ]
+  },
+  "gameplayChoicesVerified": 58,
+  "diagnosis": "POST count includes one administrator start. The server logged HTTP 200 for choice 59, then the client connection closed while the server wrote the response. Both views showed B to move in round four. No retry. The 30-second idle timeout is consistent with the failure. The aggregate test deadline had not elapsed.",
+  "startupCatalogConnectionAborts": 3,
+  "commandResponseWriteAborts": 1,
+  "run": {
+    "privatePath": ".local/development/p4match494-ingress-20261221T185512Z/result.json",
+    "sha256": "345581321a76570e62bbfb65e2cb0595383f3ffdf8ab9eabd741df8847cff6fd"
+  },
+  "report": {
+    "privatePath": ".local/development/p4match494-ingress-20261221T185512Z/report/index.json",
+    "sha256": "086b7c41e47ac7fddedab0e8913ea97ee788e9f644d2e88cc54fa3a780b4ccab"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4match494-initial-16962d5/p4match494-real-outer-stop.json",
+    "sha256": "fdc927964367419493a203a93093cdaceb61f8dbe29db9f546534b8f1f4bcc1e"
+  },
+  "views": {
+    "privatePath": ".local/development/p4match494-initial-16962d5/p4match494-diagnostic-20261221T185455Z-7dd5604f60e04a2081311ae247b11fed.json",
+    "sha256": "9e0b8e1315a52da6493d514a87829004e6c96d62debf00f01ecc1a68c1830e00"
+  },
+  "hostLog": {
+    "privatePath": ".local/development/core-host/20261221T185455Z-7dd5604f60e04a2081311ae247b11fed/stderr.log",
+    "sha256": "e4de93f8864d878254f2661e9e83fc4db4d18ebcd20f5a1879eb9a5a881c76da"
+  }
+}
