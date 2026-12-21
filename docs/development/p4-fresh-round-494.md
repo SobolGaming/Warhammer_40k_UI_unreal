@@ -4,9 +4,9 @@ Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations
 
 ### Packaged run blocked before game creation
 
-On 2026-12-21 UTC, Codex started the package from `6dc7995` at checkpoint `27e8d53` on Windows x64 with opt-in Core 49.4.0. A Windows Security request for public-network access covered the game. The [ten-minute run ended at the time limit](../plans/evidence/2026-12-21-p4round494-blocked.json). The supervisor closed the game and stopped the local host. No UI decision was submitted. The executable and all four configuration files were unchanged. V1 remains blocked and V2 was not run.
+On 2026-12-21 UTC, Codex started the package from `6dc7995` at checkpoint `27e8d53` on Windows x64 with opt-in Core 49.4.0. A Windows Security request for public-network access covered the game. The [ten-minute run ended at the time limit](../plans/evidence/2026-12-21-p4round494-blocked.json). The supervisor closed the game and stopped the local host. No UI decision was submitted. The executable and all four configuration files were unchanged. A second attempt ended at the ten-minute limit at 17:18 UTC with the same prompt and no game created. V1 was blocked and V2 was not run on both attempts.
 
-- [ ] **P4-FRESH3-Windows — Desktop owner, only if prompted.** If Windows Security asks whether to allow public networks to access **WarhammerClient**, choose **Cancel** and tell Codex the prompt is gone. The test connects to Core on `127.0.0.1` and needs no public-network permission. Codex will confirm that Session setup is unobstructed and record the UTC time and result here. If the prompt has already closed, the next run can proceed after confirming that Session setup is unobstructed. This blocks V1 and V2 only while the prompt covers the game. Codex runs both in a fresh game before merge.
+- [x] **P4-FRESH3-Windows — Desktop owner, only if prompted.** If Windows Security asks whether to allow public networks to access **WarhammerClient**, choose **Cancel** and tell Codex the prompt is gone. The test connects to Core on `127.0.0.1` and needs no public-network permission. Codex will confirm that Session setup is unobstructed and record the UTC time and result here. If the prompt has already closed, the next run can proceed after confirming that Session setup is unobstructed. This blocks V1 and V2 only while the prompt covers the game. The owner confirmed dismissal. Codex verified an unobstructed game at 2026-12-21T18:29:40.595Z and both checks then passed.
 
 ## Verified Windows copy
 
@@ -99,6 +99,8 @@ Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 $exe = (Get-Content -LiteralPath ./.local/p4round494-client-executable.txt -Raw).Trim()
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
+
+[Automated checks](../plans/evidence/2026-12-21-p4round494-native.json) and [P4-FRESH3-V1 and V2](../plans/evidence/2026-12-21-p4round494-visible.json) passed. Reproduction is optional.
 
 ## P4-FRESH3-V1 — Create and deploy
 
