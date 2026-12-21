@@ -232,6 +232,22 @@ bool FLiveCoreBlessingsIsolation494Test::RunTest(const FString& Parameters)
     };
     Change(TEXT("Other faction"), Offer.Data, TEXT("faction_id"), MakeShared<FJsonValueString>(TEXT("black-templars")));
     Change(TEXT("Wrong round"), Offer.View, TEXT("battle_round"), MakeShared<FJsonValueNumber>(1));
+    TestTrue(TEXT("An inconsistent round hides turn details but preserves the actor's finite choices"),
+        !State.BattleTurn && State.PlayerHeader() == TEXT("PLAYER A") && Offer.Generic());
+    TestTrue(TEXT("Consistent round restores the header and annotations"),
+        Offer.Read() && State.BattleTurn && State.CurrentBlessings());
+    FOffer Waiting;
+    if (!Waiting.Build(*this)) { return false; }
+    Waiting.View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("The waiting player can see the confirmed round"), Waiting.Read() &&
+        Waiting.State.BattleTurn && Waiting.State.Options.IsEmpty());
+    Waiting.View->SetNumberField(TEXT("battle_round"), 1);
+    TestTrue(TEXT("The waiting player cannot see a contradictory round or another player's choices"),
+        Waiting.Read() && !Waiting.State.BattleTurn && Waiting.State.PlayerHeader() == TEXT("PLAYER B") &&
+        Waiting.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && Waiting.State.Options.IsEmpty());
+    Waiting.View->SetNumberField(TEXT("battle_round"), 2);
+    Waiting.Pair->SetNumberField(TEXT("battle_round"), 1);
+    TestTrue(TEXT("A stale option cannot assert the current round"), Waiting.Read() && !Waiting.State.BattleTurn);
     Change(TEXT("Wrong actor copy"), Offer.Pair, TEXT("player_id"), MakeShared<FJsonValueString>(TEXT("player-b")));
     Change(TEXT("Stale board"), Offer.View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction")),
         TEXT("request_id"), MakeShared<FJsonValueString>(TEXT("old")));

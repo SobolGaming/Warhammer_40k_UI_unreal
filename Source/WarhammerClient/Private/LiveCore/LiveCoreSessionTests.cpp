@@ -442,6 +442,36 @@ bool FLiveCorePlayerHeaderMetadataTest::RunTest(const FString&)
     TestTrue(TEXT("Conflicting proposal actor"), ViewerOnly());
     Proposal->SetStringField(TEXT("actor_id"), TEXT("player-b"));
     TestTrue(TEXT("Consistent fresh projection restores turn with reversed player order"), C.Read() && C.State.BattleTurn);
+    C.View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("Reaction still belongs to A's turn"), ViewerOnly());
+    C.View->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    C.View->SetNumberField(TEXT("battle_round"), 2);
+    TestTrue(TEXT("Reaction still belongs to round one"), ViewerOnly());
+    C.View->SetNumberField(TEXT("battle_round"), 1);
+    const auto Payload = C.Pending->GetObjectField(TEXT("payload"));
+    const auto Timing = Payload->GetObjectField(TEXT("reaction_window"))->GetObjectField(TEXT("timing_window"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    Timing->SetStringField(TEXT("game_id"), TEXT("other-game"));
+    TestTrue(TEXT("Wrong timing game"), ViewerOnly());
+    Timing->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    Context->SetStringField(TEXT("phase"), TEXT("charge"));
+    TestTrue(TEXT("Conflicting context phase"), ViewerOnly());
+    Context->SetStringField(TEXT("phase"), TEXT("movement"));
+    const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+    Trigger->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("Conflicting trigger owner"), ViewerOnly());
+    Trigger->RemoveField(TEXT("active_player_id"));
+    TestTrue(TEXT("Valid reaction restored"), C.Read() && C.State.BattleTurn);
+    FPlayerHeaderControl Acting;
+    if (!Acting.Initialize(*this) || !TestTrue(TEXT("Reacting viewer"),
+        Acting.Read(TEXT("player-b")) && Acting.State.BattleTurn)) { return false; }
+    Acting.View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("No false turn on the acting path"), Acting.Read(TEXT("player-b")) &&
+        !Acting.State.BattleTurn && Acting.State.PlayerHeader() == TEXT("PLAYER B"));
+    Acting.View->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    Acting.View->SetNumberField(TEXT("battle_round"), 2);
+    TestTrue(TEXT("No false round on the acting path"), Acting.Read(TEXT("player-b")) &&
+        !Acting.State.BattleTurn && Acting.State.PlayerHeader() == TEXT("PLAYER B"));
     // Switch to a finite decision. The new turn and actor come from the projection alone.
     C.View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
     C.View->SetNumberField(TEXT("battle_round"), 2);

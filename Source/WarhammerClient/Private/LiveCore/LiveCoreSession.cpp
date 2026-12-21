@@ -10352,10 +10352,10 @@ static TSharedPtr<const FLiveCoreBattleTurn> ReadBattleTurn(const TSharedPtr<FJs
     const FLiveCoreState& State, const FString& Actor, bool bParameterized)
 {
     TArray<FString> Players;
-    FString Owner, Phase;
-    int64 Round;
+    FString Owner, Phase, Game;
+    int64 Round = 0;
     const auto Interaction = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
-    if (!KnownPlayer(Actor) || Exact(State.RequestId, TEXT("hidden-request")) ||
+    if (!String(View, TEXT("game_id"), Game) || Game.IsEmpty() || !KnownPlayer(Actor) || Exact(State.RequestId, TEXT("hidden-request")) ||
         !IsString(Interaction, TEXT("request_id"), *State.RequestId) ||
         !StringIds(View, TEXT("player_ids"), Players) || Players.Num() != 2 ||
         !KnownPlayer(Players[0]) || !KnownPlayer(Players[1]) ||
@@ -10366,14 +10366,76 @@ static TSharedPtr<const FLiveCoreBattleTurn> ReadBattleTurn(const TSharedPtr<FJs
         // Reserve at most two digits in the compact header, independent of game length.
         !Revision(View, TEXT("battle_round"), Round) || Round < 1 || Round > 99)
     { return {}; }
+    // Both viewers can read the current request. A waiting viewer never runs the
+    // actor's command validators, so check any duplicate turn fields here too.
+    const auto Pending = Object(View, TEXT("pending_decision"));
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Consistent = [&](const TSharedPtr<FJsonObject>& Copy)
+    {
+        return Copy && (!Field(Copy, TEXT("game_id")) || IsString(Copy, TEXT("game_id"), *Game)) &&
+            (!Field(Copy, TEXT("battle_round")) || MatchesInteger(Copy, TEXT("battle_round"), Round)) &&
+            (!Field(Copy, TEXT("phase")) || IsString(Copy, TEXT("phase"), *Phase)) &&
+            (!Field(Copy, TEXT("active_player_id")) || IsString(Copy, TEXT("active_player_id"), *Owner));
+    };
+    if (!Consistent(Payload)) { return {}; }
     if (bParameterized)
     {
         const auto Proposal = Object(View, TEXT("pending_proposal"));
-        if (!IsString(Proposal, TEXT("request_id"), *State.RequestId) ||
-            !IsString(Proposal, TEXT("decision_type"), *State.RequestType) || !IsString(Proposal, TEXT("actor_id"), *Actor))
-        { return {}; }
+        const auto MatchesRequest = [&](const TSharedPtr<FJsonObject>& Copy)
+        {
+            return IsString(Copy, TEXT("request_id"), *State.RequestId) &&
+                IsString(Copy, TEXT("decision_type"), *State.RequestType) && IsString(Copy, TEXT("actor_id"), *Actor);
+        };
+        if (!MatchesRequest(Proposal) || !Consistent(Proposal)) { return {}; }
+        bool bInterrupt = false;
+        Boolean(Payload, TEXT("interrupts_parent"), bInterrupt);
+        if (bInterrupt || (Field(Payload, TEXT("reaction_window")) && !Null(Payload, TEXT("reaction_window"))))
+        {
+            const auto Timing = Object(Object(Payload, TEXT("reaction_window")), TEXT("timing_window"));
+            const auto Descriptor = Object(Timing, TEXT("descriptor"));
+            const auto SameTurn = [&](const TSharedPtr<FJsonObject>& Copy)
+            {
+                return IsString(Copy, TEXT("game_id"), *Game) && MatchesInteger(Copy, TEXT("battle_round"), Round) &&
+                    IsString(Copy, TEXT("phase"), *Phase) && IsString(Copy, TEXT("active_player_id"), *Owner);
+            };
+            const auto SameTrigger = [&](const TSharedPtr<FJsonObject>& Trigger)
+            {
+                return Consistent(Trigger) && (!Field(Trigger, TEXT("reacting_player_id")) ||
+                    IsString(Trigger, TEXT("reacting_player_id"), *Actor));
+            };
+            if (!SameTurn(Timing) || !Consistent(Descriptor) || !IsString(Descriptor, TEXT("phase"), *Phase) ||
+                !IsString(Object(Payload, TEXT("parent")), TEXT("phase"), *Phase) ||
+                !SameTrigger(Object(Descriptor, TEXT("metadata")))) { return {}; }
+            for (const auto& Copy : {Proposal, Object(Payload, TEXT("proposal_request")),
+                     Object(Object(Payload, TEXT("handler_payload")), TEXT("proposal_request"))})
+            {
+                const auto Context = Object(Copy, TEXT("context"));
+                if (!MatchesRequest(Copy) || !Consistent(Copy) || !SameTurn(Context) || !IsString(Context, TEXT("player_id"), *Actor) ||
+                    !SameTrigger(Object(Context, TEXT("trigger_payload")))) { return {}; }
+            }
+        }
+        else if (Field(Proposal, TEXT("context")) && !Consistent(Object(Proposal, TEXT("context")))) { return {}; }
     }
-    else if (!Null(View, TEXT("pending_proposal"))) { return {}; }
+    else
+    {
+        if (!Null(View, TEXT("pending_proposal"))) { return {}; }
+        if (Exact(State.RequestType, TEXT("select_faction_rule_battle_round_option")))
+        {
+            const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+            if (!MatchesInteger(Payload, TEXT("battle_round"), Round) || !IsString(Payload, TEXT("phase"), *Phase) ||
+                !IsString(Payload, TEXT("game_id"), *Game) || !Array(Pending, TEXT("options"), Options)) { return {}; }
+            const auto Roll = Object(Object(Payload, TEXT("roll_state")), TEXT("original_result"));
+            const auto Spec = Object(Roll, TEXT("spec"));
+            if (Field(Spec, TEXT("actor_id")) && !IsString(Spec, TEXT("actor_id"), *Actor)) { return {}; }
+            for (const auto& Option : *Options)
+            {
+                if (!Option || Option->Type != EJson::Object) { return {}; }
+                const auto Data = Object(Option->AsObject(), TEXT("payload"));
+                if (!Consistent(Data) || (Field(Data, TEXT("player_id")) &&
+                    !IsString(Data, TEXT("player_id"), *Actor))) { return {}; }
+            }
+        }
+    }
     return MakeShared<FLiveCoreBattleTurn>(FLiveCoreBattleTurn{
         State.SessionId, State.ViewerPlayerId, State.RequestId, State.RequestType, State.Phase,
         State.ProjectionRevision, State.ProjectionVersion, State.DecisionPresentation,
