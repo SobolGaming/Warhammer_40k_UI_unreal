@@ -1,0 +1,220 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "624a3c413445c470c8d3c2f65f5f2c786cba5d1e",
+  "criteria": "d327d04c985cfd5c3cd2bdc94a3ff246412b5c31",
+  "runtimeSource": "01e2ba57c45fb3d12c86c3c9210da262705610e0",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1004430513,
+    "executableSha256": "88c753064d6ee05597fe6aed0fd6760d24984a3db51bf9bcd19704b9dfea74f9",
+    "inventory": {
+      "privatePath": ".local/development/p5punishment494-outside-copy.json",
+      "sha256": "7ba07602367e72bbeb4cf5fa644f1fcf75ef74d960f5fa77367a9970231e29c3"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5punishment494-package-result.json",
+      "sha256": "2bcb518a7051543adbaeb02faacaa8f0af3f22a5242bc8fc842ded118d400f27"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T132315Z-ac01ad05/uat-stdout.log",
+      "sha256": "37b19cd6d40accd699c8df7194e8c8f8e034fc571d231218d0ef4f24ec422254"
+    },
+    "startedUtc": "2026-12-21T13:23:15.5805650Z",
+    "finishedUtc": "2026-12-21T13:24:24.5053121Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5punishment494-offline.json",
+    "sha256": "cb083208ba162b2ab85b20b1a69649f6065bc212d5994aa150129f91d42fc3e7"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T132609Z-6bf3d8078bfb4d0c88692b2634f6e8af/result.json",
+        "sha256": "f838aede16b3067b50b6e9b1c901702c3f9d03049bdc9445ed2af9508266d826"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T132620Z-16c5dad42e1b4e8faf1aee0cd8776e92/result.json",
+        "sha256": "f52bd048f535adae88f3ff29aeb13b17259136935f3d19b033883867d8d98d0a"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T132621Z-3ae7d36e02284a649681ede81b58f6e8/receipt.json",
+        "sha256": "70fe63963a188a0b54ca2ff92fe299a43ae44874cea290382cdb7f6662f490bc"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 302,
+      "report": {
+        "privatePath": ".local/development/p5punishment494-unit-20261221T132429Z/result.json",
+        "sha256": "7123311952043dd2a1b2dcb211c112caf145414fa5d3ef4db428688bf5c6dbff"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T132719Z-4dc39bc0efd0452e86fe51e76c4a1ad0/result.json",
+        "sha256": "d47c5c7233fadaadb283fb5950d8a6facc0c8dea1dc6187f9a2ad77ad93c90d0"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5punishment494-attach-result.json",
+        "sha256": "282d000111a15c203520739b8e05f647b4702759be5efdc41339b61ea38c3ac7"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T132703Z-7cbdc2e8a01a424b9b494f3a11bf3a88/receipt.json",
+        "sha256": "2be7b26e2202bc7ba373a1be7d291605877599fc1506b1c60d2292282beacff9"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T132745Z-054abf7ad81d43d7a1bcefbb3fb7705c/result.json",
+        "sha256": "47eb8761b11232b74fb0905ee2ccb994d6e2c6dd6ab142ad831592041bb67960"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T132746Z-17d0970554a4433fb2caa58793e770db/receipt.json",
+        "sha256": "f7b877559c8d11c2a082677e827fa638098691fdfded145f97fd8a9749000652"
+      }
+    },
+    "Punishment494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5punishment494-ingress-20261221T132957Z/result.json",
+        "sha256": "60521032f7d4c1c7711856d442a002e7f22923fab7a829676cd0cce352501986"
+      },
+      "resultSummary": "PASS - both histories confirm A condemned B's Fulgrim once, 1 CP and 0 VP each, unchanged Warlords and B's unanswered ability choice during A's Command phase.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5punishment494-real-recovery-check.json",
+        "sha256": "99c5939af5390b08547f426b80ea3039f2bd1d4bdfd7b252e64374cc997de520"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T132832Z-a95dbe16324846e1ba962bf29fc30203/receipt.json",
+        "sha256": "ec383263f766b72a0d293add4062f2a72798bb34272aecdd9da57ab6bdad060c"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1042,
+    "report": {
+      "privatePath": ".local/development/p5punishment494-verifier.json",
+      "sha256": "e9efb09bb12c0df0197c6361521b3394a8702241db6690dca9b9329731d9f92f"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1608,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5punishment494-code.md",
+      "sha256": "31b1ecbb42730fa6986e227890a8cb905cad5674c8778a627093d352e5c3a638"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5punishment494-req.md",
+      "sha256": "f7f6983e83c6973d733aefb92241fc274053563e9ff8dbd96be80212d23f756e"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-punishment-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview75f53a2": {
+    "runtimeSource": "75f53a246b9498dbecbd287fde9b762b58a0df25",
+    "code": {
+      "privatePath": ".local/development/p5punishment494-initial-75f53a2/p5punishment494-code.md",
+      "sha256": "7294fb1b0a355a2794d284ba38c86ddd8b9e7a7c5bd9348b2681fd8db83bb79e"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5punishment494-initial-75f53a2/p5punishment494-req.md",
+      "sha256": "12bb7a8a61c1f55cd485667750c18ac7a1dad9b8a09ce89447f2bcc3c1b1fc49"
+    },
+    "result": "Both reviews requested changes to round validation. CODE also identified other valid offers losing their controls."
+  },
+  "earlierReview3af98a9": {
+    "runtimeSource": "3af98a9569107dfcc70661d05ad4f7df95ac14dc",
+    "code": {
+      "privatePath": ".local/development/p5punishment494-initial-3af98a9/p5punishment494-code.md",
+      "sha256": "5da7c97c5711e7cd24631b895840c8d98ee5e8bbc25b8af6832b5f67ddd9ce98"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5punishment494-initial-3af98a9/p5punishment494-req.md",
+      "sha256": "81d11999a2441a6d165e8b7ee7607fd13ff31cb8a37977f277ffdabf8eeac47f"
+    },
+    "result": "Both audits found the alternate detachment blocked. CODE also found reversed player order blocked and requirements found an inconsistent extra roster row could restore a malformed control."
+  },
+  "earlierReview0aa3bc6": {
+    "runtimeSource": "0aa3bc691bcf053c532453e13370ad66aa0ab99f",
+    "code": {
+      "privatePath": ".local/development/p5punishment494-initial-0aa3bc6/p5punishment494-code.md",
+      "sha256": "38c3f41447dd17dd9c80a88ae93b23994cadb5e4e62c4f8ec5b9d701fc36e369"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5punishment494-initial-0aa3bc6/p5punishment494-req.md",
+      "sha256": "f3ba79dd76f00c0f065046cc3f4c7f16da7f95d28029e16486a729a19d4692ae"
+    },
+    "result": "Both reviews found a lost July option. Requirements also found double null choice kinds could expose a generic button."
+  },
+  "earlierReviewf8bcd17": {
+    "runtimeSource": "f8bcd17b540dfed22b2fd68713c2ecbda3bd7697",
+    "code": {
+      "privatePath": ".local/development/p5punishment494-initial-f8bcd17/p5punishment494-code.md",
+      "sha256": "60ff929caa9356e0994d3c0fc84f87a93f4b0bdb4bfb015ea273bb8b9700ed44"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5punishment494-initial-f8bcd17/p5punishment494-req.md",
+      "sha256": "c978182b133a68bb4fce938de5818092e9a2e802bd956da8792a81d68c89ff09"
+    },
+    "result": "CODE passed. Requirements found a malformed target label could restore a generic option when both payloads lacked a choice kind."
+  },
+  "earlierReviewc14a030": {
+    "runtimeSource": "c14a030674d0fc592195851c937371fc7768c257",
+    "code": {
+      "privatePath": ".local/development/p5punishment494-initial-c14a030/p5punishment494-code.md",
+      "sha256": "9d3f6338838599d6a37898e37eba99bb3633c47e028476682f658e0daac92c0d"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5punishment494-initial-c14a030/p5punishment494-req.md",
+      "sha256": "ba47607adb9013b5362f7c1bc53f844350bcf77d650ab554ea14cb4a0c92c398"
+    },
+    "result": "Requirements passed. CODE found a valid reserve setup could lose its only option."
+  },
+  "limits": "Windows x64 with Core 49.4.0. A’s first Punishment choice with a single fallback enemy. No other target set, subsequent ability, scoring or Linux claim.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T132832Z-a95dbe16324846e1ba962bf29fc30203/stderr.log",
+      "sha256": "8808ede2bdb007dc4cb8c4e386f0259ce591960cb72b505c04c5973ed9fe403a"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}
