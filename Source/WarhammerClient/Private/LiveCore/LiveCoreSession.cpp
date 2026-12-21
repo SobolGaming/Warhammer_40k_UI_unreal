@@ -9843,17 +9843,17 @@ static bool Mentions(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJson
     // target payloads. A null, empty or missing kind cannot hide the offer.
     FString Kind;
     const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
-    const bool bAssigned = Exact(State.RequestType, Type) &&
+    const bool bPrimary = Exact(State.RequestType, Type);
+    const bool bAssigned = bPrimary && Exact(State.ViewerPlayerId, TEXT("player-a")) &&
         Array(Object(View, TEXT("mission_setup")), TEXT("primary_mission_assignments"), Rows) &&
         Rows->ContainsByPredicate([](const auto& Value)
         {
             return Value->Type == EJson::Object && IsString(Value->AsObject(), TEXT("player_id"), TEXT("player-a")) &&
                 IsString(Value->AsObject(), TEXT("primary_mission_id"), Mission);
         });
-    const bool bIssuedEnemy = Exact(State.RequestType, Type) &&
-        (bAssigned || !String(Payload, TEXT("choice_kind"), Kind) || Kind.TrimStartAndEnd().IsEmpty()) &&
+    const bool bIssuedEnemy = bPrimary && (!String(Payload, TEXT("choice_kind"), Kind) || Kind.TrimStartAndEnd().IsEmpty()) &&
         State.Options.ContainsByPredicate([](const auto& Item) { return Exact(Item.Label, TEXT("Select court-b:fulgrim")); });
-    if ((!bMission && !bIssuedEnemy) || OtherPack(View, Payload, Options)) { return false; }
+    if ((!bAssigned && !bMission && !bIssuedEnemy) || OtherPack(View, Payload, Options)) { return false; }
 
     // A different army can face the same enemy. Preserve other rosters'
     // generic controls, but do not let a missing roster or a mismatched
@@ -9869,6 +9869,8 @@ static bool Mentions(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJson
             { return Exact(Model.OwnerPlayerId, Roster.PlayerId) && Exact(Model.PlacedUnitId, UnitId); }))
         { return false; }
     }
+    // The mission belongs to A. On the scoped board, even a corrupted
+    // label and two absent target payloads must go through the reader.
     return bIssuedEnemy || bTarget || (Exact(State.ViewerPlayerId, TEXT("player-a")) && State.Models.Num() == 2 &&
         State.Models.ContainsByPredicate([](const auto& Model) { return Exact(Model.PlacedUnitId, Enemy); }));
 }

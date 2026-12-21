@@ -2028,13 +2028,18 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             if (!Test.TestTrue(TEXT("A stale click sends no POST for the inconsistent offer"),
                 Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
             State = Original;
-            if (!Test.TestTrue(TEXT("A null kind in both payloads must not restore a button"),
-                LiveCorePledgeTest::Read(State, LiveCorePunishmentTest::Projection(true)) && State.Options.IsEmpty() &&
-                State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment)) { return false; }
-            Client->SelectOfferedOption(Selected);
-            if (!Test.TestTrue(TEXT("Missing target context sends no POST"),
-                Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
-            State = Original;
+            const FString Missing = LiveCorePunishmentTest::Projection(true);
+            for (const TCHAR* Label : {TEXT("Select court-b:fulgrim"), TEXT("Select court-a:fulgrim"), TEXT("Choose")})
+            {
+                const FString Changed = Missing.Replace(TEXT("Select court-b:fulgrim"), Label, ESearchCase::CaseSensitive);
+                if (!Test.TestTrue(TEXT("Assignment identifies the choice even if both payloads and label are bad"),
+                    LiveCorePledgeTest::Read(State, Changed) && State.Options.IsEmpty() &&
+                    State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment)) { return false; }
+                Client->SelectOfferedOption(Selected);
+                if (!Test.TestTrue(TEXT("Missing target context sends no POST"),
+                    Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
+                State = Original;
+            }
             const auto RejectStale = [&]()
             {
                 const FString Choice = State.Options[0].Id;
