@@ -585,6 +585,7 @@ public:
                     if (V.MissionReplacement.IsSet()) { return FText::FromString(TEXT("End of Command")); }
                     if (V.NewOrders.IsSet()) { return FText::FromString(TEXT("New Orders")); }
                     if (V.CurrentBlessings()) { return FText::FromString(TEXT("Blessings of Khorne")); }
+                    if (V.CurrentPunishment()) { return FText::FromString(TEXT("Punishment")); }
                     if (V.TacticalDraw.IsSet()) { return FText::FromString(TEXT("Draw Tactical missions")); }
                     if (V.ScoutAttackRoll.IsSet())
                     { return FText::FromString(V.ScoutAttackRoll->bWound ? TEXT("Bolt rifle wound roll") : TEXT("Bolt rifle hit roll")); }
@@ -869,6 +870,8 @@ public:
                             return FText::FromString(TEXT("Unsupported or incomplete Goaded to Fury reaction. Refresh to check the choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedScoutAllocation:
                             return FText::FromString(TEXT("Cannot verify these Scouts. Refresh to check the current model choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedPunishment:
+                            return FText::FromString(TEXT("Cannot verify the Punishment target. Refresh to check the current choice."));
                         case ELiveCoreDecisionPresentation::UnsupportedMissionReplacement:
                             return FText::FromString(TEXT("Cannot verify the replacement. Refresh to check your missions."));
                         case ELiveCoreDecisionPresentation::UnsupportedNewOrders:
@@ -1051,6 +1054,7 @@ public:
                                 return FText::FromString(TEXT("Keep your missions for free or use New Orders once per battle to discard one and draw another. Base cost 1 CP. Submit now applies your choice immediately."));
                             }
                             if (const auto* Offer = Value.CurrentBlessings()) { return FText::FromString(Offer->Summary); }
+                            if (const auto* Offer = Value.CurrentPunishment()) { return FText::FromString(Offer->Summary); }
                             if (Value.TacticalDraw.IsSet())
                             {
                                 return FText::FromString(TEXT("Submit now draws your missions immediately. Open Session to read the full names of your active cards."));

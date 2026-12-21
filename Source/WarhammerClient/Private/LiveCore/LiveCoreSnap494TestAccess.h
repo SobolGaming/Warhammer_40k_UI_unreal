@@ -30,6 +30,7 @@ inline constexpr TCHAR HeroicGame[] = TEXT("WH_P5HEROIC494_DISPOSABLE_SESSION");
 inline constexpr TCHAR BlessingChoiceGame[] = TEXT("WH_P5BLESSINGCHOICE494_DISPOSABLE_SESSION");
 inline constexpr TCHAR BlessingsSecondGame[] = TEXT("WH_P5BLESSINGS494_DISPOSABLE_SESSION");
 inline constexpr TCHAR PledgeGame[] = TEXT("WH_P5PLEDGE494_DISPOSABLE_SESSION");
+inline constexpr TCHAR PunishmentGame[] = TEXT("WH_P5PUNISHMENT494_DISPOSABLE_SESSION");
 inline constexpr TCHAR HeroicPaidGame[] = TEXT("WH_P5HEROICPAID494_DISPOSABLE_SESSION");
 inline constexpr TCHAR PairMoveGame[] = TEXT("WH_P4CHARGEPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ChargePairGame[] = TEXT("WH_P5CHARGEPAIR494_DISPOSABLE_SESSION");
@@ -65,6 +66,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         Exact(Variable, BlessingChoiceGame) || Exact(Variable, FightPairGame)) ? TEXT("session-p5chargepair494-") :
         Exact(Variable, ReserveSquadGame) ? TEXT("session-squad494-") :
         Exact(Variable, PledgeGame) ? TEXT("session-p5pledge494-") :
+        Exact(Variable, PunishmentGame) ? TEXT("session-p5punishment494-") :
         bDualReserve ? TEXT("session-dual494-") :
         (Exact(Variable, TacticalGame) || Exact(Variable, OrdersGame) || Exact(Variable, ReplaceGame) || Exact(Variable, ShootingSkipGame))
         ? TEXT("session-p5ow494-") : TEXT("session-p5owuse494-");
@@ -77,7 +79,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
     const TCHAR* Games[] = {FightPairGame, ImpactPairGame, PairMoveGame, PairDeclineGame, ChargePairGame, SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
         AllocateGame, RerollGame, AssaultGame, SquadGame, SoloScoutGame, ShortSquadGame, FullSquadGame, FullOrderGame, AssaultOrderGame, NormalOrderGame, SecondHitGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
         ReserveMethodGame, ReserveDeepGame, ReserveStrategicGame, ReserveSquadGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION"),
-        HeroicGame, HeroicPaidGame, PledgeGame, BlessingsSecondGame, BlessingChoiceGame, ShootingSkipGame,
+        HeroicGame, HeroicPaidGame, PledgeGame, PunishmentGame, BlessingsSecondGame, BlessingChoiceGame, ShootingSkipGame,
         NormalVolleyGame, TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
     {
