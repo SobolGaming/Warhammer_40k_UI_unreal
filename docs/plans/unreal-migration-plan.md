@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 588, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 589, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-MSN1 — Explain and submit a Punishment target in Command
+
+[PR #145](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/145) merged at 2026-12-21 12:49:40 UTC as `624a3c413445c470c8d3c2f65f5f2c786cba5d1e`. Branch `codex/p5-punishment-494` starts there. Continue from [A’s Coterie pledge](../development/p5-pledge-quantity-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Explain A’s issued Punishment choice when B’s Fulgrim is the only fallback target. Identify the enemy using the public offer and current board. Keep submission explicit and immediate.
+- [ ] Validate the request, actor, mission and selection. Test inconsistent identities, stale state and handoffs. Preserve other primary choices and the default Core profile.
+- [ ] Verify the one submitted target in both histories. Check both Warlords, unchanged CP and VP and B’s ability choice during A’s Command phase.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Punishment game.
+- [ ] **P5-MSN1-V1 — Inspect the enemy.** Verify the enemy Warlord and fallback information. Check refresh, both handoffs, B’s waiting screen and A’s return with no accepted actions.
+- [ ] **P5-MSN1-V2 — Select the target.** Submit once, check the committed HTTP 200 result and the unchanged points. Check that B can act during A’s turn. Leave B’s three options unanswered and verify both public histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-punishment-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Other target sets and Linux remain open.
 
 ## P5-QTY1 — Review and submit the opening Coterie pledge
 
