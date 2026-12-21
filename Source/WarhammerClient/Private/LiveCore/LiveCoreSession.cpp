@@ -9794,20 +9794,50 @@ static bool Mentions(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJson
     };
     bool bMission = IsPunishment(Payload);
     bool bTarget = ExactStrings(Payload, TEXT("legal_target_ids"), {Enemy});
-    bool bOpening = MatchesInteger(View, TEXT("battle_round"), 1) || MatchesInteger(Payload, TEXT("battle_round"), 1);
+    // Only consistent, exact rounds can identify a later turn. Missing or
+    // noninteger copies must still reach the strict reader for this offer.
+    int64 Round = 0;
+    bool bSameRound = Revision(View, TEXT("battle_round"), Round) && Round > 0 &&
+        MatchesInteger(Payload, TEXT("battle_round"), Round);
+    const auto Preferred = [](const TSharedPtr<FJsonObject>& Row)
+    {
+        bool bFallback = true;
+        return IsString(Row, TEXT("choice_kind"), Choice) && IsString(Row, TEXT("primary_mission_id"), Mission) &&
+            IsString(Row, TEXT("source_descriptor_id"), Descriptor) &&
+            Boolean(Row, TEXT("used_fallback_candidates"), bFallback) && !bFallback;
+    };
+    bool bPreferred = Preferred(Payload);
     for (const auto& Value : Options)
     {
         const auto Row = Object(Value->AsObject(), TEXT("payload"));
         bMission |= IsPunishment(Row);
         bTarget |= ExactStrings(Row, TEXT("legal_target_ids"), {Enemy});
-        bOpening |= MatchesInteger(Row, TEXT("battle_round"), 1);
+        bSameRound &= MatchesInteger(Row, TEXT("battle_round"), Round);
+        bPreferred &= Preferred(Row);
+    }
+    if (bSameRound && (Round > 1 || bPreferred)) { return false; }
+
+    const bool bMissingPayload = Exact(State.RequestType, Type) && !Field(Payload, TEXT("choice_kind")) &&
+        State.Options.ContainsByPredicate([](const auto& Item) { return Exact(Item.Label, TEXT("Select court-b:fulgrim")); });
+    if (!bMission && !bMissingPayload) { return false; }
+
+    // A different army can face the same enemy. Preserve other rosters'
+    // generic controls, but do not let a missing roster or a mismatched
+    // army ID downgrade this two-Warlord board to unguarded buttons.
+    for (const auto& Roster : State.PublicArmyRosters)
+    {
+        if (Roster.UnitSelectionIds.Num() > 1) { return false; }
+        if (Roster.UnitSelectionIds.Num() != 1) { continue; }
+        const FString UnitId = Roster.ArmyId + TEXT(":") + Roster.UnitSelectionIds[0];
+        if (!Exact(UnitId, Exact(Roster.PlayerId, TEXT("player-a")) ? TEXT("court-a:fulgrim") : Enemy) &&
+            State.Models.ContainsByPredicate([&](const auto& Model)
+            { return Exact(Model.OwnerPlayerId, Roster.PlayerId) && Exact(Model.PlacedUnitId, UnitId); }))
+        { return false; }
     }
     // Losing both payloads must not turn this same issued target into a generic button.
-    if (bOpening && Exact(State.RequestType, Type) && !Field(Payload, TEXT("choice_kind")) &&
-        State.Options.ContainsByPredicate([](const auto& Item) { return Exact(Item.Label, TEXT("Select court-b:fulgrim")); }))
-    { return true; }
-    return bOpening && bMission && (bTarget || (Exact(State.ViewerPlayerId, TEXT("player-a")) && State.Models.Num() == 2 &&
-        State.Models.ContainsByPredicate([](const auto& Model) { return Exact(Model.PlacedUnitId, Enemy); })));
+    if (bMissingPayload) { return true; }
+    return bTarget || (Exact(State.ViewerPlayerId, TEXT("player-a")) && State.Models.Num() == 2 &&
+        State.Models.ContainsByPredicate([](const auto& Model) { return Exact(Model.PlacedUnitId, Enemy); }));
 }
 
 static bool MatchesBoard(const FLiveCoreState& State, const FLiveCorePunishment& Offer)

@@ -1524,6 +1524,17 @@ bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
         .Replace(TEXT("consecrate_condemnation"), TEXT("consecrate_objective"), ESearchCase::CaseSensitive);
     TestTrue(TEXT("Other primary choices remain generic"), Read(State, Other) && Generic());
 
+    const FString Preferred = Wire.Replace(TEXT(R"("used_fallback_candidates":true)"),
+        TEXT(R"("used_fallback_candidates":false)"), ESearchCase::CaseSensitive);
+    TestTrue(TEXT("Core can prefer the same target"), Read(State, Preferred) && Generic());
+    const FString Later = Wire.Replace(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":2)"))
+        .Replace(TEXT("round-01"), TEXT("round-02"));
+    TestTrue(TEXT("Later turns retain their finite choice"), Read(State, Later) && Generic());
+    TestTrue(TEXT("A different army can face the same target"),
+        Read(State, Wire.Replace(TEXT("court-a"), TEXT("court-alpha"), ESearchCase::CaseSensitive)) && Generic());
+    TestTrue(TEXT("Other enemy rosters retain their finite choice"),
+        Read(State, Wire.Replace(TEXT("court-b"), TEXT("court-beta"), ESearchCase::CaseSensitive)) && Generic());
+
     const auto Block = [&](const TCHAR* Before, const TCHAR* After)
     {
         const FString Changed = Wire.Replace(Before, After, ESearchCase::CaseSensitive);
@@ -1546,7 +1557,17 @@ bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
     Block(TEXT("purge-the-foe"), TEXT("other"));
     Block(TEXT("punishment_condemnation"), TEXT("consecrate_objective"));
     Block(TEXT(R"("subject_id":null)"), TEXT(R"("subject_id":"extra")"));
-    Block(TEXT(R"("used_fallback_candidates":true)"), TEXT(R"("used_fallback_candidates":false)"));
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":1.0)"));
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":null)"));
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":0)"));
+    Block(TEXT(R"("battle_round":1,)"), TEXT(""));
+    Block(TEXT(R"("battle_round":1,"phase")"), TEXT(R"("battle_round":2,"phase")"));
+    Block(TEXT(R"("army_id":"court-a")"), TEXT(R"("army_id":"court-alpha")"));
+    const TCHAR* Flag = TEXT(R"("used_fallback_candidates":true)");
+    const int32 LastFlag = Wire.Find(Flag, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+    TestTrue(TEXT("Disagreeing fallback flags cannot enable a generic command"), LastFlag != INDEX_NONE &&
+        Read(State, Wire.Left(LastFlag) + Wire.Mid(LastFlag).Replace(Flag, TEXT(R"("used_fallback_candidates":false)"))) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment && State.Options.IsEmpty());
     Block(TEXT(R"("used_fallback_candidates":true)"), TEXT(R"("used_fallback_candidates":1)"));
     Block(TEXT("primary-turn-start:game-test"), TEXT("primary-turn-start:other"));
     Block(TEXT(R"("selected_target_ids":[])"), TEXT(R"("selected_target_ids":["court-b:fulgrim"])"));
