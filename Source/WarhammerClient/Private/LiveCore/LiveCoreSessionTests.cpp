@@ -2781,6 +2781,8 @@ bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
     View->SetObjectField(TEXT("model_display_by_id"), Cards);
     FLiveCoreState State;
     const FString Session = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    State.SessionId = Session;
     auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a"), TEXT("game-1")); };
     using Location = ELiveCoreUnitLocation;
     if (!TestTrue(TEXT("Bind exact options despite shared labels, keeping issued order and unplaced members off-board"),
@@ -2839,6 +2841,9 @@ bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
         Read() && State.Options.Num() == 3 && State.Options[1].Id == TEXT("Bravo") && !Inspectable());
     Cards->SetObjectField(TEXT("m3"), Card);
     Block(TEXT("Additional unit claim"), Units, TEXT("extra"), MakeShared<FJsonValueObject>(Unit), 1);
+    const auto Conflict = MakeShared<FJsonObject>();
+    Conflict->SetArrayField(TEXT("model_instance_ids"), {StringValue(TEXT("m3")), StringValue(TEXT("m3"))});
+    Block(TEXT("Malformed lists still conflict"), Units, TEXT("extra"), MakeShared<FJsonValueObject>(Conflict), 1);
     Block(TEXT("Additional member claim"), Cards, TEXT("extra"), MakeShared<FJsonValueObject>(Card), 1);
     TestTrue(TEXT("Restoring the cards restores inspection"), Read() && Inspectable());
     Block(TEXT("Incomplete inventory"), Payload, TEXT("model_instance_ids"), Ids(TEXT("m1")));

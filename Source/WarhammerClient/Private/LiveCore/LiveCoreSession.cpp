@@ -1274,9 +1274,15 @@ struct FReserveCards
         {
             const auto Card = Entry.Value->Type == EJson::Object ? Entry.Value->AsObject() : nullptr;
             const FString Id(Entry.Key.Len(), *Entry.Key);
-            TArray<FString> Members;
-            if (!StringIds(Card, TEXT("model_instance_ids"), Members)) { continue; }
-            for (const FString& Member : Members) { ++UnitClaims.FindOrAdd(Member); }
+            // An invalid list still conflicts with other cards for any IDs it names.
+            const auto List = Field(Card, TEXT("model_instance_ids"));
+            if (!List || List->Type != EJson::Array) { continue; }
+            for (const auto& Value : List->AsArray())
+            {
+                FString Member;
+                if (Value.IsValid() && Value->Type == EJson::String && Value->TryGetString(Member) && SafeId(Member))
+                { ++UnitClaims.FindOrAdd(Member); }
+            }
             if (SafeId(Id) && VisibleCardForUnit(Card, Id)) { Units.Add(Id, Card); }
         }
         for (const auto& Entry : ModelMap->Values)
