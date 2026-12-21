@@ -1997,24 +1997,34 @@ public:
         using namespace LiveHud;
         const auto Choice = [this](const FString& Text, EStratagemAction Action, bool bPrimary)
         {
+            TSharedPtr<SButton> ActionButton;
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
-            [SNew(SButton).ButtonStyle(Button(bPrimary)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
+            [SAssignNew(ActionButton, SButton).ButtonStyle(Button(bPrimary)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
                 .OnClicked(this, &SLiveCorePanel::StratagemAction, Action, EditorVersion)
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bPrimary ? Ink : Ice).AutoWrapText(true)
                     .Text(FText::FromString(Text))]];
+            // Reflow can put a rebuilt button under the second press.
+            if (State().HeroicIntervention)
+            {
+                ActionButton->SetOnMouseDoubleClick(FPointerEventHandler::CreateLambda(
+                    [](const FGeometry&, const FPointerEvent&) { return FReply::Handled(); }));
+            }
         };
         if (State().HeroicIntervention)
         {
             if (ReviewingStratagem.Matches(State()))
             {
-                Choice(TEXT("Cancel"), EStratagemAction::Cancel, false);
-                if (ReviewingStratagem.MatchesIntoTheFray(State()))
-                { Choice(TEXT("Confirm Into the Fray • 2 CP"), EStratagemAction::ConfirmFray, true); }
+                // Keep Cancel in the slot used to open the review. Decline
+                // occupies the first slot when no paid target is available.
+                const bool bPaid = ReviewingStratagem.MatchesIntoTheFray(State());
+                const bool bCancelLast = !bPaid && LiveCoreProtocol::ReviewableIntoTheFray(State());
+                if (!bCancelLast) { Choice(TEXT("Cancel"), EStratagemAction::Cancel, false); }
+                if (bPaid) { Choice(TEXT("Confirm Into the Fray • 2 CP"), EStratagemAction::ConfirmFray, true); }
                 else { Choice(TEXT("Confirm decline • 0 CP"), EStratagemAction::Confirm, true); }
+                if (bCancelLast) { Choice(TEXT("Cancel"), EStratagemAction::Cancel, false); }
             }
             else
             {
-                // Replace the paid review button with Cancel so a double click cannot spend CP.
                 if (LiveCoreProtocol::ReviewableIntoTheFray(State()))
                 { Choice(TEXT("Review Into the Fray • 2 CP"), EStratagemAction::ReviewFray, true); }
                 Choice(TEXT("Review decline • 0 CP"), EStratagemAction::Review, false);

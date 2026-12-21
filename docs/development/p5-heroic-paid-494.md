@@ -2,14 +2,6 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
-## Verified Windows copy
-
-The whole Windows x64 Development package has 50 files and 1,002,410,161 bytes. The executable SHA-256 is `24cbf00ad6de064f8be49d31db4fd339d5845d470939d196cf4b20700d883a0f`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
-
-```powershell
-& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5heroicpaid494\586a43d\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
-```
-
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -86,7 +78,7 @@ $exe = (Get-Content -LiteralPath ./.local/p5heroicpaid494-client-executable.txt 
 
 ## P5-HI2-V1 — Compare both reviews
 
-1. Open the printed session with **Open existing session** as A. Verify Heroic Intervention in Charge, 2 CP and 0 VP each. Review the free decline and cancel. Review Into the Fray for Khârn. Verify the 2 CP total and cancel.
+1. Open the printed session with **Open existing session** as A. Verify Heroic Intervention in Charge, 2 CP and 0 VP each. At 1201 × 721, review the free decline. Verify the pointer is clear of Confirm and Cancel is in the original review slot. Cancel without committing. Review Into the Fray for Khârn. Verify the 2 CP total and cancel.
 2. Reopen the paid review and refresh. Confirm the review cleared. Reopen the paid review and hand off to B through the privacy curtain. Check B waits without controls. Pass back through the curtain. Check A sees both initial choices, no pending confirmation and zero accepted actions.
 
 ## P5-HI2-V2 — Use Into the Fray

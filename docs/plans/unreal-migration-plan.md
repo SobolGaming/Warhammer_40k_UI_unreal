@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 563, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 562, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,29 +14,21 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [x] Preserve A’s free decline. Offer a separate paid Heroic Intervention review for Khârn the Betrayer with Into the Fray in the prepared three-model game. Show the 1 CP base cost and 1 CP supplement. Keep B as turn owner.
-- [x] Bind the paid proposal to the current actor, rule, timing, friendly unit and effect. Check the current request, board and cards. Invalidate stale reviews after refresh or handoff and guard uncertain outcomes. Leave legality, spending and charge resolution to Core.
-- [x] Verify one paid use, A at 0 CP and B at 2 CP. Check both public histories, unchanged models, wounds and points scored and A’s unanswered selection of the charging unit before any further roll.
+- [ ] Preserve A’s free decline. Offer a separate paid Heroic Intervention review for Khârn the Betrayer with Into the Fray in the prepared three-model game. Show the 1 CP base cost and 1 CP supplement. Keep B as turn owner.
+- [ ] Bind the paid proposal to the current actor, rule, timing, friendly unit and effect. Check the current request, board and cards. Invalidate stale reviews after refresh or handoff and guard uncertain outcomes. Leave legality, spending and charge resolution to Core.
+- [ ] Verify one paid use, A at 0 CP and B at 2 CP. Check both public histories, unchanged models, wounds and points scored and A’s unanswered selection of the charging unit before any further roll.
 
 ### Verification
 
-- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated paid intervention game.
-- [ ] **P5-HI2-V1 — Compare both reviews.** Inspect and cancel free and paid reviews. Verify refresh clears confirmation. Hand off with privacy in both directions and check B waits. Return to A with zero accepted actions.
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated paid intervention game.
+- [ ] **P5-HI2-V1 — Compare both reviews.** Inspect and cancel free and paid reviews. Check that the free confirmation is separate from the original click at 1201 × 721. Verify refresh clears confirmation. Hand off with privacy in both directions and check B waits. Return to A with zero accepted actions.
 - [ ] **P5-HI2-V2 — Use Into the Fray.** Confirm the 2 CP use once. Check the receipt, balances and A’s only charging-unit choice. Verify B waits, leave Khârn unanswered and check both public histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-heroic-paid-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Further charge decisions and Linux remain open.
 
-### Windows verification
+### Initial packaged check
 
-[PR #137](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/137) uses runtime `586a43de96ffa900c22f618643774dafda88adad` on Windows x64 with UE 5.8.3. Review of `293930e` found two incorrect expectations in IntoTheFray494. The original run had 288 passes and one failure. The corrected test checks that a stale battlefield request or malformed candidates prevent both responses. Paid-only targeting errors continue to allow a decline. Codex verified [all 1529 automated checks and both independent reviews](evidence/2026-12-21-p5heroicpaid494-native.json) on 2026-12-21 UTC. PASS - both histories confirm one Into the Fray use on Khârn, A at 0 CP, B at 2 CP, unchanged models and VP and A's unanswered charging-unit choice before rolling. No C4701 in this build log. Linux remains untested.
-
-### Verified Windows copy
-
-The whole Windows x64 Development package has 50 files and 1,002,410,161 bytes. The executable SHA-256 is `24cbf00ad6de064f8be49d31db4fd339d5845d470939d196cf4b20700d883a0f`. After the [dedicated game setup](../development/p5-heroic-paid-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
-
-```powershell
-& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5heroicpaid494\586a43d\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
-```
+On 2026-12-21 UTC, Codex completed 1,529 Windows checks and both paid-reaction screen checks at `586a43d` (launch checkpoint `eaf812b`). Both histories agreed. The compact layout placed the free confirmation directly under the original click. No unintended submission was observed. The revised controls keep Cancel in the original review slot and consume double-clicks. Repeat all acceptance checks for the changed source.
 
 ## P4-FRESH1 — Guide a fresh local game through setup and the first Normal Move
 
