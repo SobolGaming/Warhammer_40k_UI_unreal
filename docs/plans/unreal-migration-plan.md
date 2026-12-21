@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 541, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 542, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -18,18 +18,30 @@ The initial dedicated test at `7ec1f7d` and a fresh diagnostic game both **faile
 
 ### Implementation
 
-- [ ] When the existing ground vehicle path editor has two reachable enemies and no required target, let either acting player review staying in place after committing one or both. Keep path editing and the original single-target decline available. Distinguish cancelling a review from submitting a decline.
-- [ ] Bind review to the current game, viewer, selection, roll, proposal and board. Reject mandatory targets, stale or contradictory evidence and conflicting drafts. Use Core’s empty decline payload with no movement witness.
-- [ ] Verify one confirmed decline after committing both. Check both public histories, unchanged poses and points, no movement or Fights First effect in the decline and A’s unanswered Heroic Intervention offer.
+- [x] When the existing ground vehicle path editor has two reachable enemies and no required target, let either acting player review staying in place after committing one or both. Keep path editing and the original single-target decline available. Distinguish cancelling a review from submitting a decline.
+- [x] Bind review to the current game, viewer, selection, roll, proposal and board. Reject mandatory targets, stale or contradictory evidence and conflicting drafts. Use Core’s empty decline payload with no movement witness.
+- [x] Verify one confirmed decline after committing both. Check both public histories, unchanged poses and points, no movement or Fights First effect in the decline and A’s unanswered Heroic Intervention offer.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated two-target decline test on Core 49.4.0.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated two-target decline test on Core 49.4.0.
 - [ ] **P4-CH4-V1 — Inspect and cancel.** Open B’s prepared game. Check both targets and the limit. Review decline, cancel and refresh. Pass to A and back. Verify the draft cleared with zero accepted actions.
 - [ ] **P4-CH4-V2 — Decline once.** Review again and confirm once. Check HTTP 200, one committed action, the unmoved charger and 2 CP each. B waits in Charge. Pass to A and check the unsupported stratagem target proposal. Leave Heroic Intervention unanswered. Verify both histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p4-pair-decline-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Mandatory moves, flight, larger squads and Linux remain open.
 
+
+### Windows verification
+
+[PR #130](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/130) uses runtime `da33de494b07ba2e68edd73842c948cdb4651f37` on Windows x64 with UE 5.8.3. Review of `7ec1f7d` passed both source audits. The two failed continuation checks above led to the revised criteria at `199887c` and updated tests. Codex verified [all 1444 automated checks and both independent reviews](evidence/2026-12-21-p4pairdecline494-native.json) on 2026-12-21 UTC. PASS - both histories confirm one decline, unchanged models, wounds, CP and VP, no Fights First grant on the decline and A's unanswered Heroic Intervention choice. A supplemental offline replay accepted different viewer aliases and rejected inconsistent catalog names. It is separate from the automated total. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,000,744,625 bytes. The executable SHA-256 is `be4fc8da5ac6a9b56e4776d52e55a4ae960cfd5f806d32aeb236e6788a00f6a7`. After the [dedicated game setup](../development/p4-pair-decline-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4pairdecline494\da33de4\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SQUAD7 — Declare Normal fire with all five Scout rifles eligible
 
