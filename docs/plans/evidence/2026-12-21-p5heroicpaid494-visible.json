@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "c74aab0b46e48b2862c7319885b41252c936a538",
+  "criteria": "ead74ba61962981a98bcb2e384e0f48f8c00007d",
+  "runtimeSource": "94c39d4e5255c38271cbfd2778a9576a6c55de27",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1002418865,
+    "executableSha256": "aa174bdf9cd14f6306e0ca27b65737a448915e924602c048d8724483ee17bd62",
+    "inventory": {
+      "privatePath": ".local/development/p5heroicpaid494-outside-copy.json",
+      "sha256": "2d692491b98ef198993a1a0008c2533fea2ec16054f38302966350798d92b3fa"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5heroicpaid494-package-result.json",
+      "sha256": "4bc39b4b1a4747c66a44aff73ba2bee358f2e6b5b3840b9ff77c49707a12607b"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "146659b8072776e4c788a8f1f7eedc63b9a75d49",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5heroicpaid494-visible-20261221T091409Z-63aee4c19eda4841915e97065f9d05cf/result.json",
+    "sha256": "970042eefa35637b5a977890b3dd15a792f62acd0d44935db9ce3e5cd67c15b4"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T09:14:09.6915325Z",
+    "finishedUtc": "2026-12-21T09:16:35.0681427Z",
+    "gameLifetimeSeconds": 142.6272265,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 23,
+    "index": {
+      "privatePath": ".local/development/p5heroicpaid494-recheck-captures/index.json",
+      "sha256": "5f261cdc2b359ed4308affbc4680d614648b7873ff7e6f534b101adc6cab46ac"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5heroicpaid494-screen-verify.json",
+    "sha256": "3ed318a2468d2a936707fcea1973786baeab46be5ea45a7bc9bb9f5b8f7488fc"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5heroicpaid494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T09:16:38.6543514Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5heroicpaid494-visible-20261221T091409Z-63aee4c19eda4841915e97065f9d05cf/native.log",
+    "sha256": "19d8e0c09c5369d5e5b5d717b678e230a4a0ed811f9665709c451e134f273ab8"
+  },
+  "closeMarkers": 1,
+  "P5-HI2-V1": "At 1201 × 721 a double-click on Review decline opened the free review and left the pointer on Cancel, clear of Confirm. Both free and paid reviews could be canceled. Refresh and handoff cleared the paid review. B waited and A returned through the privacy curtain to both choices at revision 213 with zero accepted actions.",
+  "P5-HI2-V2": "One confirmation for Khârn produced HTTP 200 and one accepted and committed action at revision 221. The HUD showed A at 0 CP, B at 2 CP, 0 VP each and three models in place. Only Khârn was offered to charge. B waited and that selection stayed unanswered.",
+  "limits": "Windows x64 with Core 49.4.0. One Heroic Intervention with Into the Fray using Khârn in this specific three-model game. No further charge, different target, other paid mode or Linux claim."
+}

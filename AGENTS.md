@@ -6,7 +6,7 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
-Active **P5-HI2** on `codex/p5-heroic-paid-494` from PR #136 merge `c74aab0`. Follow [Into the Fray on Core 49.4](docs/development/p5-heroic-paid-494.md). Keep 49.3.0 as default. Preserve the free decline. Stop at A’s unanswered charging-unit choice during B’s Charge phase.
+Completed **[P5-HI2 / PR #137](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/137)** on `codex/p5-heroic-paid-494` from PR #136 merge `c74aab0`. Follow [Into the Fray on Core 49.4](docs/development/p5-heroic-paid-494.md). Keep 49.3.0 as default. Preserve the free decline. Acceptance ends at A’s unanswered charging-unit choice during B’s Charge phase. [1529 checks](docs/plans/evidence/2026-12-21-p5heroicpaid494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-21-p5heroicpaid494-visible.json) passed. No owner retest is required.
 
 Completed **[P4-FRESH1 / PR #136](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/136)** on `codex/p4-fresh-match` from PR #135 merge `ea59609`. Follow [New local game through the first Normal Move](docs/development/p4-fresh-match.md). Keep 49.3.0 as default. Preserve issued choices and viewer isolation. Acceptance ends at B waiting for A’s next Movement selection between the two reserves. [1514 checks](docs/plans/evidence/2026-12-21-p4fresh-native.json) and [both graphical checks](docs/plans/evidence/2026-12-21-p4fresh-visible.json) passed. No owner retest is required.
 

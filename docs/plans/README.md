@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-HI2** in [PR #137](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/137) covers [Into the Fray on Core 49.4](../development/p5-heroic-paid-494.md). [1529 automated checks](evidence/2026-12-21-p5heroicpaid494-native.json) passed.
+**P5-HI2** in [PR #137](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/137) covers [Into the Fray on Core 49.4](../development/p5-heroic-paid-494.md). [1529 automated checks](evidence/2026-12-21-p5heroicpaid494-native.json) and [both screen checks](evidence/2026-12-21-p5heroicpaid494-visible.json) passed.
 
 **P4-FRESH1** in [PR #136](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/136) covers [New local game through the first Normal Move](../development/p4-fresh-match.md). [1514 automated checks](evidence/2026-12-21-p4fresh-native.json) and [both screen checks](evidence/2026-12-21-p4fresh-visible.json) passed.
 
