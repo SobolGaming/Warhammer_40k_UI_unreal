@@ -106,7 +106,7 @@ def inventory(view, *, shooting_type="normal", **formation):
     return eligible
 
 
-def declaration(view, source, order=None, *, shooting_type="normal", **formation):
+def declaration(view, source, order=None, *, shooting_type="normal", all_five=False, **formation):
     request, p = view["pending_decision"], view["pending_proposal"]
     ow.multi.context(p, view["game_id"])
     ui = request["interaction"]
@@ -134,6 +134,9 @@ def declaration(view, source, order=None, *, shooting_type="normal", **formation
     layout = use.scout_layout(**formation)
     eligible = inventory(view, shooting_type=shooting_type, layout=layout)
     selected = {(1, 40.8)} if layout == "solo" else SELECTED
+    if all_five:
+        require(layout == "full" and set(eligible) == set(FULL_COUNTS), "expected all five eligible Scout rifles")
+        selected = set(FULL_COUNTS)
     # Only A submits. Preserve A's issued order, but use each viewer's own physical IDs.
     if order is None:
         order = tuple(position for position in eligible if position in selected)
@@ -152,8 +155,9 @@ def prepare(*, assault=False):
     return begin_shooting(saved, prefix, shooting_type)
 
 
-def begin_shooting(saved, prefix, shooting_type, **formation):
+def begin_shooting(saved, prefix, shooting_type, *, all_five=False, **formation):
     layout = shooting_layout(shooting_type, **formation)
+    require(not all_five or layout == "full", "all five rifles require the full formation")
     session, before = saved["session_id"], saved["baseline"]
     require(re.fullmatch(use.SESSION, session) and saved["version"] == ow.VERSION and saved["build"] == ow.BUILD,
             "unexpected setup")
@@ -189,16 +193,19 @@ def begin_shooting(saved, prefix, shooting_type, **formation):
     baseline, order = {}, None
     for viewer in PLAYERS:
         row, view = snapshot(session, viewer, types[viewer])
-        body, order = declaration(view, sources[viewer], order, shooting_type=shooting_type, layout=layout)
+        body, order = declaration(view, sources[viewer], order, shooting_type=shooting_type, layout=layout,
+                                  all_five=all_five)
         baseline[viewer] = dict(row, expected=digest(body))
     return dict(saved, baseline=baseline)
 
 
-def acceptance(record, accepted, old, game, *, shooting_type="normal", solo=False):
+def acceptance(record, accepted, old, game, *, shooting_type="normal", solo=False, all_five=False):
     issued, result = record["request"], record["result"]
     body = result["payload"]
     shots = body["declarations"]
-    require(digest(issued) == old["decision"] and digest(body) == old["expected"] and len(shots) == (1 if solo else 2)
+    require(not all_five or (not solo and shooting_type == "normal"), "unexpected five-rifle declaration")
+    count = 5 if all_five else (1 if solo else 2)
+    require(digest(issued) == old["decision"] and digest(body) == old["expected"] and len(shots) == count
             and issued["request_id"] == result["request_id"] == body["proposal_request_id"] == old["request"]
             and issued["actor_id"] == result["actor_id"] == A and issued["decision_type"] == result["decision_type"] == use.DECLARE
             and result["selected_option_id"] == ow.SUBMIT, "wrong declaration, physical copies or order")
@@ -220,10 +227,16 @@ def acceptance(record, accepted, old, game, *, shooting_type="normal", solo=Fals
         fields = ("target_visible_model_ids", "target_in_range_model_ids", "hit_roll_modifier")
         # Core appends the Assault rule when accepting the pool, after the offered candidate.
         rules = [ASSAULT_RULE] if shooting_type == "assault" else []
+        if all_five:
+            # Some of the additional rifles have a cover rule. Keep each issued binding.
+            rules = c["targeting_rule_ids"]
+            require(rules in ([], ["core-rules:benefit-of-cover"]), "unexpected rifle targeting rule")
+        else:
+            require(c["targeting_rule_ids"] == [], "unexpected rifle targeting rule")
         expected_pool = dict(shot, **{k: c[k] for k in fields}, attacks=2, weapon_selection_context=binding,
                              targeting_rule_ids=rules, weapon_profile=binding["target_profiles"][0]["weapon_profile"])
         require(shot["shooting_type"] == shooting_type and c["shooting_types"] == [shooting_type]
-                and c["targeting_rule_ids"] == [] and digest(pool) == digest(expected_pool), "wrong physical attack pool")
+                and digest(pool) == digest(expected_pool), "wrong physical attack pool")
     return shots
 
 
@@ -263,14 +276,15 @@ def signature(pool):
                 weapon_rule_tokens=sorted(tokens))
 
 
-def pending_groups(view, offered, context, shots, pools, **formation):
+def pending_groups(view, offered, context, shots, pools, *, all_five=False, **formation):
     request = view["pending_decision"]
     ids = [option["option_id"] for option in offered["options"]]
     expected = dict(context, submission_kind=snap.GROUP, target_unit_instance_id=TARGET, group_ids=ids)
     require(view["pending_proposal"] is None and request["is_parameterized"] is False
             and request["actor_id"] == A and request["decision_type"] == snap.GROUP
             and digest(offered) == digest(ow.decision(request)) and digest(offered["payload"]) == digest(expected)
-            and len(ids) == len(set(ids)) == 2 and all(i.strip() for i in ids), "wrong pending weapon groups")
+            and len(ids) == len(set(ids)) == len(shots) == len(pools) == (5 if all_five else 2)
+            and all(i.strip() for i in ids), "wrong pending weapon groups")
     ui = request["interaction"]
     limits, variants = ui["constraints"], ui["submission_variants"]
     require(ui["schema_version"] == "interaction-descriptor-v2-variants" and ui["submission_kind"] == "finite"
@@ -288,7 +302,7 @@ def pending_groups(view, offered, context, shots, pools, **formation):
         group = selection["gathered_group"]
         indices = group["pool_indices"]
         require(type(indices) is list and len(indices) == 1 and type(indices[0]) is int
-                and indices[0] in (0, 1) and indices[0] not in observed, "missing or repeated physical pool")
+                and 0 <= indices[0] < len(pools) and indices[0] not in observed, "missing or repeated physical pool")
         index = indices[0]
         pool = pools[index]
         group_signature = signature(pool)
@@ -306,14 +320,16 @@ def pending_groups(view, offered, context, shots, pools, **formation):
             sorted(positions[B][model] for model in pool["target_in_range_model_ids"]),
             digest({k: v for k, v in group_signature.items() if k not in snap.GROUP_POOL_FIELDS}),
         )
+    if all_five:
+        require({group[0] for group in observed.values()} == set(FULL_COUNTS), "wrong five Scout bearers")
     return observed
 
 
-def check_history(events, old, view, *, shooting_type="normal", **formation):
+def check_history(events, old, view, *, shooting_type="normal", all_five=False, **formation):
     require([e["event_type"] for e in events] == EVENTS and len({e["event_id"] for e in events}) == len(EVENTS)
             and all(e["event_id"].strip() for e in events), "unexpected declaration history, extra choice or dice")
     record, accepted, choice, auto, evidence, offered = (e["payload"] for e in events)
-    shots = acceptance(record, accepted, old, view["game_id"], shooting_type=shooting_type)
+    shots = acceptance(record, accepted, old, view["game_id"], shooting_type=shooting_type, all_five=all_five)
     context = automatic(choice, auto, evidence, view["game_id"])
     body = record["result"]["payload"]
     requests = [body["source_decision_request_id"], old["request"], choice["request_id"], offered["request_id"]]
@@ -321,7 +337,7 @@ def check_history(events, old, view, *, shooting_type="normal", **formation):
     records = [record["record_id"], auto["record_id"]]
     require(all(len(set(keys)) == len(keys) and all(k.strip() for k in keys) for keys in (requests, results, records)),
             "reused decision identity")
-    return pending_groups(view, offered, context, shots, accepted["attack_pools"], **formation)
+    return pending_groups(view, offered, context, shots, accepted["attack_pools"], all_five=all_five, **formation)
 
 
 def verify(saved, *, assault=False):

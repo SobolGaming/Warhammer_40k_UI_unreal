@@ -975,8 +975,9 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
 {
     const bool bInPhase = Mode != ELiveCoreInPhaseSquad::None;
     const bool bAssault = Mode == ELiveCoreInPhaseSquad::Assault;
-    if (Count < 1 || Count > 4 ||
-        !(bInPhase ? LoadInPhaseSquad(Test, Root, TEXT("game-Test"), bAssault) : LoadSnap(Test, Root, TEXT("game-Test"))))
+    const bool bFull = Count == 5;
+    if (Count < 1 || Count > (bInPhase ? 5 : 4) ||
+        !(bInPhase ? BuildInPhaseSquad(Test, Root, TEXT("game-Test"), bAssault, bFull) : LoadSnap(Test, Root, TEXT("game-Test"))))
     { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
@@ -999,10 +1000,17 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
     const FString Target = bInPhase ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
     const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
     const auto& Members = Units->GetObjectField(Target)->GetArrayField(TEXT("model_instance_ids"));
-    if (Rifles.Num() != 4 || Members.Num() != 5) { return false; }
+    if (Rifles.Num() != (bFull ? 5 : 4) || Members.Num() != 5) { return false; }
+    if (bFull)
+    {
+        // The extra bearer is third on the board and last in the issued pool.
+        const auto Extra = Rifles[2];
+        Rifles.RemoveAt(2);
+        Rifles.Add(Extra);
+    }
     if (bInPhase)
     {
-        // Match the disposable board after A moved four inches and B declined.
+        // Match the disposable board after B declined.
         const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
             ->GetObjectField(TEXT("models_by_id"));
         const auto& Shooters = Units->GetObjectField(Proposal->GetStringField(TEXT("unit_instance_id")))
@@ -1015,7 +1023,7 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
                 const auto Pose = Models->GetObjectField((bA ? Shooters : Members)[I]->AsString())->GetObjectField(TEXT("pose"));
                 const auto Position = Pose->GetObjectField(TEXT("position"));
                 Position->SetNumberField(TEXT("x_inches"), I < 3 ? 1.0 : 2.8);
-                Position->SetNumberField(TEXT("y_inches"), bA ? 39.0 + 1.8 * (I % 3) : 17.0 - 1.8 * (I % 3));
+                Position->SetNumberField(TEXT("y_inches"), bA ? (bFull && I == 2 ? 37.2 : 39.0 + 1.8 * (I % 3)) : 17.0 - 1.8 * (I % 3));
                 Pose->SetNumberField(TEXT("facing_degrees"), bA ? 0 : 180);
             }
         }
@@ -1047,10 +1055,10 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
             "firing_deck_source_unit_instance_id":null,"firing_deck_source_model_instance_id":null},
         "contributions":[{"attacks":2,"firing_deck_source_unit_instance_id":null,"firing_deck_source_model_instance_id":null}]
     })");
-    const int32 Visible[] = {5, 5, bInPhase ? 3 : 2, 3};
-    const int32 InRange[] = {4, 2, 4, 2};
+    const int32 Visible[] = {5, 5, bInPhase ? 3 : 2, 3, 5};
+    const int32 InRange[] = {4, 2, 4, 2, 5};
     TArray<TSharedPtr<FJsonValue>> Options, Ids;
-    for (int32 Pool : {1, 3, 0, 2})
+    for (int32 Pool : {1, 3, 0, 2, 4})
     {
         if (Pool >= Count) { continue; }
         TSharedPtr<FJsonObject> Group;
@@ -1062,7 +1070,7 @@ static bool LoadScoutOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& R
         {
             Signature->SetStringField(TEXT("shooting_type"), bAssault ? TEXT("assault") : TEXT("normal"));
             TArray<TSharedPtr<FJsonValue>> Rules;
-            if (Pool >= 2) { Rules.Add(MakeShared<FJsonValueString>(TEXT("core-rules:benefit-of-cover"))); }
+            if (Pool == 2 || Pool == 3) { Rules.Add(MakeShared<FJsonValueString>(TEXT("core-rules:benefit-of-cover"))); }
             if (bAssault) { Rules.Add(MakeShared<FJsonValueString>(TEXT("weapon-ability:assault"))); }
             Signature->SetArrayField(TEXT("targeting_rule_ids"), MoveTemp(Rules));
         }
@@ -1129,12 +1137,12 @@ bool LoadNormalOrder(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, i
 }
 }
 
-static bool CheckInPhaseOrder(FAutomationTestBase& Test, bool bAssault)
+static bool CheckInPhaseOrder(FAutomationTestBase& Test, bool bAssault, bool bFull = false)
 {
     using namespace LiveCoreDeclarationTest;
     using namespace LiveCoreProtocol;
     using Presentation = ELiveCoreDecisionPresentation;
-    for (int32 Count : {2, 3, 4})
+    for (int32 Count = bFull ? 5 : 2; Count <= (bFull ? 5 : 4); ++Count)
     {
         TSharedPtr<FJsonObject> Root;
         if (!Test.TestTrue(TEXT("Synthetic shooting groups"), LoadInPhaseOrder(Test, Root, Count, bAssault))) { return false; }
@@ -1152,6 +1160,20 @@ static bool CheckInPhaseOrder(FAutomationTestBase& Test, bool bAssault)
         { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile); };
         Test.TestTrue(TEXT("49.3 preserves its earlier presentation"), Read(TEXT("player-a"), ECoreProfile::Core493) &&
             !State.WeaponGroups && !State.Shooting);
+        if (bFull && bAssault)
+        {
+            if (!Test.TestTrue(TEXT("Five Assault groups keep the original finite choices"), Read() &&
+                State.DecisionPresentation == Presentation::FiniteOptions && !State.WeaponGroups && !State.Shooting &&
+                Options.Num() == Count && State.Options.Num() == Count)) { return false; }
+            for (int32 I = 0; I < Count; ++I)
+            {
+                const auto Issued = Options[I]->AsObject();
+                Test.TestTrue(TEXT("Each Assault choice stays available"), State.Options[I].bAvailable);
+                Test.TestEqualSensitive(TEXT("Issued Assault option"), State.Options[I].Id, Issued->GetStringField(TEXT("option_id")));
+                Test.TestEqualSensitive(TEXT("Issued Assault label"), State.FiniteOptionLabel(I), Issued->GetStringField(TEXT("label")));
+            }
+            continue;
+        }
         const auto Check = [&]()
         {
             if (!Test.TestTrue(TEXT("A can choose a Scout with one CP each"), Read() && State.WeaponGroups &&
@@ -1165,12 +1187,13 @@ static bool CheckInPhaseOrder(FAutomationTestBase& Test, bool bAssault)
             Test.TestEqualSensitive(TEXT("Target"), Groups.TargetId, FString(TEXT("army-beta:scout-redeploy-unit")));
             Test.TestEqualSensitive(TEXT("Current request"), Groups.RequestId, Pending->GetStringField(TEXT("request_id")));
             Test.TestEqual(TEXT("Current revision"), Groups.Revision, State.ProjectionRevision);
-            // In this fixture the four eligible copies have fixed physical positions.
+            // The issued pools refer to fixed physical positions.
             const TCHAR* Labels[] = {
                 TEXT("X 1.00   Y 39.00\n2 attacks   /   5 visible   /   4 in range"),
                 TEXT("X 1.00   Y 40.80\n2 attacks   /   5 visible   /   2 in range"),
                 TEXT("X 2.80   Y 39.00\n2 attacks   /   3 visible   /   4 in range"),
-                TEXT("X 2.80   Y 40.80\n2 attacks   /   3 visible   /   2 in range")
+                TEXT("X 2.80   Y 40.80\n2 attacks   /   3 visible   /   2 in range"),
+                TEXT("X 1.00   Y 37.20\n2 attacks   /   5 visible   /   5 in range")
             };
             TSet<int32> Pools;
             for (int32 I = 0; I < Count; ++I)
@@ -1198,6 +1221,34 @@ static bool CheckInPhaseOrder(FAutomationTestBase& Test, bool bAssault)
         Context->SetArrayField(TEXT("group_ids"), Ids);
         Limits->SetArrayField(TEXT("candidate_option_ids"), Ids);
         if (!Check()) { return false; }
+        if (bFull)
+        {
+            const auto Fifth = Options.Last()->AsObject()->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("gathered_group"));
+            const auto Signature = Fifth->GetObjectField(TEXT("signature"));
+            const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+                ->GetObjectField(TEXT("models_by_id"));
+            const auto Position = Models->GetObjectField(Signature->GetStringField(TEXT("attacker_model_instance_id")))
+                ->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"));
+            const auto Range = Signature->GetArrayField(TEXT("target_in_range_model_ids"));
+            if (!Test.TestEqual(TEXT("The fifth pool has five targets in range"), Range.Num(), 5)) { return false; }
+            Position->SetNumberField(TEXT("y_inches"), 39.001);
+            Test.TestTrue(TEXT("Different ranges do not disambiguate positions rounded to the same X/Y"),
+                Read() && !State.WeaponGroups && State.Options.IsEmpty() &&
+                State.DecisionPresentation == Presentation::UnsupportedNormalGroups);
+            Position->SetNumberField(TEXT("y_inches"), 39.0);
+            Signature->SetArrayField(TEXT("target_in_range_model_ids"), TArray<TSharedPtr<FJsonValue>>(Range.GetData() + 1, 4));
+            Test.TestTrue(TEXT("Two identical position and count labels withhold all five buttons"),
+                Read() && !State.WeaponGroups && State.Options.IsEmpty() &&
+                State.DecisionPresentation == Presentation::UnsupportedNormalGroups);
+            Position->SetNumberField(TEXT("y_inches"), 37.2);
+            Signature->SetArrayField(TEXT("target_in_range_model_ids"), Range);
+            if (!Check()) { return false; }
+            Fifth->SetArrayField(TEXT("pool_indices"), {MakeShared<FJsonValueNumber>(0)});
+            Fifth->GetArrayField(TEXT("contributions"))[0]->AsObject()->SetNumberField(TEXT("pool_index"), 0);
+            Test.TestTrue(TEXT("A duplicated last pool withholds all five buttons"),
+                Read() && !State.WeaponGroups && State.Options.IsEmpty() &&
+                State.DecisionPresentation == Presentation::UnsupportedNormalGroups);
+        }
         if (Count == 4)
         {
             // After the original pool zero resolved, Core retains pools 1–4.
@@ -1217,6 +1268,13 @@ static bool CheckInPhaseOrder(FAutomationTestBase& Test, bool bAssault)
         Test.TestTrue(TEXT("Invalidation removes all groups"), !State.WeaponGroups && State.Options.IsEmpty() && State.RequestId.IsEmpty());
     }
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFullOrderUnitTest,
+    "Warhammer.LiveCore.Unit.Shooting.FullOrder494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreFullOrderUnitTest::RunTest(const FString&)
+{
+    return CheckInPhaseOrder(*this, false, true) && CheckInPhaseOrder(*this, true, true);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalOrderUnitTest,

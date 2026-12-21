@@ -40,18 +40,23 @@ def prepare(*, assault=False):
     shooting_type = "assault" if assault else "normal"
     prefix = ASSAULT_PREFIX if assault else PREFIX
     saved = squad.prepare(assault=True) if assault else squad.prepare()
+    return declare(saved, prefix, shooting_type)
+
+
+def declare(saved, prefix, shooting_type, *, all_five=False):
+    layout = "full" if all_five else "standard"
     session, before = saved["session_id"], saved["baseline"]
     require(re.fullmatch(use.SESSION, session) and saved["version"] == ow.VERSION and saved["build"] == ow.BUILD,
             "unexpected setup")
-    # Re-read A's current authority and bind the exact two-rifle submission to
+    # Re-read A's current authority and bind the exact rifle submission to
     # the already verified unit and shooting type before sending it once.
     row, view = ow.snapshot(session, A)
     row["vp"] = digest(view["public_victory_point_ledgers"])
     p = view["pending_proposal"]
     source = {k: p[k] for k in ("source_decision_request_id", "source_decision_result_id")}
-    body, _ = squad.declaration(view, source, shooting_type=shooting_type)
+    body, _ = squad.declaration(view, source, shooting_type=shooting_type, layout=layout, all_five=all_five)
     require(view["current_battle_phase"] == "shooting" and dict(row, expected=digest(body)) == before[A],
-            "stale declaration or changed Scout pair")
+            "stale declaration or changed Scout rifles")
     ow.command(session, A, row["revision"], dict(submission_kind="parameterized_payload", payload=body),
                row["request"], prefix=prefix)
 
@@ -60,7 +65,8 @@ def prepare(*, assault=False):
         old = before[viewer]
         row, view = squad.snapshot(session, viewer, old)
         events = ow.multi.viewer_events(session, viewer, old, row, view)
-        observed[viewer] = squad.check_history(events, old, view, shooting_type=shooting_type)
+        observed[viewer] = squad.check_history(events, old, view, shooting_type=shooting_type, layout=layout,
+                                               all_five=all_five)
         # Keep the pre-declaration cursor. Verification reads the whole interval,
         # including this exact declaration, automatic target and issued offer.
         keys = ("viewer", "revision", "cursor", "request", "vp", "ledgers", "models")
@@ -69,10 +75,10 @@ def prepare(*, assault=False):
     return dict(saved, baseline=baseline)
 
 
-def chosen_group(issued, record, view):
+def chosen_group(issued, record, view, *, all_five=False):
     # The declaration history already verified every contribution and pool.
     # Both option order and identifiers can differ between viewers.
-    positions = use.board(view, moved=True)[A]
+    positions = use.board(view, moved=True, layout="full" if all_five else "standard")[A]
     matches = [o for o in issued["options"] if positions[
         o["payload"]["gathered_group"]["contributions"][0]["attacker_model_instance_id"]] == POSITION]
     require(len(matches) == 1 and digest(record["request"]) == digest(issued), "wrong issued group choice")
@@ -134,16 +140,16 @@ def hit_offer(view, asked, first):
             "Command Re-roll does not cover hits")
 
 
-def check_history(events, old, view, *, shooting_type="normal"):
+def check_history(events, old, view, *, shooting_type="normal", all_five=False):
     require([e["event_type"] for e in events] == EVENTS and digest(events[:len(squad.EVENTS)]) == old["declaration"],
             "changed declaration, missing rolls or extra choice")
     offered, record, first, second, asked = (e["payload"] for e in events[-5:])
     records = [e["payload"] for e in events if e["event_type"] == "decision_recorded"]
     source = records[0]["result"]["payload"]
-    # The saved digest binds both accepted pools and group signatures. Also
+    # The saved digest binds the accepted pools and group signatures. Also
     # bind the requested mode when a receipt is presented under another name.
     shots = source["declarations"]
-    require(len(shots) == 2 and all(shot["shooting_type"] == shooting_type for shot in shots),
+    require(len(shots) == (5 if all_five else 2) and all(shot["shooting_type"] == shooting_type for shot in shots),
             "wrong declaration type for this order check")
     identities = ([e["event_id"] for e in events], [r["record_id"] for r in records],
                   [source["source_decision_request_id"], *(r["request"]["request_id"] for r in records), asked["request_id"]],
@@ -151,7 +157,7 @@ def check_history(events, old, view, *, shooting_type="normal"):
                   [first["roll_id"], second["roll_id"]])
     require(all(len(set(keys)) == len(keys) and all(k.strip() for k in keys) for keys in identities),
             "repeated or missing public identity")
-    shot = chosen_group(offered, record, view)
+    shot = chosen_group(offered, record, view, all_five=all_five)
     sequence = offered["payload"]["sequence_id"]
     faces = tuple(hit_roll(e, sequence, shot, i) for i, e in enumerate(events[-3:-1], 1))
     hit_offer(view, asked, events[-3])
@@ -161,6 +167,10 @@ def check_history(events, old, view, *, shooting_type="normal"):
 def verify(saved, *, assault=False):
     shooting_type = "assault" if assault else "normal"
     variable = ASSAULT_VARIABLE if assault else VARIABLE
+    return verify_order(saved, variable, shooting_type)
+
+
+def verify_order(saved, variable, shooting_type, *, all_five=False):
     session, baseline = saved["session_id"], saved["baseline"]
     require(set(saved) == {"session_id", "version", "build", "baseline"} and re.fullmatch(use.SESSION, session)
             and os.environ.get(variable, session) == session and saved["version"] == ow.VERSION
@@ -177,7 +187,7 @@ def verify(saved, *, assault=False):
         old = baseline[viewer]
         row, view = squad.snapshot(session, viewer, old)
         events = ow.multi.viewer_events(session, viewer, old, row, view)
-        observed[viewer] = check_history(events, old, view, shooting_type=shooting_type)
+        observed[viewer] = check_history(events, old, view, shooting_type=shooting_type, all_five=all_five)
     require(observed[A] == observed[B], "players disagree on hit dice")
     return observed[A]
 
