@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 584, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 585, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,9 +21,9 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline, launcher, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Heroic494 test.
-- [ ] **P2-TURN1-V1 — Read the reaction.** Check A and B see B’s turn and A’s decision during round-one Charge. Check the viewer changes behind a privacy curtain, B waits without controls and A can review. Verify compact and wide headers.
-- [ ] **P2-TURN1-V1b — Record mouse behavior.** During V1 compare read-only tab clicks before and after resizing. Record which controls activate, whether Enter works after a focus-only click and whether the action count stays at zero. This observation is required. Any intermittent automation issue belongs to the P6 input investigation.
-- [ ] **P2-TURN1-V2 — Read the round change.** Confirm A’s free decline once and verify HTTP 200 with a committed result. Check round two shows A’s turn and A acting in Command for both viewers. B waits, A’s Blessings stay unanswered and the histories agree.
+- [x] **P2-TURN1-V1 — Read the reaction.** Check A and B see B’s turn and A’s decision during round-one Charge. Check the viewer changes behind a privacy curtain, B waits without controls and A can review. Verify compact and wide headers.
+- [x] **P2-TURN1-V1b — Record mouse behavior.** During V1 compare read-only tab clicks before and after resizing. Record which controls activate, whether Enter works after a focus-only click and whether the action count stays at zero. This observation is required. Any intermittent automation issue belongs to the P6 input investigation.
+- [x] **P2-TURN1-V2 — Read the round change.** Confirm A’s free decline once and verify HTTP 200 with a committed result. Check round two shows A’s turn and A acting in Command for both viewers. B waits, A’s Blessings stay unanswered and the histories agree.
 
 Codex runs all three checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p2-battle-turn.md). All three block merge. Record UTC, tester, source, executable and Core identities, observed headers and private captures. No owner retest is required. Spectator changes and Linux remain open.
 
@@ -38,6 +38,10 @@ The whole Windows x64 Development package has 50 files and 1,003,679,921 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2turn\cf7d998\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P2-TURN1-V1, V1b and V2 passed](evidence/2026-12-21-p2turn-visible.json) using Computer Use from 12:29:30 to 12:32:16 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `cf7d998` at checkpoint `56303f8` with a separate Core 49.4.0 host. At 1561×924 and 1201×723 A saw R1 / TURN B / ACT A in Charge with both review options and 2 CP and 0 VP each. Both handoffs hid the board and header. B waited without controls and saw the same turn and actor at 1201×723 and 3840×2088. Refresh restored A’s choices. Direct Session clicks and clicks after settling the pointer over Session with a one-pixel scroll both opened the panel at 1561×924 and 1201×723. Action reopened on every return click. A stayed at revision 213 with zero accepted actions. Enter was unnecessary. The intermittent focus-only behavior in earlier runs did not recur here and remains open in P6. A confirmed the free decline once. The turn details cleared during sync. Session showed HTTP 200, accepted and committed once at revision 243. Both players saw R2 / TURN A / ACT A in Command, 2 CP each, A at 0 VP and B at 4 VP. A’s Blessings remained unanswered. B waited without dice or options. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 32 screenshots. No owner retest is required.
 
 ## P5-BLS3 — Use Unbridled Bloodlust during the opposing player’s turn
 

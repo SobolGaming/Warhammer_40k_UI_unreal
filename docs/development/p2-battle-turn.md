@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p2turn-client-executable.txt -Raw).Tri
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p2turn-native.json) and [P2-TURN1-V1, V1b and V2](../plans/evidence/2026-12-21-p2turn-visible.json) passed. Reproduction is optional.
+
 ## P2-TURN1-V1 — Read the reaction
 
 1. Open the prepared session as A using **Open existing session**. Check the tabs as described in V1b. Resize to approximately 1200 × 720 and repeat the tab check. Verify the header distinguishes A as viewer, round 1, B’s turn and A acting in Charge. Check the phase, both players’ 2 CP and 0 VP and the handoff button remain legible.
