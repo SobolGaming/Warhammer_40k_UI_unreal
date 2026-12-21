@@ -492,7 +492,7 @@ public:
         return SNew(SVerticalBox)
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 6)
             [SNew(STextBlock).Font(Font(11, true)).AutoWrapText(true).ColorAndOpacity(Brass)
-                .Visibility_Lambda([this]() { return Visible(State().AttackOutcome.IsSet() || State().ChargeOutcome.IsSet() || State().ShockOutcome.IsSet() || State().HitOutcome.IsSet() || State().WoundOutcome.IsSet() || State().SaveOutcome.IsSet()); })
+                .Visibility_Lambda([this]() { return Visible(State().AttackOutcome.IsSet() || State().ChargeOutcome.IsSet() || State().HeroicChargeRoll.IsSet() || State().ShockOutcome.IsSet() || State().HitOutcome.IsSet() || State().WoundOutcome.IsSet() || State().SaveOutcome.IsSet()); })
                 .Text_Lambda([this]()
                 {
                     if (State().SaveOutcome.IsSet())
@@ -525,6 +525,14 @@ public:
                             TEXT("Battle-shock    /    %s\n%s\n%d + %d   %d = %d    /    Leadership %d"),
                             Shock.bPassed ? TEXT("Passed") : TEXT("Failed"), *Shock.UnitId,
                             Shock.Values[0], Shock.Values[1], Shock.Modifier, Shock.Total, Shock.Leadership));
+                    }
+                    if (State().HeroicChargeRoll)
+                    {
+                        const auto& Roll = *State().HeroicChargeRoll;
+                        return FText::FromString(FString::Printf(
+                            TEXT("Into the Fray   /   %d + %d   /   Charge value %d (cap 6)\n%s\n%s"),
+                            Roll.First, Roll.Second, Roll.Value, *Roll.UnitId,
+                            Roll.bMoveAvailable ? TEXT("Choose a Charge target next.") : TEXT("No Charge Move possible.")));
                     }
                     if (State().ChargeOutcome.IsSet())
                     {
@@ -587,6 +595,7 @@ public:
                     if (V.CurrentBlessings()) { return FText::FromString(TEXT("Blessings of Khorne")); }
                     if (V.CurrentPunishment()) { return FText::FromString(TEXT("Punishment")); }
                     if (V.CurrentAbilityModes()) { return FText::FromString(TEXT("Choose an ability mode")); }
+                    if (V.CurrentHeroicCharge()) { return FText::FromString(TEXT("Into the Fray   /   Charge")); }
                     if (V.CurrentUnshakeable()) { return FText::FromString(TEXT("Unshakeable Opponents")); }
                     if (V.TacticalDraw.IsSet()) { return FText::FromString(TEXT("Draw Tactical missions")); }
                     if (V.ScoutAttackRoll.IsSet())
@@ -876,6 +885,8 @@ public:
                             return FText::FromString(TEXT("Cannot verify the Punishment target. Refresh to check the current choice."));
                         case ELiveCoreDecisionPresentation::UnsupportedAbilityModes:
                             return FText::FromString(TEXT("Cannot verify the ability source or modes. Refresh to check the current choice."));
+                        case ELiveCoreDecisionPresentation::UnsupportedHeroicCharge:
+                            return FText::FromString(TEXT("Cannot verify the interrupted Charge. Refresh to check the unit and payment."));
                         case ELiveCoreDecisionPresentation::UnsupportedUnshakeable:
                             return FText::FromString(TEXT("Cannot verify Unshakeable Opponents. Refresh to check the target and cost."));
                         case ELiveCoreDecisionPresentation::UnsupportedMissionReplacement:
@@ -1062,6 +1073,12 @@ public:
                             if (const auto* Offer = Value.CurrentBlessings()) { return FText::FromString(Offer->Summary); }
                             if (const auto* Offer = Value.CurrentPunishment()) { return FText::FromString(Offer->Summary); }
                             if (const auto* Offer = Value.CurrentAbilityModes()) { return FText::FromString(Offer->Summary); }
+                            if (const auto* Charge = Value.CurrentHeroicCharge())
+                            {
+                                return FText::FromString(FString::Printf(
+                                    TEXT("A acts during B’s Charge. The 2 CP are paid.\nEnemy candidate   /   %s\n")
+                                    TEXT("Show on board only highlights your unit. Confirm Charge asks Core to roll."), *Charge->TargetId));
+                            }
                             if (const auto* Offer = Value.CurrentUnshakeable()) { return FText::FromString(Offer->Summary); }
                             if (Value.TacticalDraw.IsSet())
                             {
@@ -1756,14 +1773,31 @@ public:
                     [Label(TEXT("Inspect reserve"), 10, Ice, true)]];
             }
         }
+        if (State().HeroicCharge || Option.bRequiresHeroicCharge)
+        {
+            const TWeakPtr<const FLiveCoreHeroicCharge> Delivery = State().HeroicCharge;
+            Buttons->AddSlot().FillWidth(1)
+            [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
+                .IsEnabled(State().CurrentHeroicCharge() != nullptr)
+                .OnClicked_Lambda([this, Delivery, Version = EditorVersion]()
+                {
+                    const auto Offer = Delivery.Pin();
+                    if (Scene && Scene->Session && Version == EditorVersion && Offer)
+                    { Scene->Session->SubmitHeroicCharge(*Offer); }
+                    return FReply::Handled();
+                })
+                [Label(TEXT("Confirm Charge"), 10, Ink, true)]];
+            return;
+        }
         TSharedPtr<SButton> Submit;
         Buttons->AddSlot().FillWidth(1)
         [SAssignNew(Submit, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
             .IsEnabled(Option.bAvailable && !State().bBusy && !State().bUnknown)
             .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion)
             [Label(TEXT("Submit now"), 10, Ink, true)]];
-        // A fast Command receipt can put this choice under the second press on Confirm.
-        if (State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive))
+        // A fast Command or Heroic Intervention receipt can put this choice under the second press on Confirm.
+        if (State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
+            State().RequestType.Equals(TEXT("select_charge_targets"), ESearchCase::CaseSensitive) || State().CurrentBlessings())
         { ConsumeDoubleClicks(*Submit); }
     }
 
@@ -2415,9 +2449,10 @@ public:
                     .WrappingPolicy(Option.bShowShootingUnitId || !Option.SkippedShootingUnitIds.IsEmpty() ?
                         ETextWrappingPolicy::AllowPerCharacterWrapping : ETextWrappingPolicy::DefaultWrapping)
                     .Text(FText::FromString(Prefix + State().FiniteOptionLabel(Index)))]];
-            // Also protect the plain finite fallback after a reviewed Command or pledge choice.
+            // Also protect the plain finite fallback after Command, pledge or Heroic Intervention.
             if (State().RequestType.Equals(TEXT("select_primary_mission_choice"), ESearchCase::CaseSensitive) ||
-                State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive))
+                State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
+                State().RequestType.Equals(TEXT("select_charge_targets"), ESearchCase::CaseSensitive) || State().CurrentBlessings())
             { ConsumeDoubleClicks(*OptionButton); }
         }
     }

@@ -4,6 +4,14 @@
 
 class FJsonObject;
 
+// Only a checked player event range can produce this transient annotation.
+struct FLiveCoreHeroicChargeRoll
+{
+    FString UnitId;
+    int32 First = 0, Second = 0, Value = 0;
+    bool bMoveAvailable = false;
+};
+
 namespace LiveCoreAttackOutcome
 {
 // Retain with the exact pending command. Only an attack die choice has an index.
@@ -17,6 +25,8 @@ struct FChoice
     bool bHitDecline = false;
     bool bWoundUse = false;
     bool bSaveUse = false;
+    // Only set for the paid interruption. Never sent as a target choice.
+    FString HeroicTargetId = {};
 };
 
 // Transport only. Never copy the cursors or event records into HUD state.
@@ -115,6 +125,8 @@ struct FChargeResult
     bool bMoveAvailable = false;
 };
 
+TOptional<FLiveCoreHeroicChargeRoll> ReadHeroicCharge(const FString& Text, const FRange& Range,
+    const FChoice& Choice, const FString& NextDigest, bool bTargetOffer);
 TOptional<FChargeResult> ReadChargeMiss(const FString& Text, const FRange& Range, const FChoice& Choice,
     const FString& NextDigest);
 FString DecisionDigest(const TSharedPtr<FJsonObject>& Decision);

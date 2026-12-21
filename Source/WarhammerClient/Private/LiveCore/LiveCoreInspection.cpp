@@ -234,6 +234,7 @@ TArray<int32> FocusMembers(const FLiveCoreState& State, int32 OptionIndex)
     if (!CanFocusUnit(State) || !State.Options.IsValidIndex(OptionIndex)) { return {}; }
     const auto& Option = State.Options[OptionIndex];
     if (!Option.bAvailable || !Option.OfferedUnit.IsSet() ||
+        ((State.HeroicCharge || Option.bRequiresHeroicCharge) && !State.CurrentHeroicCharge()) ||
         Option.OfferedUnit->Location != ELiveCoreUnitLocation::Battlefield) { return {}; }
 
     TArray<int32> Members;

@@ -60,6 +60,7 @@ struct FLiveCoreOption
     bool bRequiresPunishment = false;
     bool bRequiresAbilityModes = false;
     bool bRequiresUnshakeable = false;
+    bool bRequiresHeroicCharge = false;
 
     bool OffersDesperateEscape() const;
 };
@@ -792,6 +793,15 @@ struct FLiveCoreHeroicOffer : FLiveCoreDeclineOffer
     TSharedPtr<const FLiveCoreFrayBinding> IntoTheFray;
 };
 
+// One issued ground option in a paid interruption. TargetId is a candidate only.
+struct FLiveCoreHeroicCharge
+{
+    FString SessionId, GameId, ViewerId, RequestId, RequestDigest;
+    FString UnitId, TargetId, ModelId, TargetModelId, Label;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+};
+
 struct FLiveCoreCounterOffer : FLiveCoreDeclineOffer
 {
     FString EligibleUnitId;
@@ -915,6 +925,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedPunishment,
     UnsupportedAbilityModes,
     UnsupportedUnshakeable,
+    UnsupportedHeroicCharge,
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
@@ -1024,6 +1035,9 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreDeclineOffer> Overwatch;
     TSharedPtr<const FLiveCoreCounterOffer> Counteroffensive;
     TSharedPtr<const FLiveCoreHeroicOffer> HeroicIntervention;
+    TSharedPtr<const FLiveCoreHeroicCharge> HeroicCharge;
+    const FLiveCoreHeroicCharge* CurrentHeroicCharge() const;
+    TOptional<FLiveCoreHeroicChargeRoll> HeroicChargeRoll;
     TSharedPtr<const FLiveCoreDeclineOffer> CurrentDecline() const
     {
         if (HeroicIntervention)
@@ -1235,6 +1249,7 @@ public:
     void ContinuePlayerHandoff();
     void SelectOfferedOption(const FString& OptionId);
     void SubmitOption(const FString& OptionId) { SelectOfferedOption(OptionId); }
+    bool SubmitHeroicCharge(const FLiveCoreHeroicCharge& Offer);
     bool SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index);
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer);
     bool SubmitShooting(const FLiveCoreShootingOffer& Offer, const TArray<int32>& Selected,
@@ -1285,6 +1300,7 @@ private:
         bool bUnshakeable = false;
         bool bIntoTheFray = false;
         bool bHeroicDecline = false;
+        bool bHeroicCharge = false;
         bool bStratagemDecline = false;
         bool bCounterUse = false;
         bool bOverwatchUse = false;
