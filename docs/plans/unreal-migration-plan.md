@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 596, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 597, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Command game.
-- [ ] **P5-CMD1-V1 — Inspect and cancel.** Open A’s Command phase. Check owner, target, price and free decline. Review and cancel, refresh, hand off to B and back. Check the privacy curtains and verify no spend or submission.
-- [ ] **P5-CMD1-V2 — Use the stratagem.** Review the 1 CP option. Test duplicate input with one double-click gesture on Confirm. Expect exactly one command and no Movement submission. Check HTTP 200, accepted and committed. Read both balances and verify both public histories through the unanswered Movement choice.
+- [x] **P5-CMD1-V1 — Inspect and cancel.** Open A’s Command phase. Check owner, target, price and free decline. Review and cancel, refresh, hand off to B and back. Check the privacy curtains and verify no spend or submission.
+- [x] **P5-CMD1-V2 — Use the stratagem.** Review the 1 CP option. Test duplicate input with one double-click gesture on Confirm. Expect exactly one command and no Movement submission. Check HTTP 200, accepted and committed. Read both balances and verify both public histories through the unanswered Movement choice.
 
 Codex runs both checks in one packaged Windows x64 window for up to ten minutes using the [build and test procedure](../development/p5-command-stratagem-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Later effect use and Linux remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,005,185,201 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5unshake494\e7b052c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-CMD1-V1 and P5-CMD1-V2 passed](evidence/2026-12-21-p5unshake494-visible.json) using Computer Use from 14:24:56 to 14:26:56 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `e7b052c` at checkpoint `5d11908` with a separate Core 49.4.0 host. A’s inspector and action panel matched court-a:fulgrim. A cancelled the 1 CP review, refreshed a free decline review and handed off during a fresh paid review. B waited without the controls. Both curtains hid the board. Returning to A showed both options with zero accepted actions and 2 CP each. One double-click gesture on Confirm produced one more command POST. Session showed HTTP 200, accepted and committed. The new Movement button overlapped the top edge of the previous Confirm area in the compact layout. The gesture landed just below the overlap. A’s Movement decision remained unanswered, B waited, both Warlords stayed placed and A had 1 CP, B 2 CP, 0 VP each. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 21 screenshots. No owner retest is required.
 
 ## P5-ABILITY1 — Show the source and modes of a Command ability
 

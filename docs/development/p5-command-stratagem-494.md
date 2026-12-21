@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5unshake494-client-executable.txt -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p5unshake494-native.json) and [P5-CMD1-V1 and V2](../plans/evidence/2026-12-21-p5unshake494-visible.json) passed. Reproduction is optional.
+
 ## P5-CMD1-V1 — Inspect and cancel
 
 1. Enter the printed session ID and open as A. Both players have Fulgrim, 2 CP and 0 VP each. Check the friendly target is A’s `court-a:fulgrim`. Check that using Unshakeable Opponents costs 1 CP and declining is free.
