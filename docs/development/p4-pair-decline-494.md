@@ -4,9 +4,9 @@ Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations
 
 ### Packaged run blocked before session entry
 
-On 2026-12-21 UTC, Codex started the package from `da33de4` at checkpoint `9ff224c` on Windows x64 with opt-in Core 49.4.0. A Windows Security request for public-network access covered the game. The [ten-minute run ended at the time limit](../plans/evidence/2026-12-21-p4pairdecline494-blocked.json). The supervisor closed the game and stopped the local host. No UI decision was submitted. The executable and all four configuration files were unchanged. V1 remains blocked and V2 was not run.
+On 2026-12-21 UTC, Codex started the package from `da33de4` at checkpoint `9ff224c` on Windows x64 with opt-in Core 49.4.0. A Windows Security request for public-network access covered the game. The [ten-minute run ended at the time limit](../plans/evidence/2026-12-21-p4pairdecline494-blocked.json). The supervisor closed the game and stopped the local host. No UI decision was submitted. The executable and all four configuration files were unchanged. V1 was blocked and V2 was not run on that attempt.
 
-- [ ] **P4-CH4-Windows — Desktop owner, only if prompted.** At the verified launch below, check that the prompt names WarhammerClient and choose **Cancel**. The test connects to Core on `127.0.0.1` and needs no public-network permission. Confirm that Session setup is unobstructed. Record the UTC time and result here. A prompt that clears on its own also permits the test to proceed. This blocks V1 and V2 only while the prompt covers the game. Codex runs both in a fresh game before merge.
+- [x] **P4-CH4-Windows — Desktop owner, only if prompted.** At the verified launch below, check that the prompt names WarhammerClient and choose **Cancel**. The test connects to Core on `127.0.0.1` and needs no public-network permission. Confirm that Session setup is unobstructed. Record the UTC time and result here. A prompt that clears on its own also permits the test to proceed. This blocks V1 and V2 only while the prompt covers the game. The owner dismissed the Windows prompt. Codex verified an unobstructed game at 2026-12-21T03:05:03.994Z and both checks then passed.
 
 ## Verified Windows copy
 
@@ -89,6 +89,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
 $exe = (Get-Content -LiteralPath ./.local/p4pairdecline494-client-executable.txt -Raw).Trim()
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
+
+[Automated checks](../plans/evidence/2026-12-21-p4pairdecline494-native.json) and [P4-CH4-V1 and V2](../plans/evidence/2026-12-21-p4pairdecline494-visible.json) passed. Reproduction is optional.
 
 ## P4-CH4-V1 — Inspect and cancel
 
