@@ -10059,6 +10059,8 @@ static TSharedPtr<const FLiveCoreBlessings> Read(const FRow& View, const FRow& R
     const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
     const auto Data = Object(Request, TEXT("payload"));
     const auto& Actor = State.ViewerPlayerId;
+    // Core keeps A's turn while issuing a separate round-start request to B.
+    const bool bSecondViewer = Exact(Actor, TEXT("player-b")) && IsString(View, TEXT("active_player_id"), TEXT("player-a"));
     TArray<int32> Faces;
     TArray<FString> Targets, Idols;
     const bool bHasIdols = Field(Data, TEXT("idol_source_model_ids")).IsValid();
@@ -10066,7 +10068,8 @@ static TSharedPtr<const FLiveCoreBlessings> Read(const FRow& View, const FRow& R
     if (Game.IsEmpty() || Request->Values.Num() != 8 || !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
         !IsString(View, TEXT("stage"), TEXT("battle")) || !Null(View, TEXT("current_setup_step")) ||
         !MatchesInteger(View, TEXT("battle_round"), 2) || !IsString(View, TEXT("current_battle_phase"), TEXT("command")) ||
-        !IsString(View, TEXT("active_player_id"), *Actor) || !Null(View, TEXT("pending_proposal")) ||
+        !IsString(Request, TEXT("actor_id"), *Actor) || (!bSecondViewer && !IsString(View, TEXT("active_player_id"), *Actor)) ||
+        !Null(View, TEXT("pending_proposal")) ||
         !ExactStrings(View, TEXT("nested_interaction_requests"), {}) ||
         !IsString(Board, TEXT("request_id"), *State.RequestId) || !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) ||
         !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
@@ -10088,10 +10091,23 @@ static TSharedPtr<const FLiveCoreBlessings> Read(const FRow& View, const FRow& R
             !Boolean(Object(Unit, TEXT("redaction")), TEXT("hidden"), bHidden) || bHidden)
         { return {}; }
     }
+    if (bSecondViewer)
+    {
+        // This pool covers one Lord of Skulls. The sole Idol must be that unit's placed model.
+        if (Targets.Num() != 1 || Idols.Num() != 1 || Bloodshed != 0) { return {}; }
+        const auto Unit = Object(Object(View, TEXT("unit_display_by_id")), *Targets[0]);
+        const auto Card = Object(Object(View, TEXT("model_display_by_id")), *Idols[0]);
+        if (!ExactStrings(Unit, TEXT("model_instance_ids"), {*Idols[0]}) ||
+            !IsString(Unit, TEXT("datasheet_id"), TEXT("000002642")) ||
+            !IsString(Card, TEXT("datasheet_id"), TEXT("000002642"))) { return {}; }
+    }
     for (const auto& Id : Idols)
     {
         if (!State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
-            { return Exact(Model.Id, Id) && Exact(Model.OwnerPlayerId, Actor) && !Model.PlacedUnitId.IsEmpty(); })) { return {}; }
+            {
+                return Exact(Model.Id, Id) && Exact(Model.OwnerPlayerId, Actor) && !Model.PlacedUnitId.IsEmpty() &&
+                    (!bSecondViewer || Exact(Model.PlacedUnitId, Targets[0]));
+            })) { return {}; }
     }
 
     auto Offer = MakeShared<FLiveCoreBlessings>();
@@ -10121,6 +10137,7 @@ static TSharedPtr<const FLiveCoreBlessings> Read(const FRow& View, const FRow& R
         TEXT("Each Blessing shows the dice it uses. Submit now sends your choice immediately."),
         Targets.Num(), Targets.Num() == 1 ? TEXT("") : TEXT("s"), *FString::Join(Values, TEXT("  ")),
         static_cast<int32>(Base), static_cast<int32>(Bloodshed), Idols.Num());
+    if (bSecondViewer) { Offer->Summary = TEXT("Player A's turn   /   Player B chooses\n") + Offer->Summary; }
     return Offer;
 }
 }

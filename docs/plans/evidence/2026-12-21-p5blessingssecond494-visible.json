@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "6a892dccb389f4381d3d6980784e5cef7ba6382f",
+  "criteria": "b73efbd1bce695d5f3d95637b3a26328d4798c15",
+  "runtimeSource": "fd9dae81d5d3e4e2a59d533de3becb119dcd034c",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1003404465,
+    "executableSha256": "dd0f9d76aba50934f32a00023c69b9077ae9da69d9e08bd7842cdc640b580e99",
+    "inventory": {
+      "privatePath": ".local/development/p5blessingssecond494-outside-copy.json",
+      "sha256": "7c03c6c254bbc45415f9fbdd2b5f7019162c46a65c776ab6a66c6d80f8d8ef91"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5blessingssecond494-package-result.json",
+      "sha256": "1eb146ac7b3b9f21cd9014368cd5b7dd584cc46ed7c2774cdb56ab125f016151"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "db19c4039fa315a6bff3a719d7edc1353cd6d162",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5blessingssecond494-visible-20261221T113636Z-56cf09fc03c64f17905a678b2e30f247/result.json",
+    "sha256": "116782ab9e251aa54021d2679019be7f0e28837c02997ab4642939a141a7d7e7"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T11:36:36.9987880Z",
+    "finishedUtc": "2026-12-21T11:39:10.7269573Z",
+    "gameLifetimeSeconds": 150.8924185,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 24,
+    "index": {
+      "privatePath": ".local/development/p5blessingssecond494-visible-captures/index.json",
+      "sha256": "5c7429d865d3831be0bc36e39bfecffd719fb4ff9eee7f5c99e47cff4d881e44"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5blessingssecond494-screen-verify.json",
+    "sha256": "c4c1aa30664a2a46f1db475ef9dd5b8375b0aa1e3b856df3204e0915d607aed6"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5blessingssecond494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T11:39:13.8791408Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5blessingssecond494-visible-20261221T113636Z-56cf09fc03c64f17905a678b2e30f247/native.log",
+    "sha256": "d90e3ef36a177dabd14a160ce1815352d251865c5d471b35db2522346c6040c5"
+  },
+  "closeMarkers": 1,
+  "P5-BLS2-V1": "At 1201×721, A saw two units and dice 5 1 3 6 4 4 3 5 5 in round two. A chose No Blessing once and waited without dice or controls. Session showed HTTP 200, one accepted and committed action, revision 243 to 248. Both players kept 2 CP, A had 0 VP and B had 4 VP. Mouse clicks activated Open, the choice, Session, Hand off and Ready on the first attempt. The focus-only behavior observed in #141 did not recur.",
+  "P5-BLS2-V2": "The curtain hid the board and offer. B saw Player A’s turn, Player B chooses, one affected unit, base 8, Bloodshed 0, Idol 1 and dice 5 5 4 6 4 5 3 6 6. All 22 options matched Core’s read-only comparison. No Blessing cost nothing. Decapitating Strikes alone used 6 6. Each other single and each first selection in a pair used 5 5. Second selections used 6 6 for Decapitating Strikes or Warp Blades and 4 4 for the others. A still waited on handback. Returning to B restored the same roll and all 22 options at 248 with three models placed. B submitted nothing.",
+  "limits": "Windows x64, opt-in Core 49.4.0. A chooses No Blessing and B inspects a fresh offer on A’s turn. No activation of a Blessing, charge modifier or Linux proof."
+}

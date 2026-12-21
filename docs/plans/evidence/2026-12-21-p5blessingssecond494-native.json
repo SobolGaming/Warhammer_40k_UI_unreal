@@ -1,0 +1,176 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "6a892dccb389f4381d3d6980784e5cef7ba6382f",
+  "criteria": "b73efbd1bce695d5f3d95637b3a26328d4798c15",
+  "runtimeSource": "fd9dae81d5d3e4e2a59d533de3becb119dcd034c",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1003404465,
+    "executableSha256": "dd0f9d76aba50934f32a00023c69b9077ae9da69d9e08bd7842cdc640b580e99",
+    "inventory": {
+      "privatePath": ".local/development/p5blessingssecond494-outside-copy.json",
+      "sha256": "7c03c6c254bbc45415f9fbdd2b5f7019162c46a65c776ab6a66c6d80f8d8ef91"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5blessingssecond494-package-result.json",
+      "sha256": "1eb146ac7b3b9f21cd9014368cd5b7dd584cc46ed7c2774cdb56ab125f016151"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T112356Z-831b4dc1/uat-stdout.log",
+      "sha256": "a50443afdde7802df1bb77f34f547e9ead132321109625bf306b7ffff5bc595b"
+    },
+    "startedUtc": "2026-12-21T11:23:56.4321908Z",
+    "finishedUtc": "2026-12-21T11:25:11.9506266Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5blessingssecond494-offline.json",
+    "sha256": "5fb126d164272ef018636581393a5bfd05f66f3b909cf5de53d0997844e66c08"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T112648Z-1ab4ec0d44a644d09b5550630b688c45/result.json",
+        "sha256": "d896c3b1424da0e82d962e3ff64dabc48d07d3ceb3125900a43596d41fc1b346"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T112702Z-becca05b695f48c6af93f3b0e233d8d3/result.json",
+        "sha256": "11ded77e012de3aa2720bd461e07600eacd34915f1ded7d96d0e40a600b56062"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T112703Z-da44ac1872d34b57b3aa64034245f9c3/receipt.json",
+        "sha256": "99f56c12f0f307816651b019120a7f450eb2aacd48e133e23c0d2a40d4b9794a"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 294,
+      "report": {
+        "privatePath": ".local/development/p5blessingssecond494-unit-20261221T112516Z/result.json",
+        "sha256": "7056bfd0384b7eaa1f5b218d59055666be925db62166294ce071d58e78cbfe35"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T112808Z-53d58e4f9a4244eb88bc1cee09a3e29a/result.json",
+        "sha256": "9fed63d4ac9999024132016a86059519608267f686f0edf73e720464afcb8c50"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5blessingssecond494-attach-result.json",
+        "sha256": "07176d1ba00df36b48e3df24b2c6f634c56559ff51b909976e6b27d7e8b74a6e"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T112756Z-dd11ac7e59b64288984df4ac673c1c6e/receipt.json",
+        "sha256": "0c0e461e92fb9ec65337c8fd353bc89a057d35c28e59abbdfa1568d65977cd44"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T112835Z-00c676c09202431e941349bb9a7a1895/result.json",
+        "sha256": "44a1e14ac82475541efed866471d75ba305db53bbbcb9b554e00b382bd1fa2c7"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T112836Z-bdff8ed97e5e4c4d9297ff973c65705d/receipt.json",
+        "sha256": "ba39e449488479371be98769a466bac0e7fcd3ea4e9b68a05ff153ece9c79e78"
+      }
+    },
+    "BlessingsSecond494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5blessingssecond494-ingress-20261221T113227Z/result.json",
+        "sha256": "1f3c07b2484e1276c115399066b62323f0e17ab1898b8beecda290e6c7dc9369"
+      },
+      "resultSummary": "PASS - both histories confirm A chose No Blessing once, unchanged models, wounds and points, and B's unanswered nine-die Blessings offer on A's turn.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5blessingssecond494-real-recovery-check.json",
+        "sha256": "f2fd7129329281a0ed5afc4004b9e51a3c3b8614acaa04b8ca2a951912d16c22"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T112930Z-8699dbd2d9b34a8c953e7cbbd5b67998/receipt.json",
+        "sha256": "e0ef3318836ce2bf9699140eed44447b2d03124b6c31c9959a4bb7650e8d8c42"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1014,
+    "report": {
+      "privatePath": ".local/development/p5blessingssecond494-verifier.json",
+      "sha256": "49b935285c6581b6bc87754ad4248b20a2ee58ec0d0d68c853b1970766d40b0c"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1572,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5blessingssecond494-code.md",
+      "sha256": "c24a171493b8272be450c38c996493fba17a02245ddc5b7fa2d20a86c60217d8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5blessingssecond494-req.md",
+      "sha256": "d139bc1605ae19bf99a213f9afb5e7c1b851e842423f8704f37acb70b5743b6c"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-blessings-second-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReviewc55095e": {
+    "runtimeSource": "c55095eee784d564918915a985684a1afecf45b5",
+    "code": {
+      "privatePath": ".local/development/p5blessingssecond494-initial-c55095e/p5blessingssecond494-code.md",
+      "sha256": "6c303a26faffd22dfc46187197a9bff0cb3edbc6867eb9e62843054814a984b2"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5blessingssecond494-initial-c55095e/p5blessingssecond494-req.md",
+      "sha256": "84e12290877fdb471de7a48f9712ca49156c1b62d60d2eefaf5102fa2df9ffc8"
+    },
+    "result": "Both source reviews passed. Windows editor build failed at C4456. Renamed the shadowed cost array and added a full header assertion. Exact live face comparison stays with the screen check.",
+    "failedBuild": {
+      "privatePath": ".local/packages/20261221T112104Z-c254d2fb/uat-stdout.log",
+      "sha256": "84e4bf012f59ecebbaca891c9f92e2652d71c5ca08582b9a4df9cccca19248f7"
+    }
+  },
+  "limits": "Windows x64, opt-in Core 49.4.0. A chooses No Blessing and B inspects a fresh offer on A’s turn. No activation of a Blessing, charge modifier or Linux proof.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T112930Z-8699dbd2d9b34a8c953e7cbbd5b67998/stderr.log",
+      "sha256": "7a7c16d65e97d08533c65c2a5944515067fa269ee5d45d611307f057ef443a4f"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

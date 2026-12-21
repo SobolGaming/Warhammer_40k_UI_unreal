@@ -13,6 +13,11 @@ namespace LiveCoreTacticalTest
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, const FString& GameId);
 }
 
+namespace LiveCoreChargePairTest
+{
+bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
+}
+
 namespace LiveCoreBlessingsTest
 {
 namespace Wire = Warhammer::Migration::E01;
@@ -260,6 +265,106 @@ bool FLiveCoreBlessingsIsolation494Test::RunTest(const FString& Parameters)
     TestTrue(TEXT("A sees the live offer again"), Offer.Read() && State.CurrentBlessings());
     LiveCoreProtocol::InvalidateDecisionPresentation(State);
     TestTrue(TEXT("Refresh clears all annotations"), !State.Blessings && State.Options.IsEmpty() && State.FiniteOptionLabel(0).IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreBlessingsSecondViewerTest,
+    "Warhammer.LiveCore.Unit.Blessings.SecondViewer", LiveCoreBlessingsTest::BlessingsFlags)
+bool FLiveCoreBlessingsSecondViewerTest::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreBlessingsTest;
+    FOffer Offer;
+    const auto& State = Offer.State;
+    TSharedPtr<FJsonObject> Pair;
+    if (!Offer.Build(*this) || !LiveCoreChargePairTest::Build(*this, Pair) ||
+        !TestTrue(TEXT("A initially sees the two-unit pool"), Offer.Read() && State.CurrentBlessings() &&
+            State.CurrentBlessings()->Summary.StartsWith(TEXT("Round 2   /   2 affected units\n")))) { return false; }
+
+    // Reuse the three-model board with one Lord for B. Keep the Command interaction.
+    const auto View = Offer.View;
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto Other = Pair->GetObjectField(TEXT("projection"));
+    const auto OtherBoard = Other->GetObjectField(TEXT("battlefield_view"));
+    const auto Models = OtherBoard->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    Board->GetObjectField(TEXT("authoritative"))->SetObjectField(TEXT("models_by_id"), Models);
+    const auto Units = Other->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Cards = Other->GetObjectField(TEXT("model_display_by_id"));
+    View->SetObjectField(TEXT("unit_display_by_id"), Units);
+    View->SetObjectField(TEXT("model_display_by_id"), Cards);
+    Models->GetObjectField(TEXT("m2"))->SetStringField(TEXT("owner_player_id"), TEXT("player-a"));
+    Units->GetObjectField(TEXT("sentinel"))->SetStringField(TEXT("owner_player_id"), TEXT("player-a"));
+    const auto Lord = Cards->GetObjectField(TEXT("m5"));
+    Lord->SetStringField(TEXT("datasheet_id"), TEXT("000002642"));
+    Lord->SetNumberField(TEXT("starting_wounds"), 24);
+    Lord->SetNumberField(TEXT("wounds_remaining"), 24);
+    Units->GetObjectField(TEXT("carrier"))->SetStringField(TEXT("datasheet_id"), TEXT("000002642"));
+
+    // A chose No Blessing. The next public request has its own alias, actor, roll and costs.
+    const FString Next = TEXT("view-request-") + FString::ChrN(64, TEXT('d'));
+    Offer.Request->SetStringField(TEXT("request_id"), Next);
+    Board->GetObjectField(TEXT("interaction"))->SetStringField(TEXT("request_id"), Next);
+    Offer.Request->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    Offer.Data->SetArrayField(TEXT("target_unit_instance_ids"), {MakeShared<FJsonValueString>(TEXT("carrier"))});
+    Offer.Data->SetArrayField(TEXT("idol_source_model_ids"), {MakeShared<FJsonValueString>(TEXT("m5"))});
+    const auto Original = Offer.Roll->GetObjectField(TEXT("original_result"));
+    const auto Spec = Original->GetObjectField(TEXT("spec"));
+    Spec->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    Original->SetStringField(TEXT("roll_id"), TEXT("view-roll-") + FString::ChrN(64, TEXT('e')));
+    auto Faces = Offer.Data->GetArrayField(TEXT("dice_values"));
+    Faces.Swap(0, 2);
+    Faces.Swap(1, 7);
+    Original->SetArrayField(TEXT("values"), Faces);
+    Offer.Roll->SetArrayField(TEXT("current_values"), Faces);
+    Offer.Data->SetArrayField(TEXT("dice_values"), Faces);
+    for (const auto& Item : Offer.Request->GetArrayField(TEXT("options")))
+    {
+        const auto Row = Item->AsObject()->GetObjectField(TEXT("payload"));
+        Row->SetStringField(TEXT("player_id"), TEXT("player-b"));
+        Row->SetArrayField(TEXT("dice_values"), Faces);
+    }
+
+    const auto Waiting = [&]()
+    {
+        return Offer.Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+            !State.Blessings && !State.CurrentBlessings() && State.Options.IsEmpty() && State.FiniteOptionLabel(0).IsEmpty();
+    };
+    TestTrue(TEXT("A now waits without either pool or any options"), Waiting());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    if (!TestTrue(TEXT("Only B sees the fresh pool on A's turn"), Offer.Read() && State.CurrentBlessings() &&
+        State.CurrentBlessings()->RequestId.Equals(Next, ESearchCase::CaseSensitive) &&
+        State.CurrentBlessings()->Summary.StartsWith(TEXT("Player A's turn   /   Player B chooses\nRound 2   /   1 affected unit\n")
+            TEXT("Dice   2  2  1  3  4  5  6  1  6\nBase 8   /   Bloodshed 0   /   Idol 1\n"), ESearchCase::CaseSensitive)))
+    { return false; }
+    TestEqualSensitive(TEXT("Unchanged free choice"), State.FiniteOptionLabel(0), FString(TEXT("No Blessing")));
+    TestEqualSensitive(TEXT("Pair shows B's allocation"), State.FiniteOptionLabel(2),
+        FString(TEXT("Unbridled Bloodlust   /   2 2\nDecapitating Strikes   /   6 6")));
+
+    Offer.Request->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    TestTrue(TEXT("B cannot act on A's request even when all payload copies name B"), Waiting());
+    Offer.Request->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    const auto Change = [&](const TCHAR* Why, const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, TSharedPtr<FJsonValue> Bad)
+    {
+        const auto Before = Row->TryGetField(Key);
+        Row->SetField(Key, Bad);
+        TestTrue(Why, Offer.Read() && Offer.Generic());
+        Row->SetField(Key, Before);
+    };
+    Change(TEXT("Unknown turn owner"), View, TEXT("active_player_id"), MakeShared<FJsonValueString>(TEXT("unknown")));
+    Change(TEXT("A's roll"), Spec, TEXT("actor_id"), MakeShared<FJsonValueString>(TEXT("player-a")));
+    Change(TEXT("A's option"), Offer.Pair, TEXT("player_id"), MakeShared<FJsonValueString>(TEXT("player-a")));
+    Change(TEXT("Conflicting Lord card"), Lord, TEXT("datasheet_id"), MakeShared<FJsonValueString>(TEXT("000002622")));
+    auto Targets = Offer.Data->GetArrayField(TEXT("target_unit_instance_ids"));
+    Targets[0] = MakeShared<FJsonValueString>(TEXT("Alpha"));
+    Change(TEXT("A's target"), Offer.Data, TEXT("target_unit_instance_ids"), MakeShared<FJsonValueArray>(Targets));
+    auto Idols = Offer.Data->GetArrayField(TEXT("idol_source_model_ids"));
+    Idols[0] = MakeShared<FJsonValueString>(TEXT("m1"));
+    Change(TEXT("A's Idol"), Offer.Data, TEXT("idol_source_model_ids"), MakeShared<FJsonValueArray>(Idols));
+    Faces.Swap(0, 2);
+    Change(TEXT("Stale dice copy"), Offer.Pair, TEXT("dice_values"), MakeShared<FJsonValueArray>(Faces));
+    TestTrue(TEXT("Default profile stays generic"), Offer.Read(ECoreProfile::Core493) && Offer.Generic());
+    TestTrue(TEXT("Current B delivery restores annotations"), Offer.Read() && State.CurrentBlessings());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("Returning to A clears B's controls and dice"), Waiting());
     return true;
 }
 

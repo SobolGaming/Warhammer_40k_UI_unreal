@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 576, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 579, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-BLS2 — Pass from No Blessing to the second player’s own dice
+
+[PR #141](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/141) merged at 2026-12-21 11:19:24 UTC as `6a892dccb389f4381d3d6980784e5cef7ba6382f`. Branch `codex/p5-blessings-second-494` starts there. Continue from [A’s Blessings offer](../development/p5-blessings-pool-494.md) on Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep default 49.3.0.
+
+### Implementation
+
+- [x] Show a verified round-two Blessings offer for the player who can act when the opponent owns the turn. Keep the acting viewer, target units, Idol source and dice bound to the current request. Preserve the existing finite choices and generic fallback.
+- [x] Let A submit No Blessing exactly once. Check the empty selection and B’s own roll in both player histories. Keep all three models, wounds, objectives, 2 CP per player and B’s 4 VP unchanged.
+- [x] Check viewer isolation and stale data. Exercise the change of actor and B’s pool in a dedicated Unreal game and a separate packaged game. Leave B’s choice unanswered.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run the offline tests, launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and BlessingsSecond494.
+- [x] **P5-BLS2-V1 — Submit No Blessing.** Verify A’s pool of nine for two units. Send No Blessing once. Expect HTTP 200, one committed action and a waiting view without B’s choices.
+- [x] **P5-BLS2-V2 — Inspect B’s pool.** Pass through the privacy curtain to B. Check a nine-die offer for one unit, eight base dice, one Idol and no Bloodshed spent. Compare the labels and costs against Core. Return to A, then B. Verify both histories and leave B’s offer unanswered.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-blessings-second-494.md). Both block merge. Record UTC, tester, source, executable and Core identities, observed dice, outcomes and private captures. No owner retest is required. Activating a Blessing and Linux remain open.
+
+### Windows verification
+
+[PR #142](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/142) uses runtime `fd9dae81d5d3e4e2a59d533de3becb119dcd034c` on Windows x64 with UE 5.8.3. Review of `c55095e` passed both source audits. Its Editor build failed with C4456 because the live test reused Dice for a cost array. The repair names that array SpentFaces and checks the full turn and actor label as suggested. The packaged comparison checks exact live costs against Core. Codex verified [all 1572 automated checks and both independent reviews](evidence/2026-12-21-p5blessingssecond494-native.json) on 2026-12-21 UTC. PASS - both histories confirm A chose No Blessing once, unchanged models, wounds and points, and B's unanswered nine-die Blessings offer on A's turn. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,003,404,465 bytes. The executable SHA-256 is `dd0f9d76aba50934f32a00023c69b9077ae9da69d9e08bd7842cdc640b580e99`. After the [dedicated game setup](../development/p5-blessings-second-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5blessingssecond494\fd9dae8\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-BLS2-V1 and P5-BLS2-V2 passed](evidence/2026-12-21-p5blessingssecond494-visible.json) using Computer Use from 11:36:36 to 11:39:10 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `fd9dae8` at checkpoint `db19c40` with a separate Core 49.4.0 host. At 1201×721, A saw two units and dice 5 1 3 6 4 4 3 5 5 in round two. A chose No Blessing once and waited without dice or controls. Session showed HTTP 200, one accepted and committed action, revision 243 to 248. Both players kept 2 CP, A had 0 VP and B had 4 VP. Mouse clicks activated Open, the choice, Session, Hand off and Ready on the first attempt. The focus-only behavior observed in #141 did not recur. The curtain hid the board and offer. B saw Player A’s turn, Player B chooses, one affected unit, base 8, Bloodshed 0, Idol 1 and dice 5 5 4 6 4 5 3 6 6. All 22 options matched Core’s read-only comparison. No Blessing cost nothing. Decapitating Strikes alone used 6 6. Each other single and each first selection in a pair used 5 5. Second selections used 6 6 for Decapitating Strikes or Warp Blades and 4 4 for the others. A still waited on handback. Returning to B restored the same roll and all 22 options at 248 with three models placed. B submitted nothing. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 24 screenshots. No owner retest is required.
 
 ## P5-BLS1 — Show the Blessings pool and dice spent by each option
 
