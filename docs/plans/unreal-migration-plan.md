@@ -1,12 +1,31 @@
 # Unreal client migration and development plan
 
-**Revision 582, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 583, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-TURN1 — Distinguish the viewer, turn owner and acting player in battle
+
+[PR #143](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/143) merged at 2026-12-21 11:59:46 UTC as `f257ee0ae821cc0a06cf532bb44e74340ed3118c`. Branch `codex/p2-battle-turn` starts there. Reuse the [Heroic Intervention game](../development/p5-heroic-decline-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep default 49.3.0.
+
+### Implementation
+
+- [ ] In the player HUD show who is looking, the battle round, whose turn it is and who owns the pending decision. Use the current viewer’s own projection, including when that player is waiting. Keep player controls unchanged.
+- [ ] Suppress the additional information when unavailable, inconsistent or stale, including across handoff, invalidation and refresh. Preserve the existing setup and completed game presentation. Test malformed and mismatched identities.
+- [ ] Exercise both sides of the same round-one reaction and the next round. Verify the free decline once in both histories and leave A’s next offer unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline, launcher, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Heroic494 test.
+- [ ] **P2-TURN1-V1 — Read the reaction.** Check A and B see B’s turn and A’s decision during round-one Charge. Check the viewer changes behind a privacy curtain, B waits without controls and A can review. Verify compact and wide headers.
+- [ ] **P2-TURN1-V1b — Record mouse behavior.** During V1 compare read-only tab clicks before and after resizing. Record which controls activate, whether Enter works after a focus-only click and whether the action count stays at zero. This observation is required. Any intermittent automation issue belongs to the P6 input investigation.
+- [ ] **P2-TURN1-V2 — Read the round change.** Confirm A’s free decline once and verify HTTP 200 with a committed result. Check round two shows A’s turn and A acting in Command for both viewers. B waits, A’s Blessings stay unanswered and the histories agree.
+
+Codex runs all three checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p2-battle-turn.md). All three block merge. Record UTC, tester, source, executable and Core identities, observed headers and private captures. No owner retest is required. Spectator changes and Linux remain open.
 
 ## P5-BLS3 — Use Unbridled Bloodlust during the opposing player’s turn
 
