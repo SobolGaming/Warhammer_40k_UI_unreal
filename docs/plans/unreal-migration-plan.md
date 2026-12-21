@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 601, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 602, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Create the game in Unreal and complete both players’ first turns in that game. Keep all 21 earlier choices and the original test endpoint. Check B’s stationary Scouts, A’s free Overwatch decline and B’s one skipped shooter.
-- [ ] Verify both public histories in segments. Capture the initial state, A’s committed move, B’s first Movement choice and A’s first round-two Movement choice. Join by viewer, reject gaps and duplicates, preserve the privacy curtain and use no external mutations.
-- [ ] Check 25 unique decisions. Verify both five-model squads retain their positions and wounds, the four reserves stay off-board, both players have 3 CP and 0 VP and A sees the two reserve units and Scouts. Choose nothing in round two.
+- [x] Create the game in Unreal and complete both players’ first turns in that game. Keep all 21 earlier choices and the original test endpoint. Check B’s stationary Scouts, A’s free Overwatch decline and B’s one skipped shooter.
+- [x] Verify both public histories in segments. Capture the initial state, A’s committed move, B’s first Movement choice and A’s first round-two Movement choice. Join by viewer, reject gaps and duplicates, preserve the privacy curtain and use no external mutations.
+- [x] Check 25 unique decisions. Verify both five-model squads retain their positions and wounds, the four reserves stay off-board, both players have 3 CP and 0 VP and A sees the two reserve units and Scouts. Choose nothing in round two.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
 - [ ] **P4-FRESH3-V1 — Create and deploy.** Create through the packaged UI. Record initial views. Choose Fixed missions, allocate both reserves and confirm each five-model deployment. Check the private handoffs and ten placed models.
 - [ ] **P4-FRESH3-V2 — Complete round one.** Reopen on the same host. Play A’s turn, record [both intermediate checks](../development/p4-fresh-round-494.md#p4-fresh3-v2--complete-round-one), then play B’s turn. Check HTTP 200 and commitment for both completions, verify the board, points and next choice, close normally and check both histories.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p4-fresh-round-494.md). Both block merge. Use one packaged game window at a time for up to ten minutes each. Record UTC, tester, candidate, package and Core identities, actions and private evidence. No owner retest is required. Later rounds and Linux remain open.
+
+### Windows verification
+
+[PR #150](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/150) uses runtime `6dc7995ab30c4a778143a34615db465727b72f1f` on Windows x64 with UE 5.8.3. Codex verified [all 1665 automated checks and both independent reviews](evidence/2026-12-21-p4round494-native.json) on 2026-12-21 UTC. PASS - Unreal created the local game, checked both views, completed 25 commands and stopped with A choosing a unit in round two. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,005,817,521 bytes. The executable SHA-256 is `cabf9703f0febdd38b362b9c82e4d89f3135d09369698b72fbf14eeb83673dd0`. After the [dedicated game setup](../development/p4-fresh-round-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4round494\6dc7995\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-HI3 — Select Khârn after Into the Fray and show the Charge roll
 

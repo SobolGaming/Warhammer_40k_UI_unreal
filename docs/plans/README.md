@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P4-FRESH3** covers [Both opening turns from Create a game on Core 49.4](../development/p4-fresh-round-494.md).
+**P4-FRESH3** in [PR #150](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/150) covers [Both opening turns from Create a game on Core 49.4](../development/p4-fresh-round-494.md). [1665 automated checks](evidence/2026-12-21-p4round494-native.json) passed.
 
 **P5-HI3** in [PR #149](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/149) covers [Khârn’s interrupted Charge on Core 49.4](../development/p5-heroic-charge-494.md). [1654 automated checks](evidence/2026-12-21-p5herosingle494-native.json) and [both screen checks](evidence/2026-12-21-p5herosingle494-visible.json) passed.
 
