@@ -10353,6 +10353,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
                 const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
                 if (!Array(Pending, TEXT("options"), Options)) { OutError = TEXT("Missing offered finite options."); return false; }
+                const bool bShootingSelection = Exact(Candidate.RequestType, TEXT("select_shooting_unit"));
+                bool bMisplacedShootingCompletion = false;
+                int32 ShootingCompletion = INDEX_NONE;
                 TSet<FString> Ids;
                 for (const auto& V : *Options)
                 {
@@ -10360,6 +10363,26 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     if (!String(Option, TEXT("option_id"), Item.Id) || Exact(Item.Id, TEXT("submit_parameterized_payload")) ||
                         !String(Option, TEXT("label"), Item.Label) || Ids.Contains(Item.Id))
                     { OutError = TEXT("Invalid or duplicate offered option ID."); return false; }
+                    if (Profile == ECoreProfile::Core494)
+                    {
+                        // Classify before routing by decision type. Even a generic finite command
+                        // would send the same request and option IDs to Core.
+                        const auto Data = Object(Option, TEXT("payload"));
+                        const bool bCompletion = Item.Id.Equals(TEXT("complete_shooting_phase"), ESearchCase::IgnoreCase) ||
+                            IsString(Data, TEXT("submission_kind"), TEXT("complete_shooting_phase")) ||
+                            IsString(Data, TEXT("phase_body_status"), TEXT("shooting_phase_complete")) ||
+                            ((bShootingSelection || IsString(Data, TEXT("phase"), TEXT("shooting"))) &&
+                                Field(Data, TEXT("skipped_unit_ids")).IsValid());
+                        if (bCompletion)
+                        {
+                            Item.bAvailable = false;
+                            if (!bShootingSelection) { bMisplacedShootingCompletion = true; }
+                            else if (Exact(Item.Id, TEXT("complete_shooting_phase")) && IsString(O, TEXT("game_id"), *ExpectedGameId) &&
+                                ExactStrings(P, TEXT("nested_interaction_requests"), {}) && Pending->Values.Num() == 8 &&
+                                FiniteEntityInteraction(Object(Pending, TEXT("interaction")), TEXT("unit")))
+                            { ShootingCompletion = Candidate.Options.Num(); }
+                        }
+                    }
                     Ids.Add(Item.Id); Candidate.Options.Add(MoveTemp(Item));
                 }
                 GuardTacticalDiscards(Candidate, *Options, PublicDiscards);
@@ -10375,7 +10398,12 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 const bool bChargePair = Profile == ECoreProfile::Core494 &&
                     (bChargeTargets || Ids.Contains(TEXT("charge-targets:0002"))) &&
                     NeedsChargePairCheck(Pending, *Options, Ids);
-                if (Profile == ECoreProfile::Core494 && NeedsFightPairCheck(Pending, *Options))
+                if (bMisplacedShootingCompletion)
+                {
+                    Candidate.Options.Reset();
+                    Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
+                }
+                else if (Profile == ECoreProfile::Core494 && NeedsFightPairCheck(Pending, *Options))
                 {
                     if (IsString(O, TEXT("game_id"), *ExpectedGameId) &&
                         TacticalInteraction(Pending, TEXT("opportunity_window"), Candidate.Options))
@@ -10569,23 +10597,6 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 else if (Exact(Candidate.RequestType, TEXT("select_movement_unit")) ||
                     Exact(Candidate.RequestType, TEXT("select_shooting_unit")) || Exact(Candidate.RequestType, TEXT("select_charging_unit")))
                 {
-                    int32 ShootingCompletion = INDEX_NONE;
-                    if (Profile == ECoreProfile::Core494 && Exact(Candidate.RequestType, TEXT("select_shooting_unit")))
-                    {
-                        for (int32 I = 0; I < Candidate.Options.Num(); ++I)
-                        {
-                            auto& Item = Candidate.Options[I];
-                            const auto Data = Object((*Options)[I]->AsObject(), TEXT("payload"));
-                            if (!Item.Id.Equals(TEXT("complete_shooting_phase"), ESearchCase::IgnoreCase) &&
-                                !IsString(Data, TEXT("submission_kind"), TEXT("complete_shooting_phase")) &&
-                                !Field(Data, TEXT("skipped_unit_ids")).IsValid()) { continue; }
-                            Item.bAvailable = false;
-                            if (Exact(Item.Id, TEXT("complete_shooting_phase")) && IsString(O, TEXT("game_id"), *ExpectedGameId) &&
-                                ExactStrings(P, TEXT("nested_interaction_requests"), {}) && Pending->Values.Num() == 8 &&
-                                FiniteEntityInteraction(Object(Pending, TEXT("interaction")), TEXT("unit")))
-                            { ShootingCompletion = I; }
-                        }
-                    }
                     BindUnitOptions(P, Pending, *Options, Models, ExpectedGameId, Candidate, ShootingCompletion);
                 }
                 else if (Exact(Candidate.RequestType, TEXT("select_fight_activation")))
@@ -11733,6 +11744,12 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     return {};
 }
 
+bool FLiveCoreState::HasAvailableOption(const FString& OptionId) const
+{
+    return !RequestId.IsEmpty() && Options.ContainsByPredicate([&](const FLiveCoreOption& Option)
+        { return Option.bAvailable && Exact(Option.Id, OptionId); });
+}
+
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
@@ -11872,7 +11889,7 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
 {
     check(IsInGameThread());
     if (bStopped || bCompletedSession || State.bBusy || State.bUnknown || !State.bHasSession || PendingCommand.IsSet()) { return; }
-    if (State.RequestId.IsEmpty() || !State.Options.ContainsByPredicate([&](const FLiveCoreOption& Option) { return Option.bAvailable && Exact(Option.Id, OptionId); }))
+    if (!State.HasAvailableOption(OptionId))
     { Fail(TEXT("Only an option from the current authenticated player's offered request may be submitted.")); return; }
     if (State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision) { Fail(TEXT("Session revision cannot be represented safely.")); return; }
     FPendingCommand Command; Command.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);

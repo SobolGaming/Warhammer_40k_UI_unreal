@@ -973,6 +973,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
     bool bEndTurnScoring = false;
     TOptional<FLiveCoreActionPrompt> SetupPrompt(bool bCanHandOff, bool bSuggestZones) const;
+    bool HasAvailableOption(const FString& OptionId) const;
     FString FiniteOptionLabel(int32 Index) const;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;

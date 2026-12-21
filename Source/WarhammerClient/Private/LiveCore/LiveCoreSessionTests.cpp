@@ -3150,6 +3150,17 @@ bool FLiveCoreShootingUnitProjectionTest::RunTest(const FString& Parameters)
         Source->SetField(Key, Saved);
     };
     auto List = [](TArray<TSharedPtr<FJsonValue>> Values) { return MakeShared<FJsonValueArray>(MoveTemp(Values)); };
+    const FString SkipId = TEXT("complete_shooting_phase");
+    TestTrue(TEXT("The verified completion passes the submission guard"), State.HasAvailableOption(SkipId));
+    Pending->SetStringField(TEXT("decision_type"), TEXT("select_shooting_type"));
+    TestTrue(TEXT("A different finite family cannot submit a disguised Shooting completion"),
+        Read494() && State.Options.IsEmpty() && !State.HasAvailableOption(SkipId));
+    Complete->AsObject()->SetStringField(TEXT("option_id"), TEXT("end"));
+    TestTrue(TEXT("The payload alone also blocks dispatch under another decision type"),
+        Read494() && State.Options.IsEmpty() && !State.HasAvailableOption(TEXT("end")));
+    Complete->AsObject()->SetStringField(TEXT("option_id"), SkipId);
+    Pending->SetStringField(TEXT("decision_type"), TEXT("select_shooting_unit"));
+    TestTrue(TEXT("The original verified selection is usable again"), Read494() && State.HasAvailableOption(SkipId));
     NoSkip(TEXT("No skipped list"), Done, TEXT("skipped_unit_ids"), MakeShared<FJsonValueNull>());
     NoSkip(TEXT("Omitted shooter"), Done, TEXT("skipped_unit_ids"), List({AlphaId}));
     NoSkip(TEXT("Repeated shooter"), Done, TEXT("skipped_unit_ids"), List({AlphaId, AlphaId}));
@@ -3173,7 +3184,8 @@ bool FLiveCoreShootingUnitProjectionTest::RunTest(const FString& Parameters)
         Read494() && State.Options.Num() == 2 && State.Options[0].bAvailable && !State.Options[0].OfferedUnit &&
         State.Options[1].OfferedUnit && State.FiniteOptionLabel(0) == TEXT("End Shooting and skip 1 unit\nAlpha"));
     LiveCoreProtocol::InvalidateDecisionPresentation(State);
-    TestTrue(TEXT("Refresh clears the list"), State.Options.IsEmpty() && State.FiniteOptionLabel(0).IsEmpty());
+    TestTrue(TEXT("Refresh clears the list and blocks the stale submission"), State.Options.IsEmpty() &&
+        State.FiniteOptionLabel(0).IsEmpty() && !State.HasAvailableOption(SkipId));
     Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
     TestTrue(TEXT("Other actor cannot see the skip control"), Read494() && State.Options.IsEmpty());
     Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
