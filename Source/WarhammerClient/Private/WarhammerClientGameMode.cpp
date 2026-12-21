@@ -586,6 +586,7 @@ public:
                     if (V.NewOrders.IsSet()) { return FText::FromString(TEXT("New Orders")); }
                     if (V.CurrentBlessings()) { return FText::FromString(TEXT("Blessings of Khorne")); }
                     if (V.CurrentPunishment()) { return FText::FromString(TEXT("Punishment")); }
+                    if (V.CurrentAbilityModes()) { return FText::FromString(TEXT("Choose an ability mode")); }
                     if (V.TacticalDraw.IsSet()) { return FText::FromString(TEXT("Draw Tactical missions")); }
                     if (V.ScoutAttackRoll.IsSet())
                     { return FText::FromString(V.ScoutAttackRoll->bWound ? TEXT("Bolt rifle wound roll") : TEXT("Bolt rifle hit roll")); }
@@ -872,6 +873,8 @@ public:
                             return FText::FromString(TEXT("Cannot verify these Scouts. Refresh to check the current model choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedPunishment:
                             return FText::FromString(TEXT("Cannot verify the Punishment target. Refresh to check the current choice."));
+                        case ELiveCoreDecisionPresentation::UnsupportedAbilityModes:
+                            return FText::FromString(TEXT("Cannot verify the ability source or modes. Refresh to check the current choice."));
                         case ELiveCoreDecisionPresentation::UnsupportedMissionReplacement:
                             return FText::FromString(TEXT("Cannot verify the replacement. Refresh to check your missions."));
                         case ELiveCoreDecisionPresentation::UnsupportedNewOrders:
@@ -1055,6 +1058,7 @@ public:
                             }
                             if (const auto* Offer = Value.CurrentBlessings()) { return FText::FromString(Offer->Summary); }
                             if (const auto* Offer = Value.CurrentPunishment()) { return FText::FromString(Offer->Summary); }
+                            if (const auto* Offer = Value.CurrentAbilityModes()) { return FText::FromString(Offer->Summary); }
                             if (Value.TacticalDraw.IsSet())
                             {
                                 return FText::FromString(TEXT("Submit now draws your missions immediately. Open Session to read the full names of your active cards."));
@@ -2238,6 +2242,32 @@ public:
         }
     }
 
+    void AddAbilityModes()
+    {
+        const auto* Offer = State().CurrentAbilityModes();
+        if (!Offer) { return; }
+        const TWeakPtr<const FLiveCoreAbilityModes> Delivery = State().AbilityModes;
+        for (int32 Index = 0; Index < Offer->Choices.Num(); ++Index)
+        {
+            const auto& Choice = Offer->Choices[Index];
+            TSharedPtr<SButton> Button;
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SAssignNew(Button, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
+                .OnClicked_Lambda([this, Delivery, Index, Version = EditorVersion]()
+                {
+                    const auto Original = Delivery.Pin();
+                    if (Scene && Scene->Session.IsValid() && Version == EditorVersion && Original &&
+                        Original.Get() == State().CurrentAbilityModes())
+                    { Scene->Session->SelectOfferedOption(Original->Choices[Index].Id); }
+                    return FReply::Handled();
+                })
+                [SNew(STextBlock).AutoWrapText(true).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+                    .Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                    .Text(FText::FromString(TEXT("Submit now: ") + Choice.Label + TEXT("\n") + Choice.Description))]];
+            ConsumeDoubleClicks(*Button);
+        }
+    }
+
     void RefreshOptions()
     {
         // Keep the attached identity available for ordinary select/copy without
@@ -2249,6 +2279,11 @@ public:
         if (!Options.IsValid()) { return; }
         ClearPledgeInput();
         RebuildDeployment();
+        if (State().AbilityModes || State().Options.ContainsByPredicate([](const auto& Row) { return Row.bRequiresAbilityModes; }))
+        {
+            AddAbilityModes();
+            return;
+        }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::CoteriePledge)
         {
             if (LiveCoreProtocol::CanReviewPledge(State())) { AddPledge(); }

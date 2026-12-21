@@ -58,6 +58,7 @@ struct FLiveCoreOption
     TArray<FString> SkippedShootingUnitIds = {};
     TSharedPtr<const FLiveCoreReserveMovement> ReserveMovement = {};
     bool bRequiresPunishment = false;
+    bool bRequiresAbilityModes = false;
 
     bool OffersDesperateEscape() const;
 };
@@ -815,6 +816,23 @@ struct FLiveCorePunishment
     uint64 ProjectionVersion = 0;
 };
 
+// An issued Command-start choice for one physical model. The actor need not own the turn.
+struct FLiveCoreAbilityModes
+{
+    FString SessionId, GameId, ViewerId, RequestId, ActivePlayerId;
+    FString UnitId, RulesUnitId, ModelId, Summary;
+    FString PlacedUnitId;
+    int64 Round = 0;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    bool bPlaced = false;
+    struct FChoice
+    {
+        FString Id, Label, RuleId, Semantic, Description;
+    };
+    TArray<FChoice> Choices;
+};
+
 struct FLiveCoreMissionChoice
 {
     FString GameId;
@@ -881,6 +899,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedNewOrders,
     UnsupportedMissionReplacement,
     UnsupportedPunishment,
+    UnsupportedAbilityModes,
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
@@ -1005,6 +1024,8 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCorePledgeOffer> CoteriePledge;
     TSharedPtr<const FLiveCorePunishment> Punishment;
     const FLiveCorePunishment* CurrentPunishment() const;
+    TSharedPtr<const FLiveCoreAbilityModes> AbilityModes;
+    const FLiveCoreAbilityModes* CurrentAbilityModes() const;
     TSharedPtr<const FLiveCoreShootingOffer> Shooting;
     TSharedPtr<const FLiveCoreMeleeOffer> Melee;
     TOptional<FLiveCoreRollOffer> AttackCount;
@@ -1226,6 +1247,7 @@ private:
         FString InvalidDeploymentResponse;
         bool bCoteriePledge = false;
         bool bPunishment = false;
+        bool bAbilityModes = false;
         bool bIntoTheFray = false;
         bool bHeroicDecline = false;
         bool bStratagemDecline = false;

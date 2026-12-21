@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "1ba36b48e86381c399c532ce856e7c6dcbdc37d8",
+  "criteria": "ef9380c57d588e42ebde3f0ac47cdcc7f05f8a84",
+  "runtimeSource": "a9574fec9a5ca5f3cd85162f95526fa65c22a086",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1004810929,
+    "executableSha256": "4b79eb06e705236bf64622ad674d0cb272d6581ce44c6fa7a4edc5b30010e348",
+    "inventory": {
+      "privatePath": ".local/development/p5commandmode494-outside-copy.json",
+      "sha256": "d14ff6ff1c59a70134d44ef45deb7c60ef2fc7880472c6f03cf869d16c5058ac"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5commandmode494-package-result.json",
+      "sha256": "f6b8c5e3d80545080055f2a5c1a220d141bfcaf70c4c5f358d62e2a1484fdac1"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "857b73f430298b9789b8716aa1bbc66fd462b7b6",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5commandmode494-visible-20261221T135000Z-c91fec498b5b482bab823f383a1ed6f0/result.json",
+    "sha256": "876bebc03d75b33065e6001a78961da152da8bb1b914c717bce19b7a2a69db76"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T13:50:00.0743261Z",
+    "finishedUtc": "2026-12-21T13:53:39.7545684Z",
+    "gameLifetimeSeconds": 216.9802582,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 19,
+    "index": {
+      "privatePath": ".local/development/p5commandmode494-visible-captures/index.json",
+      "sha256": "7f7d7e8962137f461618cf4d7a9d0e67d874b2e3ce362f4cba1f58a91cd8961f"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5commandmode494-screen-verify.json",
+    "sha256": "84aded70f976febeba6272876b36933ad5f0bc7a3b4ff3869a9b70ddbf76f5bc"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5commandmode494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T13:53:41.8527219Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5commandmode494-visible-20261221T135000Z-c91fec498b5b482bab823f383a1ed6f0/native.log",
+    "sha256": "11a788ed4cf2c249868b0a7c258b197c321776a66e4e2a52ae06eff56e58c723"
+  },
+  "closeMarkers": 1,
+  "P5-ABILITY1-V1": "B saw its own Fulgrim in A’s Command phase at 1 CP and 0 VP each. The inspector confirmed B’s model at (40, 4.5) with 16 wounds. Beguiling Form, Daemonic Speed and Enthralling Hypnosis (Aura) stayed in order after Refresh and the return through both privacy curtains. A waited without those controls. Zero actions accepted.",
+  "P5-ABILITY1-V2": "One Daemonic Speed click returned HTTP 200 and one accepted action. Session showed command_committed with accepted and committed true. B waited. After handoff A had the unanswered Unshakeable Opponents window with both Warlords placed, 2 CP and 0 VP each.",
+  "limits": "Windows x64 on opt-in Core 49.4.0. One Daemonic Speed selection by B in A’s first Command phase. No later use, other ability families or Linux claim."
+}
