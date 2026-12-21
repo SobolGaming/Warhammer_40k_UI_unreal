@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 590, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 591, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Punishment game.
-- [ ] **P5-MSN1-V1 — Inspect the enemy.** Verify the enemy Warlord and fallback information. Check refresh, both handoffs, B’s waiting screen and A’s return with no accepted actions.
-- [ ] **P5-MSN1-V2 — Select the target.** Submit once, check the committed HTTP 200 result and the unchanged points. Check that B can act during A’s turn. Leave B’s three options unanswered and verify both public histories.
+- [x] **P5-MSN1-V1 — Inspect the enemy.** Verify the enemy Warlord and fallback information. Check refresh, both handoffs, B’s waiting screen and A’s return with no accepted actions.
+- [x] **P5-MSN1-V2 — Select the target.** Submit once, check the committed HTTP 200 result and the unchanged points. Check that B can act during A’s turn. Leave B’s three options unanswered and verify both public histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-punishment-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Other target sets and Linux remain open.
 
@@ -45,6 +45,10 @@ The whole Windows x64 Development package has 50 files and 1,004,430,513 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5punishment494\01e2ba5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-MSN1-V1 and P5-MSN1-V2 passed](evidence/2026-12-21-p5punishment494-visible.json) using Computer Use from 13:32:49 to 13:35:12 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `01e2ba5` at checkpoint `d8aaf53` with a separate Core 49.4.0 host. At 1201 × 721 the Punishment panel identified B’s Fulgrim as the only fallback, explained the 0 CP cost and immediate submission, and agreed with the board inspector. Both Warlords had 16 wounds. Refresh and both private handoffs kept revision 54 and zero accepted actions. B waited without a target button. A clicked the issued enemy once. Session recorded HTTP 200, one accepted and committed action and revision 60. A waited. Through the curtain B saw round one, A’s turn and B acting, with Beguiling Form, Daemonic Speed and Enthralling Hypnosis (Aura) unanswered. Both Warlords stayed placed at 1 CP and 0 VP per player. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 20 screenshots. No owner retest is required.
 
 ## P5-QTY1 — Review and submit the opening Coterie pledge
 

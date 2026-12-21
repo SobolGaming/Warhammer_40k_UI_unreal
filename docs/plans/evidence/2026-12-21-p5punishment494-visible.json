@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "624a3c413445c470c8d3c2f65f5f2c786cba5d1e",
+  "criteria": "d327d04c985cfd5c3cd2bdc94a3ff246412b5c31",
+  "runtimeSource": "01e2ba57c45fb3d12c86c3c9210da262705610e0",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1004430513,
+    "executableSha256": "88c753064d6ee05597fe6aed0fd6760d24984a3db51bf9bcd19704b9dfea74f9",
+    "inventory": {
+      "privatePath": ".local/development/p5punishment494-outside-copy.json",
+      "sha256": "7ba07602367e72bbeb4cf5fa644f1fcf75ef74d960f5fa77367a9970231e29c3"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5punishment494-package-result.json",
+      "sha256": "2bcb518a7051543adbaeb02faacaa8f0af3f22a5242bc8fc842ded118d400f27"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "d8aaf53dca7f898eaff47e992b9bfdb0b0c035bd",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5punishment494-visible-20261221T133249Z-c9d39b5c6158460e9daf0903f8db31e9/result.json",
+    "sha256": "7044722f2fe1556e8802a59942cb89816ff6c40ca90a5d0eba595e7a66b92d57"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T13:32:49.5070717Z",
+    "finishedUtc": "2026-12-21T13:35:12.1264621Z",
+    "gameLifetimeSeconds": 139.8972228,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 20,
+    "index": {
+      "privatePath": ".local/development/p5punishment494-visible-captures/index.json",
+      "sha256": "4e8bb93f5c4c172e5576bb6f3110e07d1af432cb71fcfb4d0045314ba58187c0"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5punishment494-screen-verify.json",
+    "sha256": "bf12d95fe8887d7c17c11e5ed3e63e8f82540963c4f171aa7a36884ed9adba04"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5punishment494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T13:35:13.9754785Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5punishment494-visible-20261221T133249Z-c9d39b5c6158460e9daf0903f8db31e9/native.log",
+    "sha256": "fd91df10cdfa3a9d899f439029c8cf4ec4458ef02318f5a67789ef17d37be789"
+  },
+  "closeMarkers": 1,
+  "P5-MSN1-V1": "At 1201 × 721 the Punishment panel identified B’s Fulgrim as the only fallback, explained the 0 CP cost and immediate submission, and agreed with the board inspector. Both Warlords had 16 wounds. Refresh and both private handoffs kept revision 54 and zero accepted actions. B waited without a target button.",
+  "P5-MSN1-V2": "A clicked the issued enemy once. Session recorded HTTP 200, one accepted and committed action and revision 60. A waited. Through the curtain B saw round one, A’s turn and B acting, with Beguiling Form, Daemonic Speed and Enthralling Hypnosis (Aura) unanswered. Both Warlords stayed placed at 1 CP and 0 VP per player.",
+  "limits": "Windows x64 with Core 49.4.0. A’s first Punishment choice with a single fallback enemy. No other target set, subsequent ability, scoring or Linux claim."
+}

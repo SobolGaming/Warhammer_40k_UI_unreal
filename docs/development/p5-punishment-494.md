@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5punishment494-client-executable.txt 
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p5punishment494-native.json) and [P5-MSN1-V1 and V2](../plans/evidence/2026-12-21-p5punishment494-visible.json) passed. Reproduction is optional.
+
 ## P5-MSN1-V1 — Inspect the enemy
 
 1. Open the printed session as A with **Open existing session**. Check 1 CP and 0 VP each and that A has a decision in A’s Command phase. Verify the Punishment explanation, the fallback enemy Fulgrim and the one issued choice.
