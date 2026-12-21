@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 572, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 573, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run verifier and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the fresh turn through Unreal automation.
-- [ ] **P4-FRESH2-V1 — Create and deploy.** Use Create a game. Choose Fixed secondaries, declare both reserves and deploy five Scouts each. Check privacy through handoffs, formation and facing for each side and four unplaced models.
-- [ ] **P4-FRESH2-V2 — Finish the turn.** Complete redeploys and prebattle. Move A’s Scouts. Before selecting a reserve, run the [history checkpoint](../development/p4-fresh-turn-494.md#p4-fresh2-v2--finish-the-turn) in terminal 3. Check both reserve descriptions, keep both off-board, pass to B for a free decline and back to A to skip Shooting. Verify HTTP 200 and commitment, points, unchanged wounds, B’s choice and both histories.
+- [x] **P4-FRESH2-V1 — Create and deploy.** Use Create a game. Choose Fixed secondaries, declare both reserves and deploy five Scouts each. Check privacy through handoffs, formation and facing for each side and four unplaced models.
+- [x] **P4-FRESH2-V2 — Finish the turn.** Complete redeploys and prebattle. Move A’s Scouts. Before selecting a reserve, run the [history checkpoint](../development/p4-fresh-turn-494.md#p4-fresh2-v2--finish-the-turn) in terminal 3. Check both reserve descriptions, keep both off-board, pass to B for a free decline and back to A to skip Shooting. Verify HTTP 200 and commitment, points, unchanged wounds, B’s choice and both histories.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p4-fresh-turn-494.md). Both block merge. Use one packaged game window at a time for up to ten minutes each. Record UTC, tester, candidate, package and Core identities, actual actions and private evidence. No owner retest is required. Other opening routes and Linux remain open.
 
@@ -43,6 +43,10 @@ The whole Windows x64 Development package has 50 files and 1,002,878,129 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4turn494\8bbb49f\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4-FRESH2-V1 and P4-FRESH2-V2 passed](evidence/2026-12-21-p4turn494-visible.json) using Computer Use from 10:34:51 to 10:49:19 UTC on 2026-12-21. Codex used two sequential launches of the Windows x64 copy built from `8bbb49f` at checkpoint `9017514` with a separate Core 49.4.0 host. At 1201×721 I created a game, chose both Fixed pairs, checked the 300/1000 reserve total and saw two sets of five pink previews inside the opposing zones. Confirming each formation once left ten placed and four off-board. Reopening at revision 37 restored both squads and A’s redeployment choice. Private handoffs hid the board and player details. After redeploy and prebattle passes, the five Scouts moved four inches toward B with 1 CP each. I saved the read-only history checkpoint, kept the three Deep Strike models and one Strategic Reserves model off-board and declined B’s Overwatch once at no cost. End Shooting listed one skipped unit. Session showed HTTP 200, accepted and committed after movement and shooting. B could highlight the five Scouts without answering Movement, with 2 CP and 0 VP each. Both public views passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 153 screenshots. No owner retest is required.
 
 ## P3-SEL8 — Connect Normal rifle choices to the Scouts on the board
 

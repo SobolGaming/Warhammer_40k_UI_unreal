@@ -1,0 +1,108 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "a5c9c276da70ab6ed8361a936273e05770911de7",
+  "criteria": "02e818bf0fd586653303b71b29c7d2ed91a8d94a",
+  "runtimeSource": "8bbb49fadf7bd37a3b4f8e9038005784796a57e5",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1002878129,
+    "executableSha256": "7beb38bc7ab1ee8bb8802d31bec61c0ef7aa63b95cb53c73b58f78edb1fbca78",
+    "inventory": {
+      "privatePath": ".local/development/p4turn494-outside-copy.json",
+      "sha256": "6a0859b22bf7eb7f75effa299a9f8b274797e0f5c2950b60133e76cc1bdacf05"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4turn494-package-result.json",
+      "sha256": "b03f5e3bd8e4b59e3ad192287a2bde1f672d171f7c9bb422be14a8122f877574"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "90175142210fb9de04c4b5b2476e5073d55879d5",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4turn494-visible-20261221T104309Z-954b9ab9572549e49f64c5c9819cfa42/result.json",
+    "sha256": "ab26b6f99a409ba1833d46ce35741e4340471db0d2717eaca25b504c1ecb1ef6"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T10:43:09.7315828Z",
+    "finishedUtc": "2026-12-21T10:49:19.4684615Z",
+    "gameLifetimeSeconds": 367.5188445,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 153,
+    "index": {
+      "privatePath": ".local/development/p4turn494-visible-captures/index.json",
+      "sha256": "42b207933179f7318df5c8418e6137a9089cc2c1ee0e82fb46096ee7032e47c1"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4turn494-screen-verify.json",
+    "sha256": "597cf1567523cc0ada428af1c4c7d96cc0a6047c7619b4c12772e4d21b956a2c"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4turn494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T10:49:21.6567058Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4turn494-visible-20261221T104309Z-954b9ab9572549e49f64c5c9819cfa42/native.log",
+    "sha256": "f1a1d65fe84c7021b9b5d57661f1cebc7b48241fb924363bd3058a35376813f4"
+  },
+  "closeMarkers": 1,
+  "throughDeployments": {
+    "launch": {
+      "privatePath": ".local/development/p4turn494-visible-20261221T103451Z-3c19b4cb678d4367995f44baee866f20/result.json",
+      "sha256": "0a7b07db28a7de990106b29f71836e7f87e276591c8d074e3f45a86873e2141c"
+    },
+    "log": {
+      "privatePath": ".local/development/p4turn494-visible-20261221T103451Z-3c19b4cb678d4367995f44baee866f20/native.log",
+      "sha256": "c24996de4ef747835dfebab1ef94f74649017b7a9219ef0def54038524d99160"
+    },
+    "observations": {
+      "startedUtc": "2026-12-21T10:34:51.5870048Z",
+      "finishedUtc": "2026-12-21T10:43:06.8360300Z",
+      "gameLifetimeSeconds": 492.3381683,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "P4-FRESH2-V1": "At 1201×721 I created a game, chose both Fixed pairs, checked the 300/1000 reserve total and saw two sets of five pink previews inside the opposing zones. Confirming each formation once left ten placed and four off-board.",
+  "P4-FRESH2-V2": "Reopening at revision 37 restored both squads and A’s redeployment choice. Private handoffs hid the board and player details. After redeploy and prebattle passes, the five Scouts moved four inches toward B with 1 CP each. I saved the read-only history checkpoint, kept the three Deep Strike models and one Strategic Reserves model off-board and declined B’s Overwatch once at no cost. End Shooting listed one skipped unit. Session showed HTTP 200, accepted and committed after movement and shooting. B could highlight the five Scouts without answering Movement, with 2 CP and 0 VP each.",
+  "scenarioContract": "49.4.0",
+  "limits": "Windows x64, opt-in 49.4.0, local Fixed secondary setup and no attacks. No second turn action, Tactical setup, remote playthrough or Linux verification."
+}

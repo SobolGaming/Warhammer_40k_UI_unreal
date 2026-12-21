@@ -94,6 +94,8 @@ $exe = (Get-Content -LiteralPath ./.local/p4turn494-client-executable.txt -Raw).
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p4turn494-native.json) and [P4-FRESH2-V1 and V2](../plans/evidence/2026-12-21-p4turn494-visible.json) passed. Reproduction is optional.
+
 ## P4-FRESH2-V1 — Create and deploy
 
 1. Choose **Create a game**. Before submitting a choice, read the session ID under Session and keep it private. In a third PowerShell 7 terminal run the following and enter that ID at the hidden prompt. The reader records initial player views and cannot submit a choice. Leave this terminal open.
@@ -131,7 +133,7 @@ if ($LASTEXITCODE -ne 0) { throw 'History checkpoint failed.' }
 ```
 
 4. Select the Deep Strike unit. If Core offers Ingress alongside Remain Stationary, leave Ingress unused. Check its name, type and model count and that it stays off-board. Submit **Remain Stationary**. Repeat for Strategic Reserves. Check ten models on the board.
-5. Pass to B. Review and confirm the free Fire Overwatch decline once. Pass to A. Check that completing Shooting will skip the Scouts. Submit completion once. Verify a committed command in Session with HTTP 200. A should wait for B.
+5. Pass to B. Check that firing costs 1 CP, then choose **Decline Fire Overwatch** once. This immediately declines for free. Wait for HTTP 200 and check that both players still have 1 CP. Pass to A. Check that completing Shooting will skip the Scouts. Submit completion once. Verify a committed command in Session with HTTP 200. A should wait for B.
 6. Pass to B and check B’s own Scout squad is available in Movement. Leave it unanswered. Check 2 CP and 0 VP each, ten healthy models and four off-board.
 7. Close normally. In terminal 3 run the final check. Stop the server with Enter in terminal 1.
 
