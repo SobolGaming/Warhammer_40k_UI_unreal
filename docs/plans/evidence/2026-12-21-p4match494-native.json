@@ -1,0 +1,240 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "c32b68f6e9f2d095016236c04c743bd2956e976b",
+  "criteria": "795766c5c9fac5b31c13a88259d3f219886ad2c6",
+  "runtimeSource": "457c39fd7e2d5d22ffa0ff247987d19fc9df0aa4",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1005955249,
+    "executableSha256": "af5c1640c0d6631a5c84676206c4aac7c923269be9d4b6367edb5a659e92a7dd",
+    "inventory": {
+      "privatePath": ".local/development/p4match494-outside-copy.json",
+      "sha256": "5dcdb5a258e50274ab4f9e47d6bb2ef75f51454f061e6f0d256743518d436936"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4match494-package-result.json",
+      "sha256": "c93073f8aeeb0e460d193e2ea86ab235df87a642b34930e5afcfe08e8bc27001"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T193804Z-907b32aa/uat-stdout.log",
+      "sha256": "df59ff25b6ccd025d2c3569b8a44a94ba1fba0120094013bfb00e2b9cbf1fc6b"
+    },
+    "startedUtc": "2026-12-21T19:38:04.8704019Z",
+    "finishedUtc": "2026-12-21T19:39:15.0088767Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4match494-offline.json",
+    "sha256": "7cc4bc13ec3e74cc81d99ed9c15166ab0dfc16c5e9a1bcff0e7e49c6442efd9a"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T194050Z-a94df0a520894175b0687e2e2ce21f6c/result.json",
+        "sha256": "154ff58e1a6e6126008723e92384d9b19b3d736fb46ea5043086e4b06446b746"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T194101Z-3aa61bd6e3d143768748ff1caff66a7f/result.json",
+        "sha256": "d9723779622fa7b95197ce66df96ebd0e45e675b3fa931f08a05cf1b79d64d44"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T194101Z-4a161352e56e47b6a814b42e7160b330/receipt.json",
+        "sha256": "5c9e8f1d48e38c167d0dc4779658fe9f70591951d0204f4d53c42390e991d2e7"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 315,
+      "report": {
+        "privatePath": ".local/development/p4match494-unit-20261221T193919Z/result.json",
+        "sha256": "2955b5105d9c52543a14d9673d52dd9902e748e05979e5a4d516963d3b78cf5c"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T194152Z-dd0c679c9bb840eb91efed43b5251899/result.json",
+        "sha256": "cafcf1b24f845c440d7ac97f822cdfa52062d7910afd3fd57b2aa910f786bcda"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4match494-attach-result.json",
+        "sha256": "cd6b1e58ee1589f1383a4d45a73e0b30d7786cbe885ed2ce8229ef0342e11fd9"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T194140Z-8e8e63ca00394770886ae2e9d08dc996/receipt.json",
+        "sha256": "f040030180fbcc880659e52c259889d9d53bc86e539edaef37f46e4ca38cc3d7"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T194218Z-2c46d44f23e240fd99d3a3b7c888289b/result.json",
+        "sha256": "5b884e9ee25bf6f90198c07f14136ae112ad1dc7cf639fa98bcb0d3c6ad768a1"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T194219Z-c0f36c4c43084da18f208ad6215f1f5c/receipt.json",
+        "sha256": "8f75f08ca5c0027549419f0e4d851eb4ca7053ca2b7e8d973c9152d071016cf6"
+      }
+    },
+    "Match494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4match494-ingress-20261221T194317Z/result.json",
+        "sha256": "3716e8a285c5a8f7459adcba6e321a95bac7531f6a5d359116d22f2a09729d1a"
+      },
+      "resultSummary": "PASS - Unreal created the local game, checked both views, completed 75 gameplay choices, checked the result, refreshed, handed off and reopened the match.",
+      "viewCheck": {
+        "privatePath": ".local/development/p4match494-real-recovery-check.json",
+        "sha256": "6b15d0d2b0da4da5de7bd2cfe666eae089f77b010f01a3f016ba4128fbfa0947"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T194304Z-93214b93b3c1457588811dcb242a9e48/receipt.json",
+        "sha256": "b366916b66b1ba32e8cdc1bfd0dea174111c73dd7fbf9b52c620c37a4bd3b744"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1095,
+    "report": {
+      "privatePath": ".local/development/p4match494-verifier.json",
+      "sha256": "2f86702d27efd1543f341a4fa1ba26c4920d712e16682e9ec7a1256568ff79b5"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1674,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4match494-code.md",
+      "sha256": "1dbe510aa7dad06e1e3756a36912cc5a79cbbc375db5f8393e4e729a96c1af65"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4match494-req.md",
+      "sha256": "b202f2ca449e93beeb3c02dafa7a076377593d87e3c8008d090a34faf25301a4"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-match-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReviewb929781": {
+    "runtimeSource": "b929781899cddcab66705a9351747272ee5955a3",
+    "code": {
+      "privatePath": ".local/development/p4match494-initial-b929781/p4match494-code.md",
+      "sha256": "657cec7899ed2a510b6c997ec9c264658800caaa35cc70d934b514fb54d444da"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4match494-initial-b929781/p4match494-req.md",
+      "sha256": "faa3be9e13216cd7c6178c7286543f4a226a44aaca2c00574341b523db112618"
+    },
+    "result": "Both reviews requested stricter checks for Movement order and skipped shooter order. The initial package and offline checks passed. No dedicated match or graphical test was run on this version."
+  },
+  "earlierReview16962d5": {
+    "runtimeSource": "16962d5b37ceeeac5c522f27773d64b2b9ad97d0",
+    "code": {
+      "privatePath": ".local/development/p4match494-initial-16962d5/p4match494-code.md",
+      "sha256": "25a269351ca72643bd029098e2da806614012ee7fa06e464890c2377c77155a1"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4match494-initial-16962d5/p4match494-req.md",
+      "sha256": "77a25661f94ac0623ee069ace1263ee1076d8c0ab35545146957bcb66f0defdc"
+    },
+    "result": "CODE and requirements passed. The full game failed after 58 confirmed choices. Core had advanced when the response connection closed. No retry in that game.",
+    "failedRun": {
+      "privatePath": "docs/plans/evidence/2026-12-21-p4match494-failed.json",
+      "sha256": "66dd1a8ecb65e48792add53728ca711fd63be6dead22ee70178c7e948169af67"
+    }
+  },
+  "earlierReview1a43ee4": {
+    "runtimeSource": "1a43ee48af58b0886e9fb8d8157db579b9f26cea",
+    "code": {
+      "privatePath": ".local/development/p4match494-initial-1a43ee4/p4match494-code.md",
+      "sha256": "21d474be50b5fc42ce9a258991e320cca7f44bf87dc1b6a9111990b4762335b1"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4match494-initial-1a43ee4/p4match494-req.md",
+      "sha256": "500194052b9390944fa72680ced707d7bd5a31201bd2cbb909e2f56e0ebbc68e"
+    },
+    "result": "Both reviews passed. Core returned all 75 responses. The final player view lost wound and membership data in Unreal, and the run failed before the last receipt check.",
+    "failedRun": {
+      "privatePath": "docs/plans/evidence/2026-12-21-p4match494-final-board-failed.json",
+      "sha256": "98b04fbd507395e17ae4e0e02e69299b1e4696c3139fbd5cc5a5c170128e75c6"
+    }
+  },
+  "limits": "Windows x64, opt-in Core 49.4.0. A local five-round Fixed game with both arrivals and no attacks. Combat, Tactical missions, persistence across a server restart, remote access and Linux require separate verification.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T194304Z-93214b93b3c1457588811dcb242a9e48/stderr.log",
+      "sha256": "cd3db626c0d3ac4c691c7cc1aadad45e302a552b2a9911e2d2e2a42890916c2a"
+    }
+  },
+  "matchTiming": {
+    "measurement": "Intervals between HTTP 200 command responses logged by the local Core development server. One-second clock resolution. Includes projection refreshes, viewer switches and client actions. Excludes creation and the first command interval.",
+    "responses": 75,
+    "segments": [
+      {
+        "segment": "Setup and round 1",
+        "responses": 25,
+        "medianSeconds": 3.0,
+        "maxSeconds": 9
+      },
+      {
+        "segment": "Round 2",
+        "responses": 14,
+        "medianSeconds": 7.5,
+        "maxSeconds": 15
+      },
+      {
+        "segment": "Round 3",
+        "responses": 12,
+        "medianSeconds": 14.0,
+        "maxSeconds": 25
+      },
+      {
+        "segment": "Round 4",
+        "responses": 12,
+        "medianSeconds": 24.0,
+        "maxSeconds": 35
+      },
+      {
+        "segment": "Round 5",
+        "responses": 12,
+        "medianSeconds": 37.0,
+        "maxSeconds": 52
+      }
+    ]
+  },
+  "compiler": "No C4701 in this build log."
+}

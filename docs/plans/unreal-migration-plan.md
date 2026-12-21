@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 604b, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 605, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,13 +14,13 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Play a complete Fixed game from Create using only the Unreal client's normal choices. Preserve all earlier endpoints. Have both reserve groups arrive in round two and keep all units stationary afterward. Decline optional reactions and skip attacks.
-- [ ] Verify the known opening, both arrivals, all later movement decisions, reactions, skipped shooters and the final choice. Record both public histories in overlapping time spans joined by each viewer's cursor. Reject missing, repeated or unexpected decisions.
-- [ ] Check the committed last action, all models, final result and score against Core. Confirm that refresh, handoff and reopening on the same host are read-only. Keep other game paths outside this acceptance.
+- [x] Play a complete Fixed game from Create using only the Unreal client's normal choices. Preserve all earlier endpoints. Have both reserve groups arrive in round two and keep all units stationary afterward. Decline optional reactions and skip attacks.
+- [x] Verify the known opening, both arrivals, all later movement decisions, reactions, skipped shooters and the final choice. Record both public histories in overlapping time spans joined by each viewer's cursor. Reject missing, repeated or unexpected decisions.
+- [x] Check the committed last action, all models, final result and score against Core. Confirm that refresh, handoff and reopening on the same host are read-only. Keep other game paths outside this acceptance.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
 - [ ] **P4-FRESH4-V1 — Create and deploy.** Create the game, record both initial views, choose Fixed, declare reserves and deploy ten Scouts. Keep private handoffs covered.
 - [ ] **P4-FRESH4-V2 — Complete round one.** Reopen the live game. Play the first 25 choices through both opening turns, checking both viewers after A’s move, before B’s Movement choice and before A’s next Movement.
 - [ ] **P4-FRESH4-V3 — Bring on both reserves.** Confirm the vehicle and three-model group separately, inspect all 14 models and play through B’s second turn. Record both histories at the start of every turn.
@@ -28,7 +28,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 - [ ] **P4-FRESH4-V5 — Finish the game.** Play round five. Capture both views just before the final skip. Submit it once, check the receipt and inspect both players’ final results, refresh and lack of decisions.
 - [ ] **P4-FRESH4-V6 — Reopen the result.** Reopen the same completed match, verify the same board and score with no new actions, close and check both histories.
 
-Codex runs all six blocking checks on the [same live match](../development/p4-match-494.md) in sequential packaged Windows x64 windows, one at a time, up to ten minutes each. Record UTC, tester, package, source, Core, observations and private evidence. No owner retest is required. Combat, Tactical missions and Linux remain open.
+Codex runs all six blocking checks in eight launches, splitting V4 between rounds and V5 between turns. Use the [same live match](../development/p4-match-494.md) in sequential packaged Windows x64 windows, one at a time, up to ten minutes each. Record UTC, tester, package, source, Core, observations and private evidence. No owner retest is required. Combat, Tactical missions and Linux remain open.
 
 ### Late-turn transport regression
 
@@ -39,6 +39,21 @@ The 120-second total request limit left Unreal’s separate activity limit at 30
 ### Final board regression
 
 On 2026-12-21 UTC, the next dedicated game at `1a43ee4` [failed the final board check](evidence/2026-12-21-p4match494-final-board-failed.json). All 75 gameplay commands returned HTTP 200. The check stopped before verifying the final receipt. Both Core views showed a draw with 14 healthy models in four units. The client’s inspector dropped visible wounds and membership when the stage changed from battle to complete. Keep the validated card data through completion, require matching player metadata before inspection and verify that setup, hidden cards and handoff remain protected.
+
+### Windows verification
+
+[PR #151](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/151) uses runtime `457c39fd7e2d5d22ffa0ff247987d19fc9df0aa4` on Windows x64 with UE 5.8.3. Review of `b929781` found that the observer could accept a changed activation order or a mismatched list of skipped shooters. The corrected observer checks the exact Movement sequence in each view, the order issued by Core and the agreement of both players’ public lists. Regression tests reject all three deviations. Review of `16962d5` passed. A lost response on choice 59 exposed the earlier activity limit described above. A new test checks the three timeout policies. Review of `1a43ee4` passed. The final-board failure led to a separate test for visible and redacted cards, the metadata check and the private handoff. Codex verified [all 1674 automated checks and both independent reviews](evidence/2026-12-21-p4match494-native.json) on 2026-12-21 UTC. PASS - Unreal created the local game, checked both views, completed 75 gameplay choices, checked the result, refreshed, handed off and reopened the match. No C4701 in this build log. Linux remains untested.
+
+The median intervals between successful gameplay responses were 3.0, 7.5, 14.0, 24.0, 37.0 seconds for rounds one through five, in order. The first group includes setup and excludes the administrator start. The longest interval was 52 seconds. These figures include client readbacks and handoffs. All 75 choices needed just one submission each.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,005,955,249 bytes. The executable SHA-256 is `af5c1640c0d6631a5c84676206c4aac7c923269be9d4b6367edb5a659e92a7dd`. After the [dedicated game setup](../development/p4-match-494.md#dedicated-game) in the two terminals, use the following in place of the last two lines of the terminal 2 launch block. Run the launcher line again at each indicated restart.
+
+```powershell
+$exe = 'C:\SWDev\warhammer\.local\manual-client\p4match494\457c39f\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
+```
 
 ## P4-FRESH3 — Play both opening turns through the start of round two
 

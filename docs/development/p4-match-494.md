@@ -2,6 +2,15 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,005,955,249 bytes. The executable SHA-256 is `af5c1640c0d6631a5c84676206c4aac7c923269be9d4b6367edb5a659e92a7dd`. After the dedicated game setup below in the two terminals, use the following in place of the last two lines of the terminal 2 launch block. Run the launcher line again at each indicated restart.
+
+```powershell
+$exe = 'C:\SWDev\warhammer\.local\manual-client\p4match494\457c39f\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -113,7 +122,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Initial check failed.' }
 
 ## P4-FRESH4-V2 — Complete round one
 
-1. Continue in the same game. If splitting the check between two windows, wait until the deployment is committed and A has the next choice. Close normally, leave the server running, repeat terminal 2, and use **Open existing session** with the same private ID.
+1. Continue in the same game. Wait until the deployment is committed and A has the next choice. Close normally, leave the server running, repeat terminal 2, and use **Open existing session** with the same private ID.
 2. A then B choose **Complete redeploys**. A then B choose **Complete prebattle actions**. Check that instructions match the visible offer and private views stay separate. In Movement select A’s placed Scouts and **Normal Move**. Enter the final column above, keep facing 0° and use no waypoints. Check the review and confirm once.
 3. Check the Session outcome for HTTP 200, accepted and committed. Check one CP each, five moved Scouts, the opposing Scouts and both reserve choices. **Before selecting either reserve** record the first part of both histories in terminal 3. Core retains only a limited number of events.
 
@@ -170,7 +179,7 @@ Open as A. Check ten placed Scouts and four unplaced models. For each reserve be
 
 Launch window four as A. A selects Scouts, Deep Strike squad then vehicle. B selects only B’s Scouts. Submit **Remain Stationary** after each unit. Repeat V3’s free decline and Shooting skip every turn. Expect 14 unchanged models and 0 VP each.
 
-Pass to the next player and run each terminal 3 check **before** selecting a mover. Close normally after B4.
+Pass to the next player and run each terminal 3 check **before** selecting a mover. Close normally after the a4 check and open window five as A to play round four. Close again after the a5 check. This keeps each round within the ten-minute limit.
 
 | Turn finished | Next Movement check | Decisions | CP each |
 | --- | --- | --- | --- |
@@ -181,14 +190,14 @@ Pass to the next player and run each terminal 3 check **before** selecting a mov
 
 ## P4-FRESH4-V5 — Finish round five and hand off
 
-1. Launch window five as A. Repeat A’s turn. Pass to B and run `Test-FreshMatchHistory b5` before Movement. Expect 71 decisions and 10 CP each.
+1. Launch window six as A. Repeat A’s turn. Pass to B and run `Test-FreshMatchHistory b5` before Movement. Expect 71 decisions and 10 CP each. Close normally after this checkpoint. Launch window seven as B to finish the game.
 2. Repeat B’s Movement and A’s free decline. Pass back to B. At **Choose a shooter** run `Test-FreshMatchHistory shoot` at 74 decisions. Then submit **End Shooting and skip 1 unit** once.
 3. Check B’s single committed action. Record B’s revision privately. Expect **Game complete / Round 5**, **Draw / Final VP A 0 B 0**, 14 undamaged models and no gameplay choices.
 4. Choose **Hand off**. Check the result and board disappear. Choose **Ready / Player A**. Check the same read-only result, zero accepted actions and no old receipt. **Refresh** and verify A’s own revision, board and result stay unchanged. Close normally.
 
 ## P4-FRESH4-V6 — Reopen the completed game as B
 
-Launch window six. Enter the same **Session ID** and choose **Open as B**. Check the read-only draw, B’s own final revision and zero accepted actions before and after **Refresh**. Close normally and wait for launcher exit.
+Launch window eight. Enter the same **Session ID** and choose **Open as B**. Check the read-only draw, B’s own final revision and zero accepted actions before and after **Refresh**. Close normally and wait for launcher exit.
 
 Run `Test-FreshMatchHistory verify` in terminal 3. Expect 75 decisions, both arrivals, 14 undamaged models, no attacks, 10 CP each and a 0–0 draw. Press Enter in terminal 1. Check the host survived the client and stopped without forced termination.
 
