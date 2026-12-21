@@ -1496,6 +1496,204 @@ static FString Projection(bool bNullKind = false)
 }
 }
 
+namespace LiveCoreAbilityModesTest
+{
+// Synthetic viewer projection. Keep the Command opportunity hints, including
+// the generic Decline hint. No such finite option has actually been issued.
+static FString Projection(bool bShort = false, bool bOtherHook = false)
+{
+    FString Wire = LiveCorePunishmentTest::Projection();
+    const int32 Start = Wire.Find(TEXT(R"("pending_decision":)"), ESearchCase::CaseSensitive);
+    const int32 End = Wire.Find(TEXT(R"("interaction":{"schema_version":)"), ESearchCase::CaseSensitive);
+    if (Start == INDEX_NONE || End <= Start) { return {}; }
+    const FString Request = TEXT("view-request-") + FString::ChrN(64, TEXT('b'));
+    const FString Common = TEXT(R"("game_id":"game-test","battle_round":1,"phase":"command",
+        "active_player_id":"player-a","player_id":"player-b","submission_kind":"catalog_command_phase_ability_mode",
+        "hook_id":"catalog-ir:command-phase-ability-mode","source_model_instance_id":"model-b",
+        "source_unit_instance_id":"court-b:fulgrim","source_rules_unit_instance_id":"court-b:fulgrim",
+        "catalog_record_id":"record-5","source_rule_id":"rule-5","clause_id":"clause-1","source_rule_ir_hash":"HASH")");
+    FString Context = bOtherHook ? FString(TEXT(R"("hook_id":"unrelated")")) :
+        Common + TEXT(R"(,"actor_may_be_non_active":true,"available_mode_source_rule_ids":)") +
+        (bShort ? TEXT(R"(["rule-7","rule-8"])") : TEXT(R"(["rule-7","rule-8","rule-9"])"));
+    const TCHAR* Labels[] = {TEXT("Beguiling Form"), TEXT("Daemonic Speed"), TEXT("Enthralling Hypnosis (Aura)")};
+    const TCHAR* Semantic[] = {TEXT("defensive_hit_roll_modifier"), TEXT("fights_first"), TEXT("fall_back_leadership_denial_aura")};
+    TArray<FString> Options, Ids;
+    for (int32 I = 0; I < (bShort ? 2 : 3); ++I)
+    {
+        const FString Id = FString::Printf(TEXT("\"issued-%d\""), 7 + I);
+        const FString Choice = bOtherHook ? Context : Common + FString::Printf(TEXT(R"(,"selected_mode_source_rule_id":"rule-%d",
+            "selected_mode_name":"%s","selected_mode_semantic":"%s")"), 7 + I, Labels[I], Semantic[I]);
+        Options.Add(FString::Printf(TEXT(R"({"option_id":%s,"label":"%s","payload":{%s}})"), *Id, Labels[I], *Choice));
+        Ids.Add(Id);
+    }
+    FString Interaction = Wire.Mid(End);
+    Interaction.ReplaceInline(TEXT("finite_option_list"), TEXT("opportunity_window"));
+    Interaction.ReplaceInline(TEXT("Confirm Option"), TEXT("Resolve Opportunity"));
+    Interaction.ReplaceInline(TEXT(R"("decline_label":null)"), TEXT(R"("decline_label":"Decline")"));
+    const FString OldId = TEXT("\"primary-mission-choice:") + FString::ChrN(64, TEXT('c')) + TEXT("\"");
+    Interaction.ReplaceInline(*OldId, *FString::Join(Ids, TEXT(",")));
+    Wire = Wire.Left(Start) + FString::Printf(TEXT(R"("pending_decision":{"request_id":"%s","actor_id":"player-b",
+        "schema_version":"decision-request-view-v6-viewer-identities","is_parameterized":false,
+        "decision_type":"select_faction_rule_command_phase_start_option","payload":{%s},"options":[%s],)"),
+        *Request, *Context, *FString::Join(Options, TEXT(","))) + Interaction;
+    Wire.ReplaceInline(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
+    Wire.ReplaceInline(TEXT("HASH"), *FString::ChrN(64, TEXT('f')), ESearchCase::CaseSensitive);
+    return Wire;
+}
+
+static FString OffBoard(const FString& Wire, const TCHAR* State, const TCHAR* Reserve, const TCHAR* Transport)
+{
+    const int32 Start = Wire.Find(TEXT(R"("state":"placed")"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+    const int32 End = Wire.Find(TEXT(R"("geometry":)"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+    if (Start == INDEX_NONE || End <= Start) { return {}; }
+    return Wire.Left(Start) + FString::Printf(TEXT(R"("state":"%s","pose":null,
+        "state_context":{"reserve_kind":%s,"transport_unit_instance_id":%s},)"), State, Reserve, Transport) + Wire.Mid(End);
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAbilityModesOffer494Test,
+    "Warhammer.LiveCore.Unit.Command.AbilityModesOffer494", CreationFlags)
+bool FLiveCoreAbilityModesOffer494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreProtocol;
+    using LiveCorePledgeTest::Read;
+    using LiveCoreAbilityModesTest::Projection;
+    constexpr auto B = TEXT("player-b");
+    FLiveCoreState State;
+    const FString Wire = Projection();
+    if (!TestTrue(TEXT("B chooses for their Warlord during A's turn"), Read(State, Wire, ECoreProfile::Core494, B) &&
+        State.CurrentAbilityModes() && !State.CurrentPunishment() && State.Options.Num() == 3 &&
+        State.AbilityModes->Summary == TEXT("Your Warlord   /   Fulgrim\nUnit   /   court-b:fulgrim\n\n")
+            TEXT("Choose one mode during your opponent's Command phase. Submit now sends it immediately.") &&
+        State.AbilityModes->Choices[0].Description == TEXT("Defensive Hit roll modifier") &&
+        State.AbilityModes->Choices[1].Description == TEXT("Fights First") &&
+        State.AbilityModes->Choices[2].Description == TEXT("Fall Back Leadership test aura") &&
+        State.FiniteOptionLabel(1) == TEXT("Daemonic Speed") && State.FiniteOptionLabel(3).IsEmpty() &&
+        !State.HasAvailableOption(TEXT("decline")))) { return false; }
+    const auto Previous = State.AbilityModes;
+    TestTrue(TEXT("Another delivery of the same request"), Read(State, Wire, ECoreProfile::Core494, B) &&
+        State.CurrentAbilityModes() && State.AbilityModes != Previous);
+    State.AbilityModes = Previous;
+    TestTrue(TEXT("Stale delivery loses all captions"), !State.CurrentAbilityModes() &&
+        State.FiniteOptionLabel(1).IsEmpty() && !State.HasAvailableOption(TEXT("issued-8")));
+    InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Refresh clears the source"), !State.AbilityModes && State.Options.IsEmpty());
+    const FString Waiting = Wire.Replace(TEXT(R"("viewer_player_id":"player-b")"), TEXT(R"("viewer_player_id":"player-a")"));
+    TestTrue(TEXT("A waits without B's choices"), Read(State, Waiting) && !State.AbilityModes && State.Options.IsEmpty() &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
+    const auto Generic = [&]() { return !State.AbilityModes && State.Options.Num() == 3 &&
+        !State.Options[1].bRequiresAbilityModes && State.FiniteOptionLabel(1) == TEXT("Daemonic Speed"); };
+    TestTrue(TEXT("Default profile unchanged"), Read(State, Wire, ECoreProfile::Core493, B) && Generic());
+    TestTrue(TEXT("Names cannot identify a hook"), Read(State, Projection(false, true), ECoreProfile::Core494, B) && Generic());
+    const FString Army = TEXT("Court B + ") + FString::ChrN(257, TEXT('x'));
+    const FString Model = Army + TEXT(":fulgrim:000004077:fulgrim-epic-hero:001");
+    const FString Speed = TEXT("catalog-ir:command-phase-ability-mode:") + Model + TEXT(":000004077:daemonic-speed");
+    const FString Custom = Wire.Replace(TEXT("court-b"), *Army).Replace(TEXT("model-b"), *Model)
+        .Replace(TEXT("issued-8"), *Speed).Replace(TEXT("coterie-of-the-conceited"), TEXT("other-detachment"))
+        .Replace(TEXT(R"("command_points":1)"), TEXT(R"("command_points":0)"));
+    TestTrue(TEXT("Issued identities preserve spaces, punctuation and long army names regardless of CP"),
+        Read(State, Custom, ECoreProfile::Core494, B) && State.CurrentAbilityModes() &&
+        State.AbilityModes->ModelId.Equals(Model, ESearchCase::CaseSensitive) && State.HasAvailableOption(Speed) &&
+        State.AbilityModes->Summary.StartsWith(TEXT("Your Warlord")));
+    using LiveCoreAbilityModesTest::OffBoard;
+    const auto CanChooseOffBoard = [&](const FString& View)
+    {
+        return Read(State, View, ECoreProfile::Core494, B) && State.CurrentAbilityModes() &&
+            !State.AbilityModes->bPlaced && State.HasAvailableOption(TEXT("issued-8"));
+    };
+    TestTrue(TEXT("Source in reserves"), CanChooseOffBoard(OffBoard(Wire, TEXT("reserves"), TEXT("\"deep_strike\""), TEXT("null"))));
+    TestTrue(TEXT("Embarked source"), CanChooseOffBoard(OffBoard(Wire, TEXT("embarked"), TEXT("null"), TEXT("\"transport\""))));
+    TestTrue(TEXT("Embarked after arrival"), CanChooseOffBoard(
+        OffBoard(Wire, TEXT("embarked"), TEXT("\"strategic_reserves\""), TEXT("\"transport\""))));
+    const FString Other = Projection(true).Replace(TEXT("player-a"), TEXT("swap"))
+        .Replace(TEXT("player-b"), TEXT("player-a")).Replace(TEXT("swap"), TEXT("player-b"))
+        .Replace(TEXT("Daemonic Speed"), TEXT("Quick Strike")).Replace(TEXT("court-b:fulgrim"), TEXT("component"))
+        .Replace(TEXT(R"("rules_unit_instance_id":"component")"), TEXT(R"("rules_unit_instance_id":"formation")"))
+        .Replace(TEXT(R"("source_rules_unit_instance_id":"component")"), TEXT(R"("source_rules_unit_instance_id":"formation")"))
+        .Replace(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":3)"));
+    TestTrue(TEXT("Two modes, different actor, round and attached component"), Read(State, Other) &&
+        State.CurrentAbilityModes() && State.Options.Num() == 2 && State.AbilityModes->Round == 3 &&
+        State.AbilityModes->RulesUnitId == TEXT("formation") && State.AbilityModes->UnitId == TEXT("component") &&
+        State.AbilityModes->Summary.StartsWith(TEXT("Your unit")) &&
+        State.AbilityModes->Choices[1].Description == TEXT("Fights First") && State.FiniteOptionLabel(1) == TEXT("Quick Strike"));
+    const FString Component = OffBoard(Other, TEXT("undeployed"), TEXT("null"), TEXT("null"));
+    TestTrue(TEXT("Undeployed component without a reserve root"), Read(State, Component) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedAbilityModes && State.Options.IsEmpty());
+    const FString Attached = Component.Replace(TEXT(R"("models_by_id":{)"), TEXT(R"("models_by_id":{
+        "root":{"entity_kind":"model","model_instance_id":"root","owner_player_id":"player-a",
+            "unit_instance_id":"formation","rules_unit_instance_id":"formation","state":"reserves","pose":null,
+            "state_context":{"reserve_kind":"reserves","transport_unit_instance_id":null}},)"));
+    TestTrue(TEXT("Reserve status belongs to the rules unit"), Read(State, Attached) &&
+        State.CurrentAbilityModes() && !State.AbilityModes->bPlaced && State.HasAvailableOption(TEXT("issued-8")));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAbilityModesInvalid494Test,
+    "Warhammer.LiveCore.Unit.Command.AbilityModesInvalid494", CreationFlags)
+bool FLiveCoreAbilityModesInvalid494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreProtocol;
+    FLiveCoreState State;
+    const FString Wire = LiveCoreAbilityModesTest::Projection();
+    const auto Unsupported = [&](const FString& Changed)
+    {
+        return LiveCorePledgeTest::Read(State, Changed, ECoreProfile::Core494, TEXT("player-b")) &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedAbilityModes &&
+            State.Options.IsEmpty() && !State.AbilityModes && State.FiniteOptionLabel(1).IsEmpty();
+    };
+    const auto Block = [&](const TCHAR* Before, const TCHAR* After, bool bLast = false)
+    {
+        const int32 At = Wire.Find(Before, ESearchCase::CaseSensitive, bLast ? ESearchDir::FromEnd : ESearchDir::FromStart);
+        if (!TestTrue(Before, At != INDEX_NONE)) { return; }
+        TestTrue(Before, Unsupported(Wire.Left(At) + After + Wire.Mid(At + FCString::Strlen(Before))));
+    };
+    const FString Other = LiveCoreAbilityModesTest::Projection(false, true);
+    TestTrue(TEXT("Only a mode name field remains in the options"), Unsupported(Other.Replace(
+        TEXT(R"("label":"Daemonic Speed","payload":{"hook_id":"unrelated")"),
+        TEXT(R"("label":"Daemonic Speed","payload":{"selected_mode_name":"Daemonic Speed")"))));
+    TestTrue(TEXT("Only a candidate ID identifies a mode"), Unsupported(Other.Replace(
+        TEXT(R"("candidate_option_ids":["issued-7")"),
+        TEXT(R"("candidate_option_ids":["catalog-ir:command-phase-ability-mode:model-b:ability")"))));
+    TestTrue(TEXT("Both ID copies name the wrong physical model"), Unsupported(Wire.Replace(
+        TEXT("issued-8"), TEXT("catalog-ir:command-phase-ability-mode:model-a:ability"))));
+    TestTrue(TEXT("A literal catalog ID needs an ability"), Unsupported(Wire.Replace(
+        TEXT("issued-8"), TEXT("catalog-ir:command-phase-ability-mode:model-b:"))));
+    Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"reserves")"), true);
+    Block(TEXT(R"("state":"placed")"), TEXT(R"("state":"embarked")"), true);
+    Block(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"transport")"), true);
+    using LiveCoreAbilityModesTest::OffBoard;
+    TestTrue(TEXT("Reserve kind missing"), Unsupported(OffBoard(Wire, TEXT("reserves"), TEXT("null"), TEXT("null"))));
+    TestTrue(TEXT("Transport missing"), Unsupported(OffBoard(Wire, TEXT("embarked"), TEXT("null"), TEXT("null"))));
+    Block(TEXT("select_faction_rule_command_phase_start_option"), TEXT("other_type"));
+    Block(TEXT("catalog-ir:command-phase-ability-mode"), TEXT("other_hook"));
+    Block(TEXT("catalog_command_phase_ability_mode"), TEXT("other_submission"), true);
+    Block(TEXT(R"("actor_may_be_non_active":true)"), TEXT(R"("actor_may_be_non_active":false)"));
+    Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Block(TEXT(R"("current_battle_phase":"command")"), TEXT(R"("current_battle_phase":"fight")"));
+    Block(TEXT(R"("phase":"command")"), TEXT(R"("phase":"fight")"), true);
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":2)"), true);
+    Block(TEXT("game-test"), TEXT("game-other"), true);
+    Block(TEXT("record-5"), TEXT("record-6"), true);
+    Block(TEXT("clause-1"), TEXT("clause-2"), true);
+    Block(TEXT("rule-5"), TEXT("rule-6"), true);
+    Block(TEXT(R"("source_rule_ir_hash":"f)"), TEXT(R"("source_rule_ir_hash":"z)"));
+    Block(TEXT(R"("source_model_instance_id":"model-b")"), TEXT(R"("source_model_instance_id":"model-a")"));
+    Block(TEXT(R"("rules_unit_instance_id":"court-b:fulgrim")"), TEXT(R"("rules_unit_instance_id":"other")"));
+    Block(TEXT(R"("source_unit_instance_id":"court-b:fulgrim")"), TEXT(R"("source_unit_instance_id":"other")"), true);
+    Block(TEXT(R"("hidden":false)"), TEXT(R"("hidden":true)"), true);
+    Block(TEXT(R"("rule-7","rule-8")"), TEXT(R"("rule-8","rule-7")"));
+    Block(TEXT("rule-8"), TEXT("rule-7"));
+    Block(TEXT("rule-9"), TEXT("other_rule"), true);
+    Block(TEXT("Daemonic Speed"), TEXT("Different"), true);
+    Block(TEXT("fights_first"), TEXT("unknown_effect"));
+    Block(TEXT("issued-8"), TEXT("other"), true);
+    Block(TEXT("opportunity_window"), TEXT("finite_option_list"));
+    Block(TEXT("Resolve Opportunity"), TEXT("Confirm Option"), true);
+    Block(TEXT(R"("maximum_selections":1)"), TEXT(R"("maximum_selections":2)"));
+    Block(TEXT(R"("selected_or_acting_entity_ids":[])"), TEXT(R"("selected_or_acting_entity_ids":["model-a"])"));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePunishmentOffer494Test,
     "Warhammer.LiveCore.Unit.Command.PunishmentOffer494", CreationFlags)
 bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
@@ -1850,7 +2048,7 @@ namespace LiveCoreChargePairTest
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 }
 
-enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment };
+enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment, AbilityModes };
 static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int32 Attack = 1)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
@@ -1861,6 +2059,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const bool bCard = bReplace || bOrders;
     const bool bDraw = Path == EScoutReceipt::Tactical;
     const bool bPunishment = Path == EScoutReceipt::Punishment;
+    const bool bModes = Path == EScoutReceipt::AbilityModes;
     const bool bSingle = bDraw || bPunishment;
     const bool bAssault = Path == EScoutReceipt::AssaultGroup;
     const bool bInPhase = bAssault || Path == EScoutReceipt::NormalGroup;
@@ -1881,6 +2080,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             (bTerror ? LiveCoreTerrorPairTest::Build(Test, Root) :
                 bImpact ? LiveCoreImpactPairTest::Build(Test, Root) : bTargets ? LiveCoreChargePairTest::Build(Test, Root) :
                 bPunishment ? Wire::ParseObject(LiveCorePunishmentTest::Projection(), Root, Error) :
+                bModes ? Wire::ParseObject(LiveCoreAbilityModesTest::Projection(), Root, Error) :
                 bReplace ? LiveCoreMissionReplaceTest::Build(Test, Root, TEXT("game-Test")) :
                 bOrders ? LiveCoreOrdersTest::Build(Test, Root, TEXT("game-Test")) :
                 bDraw ? LiveCoreTacticalTest::Build(Test, Root, TEXT("game-Test")) :
@@ -1891,7 +2091,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto Options = Pending->GetArrayField(TEXT("options"));
-    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bCard || bImpact || bTerror) ? 3 : bSingle ? 1 : bAllocate ? 5 : (bDie || bInPhase) ? 2 : 4)) { return false; }
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bModes || bCard || bImpact || bTerror) ? 3 : bSingle ? 1 : bAllocate ? 5 : (bDie || bInPhase) ? 2 : 4)) { return false; }
     // Exercise both option orders. The original offer lists the decline first.
     if (bPay)
     {
@@ -1912,7 +2112,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[2], Ids[0]});
     }
     const int32 Selection = (bImpact || bTerror) ? (Attack + 2) % 3 :
-        (bCard || bTargets) ? Attack : bAllocate ? 3 : (bDie || bSingle) ? 0 : bInPhase ? 1 : 2;
+        (bModes || bCard || bTargets) ? Attack : bAllocate ? 3 : (bDie || bSingle) ? 0 : bInPhase ? 1 : 2;
     const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || bInPhase || bSingle || bCard) ? TEXT("player-a") : TEXT("player-b");
     const FString Issued = Options[bPay ? 1 : (bImpact || bTerror) ? Attack : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
@@ -2001,6 +2201,13 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 State.FiniteOptionLabel(Selection).Equals(Labels[Selection], ESearchCase::CaseSensitive)))
             { return false; }
         }
+        else if (bModes)
+        {
+            if (!Test.TestTrue(TEXT("Only B can send this mode"), State.CurrentAbilityModes() &&
+                Access::UsesPlayerBCredential(Client.Get()) &&
+                State.FiniteOptionLabel(Selection).Equals(Options[Selection]->AsObject()->GetStringField(TEXT("label")),
+                    ESearchCase::CaseSensitive))) { return false; }
+        }
         else if (bPunishment)
         {
             if (!Test.TestTrue(TEXT("Only A can send the fallback choice"), State.CurrentPunishment() &&
@@ -2035,6 +2242,45 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)) { return false; }
         Attempts.Reset();
         const FString Selected = State.Options[Selection].Id;
+        if (bModes)
+        {
+            const auto Original = State;
+            const auto RejectStale = [&]()
+            {
+                Client->SelectOfferedOption(Selected);
+                const bool bBlocked = Test.TestTrue(TEXT("Never send a stale mode as a generic option"),
+                    Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty() && State.FiniteOptionLabel(Selection).IsEmpty());
+                State = Original;
+                return bBlocked;
+            };
+            State.AbilityModes.Reset();
+            if (!RejectStale()) { return false; }
+            State.Options[(Selection + 1) % 3].bRequiresAbilityModes = false;
+            if (!RejectStale()) { return false; }
+            State.Options[(Selection + 1) % 3].Label = TEXT("changed");
+            if (!RejectStale()) { return false; }
+            State.Options.Swap(0, 1);
+            if (!RejectStale()) { return false; }
+            State.RequestId = TEXT("old");
+            if (!RejectStale()) { return false; }
+            State.SessionId = TEXT("other");
+            if (!RejectStale()) { return false; }
+            State.ViewerPlayerId = TEXT("player-a");
+            if (!RejectStale()) { return false; }
+            ++State.ProjectionVersion;
+            if (!RejectStale()) { return false; }
+            State.Models.Reset();
+            if (!RejectStale()) { return false; }
+            for (auto& Model : State.Models) { Model.PlacedUnitId.Reset(); }
+            if (!RejectStale()) { return false; }
+            auto WrongGame = MakeShared<FLiveCoreAbilityModes>(*State.AbilityModes);
+            WrongGame->GameId = TEXT("other-game");
+            State.AbilityModes = WrongGame;
+            Client->SelectOfferedOption(Selected);
+            if (!Test.TestTrue(TEXT("A different game cannot submit"), Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty()))
+            { return false; }
+            State = Original;
+        }
         if (bPunishment)
         {
             const auto Original = State;
@@ -2263,7 +2509,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Wire::FCommandEnvelope Command;
         if (!Test.TestTrue(TEXT("One finite POST retires all controls"), Attempts.Num() == 1 && PlayerPost() &&
             !State.FightStart && !State.Impact && !State.ChargeTarget && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
-            !State.Punishment && !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
+            !State.AbilityModes && !State.Punishment && !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.SubmissionKind.Equals(TEXT("finite_option"), ESearchCase::CaseSensitive) &&
             Command.Json->GetObjectField(TEXT("submission"))->Values.Num() == 2 &&
@@ -2295,7 +2541,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Client->SelectOfferedOption(Selected);
         Test.TestTrue(TEXT("No automatic retry, replacement or handoff"), Attempts.Num() == 1 && !Client->CanRefresh() &&
             !Client->CanBeginPlayerHandoff() && !State.FightStart && !State.Impact && !State.ChargeTarget && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
-            !State.Punishment && !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.AcceptedActionCount == 0 &&
+            !State.AbilityModes && !State.Punishment && !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.AcceptedActionCount == 0 &&
             Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
         if (First == EReply::Rejected || First == EReply::Recorded)
         {
@@ -2336,6 +2582,17 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             }
         }
         Client->Shutdown();
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAbilityModesReceipts494Test,
+    "Warhammer.LiveCore.Unit.Command.AbilityModesReceipts494", CreationFlags)
+bool FLiveCoreAbilityModesReceipts494Test::RunTest(const FString&)
+{
+    for (int32 Selection = 0; Selection < 3; ++Selection)
+    {
+        if (!CheckScoutReceipt(*this, EScoutReceipt::AbilityModes, Selection)) { return false; }
     }
     return true;
 }
