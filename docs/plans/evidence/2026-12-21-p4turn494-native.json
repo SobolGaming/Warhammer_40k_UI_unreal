@@ -1,0 +1,211 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "a5c9c276da70ab6ed8361a936273e05770911de7",
+  "criteria": "02e818bf0fd586653303b71b29c7d2ed91a8d94a",
+  "runtimeSource": "8bbb49fadf7bd37a3b4f8e9038005784796a57e5",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1002878129,
+    "executableSha256": "7beb38bc7ab1ee8bb8802d31bec61c0ef7aa63b95cb53c73b58f78edb1fbca78",
+    "inventory": {
+      "privatePath": ".local/development/p4turn494-outside-copy.json",
+      "sha256": "6a0859b22bf7eb7f75effa299a9f8b274797e0f5c2950b60133e76cc1bdacf05"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4turn494-package-result.json",
+      "sha256": "b03f5e3bd8e4b59e3ad192287a2bde1f672d171f7c9bb422be14a8122f877574"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T102743Z-4c4d82b3/uat-stdout.log",
+      "sha256": "b84d01320690e486e6169f971199d3e6975e9b526abfda080ce2b6216cbb4fe0"
+    },
+    "startedUtc": "2026-12-21T10:27:43.9714979Z",
+    "finishedUtc": "2026-12-21T10:28:08.4694464Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4turn494-offline.json",
+    "sha256": "41d735ea276739550085c42540d70c8cb1dea7fc204189e45f3dee3bab863881"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T102950Z-48915a0591cd4ed58d17c9e97a2ef9d0/result.json",
+        "sha256": "35ae6e48f0c0a14967bc1d77d7ebecab5babfd73014daaa75df0c9f500afc844"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T103001Z-7676fd9bd9924ff58870a5d6c8aeacb0/result.json",
+        "sha256": "ac6f19a4c3784d272c5f99c61292c05926f640ddc131a37ee25fb9dcf67e5295"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T103001Z-9715460adec44f5b9aa8ba3e7df1d6f5/receipt.json",
+        "sha256": "92bfc059fa1449fc8bb8f60da566aab8573d65e1510b28784b1a6b93737eb168"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 291,
+      "report": {
+        "privatePath": ".local/development/p4turn494-unit-20261221T102814Z/result.json",
+        "sha256": "aa4404370900e3969cbd4f0489b4d03a8bde70a3d29d3a4a69a49ed93abf99a1"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T103053Z-a83720fa43ce46abb68f6f8cd33eedea/result.json",
+        "sha256": "60e21e732c3605bea4f66a6a65e7b2a0d9bc9e78e6efc48df4cf97d1ec01fb07"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4turn494-attach-result.json",
+        "sha256": "35920b1b79d8930774e8b5b7027eb556e42a161e1cbb5f277a4e0540c10515d5"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T103041Z-00e7e9ab6d8d48eda72194113ef2cc66/receipt.json",
+        "sha256": "db6e6510c84fab85f287fa71452d11150d4b4d4777d9e697cce8a0d0aee75fd1"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T103120Z-7a65815df6b44815bd1b6e0e29393b61/result.json",
+        "sha256": "551120e7aa96b31b23097f9da8cb0250595d2d6313aaa83ed71781976b6f9ed3"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T103120Z-de8c29e0ab9241c3b248d78655bd8625/receipt.json",
+        "sha256": "e41f3b62d79278b6701963b8dac26ddf751c53036638ec82af5544da3a5e0ffd"
+      }
+    },
+    "FreshTurn494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4turn494-ingress-20261221T103219Z/result.json",
+        "sha256": "9daaa83ca0f5362139a1f3b2565e3f25b747a9fc944de9aedd614aed5a403d5b"
+      },
+      "resultSummary": "PASS - Unreal created the local game, checked both views, completed 21 commands and stopped with B choosing the Scouts in Movement.",
+      "viewCheck": {
+        "privatePath": ".local/development/p4turn494-real-recovery-check.json",
+        "sha256": "8223458069f91dac42e1ac81cf42e878e73f31205e1bd89ef74cde3b6a24a73e"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T103206Z-f55ca7d46db2480b9984e006d8bf11a5/receipt.json",
+        "sha256": "cae85f04171725447016cd9544012002f4bf90964951e7ce1d3780c313c6f85f"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 999,
+    "report": {
+      "privatePath": ".local/development/p4turn494-verifier.json",
+      "sha256": "4572fa2e9eefb095b0229e8905fcfab9dedfcb1798e04c01845a7be209146624"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1554,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4turn494-code.md",
+      "sha256": "d7073bc3936a75badf2c0dba672221201022d757edad5f0de658bc50f9beac67"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4turn494-req.md",
+      "sha256": "7d501f003329d87a3b858a495c9ed4abd55e456b015b4b0379b5440a4fe72846"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-fresh-turn-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "scenarioContract": "49.4.0",
+  "earlierReview20c346c": {
+    "runtimeSource": "20c346c77bc4357df3c9e1df63a5ebad9e2f8523",
+    "code": {
+      "privatePath": ".local/development/p4turn494-initial-20c346c/p4turn494-code.md",
+      "sha256": "1e84ae032166125c718834eb7e19b0d83d9c024889437918326f40db563ac35d"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4turn494-initial-20c346c/p4turn494-req.md",
+      "sha256": "1026f72f33e5115bcc076be1811f6b4f8c4719e1da03f40a8185ac8d4b231517"
+    },
+    "result": "CODE passed. Requirements review requested correction to Normal Move history. Both reviewers recommended live reserve text assertions."
+  },
+  "earlierReview0d6d77c": {
+    "failedGames": [
+      {
+        "privatePath": ".local/development/p4turn494-ingress-20261221T100927Z/result.json",
+        "sha256": "1de92990392311f7611634ad631630be5d14f90edd6b34171d36ce12521aa860"
+      },
+      {
+        "privatePath": ".local/development/p4turn494-ingress-20261221T101142Z/result.json",
+        "sha256": "688db748440691524577a4f1e0e5760e32fc13e0039369e1ed14bc74dd9eae77"
+      }
+    ],
+    "runtimeSource": "0d6d77ca33424f5aefc0653d315fb9571eb6c6d4",
+    "code": {
+      "privatePath": ".local/development/p4turn494-initial-0d6d77c/p4turn494-code.md",
+      "sha256": "2a18dac81401fd16ebc0819041dbb81095bcd30992e7e6c9e59649a1a0e1483a"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4turn494-initial-0d6d77c/p4turn494-req.md",
+      "sha256": "14de3ae52e7b6976ed775bb12e73f5e17f1927deec3cc899c530a6db64e420ee"
+    },
+    "result": "Both reviews passed. Two live runs stopped before the first stationary choice because Core also offered Ingress."
+  },
+  "earlierReview42ee56e": {
+    "native": {
+      "privatePath": ".local/development/p4turn494-initial-42ee56e/p4turn494-ingress-summary.json",
+      "sha256": "920c4d960b239dcd86f7306744e6bd3358b3119f3b1100ec84947c46445368fa"
+    },
+    "runtimeSource": "42ee56eb071e43e5480584e8756374c5a59f0d40",
+    "code": {
+      "privatePath": ".local/development/p4turn494-initial-42ee56e/p4turn494-code.md",
+      "sha256": "206d05a0bae0b95e93e274e90f6362bd7f81ddf055e163662ab0607bb27f17a8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4turn494-initial-42ee56e/p4turn494-req.md",
+      "sha256": "3f1563e66d112c988eec7dc96ea10801c576de04b490562a120dc72445574746"
+    },
+    "result": "Both source reviews and the 21-decision Unreal playthrough passed. Separate history checks failed with expired original player cursors. A deployment-only checkpoint was too early. A subsequent game proved two intervals split at A’s Normal Move."
+  },
+  "limits": "Windows x64, opt-in 49.4.0, local Fixed secondary setup and no attacks. No second turn action, Tactical setup, remote playthrough or Linux verification.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T103206Z-f55ca7d46db2480b9984e006d8bf11a5/stderr.log",
+      "sha256": "906ecc8ad14f84fec1e9bd821c45548eff69d90111fc7c8915b2d983916c7fe2"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

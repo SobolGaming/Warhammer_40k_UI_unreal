@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 571, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 572, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,35 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] After choosing a reserve unit during Movement, show which unit and how many models will remain off the board. Require the current acting viewer's own consistent reserve and stationary action details. Preserve the issued action and clear descriptions on a new request or handoff.
-- [ ] Create the standard local game in Unreal. Play Fixed secondaries, reserve declarations, both deployments, redeploys and prebattle. Move the Scouts four inches, keep both reserves stationary, decline Fire Overwatch and end Shooting without attacking.
-- [ ] Check contradictory and stale reserve details, both player views, all actions and the two public histories. Verify no attacks, ten undamaged Scouts, four unplaced models, 2 CP and 0 VP each. Stop at B’s unanswered Movement choice.
+- [x] After choosing a reserve unit during Movement, show which unit and how many models will remain off the board. Require the current acting viewer's own consistent reserve and stationary action details. Preserve the issued action and clear descriptions on a new request or handoff.
+- [x] Create the standard local game in Unreal. Play Fixed secondaries, reserve declarations, both deployments, redeploys and prebattle. Move the Scouts four inches, keep both reserves stationary, decline Fire Overwatch and end Shooting without attacking.
+- [x] Check contradictory and stale reserve details, both player views, all actions and the two public histories. Verify no attacks, ten undamaged Scouts, four unplaced models, 2 CP and 0 VP each. Stop at B’s unanswered Movement choice.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run verifier and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the fresh turn through Unreal automation.
+- [x] Obtain independent CODE and requirements reviews. Run verifier and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the fresh turn through Unreal automation.
 - [ ] **P4-FRESH2-V1 — Create and deploy.** Use Create a game. Choose Fixed secondaries, declare both reserves and deploy five Scouts each. Check privacy through handoffs, formation and facing for each side and four unplaced models.
 - [ ] **P4-FRESH2-V2 — Finish the turn.** Complete redeploys and prebattle. Move A’s Scouts. Before selecting a reserve, run the [history checkpoint](../development/p4-fresh-turn-494.md#p4-fresh2-v2--finish-the-turn) in terminal 3. Check both reserve descriptions, keep both off-board, pass to B for a free decline and back to A to skip Shooting. Verify HTTP 200 and commitment, points, unchanged wounds, B’s choice and both histories.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p4-fresh-turn-494.md). Both block merge. Use one packaged game window at a time for up to ten minutes each. Record UTC, tester, candidate, package and Core identities, actual actions and private evidence. No owner retest is required. Other opening routes and Linux remain open.
+
+### Windows verification
+
+[PR #140](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/140) uses runtime `8bbb49fadf7bd37a3b4f8e9038005784796a57e5` on Windows x64 with UE 5.8.3. Codex verified [all 1554 automated checks and both independent reviews](evidence/2026-12-21-p4turn494-native.json) on 2026-12-21 UTC. PASS - Unreal created the local game, checked both views, completed 21 commands and stopped with B choosing the Scouts in Movement. No C4701 in this build log. Linux remains untested.
+
+### What changed during verification
+
+- Review of `20c346c` caught a mismatch between the move proposal and its notice. The proposal identifies the actor. The notice identifies the active player. The verifier now checks each field in its own event.
+- Two automated games on `0d6d77c` stopped after 16 decisions. Ingress was also available and the client hid the reserve summary. The client now finds Remain Stationary by ID, checks any corresponding Ingress option against the same reserve and keeps Core's button order. The native test reads both summaries before submitting.
+- The native playthrough passed on `42ee56e`, but the separate history check failed. Both starting cursors expired. Even a checkpoint at deployment left A with 130 events. Splitting after the Normal Move produced 80 and 78 events for A and 74 and 77 for B in another game. The verifier now checks that each viewer's two intervals join without gaps or duplicate events.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,002,878,129 bytes. The executable SHA-256 is `7beb38bc7ab1ee8bb8802d31bec61c0ef7aa63b95cb53c73b58f78edb1fbca78`. After the [dedicated game setup](../development/p4-fresh-turn-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4turn494\8bbb49f\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-SEL8 — Connect Normal rifle choices to the Scouts on the board
 
