@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 602, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 602a, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -29,6 +29,12 @@ Codex runs both checks using the [Windows build and play procedure](../developme
 ### Windows verification
 
 [PR #150](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/150) uses runtime `6dc7995ab30c4a778143a34615db465727b72f1f` on Windows x64 with UE 5.8.3. Codex verified [all 1665 automated checks and both independent reviews](evidence/2026-12-21-p4round494-native.json) on 2026-12-21 UTC. PASS - Unreal created the local game, checked both views, completed 25 commands and stopped with A choosing a unit in round two. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Packaged run blocked before game creation
+
+On 2026-12-21 UTC, Codex started the package from `6dc7995` at checkpoint `27e8d53` on Windows x64 with opt-in Core 49.4.0. A Windows Security request for public-network access covered the game. The [ten-minute run ended at the time limit](evidence/2026-12-21-p4round494-blocked.json). The supervisor closed the game and stopped the local host. No UI decision was submitted. The executable and all four configuration files were unchanged. V1 remains blocked and V2 was not run.
+
+- [ ] **P4-FRESH3-Windows — Desktop owner, only if prompted.** If Windows Security asks whether to allow public networks to access **WarhammerClient**, choose **Cancel** and tell Codex the prompt is gone. The test connects to Core on `127.0.0.1` and needs no public-network permission. Codex will confirm that Session setup is unobstructed and record the UTC time and result here. If the prompt has already closed, the next run can proceed after confirming that Session setup is unobstructed. This blocks V1 and V2 only while the prompt covers the game. Codex runs both in a fresh game before merge.
 
 ### Verified Windows copy
 
