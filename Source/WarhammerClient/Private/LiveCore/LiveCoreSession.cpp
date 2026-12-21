@@ -444,24 +444,12 @@ TSharedPtr<FJsonObject> InspectorDetail(const TSharedPtr<FJsonObject>& Projectio
     return Detail;
 }
 
-// A visible unit cannot claim a model from another unit, even if each placed
-// model appears in its own display list. Keep the board usable on disagreement.
-bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
-    const TArray<FLiveCoreModel>& Placed)
+// Check both directions of the viewer's unit and model card links.
+bool ConsistentUnitMembership(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const TSet<FString>& CheckedUnits, TFunctionRef<bool(const TSharedPtr<FJsonObject>&)> CheckMember)
 {
-    if (Placed.IsEmpty()) { return true; }
     const auto Units = Object(Projection, TEXT("unit_display_by_id"));
     if (!Units) { return false; }
-    TSet<FString> OnBoard;
-    for (const auto& Item : Placed)
-    {
-        if (Item.PlacedUnitId.IsEmpty()) { return false; }
-        if (const auto* Key = OnBoard.Find(Item.PlacedUnitId))
-        {
-            if (!Exact(*Key, Item.PlacedUnitId)) { return false; }
-        }
-        else { OnBoard.Add(Item.PlacedUnitId); }
-    }
     // Check the entire key before any lookup. A zero in a JSON string must
     // never turn it into an alias for an existing model or unit.
     TMap<FString, TSharedPtr<FJsonObject>> Battlefield;
@@ -485,7 +473,7 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
             !String(Card, TEXT("model_instance_id"), CardId) || !SafeId(CardId) ||
             !FStringView(*Pair.Key, Pair.Key.Len()).Equals(CardId, ESearchCase::CaseSensitive) ||
             !String(Card, TEXT("unit_instance_id"), UnitId) || !SafeId(UnitId)) { return false; }
-        if (const auto* Key = OnBoard.Find(UnitId))
+        if (const auto* Key = CheckedUnits.Find(UnitId))
         {
             // FString container lookup folds case. Verify the complete
             // identity of the returned record, including non-token members.
@@ -497,7 +485,7 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
     }
     TSet<FString> ListedMembers;
     // Core discloses reserve datacards too. A second visible claim on a
-    // placed model is ambiguous even if that other unit has no board token.
+    // checked model is ambiguous even if that other unit has no board token.
     for (const auto& Pair : Units->Values)
     {
         const auto Unit = Pair.Value->Type == EJson::Object ? Pair.Value->AsObject() : nullptr;
@@ -512,15 +500,15 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
             !Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason")) ||
             !String(Unit, TEXT("owner_player_id"), Owner) || !KnownPlayer(Owner) ||
             !StringIds(Unit, TEXT("model_instance_ids"), Members)) { return false; }
-        const auto* PlacedKey = OnBoard.Find(Key);
-        if (PlacedKey && !Exact(*PlacedKey, Key)) { return false; }
+        const auto* CheckedKey = CheckedUnits.Find(Key);
+        if (CheckedKey && !Exact(*CheckedKey, Key)) { return false; }
         for (const auto& Id : Members)
         {
             if (!SafeId(Id)) { return false; }
             const auto Member = Battlefield.FindRef(Id);
             FString MemberUnit;
-            if (!PlacedKey && (!String(Member, TEXT("unit_instance_id"), MemberUnit) ||
-                !OnBoard.Contains(MemberUnit))) { continue; }
+            if (!CheckedKey && (!String(Member, TEXT("unit_instance_id"), MemberUnit) ||
+                !CheckedUnits.Contains(MemberUnit))) { continue; }
             if (!IsString(Member, TEXT("model_instance_id"), *Id) ||
                 !IsString(Member, TEXT("unit_instance_id"), *Pair.Key) ||
                 !IsString(Member, TEXT("owner_player_id"), *Owner)) { return false; }
@@ -528,24 +516,44 @@ bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const
         }
     }
     // Check the reverse join too. A model without a token can still claim
-    // a placed unit. Both public displays must agree before grouping it.
+    // a checked unit. Both public displays must agree before grouping it.
     for (const auto& Pair : Battlefield)
     {
         const auto& Member = Pair.Value;
         FString Physical, Rules;
         if (!String(Member, TEXT("unit_instance_id"), Physical) || !SafeId(Physical) ||
             !String(Member, TEXT("rules_unit_instance_id"), Rules) || !SafeId(Rules)) { return false; }
-        const bool bPhysical = OnBoard.Contains(Physical);
-        const bool bRules = OnBoard.Contains(Rules);
+        const bool bPhysical = CheckedUnits.Contains(Physical);
+        const bool bRules = CheckedUnits.Contains(Rules);
         if (!bPhysical && !bRules) { continue; }
         // Only ordinary units are supported. A second component can have
-        // a different physical ID while sharing the placed unit's rules ID.
+        // a different physical ID while sharing the checked unit's rules ID.
         if (!bPhysical || !bRules || !Exact(Physical, Rules) || Field(Member, TEXT("split_origin")) ||
             !ListedMembers.Contains(Pair.Key) || !VisibleMembers.Contains(Pair.Key)) { return false; }
-        if (!IsString(Member, TEXT("state"), TEXT("placed")) && !IsString(Member, TEXT("state"), TEXT("destroyed")) &&
-            !IsString(Member, TEXT("state"), TEXT("removed"))) { return false; }
+        if (!CheckMember(Member)) { return false; }
     }
     return true;
+}
+
+bool ConsistentPlacedMembership(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
+    const TArray<FLiveCoreModel>& Placed)
+{
+    if (Placed.IsEmpty()) { return true; }
+    TSet<FString> OnBoard;
+    for (const auto& Item : Placed)
+    {
+        if (Item.PlacedUnitId.IsEmpty()) { return false; }
+        if (const auto* Key = OnBoard.Find(Item.PlacedUnitId))
+        {
+            if (!Exact(*Key, Item.PlacedUnitId)) { return false; }
+        }
+        else { OnBoard.Add(Item.PlacedUnitId); }
+    }
+    return ConsistentUnitMembership(Projection, Models, OnBoard, [](const auto& Member)
+    {
+        return IsString(Member, TEXT("state"), TEXT("placed")) || IsString(Member, TEXT("state"), TEXT("destroyed")) ||
+            IsString(Member, TEXT("state"), TEXT("removed"));
+    });
 }
 
 TOptional<FLiveCoreWounds> InspectorWounds(const TSharedPtr<FJsonObject>& Detail, bool bDestroyed = false)
@@ -1977,35 +1985,24 @@ const FFallBackVariant* FallBackByOption(const TSharedPtr<FJsonObject>& Row, con
     return nullptr;
 }
 
-// Bind the immediate choice to the authenticated unit. A later proposal has
-// independent authority because Core can deny the move or change its mode.
-bool FallBackSelection(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
-    const TSharedPtr<FJsonObject>& Option, const TSharedPtr<FJsonObject>& Models, const FString& GameId,
-    const FLiveCoreState& State)
+// The Movement request and finite list must select the same unit and preserve the issued order.
+bool MovementActionContext(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const FString& GameId, const FLiveCoreState& State, int64 Round, FString& Unit)
 {
     const auto Request = Object(Pending, TEXT("payload"));
-    const auto Payload = Object(Option, TEXT("payload"));
     const auto UI = Object(Pending, TEXT("interaction"));
     const auto Constraints = Object(UI, TEXT("constraints"));
     const auto Hints = Object(UI, TEXT("display_hints"));
     const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
-    const auto* Form = FallBackByOption(Option, TEXT("option_id"));
-    FString Unit, Model;
-    if (!Form || GameId.TrimStartAndEnd().IsEmpty() || !SafeId(State.RequestId) || Pending->Values.Num() != 8 ||
+    if (GameId.TrimStartAndEnd().IsEmpty() || !SafeId(State.RequestId) || Pending->Values.Num() != 8 ||
         !Exact(State.ViewerPlayerId, TEXT("player-a")) || !IsString(Projection, TEXT("stage"), TEXT("battle")) ||
         !Null(Projection, TEXT("current_setup_step")) || !Null(Projection, TEXT("pending_proposal")) ||
         !IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) ||
-        !IsString(Projection, TEXT("active_player_id"), *State.ViewerPlayerId) || !MatchesInteger(Projection, TEXT("battle_round"), 2) ||
-        !IsString(Request, TEXT("game_id"), *GameId) || !MatchesInteger(Request, TEXT("battle_round"), 2) ||
+        !IsString(Projection, TEXT("active_player_id"), *State.ViewerPlayerId) || !MatchesInteger(Projection, TEXT("battle_round"), Round) ||
+        !IsString(Request, TEXT("game_id"), *GameId) || !MatchesInteger(Request, TEXT("battle_round"), Round) ||
         !IsString(Request, TEXT("phase"), TEXT("movement")) || !IsString(Request, TEXT("active_player_id"), *State.ViewerPlayerId) ||
         !IsString(Request, TEXT("source_rule_id"), TEXT("gw-11e-core-rules:movement-phase:move-units-step")) ||
-        !String(Request, TEXT("unit_instance_id"), Unit) || !SafeId(Unit) || Request->Values.Num() != 6 ||
-        !BothFightVehicles(Models) || !SinglePlacedModel(Models, Unit, State.ViewerPlayerId, Model) ||
-        DisclosedArmyId(State, State.ViewerPlayerId).IsEmpty() ||
-        Option->Values.Num() != 3 || !IsString(Option, TEXT("label"), Form->Label) ||
-        !IsString(Payload, TEXT("unit_instance_id"), *Unit) || !IsString(Payload, TEXT("movement_phase_action"), TEXT("fall_back")) ||
-        !IsString(Payload, TEXT("movement_mode"), TEXT("fall_back")) ||
-        !IsString(Payload, TEXT("fall_back_mode"), Form->Mode) || Payload->Values.Num() != 4) { return false; }
+        !String(Request, TEXT("unit_instance_id"), Unit) || !SafeId(Unit) || Request->Values.Num() != 6) { return false; }
 
     TArray<FString> Candidates;
     if (!IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) || UI->Values.Num() != 9 ||
@@ -2031,6 +2028,26 @@ bool FallBackSelection(const TSharedPtr<FJsonObject>& Projection, const TSharedP
         IsString(Variant, TEXT("interaction_kind"), TEXT("finite_option_list")) &&
         ExactStrings(Variant, TEXT("required_inputs"), {TEXT("selected_option")}) &&
         Null(Variant, TEXT("proposal_schema_ref")) && IsString(Variant, TEXT("display_label"), TEXT("Confirm Option"));
+}
+
+// Bind the immediate choice to the authenticated unit. A later proposal has
+// independent authority because Core can deny the move or change its mode.
+bool FallBackSelection(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
+    const TSharedPtr<FJsonObject>& Option, const TSharedPtr<FJsonObject>& Models, const FString& GameId,
+    const FLiveCoreState& State)
+{
+    const auto* Form = FallBackByOption(Option, TEXT("option_id"));
+    const auto Payload = Object(Option, TEXT("payload"));
+    FString Unit, Model;
+    if (!Form || !MovementActionContext(Projection, Pending, GameId, State, 2, Unit) ||
+        !BothFightVehicles(Models) || !SinglePlacedModel(Models, Unit, State.ViewerPlayerId, Model) ||
+        DisclosedArmyId(State, State.ViewerPlayerId).IsEmpty() ||
+        Option->Values.Num() != 3 || !IsString(Option, TEXT("label"), Form->Label) ||
+        !IsString(Payload, TEXT("unit_instance_id"), *Unit) || !IsString(Payload, TEXT("movement_phase_action"), TEXT("fall_back")) ||
+        !IsString(Payload, TEXT("movement_mode"), TEXT("fall_back")) ||
+        !IsString(Payload, TEXT("fall_back_mode"), Form->Mode) || Payload->Values.Num() != 4) { return false; }
+
+    return true;
 }
 
 // The spatial token is opaque. OfferDigest binds the entire request including source
@@ -10038,6 +10055,77 @@ static void BindReserveFigures(const TSharedPtr<FJsonObject>& Projection, const 
     for (int32 Index = 0; Index < Options.Num(); ++Index) { State.Options[Index].ReserveFigures = MoveTemp(Figures[Index]); }
 }
 
+// Recognize Remain Stationary alone or paired with a matching round-one Ingress option.
+// Omit it on any disagreement. Core's buttons and submission path remain independent.
+static TSharedPtr<const FLiveCoreReserveMovement> ReserveMovementContext(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    int32 StationaryIndex, const TSharedPtr<FJsonObject>& Models, const FString& GameId,
+    const FString& SessionId, const FLiveCoreState& State)
+{
+    FLiveCoreReserveMovement Result;
+    const auto Option = Options[StationaryIndex]->AsObject();
+    const auto Board = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+    const auto Choice = Object(Option, TEXT("payload"));
+    if (!ScoringAlias(State.RequestId, TEXT("view-request-")) ||
+        !MovementActionContext(Projection, Pending, GameId, State, 1, Result.UnitId) ||
+        !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) ||
+        !IsString(Board, TEXT("request_id"), *State.RequestId) || Board->Values.Num() != 5 ||
+        !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {*Result.UnitId}) ||
+        !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) || !ExactStrings(Board, TEXT("measurement_overlays"), {}) ||
+        !ExactStrings(Board, TEXT("path_overlays"), {}) || Option->Values.Num() != 3 ||
+        !IsString(Option, TEXT("option_id"), TEXT("remain_stationary")) || !IsString(Option, TEXT("label"), TEXT("Remain Stationary")) ||
+        !IsString(Choice, TEXT("movement_phase_action"), TEXT("remain_stationary")) || Choice->Values.Num() != 6 ||
+        !IsString(Choice, TEXT("unit_instance_id"), *Result.UnitId) ||
+        !IsString(Choice, TEXT("unit_location"), TEXT("strategic_reserves")) ||
+        !MatchesInteger(Choice, TEXT("movement_inches"), 0) || !ExactStrings(Choice, TEXT("model_movements"), {}) ||
+        !Null(Choice, TEXT("witness"))) { return {}; }
+
+    const auto Card = Object(Object(Projection, TEXT("unit_display_by_id")), *Result.UnitId);
+    const auto Details = Object(Projection, TEXT("model_display_by_id"));
+    FString Sheet;
+    if (!IsString(Card, TEXT("owner_player_id"), *State.ViewerPlayerId) ||
+        !String(Card, TEXT("datasheet_id"), Sheet) || !SafeId(Sheet) ||
+        !String(Card, TEXT("unit_display_name"), Result.UnitName) || Result.UnitName.TrimStartAndEnd().IsEmpty() ||
+        Result.UnitName.Len() > 128) { return {}; }
+    for (const TCHAR C : Result.UnitName) { if (C < TEXT(' ') || C == 127) { return {}; } }
+
+    // Both declaration types use the same strategic_reserves location on this option.
+    // Only each model's current state_context distinguishes the reserve type.
+    const bool bVerified = ConsistentUnitMembership(Projection, Models, TSet<FString>{Result.UnitId}, [&](const auto& Member)
+    {
+        FString Id, Kind;
+        if (!MatchesUnitLocation(Member, ELiveCoreUnitLocation::Reserve, FString()) ||
+            !String(Member, TEXT("model_instance_id"), Id) || !IsString(Object(Details, *Id), TEXT("datasheet_id"), *Sheet) ||
+            !String(Object(Member, TEXT("state_context")), TEXT("reserve_kind"), Kind) ||
+            !(Exact(Kind, TEXT("strategic_reserves")) || Exact(Kind, TEXT("deep_strike"))) ||
+            (Result.ModelCount && !Exact(Kind, Result.ReserveKind))) { return false; }
+        Result.ReserveKind = MoveTemp(Kind);
+        ++Result.ModelCount;
+        return true;
+    });
+    if (!bVerified || !Result.ModelCount) { return {}; }
+
+    if (Options.Num() == 2)
+    {
+        Result.IngressIndex = 1 - StationaryIndex;
+        const auto Other = Options[Result.IngressIndex]->AsObject();
+        const auto Ingress = Object(Other, TEXT("payload"));
+        if (!IsString(Other, TEXT("option_id"), TEXT("ingress")) || !IsString(Other, TEXT("label"), TEXT("Ingress")) ||
+            Other->Values.Num() != 3 || !IsString(Ingress, TEXT("movement_phase_action"), TEXT("ingress")) ||
+            !IsString(Ingress, TEXT("unit_instance_id"), *Result.UnitId) ||
+            !IsString(Ingress, TEXT("unit_location"), TEXT("strategic_reserves")) ||
+            !IsString(Ingress, TEXT("reserve_kind"), *Result.ReserveKind) ||
+            !IsString(Ingress, TEXT("reserve_origin"), TEXT("declare_battle_formations")) ||
+            Ingress->Values.Num() != 5) { return {}; }
+    }
+
+    Result.SessionId = SessionId;
+    Result.RequestId = State.RequestId;
+    Result.Revision = State.ProjectionRevision;
+    Result.ProjectionVersion = State.ProjectionVersion;
+    return MakeShared<FLiveCoreReserveMovement>(MoveTemp(Result));
+}
+
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId, LiveCoreAttackOutcome::FRead* History,
     TOptional<FCompletedView>* OutCompletedView, ECoreProfile Profile)
@@ -10578,6 +10666,16 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 { BindReserveFigures(P, FinitePayload, Models, *Options, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_movement_action")))
                 {
+                    if (Profile == ECoreProfile::Core494 && Options->Num() <= 2 && IsString(O, TEXT("game_id"), *ExpectedGameId))
+                    {
+                        const int32 Stay = Candidate.Options.IndexOfByPredicate([](const FLiveCoreOption& Item)
+                            { return Exact(Item.Id, TEXT("remain_stationary")); });
+                        if (Stay != INDEX_NONE)
+                        {
+                            Candidate.Options[Stay].ReserveMovement = ReserveMovementContext(P, Pending, *Options, Stay,
+                                Models, ExpectedGameId, SessionId, Candidate);
+                        }
+                    }
                     // Keep Core's order and labels. Do not commit a Fall Back variant without a supported editor.
                     for (int32 Index = 0; Index < Candidate.Options.Num(); ++Index)
                     {
@@ -11742,6 +11840,33 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
             : TEXT("Submit now sends the chosen pre-battle action.")};
     }
     return {};
+}
+
+FString FLiveCoreState::ReserveMovementSummary() const
+{
+    if (!bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending || bDisplayDeclineSnapshot ||
+        DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || !Exact(ViewerPlayerId, TEXT("player-a")) ||
+        !Exact(Phase, TEXT("battle / movement")) || !Exact(RequestType, TEXT("select_movement_action")) ||
+        (Options.Num() != 1 && Options.Num() != 2)) { return {}; }
+    const int32 Stay = Options.IndexOfByPredicate([](const FLiveCoreOption& Item)
+        { return Exact(Item.Id, TEXT("remain_stationary")); });
+    if (Stay == INDEX_NONE || !Options[Stay].bAvailable || !Options[Stay].ReserveMovement ||
+        !Exact(Options[Stay].Label, TEXT("Remain Stationary"))) { return {}; }
+    const auto& Reserve = *Options[Stay].ReserveMovement;
+    if (Reserve.IngressIndex != (Options.Num() == 2 ? 1 - Stay : INDEX_NONE)) { return {}; }
+    if (Reserve.IngressIndex != INDEX_NONE)
+    {
+        const auto& Other = Options[Reserve.IngressIndex];
+        if (!Other.bAvailable || !Exact(Other.Id, TEXT("ingress")) || !Exact(Other.Label, TEXT("Ingress"))) { return {}; }
+    }
+    if (SessionId.IsEmpty() || !Exact(Reserve.SessionId, SessionId) || !Exact(Reserve.RequestId, RequestId) ||
+        Reserve.Revision != ProjectionRevision || ProjectionRevision != SessionRevision ||
+        Reserve.ProjectionVersion != ProjectionVersion || Reserve.ModelCount <= 0 ||
+        !(Exact(Reserve.ReserveKind, TEXT("strategic_reserves")) || Exact(Reserve.ReserveKind, TEXT("deep_strike")))) { return {}; }
+
+    return FString::Printf(TEXT("%s\n%s\n%s   /   %d model%s\nRemain Stationary leaves this unit off-board."),
+        *Reserve.UnitName, *Reserve.UnitId, Exact(Reserve.ReserveKind, TEXT("deep_strike")) ? TEXT("Deep Strike") : TEXT("Strategic Reserves"),
+        Reserve.ModelCount, Reserve.ModelCount == 1 ? TEXT("") : TEXT("s"));
 }
 
 bool FLiveCoreState::HasAvailableOption(const FString& OptionId) const

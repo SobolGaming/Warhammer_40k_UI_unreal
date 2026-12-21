@@ -924,6 +924,8 @@ public:
                             }
                             if (Value.RequestType.Equals(TEXT("select_movement_action"), ESearchCase::CaseSensitive))
                             {
+                                const FString Reserve = Value.ReserveMovementSummary();
+                                if (!Reserve.IsEmpty()) { return FText::FromString(Reserve); }
                                 if (Value.Options.ContainsByPredicate([](const FLiveCoreOption& Item) { return Item.OffersDesperateEscape(); }))
                                 {
                                     return FText::FromString(TEXT("Submit now commits your choice. Desperate Escape risks mortal wounds from a Hazard Roll and may trigger Battle-shock. Core resolves both."));
