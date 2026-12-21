@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 580, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 581, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Exercise one issued Unbridled Bloodlust choice as B while A owns the turn. Check the displayed dice and the cost against the current request. Use the exact issued option without rolling, paying or applying rules in the client.
-- [ ] Verify one committed selection and the resulting round-two effect for B’s Lord in both player histories. Check the two consumed dice, the target and duration, the unchanged board and wounds, 3 CP each and VP of 0 for A and 4 for B. Keep the two viewers’ histories separate.
-- [ ] Check handoff through to A’s Movement choice between Khârn and the Lord. Keep the waiting view clear of the other player’s controls. Do not select a mover.
+- [x] Exercise one issued Unbridled Bloodlust choice as B while A owns the turn. Check the displayed dice and the cost against the current request. Use the exact issued option without rolling, paying or applying rules in the client.
+- [x] Verify one committed selection and the resulting round-two effect for B’s Lord in both player histories. Check the two consumed dice, the target and duration, the unchanged board and wounds, 3 CP each and VP of 0 for A and 4 for B. Keep the two viewers’ histories separate.
+- [x] Check handoff through to A’s Movement choice between Khârn and the Lord. Keep the waiting view clear of the other player’s controls. Do not select a mover.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run the offline tests, launcher checks, Windows builds, Unit and Camera, Resources, Managed, Attach, default and BlessingChoice494.
+- [x] Obtain independent CODE and requirements reviews. Run the offline tests, launcher checks, Windows builds, Unit and Camera, Resources, Managed, Attach, default and BlessingChoice494.
 - [ ] **P5-BLS3-V1 — Choose one Blessing.** Verify A waits and B has a nine-die pool for one unit. Match the single issued Unbridled Bloodlust dice pair, submit once and check HTTP 200 with one accepted and committed action.
 - [ ] **P5-BLS3-V2 — Check the turn transition.** Check B waits, hand off to A, verify the points and two Movement choices with no old dice controls and leave them unanswered. Check both histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-blessing-choice-494.md). Both block merge. Record UTC, tester, source, executable and Core identities, actual dice, outcomes and private captures. No owner retest is required. Combined Blessings, applying the effect on a later roll and Linux remain open.
+
+### Windows verification
+
+[PR #143](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/143) uses runtime `9b385c18e15ebea603dbb63409fa5e69b37e72af` on Windows x64 with UE 5.8.3. Codex verified [all 1590 automated checks and both independent reviews](evidence/2026-12-21-p5blessingchoice494-native.json) on 2026-12-21 UTC. PASS - both histories confirm B's issued die pair and round-two Unbridled Bloodlust on B's Lord, unchanged models and wounds, 3 CP each, A 0 VP and B 4 VP, and A's unanswered Movement choice. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,003,494,065 bytes. The executable SHA-256 is `7431d9f6ab10b029ab079691355ecbdfc92d2d32b7fa974428a1fd22b99cad36`. After the [dedicated game setup](../development/p5-blessing-choice-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5blessingchoice494\9b385c1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-BLS2 — Pass from No Blessing to the second player’s own dice
 
