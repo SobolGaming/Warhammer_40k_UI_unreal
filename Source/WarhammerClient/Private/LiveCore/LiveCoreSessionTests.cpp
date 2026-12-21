@@ -9458,6 +9458,28 @@ bool FLiveCoreHeroicSingleAuthorityTest::RunTest(const FString&)
     };
     SetSheet(TEXT("000002642"), 24);
     Ordinary(TEXT("A different issued unit keeps its original choice"));
+    const auto Ground = Pending->GetArrayField(TEXT("options"))[0];
+    const auto Flight = MakeShared<FJsonObject>();
+    const auto FlightData = MakeShared<FJsonObject>();
+    const TCHAR* FlightId = TEXT("sentinel:take_to_the_skies");
+    const auto Constraints = UI->GetObjectField(TEXT("constraints"));
+    Data->SetArrayField(TEXT("flying_model_instance_ids"), {Str(TEXT("m2"))});
+    FlightData->Values = Data->Values;
+    FlightData->SetBoolField(TEXT("take_to_the_skies"), true);
+    FlightData->SetNumberField(TEXT("flight_penalty_inches"), 2);
+    Flight->SetStringField(TEXT("option_id"), FlightId);
+    Flight->SetStringField(TEXT("label"), TEXT("Take to the Skies"));
+    Flight->SetObjectField(TEXT("payload"), FlightData);
+    Pending->SetArrayField(TEXT("options"), {Ground, MakeShared<FJsonValueObject>(Flight)});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Str(TEXT("sentinel")), Str(FlightId)});
+    TestTrue(TEXT("A matching ground and flight pair retains both finite choices"),
+        ReadSingle(Root, State) && !State.HeroicCharge && State.Options.Num() == 2 &&
+        State.HasAvailableOption(TEXT("sentinel")) && State.HasAvailableOption(FlightId));
+    Block(TEXT("Flight pair with different model lists"), FlightData, TEXT("flying_model_instance_ids"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("m3"))}));
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Str(TEXT("sentinel"))});
+    Pending->SetArrayField(TEXT("options"), {Ground});
+    Data->SetArrayField(TEXT("flying_model_instance_ids"), {});
     SetSheet(TEXT("000002622"), 5);
     const auto Earlier = MakeShared<FJsonObject>();
     Earlier->SetStringField(TEXT("use_id"), TEXT("earlier"));

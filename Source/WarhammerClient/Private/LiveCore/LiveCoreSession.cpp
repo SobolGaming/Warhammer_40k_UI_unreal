@@ -5825,19 +5825,41 @@ bool Mentions(const FRow& View, const FRow& Pending, const TArray<TSharedPtr<FJs
         MatchesInteger(Object(Pending, TEXT("payload")), TEXT("battle_round"), Round)) { return false; }
     if (bSelect && IsString(View, TEXT("active_player_id"), A) && Options.ContainsByPredicate([](const auto& Item)
         { return IsString(Item->AsObject(), TEXT("option_id"), TEXT("complete_charge_phase")); })) { return false; }
-    if (Options.Num() > 1 && Options.ContainsByPredicate([](const auto& Item)
-    {
-        const auto Data = Object(Item->AsObject(), TEXT("payload"));
-        bool bFlight = false;
-        return Object(Data, TEXT("modifier_ignore_context")) ||
-            (Boolean(Data, TEXT("take_to_the_skies"), bFlight) && bFlight);
-    })) { return false; }
-
     // If a battle model disappears while the three display cards remain,
     // require the full board join below. A genuinely different roster keeps
     // its existing finite controls.
     const auto Display = Object(View, TEXT("model_display_by_id"));
     if (State.Models.Num() + State.UnplacedModelCount != 3 && (!Display || Display->Values.Num() != 3)) { return false; }
+    // A real flight pair lists the same flying models on both alternatives.
+    // An extra row alone cannot reclassify a paid single-unit confirmation.
+    if (bInterrupted && Options.Num() > 1)
+    {
+        const auto UI = Object(Pending, TEXT("interaction"));
+        TArray<FString> Candidates, GroundModels, FlightModels;
+        if (Options.Num() != 2 || !FiniteEntityInteraction(UI, TEXT("unit")) ||
+            !StringIds(Object(UI, TEXT("constraints")), TEXT("candidate_option_ids"), Candidates) ||
+            Candidates.Num() != Options.Num()) { return true; }
+        const auto Ground = Object(Options[0]->AsObject(), TEXT("payload"));
+        const auto Flight = Object(Options[1]->AsObject(), TEXT("payload"));
+        bool bGround = false, bFlight = false;
+        if (!IsString(Options[0]->AsObject(), TEXT("option_id"), *Candidates[0]) ||
+            !IsString(Options[1]->AsObject(), TEXT("option_id"), *Candidates[1]) ||
+            !Exact(Candidates[1], Candidates[0] + TEXT(":take_to_the_skies")) ||
+            !IsString(Ground, TEXT("submission_kind"), Decision) || !IsString(Flight, TEXT("submission_kind"), Decision) ||
+            Field(Ground, TEXT("modifier_ignore_context")) || Field(Flight, TEXT("modifier_ignore_context")) ||
+            !IsString(Ground, TEXT("unit_instance_id"), *Candidates[0]) ||
+            !IsString(Flight, TEXT("unit_instance_id"), *Candidates[0]) ||
+            !Boolean(Ground, TEXT("take_to_the_skies"), bGround) || bGround ||
+            !Boolean(Flight, TEXT("take_to_the_skies"), bFlight) || !bFlight ||
+            !StringIds(Ground, TEXT("flying_model_instance_ids"), GroundModels) || GroundModels.IsEmpty() ||
+            !StringIds(Flight, TEXT("flying_model_instance_ids"), FlightModels) || GroundModels.Num() != FlightModels.Num())
+        { return true; }
+        for (int32 Index = 0; Index < GroundModels.Num(); ++Index)
+        {
+            if (!Exact(GroundModels[Index], FlightModels[Index])) { return true; }
+        }
+        return false;
+    }
     // Only distinguish a different unit when its identities agree. A broken
     // identity in this offer still has to pass through the strict reader.
     FString Unit;

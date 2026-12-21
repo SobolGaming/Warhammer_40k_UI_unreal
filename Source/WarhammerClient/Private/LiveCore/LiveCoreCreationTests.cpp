@@ -2198,6 +2198,21 @@ bool FLiveCoreHeroicSingleDispatchTest::RunTest(const FString&)
     Models->RemoveField(TEXT("m2"));
     if (!BlockDispatch(TEXT("Missing model cannot send"), TEXT("player-a"))) { return false; }
     Models->SetField(TEXT("m2"), Hero);
+    const auto Original = Pending->GetArrayField(TEXT("options"))[0];
+    const auto Extra = MakeShared<FJsonObject>();
+    const auto ExtraData = MakeShared<FJsonObject>();
+    Extra->SetStringField(TEXT("option_id"), TEXT("sentinel:take_to_the_skies"));
+    Extra->SetStringField(TEXT("label"), TEXT("Extra choice"));
+    Extra->SetObjectField(TEXT("payload"), ExtraData);
+    ExtraData->SetStringField(TEXT("submission_kind"), TEXT("select_charging_unit"));
+    ExtraData->SetStringField(TEXT("unit_instance_id"), TEXT("sentinel"));
+    ExtraData->SetBoolField(TEXT("take_to_the_skies"), true);
+    Pending->SetArrayField(TEXT("options"), {Original, MakeShared<FJsonValueObject>(Extra)});
+    if (!BlockDispatch(TEXT("Extra flight option cannot send"), TEXT("player-a"))) { return false; }
+    ExtraData->SetBoolField(TEXT("take_to_the_skies"), false);
+    ExtraData->SetObjectField(TEXT("modifier_ignore_context"), MakeShared<FJsonObject>());
+    if (!BlockDispatch(TEXT("Extra modifier option cannot send"), TEXT("player-a"))) { return false; }
+    Pending->SetArrayField(TEXT("options"), {Original});
     if (!TestTrue(TEXT("Redelivery"), Deliver())) { return false; }
     const auto Offer = State.HeroicCharge;
     Client->SubmitOption(Offer->UnitId);
