@@ -57,6 +57,7 @@ struct FLiveCoreOption
     // Only the verified 49.4 completion carries these IDs. This never gives it board focus.
     TArray<FString> SkippedShootingUnitIds = {};
     TSharedPtr<const FLiveCoreReserveMovement> ReserveMovement = {};
+    bool bRequiresPunishment = false;
 
     bool OffersDesperateEscape() const;
 };
@@ -805,6 +806,15 @@ struct FLiveCorePledgeOffer
     uint64 ProjectionVersion = 0;
 };
 
+// One public fallback target from this delivery. Only the issued option ID is submitted.
+struct FLiveCorePunishment
+{
+    FString SessionId, GameId, ViewerId, RequestId, OptionId;
+    FString TargetId, ModelId, Summary;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+};
+
 struct FLiveCoreMissionChoice
 {
     FString GameId;
@@ -870,6 +880,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedTacticalDraw,
     UnsupportedNewOrders,
     UnsupportedMissionReplacement,
+    UnsupportedPunishment,
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
@@ -992,6 +1003,8 @@ struct FLiveCoreState
         return {};
     }
     TSharedPtr<const FLiveCorePledgeOffer> CoteriePledge;
+    TSharedPtr<const FLiveCorePunishment> Punishment;
+    const FLiveCorePunishment* CurrentPunishment() const;
     TSharedPtr<const FLiveCoreShootingOffer> Shooting;
     TSharedPtr<const FLiveCoreMeleeOffer> Melee;
     TOptional<FLiveCoreRollOffer> AttackCount;
@@ -1212,6 +1225,7 @@ private:
         bool bChargeMoveDecline = false;
         FString InvalidDeploymentResponse;
         bool bCoteriePledge = false;
+        bool bPunishment = false;
         bool bIntoTheFray = false;
         bool bHeroicDecline = false;
         bool bStratagemDecline = false;

@@ -1435,6 +1435,217 @@ bool FLiveCorePledgeReceipt494Test::RunTest(const FString&)
     return true;
 }
 
+namespace LiveCorePunishmentTest
+{
+// Reuse the synthetic two-Warlord projection up to the pending request.
+static FString Projection(bool bNullKind = false)
+{
+    FString Wire = LiveCorePledgeTest::Projection(TEXT("session-test"), TEXT("game-test"));
+    const int32 Cut = Wire.Find(TEXT(R"("pending_proposal":)"), ESearchCase::CaseSensitive);
+    if (Cut == INDEX_NONE) { return {}; }
+    Wire.LeftInline(Cut);
+    Wire.ReplaceInline(TEXT("army-"), TEXT("court-"), ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("unit-a"), TEXT("court-a:fulgrim"), ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("unit-b"), TEXT("court-b:fulgrim"), ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("hero-a"), TEXT("fulgrim"), ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("hero-b"), TEXT("fulgrim"), ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT(R"("model_instance_ids":[)"), TEXT(R"("unit_display_name":"Fulgrim","model_instance_ids":[)"));
+    Wire.ReplaceInline(TEXT(R"("command_points":0)"), TEXT(R"("command_points":1)"));
+    Wire.ReplaceInline(TEXT(R"("selected_or_acting_entity_ids":["model-a"])"), TEXT(R"("selected_or_acting_entity_ids":[])"));
+    const FString Context = TEXT(R"(
+        "game_id":"game-test","choice_kind":"punishment_condemnation","player_id":"player-a",
+        "primary_mission_id":"primary-punishment","source_descriptor_id":"punishment-condemn-enemy-units",
+        "source_rule_id":"gw-11e-warhammer-event-companion-v1-4-2026-12:primary-choice-rule:punishment-condemn-enemy-units",
+        "battle_round":1,"phase":"command","subject_id":null,"source_action_id":null,
+        "legal_target_ids":["court-b:fulgrim"],"used_fallback_candidates":true,
+        "evidence_ids":["objective-control:round-01:player-a:command:turn_start",
+            "primary-rules-unit-turn-start:game-test:round-01:player-a","primary-turn-start:game-test:round-01:player-a"])");
+    Wire += TEXT(R"(
+        "mission_setup":{"mission_pack_id":"11e-warhammer-event-companion-2026-12",
+            "source_id":"gw-11e-warhammer-event-companion-v1-4-2026-12","source_version":"1.4",
+            "primary_mission_assignments":[
+                {"player_id":"player-a","force_disposition_id":"purge-the-foe","primary_mission_id":"primary-punishment"},
+                {"player_id":"player-b","force_disposition_id":"disruption","primary_mission_id":"primary-delaying-action"}]},
+        "pending_proposal":null,
+        "pending_decision":{"actor_id":"player-a","request_id":"offer-a",
+            "schema_version":"decision-request-view-v6-viewer-identities","is_parameterized":false,
+            "decision_type":"select_primary_mission_choice","payload":{CONTEXT,"selected_target_ids":[]},
+            "options":[{"option_id":"OPTION","label":"Select court-b:fulgrim",
+                "payload":{CONTEXT,"selected_target_ids":["court-b:fulgrim"]}}],
+            "interaction":{"schema_version":"interaction-descriptor-v2-variants","submission_kind":"finite",
+                "interaction_kind":"finite_option_list","proposal_kind":null,
+                "required_inputs":["selected_option"],"selected_entity_ids":[],
+                "display_hints":{"confirm_label":"Confirm Option","decline_label":null},
+                "submission_variants":[{"proposal_schema_ref":null,"interaction_kind":"finite_option_list",
+                    "required_inputs":["selected_option"],"variant_id":"finite_option","display_label":"Confirm Option"}],
+                "constraints":{"candidate_option_ids":["OPTION"],"entity_kinds":[],"exact_model_count":null,
+                    "maximum_distance_in":null,"maximum_selections":1,"may_enter_engagement_range":null,
+                    "minimum_enemy_distance_in":null,"minimum_selections":1,"must_preserve_coherency":null,
+                    "placement_kinds":[],"proposal_schema_ref":null,"submission_schema_ref":"finite-submission.schema.json"}}}}})");
+    const FString Request = TEXT("view-request-") + FString::ChrN(64, TEXT('b'));
+    const FString Option = TEXT("primary-mission-choice:") + FString::ChrN(64, TEXT('c'));
+    Wire.ReplaceInline(TEXT("offer-a"), *Request, ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("OPTION"), *Option, ESearchCase::CaseSensitive);
+    if (bNullKind)
+    {
+        Wire.ReplaceInline(TEXT(R"({CONTEXT,"selected_target_ids":[]})"), TEXT(R"({"choice_kind":null})"));
+        Wire.ReplaceInline(TEXT(R"({CONTEXT,"selected_target_ids":["court-b:fulgrim"]})"), TEXT(R"({"choice_kind":null})"));
+    }
+    Wire.ReplaceInline(TEXT("CONTEXT"), *Context, ESearchCase::CaseSensitive);
+    return Wire;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePunishmentOffer494Test,
+    "Warhammer.LiveCore.Unit.Command.PunishmentOffer494", CreationFlags)
+bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreProtocol;
+    using LiveCorePledgeTest::Read;
+    const FString Wire = LiveCorePunishmentTest::Projection();
+    FLiveCoreState State;
+    if (!TestTrue(TEXT("A can condemn the only issued enemy immediately"), Read(State, Wire) &&
+        State.CurrentPunishment() && State.Punishment->TargetId == TEXT("court-b:fulgrim") &&
+        State.Punishment->ModelId == TEXT("model-b") && !State.CoteriePledge &&
+        State.Punishment->Summary == TEXT("Enemy Warlord   /   Fulgrim\nFallback target   /   court-b:fulgrim\n\n")
+            TEXT("No preferred targets. Condemn one enemy unit for 0 CP. Submit now sends your choice immediately.") &&
+        State.FiniteOptionLabel(0) == TEXT("Select court-b:fulgrim") && State.FiniteOptionLabel(1).IsEmpty()))
+    { return false; }
+    const auto Old = State.Punishment;
+    TestTrue(TEXT("A fresh delivery retires the original target"), Read(State, Wire) && State.CurrentPunishment() &&
+        State.Punishment != Old && State.Punishment->ProjectionVersion != Old->ProjectionVersion);
+    State.Punishment = Old;
+    TestTrue(TEXT("No stale label"), !State.CurrentPunishment() && State.FiniteOptionLabel(0).IsEmpty());
+    InvalidateProjectionPresentation(State);
+    TestTrue(TEXT("No cached choice"), !State.Punishment && State.Options.IsEmpty());
+    const FString Waiting = Wire.Replace(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
+    TestTrue(TEXT("B waits without A's target"), Read(State, Waiting, ECoreProfile::Core494, TEXT("player-b")) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && !State.Punishment && State.Options.IsEmpty());
+    const auto Generic = [&]() { return !State.Punishment && State.Options.Num() == 1 &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+        State.FiniteOptionLabel(0) == State.Options[0].Label && State.HasAvailableOption(State.Options[0].Id); };
+    TestTrue(TEXT("Default profile keeps the original option"), Read(State, Wire, ECoreProfile::Core493) && Generic());
+    const FString Other = Wire.Replace(TEXT("punishment"), TEXT("consecrate"), ESearchCase::CaseSensitive)
+        .Replace(TEXT("consecrate_condemnation"), TEXT("consecrate_objective"), ESearchCase::CaseSensitive);
+    TestTrue(TEXT("Other primary choices remain generic"), Read(State, Other) && Generic());
+
+    const FString Preferred = Wire.Replace(TEXT(R"("used_fallback_candidates":true)"),
+        TEXT(R"("used_fallback_candidates":false)"), ESearchCase::CaseSensitive);
+    TestTrue(TEXT("Core can prefer the same target"), Read(State, Preferred) && Generic());
+    const FString Later = Wire.Replace(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":2)"))
+        .Replace(TEXT("round-01"), TEXT("round-02"));
+    TestTrue(TEXT("Later turns retain their finite choice"), Read(State, Later) && Generic());
+    TestTrue(TEXT("A different army can face the same target"),
+        Read(State, Wire.Replace(TEXT("court-a"), TEXT("court-alpha"), ESearchCase::CaseSensitive)) && Generic());
+    TestTrue(TEXT("Other enemy rosters retain their finite choice"),
+        Read(State, Wire.Replace(TEXT("court-b"), TEXT("court-beta"), ESearchCase::CaseSensitive)) && Generic());
+
+    // Only the authoritative model row changes. Keep both public unit
+    // and model cards so the reader can distinguish reserves from omission.
+    const int32 Friendly = Wire.Find(TEXT(R"("models_by_id":{)"), ESearchCase::CaseSensitive);
+    if (Friendly == INDEX_NONE) { return false; }
+    const int32 Start = Friendly + FCString::Strlen(TEXT(R"("models_by_id":{)"));
+    const int32 End = Wire.Find(TEXT(R"(,"model-b":{)"), ESearchCase::CaseSensitive, ESearchDir::FromStart, Start);
+    if (End == INDEX_NONE) { return false; }
+    const FString Reserve = Wire.Left(Start) + TEXT(R"("model-a":{"entity_kind":"model","model_instance_id":"model-a",
+        "owner_player_id":"player-a","unit_instance_id":"court-a:fulgrim","rules_unit_instance_id":"court-a:fulgrim",
+        "state":"reserves","state_context":{"reserve_kind":"deep_strike","transport_unit_instance_id":null},"pose":null})") +
+        Wire.Mid(End);
+    TestTrue(TEXT("A in Deep Strike retains the finite option for the deployed enemy"),
+        Read(State, Reserve) && State.UnplacedModelCount == 1 && State.Models.Num() == 1 && Generic());
+    TestTrue(TEXT("Missing A is not positive evidence of reserves"),
+        Read(State, Wire.Left(Start) + Wire.Mid(End + 1)) && State.Options.IsEmpty() &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment);
+    TestTrue(TEXT("A reserve requires a consistent location"),
+        Read(State, Reserve.Replace(TEXT(R"("reserve_kind":"deep_strike")"), TEXT(R"("reserve_kind":null)"))) &&
+        State.Options.IsEmpty() && State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment);
+
+    const FString Court = Wire.Replace(TEXT(R"("detachment_ids":["coterie-of-the-conceited"])"),
+        TEXT(R"("detachment_ids":["court-of-the-phoenician","spectacle-of-slaughter"])"));
+    TestTrue(TEXT("The December Court can receive the same mission choice"),
+        Court != Wire && Read(State, Court) && State.CurrentPunishment());
+    const FString Reversed = Wire.Replace(TEXT(R"("player_ids":["player-a","player-b"])"),
+        TEXT(R"("player_ids":["player-b","player-a"])"));
+    TestTrue(TEXT("Roster order does not determine the active player"),
+        Reversed != Wire && Read(State, Reversed) && State.CurrentPunishment());
+    const FString Spent = Wire.Replace(TEXT(R"("command_points":1)"), TEXT(R"("command_points":0)"));
+    TestTrue(TEXT("A free choice does not require a specific balance"),
+        Spent != Wire && Read(State, Spent) && State.CurrentPunishment());
+
+    const FString July = Wire.Replace(TEXT("11e-warhammer-event-companion-2026-12"), TEXT("11e-warhammer-event-companion-2026-07"))
+        .Replace(TEXT("v1-4-2026-12"), TEXT("v1-1-2026-07")).Replace(TEXT(R"("source_version":"1.4")"), TEXT(R"("source_version":"1.1")"));
+    TestTrue(TEXT("July Companion retains its issued generic option"), Read(State, July) && Generic());
+    const FString Pickup = July.Replace(TEXT("11e-warhammer-event-companion-2026-07"),
+        TEXT("stage4-pickup-layout:fractured-fronts-2026-11-30-v2"))
+        .Replace(TEXT(R"("source_id":"gw-11e-warhammer-event-companion-v1-1-2026-07")"),
+            TEXT(R"("source_id":"stage4-pickup-layout:fractured-fronts-2026-11-30-v2")"))
+        .Replace(TEXT(R"("source_version":"1.1")"), TEXT(R"("source_version":"fractured-fronts-2026-11-30-v2")"));
+    TestTrue(TEXT("Registered pickup layouts use July choice rules"), Read(State, Pickup) && Generic());
+    const int32 LastSource = July.Find(TEXT("v1-1-2026-07:"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+    TestTrue(TEXT("Mixed July and December sources stay blocked"), LastSource != INDEX_NONE &&
+        Read(State, July.Left(LastSource) + July.Mid(LastSource).Replace(TEXT("v1-1-2026-07"), TEXT("v1-4-2026-12"))) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment && State.Options.IsEmpty());
+
+    const auto Block = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Wire.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Wire, ESearchCase::CaseSensitive) && Read(State, Changed) &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment &&
+            !State.Punishment && State.Options.IsEmpty() && State.FiniteOptionLabel(0).IsEmpty());
+    };
+    Block(TEXT("select_primary_mission_choice"), TEXT("other_finite"));
+    Block(TEXT(R"("payload":{)"), TEXT(R"("payload":null,"other":{)"));
+    Block(TEXT(R"("option_id":"primary-mission-choice:c)"), TEXT(R"("option_id":"primary-mission-choice:d)"));
+    Block(TEXT(R"("request_id":"view-request-b)"), TEXT(R"("request_id":"not-a-view-request-b)"));
+    Block(TEXT(R"("player_id":"player-a","force_disposition_id")"), TEXT(R"("player_id":"player-b","force_disposition_id")"));
+    Block(TEXT(R"("game_id":"game-test","choice_kind")"), TEXT(R"("game_id":"other","choice_kind")"));
+    Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Block(TEXT(R"("current_battle_phase":"command")"), TEXT(R"("current_battle_phase":"movement")"));
+    Block(TEXT(R"("battle_round":1,"phase")"), TEXT(R"("battle_round":1.0,"phase")"));
+    Block(TEXT(R"("pending_proposal":null)"), TEXT(R"("pending_proposal":{})"));
+    Block(TEXT(R"("nested_interaction_requests":[])"), TEXT(R"("nested_interaction_requests":[{}])"));
+    Block(TEXT("primary-choice-rule:"), TEXT("wrong-source:"));
+    Block(TEXT("purge-the-foe"), TEXT("other"));
+    Block(TEXT("punishment_condemnation"), TEXT("consecrate_objective"));
+    Block(TEXT(R"("subject_id":null)"), TEXT(R"("subject_id":"extra")"));
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":1.0)"));
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":null)"));
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":0)"));
+    Block(TEXT(R"("battle_round":1,)"), TEXT(""));
+    Block(TEXT(R"("battle_round":1,"phase")"), TEXT(R"("battle_round":2,"phase")"));
+    Block(TEXT(R"("army_id":"court-a")"), TEXT(R"("army_id":"court-alpha")"));
+    const TCHAR* Flag = TEXT(R"("used_fallback_candidates":true)");
+    const int32 LastFlag = Wire.Find(Flag, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+    TestTrue(TEXT("Disagreeing fallback flags cannot enable a generic command"), LastFlag != INDEX_NONE &&
+        Read(State, Wire.Left(LastFlag) + Wire.Mid(LastFlag).Replace(Flag, TEXT(R"("used_fallback_candidates":false)"))) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment && State.Options.IsEmpty());
+    Block(TEXT(R"("used_fallback_candidates":true)"), TEXT(R"("used_fallback_candidates":1)"));
+    Block(TEXT("primary-turn-start:game-test"), TEXT("primary-turn-start:other"));
+    Block(TEXT(R"("selected_target_ids":[])"), TEXT(R"("selected_target_ids":["court-b:fulgrim"])"));
+    Block(TEXT(R"("selected_target_ids":["court-b:fulgrim"])"), TEXT(R"("selected_target_ids":["court-a:fulgrim"])"));
+    Block(TEXT(R"("legal_target_ids":["court-b:fulgrim"])"), TEXT(R"("legal_target_ids":[])"));
+    Block(TEXT(R"("legal_target_ids":[)"), TEXT(R"("legal_target_ids":["court-b:fulgrim",)"));
+    Block(TEXT(R"("selected_target_ids":["court-b:fulgrim"])"),
+        TEXT(R"("selected_target_ids":["court-b:fulgrim"],"cost_cp":1)"));
+    Block(TEXT("Select court-b:fulgrim"), TEXT("Select court-a:fulgrim"));
+    Block(TEXT(R"("candidate_option_ids":[)"), TEXT(R"("candidate_option_ids":["other",)"));
+    Block(TEXT("primary-mission-choice:"), TEXT("other:"));
+    Block(TEXT("finite_option_list"), TEXT("entity_selection"));
+    Block(TEXT(R"("decline_label":null)"), TEXT(R"("decline_label":"Decline")"));
+    Block(TEXT(R"("maximum_selections":1)"), TEXT(R"("maximum_selections":2)"));
+    Block(TEXT(R"("selected_or_acting_entity_ids":[])"), TEXT(R"("selected_or_acting_entity_ids":["model-b"])"));
+    Block(TEXT(R"("unit_display_name":"Fulgrim")"), TEXT(R"("unit_display_name":"Other")"));
+    Block(TEXT(R"("model_instance_id":"model-b","owner_player_id":"player-b")"),
+        TEXT(R"("model_instance_id":"model-b","owner_player_id":"player-a")"));
+    Block(TEXT(R"("warlord_selection":{"unit_selection_id":"fulgrim")"),
+        TEXT(R"("warlord_selection":{"unit_selection_id":"other")"));
+    Block(TEXT(R"("command_points":1)"), TEXT(R"("command_points":null)"));
+    Block(TEXT(R"("player_ids":["player-a","player-b"])"), TEXT(R"("player_ids":["player-a","player-a"])"));
+    Block(TEXT(R"("unit_selections":[)"), TEXT(R"("unit_selections":[{"unit_selection_id":"phantom"},)"));
+    Block(TEXT(R"("wounds_remaining":16)"), TEXT(R"("wounds_remaining":0)"));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFrayReceipt494Test,
     "Warhammer.LiveCore.Unit.Charge.IntoTheFrayReceipt494", CreationFlags)
 bool FLiveCoreFrayReceipt494Test::RunTest(const FString& Parameters)
@@ -1639,7 +1850,7 @@ namespace LiveCoreChargePairTest
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 }
 
-enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace };
+enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment };
 static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int32 Attack = 1)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
@@ -1649,6 +1860,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const bool bReplace = Path == EScoutReceipt::Replace;
     const bool bCard = bReplace || bOrders;
     const bool bDraw = Path == EScoutReceipt::Tactical;
+    const bool bPunishment = Path == EScoutReceipt::Punishment;
+    const bool bSingle = bDraw || bPunishment;
     const bool bAssault = Path == EScoutReceipt::AssaultGroup;
     const bool bInPhase = bAssault || Path == EScoutReceipt::NormalGroup;
     const bool bImpact = Path == EScoutReceipt::ImpactPair;
@@ -1667,6 +1880,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         !Test.TestTrue(TEXT("Synthetic Scout decision"),
             (bTerror ? LiveCoreTerrorPairTest::Build(Test, Root) :
                 bImpact ? LiveCoreImpactPairTest::Build(Test, Root) : bTargets ? LiveCoreChargePairTest::Build(Test, Root) :
+                bPunishment ? Wire::ParseObject(LiveCorePunishmentTest::Projection(), Root, Error) :
                 bReplace ? LiveCoreMissionReplaceTest::Build(Test, Root, TEXT("game-Test")) :
                 bOrders ? LiveCoreOrdersTest::Build(Test, Root, TEXT("game-Test")) :
                 bDraw ? LiveCoreTacticalTest::Build(Test, Root, TEXT("game-Test")) :
@@ -1677,7 +1891,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto Options = Pending->GetArrayField(TEXT("options"));
-    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bCard || bImpact || bTerror) ? 3 : bDraw ? 1 : bAllocate ? 5 : (bDie || bInPhase) ? 2 : 4)) { return false; }
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bCard || bImpact || bTerror) ? 3 : bSingle ? 1 : bAllocate ? 5 : (bDie || bInPhase) ? 2 : 4)) { return false; }
     // Exercise both option orders. The original offer lists the decline first.
     if (bPay)
     {
@@ -1698,8 +1912,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[2], Ids[0]});
     }
     const int32 Selection = (bImpact || bTerror) ? (Attack + 2) % 3 :
-        (bCard || bTargets) ? Attack : bAllocate ? 3 : (bDie || bDraw) ? 0 : bInPhase ? 1 : 2;
-    const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || bInPhase || bDraw || bCard) ? TEXT("player-a") : TEXT("player-b");
+        (bCard || bTargets) ? Attack : bAllocate ? 3 : (bDie || bSingle) ? 0 : bInPhase ? 1 : 2;
+    const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || bInPhase || bSingle || bCard) ? TEXT("player-a") : TEXT("player-b");
     const FString Issued = Options[bPay ? 1 : (bImpact || bTerror) ? Attack : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
@@ -1787,6 +2001,12 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 State.FiniteOptionLabel(Selection).Equals(Labels[Selection], ESearchCase::CaseSensitive)))
             { return false; }
         }
+        else if (bPunishment)
+        {
+            if (!Test.TestTrue(TEXT("Only A can send the fallback choice"), State.CurrentPunishment() &&
+                State.FiniteOptionLabel(0) == TEXT("Select court-b:fulgrim") && Access::UsesPlayerACredential(Client.Get())))
+            { return false; }
+        }
         else if (bDraw)
         {
             if (!Test.TestTrue(TEXT("A sees how many cards will be drawn"),
@@ -1815,6 +2035,66 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)) { return false; }
         Attempts.Reset();
         const FString Selected = State.Options[Selection].Id;
+        if (bPunishment)
+        {
+            const auto Original = State;
+            const FString Inconsistent = LiveCorePunishmentTest::Projection()
+                .Replace(TEXT(R"("unit_selections":[)"), TEXT(R"("unit_selections":[{"unit_selection_id":"phantom"},)"))
+                .Replace(TEXT("Select court-b:fulgrim"), TEXT("Select court-a:fulgrim"));
+            if (!Test.TestTrue(TEXT("A stray roster row cannot restore a conflicting target"),
+                LiveCorePledgeTest::Read(State, Inconsistent) && State.Options.IsEmpty() &&
+                State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment)) { return false; }
+            Client->SelectOfferedOption(Selected);
+            if (!Test.TestTrue(TEXT("A stale click sends no POST for the inconsistent offer"),
+                Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
+            State = Original;
+            const FString Missing = LiveCorePunishmentTest::Projection(true);
+            for (const TCHAR* Label : {TEXT("Select court-b:fulgrim"), TEXT("Select court-a:fulgrim"), TEXT("Choose")})
+            {
+                const FString Changed = Missing.Replace(TEXT("Select court-b:fulgrim"), Label, ESearchCase::CaseSensitive);
+                if (!Test.TestTrue(TEXT("Assignment identifies the choice even if both payloads and label are bad"),
+                    LiveCorePledgeTest::Read(State, Changed) && State.Options.IsEmpty() &&
+                    State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment)) { return false; }
+                Client->SelectOfferedOption(Selected);
+                if (!Test.TestTrue(TEXT("Missing target context sends no POST"),
+                    Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
+                State = Original;
+            }
+            const auto RejectStale = [&]()
+            {
+                const FString Choice = State.Options[0].Id;
+                Client->SelectOfferedOption(Choice);
+                const bool bBlocked = Test.TestTrue(TEXT("No stale target or generic fallback"), Attempts.IsEmpty() &&
+                    Access::PendingBody(Client.Get()).IsEmpty() && State.FiniteOptionLabel(0).IsEmpty());
+                State = Original;
+                return bBlocked;
+            };
+            State.Punishment.Reset();
+            if (!RejectStale()) { return false; }
+            State.Options[0].bRequiresPunishment = false;
+            if (!RejectStale()) { return false; }
+            State.SessionId = TEXT("other");
+            if (!RejectStale()) { return false; }
+            State.RequestId = TEXT("old");
+            if (!RejectStale()) { return false; }
+            State.ViewerPlayerId = TEXT("player-b");
+            if (!RejectStale()) { return false; }
+            ++State.ProjectionVersion;
+            if (!RejectStale()) { return false; }
+            State.Options[0].Id = TEXT("other");
+            if (!RejectStale()) { return false; }
+            State.Options[0].Label = TEXT("Select court-a:fulgrim");
+            if (!RejectStale()) { return false; }
+            State.Models[0].PlacedUnitId.Reset();
+            if (!RejectStale()) { return false; }
+            auto WrongGame = MakeShared<FLiveCorePunishment>(*State.Punishment);
+            WrongGame->GameId = TEXT("other-game");
+            State.Punishment = WrongGame;
+            Client->SelectOfferedOption(Selected);
+            if (!Test.TestTrue(TEXT("Bind the original game"), Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty()))
+            { return false; }
+            State = Original;
+        }
         if (bInPhase)
         {
             const auto RejectStale = [&]()
@@ -1983,7 +2263,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Wire::FCommandEnvelope Command;
         if (!Test.TestTrue(TEXT("One finite POST retires all controls"), Attempts.Num() == 1 && PlayerPost() &&
             !State.FightStart && !State.Impact && !State.ChargeTarget && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
-            !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
+            !State.Punishment && !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.RequestId.IsEmpty() &&
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.SubmissionKind.Equals(TEXT("finite_option"), ESearchCase::CaseSensitive) &&
             Command.Json->GetObjectField(TEXT("submission"))->Values.Num() == 2 &&
@@ -2015,7 +2295,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Client->SelectOfferedOption(Selected);
         Test.TestTrue(TEXT("No automatic retry, replacement or handoff"), Attempts.Num() == 1 && !Client->CanRefresh() &&
             !Client->CanBeginPlayerHandoff() && !State.FightStart && !State.Impact && !State.ChargeTarget && !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
-            !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.AcceptedActionCount == 0 &&
+            !State.Punishment && !State.TacticalDraw && !State.NewOrders && !State.MissionReplacement && State.TacticalCards.IsEmpty() && State.Options.IsEmpty() && State.AcceptedActionCount == 0 &&
             Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
         if (First == EReply::Rejected || First == EReply::Recorded)
         {
@@ -2058,6 +2338,13 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Client->Shutdown();
     }
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePunishmentReceipts494Test,
+    "Warhammer.LiveCore.Unit.Command.PunishmentReceipts494", CreationFlags)
+bool FLiveCorePunishmentReceipts494Test::RunTest(const FString&)
+{
+    return CheckScoutReceipt(*this, EScoutReceipt::Punishment);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFightPairReceiptsTest,

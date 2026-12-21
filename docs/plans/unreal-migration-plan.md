@@ -1,12 +1,54 @@
 # Unreal client migration and development plan
 
-**Revision 588, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 591, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-MSN1 — Explain and submit a Punishment target in Command
+
+[PR #145](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/145) merged at 2026-12-21 12:49:40 UTC as `624a3c413445c470c8d3c2f65f5f2c786cba5d1e`. Branch `codex/p5-punishment-494` starts there. Continue from [A’s Coterie pledge](../development/p5-pledge-quantity-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [x] Explain A’s issued Punishment choice when B’s Fulgrim is the only fallback target. Identify the enemy using the public offer and current board. Keep submission explicit and immediate.
+- [x] Validate the request, actor, mission and selection. Test inconsistent identities, stale state and handoffs. Preserve other primary choices and the default Core profile.
+- [x] Verify the one submitted target in both histories. Check both Warlords, unchanged CP and VP and B’s ability choice during A’s Command phase.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Punishment game.
+- [x] **P5-MSN1-V1 — Inspect the enemy.** Verify the enemy Warlord and fallback information. Check refresh, both handoffs, B’s waiting screen and A’s return with no accepted actions.
+- [x] **P5-MSN1-V2 — Select the target.** Submit once, check the committed HTTP 200 result and the unchanged points. Check that B can act during A’s turn. Leave B’s three options unanswered and verify both public histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-punishment-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Other target sets and Linux remain open.
+
+### Windows verification
+
+[PR #146](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/146) uses runtime `01e2ba57c45fb3d12c86c3c9210da262705610e0` on Windows x64 with UE 5.8.3. Codex verified [all 1608 automated checks and both independent reviews](evidence/2026-12-21-p5punishment494-native.json) on 2026-12-21 UTC. PASS - both histories confirm A condemned B's Fulgrim once, 1 CP and 0 VP each, unchanged Warlords and B's unanswered ability choice during A's Command phase. Two rules catalog probes disconnected during startup before the first POST. No subsequent connection error was recorded. No C4701 in this build log. Linux remains untested.
+
+Independent reviews identified five corrections before acceptance.
+
+- `75f53a2` lost some valid choices and allowed malformed round fields. The client now preserves preferred choices, other armies and later rounds, and checks the opening round across copies.
+- `3af98a9` assumed A's detachment and the order of the players. The target check now follows the public Warlord identity. An extra roster row alone cannot override the board.
+- `0aa3bc6` lost July choices and could expose a button when both payloads had null choice types. The July Companion and pickup layouts keep their issued controls when their sources match.
+- `f8bcd17` relied on the target label if both payloads were damaged. The public assignment and board now identify the mission independently of the label. Synthetic clicks sent no request for any of the three tested labels.
+- `c14a030` could lose the choice with A in reserve. The client now distinguishes a verified Deep Strike formation from missing or inconsistent board data.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,004,430,513 bytes. The executable SHA-256 is `88c753064d6ee05597fe6aed0fd6760d24984a3db51bf9bcd19704b9dfea74f9`. After the [dedicated game setup](../development/p5-punishment-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5punishment494\01e2ba5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-MSN1-V1 and P5-MSN1-V2 passed](evidence/2026-12-21-p5punishment494-visible.json) using Computer Use from 13:32:49 to 13:35:12 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `01e2ba5` at checkpoint `d8aaf53` with a separate Core 49.4.0 host. At 1201 × 721 the Punishment panel identified B’s Fulgrim as the only fallback, explained the 0 CP cost and immediate submission, and agreed with the board inspector. Both Warlords had 16 wounds. Refresh and both private handoffs kept revision 54 and zero accepted actions. B waited without a target button. A clicked the issued enemy once. Session recorded HTTP 200, one accepted and committed action and revision 60. A waited. Through the curtain B saw round one, A’s turn and B acting, with Beguiling Form, Daemonic Speed and Enthralling Hypnosis (Aura) unanswered. Both Warlords stayed placed at 1 CP and 0 VP per player. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 20 screenshots. No owner retest is required.
 
 ## P5-QTY1 — Review and submit the opening Coterie pledge
 
