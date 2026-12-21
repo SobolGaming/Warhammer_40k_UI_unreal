@@ -39,6 +39,9 @@ struct FLiveCoreOption
     bool bRequiresFightPair = false;
     bool bRequiresScoutDefence = false;
     TOptional<FLiveCoreReserveFigures> ReserveFigures = {};
+    bool bShowShootingUnitId = false;
+    // Only the verified 49.4 completion carries these IDs. This never gives it board focus.
+    TArray<FString> SkippedShootingUnitIds = {};
 
     bool OffersDesperateEscape() const;
 };

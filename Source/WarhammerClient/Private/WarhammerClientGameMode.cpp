@@ -1117,6 +1117,11 @@ public:
                             }
                             if (Value.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive))
                             {
+                                if (Value.Options.ContainsByPredicate([](const FLiveCoreOption& Option)
+                                    { return !Option.SkippedShootingUnitIds.IsEmpty(); }))
+                                {
+                                    return FText::FromString(TEXT("Show on board previews a unit when available. Submit now selects a shooter or ends Shooting immediately, skipping the listed units."));
+                                }
                                 return FText::FromString(TEXT("Use Show on board when available. Submit now selects the shooter or ends the phase."));
                             }
                             if (Value.RequestType.Equals(TEXT("select_shooting_type"), ESearchCase::CaseSensitive))
@@ -1695,7 +1700,9 @@ public:
                 [SNew(SVerticalBox)
                     + SVerticalBox::Slot().AutoHeight()
                     [SNew(STextBlock).AutoWrapText(true).Font(Font(12, true)).ColorAndOpacity(Ice)
-                        .Text(FText::FromString(Option.Label))]
+                        .WrappingPolicy(Option.bShowShootingUnitId ? ETextWrappingPolicy::AllowPerCharacterWrapping :
+                            ETextWrappingPolicy::DefaultWrapping)
+                        .Text(FText::FromString(Option.bShowShootingUnitId ? State().FiniteOptionLabel(Index) : Option.Label))]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 10)
                     [SNew(STextBlock).AutoWrapText(true).Font(Font(10)).ColorAndOpacity(Mint)
                         .Text_Lambda([this, Detail, Index, bPlaced]()
@@ -2102,6 +2109,8 @@ public:
                 State().RequestType.Equals(TEXT("replace_tactical_secondary_mission"), ESearchCase::CaseSensitive) ||
                 State().RequestType.Equals(TEXT("discard_tactical_secondary_mission"), ESearchCase::CaseSensitive));
             const TCHAR* Prefix = bBlockedDiscard ? TEXT("Unavailable because Core may reveal private choices\n") : TEXT("Submit now: ");
+            if (!bAvailable && State().RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive))
+            { Prefix = TEXT("Unavailable   /   "); }
             if (Option.OfferedUnit.IsSet())
             {
                 AddUnitChoice(Option, Index);
@@ -2111,7 +2120,10 @@ public:
             [SNew(SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
                 .IsEnabled_Lambda([this, bAvailable]() { return bAvailable && !State().bBusy && !State().bUnknown; })
                 .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion)
-                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice).Text(FText::FromString(Prefix + State().FiniteOptionLabel(Index)))]];
+                [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
+                    .WrappingPolicy(Option.bShowShootingUnitId || !Option.SkippedShootingUnitIds.IsEmpty() ?
+                        ETextWrappingPolicy::AllowPerCharacterWrapping : ETextWrappingPolicy::DefaultWrapping)
+                    .Text(FText::FromString(Prefix + State().FiniteOptionLabel(Index)))]];
         }
     }
 
