@@ -27,7 +27,7 @@ struct FLiveCoreReserveFigures
     int64 Limit = 0;
 };
 
-// Read-only context for the single stationary option. Never used for submission or board focus.
+// Read-only context for the stationary option with or without Ingress. Never used for submission or board focus.
 struct FLiveCoreReserveMovement
 {
     FString SessionId;
@@ -38,6 +38,7 @@ struct FLiveCoreReserveMovement
     FString UnitName;
     FString ReserveKind;
     int32 ModelCount = 0;
+    int32 IngressIndex = INDEX_NONE;
 };
 
 struct FLiveCoreOption

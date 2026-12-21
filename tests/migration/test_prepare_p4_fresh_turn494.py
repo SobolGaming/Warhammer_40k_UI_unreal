@@ -79,7 +79,10 @@ def movement(viewer):
         if unit != SCOUT[A]:
             hold = dict(movement_phase_action="remain_stationary", unit_location="strategic_reserves",
                         unit_instance_id=unit, witness=None, movement_inches=0, model_movements=[])
-            ids = choose("select_movement_action", action, {"remain_stationary": hold}, "remain_stationary")
+            ingress = dict(movement_phase_action="ingress", unit_location="strategic_reserves", unit_instance_id=unit,
+                           reserve_kind=check.fresh.RESERVES[unit], reserve_origin="declare_battle_formations")
+            choices = {"ingress": ingress, "remain_stationary": hold}
+            ids = choose("select_movement_action", action, choices, "remain_stationary")
             add("movement_activation_completed", dict(MOVE, **hold, **ids, phase_body_status="activation_complete"))
             continue
         normal = dict(movement_phase_action="normal_move", unit_instance_id=unit, movement_mode="normal")
@@ -331,6 +334,14 @@ class FreshTurnTests(unittest.TestCase):
         for viewer, data in self.players.items():
             normal, deep, vehicle = payloads(data, "movement_activation_completed")
             move = next(r for r in payloads(data, "decision_recorded") if r["request"]["decision_type"] == check.fresh.MOVE)
+            hold = next(r["request"] for r in payloads(data, "decision_recorded")
+                        if r["result"]["selected_option_id"] == "remain_stationary")
+            offered = next(r for r in payloads(data, "decision_requested") if r["request_id"] == hold["request_id"])
+            with (self.subTest(viewer=viewer, field="conflicting ingress"),
+                  patch.dict(hold["options"][0]["payload"], reserve_kind="strategic_reserves"),
+                  patch.dict(offered["options"][0]["payload"], reserve_kind="strategic_reserves"),
+                  self.assertRaisesRegex(SystemExit, "wrong reserve options")):
+                self.observe("--verify")
             proposal = move["request"]["payload"]["proposal_request"]
             issued = next(r for r in payloads(data, "decision_requested") if r["decision_type"] == check.fresh.MOVE)
             self.assertNotIn("active_player_id", proposal)

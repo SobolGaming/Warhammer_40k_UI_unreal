@@ -3199,10 +3199,36 @@ bool FLiveCoreReserveMovementTest::RunTest(const FString& Parameters)
     Ingress->SetStringField(TEXT("option_id"), TEXT("ingress"));
     Ingress->SetStringField(TEXT("label"), TEXT("Ingress"));
     Pending->SetArrayField(TEXT("options"), {Original[0], MakeShared<FJsonValueObject>(Ingress)});
-    TestTrue(TEXT("An alternative action leaves both buttons intact without the opening description"),
+    TestTrue(TEXT("An incomplete alternative leaves the buttons intact without the description"),
         Read() && State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable &&
         State.Options[1].Id == TEXT("ingress") && State.ReserveMovementSummary().IsEmpty());
+    const auto IngressChoice = MakeShared<FJsonObject>();
+    IngressChoice->SetStringField(TEXT("unit_instance_id"), Deep);
+    IngressChoice->SetStringField(TEXT("unit_location"), TEXT("strategic_reserves"));
+    IngressChoice->SetStringField(TEXT("reserve_kind"), TEXT("deep_strike"));
+    IngressChoice->SetStringField(TEXT("reserve_origin"), TEXT("declare_battle_formations"));
+    IngressChoice->SetStringField(TEXT("movement_phase_action"), TEXT("ingress"));
+    Ingress->SetObjectField(TEXT("payload"), IngressChoice);
+    const auto Constraints = UI->GetObjectField(TEXT("constraints"));
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Str(TEXT("remain_stationary")), Str(TEXT("ingress"))});
+    TestTrue(TEXT("Stationary first retains the description and the alternative"),
+        Read() && State.Options.Num() == 2 && State.Options[0].ReserveMovement && State.Options[1].bAvailable &&
+        !State.Options[1].ReserveMovement && State.ReserveMovementSummary() == Expected);
+    Pending->SetArrayField(TEXT("options"), {MakeShared<FJsonValueObject>(Ingress), Original[0]});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Str(TEXT("ingress")), Str(TEXT("remain_stationary"))});
+    if (!TestTrue(TEXT("An issued Ingress before Remain Stationary keeps its order and the correct summary"),
+        Read() && State.Options.Num() == 2 && State.Options[0].Id == TEXT("ingress") && State.Options[0].bAvailable &&
+        !State.Options[0].ReserveMovement && State.Options[1].ReserveMovement && State.ReserveMovementSummary() == Expected))
+    { return false; }
+    Stale(TEXT("Stale alternative"), [](auto& S) { S.Options[0].Id = TEXT("other"); });
+    Stale(TEXT("Lost alternative"), [](auto& S) { S.Options.RemoveAt(0); });
+    IngressChoice->SetStringField(TEXT("unit_instance_id"), Strategic);
+    TestTrue(TEXT("Unrelated Ingress suppresses description"), Read() && State.ReserveMovementSummary().IsEmpty());
+    IngressChoice->SetStringField(TEXT("unit_instance_id"), Deep);
+    IngressChoice->SetStringField(TEXT("reserve_kind"), TEXT("strategic_reserves"));
+    TestTrue(TEXT("Conflicting reserve kinds suppress description"), Read() && State.ReserveMovementSummary().IsEmpty());
     Pending->SetArrayField(TEXT("options"), Original);
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {Str(TEXT("remain_stationary"))});
     TestTrue(TEXT("Fresh view recovers"), Read() && State.ReserveMovementSummary() == Expected);
     TestTrue(TEXT("Default profile keeps the original presentation"),
         Read(EProfile::Core493) && PlainAction() && State.ReserveMovementSummary().IsEmpty());

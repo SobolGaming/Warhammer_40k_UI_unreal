@@ -10055,13 +10055,15 @@ static void BindReserveFigures(const TSharedPtr<FJsonObject>& Projection, const 
     for (int32 Index = 0; Index < Options.Num(); ++Index) { State.Options[Index].ReserveFigures = MoveTemp(Figures[Index]); }
 }
 
-// Only the round-one reserve request with one exact issued action gets this description.
+// Recognize Remain Stationary alone or paired with a matching round-one Ingress option.
 // Omit it on any disagreement. Core's buttons and submission path remain independent.
 static TSharedPtr<const FLiveCoreReserveMovement> ReserveMovementContext(const TSharedPtr<FJsonObject>& Projection,
-    const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Option, const TSharedPtr<FJsonObject>& Models,
-    const FString& GameId, const FString& SessionId, const FLiveCoreState& State)
+    const TSharedPtr<FJsonObject>& Pending, const TArray<TSharedPtr<FJsonValue>>& Options,
+    int32 StationaryIndex, const TSharedPtr<FJsonObject>& Models, const FString& GameId,
+    const FString& SessionId, const FLiveCoreState& State)
 {
     FLiveCoreReserveMovement Result;
+    const auto Option = Options[StationaryIndex]->AsObject();
     const auto Board = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
     const auto Choice = Object(Option, TEXT("payload"));
     if (!ScoringAlias(State.RequestId, TEXT("view-request-")) ||
@@ -10102,6 +10104,20 @@ static TSharedPtr<const FLiveCoreReserveMovement> ReserveMovementContext(const T
         return true;
     });
     if (!bVerified || !Result.ModelCount) { return {}; }
+
+    if (Options.Num() == 2)
+    {
+        Result.IngressIndex = 1 - StationaryIndex;
+        const auto Other = Options[Result.IngressIndex]->AsObject();
+        const auto Ingress = Object(Other, TEXT("payload"));
+        if (!IsString(Other, TEXT("option_id"), TEXT("ingress")) || !IsString(Other, TEXT("label"), TEXT("Ingress")) ||
+            Other->Values.Num() != 3 || !IsString(Ingress, TEXT("movement_phase_action"), TEXT("ingress")) ||
+            !IsString(Ingress, TEXT("unit_instance_id"), *Result.UnitId) ||
+            !IsString(Ingress, TEXT("unit_location"), TEXT("strategic_reserves")) ||
+            !IsString(Ingress, TEXT("reserve_kind"), *Result.ReserveKind) ||
+            !IsString(Ingress, TEXT("reserve_origin"), TEXT("declare_battle_formations")) ||
+            Ingress->Values.Num() != 5) { return {}; }
+    }
 
     Result.SessionId = SessionId;
     Result.RequestId = State.RequestId;
@@ -10650,10 +10666,15 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 { BindReserveFigures(P, FinitePayload, Models, *Options, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_movement_action")))
                 {
-                    if (Profile == ECoreProfile::Core494 && Options->Num() == 1 && IsString(O, TEXT("game_id"), *ExpectedGameId))
+                    if (Profile == ECoreProfile::Core494 && Options->Num() <= 2 && IsString(O, TEXT("game_id"), *ExpectedGameId))
                     {
-                        Candidate.Options[0].ReserveMovement = ReserveMovementContext(P, Pending, (*Options)[0]->AsObject(),
-                            Models, ExpectedGameId, SessionId, Candidate);
+                        const int32 Stay = Candidate.Options.IndexOfByPredicate([](const FLiveCoreOption& Item)
+                            { return Exact(Item.Id, TEXT("remain_stationary")); });
+                        if (Stay != INDEX_NONE)
+                        {
+                            Candidate.Options[Stay].ReserveMovement = ReserveMovementContext(P, Pending, *Options, Stay,
+                                Models, ExpectedGameId, SessionId, Candidate);
+                        }
                     }
                     // Keep Core's order and labels. Do not commit a Fall Back variant without a supported editor.
                     for (int32 Index = 0; Index < Candidate.Options.Num(); ++Index)
@@ -11825,10 +11846,19 @@ FString FLiveCoreState::ReserveMovementSummary() const
 {
     if (!bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending || bDisplayDeclineSnapshot ||
         DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || !Exact(ViewerPlayerId, TEXT("player-a")) ||
-        !Exact(Phase, TEXT("battle / movement")) || !Exact(RequestType, TEXT("select_movement_action")) || Options.Num() != 1 ||
-        !Options[0].bAvailable || !Options[0].ReserveMovement || !Exact(Options[0].Id, TEXT("remain_stationary")) ||
-        !Exact(Options[0].Label, TEXT("Remain Stationary"))) { return {}; }
-    const auto& Reserve = *Options[0].ReserveMovement;
+        !Exact(Phase, TEXT("battle / movement")) || !Exact(RequestType, TEXT("select_movement_action")) ||
+        (Options.Num() != 1 && Options.Num() != 2)) { return {}; }
+    const int32 Stay = Options.IndexOfByPredicate([](const FLiveCoreOption& Item)
+        { return Exact(Item.Id, TEXT("remain_stationary")); });
+    if (Stay == INDEX_NONE || !Options[Stay].bAvailable || !Options[Stay].ReserveMovement ||
+        !Exact(Options[Stay].Label, TEXT("Remain Stationary"))) { return {}; }
+    const auto& Reserve = *Options[Stay].ReserveMovement;
+    if (Reserve.IngressIndex != (Options.Num() == 2 ? 1 - Stay : INDEX_NONE)) { return {}; }
+    if (Reserve.IngressIndex != INDEX_NONE)
+    {
+        const auto& Other = Options[Reserve.IngressIndex];
+        if (!Other.bAvailable || !Exact(Other.Id, TEXT("ingress")) || !Exact(Other.Label, TEXT("Ingress"))) { return {}; }
+    }
     if (SessionId.IsEmpty() || !Exact(Reserve.SessionId, SessionId) || !Exact(Reserve.RequestId, RequestId) ||
         Reserve.Revision != ProjectionRevision || ProjectionRevision != SessionRevision ||
         Reserve.ProjectionVersion != ProjectionVersion || Reserve.ModelCount <= 0 ||

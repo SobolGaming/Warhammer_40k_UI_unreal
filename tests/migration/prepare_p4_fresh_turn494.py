@@ -280,7 +280,13 @@ def move_units(queue, turn, units, starts):
         else:
             hold = dict(unit_instance_id=unit, unit_location="strategic_reserves", movement_phase_action=HOLD,
                         movement_inches=0, model_movements=[], witness=None)
-            require(len(action["options"]) == 1, "wrong reserve options")
+            reserve_options = {o["option_id"]: o["payload"] for o in action["options"]}
+            expected = {HOLD: hold}
+            if "ingress" in reserve_options:
+                expected["ingress"] = dict(movement_phase_action="ingress", unit_location="strategic_reserves",
+                                           unit_instance_id=unit, reserve_kind=fresh.RESERVES[unit],
+                                           reserve_origin="declare_battle_formations")
+            same(reserve_options, expected, "wrong reserve options")
             same(result["payload"], hold, "wrong Remain Stationary selection")
             same(take(queue, "movement_activation_completed"), dict(movement, **hold, request_id=result["request_id"],
                  result_id=result["result_id"], phase_body_status="activation_complete"), "wrong stationary activation")
