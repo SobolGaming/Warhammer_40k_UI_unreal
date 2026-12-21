@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5normalvolley494-client-executable.tx
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p5normalvolley494-native.json) and [P5-SQUAD9-V1 and V2](../plans/evidence/2026-12-21-p5normalvolley494-visible.json) passed. Reproduction is optional.
+
 ## P5-SQUAD9-V1 — Choose a group
 
 1. Enter the printed session ID and choose **Open existing session** as A. Check Shooting, 1 CP each and two Normal Scout rifles against B’s Scouts. Refresh. Hand off to B. Verify the privacy curtain and that B waits. Pass back to A and check both groups and zero accepted actions.

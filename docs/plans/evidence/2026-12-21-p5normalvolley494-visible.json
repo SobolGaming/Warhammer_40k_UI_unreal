@@ -1,0 +1,118 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "578559ce15e92a77fb73526fef1a461467864166",
+  "criteria": "53f82af67f7022153df79cf13f1474c99877d4c6",
+  "runtimeSource": "8aa6c93b01da3fdf03dc8566898048edb8344b7f",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1001201841,
+    "executableSha256": "375f806c9bbfa157699a8b05f63c4acee6fcb641ccd1240cffa63c92e2cb487e",
+    "inventory": {
+      "privatePath": ".local/development/p5normalvolley494-outside-copy.json",
+      "sha256": "a97f4edf432cb146f9a2e01328e1af94502b975b5029d4fdbf2b3c2174448ad4"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5normalvolley494-package-result.json",
+      "sha256": "ebafef4b769a4ef164015a988c32a13af3172386e4cb1339892997a940984e8c"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "a6a2537a2d00dad2997a80b3e56374dc138ebf36",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5normalvolley494-visible-20261221T064713Z-96cb2f131b314d93bb1891ab46e8d728/result.json",
+    "sha256": "4622e7d8911f9edd46f8433f50b7520233d99a44e7e9d0d672863331a87fb9b8"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T06:47:13.5626345Z",
+    "finishedUtc": "2026-12-21T06:52:28.1086572Z",
+    "gameLifetimeSeconds": 311.9153412,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 39,
+    "index": {
+      "privatePath": ".local/development/p5normalvolley494-visible-captures/index.json",
+      "sha256": "e10b15539161729ff890af7c02ba7ddc7678c81e5131b990b644366f9afc2d99"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5normalvolley494-screen-verify.json",
+    "sha256": "4f106b74ab79a92474da5ff9222622f6d14fb0b28a6966881e39ac0754a4f1d8"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5normalvolley494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T06:52:34.4630012Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5normalvolley494-visible-20261221T064713Z-96cb2f131b314d93bb1891ab46e8d728/native.log",
+    "sha256": "2ab98476e59f18a1ff746d1c9f64086ae08412bb4b54564c1992935da9ff5326"
+  },
+  "closeMarkers": 1,
+  "rollsByWeapon": {
+    "first": {
+      "hit": [
+        6,
+        1
+      ],
+      "wound": [
+        6
+      ],
+      "save": [
+        3
+      ],
+      "issuedModelChoices": 1,
+      "forcedAllocations": 0
+    },
+    "second": {
+      "hit": [
+        4,
+        3
+      ],
+      "wound": [
+        1,
+        6
+      ],
+      "save": [
+        6
+      ],
+      "issuedModelChoices": 0,
+      "forcedAllocations": 1
+    }
+  },
+  "rollsCheck": {
+    "privatePath": ".local/development/p5normalvolley494-screen-dice.json",
+    "sha256": "9f4b5f2e27e2ddb0392bd5c5496b0f05718da89e16bf6ec520e3985338e74bd6"
+  },
+  "P5-SQUAD9-V1": "A saw the two Normal rifles at (1, 39) and (1, 40.8), two attacks each, with 1 CP per player. Refresh and both handoffs preserved the choices and zero accepted actions. The privacy curtain hid the board and B waited without actions. One click on (1, 39) returned HTTP 200. Session showed one accepted, committed command and A saw hit die 6.",
+  "P5-SQUAD9-V2": "The first rifle rolled 6 and 1 to hit and 6 to wound. B kept armour die 3 and chose (1, 13.4) from five positions. The inspector showed one wound remaining there. The second rifle rolled 4 and 3 to hit and 1 and 6 to wound. B kept armour die 6 and Core allocated automatically. All nine dice were kept across eleven commands with private handoffs. B reached Movement with five surviving Scouts, the same model at 1 of 2 wounds, 2 CP and 0 VP each. Movement remained unanswered.",
+  "limits": "Windows x64 on Core 49.4.0. Normal fire with two specific Scout rifles, keeping all dice. Damage and defender decisions depend on the rolls. Excludes paid re-rolls, Shoot Again, mixed profiles and Linux."
+}
