@@ -3051,7 +3051,14 @@ bool FLiveCoreShootingUnitProjectionTest::RunTest(const FString& Parameters)
         "payload":{"game_id":"game-1","battle_round":1,"phase":"shooting","active_player_id":"player-a"},
         "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"entity_selection",
             "submission_kind":"finite","proposal_kind":null,
-            "constraints":{"entity_kinds":["unit"],"candidate_option_ids":["Alpha","Bravo","complete_shooting_phase"]}},
+            "selected_entity_ids":[],"required_inputs":["selected_entities"],
+            "display_hints":{"confirm_label":"Confirm Selection","decline_label":null},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"entity_selection",
+                "required_inputs":["selected_entities"],"proposal_schema_ref":null,"display_label":"Confirm Selection"}],
+            "constraints":{"entity_kinds":["unit"],"candidate_option_ids":["Alpha","Bravo","complete_shooting_phase"],
+                "minimum_selections":1,"maximum_selections":1,"maximum_distance_in":null,"minimum_enemy_distance_in":null,
+                "exact_model_count":null,"must_preserve_coherency":null,"may_enter_engagement_range":null,"placement_kinds":[],
+                "submission_schema_ref":"finite-submission.schema.json","proposal_schema_ref":null}},
         "options":[
             {"option_id":"Alpha","label":"Same label","payload":{"unit_instance_id":"Alpha"}},
             {"option_id":"Bravo","label":"Same label","payload":{"unit_instance_id":"Bravo"}},
@@ -3115,6 +3122,75 @@ bool FLiveCoreShootingUnitProjectionTest::RunTest(const FString& Parameters)
     const auto CompletionId = Str(TEXT("complete_shooting_phase"));
     const auto AlphaId = Str(TEXT("Alpha"));
     const auto BravoId = Str(TEXT("Bravo"));
+
+    Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    View->SetArrayField(TEXT("nested_interaction_requests"), {});
+    auto Read494 = [&]()
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error,
+            TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, LiveCoreProtocol::ECoreProfile::Core494);
+    };
+    TestTrue(TEXT("Default profile retains issued labels without a skip preview"), Finite() && State.Options[2].bAvailable &&
+        State.Options[2].SkippedShootingUnitIds.IsEmpty() && State.FiniteOptionLabel(2) == TEXT("Alpha"));
+    if (!TestTrue(TEXT("Same names and misleading completion label cannot displace exact IDs or confer board focus"),
+        Read494() && State.Options.Num() == 3 && State.Options[0].OfferedUnit && !State.Options[1].OfferedUnit &&
+        !State.Options[2].OfferedUnit && State.Options[2].bAvailable &&
+        State.Options[2].SkippedShootingUnitIds == TArray<FString>{TEXT("Alpha"), TEXT("Bravo")} &&
+        State.FiniteOptionLabel(0) == TEXT("Same label\nAlpha") && State.FiniteOptionLabel(1) == TEXT("Same label\nBravo") &&
+        State.FiniteOptionLabel(2) == TEXT("End Shooting and skip 2 units\nAlpha\nBravo"))) { return false; }
+    const auto Done = Complete->AsObject()->GetObjectField(TEXT("payload"));
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    auto NoSkip = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Source, const TCHAR* Key, const TSharedPtr<FJsonValue>& Value)
+    {
+        const auto Saved = Source->TryGetField(Key);
+        Source->SetField(Key, Value);
+        TestTrue(Label, Read494() && State.Options.Num() == 3 && State.Options[0].bAvailable &&
+            State.Options[1].bAvailable && !State.Options[2].bAvailable && State.Options[2].SkippedShootingUnitIds.IsEmpty() &&
+            State.FiniteOptionLabel(2).Contains(TEXT("Cannot verify")));
+        Source->SetField(Key, Saved);
+    };
+    auto List = [](TArray<TSharedPtr<FJsonValue>> Values) { return MakeShared<FJsonValueArray>(MoveTemp(Values)); };
+    const FString SkipId = TEXT("complete_shooting_phase");
+    TestTrue(TEXT("The verified completion passes the submission guard"), State.HasAvailableOption(SkipId));
+    Pending->SetStringField(TEXT("decision_type"), TEXT("select_shooting_type"));
+    TestTrue(TEXT("A different finite family cannot submit a disguised Shooting completion"),
+        Read494() && State.Options.IsEmpty() && !State.HasAvailableOption(SkipId));
+    Complete->AsObject()->SetStringField(TEXT("option_id"), TEXT("end"));
+    TestTrue(TEXT("The payload alone also blocks dispatch under another decision type"),
+        Read494() && State.Options.IsEmpty() && !State.HasAvailableOption(TEXT("end")));
+    Complete->AsObject()->SetStringField(TEXT("option_id"), SkipId);
+    Pending->SetStringField(TEXT("decision_type"), TEXT("select_shooting_unit"));
+    TestTrue(TEXT("The original verified selection is usable again"), Read494() && State.HasAvailableOption(SkipId));
+    NoSkip(TEXT("No skipped list"), Done, TEXT("skipped_unit_ids"), MakeShared<FJsonValueNull>());
+    NoSkip(TEXT("Omitted shooter"), Done, TEXT("skipped_unit_ids"), List({AlphaId}));
+    NoSkip(TEXT("Repeated shooter"), Done, TEXT("skipped_unit_ids"), List({AlphaId, AlphaId}));
+    NoSkip(TEXT("Wrong case"), Done, TEXT("skipped_unit_ids"), List({AlphaId, Str(TEXT("bravo"))}));
+    NoSkip(TEXT("Unissued unit"), Done, TEXT("skipped_unit_ids"), List({AlphaId, Str(TEXT("Charlie"))}));
+    NoSkip(TEXT("Completion cannot fall back to a generic button"), Complete->AsObject(), TEXT("option_id"), Str(TEXT("end")));
+    NoSkip(TEXT("Reordered skipped units"), Done, TEXT("skipped_unit_ids"), List({BravoId, AlphaId}));
+    NoSkip(TEXT("Wrong shooter payload"), Payload, TEXT("unit_instance_id"), BravoId);
+    NoSkip(TEXT("Other envelope"), Root, TEXT("game_id"), Str(TEXT("other")));
+    NoSkip(TEXT("Wrong active player"), Done, TEXT("active_player_id"), Str(TEXT("player-b")));
+    NoSkip(TEXT("Wrong round"), Done, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    NoSkip(TEXT("Wrong completion"), Done, TEXT("phase_body_status"), Str(TEXT("complete")));
+    NoSkip(TEXT("Other finite family"), UI, TEXT("interaction_kind"), Str(TEXT("finite_option_list")));
+    NoSkip(TEXT("Other variant"), UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject(),
+        TEXT("variant_id"), Str(TEXT("other")));
+    NoSkip(TEXT("Candidate mismatch"), Constraints, TEXT("candidate_option_ids"), List({AlphaId, CompletionId, BravoId}));
+    Pending->SetArrayField(TEXT("options"), {Complete, Alpha});
+    Constraints->SetArrayField(TEXT("candidate_option_ids"), {CompletionId, AlphaId});
+    Done->SetArrayField(TEXT("skipped_unit_ids"), {AlphaId});
+    TestTrue(TEXT("Completion before a single shooter replaces the previous list"),
+        Read494() && State.Options.Num() == 2 && State.Options[0].bAvailable && !State.Options[0].OfferedUnit &&
+        State.Options[1].OfferedUnit && State.FiniteOptionLabel(0) == TEXT("End Shooting and skip 1 unit\nAlpha"));
+    LiveCoreProtocol::InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Refresh clears the list and blocks the stale submission"), State.Options.IsEmpty() &&
+        State.FiniteOptionLabel(0).IsEmpty() && !State.HasAvailableOption(SkipId));
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    TestTrue(TEXT("Other actor cannot see the skip control"), Read494() && State.Options.IsEmpty());
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    Done->SetArrayField(TEXT("skipped_unit_ids"), {AlphaId, BravoId});
+
     Pending->SetArrayField(TEXT("options"), {Complete, Alpha, Bravo});
     Constraints->SetArrayField(TEXT("candidate_option_ids"), {CompletionId, AlphaId, BravoId});
     TestTrue(TEXT("Completion first retains issued order and only the live shooter can focus"),

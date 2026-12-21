@@ -39,6 +39,9 @@ struct FLiveCoreOption
     bool bRequiresFightPair = false;
     bool bRequiresScoutDefence = false;
     TOptional<FLiveCoreReserveFigures> ReserveFigures = {};
+    bool bShowShootingUnitId = false;
+    // Only the verified 49.4 completion carries these IDs. This never gives it board focus.
+    TArray<FString> SkippedShootingUnitIds = {};
 
     bool OffersDesperateEscape() const;
 };
@@ -970,6 +973,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
     bool bEndTurnScoring = false;
     TOptional<FLiveCoreActionPrompt> SetupPrompt(bool bCanHandOff, bool bSuggestZones) const;
+    bool HasAvailableOption(const FString& OptionId) const;
     FString FiniteOptionLabel(int32 Index) const;
     TArray<FLiveCoreOption> Options;
     TOptional<FLiveCoreDeploymentRequest> Deployment;
