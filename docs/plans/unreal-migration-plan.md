@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 555, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 556, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL7 — Inspect offered reserves without placing models
+
+[PR #134](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/134) merged at 2026-12-21 07:35:29 UTC as `85f1413a56313e0a9132a74889943c29292bc738`. Branch `codex/p3-reserve-focus` starts there. Extend [roster focus](../development/p3-roster-focus.md) with a separate list for the current player’s issued reserve choices. Run the default **49.3.0** game at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep 49.4.0 opt-in.
+
+### Implementation
+
+- [ ] Show the current actor’s verified reserve choices in issued order with unit identity and count. Provide local inspection from the roster and Action. No invented position, arrival method or eligibility.
+- [ ] Switching to a reserve clears board selection and tint. Keep actual submission separate. Reject stale rows, hidden or invalid members and other viewers. Clear focus on refresh and handoff.
+- [ ] Test both reserves in a disposable game. Verify no submission on inspection. Select the placed Scouts explicitly once and confirm both projections still match the original board.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and FocusSession.
+- [ ] **P3-SEL7-V1 — Inspect reserves.** In compact and wide layouts, inspect both reserve units and a placed squad. Check the same focus in both panels, no reserve token, no retained tint and no accepted action. Refresh to clear.
+- [ ] **P3-SEL7-V2 — Privacy and explicit action.** Hand off to B and back. Check viewer isolation, then submit only the placed squad. Verify HTTP 200, one committed action, three available movement actions and the original poses through both views.
+
+Codex runs both checks in one packaged Windows x64 game for up to ten minutes with the [build and test procedure](../development/p3-reserve-focus.md). Both block merge. Record UTC, tester, source, package and Core revisions, actual observations and the private capture index. No owner retest is required. Transport inspection and Linux verification remain open.
 
 ## P5-HI1 — Review and decline Heroic Intervention at the end of Charge
 
