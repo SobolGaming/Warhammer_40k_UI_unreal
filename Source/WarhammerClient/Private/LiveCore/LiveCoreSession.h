@@ -345,9 +345,18 @@ struct FLiveCoreDeploymentRequest
     {
         return IsNormalMove() && Members.Num() == 1 && Members[0].Ellipse.IsSet();
     }
+    bool IsRectangularAdvance() const
+    {
+        return IsAdvance() && Members.Num() == 1 && Members[0].Rectangle.IsSet();
+    }
+    bool IsEllipticalAdvance() const
+    {
+        return IsAdvance() && Members.Num() == 1 && Members[0].Ellipse.IsSet();
+    }
     bool RequiresOrdinaryBoard() const
     {
-        return IsRectangularNormalMove() || IsEllipticalNormalMove() || IsRectangularDeployment() || IsEllipticalDeployment();
+        return IsRectangularNormalMove() || IsEllipticalNormalMove() || IsRectangularAdvance() ||
+            IsEllipticalAdvance() || IsRectangularDeployment() || IsEllipticalDeployment();
     }
     bool IsOrderedRetreat() const { return Action == ELiveCoreGroundAction::OrderedRetreat; }
     bool IsDesperateEscape() const { return Action == ELiveCoreGroundAction::DesperateEscape; }
@@ -391,7 +400,7 @@ struct FLiveCoreDeploymentRequest
     bool SupportsWaypoints() const
     {
         return IsPathMove() && !IsPileIn() && !IsFallBack() && !IsTriggeredPath() && !IsBattleFocusMove() &&
-            !IsRectangularNormalMove() && !IsEllipticalNormalMove();
+            !RequiresOrdinaryBoard();
     }
     const TCHAR* MovementMode() const
     {
@@ -1003,6 +1012,8 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), bool bHitDecline = false,
     ECoreProfile Profile = ECoreProfile::Core493);
 // Applies a validated known receipt without advancing the applied projection identity.
+// Check a parsed movement receipt against the retained viewer's command before clearing it.
+bool MatchesMovementReceipt(const FOutcome& Outcome, int32 HttpStatus, const FString& GameId, int64 ExpectedRevision);
 bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bPlayerAction, FLiveCoreState& State);
 FString MakeStartCommand(const FString& SessionId, const FString& CommandId);
 FString MakeFiniteCommand(const FString& SessionId, const FString& CommandId,
@@ -1077,6 +1088,7 @@ private:
         TOptional<FLiveCoreDeploymentRequest> Deployment;
         bool bArrivalMethods = false;
         bool bPairMove = false;
+        bool bVehicleAdvance = false;
         bool bChargeMoveDecline = false;
         FString InvalidDeploymentResponse;
         bool bStratagemDecline = false;

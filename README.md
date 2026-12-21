@@ -140,7 +140,7 @@ For [models on a centered oval](docs/development/p3-oval-inspection.md), point i
 
 **The default 49.3.0 game still stops at Fire Overwatch.** Core 49.3.0 offers a decline but rejects it with HTTP 400. The responder can [reproduce the error](docs/development/p4-overwatch-decline.md) in a disposable session. The client preserves the pending command. Target selection and continued play through this reaction remain unavailable.
 
-**P4-MV2 adds [Advance](docs/development/p4-advance.md).** Choose an eligible placed unit and **Advance**. The header shows the bonus rolled by Core. Pick or type each destination, review the paths and choose **Confirm Advance**. An invalid path can require a fresh draft with the same roll. This preview handles an ordinary Advance with no reroll, special grant, override or modifier.
+**P4-MV2 adds [Advance](docs/development/p4-advance.md).** Choose an eligible placed unit and **Advance**. The header shows the bonus rolled by Core. Pick or type each destination, review the paths and choose **Confirm Advance**. An invalid path can require a fresh draft with the same roll. This preview handles an ordinary Advance with no reroll, special grant, override or modifier. For a [single rectangular or elliptical vehicle](docs/development/p4-vehicle-advance.md), review the displayed bonus and support dimensions and choose one destination and facing. Only a direct ground path is available.
 
 For [ordinary deployment of one rectangular model](docs/development/p4-rectangular-deployment.md) in a mission with polygonal zones without cutouts, enter its center in inches and facing in degrees. Review the pink rectangle before confirming. Core checks the placement and supplies the next decision.
 

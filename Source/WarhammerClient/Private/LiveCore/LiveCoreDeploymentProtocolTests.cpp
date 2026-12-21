@@ -702,7 +702,7 @@ bool FLiveCoreOvalMoveWitnessTest::RunTest(const FString& Parameters)
     Offer.OrdinaryBoardDigest.Reset();
     Offer.AdvanceBonusInches = 4;
     Offer.AdvanceRollDigest = TEXT("roll");
-    Block(TEXT("Even an otherwise complete Advance cannot reuse an ellipse"));
+    Block(TEXT("Advancing on an ellipse requires a bound board"));
     Offer.Action = ELiveCoreGroundAction::ChargeMove;
     Offer.OrdinaryBoardDigest.Reset();
     Offer.ChargeTargetId = TEXT("other");
@@ -798,6 +798,199 @@ bool FLiveCoreOvalMoveRecoveryTest::RunTest(const FString& Parameters)
     Changed.ViewerPlayerId = TEXT("player-b");
     Changed.Deployment->PlayerId = Changed.ViewerPlayerId;
     Stale(TEXT("Another viewer"), Changed);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreVehicleAdvanceTest,
+    "Warhammer.LiveCore.Unit.Advance.Vehicle", LiveCoreDeploymentTest::ProtocolFlags)
+bool FLiveCoreVehicleAdvanceTest::RunTest(const FString& Parameters)
+{
+    namespace Boundary = Warhammer::Migration::E01;
+    using namespace Warhammer::LiveCore;
+    using namespace LiveCoreDeploymentTest;
+    for (const bool bOval : {false, true})
+    {
+        const FString Shape = bOval ? TEXT("Ellipse ") : TEXT("Rectangle ");
+        // Keep the authenticated vehicle board and both copies of the issued Advance.
+        auto Vehicle = [bOval](int32 Count, int32 Bonus = 4) -> FString
+        {
+            const auto Board = bOval ? EllipticalNormalProjection(Count) : RectangleNormalProjection(Count);
+            const auto Advance = AdvanceProjection(Count, Bonus);
+            constexpr const TCHAR* Pending = TEXT(R"("pending_decision":)");
+            const int32 BoardAt = Board.Find(Pending, ESearchCase::CaseSensitive);
+            const int32 AdvanceAt = Advance.Find(Pending, ESearchCase::CaseSensitive);
+            if (BoardAt == INDEX_NONE || AdvanceAt == INDEX_NONE) { return {}; }
+            return Board.Left(BoardAt) + Advance.Mid(AdvanceAt);
+        };
+        const FString Original = Vehicle(1);
+        FLiveCoreState State;
+        State.bHasSession = true;
+        State.SessionId = TEXT("session-test");
+        if (!TestTrue(Shape + TEXT("offers one settled Advance"), ReadOvalMove(Original, State) &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::Deployment && State.Options.IsEmpty() &&
+            State.Models.Num() == 1 && State.Deployment && State.Deployment->Members.Num() == 1 &&
+            State.Deployment->IsEllipticalAdvance() == bOval && State.Deployment->IsRectangularAdvance() == !bOval &&
+            State.Deployment->HasPlacementContext())) { return false; }
+        const auto& Offer = *State.Deployment;
+        const auto& Member = Offer.Members[0];
+        LiveCoreProtocol::FOutcome Receipt;
+        Receipt.GameId = Offer.GameId;
+        Receipt.bAccepted = Receipt.bCommitted = true;
+        Receipt.Revision = Offer.Revision + 3;
+        auto MatchesReceipt = [&](int32 Status)
+        {
+            return LiveCoreProtocol::MatchesMovementReceipt(Receipt, Status, Offer.GameId, Offer.Revision);
+        };
+        TestTrue(Shape + TEXT("requires HTTP 200 and allows a multi-event advance"),
+            MatchesReceipt(200) && !MatchesReceipt(201));
+        Receipt.GameId = Offer.GameId.ToUpper();
+        TestFalse(Shape + TEXT("rejects game identity drift"), MatchesReceipt(200));
+        Receipt.GameId = Offer.GameId;
+        Receipt.bCommitted = false;
+        TestFalse(Shape + TEXT("rejects uncommitted acceptance"), MatchesReceipt(200));
+        Receipt.bCommitted = true;
+        Receipt.Revision = Offer.Revision;
+        TestFalse(Shape + TEXT("rejects a stale acceptance"), MatchesReceipt(200));
+        Receipt.bCommitted = Receipt.bAccepted = false;
+        TestTrue(Shape + TEXT("same-game rejection needs no advance"), MatchesReceipt(422));
+
+        TestTrue(Shape + TEXT("binds board, support, start and die"),
+            Offer.IsAdvance() && !Offer.IsNormalMove() && Offer.IsBattleMove() && Offer.IsPathMove() &&
+            !Offer.SupportsWaypoints() && !Offer.AllowsStay() && Offer.RequiresOrdinaryBoard() &&
+            !Offer.OrdinaryBoardDigest.IsEmpty() && !Offer.ProposalDigest.IsEmpty() &&
+            Offer.AdvanceBonusInches == 4 && !Offer.AdvanceRollDigest.IsEmpty() &&
+            Member.HasSupport() && Member.RadiusInches == 0.0 && !Member.PlacedPoseDigest.IsEmpty() &&
+            Member.Rectangle == State.Models[0].Rectangle && Member.Ellipse == State.Models[0].Ellipse &&
+            Member.StartInches == FVector2D(9.123456789012345, 7.25) && Member.StartFacingDegrees == 21.5);
+
+        FDeploymentAim Aim;
+        FDeploymentDraft Draft;
+        TArray<FDeploymentRow> Rows = {{TEXT("model-1"), TEXT(""), TEXT(""), TEXT("123.5")}};
+        if (!TestTrue(Shape + TEXT("reviews only a direct destination"),
+            !Aim.Arm(State, 0, 0) && Aim.Arm(State, 0) && Aim.Apply(State, FVector2D(10.5, 8), Rows) &&
+            !Draft.ReviewStay(Offer, Rows) && Draft.Review(Offer, Rows) && Draft.Offer && Draft.Offer->Matches(Offer) &&
+            Draft.Poses.Num() == 1 && Draft.Poses[0].Waypoints.IsEmpty() && State.AcceptedActionCount == 0))
+        { return false; }
+        auto Encode = [&](const FLiveCoreDeploymentRequest& Request)
+        { return LiveCoreProtocol::MakeDeploymentCommand(Request, TEXT("cmd"), Draft.Poses); };
+        Boundary::FCommandEnvelope Envelope;
+        Boundary::FReadError ReadError;
+        if (!TestTrue(Shape + TEXT("public command"), Boundary::ReadCommandEnvelope(
+            Encode(Offer), Envelope, ReadError, Boundary::EWireProfile::Contract49))) { return false; }
+        const auto Payload = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+        const auto Witness = Payload->GetObjectField(TEXT("witness"));
+        const auto& Paths = Witness->GetArrayField(TEXT("model_paths"));
+        if (!TestTrue(Shape + TEXT("submits the issued movement fields without geometry or roll data"),
+            Envelope.CommandId == TEXT("cmd") && Envelope.SessionId == State.SessionId &&
+            Envelope.ExpectedSessionRevision == Offer.Revision && Envelope.RequestId && *Envelope.RequestId == Offer.RequestId &&
+            Payload->Values.Num() == 6 &&
+            Payload->GetStringField(TEXT("proposal_request_id")).Equals(TEXT("move-1"), ESearchCase::CaseSensitive) &&
+            Payload->GetStringField(TEXT("unit_instance_id")).Equals(TEXT("unit-1"), ESearchCase::CaseSensitive) &&
+            Payload->GetStringField(TEXT("proposal_kind")).Equals(TEXT("advance"), ESearchCase::CaseSensitive) &&
+            Payload->GetStringField(TEXT("movement_phase_action")).Equals(TEXT("advance"), ESearchCase::CaseSensitive) &&
+            Payload->GetStringField(TEXT("movement_mode")).Equals(TEXT("advance"), ESearchCase::CaseSensitive) &&
+            Witness->Values.Num() == 1 && Paths.Num() == 1 && Paths[0]->AsObject()->Values.Num() == 2 &&
+            Paths[0]->AsObject()->GetStringField(TEXT("model_id")).Equals(TEXT("model-1"), ESearchCase::CaseSensitive)))
+        { return false; }
+        const auto& Poses = Paths[0]->AsObject()->GetArrayField(TEXT("poses"));
+        if (!TestEqual(Shape + TEXT("has one direct segment"), Poses.Num(), 2)) { return false; }
+        for (int32 Index = 0; Index < 2; ++Index)
+        {
+            const auto Pose = Poses[Index]->AsObject();
+            const auto Point = Pose->GetObjectField(TEXT("position"));
+            const auto Facing = Pose->GetObjectField(TEXT("facing"));
+            TestTrue(Shape + TEXT("preserves both ground poses and independent model facings"),
+                Pose->Values.Num() == 2 && Point->Values.Num() == 3 && Facing->Values.Num() == 1 &&
+                Point->GetNumberField(TEXT("x")) == (Index == 0 ? 9.123456789012345 : 10.5) &&
+                Point->GetNumberField(TEXT("y")) == (Index == 0 ? 7.25 : 8.0) && Point->GetNumberField(TEXT("z")) == 0 &&
+                Facing->GetNumberField(TEXT("degrees")) == (Index == 0 ? 21.5 : 123.5));
+        }
+
+        auto Invalid = Offer;
+        auto Reject = [&](const TCHAR* Label)
+        {
+            FDeploymentDraft Trial;
+            TestTrue(Shape + Label, !Invalid.HasPlacementContext() && !Invalid.Matches(Offer) &&
+                !Trial.Review(Invalid, Rows) && !Trial.Offer && Trial.Poses.IsEmpty() && Encode(Invalid).IsEmpty());
+            Invalid = Offer;
+        };
+        Invalid.OrdinaryBoardDigest.Reset(); Reject(TEXT("requires the board"));
+        Invalid.AdvanceRollDigest.Reset(); Reject(TEXT("requires a settled roll"));
+        Invalid.AdvanceBonusInches = 0; Reject(TEXT("requires a positive bonus"));
+        Invalid.Members[0].PlacedPoseDigest.Reset(); Reject(TEXT("requires a placed start"));
+        Invalid.Members[0].RadiusInches = 1; Reject(TEXT("rejects mixed support"));
+        Invalid.Action = ELiveCoreGroundAction::NormalMove; Reject(TEXT("cannot carry the roll into a Normal Move"));
+
+        auto Stale = [&](const TCHAR* Label, const FString& Wire, int32 Bonus = 4)
+        {
+            auto Changed = State;
+            if (!TestTrue(Shape + Label, ReadOvalMove(Wire, Changed) && Changed.Deployment &&
+                Changed.Deployment->AdvanceBonusInches == Bonus && !Offer.Matches(*Changed.Deployment))) { return; }
+            auto Submitted = Draft;
+            Submitted.Stage = FDeploymentDraft::EStage::Submitted;
+            Changed.bLastCommandHasOutcome = true;
+            Submitted.OnSessionChanged(Changed);
+            TestTrue(Shape + TEXT("discards the old pick and submitted coordinates"),
+                Aim.Arm(State, 0) && Aim.ActiveRow(Changed) == INDEX_NONE &&
+                !Submitted.Offer && Submitted.Rows.IsEmpty() && Submitted.Poses.IsEmpty());
+        };
+        Stale(TEXT("changed board"), Original.Replace(TEXT(R"("max_x_inches":44)"), TEXT(R"("max_x_inches":45)")));
+        Stale(TEXT("changed start"), Original.Replace(TEXT("21.5"), TEXT("21.75")));
+        Stale(TEXT("changed support"), Original.Replace(bOval ? TEXT("3.625") : TEXT(R"("width_inches":5)"),
+            bOval ? TEXT("3.5") : TEXT(R"("width_inches":4.5)")));
+        Stale(TEXT("new die with the same result"), Original.Replace(TEXT("die-1"), TEXT("die-2")));
+        Stale(TEXT("changed settled bonus"), Vehicle(1, 6), 6);
+
+        FDeploymentDraft Detour;
+        Rows[0].Waypoints.Add({TEXT("10"), TEXT("7"), TEXT("90")});
+        Draft.Poses[0].Waypoints.Add({FVector2D(10, 7), 90});
+        TestTrue(Shape + TEXT("rejects intermediate poses in review and submission"),
+            !Detour.Review(Offer, Rows) && Detour.Poses.IsEmpty() && Encode(Offer).IsEmpty());
+
+        FLiveCoreState Unbound;
+        FString Error;
+        TestTrue(Shape + TEXT("requires authenticated game metadata"),
+            LiveCoreProtocol::ReadProjection(Original, TEXT("session-test"), Unbound, Error) &&
+            !Unbound.Deployment && Unbound.Options.IsEmpty());
+        auto Block = [&](const TCHAR* Before, const TCHAR* After)
+        {
+            const auto Wire = Original.Replace(Before, After, ESearchCase::CaseSensitive);
+            FLiveCoreState Trial;
+            TestTrue(Shape + Before, !Wire.Equals(Original, ESearchCase::CaseSensitive) && ReadOvalMove(Wire, Trial) &&
+                !Trial.Deployment && Trial.Options.IsEmpty() && Trial.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment);
+        };
+        Block(TEXT(R"("interaction":{"request_id":"move-1")"), TEXT(R"("interaction":{"request_id":"other")"));
+        Block(TEXT(R"("selected_or_acting_entity_ids":["unit-1"])"), TEXT(R"("selected_or_acting_entity_ids":["other"])"));
+        Block(TEXT(R"("legal_candidate_refs":[])"), TEXT(R"("legal_candidate_refs":["other"])"));
+        Block(TEXT(R"("reserve_kind":null)"), TEXT(R"("reserve_kind":"reserves")"));
+        Block(TEXT(R"("transport_unit_instance_id":null)"), TEXT(R"("transport_unit_instance_id":"carrier")"));
+        Block(TEXT(R"("selected_movement_action_grant_hook_ids":[],)"), TEXT(""));
+        Block(TEXT(R"(,"selected_movement_action_grants":[])"), TEXT(""));
+        Block(TEXT(R"("selected_movement_action_grant_hook_ids":[])"), TEXT(R"("selected_movement_action_grant_hook_ids":["grant"])"));
+        Block(TEXT(R"("selected_movement_action_grants":[])"), TEXT(R"("selected_movement_action_grants":[{}])"));
+        Block(TEXT(R"("advance_roll":)"), TEXT(R"("unknown_roll":)"));
+        Block(TEXT(R"("actor_id":"unit-1")"), TEXT(R"("actor_id":"other")"));
+        Block(TEXT(R"("rerolls":[])"), TEXT(R"("rerolls":[{}])"));
+        Block(TEXT(R"("final_value":4)"), TEXT(R"("final_value":3)"));
+        for (const auto& Wire : {
+            Original.Replace(TEXT(R"("center":{"x_inches":0)"), TEXT(R"("center":{"x_inches":1)")),
+            Original.Replace(TEXT(R"("radius_inches":null)"), TEXT(R"("radius_inches":1)"))})
+        {
+            FLiveCoreState Trial;
+            TestTrue(Shape + TEXT("rejects malformed support"), !ReadOvalMove(Wire, Trial) &&
+                Trial.Models.IsEmpty() && !Trial.Deployment && Trial.Options.IsEmpty());
+        }
+        const auto Pair = Vehicle(2);
+        constexpr const TCHAR* Circle = TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":2.125})");
+        for (const TCHAR* Other : {Circle, RectangleSupport, OvalMoverSupport})
+        {
+            FLiveCoreState Trial;
+            TestTrue(Shape + TEXT("keeps a two-model unit read-only"), Pair.Contains(Circle, ESearchCase::CaseSensitive) &&
+                ReadOvalMove(Pair.Replace(Circle, Other, ESearchCase::CaseSensitive), Trial) && Trial.Models.Num() == 2 &&
+                !Trial.Deployment && Trial.Options.IsEmpty() &&
+                Trial.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
+        }
+    }
     return true;
 }
 

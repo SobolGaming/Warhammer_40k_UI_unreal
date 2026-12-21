@@ -41,31 +41,34 @@ RECTANGLE = VehicleMove(complete, rect.check_models, complete.SESSION, charge.ST
 
 def require(ok, reason):
     if not ok:
-        raise SystemExit(f"P4 vehicle Normal Move failed - {reason}")
+        raise SystemExit(f"P4 vehicle movement failed - {reason}")
 
 
-def check_offer(view, request, unit):
+def check_offer(view, request, unit, *, advance_roll=None):
     proposal = view["pending_proposal"]
     source = proposal["source_decision_request_id"], proposal["source_decision_result_id"]
     context = dict(source_selected_option_id=NORMAL, movement_mode="normal",
                    selected_movement_action_grant_hook_ids=[], selected_movement_action_grants=[])
+    if advance_roll is not None:
+        context.update(source_selected_option_id="advance", movement_mode="advance", advance_roll=advance_roll)
+    action = context["source_selected_option_id"]
     require(digest(proposal) == digest(request["payload"]["proposal_request"])
             and proposal["request_id"] == request["request_id"] and proposal["decision_type"] == MOVE
             and proposal["actor_id"] == A and proposal["game_id"] == view["game_id"]
             and type(proposal["battle_round"]) is int and proposal["battle_round"] == 1
             and proposal["phase"] == "movement" and proposal["unit_instance_id"] == unit
-            and proposal["proposal_kind"] == proposal["movement_phase_action"] == NORMAL
+            and proposal["proposal_kind"] == proposal["movement_phase_action"] == action
             and proposal["placement_kinds"] == [] and proposal["context"] == context
             and re.fullmatch(complete.SHA, proposal["spatial_context_hash"])
             and all(key.strip() for key in source) and len({*source, request["request_id"]}) == 3,
-            "wrong Normal Move proposal or source")
+            "wrong movement proposal or source")
     ui = request["interaction"]
     limits = ui["constraints"]
     require([o["option_id"] for o in request["options"]] == limits["candidate_option_ids"] == [SUBMIT]
             and request["options"][0]["payload"] == {"submission_kind": "parameterized"}
             and ui["schema_version"] == "interaction-descriptor-v2-variants"
             and ui["interaction_kind"] == "path_editor" and ui["submission_kind"] == "parameterized"
-            and ui["proposal_kind"] == NORMAL and ui["selected_entity_ids"] == [unit]
+            and ui["proposal_kind"] == action and ui["selected_entity_ids"] == [unit]
             and ui["required_inputs"] == ["model_paths", "final_poses"] and limits["entity_kinds"] == ["unit", "model"]
             and limits["must_preserve_coherency"] is True and limits["may_enter_engagement_range"] is False
             and limits["proposal_schema_ref"] == "proposal-payload.schema.json#/$defs/movement"
@@ -116,7 +119,8 @@ def prepare(route=RECTANGLE, *, equipment=None):
     return dict(session_id=session, baseline=baseline)
 
 
-def check_move(record, activation, original, turn, route):
+def check_move(record, activation, original, turn, route, *, advance=False):
+    action, mode = ("advance", "advance") if advance else (NORMAL, "normal")
     unit, model_id = route.fixture.rect.UNITS[A], route.fixture.rect.MODELS[A]
     issued, result = record["request"], record["result"]
     proposal = issued["payload"]["proposal_request"]
@@ -128,20 +132,20 @@ def check_move(record, activation, original, turn, route):
             and result["selected_option_id"] == SUBMIT, "wrong recorded decision")
     poses = [dict(position=dict(x=x, y=y, z=0), facing=dict(degrees=f)) for x, y, f in (route.start, route.end)]
     witness = dict(model_paths=[dict(model_id=model_id, poses=poses)])
-    path = dict(proposal_request_id=key, unit_instance_id=unit, movement_phase_action=NORMAL,
-                movement_mode="normal", witness=witness)
-    require(matches(result["payload"], dict(path, proposal_kind=NORMAL)), "wrong reviewed path")
+    path = dict(proposal_request_id=key, unit_instance_id=unit, movement_phase_action=action,
+                movement_mode=mode, witness=witness)
+    require(matches(result["payload"], dict(path, proposal_kind=action)), "wrong reviewed path")
     # Core links the activation to the earlier action choice, and the proposal to the path.
     scope = dict(turn, **path, phase="movement", phase_body_status="activation_complete",
                  request_id=proposal["source_decision_request_id"], result_id=proposal["source_decision_result_id"],
-                 component_unit_instance_ids=[unit], displacement_kind=NORMAL)
+                 component_unit_instance_ids=[unit], displacement_kind=action)
     require(matches({k: activation[k] for k in scope}, scope), "wrong activation or action links")
     batch = activation["transition_batch"]
     require(batch["placements"] == batch["removals"] == [] and len(batch["displacements"]) == 1
             and len(activation["model_movements"]) == 1, "unexpected transition batch")
     displacement, model = batch["displacements"][0], activation["model_movements"][0]
     require(displacement["source_phase"] == "movement" and displacement["source_step"] == "move_units"
-            and displacement["displacement_kind"] == NORMAL and model["movement_mode"] == "normal"
+            and displacement["displacement_kind"] == action and model["movement_mode"] == mode
             and matches(displacement["path_witness"], witness)
             and all(row["model_instance_id"] == model_id and matches(row["start_pose"], poses[0])
                     and matches(row["end_pose"], poses[1]) for row in (displacement, model)), "wrong displacement")
