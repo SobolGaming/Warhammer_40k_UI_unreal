@@ -1724,24 +1724,35 @@ static FString Projection(bool bUse = true, bool bFree = true, bool bAnotherTarg
                     "name":"UNSHAKEABLE OPPONENTS","handler_id":"generic:rule-ir","command_point_cost":1,
                     "timing":{"phase":"command","trigger_kind":"during_phase","timing_window_id":null},
                     "effect_payload":{"activation_profile_id":"phase17s:stratagem:emperors-children:coterie-of-the-conceited:000010015003"},
-                    "target_spec":{"target_kind":"friendly_unit","enumerable":true}}}}})"));
+                    "target_spec":{"target_kind":"friendly_unit","target_policy_id":"friendly_unit","enumerable":true}}}}})"));
     }
     if (bAnotherTarget && bUse)
     {
         Ids.Add(Ids.Last().Replace(TEXT("court-a:fulgrim"), TEXT("court-a:guard")));
         Choices.Add(Choices.Last().Replace(TEXT("court-a:fulgrim"), TEXT("court-a:guard")));
-        Wire.ReplaceInline(TEXT("court-b:fulgrim"), TEXT("court-a:guard"));
-        Wire.ReplaceInline(TEXT(R"("owner_player_id":"player-b")"), TEXT(R"("owner_player_id":"player-a")"));
     }
     Wire = Wire.Left(First) + TEXT(R"("decision_type":"use_stratagem","payload":{"finite":true,"stratagem_context":CONTEXT,
         "timing_participant_id":"stratagem:command-stratagems:game-test:1:player-a:player-a:gw-11e-phase17s-faction-stratagem-activation-2026-27:phase17s:stratagem:emperors-children:coterie-of-the-conceited:000010015003:phase:command"},
         "options":[)") + FString::Join(Choices, TEXT(",")) + TEXT("],") + Wire.Mid(Last);
+    // Change variable-length identifiers only after splicing at First and Last.
+    if (bAnotherTarget && bUse)
+    {
+        Wire.ReplaceInline(TEXT("court-b:fulgrim"), TEXT("court-a:guard"));
+        Wire.ReplaceInline(TEXT(R"("owner_player_id":"player-b")"), TEXT(R"("owner_player_id":"player-a")"));
+    }
     Wire.ReplaceInline(TEXT("CONTEXT"), *Context, ESearchCase::CaseSensitive);
     Wire.ReplaceInline(TEXT(R"("issued-7","issued-8")"), *FString::Join(Ids, TEXT(",")));
     Wire.ReplaceInline(TEXT(R"("viewer_player_id":"player-b")"), TEXT(R"("viewer_player_id":"player-a")"));
     Wire.ReplaceInline(TEXT(R"("actor_id":"player-b")"), TEXT(R"("actor_id":"player-a")"));
     Wire.ReplaceInline(TEXT(R"("command_points":1)"), TEXT(R"("command_points":2)"));
     return Wire;
+}
+
+static FString Attached()
+{
+    return Projection(true, true, true)
+        .Replace(TEXT(R"("rules_unit_instance_id":"court-a:fulgrim")"), TEXT(R"("rules_unit_instance_id":"attached-unit:pair")"))
+        .Replace(TEXT(R"("rules_unit_instance_id":"court-a:guard")"), TEXT(R"("rules_unit_instance_id":"attached-unit:pair")"));
 }
 }
 
@@ -1821,6 +1832,12 @@ bool FLiveCoreUnshakeableOffer494Test::RunTest(const FString&)
         .Replace(TEXT("game-test:1:player-a:"), TEXT("game-test:2:player-a:")), 2));
     TestTrue(TEXT("Two friendly targets retain the original order"), OtherWindow(LiveCoreUnshakeableTest::Projection(true, true, true), 3) &&
         State.Options[2].Id == TEXT("use-stratagem:000010015003:target:court-a:guard"));
+    TestTrue(TEXT("Two components of one rules unit retain both physical targets and free decline"),
+        OtherWindow(LiveCoreUnshakeableTest::Attached(), 3) && State.HasAvailableOption(First->DeclineId) &&
+        State.HasAvailableOption(First->UseId) && State.HasAvailableOption(TEXT("use-stratagem:000010015003:target:court-a:guard")));
+    const FString Many = LiveCoreUnshakeableTest::Projection(true, true, true);
+    TestTrue(TEXT("An embarked target alongside a placed target retains all options"),
+        OtherWindow(LiveCoreAbilityModesTest::OffBoard(Many, TEXT("embarked"), TEXT("null"), TEXT("\"carrier\"")), 3));
     // Keep B's unit intact. Duplicate one visible member of A's unit in both maps.
     TSharedPtr<FJsonObject> Root;
     Warhammer::Migration::E01::FReadError Error;
@@ -1843,6 +1860,28 @@ bool FLiveCoreUnshakeableOffer494Test::RunTest(const FString&)
     FString Squad;
     FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&Squad));
     TestTrue(TEXT("One multi-model target keeps both choices"), OtherWindow(Squad, 2));
+    // Add a second component to one of two paid targets. The other is ordinary.
+    if (!Warhammer::Migration::E01::ParseObject(Many, Root, Error)) { return false; }
+    const auto Mixed = Root->GetObjectField(TEXT("projection"));
+    const auto Board = Mixed->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Cards = Mixed->GetObjectField(TEXT("model_display_by_id"));
+    Duplicate(Board);
+    Duplicate(Cards);
+    Board->GetObjectField(TEXT("model-a"))->SetStringField(TEXT("rules_unit_instance_id"), TEXT("attached-unit:pair"));
+    Board->GetObjectField(TEXT("model-extra"))->SetStringField(TEXT("rules_unit_instance_id"), TEXT("attached-unit:pair"));
+    Board->GetObjectField(TEXT("model-extra"))->SetStringField(TEXT("unit_instance_id"), TEXT("escort"));
+    Cards->GetObjectField(TEXT("model-extra"))->SetStringField(TEXT("unit_instance_id"), TEXT("escort"));
+    const auto Units = Mixed->GetObjectField(TEXT("unit_display_by_id"));
+    auto Escort = MakeShared<FJsonObject>();
+    Escort->Values = Units->GetObjectField(TEXT("court-a:fulgrim"))->Values;
+    Escort->SetStringField(TEXT("unit_instance_id"), TEXT("escort"));
+    Escort->SetArrayField(TEXT("model_instance_ids"), {MakeShared<FJsonValueString>(TEXT("model-extra"))});
+    Units->SetObjectField(TEXT("escort"), Escort);
+    FString MixedWire;
+    FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&MixedWire));
+    TestTrue(TEXT("Mixed attached and ordinary targets keep both IDs and decline"), OtherWindow(MixedWire, 3) &&
+        State.HasAvailableOption(First->DeclineId) && State.HasAvailableOption(First->UseId));
     InvalidateDecisionPresentation(State);
     TestTrue(TEXT("Generic authorization retires too"), !State.OtherUnshakeable && State.Options.IsEmpty());
     return true;
@@ -1897,6 +1936,8 @@ bool FLiveCoreUnshakeableInvalid494Test::RunTest(const FString&)
     Block(TEXT("generic:rule-ir"), TEXT("other"));
     Block(TEXT("phase17s:stratagem:"), TEXT("wrong:"), true);
     Block(TEXT(R"("effect_selection":null)"), TEXT(R"("effect_selection":{})"));
+    Block(TEXT(R"("target_policy_id":"friendly_unit")"), TEXT(R"("target_policy_id":"any_unit")"));
+    Block(TEXT(R"("rules_unit_instance_id":"court-a:fulgrim")"), TEXT(R"("rules_unit_instance_id":"attached-unit:unpaired")"));
     Block(TEXT(R"("enumerable":true)"), TEXT(R"("enumerable":false)"));
     Block(TEXT(R"("target_player_id":"player-a")"), TEXT(R"("target_player_id":"player-b")"));
     Block(TEXT(R"("rules_unit_instance_id":"court-a:fulgrim")"), TEXT(R"("rules_unit_instance_id":"court-b:fulgrim")"));
@@ -2348,7 +2389,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Access::RecordAndBlockRequests(Client.Get(), Attempts);
         Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, Viewer);
         Access::ExistingReply(Client.Get(), 200, Active, Id);
-        Access::ProjectionReply(Client.Get(), 200, LiveCoreUnshakeableTest::Projection(true, true, true)
+        Access::ProjectionReply(Client.Get(), 200, LiveCoreUnshakeableTest::Attached()
             .Replace(TEXT("session-test"), *Id));
         auto& Current = Access::MutableState(Client.Get());
         if (!Test.TestTrue(TEXT("The other window remains generic"), Current.OtherUnshakeable &&

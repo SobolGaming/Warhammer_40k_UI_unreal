@@ -454,10 +454,12 @@ TSharedPtr<FJsonObject> InspectorDetail(const TSharedPtr<FJsonObject>& Projectio
     return Detail;
 }
 
+enum class EMembershipScope { Ordinary, PhysicalComponents };
+
 // Check both directions of the viewer's unit and model card links.
 bool ConsistentUnitMembership(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
     const TSet<FString>& CheckedUnits, TFunctionRef<bool(const TSharedPtr<FJsonObject>&)> CheckMember,
-    bool (*ValidId)(const FString&) = SafeId)
+    bool (*ValidId)(const FString&) = SafeId, EMembershipScope Scope = EMembershipScope::Ordinary)
 {
     const auto Units = Object(Projection, TEXT("unit_display_by_id"));
     if (!Units) { return false; }
@@ -537,10 +539,11 @@ bool ConsistentUnitMembership(const TSharedPtr<FJsonObject>& Projection, const T
         const bool bPhysical = CheckedUnits.Contains(Physical);
         const bool bRules = CheckedUnits.Contains(Rules);
         if (!bPhysical && !bRules) { continue; }
-        // Only ordinary units are supported. A second component can have
-        // a different physical ID while sharing the checked unit's rules ID.
-        if (!bPhysical || !bRules || !Exact(Physical, Rules) || Field(Member, TEXT("split_origin")) ||
-            !ListedMembers.Contains(Pair.Key) || !VisibleMembers.Contains(Pair.Key)) { return false; }
+        // Physical targets can be issued by component. Other callers
+        // require a one-to-one join between the physical and rules unit.
+        if (!bPhysical || !ListedMembers.Contains(Pair.Key) || !VisibleMembers.Contains(Pair.Key)) { return false; }
+        if (Scope == EMembershipScope::Ordinary &&
+            (!bRules || !Exact(Physical, Rules) || Field(Member, TEXT("split_origin")))) { return false; }
         if (!CheckMember(Member)) { return false; }
     }
     return true;
@@ -10051,6 +10054,7 @@ static bool ReadCost(const TSharedPtr<FJsonObject>& Record, int32& Out)
         !IsString(Object(Definition, TEXT("effect_payload")), TEXT("activation_profile_id"), Activation) ||
         !IsString(Timing, TEXT("phase"), TEXT("command")) || !IsString(Timing, TEXT("trigger_kind"), TEXT("during_phase")) ||
         !Null(Timing, TEXT("timing_window_id")) || Timing->Values.Num() != 3 ||
+        !IsString(Spec, TEXT("target_policy_id"), TEXT("friendly_unit")) ||
         !IsString(Spec, TEXT("target_kind"), TEXT("friendly_unit")) || !Boolean(Spec, TEXT("enumerable"), bEnumerable) ||
         !bEnumerable) { return false; }
     Out = static_cast<int32>(Cost);
@@ -10186,23 +10190,75 @@ static TSharedPtr<const FLiveCoreUnshakeable> Read(const TSharedPtr<FJsonObject>
         Offer.UseId = Item.Id;
     }
     if (Offer.DeclineId.IsEmpty() || Targets.Num() != Options.Num() - 1) { return {}; }
-    TSet<FString> Present;
+    // Core enumerates physical army components for friendly_unit. Verify the
+    // same physical links even when the effect will resolve on a rules unit.
+    TMap<FString, FString> RulesByUnit;
+    TSet<FString> Attached;
+    bool bOrdinaryPlaced = true;
     const bool bConsistent = ConsistentUnitMembership(View, Models, Targets, [&](const auto& Model)
     {
-        if (!IsString(Model, TEXT("owner_player_id"), *Viewer)) { return false; }
-        if (IsString(Model, TEXT("state"), TEXT("removed")) || IsString(Model, TEXT("state"), TEXT("destroyed"))) { return true; }
-        if (!MatchesUnitLocation(Model, ELiveCoreUnitLocation::Battlefield, FString()) &&
-            !MatchesUnitLocation(Model, ELiveCoreUnitLocation::Reserve, FString())) { return false; }
-        FString UnitId;
-        if (!String(Model, TEXT("unit_instance_id"), UnitId)) { return false; }
-        Present.Add(MoveTemp(UnitId));
-        return true;
-    }, EntityId);
-    if (!bConsistent || Present.Num() != Targets.Num()) { return {}; }
+        FString UnitId, Rules;
+        if (!IsString(Model, TEXT("owner_player_id"), *Viewer) ||
+            !String(Model, TEXT("unit_instance_id"), UnitId) || !String(Model, TEXT("rules_unit_instance_id"), Rules)) { return false; }
+        if (const auto* Existing = RulesByUnit.Find(UnitId))
+        {
+            if (!Exact(*Existing, Rules)) { return false; }
+        }
+        else { RulesByUnit.Add(UnitId, Rules); }
+        if (!Exact(UnitId, Rules))
+        {
+            if (!Rules.StartsWith(TEXT("attached-unit:"), ESearchCase::CaseSensitive) ||
+                Exact(Rules, TEXT("attached-unit:")) || Object(Units, *Rules)) { return false; }
+            Attached.Add(Rules);
+            bOrdinaryPlaced = false;
+        }
+        if (Field(Model, TEXT("split_origin")))
+        {
+            if (!ScoutSplitMatches(View, Models, UnitId, Object(Model, TEXT("split_origin")))) { return false; }
+            bOrdinaryPlaced = false;
+        }
+        if (MatchesUnitLocation(Model, ELiveCoreUnitLocation::Battlefield, FString())) { return true; }
+        bOrdinaryPlaced = false;
+        if (IsString(Model, TEXT("state"), TEXT("removed")) || IsString(Model, TEXT("state"), TEXT("destroyed")) ||
+            MatchesUnitLocation(Model, ELiveCoreUnitLocation::Reserve, FString())) { return true; }
+        const auto Location = Object(Model, TEXT("state_context"));
+        if (!Location || Location->Values.Num() != 2 || !Null(Model, TEXT("pose"))) { return false; }
+        if (IsString(Model, TEXT("state"), TEXT("undeployed")))
+        {
+            return !Exact(UnitId, Rules) && Null(Location, TEXT("reserve_kind")) &&
+                Null(Location, TEXT("transport_unit_instance_id"));
+        }
+        FString Transport;
+        return IsString(Model, TEXT("state"), TEXT("embarked")) &&
+            String(Location, TEXT("transport_unit_instance_id"), Transport) && EntityId(Transport) &&
+            !Exact(Transport, UnitId) && !Exact(Transport, Rules) &&
+            (Null(Location, TEXT("reserve_kind")) || KnownReserveKind(Location));
+    }, EntityId, EMembershipScope::PhysicalComponents);
+    if (!bConsistent || RulesByUnit.Num() != Targets.Num()) { return {}; }
+    if (!Attached.IsEmpty())
+    {
+        TMap<FString, TSet<FString>> Components;
+        for (const auto& Pair : Models->Values)
+        {
+            const auto Member = Pair.Value->AsObject();
+            FString Rules, Id;
+            if (!String(Member, TEXT("rules_unit_instance_id"), Rules)) { return {}; }
+            const auto* Key = Attached.Find(Rules);
+            if (!Key) { continue; }
+            if (!Exact(*Key, Rules) || !String(Member, TEXT("unit_instance_id"), Id) ||
+                !IsString(Member, TEXT("owner_player_id"), *Viewer)) { return {}; }
+            Components.FindOrAdd(Rules).Add(Id);
+        }
+        for (const auto& Id : Attached)
+        {
+            const auto* Parts = Components.Find(Id);
+            if (!Parts || Parts->Num() < 2) { return {}; }
+        }
+    }
 
-    // Keep other fully verified Command windows on the existing finite route.
-    if (Options.Num() != 2 || Offer.ModelId.IsEmpty() || Round != 1 || !Exact(Viewer, TEXT("player-a")) ||
-        !Exact(Turn, Viewer) || MatchesUnitLocation(Object(Models, *Offer.ModelId), ELiveCoreUnitLocation::Reserve, FString()))
+    // Other verified windows retain every issued finite ID, including decline.
+    if (!bOrdinaryPlaced || Options.Num() != 2 || Offer.ModelId.IsEmpty() || Round != 1 ||
+        !Exact(Viewer, TEXT("player-a")) || !Exact(Turn, Viewer))
     {
         for (const auto& Item : State.Options) { Offer.OtherOptionIds.Add(Item.Id); }
         return MakeShared<FLiveCoreUnshakeable>(MoveTemp(Offer));
