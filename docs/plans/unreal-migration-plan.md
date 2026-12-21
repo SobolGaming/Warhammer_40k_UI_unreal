@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 543, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 544, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-MV7 — Advance a vehicle on a rectangular or elliptical support
+
+[PR #130](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/130) merged at 2026-12-21 03:08:06 UTC as `cecc0ca4405d06a777ae3eb1001e829bf774aabb`. Branch `codex/p4-vehicle-advance` starts there. Extend [ordinary Advance](../development/p4-advance.md) on default Core **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep 49.4.0 opt-in.
+
+### Implementation
+
+- [ ] Show one direct ground Advance for either a single centered rectangle or a single centered ellipse. Display Core’s settled D6 bonus, shape and dimensions, including local rotation for the ellipse. Show the destination separately from the starting pose.
+- [ ] Bind the board, support, actor, movement action, request, placed start and roll. Keep path review and explicit confirmation. No extra waypoints, grants, modifiers, re-rolled dice, split units or attachments. Count acceptance only on a matching game and a newer committed player revision. Preserve Normal Move and circular Advance.
+- [ ] Verify invalid and stale forms synthetically. Submit one path per shape in separate disposable games. Check both histories, the settled roll, new pose, unchanged opponent and B’s next unit choice.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the two real Advance workflows.
+- [ ] **P4-MV7-V1 — Rectangular vehicle.** As A check the bonus, shape and starting pose. Review and cancel a direct path, hand off privately and return. Confirm once to (21.5, 57.4) at 0°. Check HTTP 200, one committed action, both poses, B's unanswered Movement choice, 2 CP each and both histories.
+- [ ] **P4-MV7-V2 — Elliptical vehicle.** Repeat in a fresh game with an ellipse and endpoint (17.5, 58) at 0°. Check local rotation, unchanged roll and the same handoff and history evidence.
+
+Codex runs both checks in separate packaged Windows x64 game windows, one at a time for up to ten minutes each, using the [build and test procedure](../development/p4-vehicle-advance.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Linux remains untested.
 
 ## P4-CH4 — Decline an optional Charge Move with two reachable enemies
 
