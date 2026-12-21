@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 573, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 574, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-BLS1 — Show the Blessings pool and dice spent by each option
+
+[PR #140](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/140) merged at 2026-12-21 10:50:33 UTC as `bd1b04612d8edb7dd39ef0b3d8d08391185cdfb7`. Branch `codex/p5-blessings-pool-494` starts there. Continue from the [free Heroic Intervention decline](../development/p5-heroic-decline-494.md) on Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep default 49.3.0.
+
+### Implementation
+
+- [ ] Label the active player’s verified World Eaters round-two choice. Show the current dice, base count, Bloodshed points spent, Idol sources and number of units using the same viewer’s request. Do not compute eligibility or roll dice locally.
+- [ ] Annotate each issued Blessing with the actual faces referenced by Core. Keep No Blessing available. Preserve issued ordering, identities and immediate finite submission. Keep generic choices when annotations cannot be verified. Hide the details during refresh and handoff.
+- [ ] Exercise invalid and stale data. Verify this offer after A’s free Heroic decline in both a dedicated Unreal test and a separate packaged game. Stop without answering the Blessings choice.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline tests, launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and Heroic494 with the new pool assertions.
+- [ ] **P5-BLS1-V1 — Read the pool.** Decline Heroic Intervention once for free. Verify HTTP 200 and commitment. Check two units, nine faces, eight base dice, zero Bloodshed and one Idol. Check the option labels and displayed dice against Core’s issued indexes. Leave all options untouched.
+- [ ] **P5-BLS1-V2 — Protect the choice.** Refresh. Hand off to B, check the private waiting view, then return to A. Check that the same dice and options return. Verify the two histories and leave the choice unanswered.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-blessings-pool-494.md). Both block merge. Record UTC, tester, source, executable and Core identities, observed dice and costs, and private captures. No owner retest is required. The second player's pool, applying a Blessing and Linux remain open.
 
 ## P4-FRESH2 — Play a full opening turn with both reserve units and no attacks
 
