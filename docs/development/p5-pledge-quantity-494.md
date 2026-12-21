@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5pledge494-client-executable.txt -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p5pledge494-native.json) and [P5-QTY1-V1 and V2](../plans/evidence/2026-12-21-p5pledge494-visible.json) passed. Reproduction is optional.
+
 ## P5-QTY1-V1 — Check entry and cancellation
 
 1. Open the printed session as A with **Open existing session**. Check 0 CP and 0 VP each. At 1201 × 721 check the blank input. Verify you cannot review an empty value, `-1`, `1.5` or `9007199254740992`. Select all and replace the entry between attempts.

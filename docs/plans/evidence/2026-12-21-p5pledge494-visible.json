@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "c82df5a2e277122a3fb0026afe2904ec42f55efe",
+  "criteria": "78fed111aa0699c8731010d73bde2d4357ab92fb",
+  "runtimeSource": "ff6fbf3ea151b0a8fd6bc891557d8c0480eaace0",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1004127921,
+    "executableSha256": "2b1087d47f5eec638f67c2217fe782c7cc35a16e8c21d5b3bb24a4fa05be6296",
+    "inventory": {
+      "privatePath": ".local/development/p5pledge494-outside-copy.json",
+      "sha256": "87d4cc0e63657584368acc3c784904f0db85584f9bf5e8d652a4abbe15e78ab5"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5pledge494-package-result.json",
+      "sha256": "f8eb37410e5a2b0fa44dc551d08c975220540b93a0f94fcb621ee3a677b43881"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "38907f4c4f9d1e0f3459cf768311501d827e9d5c",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5pledge494-visible-20261221T124512Z-47c6cb88f0fa4a30990ce7561c1dab6a/result.json",
+    "sha256": "76822d6be560c3844b7f865c51180146499db5e611fc10fa07eb8d2223345458"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T12:45:12.6751829Z",
+    "finishedUtc": "2026-12-21T12:48:53.1079106Z",
+    "gameLifetimeSeconds": 217.8255109,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 41,
+    "index": {
+      "privatePath": ".local/development/p5pledge494-visible-captures/index.json",
+      "sha256": "514b81bb0f8fc2375a0387a9d562ae11f990b0964c2291d71187df6ffb85b36e"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5pledge494-screen-verify.json",
+    "sha256": "fc9b0a22866d421c75c505aeb74adea1cec6c1d25fa34ba97a726272ae19b509"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5pledge494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T12:48:54.9389396Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5pledge494-visible-20261221T124512Z-47c6cb88f0fa4a30990ce7561c1dab6a/native.log",
+    "sha256": "31f8227bfe0c2c7faef642adfe3a095fc639ecd7197265a6d285f48b272b8cbe"
+  },
+  "closeMarkers": 1,
+  "P5-QTY1-V1": "At 1201×721 Review stayed disabled for blank, -1, 1.5 and 9007199254740992. A double-click on Review showed A’s Fulgrim and 0 enemy units without submitting. Cancel cleared zero. Review showed all digits of 9007199254740991 and Refresh cleared it. A reviewed 1 and passed to B through the privacy curtain. B waited without input. A returned to a blank field, revision 46, 0 CP and 0 VP each and no accepted actions.",
+  "P5-QTY1-V2": "A reviewed and confirmed 1 once. Session showed HTTP 200 and one accepted, committed action at revision 54. Both Warlords had 16 of 16 wounds in the inspector. Each player had 1 CP and 0 VP. A’s Punishment choice for the enemy Fulgrim remained unanswered and B waited.",
+  "limits": "Windows x64 with Core 49.4.0. A’s first-round pledge in a two-Warlord game. No later pledge, Punishment selection, additional faction or Linux claim."
+}
