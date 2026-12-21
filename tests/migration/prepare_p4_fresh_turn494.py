@@ -1,7 +1,8 @@
 """Read both players of a fresh Unreal Create a game on Core 49.4.0 at 127.0.0.1:19159.
 
-Use --prepare before A chooses Fixed missions. Use --verify after A completes
-Shooting, with B's first Movement selection unanswered. Both modes only GET.
+Use --prepare before A chooses Fixed missions, --checkpoint after A's Normal
+Move and --verify after A completes Shooting. Leave B's first Movement
+selection unanswered. All modes only GET. Keep the movement file private too.
 Keep the absolute .local/p4turn494-<32 lowercase hex>.json receipt private.
 """
 
@@ -370,7 +371,7 @@ def prepare():
     return dict(session_id=session, version=ow.VERSION, build=ow.BUILD, baseline=baseline)
 
 
-def verify(saved):
+def baseline_for(saved):
     session, baseline = saved["session_id"], saved["baseline"]
     hashes = ("projection", "decision", "roster", "vp")
     require(set(saved) == {"session_id", "version", "build", "baseline"} and re.fullmatch(fresh.SESSION, session)
@@ -381,13 +382,57 @@ def verify(saved):
                 and type(row["revision"]) is int and row["revision"] > 0
                 and row["cursor"].strip() and len(row["cursor"]) <= 2048
                 and all(re.fullmatch(fresh.SHA, row[k]) for k in hashes), "invalid viewer receipt")
+    return session, baseline
+
+
+def checkpoint(saved):
+    # A full turn can outlive Core's 128-revision retention window. Capture
+    # the opening events while both original viewer cursors still work.
+    session, baseline = baseline_for(saved)
+    pages = {}
+    for viewer, old in baseline.items():
+        meta = fresh.get(viewer, f"/sessions/{session}")
+        ow.metadata(meta, session, viewer)
+        status = meta["lifecycle_status"]
+        require(status["status_kind"] == "waiting_for_decision" and status["actor_id"] == A
+                and status["decision_type"] == UNIT, "expected A's unit selection after the Normal Move")
+        row = dict(revision=meta["session_revision"], cursor=meta["event_cursor"])
+        require(0 < row["revision"] - old["revision"] <= 500, "wrong movement revision")
+        events = fresh.history(session, viewer, old, row, meta)
+        moves = [e["payload"] for e in events if e["event_type"] == "movement_activation_completed"]
+        require(len(moves) == 1 and moves[0]["unit_instance_id"] == SCOUT[A]
+                and moves[0]["movement_phase_action"] == "normal_move"
+                and sum(e["event_type"] == "movement_unit_selected" for e in events) == 1,
+                "expected the Normal Move before either reserve selection")
+        pages[viewer] = dict(row, viewer=viewer, events=events)
+    return dict(baseline=digest(saved), pages=pages)
+
+
+def verify(saved, moved=None):
+    session, baseline = baseline_for(saved)
     counts = {}
+    if moved is not None:
+        require(moved["baseline"] == digest(saved) and set(moved["pages"]) == set(PLAYERS),
+                "movement checkpoint does not match receipt")
     for viewer, old in baseline.items():
         current, view, units = snapshot(session, viewer, after=True)
         require(0 < current["revision"] - old["revision"] <= 500 and current["projection"] != old["projection"]
                 and current["roster"] == old["roster"] and current["vp"] == old["vp"],
                 "stale projection or changed roster or VP")
-        events = fresh.history(session, viewer, old, current, view)
+        start = old
+        events = []
+        if moved is not None:
+            start = moved["pages"][viewer]
+            events = start["events"]
+            require(start["viewer"] == viewer and type(start["revision"]) is int
+                    and old["revision"] < start["revision"] < current["revision"]
+                    and start["cursor"].strip() and len(start["cursor"]) <= 2048
+                    and isinstance(events, list) and len(events) == start["revision"] - old["revision"],
+                    "wrong movement checkpoint")
+        events = events + fresh.history(session, viewer, start, current, view)
+        require(len({e["event_id"] for e in events}) == len(events)
+                and all(e["event_id"].strip() and type(e["sequence_number"]) is int and e["sequence_number"] == index
+                        for index, e in enumerate(events, old["revision"] + 1)), "event gap or duplicate")
         counts[viewer] = check_events(events, old, view, units)
     # Count each committed player decision once. The started baseline and the
     # client's separate receipt cover start, which is not a player decision.
@@ -398,9 +443,10 @@ def main(argv=None):
     parser = fresh.PrivateParser(description=__doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--prepare", type=Path)
+    mode.add_argument("--checkpoint", type=Path)
     mode.add_argument("--verify", type=Path)
     args = parser.parse_args(argv)
-    path = args.prepare or args.verify
+    path = args.prepare or args.checkpoint or args.verify
     require(path.is_absolute() and re.fullmatch(r"p4turn494-[0-9a-f]{32}\.json", path.name)
             and path.parent == LOCAL == LOCAL.resolve() and path.resolve() == path, "invalid private receipt path")
     for key in TOKENS.values():
@@ -414,7 +460,22 @@ def main(argv=None):
         print("Both initial views recorded after start. A's first choice is unanswered.")
     else:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        verify(json.loads(path.read_bytes()))
+        saved = json.loads(path.read_bytes())
+        boundary = path.with_suffix(".moved.json")
+        require(boundary.resolve() == boundary and not boundary.is_symlink(), "invalid movement file")
+        if args.checkpoint:
+            require(not boundary.exists(), "movement checkpoint already exists")
+            pages = checkpoint(saved)
+            with boundary.open("x", encoding="utf-8") as stream:
+                json.dump(pages, stream, allow_nan=False)
+            print("Both movement histories recorded. Both reserve selections are still unanswered.")
+            return
+        moved = None
+        if boundary.exists():
+            require(boundary.is_file() and boundary.stat().st_size <= 20 * 1024 * 1024, "invalid movement file")
+            moved = json.loads(boundary.read_bytes())
+            require(isinstance(moved, dict), "invalid movement checkpoint")
+        verify(saved, moved)
         print("PASS - both histories confirm 21 decisions, A's Normal Move, B's decline, skipped Scouts, "
               "2 CP and 0 VP each, and B's unanswered Movement choice.")
 

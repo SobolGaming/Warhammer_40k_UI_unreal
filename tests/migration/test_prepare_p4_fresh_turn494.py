@@ -180,14 +180,33 @@ class FreshTurnTests(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, env, clear=True))
         self.http = self.enterContext(patch.object(check.http.client, "HTTPConnection"))
 
-    def observe(self, mode):
+    def split(self, p):
+        data = self.players[p]
+        i = next(i for i, e in enumerate(data.events) if e["event_type"] == "movement_activation_completed") + 1
+        cursor = "moved-" + p
+        revision = data.delta["from_revision"] + i
+        status = dict(data.after[0]["lifecycle_status"], actor_id=A, decision_type=check.UNIT)
+        meta = dict(data.after[0], session_revision=revision, event_cursor=cursor, lifecycle_status=status)
+        page = dict(data.delta, to_revision=revision, next_cursor=cursor, events=data.events[:i])
+        rest = dict(data.delta, from_revision=revision, supplied_cursor=cursor, events=data.events[i:])
+        return meta, page, rest
+
+    def observe(self, mode, *, split=False):
         expected, replies = [], []
         for p, data in self.players.items():
+            if mode == "--checkpoint":
+                meta, page, _ = self.split(p)
+                replies.extend([meta, page])
+                paths = ["", "/events?cursor=" + data.before[0]["event_cursor"] + "&limit=500"]
+                expected.extend((p, "/sessions/" + SESSION + suffix) for suffix in paths)
+                continue
             replies.extend(data.before if mode == "--prepare" else data.after)
             paths = ["", "/projection"]
             if mode == "--verify":
-                paths.append("/events?cursor=" + data.before[0]["event_cursor"] + "&limit=500")
-                replies.append(data.delta)
+                delta = self.split(p)[2] if split else data.delta
+                cursor = "moved-" + p if split else data.before[0]["event_cursor"]
+                paths.append("/events?cursor=" + cursor + "&limit=500")
+                replies.append(delta)
             expected.extend((p, "/sessions/" + SESSION + suffix) for suffix in paths)
         self.http.reset_mock()
         connection = self.http.return_value
@@ -205,6 +224,42 @@ class FreshTurnTests(unittest.TestCase):
             self.assertEqual(call.args, ("GET", path))
             self.assertEqual(call.kwargs, dict(headers={"Authorization": "Bearer test-" + player}))
         return output.getvalue()
+
+    def test_two_pages_per_viewer_without_replaying_a_choice(self):
+        self.observe("--prepare")
+        self.observe("--checkpoint")
+        pages = self.path.with_suffix(".moved.json").read_bytes()
+        self.assertNotIn(b"test-player", pages)
+        with self.assertRaisesRegex(SystemExit, "already exists"):
+            self.observe("--checkpoint")
+        self.assertIn("21 decisions", self.observe("--verify", split=True))
+        self.assertEqual(pages, self.path.with_suffix(".moved.json").read_bytes())
+
+    def test_checkpoint_must_follow_only_the_normal_move(self):
+        self.observe("--prepare")
+        with patch.dict(payloads(self.b, "movement_activation_completed")[0], unit_instance_id=DEEP):
+            with self.assertRaisesRegex(SystemExit, "expected the Normal Move"):
+                self.observe("--checkpoint")
+        self.assertFalse(self.path.with_suffix(".moved.json").exists())
+
+    def test_checkpoint_binding_gap_and_duplicate_event(self):
+        self.observe("--prepare")
+        self.observe("--checkpoint")
+        path = self.path.with_suffix(".moved.json")
+        saved = json.loads(path.read_bytes())
+        first = saved["pages"][A]
+        for field, key, value in (
+            (saved, "baseline", "different"),
+            (first, "viewer", B),
+            (first, "revision", first["revision"] - 1),
+            (first, "cursor", "other"),
+            (first["events"][-1], "sequence_number", 1),
+            (first["events"][-1], "event_id", self.a.events[-1]["event_id"]),
+        ):
+            with self.subTest(key=key), patch.dict(field, {key: value}):
+                path.write_text(json.dumps(saved), encoding="utf-8")
+                with self.assertRaises(SystemExit):
+                    self.observe("--verify", split=True)
 
     def test_only_player_gets_from_started_game_through_b_movement(self):
         self.observe("--prepare")

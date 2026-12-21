@@ -22,7 +22,7 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 - [ ] Obtain independent CODE and requirements reviews. Run verifier and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the fresh turn through Unreal automation.
 - [ ] **P4-FRESH2-V1 — Create and deploy.** Use Create a game. Choose Fixed secondaries, declare both reserves and deploy five Scouts each. Check privacy through handoffs, formation and facing for each side and four unplaced models.
-- [ ] **P4-FRESH2-V2 — Finish the turn.** Complete redeploys and prebattle. Move A’s Scouts. Check both reserve descriptions, keep both off-board, pass to B for a free decline and back to A to skip Shooting. Verify HTTP 200 and commitment, points, unchanged wounds, B’s choice and both histories.
+- [ ] **P4-FRESH2-V2 — Finish the turn.** Complete redeploys and prebattle. Move A’s Scouts. Before selecting a reserve, run the [history checkpoint](../development/p4-fresh-turn-494.md#p4-fresh2-v2--finish-the-turn) in terminal 3. Check both reserve descriptions, keep both off-board, pass to B for a free decline and back to A to skip Shooting. Verify HTTP 200 and commitment, points, unchanged wounds, B’s choice and both histories.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p4-fresh-turn-494.md). Both block merge. Use one packaged game window at a time for up to ten minutes each. Record UTC, tester, candidate, package and Core identities, actual actions and private evidence. No owner retest is required. Other opening routes and Linux remain open.
 

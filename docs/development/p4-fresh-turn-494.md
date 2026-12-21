@@ -115,10 +115,17 @@ if ($LASTEXITCODE -ne 0) { throw 'Initial check failed.' }
 
 1. Continue in the same game. If splitting the check between two windows, wait until the deployment is committed and A has the next choice. Close normally, leave the server running, repeat terminal 2, and use **Open existing session** with the same private ID.
 2. A then B choose **Complete redeploys**. A then B choose **Complete prebattle actions**. Check that instructions match the visible offer and private views stay separate. In Movement select A’s placed Scouts and **Normal Move**. Enter the final column above, keep facing 0° and use no waypoints. Check the review and confirm once.
-3. Check the Session outcome for HTTP 200, accepted and committed. Check 1 CP each, five moved Scouts, the opposing Scouts and two remaining reserve choices. Select the Deep Strike unit. Check its name, type and model count and that it stays off-board. Submit **Remain Stationary**. Repeat for Strategic Reserves. Check ten models on the board.
-4. Pass to B. Review and confirm the free Fire Overwatch decline once. Pass to A. Check that completing Shooting will skip the Scouts. Submit completion once. Verify a committed command in Session with HTTP 200. A should wait for B.
-5. Pass to B and check B’s own Scout squad is available in Movement. Leave it unanswered. Check 2 CP and 0 VP each, ten healthy models and four off-board.
-6. Close normally. In terminal 3 run the final check. Stop the server with Enter in terminal 1.
+3. Check the Session outcome for HTTP 200, accepted and committed. Check 1 CP each, five moved Scouts, the opposing Scouts and two remaining reserve choices. Before picking a reserve, record both histories in terminal 3 using the following command. Core can expire earlier cursors after 128 revisions. Keep both private files together.
+
+```powershell
+& ./.local/core-49.4.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_fresh_turn494.py --checkpoint $receiptPath
+if ($LASTEXITCODE -ne 0) { throw 'History checkpoint failed.' }
+```
+
+4. Select the Deep Strike unit. If Core offers Ingress alongside Remain Stationary, leave Ingress unused. Check its name, type and model count and that it stays off-board. Submit **Remain Stationary**. Repeat for Strategic Reserves. Check ten models on the board.
+5. Pass to B. Review and confirm the free Fire Overwatch decline once. Pass to A. Check that completing Shooting will skip the Scouts. Submit completion once. Verify a committed command in Session with HTTP 200. A should wait for B.
+6. Pass to B and check B’s own Scout squad is available in Movement. Leave it unanswered. Check 2 CP and 0 VP each, ten healthy models and four off-board.
+7. Close normally. In terminal 3 run the final check. Stop the server with Enter in terminal 1.
 
 ```powershell
 & ./.local/core-49.4.0/Scripts/python.exe -I -B ./tests/migration/prepare_p4_fresh_turn494.py --verify $receiptPath
