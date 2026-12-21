@@ -565,6 +565,7 @@ public:
                     if (V.RequestType == TEXT("select_movement_unit")) { return FText::FromString(TEXT("Choose a unit to move")); }
                     if (V.RequestType.Equals(TEXT("select_fight_activation"), ESearchCase::CaseSensitive))
                     { return FText::FromString(TEXT("Choose a fighter")); }
+                    if (V.CurrentHeroicCharge()) { return FText::FromString(TEXT("Into the Fray   /   Charge")); }
                     if (V.RequestType.Equals(TEXT("select_charging_unit"), ESearchCase::CaseSensitive))
                     { return FText::FromString(TEXT("Choose a charging unit")); }
                     if (V.RequestType.Equals(TEXT("select_shooting_unit"), ESearchCase::CaseSensitive))
@@ -595,7 +596,6 @@ public:
                     if (V.CurrentBlessings()) { return FText::FromString(TEXT("Blessings of Khorne")); }
                     if (V.CurrentPunishment()) { return FText::FromString(TEXT("Punishment")); }
                     if (V.CurrentAbilityModes()) { return FText::FromString(TEXT("Choose an ability mode")); }
-                    if (V.CurrentHeroicCharge()) { return FText::FromString(TEXT("Into the Fray   /   Charge")); }
                     if (V.CurrentUnshakeable()) { return FText::FromString(TEXT("Unshakeable Opponents")); }
                     if (V.TacticalDraw.IsSet()) { return FText::FromString(TEXT("Draw Tactical missions")); }
                     if (V.ScoutAttackRoll.IsSet())
