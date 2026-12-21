@@ -921,14 +921,23 @@ namespace LiveCoreOverwatchTest
 FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId);
 }
 
-static bool CheckPaidStratagem494(FAutomationTestBase& Test, bool bOverwatch)
+namespace LiveCoreHeroicTest
+{
+FString PaidProjection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId);
+}
+
+enum class EPaidReaction494 : uint8 { Overwatch, Counter, IntoTheFray };
+
+static bool CheckPaidStratagem494(FAutomationTestBase& Test, EPaidReaction494 Reaction)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
     namespace Wire = Warhammer::Migration::E01;
     FString Legacy, Id;
     if (!LoadActivePlayerMetadata(Test, Legacy, Id)) { return false; }
+    const bool bOverwatch = Reaction == EPaidReaction494::Overwatch;
+    const bool bFray = Reaction == EPaidReaction494::IntoTheFray;
     const TCHAR* Viewer = bOverwatch ? TEXT("player-b") : TEXT("player-a");
-    const TCHAR* Name = bOverwatch ? TEXT("Fire Overwatch") : TEXT("Counteroffensive");
+    const TCHAR* Name = bFray ? TEXT("Into the Fray") : bOverwatch ? TEXT("Fire Overwatch") : TEXT("Counteroffensive");
     if (bOverwatch) { Legacy.ReplaceInline(TEXT("player-a"), Viewer); }
     FString Active = Legacy;
     Active.ReplaceInline(TEXT("49.3.0"), TEXT("49.4.0"));
@@ -938,7 +947,8 @@ static bool CheckPaidStratagem494(FAutomationTestBase& Test, bool bOverwatch)
     Wire::FReadError Error;
     if (!Test.TestTrue(TEXT("Synthetic player metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
     const FString Game = Metadata->GetStringField(TEXT("game_id"));
-    const FString Projection = bOverwatch ? LiveCoreOverwatchTest::Projection(Test, Id, Game) :
+    const FString Projection = bFray ? LiveCoreHeroicTest::PaidProjection(Test, Id, Game) :
+        bOverwatch ? LiveCoreOverwatchTest::Projection(Test, Id, Game) :
         LiveCoreCounterTest::Projection(Test, Id, Game);
     if (Projection.IsEmpty()) { return false; }
 
@@ -955,14 +965,15 @@ static bool CheckPaidStratagem494(FAutomationTestBase& Test, bool bOverwatch)
         Access::ProjectionReply(Client.Get(), 200, Projection);
         const auto& State = Client->GetState();
         FLiveCoreStratagemReview Review;
+        const auto Begin = [&]() { return bFray ? Review.BeginIntoTheFray(State) : Review.Begin(State); };
         if (!Test.TestTrue(TEXT("The responder can review once without submitting"), Attempts.Num() == 2 && !Review.Confirm(*Client) &&
-            Review.Begin(State) && Review.Matches(State) && State.PublicPoints && (bOverwatch ? State.PublicPoints->CommandB == 1 : State.PublicPoints->CommandA == 2)))
+            Begin() && Review.Matches(State) && State.PublicPoints && (bOverwatch ? State.PublicPoints->CommandB == 1 : State.PublicPoints->CommandA == 2)))
         { return false; }
         Review.Cancel();
         Test.TestTrue(TEXT("Cancel spends nothing and sends nothing"), !Review.Confirm(*Client) && Attempts.Num() == 2 &&
             (bOverwatch ? State.PublicPoints->CommandB == 1 : State.PublicPoints->CommandA == 2) && State.CurrentDecline() && State.AcceptedActionCount == 0);
         const auto Previous = State.CurrentDecline();
-        Review.Begin(State);
+        if (!Test.TestTrue(TEXT("Review before refresh"), Begin())) { return false; }
         Client->Refresh();
         Access::ProjectionReply(Client.Get(), 200, Projection);
         Test.TestTrue(TEXT("Even an unchanged refresh needs fresh review"), !Review.Confirm(*Client) &&
@@ -975,21 +986,21 @@ static bool CheckPaidStratagem494(FAutomationTestBase& Test, bool bOverwatch)
             Default->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, Viewer);
             Access::ExistingReply(Default.Get(), 200, Legacy, Id);
             Access::MutableState(Default.Get()) = State;
-            Test.TestTrue(TEXT("Default client cannot submit the same 49.4 offer"), Review.Begin(State) &&
+            Test.TestTrue(TEXT("Default client cannot submit the same 49.4 offer"), Begin() &&
                 !Review.Confirm(*Default) && Attempts.Num() == 5);
             Default->Shutdown();
         }
 
         Attempts.Reset();
         const auto Offer = State.CurrentDecline();
-        if (!Test.TestTrue(TEXT("One explicit confirmation"), Offer && Review.Begin(State) && Review.Confirm(*Client)))
+        if (!Test.TestTrue(TEXT("One explicit confirmation"), Offer && Begin() && Review.Confirm(*Client)))
         { return false; }
         const FString Original = Access::PendingBody(Client.Get());
         Wire::FCommandEnvelope Command;
         if (!Test.TestTrue(TEXT("One player command, no stale control"), Attempts.Num() == 1 &&
             Attempts[0].bMutation && !Attempts[0].bAdministrator && Attempts[0].Verb == TEXT("POST") &&
             Attempts[0].Path == TEXT("/sessions/") + Id + TEXT("/commands") && !Review.Confirm(*Client) &&
-            !Review.Begin(State) && !State.CurrentDecline() && !State.PublicPoints && !State.bDisplayDeclineSnapshot &&
+            !Begin() && !State.CurrentDecline() && !State.PublicPoints && !State.bDisplayDeclineSnapshot &&
             !Client->DeclineStratagem(*Offer) && !Client->BeginPlayerHandoff() &&
             Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
             Command.ExpectedSessionRevision == Offer->Revision && Command.RequestId &&
@@ -1033,7 +1044,7 @@ static bool CheckPaidStratagem494(FAutomationTestBase& Test, bool bOverwatch)
                     State.bLastCommandCommitted == (Reply == EReply::Recorded) && State.AcceptedActionCount == 0 &&
                     State.LastHttpStatus == 422 && State.Error.Contains(TEXT("proposal_invalid")) &&
                     State.Status.Contains(Name) && State.SessionRevision == Revision &&
-                    !Client->BeginPlayerHandoff() && Attempts.Num() == 1 && !Review.Begin(State));
+                    !Client->BeginPlayerHandoff() && Attempts.Num() == 1 && !Begin());
                 Client->Shutdown();
                 continue;
             }
@@ -1054,7 +1065,7 @@ static bool CheckPaidStratagem494(FAutomationTestBase& Test, bool bOverwatch)
         Client->Refresh();
         Test.TestTrue(TEXT("No usable receipt keeps only reconciliation"), State.bUnknown && State.bCanReconcile &&
             !State.bLastCommandHasOutcome && !State.bLastCommandAccepted && State.AcceptedActionCount == 0 &&
-            State.SessionRevision == Offer->Revision && !State.CurrentDecline() && !Review.Begin(State) &&
+            State.SessionRevision == Offer->Revision && !State.CurrentDecline() && !Begin() &&
             !Client->BeginPlayerHandoff() && Attempts.Num() == 1);
         Client->ReconcileUnknown();
         Test.TestTrue(TEXT("Only explicit reconciliation repeats the original bytes"), Attempts.Num() == 2 &&
@@ -1065,18 +1076,25 @@ static bool CheckPaidStratagem494(FAutomationTestBase& Test, bool bOverwatch)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFrayReceipt494Test,
+    "Warhammer.LiveCore.Unit.Charge.IntoTheFrayReceipt494", CreationFlags)
+bool FLiveCoreFrayReceipt494Test::RunTest(const FString& Parameters)
+{
+    return CheckPaidStratagem494(*this, EPaidReaction494::IntoTheFray);
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCounterUse494Test,
     "Warhammer.LiveCore.Unit.Fight.CounterUse494", CreationFlags)
 bool FLiveCoreCounterUse494Test::RunTest(const FString& Parameters)
 {
-    return CheckPaidStratagem494(*this, false);
+    return CheckPaidStratagem494(*this, EPaidReaction494::Counter);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchUse494Test,
     "Warhammer.LiveCore.Unit.Overwatch.Use494", CreationFlags)
 bool FLiveCoreOverwatchUse494Test::RunTest(const FString& Parameters)
 {
-    return CheckPaidStratagem494(*this, true);
+    return CheckPaidStratagem494(*this, EPaidReaction494::Overwatch);
 }
 
 namespace LiveCoreChargeDeclineTest

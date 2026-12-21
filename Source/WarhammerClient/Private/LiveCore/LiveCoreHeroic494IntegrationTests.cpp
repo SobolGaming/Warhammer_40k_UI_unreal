@@ -40,7 +40,7 @@ public:
             LiveCoreProtocol::ReviewableStratagem(State) || !State.PublicPoints ||
             Warhammer::LiveCore::PublicPointsSummary(State).IsEmpty() ||
             State.PublicPoints->CommandA != 2 || State.PublicPoints->CommandB != 2)
-        { return Finish(TEXT("Expected the current player view, 2 CP each and no paid target or unrelated command.")); }
+        { return Finish(TEXT("Expected the current player view, 2 CP each and no unrelated command.")); }
         if (Step != EStep::ResultA && !NoReceipt(State))
         { return Finish(TEXT("Unexpected command before confirmation or across handoff.")); }
 
@@ -106,7 +106,7 @@ private:
             !FLiveCoreSnap494TestAccess::SameGame(*Session, Offer->GameId) || !Exact(Offer->SessionId, Id) ||
             !Exact(Offer->ViewerId, PlayerA) || !Exact(Offer->RequestId, State.RequestId) ||
             Offer->Revision != State.ProjectionRevision || Offer->ProjectionVersion != State.ProjectionVersion ||
-            !LiveCoreProtocol::CanDeclineHeroic(State))
+            !LiveCoreProtocol::CanDeclineHeroic(State) || !LiveCoreProtocol::ReviewableIntoTheFray(State))
         { return Finish(TEXT("A needs the current Heroic Intervention offer with 1 CP base cost and a free decline.")); }
         if (Step == EStep::OpenA)
         {
@@ -122,7 +122,8 @@ private:
         else if (!HeldOffer || HeldOffer == Offer || Stale.Matches(State) || Stale.Confirm(*Session) ||
             State.bBusy || Requests.Posts || !NoReceipt(State))
         { return Finish(TEXT("An earlier review survived handoff or refresh.")); }
-        if (!Review.Begin(State) || !Review.Matches(State) || State.bBusy || Requests.Posts || !NoReceipt(State))
+        if (!Review.Begin(State) || !Review.Matches(State) || Review.MatchesIntoTheFray(State) ||
+            State.bBusy || Requests.Posts || !NoReceipt(State))
         { return Finish(TEXT("A could not review the current free decline without sending it.")); }
 
         // Hold the old offer alive to exercise stale callbacks even when a handoff reuses a delivery number.

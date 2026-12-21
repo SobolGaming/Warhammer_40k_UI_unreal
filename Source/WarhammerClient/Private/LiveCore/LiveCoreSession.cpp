@@ -27,6 +27,19 @@ struct FLiveCoreStratagemBinding
     FLiveCoreStratagemTarget Target;
 };
 
+struct FLiveCoreFrayBinding
+{
+    struct FMember
+    {
+        FString ModelId;
+        FString UnitId;
+        FString Owner;
+        int32 Wounds;
+    };
+    FLiveCoreStratagemBinding Proposal;
+    TArray<FMember> Members;
+};
+
 namespace
 {
 namespace E01 = Warhammer::Migration::E01;
@@ -4553,9 +4566,68 @@ bool PaidStratagemPolicy(const TSharedPtr<FJsonObject>& Policy)
         Flag(TEXT("allow_battle_shocked_targets"), false);
 }
 
+// The request does not enumerate legal targets. Identify the one supported
+// friendly proposal from the viewer’s three visible, ordinary rules units.
+// Core alone decides eligibility, cost, charge options and movement.
+TSharedPtr<const FLiveCoreFrayBinding> FrayBinding(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Models, const TSharedPtr<FJsonObject>& Context,
+    const TSharedPtr<FJsonObject>& Catalog, const FLiveCoreState& State, int32 Cost)
+{
+    const auto Units = Object(Projection, TEXT("unit_display_by_id"));
+    const auto Cards = Object(Projection, TEXT("model_display_by_id"));
+    const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+    const TArray<TSharedPtr<FJsonValue>>* Refs = nullptr;
+    if (!Array(BoardUI, TEXT("legal_candidate_refs"), Refs) || Refs->Num() != 1 || (*Refs)[0]->Type != EJson::Object) { return {}; }
+    const auto Ref = (*Refs)[0]->AsObject();
+    if (!IsString(Ref, TEXT("reference_kind"), TEXT("decision_option")) || Ref->Values.Num() != 2 ||
+        !IsString(Ref, TEXT("reference_id"), TEXT("submit_parameterized_payload")) ||
+        !Exact(State.ViewerPlayerId, TEXT("player-a")) || !IsString(Context, TEXT("active_player_id"), TEXT("player-b")) ||
+        !MatchesInteger(Context, TEXT("battle_round"), 1) || !ExactStrings(Projection, TEXT("public_stratagem_use_records"), {}) ||
+        !IsString(BoardUI, TEXT("request_id"), *State.RequestId) || !ExactStrings(BoardUI, TEXT("selected_or_acting_entity_ids"), {}) ||
+        !State.PublicPoints || State.PublicPoints->CommandA != 2 || State.PublicPoints->CommandB != 2 || Cost != 2 ||
+        State.Models.Num() != 3 || State.UnplacedModelCount || !Models || Models->Values.Num() != 3 ||
+        !Units || Units->Values.Num() != 3 || !Cards || Cards->Values.Num() != 3) { return {}; }
+
+    auto Result = MakeShared<FLiveCoreFrayBinding>();
+    TSet<FString> Ids, LordOwners;
+    FString Hero;
+    for (const auto& Item : State.Models)
+    {
+        const auto Model = Object(Models, *Item.Id);
+        const auto Card = Object(Cards, *Item.Id);
+        FString Rules;
+        // PlacedUnitId is a consistency check on the visible membership join.
+        // The proposal uses only Core's explicit rules_unit_instance_id.
+        if (!String(Model, TEXT("rules_unit_instance_id"), Rules) || !SafeId(Rules) ||
+            !IsString(Model, TEXT("unit_instance_id"), *Rules) || !Exact(Item.PlacedUnitId, Rules) ||
+            !SafeId(Item.Id) || !KnownPlayer(Item.OwnerPlayerId) || Ids.Contains(Item.Id) ||
+            Ids.Contains(Rules) || Item.Id == Rules) { return {}; }
+        Ids.Add(Item.Id);
+        Ids.Add(Rules);
+        const auto Unit = Object(Units, *Rules);
+        const bool bHero = IsString(Unit, TEXT("datasheet_id"), TEXT("000002622"));
+        const TCHAR* Sheet = bHero ? TEXT("000002622") : TEXT("000002642");
+        const int32 Wounds = bHero ? 5 : 24;
+        if (!ExactStrings(Unit, TEXT("model_instance_ids"), {*Item.Id}) ||
+            !IsString(Unit, TEXT("datasheet_id"), Sheet) || !IsString(Card, TEXT("datasheet_id"), Sheet) ||
+            !Item.Wounds || Item.Wounds->Starting != Wounds || Item.Wounds->Remaining != Wounds) { return {}; }
+        if (bHero)
+        {
+            if (!Hero.IsEmpty() || !Exact(Item.OwnerPlayerId, State.ViewerPlayerId)) { return {}; }
+            Hero = Rules;
+        }
+        else { LordOwners.Add(Item.OwnerPlayerId); }
+        Result->Members.Add(FLiveCoreFrayBinding::FMember{Item.Id, Rules, Item.OwnerPlayerId, Wounds});
+    }
+    if (Hero.IsEmpty() || LordOwners.Num() != 2) { return {}; }
+    Result->Proposal = FLiveCoreStratagemBinding{Context, Catalog, {Hero, Cost}};
+    return Result;
+}
+
 // Heroic Intervention is offered to the opponent while Charge is suspended.
 // The catalog describes possible uses. A free decline never binds a unit or mode.
-TSharedPtr<const FLiveCoreHeroicOffer> HeroicOffer(const TSharedPtr<FJsonObject>& Pending,
+TSharedPtr<const FLiveCoreHeroicOffer> HeroicOffer(const TSharedPtr<FJsonObject>& Projection,
+    const TSharedPtr<FJsonObject>& Pending, const TSharedPtr<FJsonObject>& Models,
     const FString& SessionId, const FString& GameId, const FLiveCoreState& State)
 {
     const auto Payload = Object(Pending, TEXT("payload"));
@@ -4611,6 +4683,8 @@ TSharedPtr<const FLiveCoreHeroicOffer> HeroicOffer(const TSharedPtr<FJsonObject>
     Offer->bDiagnostic = false;
     Offer->GameId = GameId;
     Offer->BaseCost = static_cast<int32>(Cost);
+    // The exact two-mode catalog above fixes Into the Fray's additional cost at 1 CP.
+    Offer->IntoTheFray = FrayBinding(Projection, Models, Context, Record, State, Offer->BaseCost + 1);
     return Offer;
 }
 
@@ -10228,7 +10302,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 {
                     if (bCharge)
                     {
-                        Candidate.HeroicIntervention = HeroicOffer(Pending, SessionId, ExpectedGameId, Candidate);
+                        Candidate.HeroicIntervention = HeroicOffer(P, Pending, Models, SessionId, ExpectedGameId, Candidate);
                         if (Candidate.HeroicIntervention)
                         { Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::HeroicIntervention; }
                     }
@@ -10925,6 +10999,28 @@ bool CanDeclineHeroic(const FLiveCoreState& State)
         State.Options.IsEmpty() && !State.Deployment && !State.Melee && !State.Shooting;
 }
 
+const FLiveCoreStratagemTarget* ReviewableIntoTheFray(const FLiveCoreState& State)
+{
+    const auto& Offer = State.HeroicIntervention;
+    const auto& Points = State.PublicPoints;
+    if (!CanDeclineHeroic(State) || !Offer->IntoTheFray || !Exact(Offer->ViewerId, TEXT("player-a")) ||
+        !Points || Points->CommandA != 2 || Points->CommandB != 2 || Points->Revision != Offer->Revision ||
+        Points->ProjectionVersion != Offer->ProjectionVersion || !Exact(Points->SessionId, Offer->SessionId) ||
+        !Exact(Points->ViewerPlayerId, Offer->ViewerId) || State.Models.Num() != 3 || State.UnplacedModelCount) { return nullptr; }
+    const auto& Binding = *Offer->IntoTheFray;
+    const auto& Target = Binding.Proposal.Target;
+    if (Target.Cost != 2 || !SafeId(Target.UnitId) || !IsString(Binding.Proposal.Context, TEXT("game_id"), *Offer->GameId))
+    { return nullptr; }
+    for (const auto& Member : Binding.Members)
+    {
+        const auto* Item = State.Models.FindByPredicate([&](const FLiveCoreModel& M) { return Exact(M.Id, Member.ModelId); });
+        if (!Item || !Exact(Item->PlacedUnitId, Member.UnitId) || !Exact(Item->OwnerPlayerId, Member.Owner) ||
+            !Item->Wounds || Item->Wounds->Starting != Member.Wounds || Item->Wounds->Remaining != Member.Wounds)
+        { return nullptr; }
+    }
+    return &Target;
+}
+
 static FString StratagemCommand(const FLiveCoreState& State, const FString& CommandId, const TSharedRef<FJsonObject>& Payload)
 {
     auto Submission = MakeShared<FJsonObject>();
@@ -10964,25 +11060,38 @@ const FLiveCoreStratagemTarget* ReviewableStratagem(const FLiveCoreState& State)
             {*Target.UnitId}) ? &Target : nullptr;
 }
 
-FString MakeStratagemUse(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId)
+static FString BoundStratagemCommand(const FLiveCoreState& State, const FLiveCoreStratagemBinding& Binding,
+    const FString& CommandId, const TSharedPtr<FJsonValue>& Selection)
 {
-    const auto* Reviewed = ReviewableStratagem(State);
-    if (!Reviewed || State.CurrentDecline().Get() != &Offer || !SafeId(CommandId)) { return {}; }
     auto Target = MakeShared<FJsonObject>();
     Target->SetStringField(TEXT("target_kind"), TEXT("friendly_unit"));
-    Target->SetStringField(TEXT("target_player_id"), Offer.ViewerId);
-    Target->SetStringField(TEXT("target_unit_instance_id"), Reviewed->UnitId);
+    Target->SetStringField(TEXT("target_player_id"), State.ViewerPlayerId);
+    Target->SetStringField(TEXT("target_unit_instance_id"), Binding.Target.UnitId);
 
     // Only the five submission fields. Request identity belongs to the command envelope.
     auto Proposal = MakeShared<FJsonObject>();
     Proposal->SetStringField(TEXT("proposal_kind"), TEXT("stratagem_target_binding"));
-    Proposal->SetObjectField(TEXT("context"), Offer.Binding->Context);
-    Proposal->SetObjectField(TEXT("catalog_record"), Offer.Binding->Catalog);
+    Proposal->SetObjectField(TEXT("context"), Binding.Context);
+    Proposal->SetObjectField(TEXT("catalog_record"), Binding.Catalog);
     Proposal->SetObjectField(TEXT("target_binding"), Target);
-    Proposal->SetField(TEXT("effect_selection"), MakeShared<FJsonValueNull>());
+    Proposal->SetField(TEXT("effect_selection"), Selection);
     auto Payload = MakeShared<FJsonObject>();
     Payload->SetObjectField(TEXT("proposal"), Proposal);
     return StratagemCommand(State, CommandId, Payload);
+}
+
+FString MakeStratagemUse(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId)
+{
+    if (!ReviewableStratagem(State) || State.CurrentDecline().Get() != &Offer || !SafeId(CommandId)) { return {}; }
+    return BoundStratagemCommand(State, *Offer.Binding, CommandId, MakeShared<FJsonValueNull>());
+}
+
+FString MakeIntoTheFray(const FLiveCoreState& State, const FLiveCoreHeroicOffer& Offer, const FString& CommandId)
+{
+    if (!ReviewableIntoTheFray(State) || State.HeroicIntervention.Get() != &Offer || !SafeId(CommandId)) { return {}; }
+    auto Mode = MakeShared<FJsonObject>();
+    Mode->SetStringField(TEXT("mode"), TEXT("into_the_fray"));
+    return BoundStratagemCommand(State, Offer.IntoTheFray->Proposal, CommandId, MakeShared<FJsonValueObject>(Mode));
 }
 
 static TSharedRef<FJsonObject> GroundPose(const FVector2D& PositionInches, double FacingDegrees)
@@ -11963,6 +12072,23 @@ bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index
     BeginPlayerCommand(MoveTemp(Command));
     return true;
 }
+bool FLiveCoreSession::SubmitIntoTheFray(const FLiveCoreHeroicOffer& Offer)
+{
+    check(IsInGameThread());
+    if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || bStopped || bCompletedSession ||
+        PendingCommand.IsSet() || ActiveRequest.IsValid() || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
+        !Exact(Offer.GameId, VerifiedGameId)) { return false; }
+    FPendingCommand Command;
+    Command.bIntoTheFray = true;
+    Command.Id = TEXT("unreal-heroic-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Command.ExpectedRevision = State.SessionRevision;
+    Command.Operation = TEXT("submit_parameterized_decision");
+    Command.Body = LiveCoreProtocol::MakeIntoTheFray(State, Offer, Command.Id);
+    if (Command.Body.IsEmpty()) { return false; }
+    BeginPlayerCommand(MoveTemp(Command));
+    return true;
+}
+
 bool FLiveCoreSession::SubmitStratagemUse(const FLiveCoreDeclineOffer& Offer)
 {
     check(IsInGameThread());
@@ -12124,14 +12250,16 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         return;
     }
     // A 49.4 stratagem response produces visible events. The size of the advance belongs to Core.
-    const bool bStratagem494 = (Retained.bStratagemDecline || Retained.bCounterUse || Retained.bOverwatchUse) &&
+    const bool bStratagem494 =
+        (Retained.bStratagemDecline || Retained.bCounterUse || Retained.bOverwatchUse || Retained.bIntoTheFray) &&
         Profile == LiveCoreProtocol::ECoreProfile::Core494;
     if (bStratagem494 &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
             (Outcome.bAccepted && (Outcome.Revision <= Retained.ExpectedRevision ||
-                (Retained.bHeroicDecline && (!Outcome.bCommitted || Status != 200))))))
+                ((Retained.bHeroicDecline || Retained.bIntoTheFray) && (!Outcome.bCommitted || Status != 200))))))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            Retained.bIntoTheFray ? TEXT("Into the Fray receipt has a different game or lacks a committed visible advance.") :
             Retained.bHeroicDecline ? TEXT("Heroic Intervention decline receipt has a different game or lacks a committed visible advance.") :
             Retained.bOverwatchUse ? TEXT("Fire Overwatch receipt has a different game or no visible revision advance.") :
             Retained.bCounterUse ? TEXT("Counteroffensive receipt has a different game or no visible revision advance.") :
@@ -12198,7 +12326,9 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         // This is a known rejection, including when Core journaled it. Never replay it.
         State.bUnknown = false;
         State.bCanReconcile = false;
-        State.Status = Retained.bOverwatchUse
+        State.Status = Retained.bIntoTheFray
+            ? TEXT("Core rejected Into the Fray. Close and reopen the session to inspect the current decision.")
+            : Retained.bOverwatchUse
             ? TEXT("Core rejected Fire Overwatch. Close and reopen the session to inspect the current decision.")
             : Retained.bCounterUse
             ? TEXT("Core rejected Counteroffensive. Close and reopen the session to inspect the current decision.")
