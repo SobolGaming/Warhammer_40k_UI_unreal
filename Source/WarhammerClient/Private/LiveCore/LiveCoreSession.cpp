@@ -6976,7 +6976,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
     }
     if (ModelIds.IsEmpty() || (Offer.RequiresSingleMover() && ModelIds.Num() != 1)) { return {}; }
     const bool bSingleOrdinary = ModelIds.Num() == 1 &&
-        (Offer.IsNormalMove() || Offer.Action == ELiveCoreGroundAction::Deployment);
+        (Offer.IsNormalMove() || Offer.IsAdvance() || Offer.Action == ELiveCoreGroundAction::Deployment);
 
     for (const FString& Id : ModelIds)
     {
@@ -6999,7 +6999,7 @@ TOptional<FLiveCoreDeploymentRequest> DeploymentOffer(const TSharedPtr<FJsonObje
                 Exact(SourceRequest, SourceResult) || Exact(SourceResult, Offer.RequestId) ||
                 !Location || Location->Values.Num() != 2 || !Null(Location, TEXT("reserve_kind")) ||
                 !Null(Location, TEXT("transport_unit_instance_id"))) { return {}; }
-            if (Offer.IsNormalMove())
+            if (Offer.IsNormalMove() || Offer.IsAdvance())
             {
                 const auto Context = Object(Proposal, TEXT("context"));
                 if (!ExactStrings(Context, TEXT("selected_movement_action_grant_hook_ids"), {}) ||
@@ -7087,7 +7087,7 @@ bool FLiveCoreDeploymentRequest::HasPlacementContext() const
             { return !SafeId(Member.ModelId) || !Member.HasSupport(); })) { return false; }
     }
     else if (IsStrategicReserves() && Members.Num() != 1) { return false; }
-    if (HasEllipticalMember() && !IsEllipticalDeployment() && !IsEllipticalNormalMove() && !IsFurySurge()) { return false; }
+    if (HasEllipticalMember() && !IsEllipticalDeployment() && !IsEllipticalNormalMove() && !IsEllipticalAdvance() && !IsFurySurge()) { return false; }
     if ((IsRectangularDeployment() || IsEllipticalDeployment()) &&
         (!SafeId(RequestId) || !SafeId(GameId) || !SafeId(RulesetHash) || !SafeId(ArmyId))) { return false; }
     if (RequiresOrdinaryBoard())
@@ -10248,6 +10248,12 @@ bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId
     }
     OutOutcome = MoveTemp(Candidate); OutError.Reset(); return true;
 }
+bool MatchesMovementReceipt(const FOutcome& Outcome, int32 HttpStatus, const FString& GameId, int64 ExpectedRevision)
+{
+    return !Outcome.bError && !GameId.IsEmpty() && Exact(Outcome.GameId, GameId) &&
+        (!Outcome.bAccepted || (Outcome.bCommitted && HttpStatus == 200 && Outcome.Revision > ExpectedRevision));
+}
+
 bool ApplyKnownCommandOutcome(const FOutcome& Outcome, int32 HttpStatus, bool bPlayerAction, FLiveCoreState& State)
 {
     if (Outcome.bError || Outcome.Revision < State.SessionRevision || Outcome.Revision < 0) { return false; }
@@ -11409,6 +11415,8 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
         PendingCommand.IsSet() || ActiveRequest.IsValid()) { return false; }
     if (State.DecisionPresentation != ELiveCoreDecisionPresentation::Deployment || !State.Deployment.IsSet() ||
         !State.Deployment->Matches(Offer) || !Exact(State.RequestType, Offer.DecisionType()) ||
+        ((Offer.IsRectangularAdvance() || Offer.IsEllipticalAdvance()) &&
+            (VerifiedGameId.IsEmpty() || !Exact(VerifiedGameId, Offer.GameId))) ||
         (Offer.bTwoReachable && (Profile != LiveCoreProtocol::ECoreProfile::Core494 ||
             !Exact(VerifiedGameId, Offer.GameId) || !Offer.ChargeDelivery || Offer.ChargeDelivery->ProjectionVersion != State.ProjectionVersion ||
             Offer.ChargeDelivery != State.Deployment->ChargeDelivery)) ||
@@ -11429,6 +11437,7 @@ bool FLiveCoreSession::SubmitDeployment(const FLiveCoreDeploymentRequest& Offer,
     // Preserve the receipt check if a rejected draft no longer matches the board.
     Command.bArrivalMethods = Offer.ArrivalMethods.IsValid();
     Command.bPairMove = Offer.bTwoReachable;
+    Command.bVehicleAdvance = Offer.IsRectangularAdvance() || Offer.IsEllipticalAdvance();
     BeginPlayerCommand(MoveTemp(Command));
     return true;
 }
@@ -11483,11 +11492,11 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         MarkUnknown(Diagnostic, false, bInvalidDeployment, bDeclineSchemaError);
         return;
     }
-    if ((Retained.bArrivalMethods || Retained.bPairMove) &&
-        (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
-        (Outcome.bAccepted && (!Outcome.bCommitted || Status != 200 || Outcome.Revision <= Retained.ExpectedRevision))))
+    if ((Retained.bArrivalMethods || Retained.bPairMove || Retained.bVehicleAdvance) &&
+        !LiveCoreProtocol::MatchesMovementReceipt(Outcome, Status, VerifiedGameId, Retained.ExpectedRevision))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            Retained.bVehicleAdvance ? TEXT("Advance receipt has a different game or lacks a committed visible advance.") :
             Retained.bPairMove ? TEXT("Charge Move receipt has a different game or lacks a committed visible advance.") :
             TEXT("Arrival receipt has a different game or lacks a committed visible advance.")), false);
         return;

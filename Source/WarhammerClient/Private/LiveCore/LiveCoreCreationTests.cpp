@@ -2212,6 +2212,7 @@ bool FLiveCoreOverwatchReconcileTest::RunTest(const FString& Parameters)
 
 namespace LiveCoreDeploymentTest
 {
+FString VehicleAdvanceProjection(bool bOval, int32 Count, int32 Bonus);
 FString ArrivalProjection494(int32 Count);
 FString SquadProjection494(int32 Count);
 }
@@ -2345,6 +2346,90 @@ bool FLiveCoreChargePairMoveReceipts494Test::RunTest(const FString& Parameters)
             Attempts.Num() == (First == EReply::Accepted ? 2 : 3) && Attempts.Last().Verb == TEXT("GET") &&
             !Attempts.Last().bAdministrator && Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/projection") &&
             State.AcceptedActionCount == 1 && State.SessionRevision == Advanced && !State.Deployment);
+        Client->Shutdown();
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreVehicleAdvanceReceiptsTest,
+    "Warhammer.LiveCore.Unit.Advance.VehicleReceipts", CreationFlags)
+bool FLiveCoreVehicleAdvanceReceiptsTest::RunTest(const FString&)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    using LiveCoreDeclarationTest::DeclarationWire;
+    namespace Wire = Warhammer::Migration::E01;
+    FString Active, Id;
+    TSharedPtr<FJsonObject> Metadata;
+    Wire::FReadError Error;
+    if (!LoadActivePlayerMetadata(*this, Active, Id) ||
+        !TestTrue(TEXT("Synthetic player metadata"), Wire::ParseObject(Active, Metadata, Error))) { return false; }
+    const FString Game = Metadata->GetStringField(TEXT("game_id"));
+    const FString Cursor = Metadata->GetStringField(TEXT("event_cursor"));
+    FScopedOpenCredentials Credentials;
+    for (const bool bOval : {false, true})
+    {
+        const FString Projection = LiveCoreDeploymentTest::VehicleAdvanceProjection(bOval, 1, 4)
+            .Replace(TEXT("session-test"), *Id).Replace(TEXT("game-1"), *Game);
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.3.0"));
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, TEXT("player-a"));
+        Access::ExistingReply(Client.Get(), 200, Active, Id);
+        Access::ProjectionReply(Client.Get(), 200, Projection);
+        const auto& State = Client->GetState();
+        if (!TestTrue(TEXT("Player A can review the vehicle Advance"), Attempts.Num() == 2 && State.Deployment &&
+            (bOval ? State.Deployment->IsEllipticalAdvance() : State.Deployment->IsRectangularAdvance()))) { return false; }
+        const auto Offer = *State.Deployment;
+        const TArray<FLiveCoreDeploymentPose> Poses = {{TEXT("model-1"), FVector2D(10.5, 8), 123.5}};
+        Attempts.Reset();
+        if (!TestTrue(TEXT("Confirm the direct Advance"), Client->SubmitDeployment(Offer, Poses))) { return false; }
+        const FString Original = Access::PendingBody(Client.Get());
+        Wire::FCommandEnvelope Command;
+        if (!TestTrue(TEXT("One player POST submits the issued request at the current revision"),
+            !State.Deployment && Attempts.Num() == 1 && Attempts[0].Verb == TEXT("POST") &&
+            Attempts[0].bMutation && !Attempts[0].bAdministrator && Attempts[0].Path == TEXT("/sessions/") + Id + TEXT("/commands") &&
+            Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
+            Command.RequestId && Command.RequestId->Equals(Offer.RequestId, ESearchCase::CaseSensitive) &&
+            Command.ExpectedSessionRevision == Offer.Revision)) { return false; }
+
+        const auto Receipt = [&](const FString& GameId, int32 Revision)
+        {
+            Metadata->SetNumberField(TEXT("session_revision"), Revision);
+            Metadata->SetStringField(TEXT("game_id"), GameId);
+            Access::CommandReply(Client.Get(), 200, FString::Printf(TEXT(R"({
+                "schema_version":"session-command-outcome-v47-contract","operation":"submit_parameterized_decision",
+                "command_id":"%s","accepted":true,"committed":true,"outcome_code":"command_committed","session":%s,
+                "checkpoint":{"session_revision":%d,"visibility_role":"player","viewer_player_id":"player-a",
+                    "event_cursor":"%s","projection_state_hash":"%s"},
+                "event_range":{"from_cursor":"synthetic-cursor","to_cursor":"%s"}
+            })"), *Command.CommandId, *DeclarationWire(Metadata), Revision, *Cursor,
+                *Metadata->GetStringField(TEXT("projection_state_hash")), *Cursor));
+        };
+        for (const bool bWrongGame : {true, false})
+        {
+            const int32 Sent = Attempts.Num();
+            if (bWrongGame) { Receipt(TEXT("other-game"), 37); }
+            else { Receipt(Game, static_cast<int32>(Offer.Revision)); }
+            Client->Refresh();
+            if (!TestTrue(TEXT("Wrong game or unchanged revision leaves the Advance unresolved"),
+                State.bUnknown && State.bCanReconcile && !State.bLastCommandHasOutcome && !State.Deployment &&
+                State.SessionRevision == Offer.Revision && State.AcceptedActionCount == 0 && !Client->BeginPlayerHandoff() &&
+                !Client->SubmitDeployment(Offer, Poses) && Attempts.Num() == Sent &&
+                Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive))) { return false; }
+            Client->ReconcileUnknown();
+            if (!TestTrue(TEXT("Explicit reconciliation preserves the original command ID and path"),
+                Attempts.Num() == Sent + 1 && Attempts.Last().Verb == TEXT("POST") && Attempts.Last().bMutation &&
+                !Attempts.Last().bAdministrator && Attempts.Last().Path == Attempts[0].Path &&
+                Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive))) { return false; }
+        }
+        Receipt(Game, 37);
+        Receipt(Game, 37);
+        TestTrue(TEXT("A matching committed Advance counts once and requests only the next player projection"),
+            Attempts.Num() == 4 && Attempts.Last().Verb == TEXT("GET") && !Attempts.Last().bAdministrator &&
+            Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/projection") && !State.bUnknown && !State.bCanReconcile &&
+            State.bLastCommandHasOutcome && State.bLastCommandAccepted && State.bLastCommandCommitted &&
+            State.AcceptedActionCount == 1 && State.SessionRevision == 37 && !State.Deployment &&
+            Access::PendingBody(Client.Get()).IsEmpty());
         Client->Shutdown();
     }
     return true;

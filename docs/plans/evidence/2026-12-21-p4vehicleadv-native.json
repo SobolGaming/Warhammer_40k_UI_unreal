@@ -1,0 +1,225 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "cecc0ca4405d06a777ae3eb1001e829bf774aabb",
+  "criteria": "46fe39b765ef128837de5d501554bdfac83b09de",
+  "runtimeSource": "49241b5f6b751eb01bd9db6dbb698afadd55334a",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000983217,
+    "executableSha256": "258b92c25928b92c092bbc852df9e3e04237bd6f0a34fd4f21d4650d3da9fa6f",
+    "inventory": {
+      "privatePath": ".local/development/p4vehicleadv-outside-copy.json",
+      "sha256": "6232d243ba51781f818d39009457fc20d759e27bea2771b96d0fe8befe85745c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4vehicleadv-package-result.json",
+      "sha256": "c2aad6951d8160e538f8080ce62595a4ddf368bfe4bd614e338e80935635884b"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T053720Z-978c4629/uat-stdout.log",
+      "sha256": "8cd5c74bce93c6538ee8b14a5602425466b1511bfc0ff0eeca437311c618dfa9"
+    },
+    "startedUtc": "2026-12-21T05:37:20.5924325Z",
+    "finishedUtc": "2026-12-21T05:37:44.0856687Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4vehicleadv-offline.json",
+    "sha256": "29025d43627d8465b94445d2e405a0d189875a71e9c9bddc8b9433e0d5536377"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T053920Z-a775ac31aa3e40589a18dd9a083044dc/result.json",
+        "sha256": "d1a25c8afae954936f2383faedba283abda28c517e6413177a154652ce04241d"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T053932Z-bae61f9e502246aab13f9415a916b3be/result.json",
+        "sha256": "3bcbfcbce209c8286a71e783d85e57d3b553d23d60a7d1892737889b1711b548"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T053933Z-8446c2cb12f94cbaa3a725aedf1fb79e/receipt.json",
+        "sha256": "4c9229961941fb8c0ab91d6f67848f55a4f65bb14c149e30e0aa6f4eb1b4fa1a"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 279,
+      "report": {
+        "privatePath": ".local/development/p4vehicleadv-unit-20261221T053749Z/result.json",
+        "sha256": "37d21bfd6beac9667d77407f01d810bd21470553f822ee2b1b22c224e94dcb57"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T054024Z-cc3fd5b7f4234392a8096e377625592a/result.json",
+        "sha256": "f497a801e763e47e96763bc8f5bc80f1d84aff55cca23d64b18890710e0b6f43"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4vehicleadv-attach-result.json",
+        "sha256": "2d5a5692bf055009f9c65879a643ac3a839ce80e9ed38ca712811a55f6c8df66"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T054011Z-7fe2908bf2f24b2890cce3dbd2625538/receipt.json",
+        "sha256": "6c45442c564c68c5248c219ee2ce988dcefdf4fc402893f909430882f9b7a452"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T054050Z-a51a95b6a38a4d5a96a4ba6c0052d7b1/result.json",
+        "sha256": "811cf645f41d5014ddae72e7ceda70d075876d3db39466d6e77d93a7750b6819"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T054051Z-d9614026df6a4bb7a9d8223fd6dd4e39/receipt.json",
+        "sha256": "01dc36614033ec029c76c7e9b00fe8477075c8386834625826fa9fbe055b4493"
+      }
+    },
+    "RectAdvance": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4rectadv-ingress-20261221T054249Z/result.json",
+        "sha256": "7ae9124397f02f8685e5c7514078f0941d12c9b92ca21e7673c2faae3bf3b783"
+      },
+      "resultSummary": "PASS - both histories confirm A's Advance, B unchanged and B's first Movement choice pending.",
+      "viewCheck": {
+        "privatePath": ".local/development/p4rectadv-real-recovery-check.json",
+        "sha256": "ddb42b01ad9219187a41e906492ef45902bba20c9df754931d98c04e1f078c62"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T054136Z-209de04da44546508c7dd8b2a080c47e/receipt.json",
+        "sha256": "526073f8679c9a25de0c554d6d8beb33a794ccb906a5d0dcd5356f13cbf93580"
+      }
+    },
+    "OvalAdvance": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4ovaladv-ingress-20261221T054436Z/result.json",
+        "sha256": "adf0dcec0d22220059b54562b46f1ea70e224ee456126f3821f892842e7e75f6"
+      },
+      "resultSummary": "PASS - both histories confirm A's Advance, B unchanged and B's first Movement choice pending.",
+      "viewCheck": {
+        "privatePath": ".local/development/p4ovaladv-real-recovery-check.json",
+        "sha256": "7fc8622e3bd71340def2db0612f3c81e8f0c3f7c3eee593db0718a5a39f272b2"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T054320Z-7646aff3eaab4e8c831d66d6f5d59627/receipt.json",
+        "sha256": "cf7a872f90fd2089c22431e5bd74e3ce3a1f489c5548c82b0e722cfdc7d7af03"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 912,
+    "report": {
+      "privatePath": ".local/development/p4vehicleadv-verifier.json",
+      "sha256": "99b848643c44097f922454135241aec5f8474c50341a32adf5a9e69fc829f042"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "screenContract": "49.3.0",
+  "screenCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "automatedPassed": 1456,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4vehicleadv-code.md",
+      "sha256": "55ae07083917ef2b697032af7f0c2104fec7ff1de310a1fb31d7f2073a945937"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4vehicleadv-req.md",
+      "sha256": "48b433cfb85770c992a0ece07cfa1e5cd461827bd584215cd672b1ee9993c176"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-vehicle-advance.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReviewefbd9fc": {
+    "runtimeSource": "efbd9fc4812474e04844b0444e9139cf7f1e098a",
+    "code": {
+      "privatePath": ".local/development/p4vehicleadv-initial-efbd9fc/p4vehicleadv-code.md",
+      "sha256": "5256f1e2cb3ab44125044ddc7c7ae714ec0f67719d04324ee0d036a890fcf81e"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4vehicleadv-initial-efbd9fc/p4vehicleadv-req.md",
+      "sha256": "0c4e0546ddf2a03b59cb7dbb87138bd9a9ea55382d113c92dc47f895ec620369"
+    },
+    "result": "Both source reviews passed. Added the suggested session recovery test for both shapes and clarified the unrelated ellipse test caption."
+  },
+  "earlierReview8bfef43": {
+    "runtimeSource": "8bfef433aae18d1bf4e03ead36582079dcf347c2",
+    "code": {
+      "privatePath": ".local/development/p4vehicleadv-initial-8bfef43/p4vehicleadv-code.md",
+      "sha256": "e0844e3db1929c374f8578cafb77e1e55205000fa8e69afb99d404fbe5c54f6b"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4vehicleadv-initial-8bfef43/p4vehicleadv-req.md",
+      "sha256": "fd794181f475b7354fa4de32db23ad62d3bead11b3ea73dbab9dd7d1c4ae5cea"
+    },
+    "result": "Both source reviews passed. The real rectangle command passed Unreal automation. The two-viewer verifier failed with unexpected Advance history. A separate fresh game reproduced the missing expectation for movement_phase_entered immediately before B’s unit choice. Both hosts stopped, the ellipse was not run on this source, and no command was retried.",
+    "failedRunUnreal": {
+      "privatePath": ".local/development/p4vehicleadv-initial-8bfef43/p4rectadv-ingress-summary.json",
+      "sha256": "a6f63df45b2b147394a31e29054f2a49b3ebed9f230339e0178731122186a984"
+    },
+    "failedRunOwner": {
+      "privatePath": ".local/development/core-host/20261221T053104Z-ed4a4cb6fddf409d9969552ca69da92a/receipt.json",
+      "sha256": "24a5977dee1c498885b5d3d69e2568cd41c290ee99fe8002aba45ba57e1d0ac5"
+    },
+    "diagnosticOwner": {
+      "privatePath": ".local/development/core-host/20261221T053502Z-411d19ffdbae4cf68e7de250b6743d30/receipt.json",
+      "sha256": "5e1c259b53e6d9e11a0fdbb27453d5ebd45da2aac8ea17fba634cfc1b51a8a1d"
+    }
+  },
+  "limits": "Windows x64 with Core 49.3.0. One grounded vehicle, no extra grants or attachments. Straight Advance on a rectangle or ellipse through the next Movement choice. No purchase, path retry, extra movement or Linux claim.",
+  "rectCatalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T054136Z-209de04da44546508c7dd8b2a080c47e/stderr.log",
+      "sha256": "da2280023d2e8fef3d221fb4075a55a720ed73164340bbf60d9e5984c5f731a3"
+    }
+  },
+  "ovalCatalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T054320Z-7646aff3eaab4e8c831d66d6f5d59627/stderr.log",
+      "sha256": "a50327d6a496e517632689c8c180fc1add7b68081bd16bb7378a2a5010ef527a"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

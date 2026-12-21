@@ -112,7 +112,7 @@ bool FDeploymentDraft::SelectArrivalMethod(const FLiveCoreDeploymentRequest& Cur
 bool FDeploymentDraft::Review(const FLiveCoreDeploymentRequest& Current, TArray<FDeploymentRow> InRows)
 {
     if (Stage != EStage::Editing || Current.IsConsolidate() ||
-        ((Current.IsFallBack() || Current.IsTriggeredPath() || Current.IsNormalMove() ||
+        ((Current.IsFallBack() || Current.IsTriggeredPath() || Current.IsNormalMove() || Current.IsAdvance() ||
           Current.IsRectangularDeployment() || Current.bTwoReachable || Current.HasEllipticalMember()) && !Current.HasPlacementContext())) { return false; }
     if (Current.ArrivalMethods && !Current.RequiresArrivalChoice())
     {

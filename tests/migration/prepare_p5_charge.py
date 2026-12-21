@@ -72,8 +72,9 @@ def offer(rect, view, request):
     return selected["option_id"]
 
 
-def start(rect, start_pose=START, end_pose=END, *, stop_at_move=False):
-    """P4 can stop at the issued path. The default P5 route continues to Charge."""
+def start(rect, start_pose=START, end_pose=END, *, stop_at_move=False, stop_at_action=False):
+    """P4 can stop before choosing the action or before entering the Normal Move path."""
+    require(not (stop_at_action and stop_at_move), "ambiguous stopping point")
     # This copy of the helper is loaded by run_path. Only its in-memory pose
     # expectation changes. All placement and movement goes through public POSTs.
     rect.POSES[rect.A] = start_pose
@@ -114,6 +115,8 @@ def start(rect, start_pose=START, end_pose=END, *, stop_at_move=False):
             elif kind == "select_movement_action":
                 require(actor == rect.A and selected and not action_id
                         and request["payload"]["unit_instance_id"] == rect.UNITS[rect.A], "unexpected move action")
+                if stop_at_action:
+                    return session, revision, view
                 choice, action_id = "normal_move", request["request_id"]
             elif kind == "select_shooting_unit":
                 require(actor == rect.A and moved and not skipped, "unexpected Shooting request")
