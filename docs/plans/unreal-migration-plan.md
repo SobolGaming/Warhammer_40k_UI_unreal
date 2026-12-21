@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 561, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 562, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-HI2 — Review and spend 2 CP for Into the Fray with Khârn
+
+[PR #136](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/136) merged at 2026-12-21 08:37:17 UTC as `c74aab0b46e48b2862c7319885b41252c936a538`. Branch `codex/p5-heroic-paid-494` starts there. Continue from [the free Heroic Intervention response](../development/p5-heroic-decline-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Preserve A’s free decline. Offer a separate paid Heroic Intervention review for Khârn the Betrayer with Into the Fray in the prepared three-model game. Show the 1 CP base cost and 1 CP supplement. Keep B as turn owner.
+- [ ] Bind the paid proposal to the current actor, rule, timing, friendly unit and effect. Check the current request, board and cards. Invalidate stale reviews after refresh or handoff and guard uncertain outcomes. Leave legality, spending and charge resolution to Core.
+- [ ] Verify one paid use, A at 0 CP and B at 2 CP. Check both public histories, unchanged models, wounds and points scored and A’s unanswered selection of the charging unit before any further roll.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated paid intervention game.
+- [ ] **P5-HI2-V1 — Compare both reviews.** Inspect and cancel free and paid reviews. Verify refresh clears confirmation. Hand off with privacy in both directions and check B waits. Return to A with zero accepted actions.
+- [ ] **P5-HI2-V2 — Use Into the Fray.** Confirm the 2 CP use once. Check the receipt, balances and A’s only charging-unit choice. Verify B waits, leave Khârn unanswered and check both public histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-heroic-paid-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Further charge decisions and Linux remain open.
 
 ## P4-FRESH1 — Guide a fresh local game through setup and the first Normal Move
 
