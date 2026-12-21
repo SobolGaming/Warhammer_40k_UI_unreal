@@ -1756,11 +1756,15 @@ public:
                     [Label(TEXT("Inspect reserve"), 10, Ice, true)]];
             }
         }
+        TSharedPtr<SButton> Submit;
         Buttons->AddSlot().FillWidth(1)
-        [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
+        [SAssignNew(Submit, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
             .IsEnabled(Option.bAvailable && !State().bBusy && !State().bUnknown)
             .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion)
             [Label(TEXT("Submit now"), 10, Ink, true)]];
+        // A fast Command receipt can put this choice under the second press on Confirm.
+        if (State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive))
+        { ConsumeDoubleClicks(*Submit); }
     }
 
     enum class EDeclarationAction { Toggle, Review, Cancel, Confirm };
@@ -2411,8 +2415,9 @@ public:
                     .WrappingPolicy(Option.bShowShootingUnitId || !Option.SkippedShootingUnitIds.IsEmpty() ?
                         ETextWrappingPolicy::AllowPerCharacterWrapping : ETextWrappingPolicy::DefaultWrapping)
                     .Text(FText::FromString(Prefix + State().FiniteOptionLabel(Index)))]];
-            // A fast pledge receipt can put the next immediate choice under the second press on Confirm.
-            if (State().RequestType.Equals(TEXT("select_primary_mission_choice"), ESearchCase::CaseSensitive))
+            // Also protect the plain finite fallback after a reviewed Command or pledge choice.
+            if (State().RequestType.Equals(TEXT("select_primary_mission_choice"), ESearchCase::CaseSensitive) ||
+                State().RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive))
             { ConsumeDoubleClicks(*OptionButton); }
         }
     }

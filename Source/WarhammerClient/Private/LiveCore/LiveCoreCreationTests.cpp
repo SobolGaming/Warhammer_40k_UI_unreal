@@ -1938,9 +1938,11 @@ bool FLiveCoreUnshakeableInvalid494Test::RunTest(const FString&)
 {
     using LiveCoreUnshakeableTest::Projection;
     const FString Wire = Projection();
-    FLiveCoreState State;
-    const auto Blocked = [&](const FString& Changed)
+    const auto Blocked = [](const FString& Changed)
     {
+        // Each corruption is a separate delivery. The later phase poll has
+        // a higher revision than the initial offer in the other cases.
+        FLiveCoreState State;
         return LiveCorePledgeTest::Read(State, Changed) && !State.Unshakeable && State.Options.IsEmpty() &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedUnshakeable;
     };
