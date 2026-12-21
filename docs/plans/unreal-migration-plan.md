@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 579, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 582, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-BLS3 — Use Unbridled Bloodlust during the opposing player’s turn
+
+[PR #142](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/142) merged at 2026-12-21 11:40:06 UTC as `783b8d4b736449b83e7cd69854c53b44389a0a1c`. Branch `codex/p5-blessing-choice-494` starts there. Continue from [B’s Blessings offer](../development/p5-blessings-second-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep default 49.3.0.
+
+### Implementation
+
+- [x] Exercise one issued Unbridled Bloodlust choice as B while A owns the turn. Check the displayed dice and the cost against the current request. Use the exact issued option without rolling, paying or applying rules in the client.
+- [x] Verify one committed selection and the resulting round-two effect for B’s Lord in both player histories. Check the two consumed dice, the target and duration, the unchanged board and wounds, 3 CP each and VP of 0 for A and 4 for B. Keep the two viewers’ histories separate.
+- [x] Check handoff through to A’s Movement choice between Khârn and the Lord. Keep the waiting view clear of the other player’s controls. Do not select a mover.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run the offline tests, launcher checks, Windows builds, Unit and Camera, Resources, Managed, Attach, default and BlessingChoice494.
+- [x] **P5-BLS3-V1 — Choose one Blessing.** Verify A waits and B has a nine-die pool for one unit. Match the single issued Unbridled Bloodlust dice pair, submit once and check HTTP 200 with one accepted and committed action.
+- [x] **P5-BLS3-V2 — Check the turn transition.** Check B waits, hand off to A, verify the points and two Movement choices with no old dice controls and leave them unanswered. Check both histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-blessing-choice-494.md). Both block merge. Record UTC, tester, source, executable and Core identities, actual dice, outcomes and private captures. No owner retest is required. Combined Blessings, applying the effect on a later roll and Linux remain open.
+
+### Windows verification
+
+[PR #143](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/143) uses runtime `9b385c18e15ebea603dbb63409fa5e69b37e72af` on Windows x64 with UE 5.8.3. Codex verified [all 1590 automated checks and both independent reviews](evidence/2026-12-21-p5blessingchoice494-native.json) on 2026-12-21 UTC. PASS - both histories confirm B's issued die pair and round-two Unbridled Bloodlust on B's Lord, unchanged models and wounds, 3 CP each, A 0 VP and B 4 VP, and A's unanswered Movement choice. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,003,494,065 bytes. The executable SHA-256 is `7431d9f6ab10b029ab079691355ecbdfc92d2d32b7fa974428a1fd22b99cad36`. After the [dedicated game setup](../development/p5-blessing-choice-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5blessingchoice494\9b385c1\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-BLS3-V1 and P5-BLS3-V2 passed](evidence/2026-12-21-p5blessingchoice494-visible.json) using Computer Use from 11:54:53 to 11:58:30 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `9b385c1` at checkpoint `0e7c9e6` with a separate Core 49.4.0 host. At 1201×721 A waited without another player’s dice. The curtain concealed the game. B saw one affected unit on A’s turn in round two with base 8, Bloodshed 0, Idol 1 and dice 2 3 4 5 1 1 2 4 2. Unbridled Bloodlust alone displayed 2 2, matching the read-only check. Automated mouse clicks only focused several buttons, as in #141. The host command count was unchanged and the same offer was still pending before activation with Enter. Session showed one accepted and committed action, HTTP 200 and B’s revision advancing from 248 to 274. B waited after the choice. Handoff hid the view. A then saw Movement at revision 275 with Khârn and the Lord, no old dice, three models, 3 CP each, A at 0 VP and B at 4 VP. Neither unit was selected. P6 input follow-up remains open for intermittent mouse activation during automation. Check read-only controls before and after resizing and distinguish focus from activation. Never repeat an uncertain choice. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 36 screenshots. No owner retest is required.
 
 ## P5-BLS2 — Pass from No Blessing to the second player’s own dice
 

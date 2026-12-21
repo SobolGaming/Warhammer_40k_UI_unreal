@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "783b8d4b736449b83e7cd69854c53b44389a0a1c",
+  "criteria": "44345b7aa6efb282200612f5534ed79c21e28a0e",
+  "runtimeSource": "9b385c18e15ebea603dbb63409fa5e69b37e72af",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1003494065,
+    "executableSha256": "7431d9f6ab10b029ab079691355ecbdfc92d2d32b7fa974428a1fd22b99cad36",
+    "inventory": {
+      "privatePath": ".local/development/p5blessingchoice494-outside-copy.json",
+      "sha256": "93f2edfb113f0c3caf86daf7ee2551af7f8d30daeedb8953b438505676121180"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5blessingchoice494-package-result.json",
+      "sha256": "7cd047d2f05d0e1c88c78b9b51f9385fc6ebe5be5906b385f557928498012239"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "0e7c9e601bfcc7bdf025f2515c89c14738672bcb",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5blessingchoice494-visible-20261221T115453Z-2b5ac9049cbf4396ae2754565e34d93d/result.json",
+    "sha256": "b4c4ee89864a614a79bec016fa67b5940925acafea975aaa76a25c588f65926c"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T11:54:53.5198498Z",
+    "finishedUtc": "2026-12-21T11:58:30.7920043Z",
+    "gameLifetimeSeconds": 214.7894574,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 36,
+    "index": {
+      "privatePath": ".local/development/p5blessingchoice494-visible-captures/index.json",
+      "sha256": "eaf7467a1b5322c2509abd7e647b6900b694315cb35526e4fcc40a65c964e291"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5blessingchoice494-screen-verify.json",
+    "sha256": "c543704da7322ff8e094070dca77208fe305bc05341dcf7b883706b8a1ee3ffc"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5blessingchoice494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T11:58:33.9466926Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5blessingchoice494-visible-20261221T115453Z-2b5ac9049cbf4396ae2754565e34d93d/native.log",
+    "sha256": "e0f5ef721d5b764cf7a3d58046d84d3396f9743ffe5421b93a16969c1ec6d36e"
+  },
+  "closeMarkers": 1,
+  "P5-BLS3-V1": "At 1201×721 A waited without another player’s dice. The curtain concealed the game. B saw one affected unit on A’s turn in round two with base 8, Bloodshed 0, Idol 1 and dice 2 3 4 5 1 1 2 4 2. Unbridled Bloodlust alone displayed 2 2, matching the read-only check. Automated mouse clicks only focused several buttons, as in #141. The host command count was unchanged and the same offer was still pending before activation with Enter. Session showed one accepted and committed action, HTTP 200 and B’s revision advancing from 248 to 274.",
+  "P5-BLS3-V2": "B waited after the choice. Handoff hid the view. A then saw Movement at revision 275 with Khârn and the Lord, no old dice, three models, 3 CP each, A at 0 VP and B at 4 VP. Neither unit was selected. P6 input follow-up remains open for intermittent mouse activation during automation. Check read-only controls before and after resizing and distinguish focus from activation. Never repeat an uncertain choice.",
+  "limits": "Windows x64, opt-in Core 49.4.0. One issued single Blessing for B on A’s turn. No combined selection, later use of the effect, charge roll or Linux verification."
+}
