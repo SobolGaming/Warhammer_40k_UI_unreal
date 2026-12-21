@@ -196,10 +196,32 @@ private:
                 !State.Options.ContainsByPredicate([](const FLiveCoreOption& Choice)
                 { return Choice.bAvailable && Exact(Choice.Id, TEXT("world_eaters:blessings:none")); }))
             { return Finish(TEXT("Expected one committed HTTP 200 decline and A's unanswered Blessings choice.")); }
+            const auto* Pool = State.CurrentBlessings();
+            if (!Pool || !Pool->Summary.Contains(TEXT("Round 2   /   2 affected units")) ||
+                !Pool->Summary.Contains(TEXT("Base 8   /   Bloodshed 0   /   Idol 1")) ||
+                Pool->Choices.Num() != State.Options.Num() || Pool->Choices.Num() < 2)
+            { return Finish(TEXT("Expected the acting player's two-unit Blessings offer.")); }
+            FString Heading, Dice, Detail;
+            TArray<FString> Faces;
+            if (!Pool->Summary.Split(TEXT("\nDice   "), &Heading, &Dice) ||
+                !Dice.Split(TEXT("\n"), &Heading, &Detail) ||
+                Heading.ParseIntoArrayWS(Faces) != 9 ||
+                Faces.ContainsByPredicate([](const FString& S) { return S.Len() != 1 || S[0] < '1' || S[0] > '6'; }))
+            { return Finish(TEXT("Expected nine supplied D6 faces.")); }
+            for (int32 Index = 0; Index < State.Options.Num(); ++Index)
+            {
+                const auto& Item = State.Options[Index];
+                const FString Label = State.FiniteOptionLabel(Index);
+                const bool bNone = Exact(Item.Id, TEXT("world_eaters:blessings:none"));
+                if (!Exact(Pool->Choices[Index].Id, Item.Id) ||
+                    (bNone ? !Exact(Label, TEXT("No Blessing")) : !Label.Contains(TEXT("   /   "))))
+                { return Finish(TEXT("Expected costs only on issued Blessings.")); }
+            }
             return Handoff(State, PlayerB, EStep::ResultB);
         }
-        if (State.DecisionPresentation != Presentation::OtherActor || !State.Options.IsEmpty())
-        { return Finish(TEXT("B should wait without A's Blessings controls.")); }
+        if (State.DecisionPresentation != Presentation::OtherActor || !State.Options.IsEmpty() ||
+            State.CurrentBlessings() || State.Blessings)
+        { return Finish(TEXT("B should wait without A's Blessings controls or dice.")); }
         Test->AddInfo(TEXT("A declined once. All models, wounds and CP stayed fixed. B gained 4 VP. B waits for A's Blessings."));
         return Finish(nullptr);
     }

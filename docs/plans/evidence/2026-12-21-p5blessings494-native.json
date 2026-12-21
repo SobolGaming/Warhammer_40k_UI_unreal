@@ -1,0 +1,172 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "bd1b04612d8edb7dd39ef0b3d8d08391185cdfb7",
+  "criteria": "aba9c91b258bdfa200e22f49b1b0c8a8fa37ca47",
+  "runtimeSource": "8a7baf9c9a653046f4b6a91be01b95600f5fb35c",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1003202737,
+    "executableSha256": "8e66f5576909005372da3c717676fb14778741188b7cdeb0c6f48f1ff53d5eb1",
+    "inventory": {
+      "privatePath": ".local/development/p5blessings494-outside-copy.json",
+      "sha256": "fab1eadda0c2ac8ed1e4e3bbe5e3bb45fa7b26603b6770cdd40ffb563033f848"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5blessings494-package-result.json",
+      "sha256": "a3b66a7b3062291ac1b6eb38ff7683af41b0156cd41f25d568f05aa343844e97"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T105902Z-f1545481/uat-stdout.log",
+      "sha256": "e3a4623c64d0213b2a8b5a7c213398ce1398f85c81e0de67e530d8622ac256b0"
+    },
+    "startedUtc": "2026-12-21T10:59:02.8788625Z",
+    "finishedUtc": "2026-12-21T11:00:04.5566365Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5blessings494-offline.json",
+    "sha256": "4653da55097af2af4eae51b04167e4f09ff7e6c6e3a79aa55d34bf8bd69bb16f"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T110134Z-cc32fa0f712c4e13937236a67e3b005e/result.json",
+        "sha256": "6fe0d3ad35e768b0b90ce7c19af5240b022fc31de7e1106c8f191bff11ece640"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T110148Z-8cd36a4f085643d2946c12f961f70c9f/result.json",
+        "sha256": "691971d77dd896f73486147bfc7e1a46b32f5118e349ead5c57748889d50606b"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T110149Z-4453203ae8bf45379cb5cfd5d3f6defa/receipt.json",
+        "sha256": "b40b3c188c1875e8e0493a103c0fbf5350980016e5e7ef4f213a772fbc2cd14a"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 293,
+      "report": {
+        "privatePath": ".local/development/p5blessings494-unit-20261221T110008Z/result.json",
+        "sha256": "86c2bf5a5d36b216030c4a5181ed1145167d2744d4210eda57e2e1702b917605"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T110240Z-17f3342adc924beca9cc4897fa5c7b69/result.json",
+        "sha256": "c64acb19945a68f9b7010f4abc18fa986b3e4eb248cc3267d23cf43a4affe633"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5blessings494-attach-result.json",
+        "sha256": "f49f9dcee6c2144ed1805caf1d5d76d27de8fb0de499d5fa569188839d79f53e"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T110227Z-9e8385882a134da3bf94adbbe90fca23/receipt.json",
+        "sha256": "c63ade493544f4ad23eeea061545f0e5ee6d44e3453ffdda9d1de8a36931e3be"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T110307Z-33f0afa05f184aa9bd4674b0359afc16/result.json",
+        "sha256": "e9c0d15416e66586bd506e6835e5dbfa5e9e6c6335d98c6b527d9f3140b8ac9f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T110308Z-472aed8555b541468bf67365e8c667a4/receipt.json",
+        "sha256": "74dff4e3b19169a88d2c79bc1d348926df6f18b1f0e04d1e662f724059bcfc94"
+      }
+    },
+    "Heroic494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5blessings494-ingress-20261221T110643Z/result.json",
+        "sha256": "97a793db1c5a5dbbbf31778176a9c2b78d446f191b4d014c62c5ca94befce50f"
+      },
+      "resultSummary": "PASS - both histories confirm a free Heroic Intervention decline, unchanged models and CP, B scoring 4 VP for Outmaneuver, no Fights First, engagement or activation, and A's unanswered Blessings for both units.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5blessings494-real-recovery-check.json",
+        "sha256": "e611e874e01138eebdff272a0cfc7e0326e2be854f53de426fb479a516e7a7e4"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T110353Z-376d9e265e604afc968f5c0163b67937/receipt.json",
+        "sha256": "d021bf8e8c2011b92773b6f9d0d2ca300a575e48d4cbe638370eb8404058bf9b"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 999,
+    "report": {
+      "privatePath": ".local/development/p5blessings494-verifier.json",
+      "sha256": "0ec7ec39fd5d2a8e84ffce03a71f9b855476affba1eb108346f64e012414f0df"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1556,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5blessings494-code.md",
+      "sha256": "ba7aa16e9cfd4368d0d0d23783bbb0786aaa940c372e260943dc356f3ad59691"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5blessings494-req.md",
+      "sha256": "40e7757a58494c929fb2a02799549da03a0f39913e9a00af3b76bdeb8575bd3e"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-blessings-pool-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview7119d0a": {
+    "runtimeSource": "7119d0a4852858cfa70bc807f715fee071ce5c43",
+    "code": {
+      "privatePath": ".local/development/p5blessings494-initial-7119d0a/p5blessings494-code.md",
+      "sha256": "6393addc9393cb144eace6ff30cb612ed9a116c7e01f07e0dbba0810ad0008b0"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5blessings494-initial-7119d0a/p5blessings494-req.md",
+      "sha256": "939bd1bd444cd3756e77f010632b362548d18933d6307f9009076245f33db636"
+    },
+    "result": "Both source reviews passed. MSVC flagged the base count. Reviewers suggested testing a different cost in a pair and a triple."
+  },
+  "limits": "Windows x64, opt-in 49.4.0, active player A in round-two Command. Dice and selection costs for Core’s issued options after a free decline. No Blessings submission, non-active player editor, additional Blessings, dice reroll UI or Linux proof.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T110353Z-376d9e265e604afc968f5c0163b67937/stderr.log",
+      "sha256": "22d59653607a3c80ee52ff1f3f16ebbad8a183f380035e0f5fb3f7db26b7e5aa"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

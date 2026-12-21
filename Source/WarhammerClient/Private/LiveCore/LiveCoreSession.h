@@ -811,6 +811,20 @@ struct FLiveCoreNewOrders : FLiveCoreMissionChoice
     FString WindowId;
 };
 
+// Display-only copy of one verified round-start offer. Commands still use Options.
+struct FLiveCoreBlessings
+{
+    FString SessionId, ViewerId, RequestId;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    FString Summary;
+    struct FChoice
+    {
+        FString Id, Label, WithDice;
+    };
+    TArray<FChoice> Choices;
+};
+
 struct FLiveCoreTacticalDraw
 {
     int32 Count = 0;
@@ -929,6 +943,7 @@ struct FLiveCoreState
     ELiveCoreDecisionPresentation DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
     FString MissionSummary;
     TArray<FString> TacticalCards;
+    TSharedPtr<const FLiveCoreBlessings> Blessings;
     TOptional<FLiveCoreTacticalDraw> TacticalDraw;
     TOptional<FLiveCoreNewOrders> NewOrders;
     TOptional<FLiveCoreMissionChoice> MissionReplacement;
@@ -989,6 +1004,7 @@ struct FLiveCoreState
     bool bEndTurnScoring = false;
     TOptional<FLiveCoreActionPrompt> SetupPrompt(bool bCanHandOff, bool bSuggestZones) const;
     FString ReserveMovementSummary() const;
+    const FLiveCoreBlessings* CurrentBlessings() const;
     bool HasAvailableOption(const FString& OptionId) const;
     FString FiniteOptionLabel(int32 Index) const;
     TArray<FLiveCoreOption> Options;

@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 573, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 576, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-BLS1 — Show the Blessings pool and dice spent by each option
+
+[PR #140](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/140) merged at 2026-12-21 10:50:33 UTC as `bd1b04612d8edb7dd39ef0b3d8d08391185cdfb7`. Branch `codex/p5-blessings-pool-494` starts there. Continue from the [free Heroic Intervention decline](../development/p5-heroic-decline-494.md) on Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep default 49.3.0.
+
+### Implementation
+
+- [x] Label the active player’s verified World Eaters round-two choice. Show the current dice, base count, Bloodshed points spent, Idol sources and number of units using the same viewer’s request. Do not compute eligibility or roll dice locally.
+- [x] Annotate each issued Blessing with the actual faces referenced by Core. Keep No Blessing available. Preserve issued ordering, identities and immediate finite submission. Keep generic choices when annotations cannot be verified. Hide the details during refresh and handoff.
+- [x] Exercise invalid and stale data. Verify this offer after A’s free Heroic decline in both a dedicated Unreal test and a separate packaged game. Stop without answering the Blessings choice.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline tests, launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and Heroic494 with the new pool assertions.
+- [x] **P5-BLS1-V1 — Read the pool.** Decline Heroic Intervention once for free. Verify HTTP 200 and commitment. Check two units, nine faces, eight base dice, zero Bloodshed and one Idol. Check the option labels and displayed dice against Core’s issued indexes. Leave all options untouched.
+- [x] **P5-BLS1-V2 — Protect the choice.** Refresh. Hand off to B, check the private waiting view, then return to A. Check that the same dice and options return. Verify the two histories and leave the choice unanswered.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-blessings-pool-494.md). Both block merge. Record UTC, tester, source, executable and Core identities, observed dice and costs, and private captures. No owner retest is required. The second player's pool, applying a Blessing and Linux remain open.
+
+### Windows verification
+
+[PR #141](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/141) uses runtime `8a7baf9c9a653046f4b6a91be01b95600f5fb35c` on Windows x64 with UE 5.8.3. Review of `7119d0a` passed both audits. MSVC reported a possible uninitialized count. The revision initializes both counts and tests a separate double and a triple in one pair, as suggested by the reviewers. Codex verified [all 1556 automated checks and both independent reviews](evidence/2026-12-21-p5blessings494-native.json) on 2026-12-21 UTC. PASS - both histories confirm a free Heroic Intervention decline, unchanged models and CP, B scoring 4 VP for Outmaneuver, no Fights First, engagement or activation, and A's unanswered Blessings for both units. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,003,202,737 bytes. The executable SHA-256 is `8e66f5576909005372da3c717676fb14778741188b7cdeb0c6f48f1ff53d5eb1`. After the [dedicated game setup](../development/p5-blessings-pool-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5blessings494\8a7baf9\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-BLS1-V1 and P5-BLS1-V2 passed](evidence/2026-12-21-p5blessings494-visible.json) using Computer Use from 11:10:53 to 11:18:14 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `8a7baf9` at checkpoint `5dae0ee` with a separate Core 49.4.0 host. At 1201×721 A declined Heroic Intervention once for 0 CP. Session showed HTTP 200, accepted and committed, revision 213 to 243. A had 2 CP and 0 VP, B had 2 CP and 4 VP. A’s round-two panel matched the public decision for two units, base 8, Bloodshed 0, Idol 1, dice 1 6 4 5 4 2 3 2 1 and all ten options. No Blessing used no dice. Martial Excellence, Rage-fuelled Invigoration and Total Carnage each used 4 4 alone. Invigoration also used 2 2 paired with either of the others at 4 4. Unbridled Bloodlust used 1 1 alone and with each of those three at 4 4. Both ones remained legible across the line wrap. Refresh preserved the offer. The privacy screen concealed it and B saw only waiting, with three models and no dice or actions. Returning through Ready restored A’s same nine dice and ten costs at 243. No Blessing decision was submitted. Several automated mouse clicks only focused buttons in this launch. Keyboard navigation and Enter completed the check. Recheck mouse activation in the next package and track any reproducible problem under P6. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 55 screenshots. No owner retest is required.
 
 ## P4-FRESH2 — Play a full opening turn with both reserve units and no attacks
 
