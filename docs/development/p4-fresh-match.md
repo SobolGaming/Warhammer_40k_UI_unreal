@@ -94,6 +94,8 @@ $exe = (Get-Content -LiteralPath ./.local/p4fresh-client-executable.txt -Raw).Tr
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p4fresh-native.json) and [P4-FRESH1-V1 and V2](../plans/evidence/2026-12-21-p4fresh-visible.json) passed. Reproduction is optional.
+
 ## P4-FRESH1-V1 — Create and deploy
 
 1. Choose **Create a game**. Before submitting a choice, read the session ID under Session and keep it private. In a third PowerShell 7 terminal run the following and enter that ID at the hidden prompt. The reader records initial player views and cannot submit a choice. Leave this terminal open.

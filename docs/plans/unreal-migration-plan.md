@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 560, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 561, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run verifier and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and an uninterrupted new game through Movement using Unreal automation.
-- [ ] **P4-FRESH1-V1 — Create and deploy.** Start at Create a game. Check the instructions and privacy through Fixed secondary choices and Strategic Reserves then Deep Strike. Place B’s five Scouts and A’s five Scouts, with review and confirmation. Verify both units and four unplaced models.
-- [ ] **P4-FRESH1-V2 — Reach Movement.** Complete redeploy and prebattle for A and B. Move A’s Scouts four inches along X. Check HTTP 200 and commitment, the new poses, B unchanged, 1 CP each, and A’s two unanswered reserve choices. B sees the move and waits. Verify both histories with player reads only.
+- [x] **P4-FRESH1-V1 — Create and deploy.** Start at Create a game. Check the instructions and privacy through Fixed secondary choices and Strategic Reserves then Deep Strike. Place B’s five Scouts and A’s five Scouts, with review and confirmation. Verify both units and four unplaced models.
+- [x] **P4-FRESH1-V2 — Reach Movement.** Complete redeploy and prebattle for A and B. Move A’s Scouts four inches along X. Check HTTP 200 and commitment, the new poses, B unchanged, 1 CP each, and A’s two unanswered reserve choices. B sees the move and waits. Verify both histories with player reads only.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p4-fresh-match.md). Both block merge. Use one packaged game window at a time for up to ten minutes each. Keep the dedicated server running if a handoff between windows is needed. Record UTC, tester, candidate, package and Core identities, actual actions and private evidence. No owner retest is required. Other opening routes and Linux remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,002,018,993 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4fresh\cdf5be6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4-FRESH1-V1 and P4-FRESH1-V2 passed](evidence/2026-12-21-p4fresh-visible.json) using Computer Use from 08:23:07 to 08:36:24 UTC on 2026-12-21. Codex used two sequential launches of the Windows x64 copy built from `cdf5be6` at checkpoint `7dfa82b` with a separate Core 49.3.0 host. From Create a game, both players chose Fixed with Assassination and Bring It Down behind private handoffs. A saw Strategic Reserves add 300 points and Deep Strike add zero against the 1,000 point limit. Both choices committed. Both five-Scout previews appeared within the outlined zones and placement progressed from zero to five to ten placed with four unplaced. Opening the same game as A restored revision 37 and both formations. A then B completed redeploys and prebattle actions with matching instructions and private handoffs. A selected the placed Scouts and reviewed all five destinations four inches along X before a single confirmation. Session showed HTTP 200, accepted and committed at revision 89 with 1 CP each. Only the two reserve units remained for A. After handoff B saw the moved Scouts, B’s unchanged squad and a waiting panel without A’s controls. Both public views passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 136 screenshots. No owner retest is required.
 
 ## P3-SEL7 — Inspect offered reserves without placing models
 
