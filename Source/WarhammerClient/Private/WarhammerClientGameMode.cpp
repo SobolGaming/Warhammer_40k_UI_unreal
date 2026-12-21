@@ -582,6 +582,8 @@ public:
                     if (V.HitRoll.IsSet()) { return FText::FromString(TEXT("Melee hit roll")); }
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
+                    if (V.HeroicIntervention)
+                    { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Heroic Intervention")); }
                     if (V.Overwatch && LiveCoreProtocol::ReviewableStratagem(V))
                     { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review Fire Overwatch") : TEXT("Fire Overwatch")); }
                     if (V.Counteroffensive && LiveCoreProtocol::ReviewableStratagem(V))
@@ -676,6 +678,16 @@ public:
                             return FText::FromString(TEXT("This visible decision belongs to a different actor. This preview cannot submit it."));
                         case ELiveCoreDecisionPresentation::UnsupportedActor:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
+                        case ELiveCoreDecisionPresentation::HeroicIntervention:
+                            if (!Value.HeroicIntervention) { return FText::GetEmpty(); }
+                            if (ReviewingStratagem.Matches(Value))
+                            {
+                                return FText::FromString(TEXT("Decline Heroic Intervention for this window?\n")
+                                    TEXT("You spend 0 CP. Core resumes the opponent's Charge phase. Cancel to go back."));
+                            }
+                            return FText::FromString(FString::Printf(
+                                TEXT("End of the opponent's Charge phase.\nBase cost to use is %d CP. Paid choices are unavailable here.\n")
+                                TEXT("Declining costs 0 CP."), Value.HeroicIntervention->BaseCost));
                         case ELiveCoreDecisionPresentation::Counteroffensive:
                             if (!Value.Counteroffensive) { return FText::GetEmpty(); }
                             if (!Value.Counteroffensive->bDiagnostic)
@@ -1821,7 +1833,8 @@ public:
     FReply StratagemAction(EStratagemAction Action, uint64 Version)
     {
         if (!Scene || !Scene->Session || Version != EditorVersion || EditorProjection != State().ProjectionVersion ||
-            !LiveCoreProtocol::ReviewableStratagem(State())) { return FReply::Handled(); }
+            (!LiveCoreProtocol::ReviewableStratagem(State()) && !LiveCoreProtocol::CanDeclineHeroic(State())))
+        { return FReply::Handled(); }
         const bool bReview = Action == EStratagemAction::Confirm || Action == EStratagemAction::Cancel;
         if (bReview != ReviewingStratagem.Matches(State())) { return FReply::Handled(); }
         if (Action == EStratagemAction::Confirm)
@@ -1831,6 +1844,7 @@ public:
         }
         if (Action == EStratagemAction::Decline)
         {
+            if (State().HeroicIntervention) { return FReply::Handled(); }
             const auto Current = State().CurrentDecline();
             Scene->Session->DeclineStratagem(*Current);
             return FReply::Handled();
@@ -1853,6 +1867,16 @@ public:
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bPrimary ? Ink : Ice).AutoWrapText(true)
                     .Text(FText::FromString(Text))]];
         };
+        if (State().HeroicIntervention)
+        {
+            if (ReviewingStratagem.Matches(State()))
+            {
+                Choice(TEXT("Cancel"), EStratagemAction::Cancel, false);
+                Choice(TEXT("Confirm decline • 0 CP"), EStratagemAction::Confirm, true);
+            }
+            else { Choice(TEXT("Review decline • 0 CP"), EStratagemAction::Review, true); }
+            return;
+        }
         if (ReviewingStratagem.Matches(State()))
         {
             // Keep confirmation away from the original Use button.
@@ -1891,7 +1915,11 @@ public:
         {
             AddShooting();
         }
-        if (const auto* Target = LiveCoreProtocol::ReviewableStratagem(State()))
+        if (State().HeroicIntervention)
+        {
+            if (LiveCoreProtocol::CanDeclineHeroic(State())) { AddStratagem(0); }
+        }
+        else if (const auto* Target = LiveCoreProtocol::ReviewableStratagem(State()))
         {
             AddStratagem(Target->Cost);
         }

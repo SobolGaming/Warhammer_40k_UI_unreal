@@ -215,9 +215,9 @@ private:
             return Handoff(State, PlayerA, EStep::ResultA);
         }
         // The two public histories identify the reaction. Do not answer it here.
-        if (State.DecisionPresentation != Presentation::ParameterizedUnsupported || !State.Options.IsEmpty() ||
-            State.Overwatch || State.Counteroffensive || State.bLastCommandHasOutcome || State.AcceptedActionCount)
-        { return Finish(TEXT("Expected A's unanswered stratagem proposal.")); }
+        if (State.DecisionPresentation != Presentation::HeroicIntervention || !LiveCoreProtocol::CanDeclineHeroic(State) ||
+            LiveCoreProtocol::ReviewableStratagem(State) || !NoReceipt(State))
+        { return Finish(TEXT("Expected A's unanswered Heroic Intervention with only a free decline available.")); }
         Test->AddInfo(TEXT("B declined once. All three models, wounds, CP and VP stayed fixed. A's reaction awaits input."));
         return Finish(nullptr);
     }

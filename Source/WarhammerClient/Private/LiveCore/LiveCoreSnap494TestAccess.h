@@ -25,6 +25,7 @@ inline constexpr TCHAR VolleyGame[] = TEXT("WH_P5VOLLEY494_DISPOSABLE_SESSION");
 inline constexpr TCHAR FightPairGame[] = TEXT("WH_P5FIGHTPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ImpactPairGame[] = TEXT("WH_P5IMPACTPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR PairDeclineGame[] = TEXT("WH_P4PAIRDECLINE494_DISPOSABLE_SESSION");
+inline constexpr TCHAR HeroicGame[] = TEXT("WH_P5HEROIC494_DISPOSABLE_SESSION");
 inline constexpr TCHAR PairMoveGame[] = TEXT("WH_P4CHARGEPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ChargePairGame[] = TEXT("WH_P5CHARGEPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SecondHitGame[] = TEXT("WH_P5SECONDHIT494_DISPOSABLE_SESSION");
@@ -55,7 +56,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
     const bool bDualReserve = Exact(Variable, ReserveMethodGame) || Exact(Variable, ReserveDeepGame) ||
         Exact(Variable, ReserveStrategicGame);
     const FString Prefix = (Exact(Variable, ChargePairGame) || Exact(Variable, PairMoveGame) || Exact(Variable, PairDeclineGame) || Exact(Variable, ImpactPairGame) ||
-        Exact(Variable, FightPairGame)) ? TEXT("session-p5chargepair494-") :
+        Exact(Variable, HeroicGame) || Exact(Variable, FightPairGame)) ? TEXT("session-p5chargepair494-") :
         Exact(Variable, ReserveSquadGame) ? TEXT("session-squad494-") :
         bDualReserve ? TEXT("session-dual494-") :
         (Exact(Variable, TacticalGame) || Exact(Variable, OrdersGame) || Exact(Variable, ReplaceGame))
@@ -69,6 +70,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
     const TCHAR* Games[] = {FightPairGame, ImpactPairGame, PairMoveGame, PairDeclineGame, ChargePairGame, SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
         AllocateGame, RerollGame, AssaultGame, SquadGame, SoloScoutGame, ShortSquadGame, FullSquadGame, FullOrderGame, AssaultOrderGame, NormalOrderGame, SecondHitGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
         ReserveMethodGame, ReserveDeepGame, ReserveStrategicGame, ReserveSquadGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION"),
+        HeroicGame,
         NormalVolleyGame, TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
     {

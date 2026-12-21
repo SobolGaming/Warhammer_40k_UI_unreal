@@ -101,7 +101,7 @@ $exe = (Get-Content -LiteralPath ./.local/p4pairdecline494-client-executable.txt
 ## P4-CH4-V2 — Decline once
 
 1. Review decline and confirm it just once. Check HTTP 200, one accepted action and Charge with B waiting. Check B’s Lord stayed in place and both players have 2 CP. Scroll the Session panel to check that the command committed.
-2. Pass to A. Check the unsupported editor message for `submit_stratagem_target_proposal`. Leave it unanswered. The history check below identifies the reaction as Heroic Intervention. Close normally.
+2. Pass to A. At the original P4-CH4 revision, check the unsupported editor message for `submit_stratagem_target_proposal`. From [P5-HI1](p5-heroic-decline-494.md) onward check the Heroic Intervention offer. In both cases leave it unanswered. The history check below identifies the reaction as Heroic Intervention. Close normally.
 3. In terminal 2 run the following. Verify that both histories agree, all three poses are unchanged, the decline grants no Fights First effect and A’s end-of-Charge reaction is still open. Stop the server with Enter in terminal 1.
 
 ```powershell
