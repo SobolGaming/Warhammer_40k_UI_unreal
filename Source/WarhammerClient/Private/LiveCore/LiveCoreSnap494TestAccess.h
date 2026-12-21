@@ -33,6 +33,7 @@ inline constexpr TCHAR PledgeGame[] = TEXT("WH_P5PLEDGE494_DISPOSABLE_SESSION");
 inline constexpr TCHAR PunishmentGame[] = TEXT("WH_P5PUNISHMENT494_DISPOSABLE_SESSION");
 inline constexpr TCHAR CommandModeGame[] = TEXT("WH_P5COMMANDMODE494_DISPOSABLE_SESSION");
 inline constexpr TCHAR UnshakeGame[] = TEXT("WH_P5UNSHAKE494_DISPOSABLE_SESSION");
+inline constexpr TCHAR HeroicSingleGame[] = TEXT("WH_P5HEROSINGLE494_DISPOSABLE_SESSION");
 inline constexpr TCHAR HeroicPaidGame[] = TEXT("WH_P5HEROICPAID494_DISPOSABLE_SESSION");
 inline constexpr TCHAR PairMoveGame[] = TEXT("WH_P4CHARGEPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ChargePairGame[] = TEXT("WH_P5CHARGEPAIR494_DISPOSABLE_SESSION");
@@ -66,6 +67,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
     const FString Prefix = (Exact(Variable, ChargePairGame) || Exact(Variable, PairMoveGame) || Exact(Variable, PairDeclineGame) || Exact(Variable, ImpactPairGame) ||
         Exact(Variable, HeroicGame) || Exact(Variable, HeroicPaidGame) || Exact(Variable, BlessingsSecondGame) ||
         Exact(Variable, BlessingChoiceGame) || Exact(Variable, FightPairGame)) ? TEXT("session-p5chargepair494-") :
+        Exact(Variable, HeroicSingleGame) ? TEXT("session-p5chargepair494-") :
         Exact(Variable, ReserveSquadGame) ? TEXT("session-squad494-") :
         Exact(Variable, PledgeGame) ? TEXT("session-p5pledge494-") :
         Exact(Variable, PunishmentGame) ? TEXT("session-p5punishment494-") :
@@ -84,7 +86,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         AllocateGame, RerollGame, AssaultGame, SquadGame, SoloScoutGame, ShortSquadGame, FullSquadGame, FullOrderGame, AssaultOrderGame, NormalOrderGame, SecondHitGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
         ReserveMethodGame, ReserveDeepGame, ReserveStrategicGame, ReserveSquadGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION"),
         HeroicGame, HeroicPaidGame, PledgeGame, PunishmentGame, CommandModeGame, BlessingsSecondGame, BlessingChoiceGame, ShootingSkipGame,
-        UnshakeGame, NormalVolleyGame, TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION")};
+        HeroicSingleGame, UnshakeGame, NormalVolleyGame, TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
     {
         if (!Exact(Variable, Other) && Exact(Id, FPlatformMisc::GetEnvironmentVariable(Other)))
@@ -182,6 +184,19 @@ struct FLiveCoreSnap494TestAccess
                 SessionId, Pending->Id, Revision, RequestId, OptionId));
     }
 
+    static bool PendingHeroicCharge(const FLiveCoreSession& Client, const FString& SessionId,
+        int64 Revision, const FString& RequestId, const FString& OptionId)
+    {
+        using LiveCoreSnap494Integration::Exact;
+        const auto& Pending = Client.PendingCommand;
+        return Pending && Pending->bHeroicCharge && !Pending->Id.IsEmpty() && !Pending->Body.IsEmpty() &&
+            Pending->ExpectedRevision == Revision && Pending->Credential == FLiveCoreSession::ECredential::Player &&
+            Exact(Pending->ViewerPlayerId, LiveCoreSnap494Integration::PlayerA) &&
+            Exact(Pending->Operation, TEXT("submit_finite_decision")) &&
+            Exact(Pending->Body, LiveCoreProtocol::MakeFiniteCommand(
+                SessionId, Pending->Id, Revision, RequestId, OptionId));
+    }
+
     static bool PendingCommandMode(const FLiveCoreSession& Client, const FString& SessionId,
         int64 Revision, const FString& RequestId, const FString& OptionId)
     {
@@ -195,10 +210,22 @@ struct FLiveCoreSnap494TestAccess
                 SessionId, Pending->Id, Revision, RequestId, OptionId));
     }
 
-    void Observe(FLiveCoreSession& Client, const FString& Id, bool bAllowHistory = false)
+    // Fight has a fixed nine-event result. A Heroic charge can end in two different phases.
+    bool MatchesHistory(const FString& Base, const FString& Path, int64 FromRevision) const
+    {
+        const int64 Count = FromRevision == INDEX_NONE ? 9 : ReceiptRevision - FromRevision;
+        const FString Prefix = Base + TEXT("/events?cursor=");
+        const FString Limit = TEXT("&limit=") + LexToString(Count);
+        return Count > 0 && Count <= 500 && Path.StartsWith(Prefix, ESearchCase::CaseSensitive) &&
+            Path.Len() > Prefix.Len() + Limit.Len() && Path.EndsWith(Limit, ESearchCase::CaseSensitive) &&
+            Path.Find(TEXT("&"), ESearchCase::CaseSensitive) == Path.Len() - Limit.Len();
+    }
+
+    void Observe(FLiveCoreSession& Client, const FString& Id, bool bAllowHistory = false, int64 FromRevision = INDEX_NONE)
     {
         const FString Base = TEXT("/sessions/") + Id;
-        Client.RequestObserverForTests = [this, Base, bAllowHistory](const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
+        Client.RequestObserverForTests = [this, Base, bAllowHistory, FromRevision](
+            const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
         {
             if (bAdmin) { bUnexpected = true; }
             ++RequestsSeen;
@@ -208,8 +235,7 @@ struct FLiveCoreSnap494TestAccess
                 if (Verb != TEXT("POST") || Path != Base + TEXT("/commands")) { bUnexpected = true; }
             }
             else if (bAllowHistory && Verb == TEXT("GET") && Posts == 1 && ProjectionsAfterPost == 1 &&
-                Path.StartsWith(Base + TEXT("/events?cursor="), ESearchCase::CaseSensitive) &&
-                Path.EndsWith(TEXT("&limit=9"), ESearchCase::CaseSensitive)) { ++HistoryReads; }
+                MatchesHistory(Base, Path, FromRevision)) { ++HistoryReads; }
             else if (Verb != TEXT("GET") || (Path != Base && Path != Base + TEXT("/projection"))) { bUnexpected = true; }
             else if (Posts && Path == Base + TEXT("/projection")) { ++ProjectionsAfterPost; }
         };

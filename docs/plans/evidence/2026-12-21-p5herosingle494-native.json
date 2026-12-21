@@ -1,0 +1,199 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "6b8c5965e766fe1b20280abbf35f5cb4aadee1f7",
+  "criteria": "4309e47560d4c068b7449325bec1b07eafd33889",
+  "runtimeSource": "ab7edff82cd38902b86f9e3fdbddb667e20e8f4a",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1005777073,
+    "executableSha256": "707f3178de74c000e5588d20882534929e66f21a3cb3bbb431d552b7682eb051",
+    "inventory": {
+      "privatePath": ".local/development/p5herosingle494-outside-copy.json",
+      "sha256": "8e7d2d3c9180b4c0c74a577ed12fb386886315da098098fd3af37c6f0ab342ad"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5herosingle494-package-result.json",
+      "sha256": "749688bacb3045c47d71527e0deadc2702b1cc6081ebaafe54dbb35760ab6a1e"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T162944Z-62a3e287/uat-stdout.log",
+      "sha256": "36070aceb8d98b33985ec6f47721d86157408cdd047691f7c8c532350dbf76ba"
+    },
+    "startedUtc": "2026-12-21T16:29:44.8680094Z",
+    "finishedUtc": "2026-12-21T16:30:44.2965309Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5herosingle494-offline.json",
+    "sha256": "f3948094d03281f210f49fec706992d3f7f4b50e9136304e14714f38eb738628"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T163229Z-82222e6c43a548138535c51426cb6277/result.json",
+        "sha256": "02ab61fef50c5a84cb5dc85edcfe754b7b4c090b033d9c5a252585b121247aa8"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T163241Z-5f80cbeb8d5f4d3f935fdd9b04456155/result.json",
+        "sha256": "3026456df938f6ffe034e3f41676de6c748b7ca9c614b29d12d75813fc8436de"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T163242Z-ad226b3f0a154896b28c29d8d62dadb1/receipt.json",
+        "sha256": "996d80e6ec6f23580a2c8dd457309dcb07c0975708216bd8b8ca0ad0dfd6e5c2"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 313,
+      "report": {
+        "privatePath": ".local/development/p5herosingle494-unit-20261221T163048Z/result.json",
+        "sha256": "13ddf0f00d5642985f6219b8b43d96a7dbd249c6df9bcfbfb9d68ccf69b3c5cc"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T163333Z-f422b4cdba4248f2a48a625524192dbb/result.json",
+        "sha256": "11580b7e6f37497b0f2e2b5e99cfd4dde2b76a593427bceffb0212a7d74b1594"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5herosingle494-attach-result.json",
+        "sha256": "f8e3e9950bda380d05d08ec0224b1184a580874d5f4f7fc301432d2b83bf158d"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T163320Z-d5ad8b7532024b57a4bd0069d9565df8/receipt.json",
+        "sha256": "3043ee867b2ac34fc226cfe869e7c1c8d86e3ca409c9725ff3178373f6b61a13"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T163353Z-a78d65b470b44e68a5f1e8bf662f08de/result.json",
+        "sha256": "093e0737c9c2f3ada29957f13782850f522d5b62575855538469faade665da10"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T163354Z-e60919ff4d0a49b79cad7c863b775bea/receipt.json",
+        "sha256": "541b03615f63694fbd923bc607bbdbc3be4e25dd6d0e1f370524073a5338d30e"
+      }
+    },
+    "HeroicSingle494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5herosingle494-ingress-20261221T163948Z/result.json",
+        "sha256": "e228ff7620454bef868b6c35afd76970f8d86c468775c29c78526b14cc4d32a4"
+      },
+      "resultSummary": "PASS - both histories confirm one use of Into the Fray for 2 CP and one selection of Khârn. Core rolled 3 + 2 for a Charge budget of 5 inches. All three models are unchanged. A has 0 CP and B has 2 CP. B still owns Charge. Both have 0 VP. A's choice to target B's Khorne Lord of Skulls or decline is unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5herosingle494-real-recovery-check.json",
+        "sha256": "35a0842c6e3a8d89f5e712711ac04eabad38b30d7146a8495ff860170abe7217"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T163706Z-a819300f55144a729d7bfdac44ffd321/receipt.json",
+        "sha256": "a8c4ae797e40e83e5ceb03b6f30685f54922f5864680a319c74a5b3f38acb966"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1077,
+    "report": {
+      "privatePath": ".local/development/p5herosingle494-verifier.json",
+      "sha256": "9e0b103e324b24835b7a5756356041e0475bf36f54f192dfbef6bb653b278567"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1654,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5herosingle494-code.md",
+      "sha256": "df73880ace2eacfc9e09f764a699cf306607da3bdccae969a4dccdd669bc0f26"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5herosingle494-req.md",
+      "sha256": "36b3a147fc67d24e98e3587dbadbddc0e6b0148589436754acdf4a52b389042a"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-heroic-charge-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview3a68e57": {
+    "runtimeSource": "3a68e5742c21ee9045000303ed8896bac507d2bf",
+    "code": {
+      "privatePath": ".local/development/p5herosingle494-initial-3a68e57/p5herosingle494-code.md",
+      "sha256": "361f3b7a4d3f36829d33026941f4a4b5f3f170d5c96277c509593a44ee54b3bd"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5herosingle494-initial-3a68e57/p5herosingle494-req.md",
+      "sha256": "3d2e7200976c4585bdeb6364d653947c48b6cfcad1049478152a873689add182"
+    },
+    "result": "CHANGES_REQUESTED by CODE and requirements. Contradictory phase and actor copies or a missing model could expose an ordinary submit control. The Action tab was not checked on confirmation."
+  },
+  "earlierReviewff40148": {
+    "runtimeSource": "ff40148303a7b648b1c8d62b549c04e176eb1a4d",
+    "code": {
+      "privatePath": ".local/development/p5herosingle494-initial-ff40148/p5herosingle494-code.md",
+      "sha256": "3929d06f47fa4fcbff67ec7ac96d13aa4b96880208132ea86fbc7a6f2917f021"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5herosingle494-initial-ff40148/p5herosingle494-req.md",
+      "sha256": "31d70751a02579d18039ba10a6bd7ce12cb4ec0af43e8aad686162610683a8fa"
+    },
+    "result": "CODE requested changes, requirements passed. A conflicting extra option could bypass confirmation. An earlier review attempt returned no verdict and was replaced by a fresh read-only gameplay review."
+  },
+  "earlierReviewba69a3a": {
+    "runtimeSource": "ba69a3a35339ef035e1c52b33eede9b8660a74aa",
+    "code": {
+      "privatePath": ".local/development/p5herosingle494-initial-ba69a3a/p5herosingle494-code.md",
+      "sha256": "454a0d8a4855b65808bf14785ed538d16d426efc17e5f922250a5f1a776d5ba6"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5herosingle494-initial-ba69a3a/p5herosingle494-req.md",
+      "sha256": "36d74e9b8df22f57c04396f993c0b02c31ed6afaabf5218c55baecdc04f29cb0"
+    },
+    "result": "CODE requested the specific paid Charge title ahead of the generic choice. Requirements passed."
+  },
+  "prerequisite163434": {
+    "privatePath": ".local/development/p5herosingle494-prerequisite-163434.json",
+    "sha256": "78e046a3fe941bbda7ce1c368a180fdf1154d557bfafa8bdaa0b1ea319c5d34a"
+  },
+  "limits": "Windows x64 on opt-in Core 49.4.0. Only the paid single-unit Heroic Intervention after B declines a Charge Move. No target submission, Charge Move, reroll, further Blessings or Linux claim.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T163706Z-a819300f55144a729d7bfdac44ffd321/stderr.log",
+      "sha256": "71241c61121a0e5074d7103e4cec7b5fe78165aa1382c315d12789cd23e7fa86"
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}

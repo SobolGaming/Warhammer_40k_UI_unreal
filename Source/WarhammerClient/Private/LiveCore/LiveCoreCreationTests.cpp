@@ -29,6 +29,11 @@ struct FOpenRequestAttempt
 
 struct FLiveCoreSessionCreationTestAccess
 {
+    static void BindInterruptedCharge(FLiveCoreSession& Client, const FString& Viewer = TEXT("player-a"))
+    {
+        Client.VerifiedGameId = TEXT("game-1");
+        Client.ExpectedViewerPlayerId = Viewer;
+    }
     static void MissingHistoryCredential(FLiveCoreSession& Client, FLiveCoreState&& Candidate)
     {
         Client.PlayerToken.Reset();
@@ -924,6 +929,9 @@ FString Projection(FAutomationTestBase& Test, const FString& SessionId, const FS
 namespace LiveCoreHeroicTest
 {
 FString PaidProjection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId);
+bool Single(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
+bool ReadSingle(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State, const FString& Viewer,
+    LiveCoreProtocol::ECoreProfile Profile);
 }
 
 enum class EPaidReaction494 : uint8 { Overwatch, Counter, IntoTheFray };
@@ -2146,6 +2154,99 @@ bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
     Block(TEXT(R"("player_ids":["player-a","player-b"])"), TEXT(R"("player_ids":["player-a","player-a"])"));
     Block(TEXT(R"("unit_selections":[)"), TEXT(R"("unit_selections":[{"unit_selection_id":"phantom"},)"));
     Block(TEXT(R"("wounds_remaining":16)"), TEXT(R"("wounds_remaining":0)"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreHeroicSingleDispatchTest,
+    "Warhammer.LiveCore.Unit.Charge.HeroicSingleDispatch494", CreationFlags)
+bool FLiveCoreHeroicSingleDispatchTest::RunTest(const FString&)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    namespace Wire = Warhammer::Migration::E01;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreHeroicTest::Single(*this, Root)) { return false; }
+    TArray<FOpenRequestAttempt> Attempts;
+    auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+    Access::RecordAndBlockRequests(Client.Get(), Attempts);
+    Access::BindInterruptedCharge(Client.Get());
+    auto& State = Access::MutableState(Client.Get());
+    auto Deliver = [&]() { return LiveCoreHeroicTest::ReadSingle(Root, State, TEXT("player-a"),
+        LiveCoreProtocol::ECoreProfile::Core494) && State.CurrentHeroicCharge(); };
+    if (!TestTrue(TEXT("Current interruption"), Deliver())) { return false; }
+    const auto Old = State.HeroicCharge;
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto BlockDispatch = [&](const TCHAR* Label, const FString& Viewer)
+    {
+        Access::BindInterruptedCharge(Client.Get(), Viewer);
+        if (!LiveCoreHeroicTest::ReadSingle(Root, State, Viewer, LiveCoreProtocol::ECoreProfile::Core494)) { return false; }
+        Client->SelectOfferedOption(Old->UnitId);
+        return TestTrue(Label, !Client->SubmitHeroicCharge(*Old) && Attempts.IsEmpty() &&
+            State.Options.IsEmpty() && !State.HeroicCharge && !State.HasAvailableOption(Old->UnitId));
+    };
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("fight"));
+    if (!BlockDispatch(TEXT("Conflicting phase cannot send"), TEXT("player-a"))) { return false; }
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("charge"));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    if (!BlockDispatch(TEXT("Wrong actor cannot send"), TEXT("player-b"))) { return false; }
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Hero = Models->TryGetField(TEXT("m2"));
+    Models->RemoveField(TEXT("m2"));
+    if (!BlockDispatch(TEXT("Missing model cannot send"), TEXT("player-a"))) { return false; }
+    Models->SetField(TEXT("m2"), Hero);
+    const auto Original = Pending->GetArrayField(TEXT("options"))[0];
+    const auto Extra = MakeShared<FJsonObject>();
+    const auto ExtraData = MakeShared<FJsonObject>();
+    Extra->SetStringField(TEXT("option_id"), TEXT("sentinel:take_to_the_skies"));
+    Extra->SetStringField(TEXT("label"), TEXT("Extra choice"));
+    Extra->SetObjectField(TEXT("payload"), ExtraData);
+    ExtraData->SetStringField(TEXT("submission_kind"), TEXT("select_charging_unit"));
+    ExtraData->SetStringField(TEXT("unit_instance_id"), TEXT("sentinel"));
+    ExtraData->SetBoolField(TEXT("take_to_the_skies"), true);
+    Pending->SetArrayField(TEXT("options"), {Original, MakeShared<FJsonValueObject>(Extra)});
+    if (!BlockDispatch(TEXT("Extra flight option cannot send"), TEXT("player-a"))) { return false; }
+    ExtraData->SetBoolField(TEXT("take_to_the_skies"), false);
+    ExtraData->SetObjectField(TEXT("modifier_ignore_context"), MakeShared<FJsonObject>());
+    if (!BlockDispatch(TEXT("Extra modifier option cannot send"), TEXT("player-a"))) { return false; }
+    Pending->SetArrayField(TEXT("options"), {Original});
+    if (!TestTrue(TEXT("Redelivery"), Deliver())) { return false; }
+    const auto Offer = State.HeroicCharge;
+    Client->SubmitOption(Offer->UnitId);
+    TestTrue(TEXT("An ID alone and a held callback are insufficient"),
+        !Client->SubmitHeroicCharge(*Old) && Attempts.IsEmpty() && State.CurrentHeroicCharge() == Offer.Get());
+    auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
+    Access::RecordAndBlockRequests(Default.Get(), Attempts);
+    Access::BindInterruptedCharge(Default.Get());
+    Access::MutableState(Default.Get()) = State;
+    TestFalse(TEXT("No 49.3 dispatch even with the 49.4 snapshot"), Default->SubmitHeroicCharge(*Offer));
+    Default->Shutdown();
+    if (!TestTrue(TEXT("Explicit submission locks both controls"), Client->SubmitHeroicCharge(*Offer) &&
+        !Client->SubmitHeroicCharge(*Offer) && !Client->CanRefresh() && !Client->CanBeginPlayerHandoff() &&
+        !State.HeroicCharge && State.Options.IsEmpty() && Attempts.Num() == 1 && Attempts[0].bMutation &&
+        !Attempts[0].bAdministrator && Attempts[0].Verb == TEXT("POST"))) { return false; }
+    Wire::FCommandEnvelope Command;
+    Wire::FReadError Error;
+    const FString Body = Access::PendingBody(Client.Get());
+    if (!TestTrue(TEXT("The original issued finite identity and revision"),
+        Wire::ReadCommandEnvelope(Body, Command, Error, Wire::EWireProfile::Contract49) &&
+        Command.ExpectedSessionRevision == Offer->Revision && Command.RequestId &&
+        Command.RequestId->Equals(Offer->RequestId, ESearchCase::CaseSensitive))) { return false; }
+    const auto Submit = Command.Json->GetObjectField(TEXT("submission"));
+    TestTrue(TEXT("No target, roll, payment or proposal in the command"), Submit->Values.Num() == 2 &&
+        Submit->GetStringField(TEXT("submission_kind")) == TEXT("finite_option") &&
+        Submit->GetStringField(TEXT("option_id")).Equals(Offer->UnitId, ESearchCase::CaseSensitive));
+    Access::CommandReply(Client.Get(), 503, FString());
+    TestTrue(TEXT("Unknown outcome retains the exact command"), State.bUnknown && State.bCanReconcile &&
+        !Client->SubmitHeroicCharge(*Offer) && Attempts.Num() == 1 && State.AcceptedActionCount == 0);
+    Client->ReconcileUnknown();
+    TestTrue(TEXT("Reconciliation only with original bytes"), Attempts.Num() == 2 &&
+        Attempts[1].bMutation && !Attempts[1].bAdministrator &&
+        Body.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+    Client->Shutdown();
     return true;
 }
 
