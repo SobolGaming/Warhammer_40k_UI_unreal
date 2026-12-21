@@ -423,8 +423,7 @@ public:
             [SNew(SVerticalBox)
                 + SVerticalBox::Slot().AutoHeight()
                 [SNew(STextBlock).Font(Font(10, true)).ColorAndOpacity(Mint)
-                    .Text_Lambda([this]() { return FText::FromString(State().bHasSession
-                        ? LiveHud::Player(State().ViewerPlayerId).ToUpper() : FString(TEXT("LOCAL PLAY"))); })]
+                    .Text_Lambda([this]() { return FText::FromString(State().PlayerHeader()); })]
                 + SVerticalBox::Slot().AutoHeight()
                 [SNew(STextBlock).Font(Font(13, true)).ColorAndOpacity(Ice)
                     .Text_Lambda([this]() { return FText::FromString(State().Phase.IsEmpty()

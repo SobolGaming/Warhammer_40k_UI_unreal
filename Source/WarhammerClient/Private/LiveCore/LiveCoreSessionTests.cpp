@@ -336,6 +336,185 @@ struct FPublicPointsControl
 };
 }
 
+namespace
+{
+// A synthetic reaction on A's turn. Both viewers see B as the decision actor.
+struct FPlayerHeaderControl
+{
+    TSharedPtr<FJsonObject> Root, View, Pending, Interaction;
+    FLiveCoreState State;
+
+    bool Initialize(FAutomationTestBase& Test)
+    {
+        if (!LoadOverwatchControl(Test, Root)) { return false; }
+        Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
+        View = Root->GetObjectField(TEXT("projection"));
+        Pending = View->GetObjectField(TEXT("pending_decision"));
+        Interaction = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+        Interaction->SetStringField(TEXT("request_id"), Pending->GetStringField(TEXT("request_id")));
+        State.bHasSession = true;
+        State.SessionId = Root->GetStringField(TEXT("session_id"));
+        return true;
+    }
+
+    bool Read(const TCHAR* Viewer = TEXT("player-a"),
+        LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::ECoreProfile::Core494)
+    {
+        FString Error;
+        View->SetStringField(TEXT("viewer_player_id"), Viewer);
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error,
+            Viewer, TEXT("game-1"), nullptr, nullptr, Profile);
+    }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePlayerHeaderTest,
+    "Warhammer.LiveCore.Unit.Inspection.PlayerHeader", LiveSessionTestFlags)
+bool FLiveCorePlayerHeaderTest::RunTest(const FString&)
+{
+    for (auto Profile : {LiveCoreProtocol::ECoreProfile::Core493, LiveCoreProtocol::ECoreProfile::Core494})
+    {
+        FPlayerHeaderControl C;
+        if (!C.Initialize(*this) || !TestTrue(TEXT("A waits for B"), C.Read(TEXT("player-a"), Profile) &&
+            C.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && C.State.Options.IsEmpty()))
+        { return false; }
+        TestEqual(TEXT("Viewer owns the turn but cannot act"), C.State.PlayerHeader(),
+            FString(TEXT("PLAYER A   /   R1   /   TURN A   /   ACT B")));
+        C.State.SessionRevision = -1;
+        if (!TestTrue(TEXT("B's own reaction"), C.Read(TEXT("player-b"), Profile))) { return false; }
+        TestEqual(TEXT("Viewer acts on the opponent's turn"), C.State.PlayerHeader(),
+            FString(TEXT("PLAYER B   /   R1   /   TURN A   /   ACT B")));
+        C.View->SetStringField(TEXT("stage"), TEXT("setup"));
+        TestTrue(TEXT("A setup projection always clears turn details"), C.Read(TEXT("player-b"), Profile) &&
+            !C.State.BattleTurn && C.State.PlayerHeader() == TEXT("PLAYER B"));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePlayerHeaderMetadataTest,
+    "Warhammer.LiveCore.Unit.Inspection.PlayerHeaderMetadata", LiveSessionTestFlags)
+bool FLiveCorePlayerHeaderMetadataTest::RunTest(const FString&)
+{
+    FPlayerHeaderControl C;
+    if (!C.Initialize(*this) || !TestTrue(TEXT("Known turn"), C.Read() && C.State.BattleTurn)) { return false; }
+    const auto ViewerOnly = [&]()
+    {
+        return C.Read() && !C.State.BattleTurn && C.State.PlayerHeader() == TEXT("PLAYER A") && C.State.Options.IsEmpty();
+    };
+    for (const TCHAR* Key : {TEXT("battle_round"), TEXT("active_player_id"), TEXT("player_ids"),
+                             TEXT("current_setup_step"), TEXT("current_battle_phase")})
+    {
+        const auto Saved = C.View->TryGetField(Key);
+        C.View->RemoveField(Key);
+        TestTrue(TEXT("Missing turn metadata leaves the waiting view intact"), ViewerOnly() &&
+            C.State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor);
+        C.View->SetField(Key, Saved);
+    }
+    for (double Invalid : {-1.0, 0.0, 1.5, 100.0})
+    {
+        C.View->SetNumberField(TEXT("battle_round"), Invalid);
+        TestTrue(TEXT("No invalid or over-wide round"), ViewerOnly());
+    }
+    C.View->SetStringField(TEXT("battle_round"), TEXT("1"));
+    TestTrue(TEXT("No string coercion"), ViewerOnly());
+    C.View->SetNumberField(TEXT("battle_round"), 1);
+    C.View->SetStringField(TEXT("active_player_id"), TEXT("Player-A"));
+    TestTrue(TEXT("Do not infer the owner from a reaction"), ViewerOnly());
+    C.View->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    C.View->SetStringField(TEXT("current_battle_phase"), TEXT("unknown"));
+    TestTrue(TEXT("Unknown phase"), ViewerOnly());
+    C.View->SetStringField(TEXT("current_battle_phase"), TEXT("movement"));
+    C.View->SetStringField(TEXT("current_setup_step"), TEXT("deploy_armies"));
+    TestTrue(TEXT("Contradictory setup and battle"), ViewerOnly());
+    C.View->SetField(TEXT("current_setup_step"), MakeShared<FJsonValueNull>());
+    const auto Players = C.View->GetArrayField(TEXT("player_ids"));
+    C.View->SetArrayField(TEXT("player_ids"), {Players[0], Players[0]});
+    TestTrue(TEXT("Duplicate players"), ViewerOnly());
+    C.View->SetArrayField(TEXT("player_ids"), {Players[1], Players[0]});
+    C.Root->SetStringField(TEXT("game_id"), TEXT("other-game"));
+    TestTrue(TEXT("Conflicting envelope"), ViewerOnly());
+    C.Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    C.Interaction->SetStringField(TEXT("request_id"), TEXT("earlier"));
+    TestTrue(TEXT("Stale board"), ViewerOnly());
+    C.Interaction->SetStringField(TEXT("request_id"), C.Pending->GetStringField(TEXT("request_id")));
+    const auto Proposal = C.View->GetObjectField(TEXT("pending_proposal"));
+    Proposal->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    TestTrue(TEXT("Conflicting proposal actor"), ViewerOnly());
+    Proposal->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    TestTrue(TEXT("Consistent fresh projection restores turn with reversed player order"), C.Read() && C.State.BattleTurn);
+    // Switch to a finite decision. The new turn and actor come from the projection alone.
+    C.View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
+    C.View->SetNumberField(TEXT("battle_round"), 2);
+    C.View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    C.Pending->SetStringField(TEXT("decision_type"), TEXT("select_movement_unit"));
+    C.Pending->SetBoolField(TEXT("is_parameterized"), false);
+    C.Pending->SetArrayField(TEXT("options"), {});
+    C.Pending->SetObjectField(TEXT("payload"), MakeShared<FJsonObject>());
+    C.Pending->SetField(TEXT("interaction"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("B acts on B's new turn"), C.Read() &&
+        C.State.PlayerHeader() == TEXT("PLAYER A   /   R2   /   TURN B   /   ACT B"));
+    C.Pending->SetStringField(TEXT("actor_id"), TEXT("other"));
+    TestTrue(TEXT("Unknown decision actor"), ViewerOnly());
+    C.Pending->SetField(TEXT("actor_id"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("Undisclosed actor"), ViewerOnly());
+    C.Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    C.Pending->SetStringField(TEXT("decision_type"), TEXT("hidden_decision"));
+    TestTrue(TEXT("Hidden request cannot disclose a supplied actor"), ViewerOnly() &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::Hidden);
+    C.View->SetField(TEXT("pending_decision"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("No actor without a pending decision"), ViewerOnly() &&
+        C.State.DecisionPresentation == ELiveCoreDecisionPresentation::NoPending);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePlayerHeaderLifetimeTest,
+    "Warhammer.LiveCore.Unit.Inspection.PlayerHeaderLifetime", LiveSessionTestFlags)
+bool FLiveCorePlayerHeaderLifetimeTest::RunTest(const FString&)
+{
+    FPlayerHeaderControl C;
+    if (!C.Initialize(*this) || !TestTrue(TEXT("First delivery"), C.Read() && C.State.BattleTurn)) { return false; }
+    const auto Old = C.State.BattleTurn;
+    if (!TestTrue(TEXT("Same revision refresh"), C.Read() && C.State.BattleTurn)) { return false; }
+    const FString Viewer(TEXT("PLAYER A"));
+    auto Stale = C.State;
+    Stale.BattleTurn = Old;
+    TestEqual(TEXT("Earlier delivery"), Stale.PlayerHeader(), Viewer);
+    Stale = C.State;
+    ++Stale.SessionRevision;
+    TestEqual(TEXT("Receipt ahead of board"), Stale.PlayerHeader(), Viewer);
+    ++Stale.ProjectionRevision;
+    TestEqual(TEXT("Earlier revision"), Stale.PlayerHeader(), Viewer);
+    for (auto Field : {&FLiveCoreState::SessionId, &FLiveCoreState::RequestId,
+                       &FLiveCoreState::RequestType, &FLiveCoreState::Phase})
+    {
+        Stale = C.State;
+        Stale.*Field = TEXT("changed");
+        TestEqual(TEXT("Other session, request or phase"), Stale.PlayerHeader(), Viewer);
+    }
+    for (auto Flag : {&FLiveCoreState::bBusy, &FLiveCoreState::bUnknown,
+                      &FLiveCoreState::bCanReconcile, &FLiveCoreState::bDisplayDeclineSnapshot})
+    {
+        Stale = C.State;
+        Stale.*Flag = true;
+        TestEqual(TEXT("No turn during uncertainty or refresh"), Stale.PlayerHeader(), Viewer);
+    }
+    Stale = C.State;
+    Stale.DecisionPresentation = ELiveCoreDecisionPresentation::Hidden;
+    TestEqual(TEXT("Hidden presentation"), Stale.PlayerHeader(), Viewer);
+    Stale = C.State;
+    Stale.ViewerPlayerId = TEXT("player-b");
+    TestEqual(TEXT("New viewer cannot use old turn"), Stale.PlayerHeader(), FString(TEXT("PLAYER B")));
+    Stale.bHandoffPending = true;
+    TestEqual(TEXT("Private handoff"), Stale.PlayerHeader(), FString(TEXT("LOCAL PLAY")));
+    TestEqual(TEXT("Disconnected"), FLiveCoreState().PlayerHeader(), FString(TEXT("LOCAL PLAY")));
+    LiveCoreProtocol::InvalidateDecisionPresentation(C.State);
+    TestTrue(TEXT("Drop turn with request"), !C.State.BattleTurn && C.State.PlayerHeader() == Viewer);
+    if (!TestTrue(TEXT("Recover current turn"), C.Read() && C.State.BattleTurn)) { return false; }
+    LiveCoreProtocol::InvalidateProjectionPresentation(C.State);
+    TestTrue(TEXT("Drop turn with projection"), !C.State.BattleTurn && C.State.PlayerHeader() == Viewer);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePublicPointsTest,
     "Warhammer.LiveCore.Unit.Inspection.PublicPoints", LiveSessionTestFlags)
 bool FLiveCorePublicPointsTest::RunTest(const FString& Parameters)
@@ -581,6 +760,8 @@ bool FLiveCoreFinalScoresTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("No actionable decision remains"), C.State.DecisionPresentation == ELiveCoreDecisionPresentation::GameComplete &&
             C.State.Options.IsEmpty() && C.State.RequestId.IsEmpty() && C.State.RequestType.IsEmpty() &&
             Warhammer::LiveCore::CanInspect(C.State));
+        TestEqual(TEXT("Final result leaves the player heading unchanged"), C.State.PlayerHeader(),
+            FString(bPlayerB ? TEXT("PLAYER B") : TEXT("PLAYER A")));
         TestTrue(TEXT("Core supplies both player IDs on a draw"), C.State.FinalResult->bDraw &&
             C.State.FinalResult->WinnerPlayerIds.Num() == 2 && C.State.FinalResult->BattleRound == 5);
         TestEqual(TEXT("Zero final scores are available"), FinalResultSummary(C.State), FString(TEXT("Draw    /    Final VP    A 0    B 0")));

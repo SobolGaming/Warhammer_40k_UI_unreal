@@ -40,6 +40,16 @@ struct FLiveCoreFrayBinding
     TArray<FMember> Members;
 };
 
+struct FLiveCoreBattleTurn
+{
+    FString SessionId, ViewerId, RequestId, RequestType, Phase;
+    int64 Revision;
+    uint64 ProjectionVersion;
+    ELiveCoreDecisionPresentation Presentation;
+    int32 Round;
+    FString TurnPlayerId, ActorId;
+};
+
 namespace
 {
 namespace E01 = Warhammer::Migration::E01;
@@ -10336,6 +10346,40 @@ static TSharedPtr<const FLiveCoreReserveMovement> ReserveMovementContext(const T
     return MakeShared<FLiveCoreReserveMovement>(MoveTemp(Result));
 }
 
+// The active player owns the turn. Only the visible pending decision names the actor.
+// Missing or inconsistent display metadata must never change the available actions.
+static TSharedPtr<const FLiveCoreBattleTurn> ReadBattleTurn(const TSharedPtr<FJsonObject>& View,
+    const FLiveCoreState& State, const FString& Actor, bool bParameterized)
+{
+    TArray<FString> Players;
+    FString Owner, Phase;
+    int64 Round;
+    const auto Interaction = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    if (!KnownPlayer(Actor) || Exact(State.RequestId, TEXT("hidden-request")) ||
+        !IsString(Interaction, TEXT("request_id"), *State.RequestId) ||
+        !StringIds(View, TEXT("player_ids"), Players) || Players.Num() != 2 ||
+        !KnownPlayer(Players[0]) || !KnownPlayer(Players[1]) ||
+        !String(View, TEXT("active_player_id"), Owner) || !KnownPlayer(Owner) ||
+        !Null(View, TEXT("current_setup_step")) || !String(View, TEXT("current_battle_phase"), Phase) ||
+        !(Exact(Phase, TEXT("command")) || Exact(Phase, TEXT("movement")) || Exact(Phase, TEXT("shooting")) ||
+          Exact(Phase, TEXT("charge")) || Exact(Phase, TEXT("fight"))) ||
+        // Reserve at most two digits in the compact header, independent of game length.
+        !Revision(View, TEXT("battle_round"), Round) || Round < 1 || Round > 99)
+    { return {}; }
+    if (bParameterized)
+    {
+        const auto Proposal = Object(View, TEXT("pending_proposal"));
+        if (!IsString(Proposal, TEXT("request_id"), *State.RequestId) ||
+            !IsString(Proposal, TEXT("decision_type"), *State.RequestType) || !IsString(Proposal, TEXT("actor_id"), *Actor))
+        { return {}; }
+    }
+    else if (!Null(View, TEXT("pending_proposal"))) { return {}; }
+    return MakeShared<FLiveCoreBattleTurn>(FLiveCoreBattleTurn{
+        State.SessionId, State.ViewerPlayerId, State.RequestId, State.RequestType, State.Phase,
+        State.ProjectionRevision, State.ProjectionVersion, State.DecisionPresentation,
+        static_cast<int32>(Round), Owner, Actor});
+}
+
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId, LiveCoreAttackOutcome::FRead* History,
     TOptional<FCompletedView>* OutCompletedView, ECoreProfile Profile)
@@ -10381,6 +10425,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.bEndTurnScoring = false;
     Candidate.HeroicIntervention.Reset();
     Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Counteroffensive.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.BattleTurn.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -10991,6 +11036,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     }
                 }
             }
+            if (bHasActor && Exact(Stage, TEXT("battle")) && Exact(Candidate.SessionId, SessionId) &&
+                !ExpectedGameId.IsEmpty() && IsString(O, TEXT("game_id"), *ExpectedGameId) && FightHexId(OuterHash))
+            { Candidate.BattleTurn = ReadBattleTurn(P, Candidate, Actor, Parameterized); }
         }
     }
     // A fresh valid snapshot recovers a GET/parser error, while a known recorded
@@ -11057,6 +11105,7 @@ bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
+    State.BattleTurn.Reset();
     if (State.FinalResult.IsSet())
     {
         State.FinalResult.Reset();
@@ -11999,6 +12048,22 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
     Command.ExpectedRevision = 0; Command.Credential = ECredential::Administrator;
     PendingCommand = MoveTemp(Command); SendPendingCommand();
 }
+FString FLiveCoreState::PlayerHeader() const
+{
+    if (!bHasSession || bHandoffPending || !KnownPlayer(ViewerPlayerId)) { return TEXT("LOCAL PLAY"); }
+    const TCHAR* Viewer = Exact(ViewerPlayerId, TEXT("player-a")) ? TEXT("PLAYER A") : TEXT("PLAYER B");
+    if (!BattleTurn || bBusy || bUnknown || bCanReconcile || bDisplayDeclineSnapshot || FinalResult || !BoardBoundsInches.bIsValid ||
+        SessionId.IsEmpty() || !Exact(SessionId, BattleTurn->SessionId) || !Exact(ViewerPlayerId, BattleTurn->ViewerId) ||
+        ProjectionRevision < 0 || ProjectionRevision != SessionRevision || ProjectionRevision != BattleTurn->Revision ||
+        ProjectionVersion != BattleTurn->ProjectionVersion || DecisionPresentation != BattleTurn->Presentation ||
+        !Exact(RequestId, BattleTurn->RequestId) || !Exact(RequestType, BattleTurn->RequestType) ||
+        !Exact(Phase, BattleTurn->Phase))
+    { return Viewer; }
+    return FString::Printf(TEXT("%s   /   R%d   /   TURN %s   /   ACT %s"), Viewer, BattleTurn->Round,
+        Exact(BattleTurn->TurnPlayerId, TEXT("player-a")) ? TEXT("A") : TEXT("B"),
+        Exact(BattleTurn->ActorId, TEXT("player-a")) ? TEXT("A") : TEXT("B"));
+}
+
 TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, bool bSuggestZones) const
 {
     if (!bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending || !KnownPlayer(ViewerPlayerId) ||
@@ -13000,6 +13065,7 @@ void FLiveCoreSession::ReconcileUnknown()
 void FLiveCoreSession::Shutdown()
 {
     bStopped = true; ++Generation;
+    State.BattleTurn.Reset();
     State.DeploymentZones.Reset();
     if (ActiveRequest.IsValid()) { ActiveRequest->OnProcessRequestComplete().Unbind(); ActiveRequest->CancelRequest(); ActiveRequest.Reset(); }
     State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset();
