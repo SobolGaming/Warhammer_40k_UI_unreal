@@ -142,13 +142,13 @@ private:
     {
         const auto* Pool = State.CurrentBlessings();
         FString Header, Dice, Tail, Sources;
-        const TCHAR* Targets = bA ? TEXT("Round 2   /   2 affected units") : TEXT("Round 2   /   1 affected unit");
+        const TCHAR* Targets = bA ? TEXT("Round 2   /   2 affected units") : TEXT("Player A's turn   /   Player B chooses\nRound 2   /   1 affected unit");
         TArray<FString> Faces;
         if (State.DecisionPresentation != Presentation::FiniteOptions || !Pool || Pool == Previous.Get() ||
             !Exact(Pool->ViewerId, State.ViewerPlayerId) || !Exact(Pool->RequestId, State.RequestId) ||
             Pool->Choices.Num() != State.Options.Num() || State.Options.Num() < 2 ||
             !Pool->Summary.Split(TEXT("\nDice   "), &Header, &Tail, ESearchCase::CaseSensitive) ||
-            !Header.EndsWith(Targets, ESearchCase::CaseSensitive) ||
+            !Exact(Header, Targets) ||
             !Tail.Split(TEXT("\n"), &Dice, &Sources) || Dice.ParseIntoArrayWS(Faces) != 9 ||
             Faces.ContainsByPredicate([](const FString& S) { return S.Len() != 1 || S[0] < '1' || S[0] > '6'; }) ||
             !Sources.StartsWith(TEXT("Base 8   /   Bloodshed 0   /   Idol 1\n"), ESearchCase::CaseSensitive) ||
@@ -185,10 +185,10 @@ private:
             for (const auto& Line : Costs)
             {
                 FString Name, Cost;
-                TArray<FString> Dice;
-                if (!Line.Split(TEXT("   /   "), &Name, &Cost) || Name.IsEmpty() || !Cost.ParseIntoArrayWS(Dice))
+                TArray<FString> SpentFaces;
+                if (!Line.Split(TEXT("   /   "), &Name, &Cost) || Name.IsEmpty() || !Cost.ParseIntoArrayWS(SpentFaces))
                 { return false; }
-                for (const auto& Die : Dice) { if (!Remaining.RemoveSingle(Die)) { return false; } }
+                for (const auto& Die : SpentFaces) { if (!Remaining.RemoveSingle(Die)) { return false; } }
                 Names.Add(Name);
             }
             if (Names.IsEmpty() || !Exact(FString::Join(Names, TEXT(", ")), Item.Label)) { return false; }
