@@ -9783,6 +9783,28 @@ constexpr TCHAR Descriptor[] = TEXT("punishment-condemn-enemy-units");
 constexpr TCHAR Source[] = TEXT("gw-11e-warhammer-event-companion-v1-4-2026-12");
 constexpr TCHAR Enemy[] = TEXT("court-b:fulgrim");
 
+// The July Companion and the registered pickup layout use the same July
+// rule. Keep their existing finite path only when both rule copies agree.
+static bool OtherPack(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Payload,
+    const TArray<TSharedPtr<FJsonValue>>& Options)
+{
+    const auto Setup = Object(View, TEXT("mission_setup"));
+    constexpr TCHAR July[] = TEXT("gw-11e-warhammer-event-companion-v1-1-2026-07");
+    constexpr TCHAR Pickup[] = TEXT("stage4-pickup-layout:fractured-fronts-2026-11-30-v2");
+    const bool bJuly = IsString(Setup, TEXT("mission_pack_id"), TEXT("11e-warhammer-event-companion-2026-07")) &&
+        IsString(Setup, TEXT("source_id"), July) && IsString(Setup, TEXT("source_version"), TEXT("1.1"));
+    const bool bPickup = IsString(Setup, TEXT("mission_pack_id"), Pickup) && IsString(Setup, TEXT("source_id"), Pickup) &&
+        IsString(Setup, TEXT("source_version"), TEXT("fractured-fronts-2026-11-30-v2"));
+    if ((!bJuly && !bPickup) || Options.IsEmpty()) { return false; }
+    const FString Rule = FString(July) + TEXT(":primary-choice-rule:") + Descriptor;
+    if (!IsString(Payload, TEXT("source_rule_id"), *Rule)) { return false; }
+    for (const auto& Value : Options)
+    {
+        if (!IsString(Object(Value->AsObject(), TEXT("payload")), TEXT("source_rule_id"), *Rule)) { return false; }
+    }
+    return true;
+}
+
 // Inspect both copies before routing by decision type. Keep other primary choices generic.
 static bool Mentions(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Payload,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FLiveCoreState& State)
@@ -9817,9 +9839,21 @@ static bool Mentions(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJson
     }
     if (bSameRound && (Round > 1 || bPreferred)) { return false; }
 
-    const bool bMissingPayload = Exact(State.RequestType, Type) && !Field(Payload, TEXT("choice_kind")) &&
+    // The assigned mission and issued label are independent of the two
+    // target payloads. A null, empty or missing kind cannot hide the offer.
+    FString Kind;
+    const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+    const bool bAssigned = Exact(State.RequestType, Type) &&
+        Array(Object(View, TEXT("mission_setup")), TEXT("primary_mission_assignments"), Rows) &&
+        Rows->ContainsByPredicate([](const auto& Value)
+        {
+            return Value->Type == EJson::Object && IsString(Value->AsObject(), TEXT("player_id"), TEXT("player-a")) &&
+                IsString(Value->AsObject(), TEXT("primary_mission_id"), Mission);
+        });
+    const bool bIssuedEnemy = Exact(State.RequestType, Type) &&
+        (bAssigned || !String(Payload, TEXT("choice_kind"), Kind) || Kind.TrimStartAndEnd().IsEmpty()) &&
         State.Options.ContainsByPredicate([](const auto& Item) { return Exact(Item.Label, TEXT("Select court-b:fulgrim")); });
-    if (!bMission && !bMissingPayload) { return false; }
+    if ((!bMission && !bIssuedEnemy) || OtherPack(View, Payload, Options)) { return false; }
 
     // A different army can face the same enemy. Preserve other rosters'
     // generic controls, but do not let a missing roster or a mismatched
@@ -9835,9 +9869,7 @@ static bool Mentions(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJson
             { return Exact(Model.OwnerPlayerId, Roster.PlayerId) && Exact(Model.PlacedUnitId, UnitId); }))
         { return false; }
     }
-    // Losing both payloads must not turn this same issued target into a generic button.
-    if (bMissingPayload) { return true; }
-    return bTarget || (Exact(State.ViewerPlayerId, TEXT("player-a")) && State.Models.Num() == 2 &&
+    return bIssuedEnemy || bTarget || (Exact(State.ViewerPlayerId, TEXT("player-a")) && State.Models.Num() == 2 &&
         State.Models.ContainsByPredicate([](const auto& Model) { return Exact(Model.PlacedUnitId, Enemy); }));
 }
 
@@ -9882,7 +9914,9 @@ static bool Assigned(const TSharedPtr<FJsonObject>& Setup)
         const auto Row = Value->AsObject();
         bA |= IsString(Row, TEXT("player_id"), TEXT("player-a")) && IsString(Row, TEXT("primary_mission_id"), Mission) &&
             IsString(Row, TEXT("force_disposition_id"), TEXT("purge-the-foe"));
-        bB |= IsString(Row, TEXT("player_id"), TEXT("player-b"));
+        bB |= IsString(Row, TEXT("player_id"), TEXT("player-b")) &&
+            IsString(Row, TEXT("primary_mission_id"), TEXT("primary-delaying-action")) &&
+            IsString(Row, TEXT("force_disposition_id"), TEXT("disruption"));
     }
     return bA && bB;
 }

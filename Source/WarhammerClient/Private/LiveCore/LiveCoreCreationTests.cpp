@@ -1438,7 +1438,7 @@ bool FLiveCorePledgeReceipt494Test::RunTest(const FString&)
 namespace LiveCorePunishmentTest
 {
 // Reuse the synthetic two-Warlord projection up to the pending request.
-static FString Projection()
+static FString Projection(bool bNullKind = false)
 {
     FString Wire = LiveCorePledgeTest::Projection(TEXT("session-test"), TEXT("game-test"));
     const int32 Cut = Wire.Find(TEXT(R"("pending_proposal":)"), ESearchCase::CaseSensitive);
@@ -1486,6 +1486,11 @@ static FString Projection()
     const FString Option = TEXT("primary-mission-choice:") + FString::ChrN(64, TEXT('c'));
     Wire.ReplaceInline(TEXT("offer-a"), *Request, ESearchCase::CaseSensitive);
     Wire.ReplaceInline(TEXT("OPTION"), *Option, ESearchCase::CaseSensitive);
+    if (bNullKind)
+    {
+        Wire.ReplaceInline(TEXT(R"({CONTEXT,"selected_target_ids":[]})"), TEXT(R"({"choice_kind":null})"));
+        Wire.ReplaceInline(TEXT(R"({CONTEXT,"selected_target_ids":["court-b:fulgrim"]})"), TEXT(R"({"choice_kind":null})"));
+    }
     Wire.ReplaceInline(TEXT("CONTEXT"), *Context, ESearchCase::CaseSensitive);
     return Wire;
 }
@@ -1546,6 +1551,20 @@ bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
     const FString Spent = Wire.Replace(TEXT(R"("command_points":1)"), TEXT(R"("command_points":0)"));
     TestTrue(TEXT("A free choice does not require a specific balance"),
         Spent != Wire && Read(State, Spent) && State.CurrentPunishment());
+
+    const FString July = Wire.Replace(TEXT("11e-warhammer-event-companion-2026-12"), TEXT("11e-warhammer-event-companion-2026-07"))
+        .Replace(TEXT("v1-4-2026-12"), TEXT("v1-1-2026-07")).Replace(TEXT(R"("source_version":"1.4")"), TEXT(R"("source_version":"1.1")"));
+    TestTrue(TEXT("July Companion retains its issued generic option"), Read(State, July) && Generic());
+    const FString Pickup = July.Replace(TEXT("11e-warhammer-event-companion-2026-07"),
+        TEXT("stage4-pickup-layout:fractured-fronts-2026-11-30-v2"))
+        .Replace(TEXT(R"("source_id":"gw-11e-warhammer-event-companion-v1-1-2026-07")"),
+            TEXT(R"("source_id":"stage4-pickup-layout:fractured-fronts-2026-11-30-v2")"))
+        .Replace(TEXT(R"("source_version":"1.1")"), TEXT(R"("source_version":"fractured-fronts-2026-11-30-v2")"));
+    TestTrue(TEXT("Registered pickup layouts use July choice rules"), Read(State, Pickup) && Generic());
+    const int32 LastSource = July.Find(TEXT("v1-1-2026-07:"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+    TestTrue(TEXT("Mixed July and December sources stay blocked"), LastSource != INDEX_NONE &&
+        Read(State, July.Left(LastSource) + July.Mid(LastSource).Replace(TEXT("v1-1-2026-07"), TEXT("v1-4-2026-12"))) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment && State.Options.IsEmpty());
 
     const auto Block = [&](const TCHAR* Before, const TCHAR* After)
     {
@@ -2007,6 +2026,13 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment)) { return false; }
             Client->SelectOfferedOption(Selected);
             if (!Test.TestTrue(TEXT("A stale click sends no POST for the inconsistent offer"),
+                Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
+            State = Original;
+            if (!Test.TestTrue(TEXT("A null kind in both payloads must not restore a button"),
+                LiveCorePledgeTest::Read(State, LiveCorePunishmentTest::Projection(true)) && State.Options.IsEmpty() &&
+                State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment)) { return false; }
+            Client->SelectOfferedOption(Selected);
+            if (!Test.TestTrue(TEXT("Missing target context sends no POST"),
                 Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
             State = Original;
             const auto RejectStale = [&]()
