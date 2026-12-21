@@ -1779,17 +1779,68 @@ public:
         return FReply::Handled();
     }
 
+    bool CurrentRifleView(uint64 Version) const
+    {
+        if (!Scene || !Scene->Session || Version != EditorVersion) { return false; }
+        const auto& View = State();
+        return EditorProjection == View.ProjectionVersion && !ReviewingShot.Matches(View.Shooting) &&
+            Scene->RenderedProjectionVersion == View.ProjectionVersion &&
+            Scene->RenderedSession.Equals(View.SessionId, ESearchCase::CaseSensitive) &&
+            Scene->RenderedViewer.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive);
+    }
+
+    FReply ShowBearer(Warhammer::LiveCore::FScoutRifleRow Row, uint64 Version)
+    {
+        if (Page != EPage::Orders || !CurrentRifleView(Version)) { return FReply::Handled(); }
+        const int32 Model = Row.BearerIndex(State());
+        if (!Scene->ModelTokens.IsValidIndex(Model) || !Scene->ModelTokens[Model].IsValid() ||
+            !Scene->ModelTokens[Model]->IsVisible()) { return FReply::Handled(); }
+        Scene->SetSelectedModel(Model);
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
+    }
+
+    TSharedRef<SWidget> WithBearer(int32 Index, const TSharedRef<SWidget>& Content)
+    {
+        using namespace LiveHud;
+        if (Index == INDEX_NONE) { return Content; }
+        const FScoutRifleRow Row{State().Shooting, Index};
+        if (Row.BearerIndex(State()) == INDEX_NONE) { return Content; }
+
+        // The board may rebuild after the panel. Resolve selection on demand,
+        // without rebuilding the editor or moving the firing controls.
+        const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
+        const auto Inspecting = [WeakPanel, Row, Version = EditorVersion]()
+        {
+            const auto Pinned = WeakPanel.Pin();
+            return Pinned && Pinned->CurrentRifleView(Version) &&
+                Row.Highlights(Pinned->State(), Pinned->Scene->SelectedModel);
+        };
+        return SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+            [SNew(SBox).WidthOverride(3)
+                [SNew(SBorder).BorderImage(White()).Padding(0)
+                    .BorderBackgroundColor_Lambda([Inspecting]() { return Inspecting() ? Brass : Edge; })]]
+            + SHorizontalBox::Slot().FillWidth(1)[Content]
+            + SHorizontalBox::Slot().AutoWidth().Padding(5, 0, 0, 0)
+            [SNew(SBox).WidthOverride(98)
+                [SNew(SButton).ButtonStyle(Button()).HAlign(HAlign_Center).ContentPadding(FMargin(3, 7))
+                    .OnClicked(this, &SLiveCorePanel::ShowBearer, Row, EditorVersion)
+                    [SNew(STextBlock).Font(Font(10, true)).ColorAndOpacity(Brass)
+                        .Text_Lambda([Inspecting]() { return FText::FromString(
+                            Inspecting() ? TEXT("Inspecting") : TEXT("Show bearer")); })]]];
+    }
+
     void AddShooting()
     {
         using namespace LiveHud;
         const auto& Offer = *State().Shooting;
         const bool bExplicit = Offer.UsesExplicitSelection();
         const bool bReview = ReviewingShot.Matches(State().Shooting);
-        const auto Line = [this](const FString& Text, FLinearColor Color, bool bBold = false)
+        const auto Line = [this](const FString& Text, FLinearColor Color, bool bBold = false, int32 WeaponIndex = INDEX_NONE)
         {
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
-            [SNew(STextBlock).AutoWrapText(true).Font(Font(11, bBold)).ColorAndOpacity(Color)
-                .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping).Text(FText::FromString(Text))];
+            [WithBearer(WeaponIndex, SNew(STextBlock).AutoWrapText(true).Font(Font(11, bBold)).ColorAndOpacity(Color)
+                .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping).Text(FText::FromString(Text)))];
         };
         const auto WeaponLabel = [this, &Offer](int32 Index)
         {
@@ -1830,11 +1881,11 @@ public:
                 continue;
             }
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
-            [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 8))
+            [WithBearer(Index, SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(10, 8))
                 .OnClicked(this, &SLiveCorePanel::ShotAction, EShotAction::Toggle, EditorVersion, Index)
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bSelected ? Mint : Ice).AutoWrapText(true)
                     .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
-                    .Text(FText::FromString((bSelected ? TEXT("[x]   ") : TEXT("[ ]   ")) + Name))]];
+                    .Text(FText::FromString((bSelected ? TEXT("[x]   ") : TEXT("[ ]   ")) + Name))])];
         }
         if (!bReview)
         {
@@ -1845,7 +1896,7 @@ public:
                 {
                     const FString Name = WeaponLabel(Index);
                     Line(Name + TEXT("   /   Unavailable — ") +
-                        Other.UnavailableReason.Replace(TEXT("_"), TEXT(" ")), Muted);
+                        Other.UnavailableReason.Replace(TEXT("_"), TEXT(" ")), Muted, false, Index);
                 }
             }
         }

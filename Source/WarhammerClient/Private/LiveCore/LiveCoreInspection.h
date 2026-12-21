@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 struct FLiveCoreState;
+struct FLiveCoreShootingOffer;
 
 namespace Warhammer::LiveCore
 {
@@ -71,6 +72,20 @@ struct FPlacedUnitRow
 };
 TArray<FPlacedUnitRow> PlacedUnitRows(const FLiveCoreState& State);
 int32 InspectPlacedUnit(const FLiveCoreState& State, const FPlacedUnitRow& Row, int32 SelectedModel);
+
+// An inventory row belongs to one immutable declaration. Do not retain the old
+// viewer's offer or treat the weapon's inventory position as a board index.
+struct FScoutRifleRow
+{
+    TWeakPtr<const FLiveCoreShootingOffer> Offer;
+    int32 WeaponIndex = INDEX_NONE;
+
+    int32 BearerIndex(const FLiveCoreState& State) const;
+    bool Highlights(const FLiveCoreState& State, int32 SelectedModel) const
+    {
+        return SelectedModel != INDEX_NONE && BearerIndex(State) == SelectedModel;
+    }
+};
 
 // An offered reserve has a current option and member IDs, never a token index.
 struct FReserveUnitRow

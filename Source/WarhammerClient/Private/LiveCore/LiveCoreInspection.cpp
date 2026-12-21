@@ -340,6 +340,35 @@ int32 InspectPlacedUnit(const FLiveCoreState& State, const FPlacedUnitRow& Row, 
     return INDEX_NONE;
 }
 
+int32 FScoutRifleRow::BearerIndex(const FLiveCoreState& State) const
+{
+    const auto Current = Offer.Pin();
+    // Only the 49.4 Scout reader publishes a Normal squad. It already checked
+    // each physical copy and its bearer, including the out-of-range rifles.
+    if (!Current || Current != State.Shooting || Current->InPhaseSquad != ELiveCoreInPhaseSquad::Normal ||
+        Current->bOverwatchSnap || Current->bRangerRifle || Current->SquadGameId.IsEmpty() ||
+        !CanInspect(State) || State.bCanReconcile || State.bDisplayDeclineSnapshot ||
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::Shooting ||
+        !State.RequestType.Equals(TEXT("submit_shooting_declaration"), ESearchCase::CaseSensitive) ||
+        !Current->SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) ||
+        !Current->ViewerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
+        !Current->RequestId.Equals(State.RequestId, ESearchCase::CaseSensitive) ||
+        Current->Revision != State.ProjectionRevision || Current->ProjectionVersion != State.ProjectionVersion ||
+        !Current->Weapons.IsValidIndex(WeaponIndex)) { return INDEX_NONE; }
+
+    const auto& Rifle = Current->Weapons[WeaponIndex];
+    int32 Found = INDEX_NONE;
+    for (int32 I = 0; I < State.Models.Num(); ++I)
+    {
+        const auto& Model = State.Models[I];
+        if (!Model.Id.Equals(Rifle.AttackerModelId, ESearchCase::CaseSensitive)) { continue; }
+        if (Found != INDEX_NONE || !Model.OwnerPlayerId.Equals(Current->ViewerId, ESearchCase::CaseSensitive) ||
+            !Model.PlacedUnitId.Equals(Current->UnitId, ESearchCase::CaseSensitive)) { return INDEX_NONE; }
+        Found = I;
+    }
+    return Found;
+}
+
 TArray<FReserveUnitRow> ReserveUnitRows(const FLiveCoreState& State)
 {
     if (!CanFocusUnit(State) || State.bDisplayDeclineSnapshot ||

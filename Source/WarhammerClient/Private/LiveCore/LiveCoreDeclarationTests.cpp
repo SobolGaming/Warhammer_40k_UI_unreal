@@ -3,6 +3,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "LiveCore/LiveCoreInspection.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Migration/CoreBoundaryEvidence.h"
@@ -529,6 +530,11 @@ static bool CheckInPhaseSquadDeclaration(FAutomationTestBase& Test, bool bAssaul
     for (int32 I = 0; I < Weapons.Num(); ++I)
     {
         const FString Id = Weapons[I]->AsObject()->GetStringField(TEXT("model_instance_id"));
+        const Warhammer::LiveCore::FScoutRifleRow Row{Offer, I};
+        const int32 Model = Row.BearerIndex(State);
+        Test.TestTrue(TEXT("Only Normal squad rows inspect their exact bearer, regardless of availability"),
+            bAssault ? Model == INDEX_NONE : State.Models.IsValidIndex(Model) &&
+                State.Models[Model].Id.Equals(Id, ESearchCase::CaseSensitive) && Row.Highlights(State, Model));
         Test.TestEqualSensitive(TEXT("Number and bearer follow inventory order"), Offer->WeaponLabel(I),
             FString::Printf(TEXT("%s\n%d. Core bolt rifle"), *Id, I + 1));
     }
@@ -697,6 +703,66 @@ bool FLiveCoreAssaultSquadTest::RunTest(const FString&)
     return CheckInPhaseSquadDeclaration(*this, true);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutBearerInspectionTest,
+    "Warhammer.LiveCore.Unit.Inspection.ScoutBearer494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreScoutBearerInspectionTest::RunTest(const FString&)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    using Warhammer::LiveCore::FScoutRifleRow;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic Normal squad"), LoadInPhaseSquad(*this, Root, TEXT("game-Test"), false))) { return false; }
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    const auto Read = [&]() { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error,
+        TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
+    if (!TestTrue(TEXT("Published offer"), Read() && State.Shooting)) { return false; }
+    const auto Offer = State.Shooting;
+    const FScoutRifleRow First{Offer, 0}, Excluded{Offer, 2};
+    const int32 A = First.BearerIndex(State), B = Excluded.BearerIndex(State);
+    if (!TestTrue(TEXT("Two distinct physical bearers"), A != INDEX_NONE && B != INDEX_NONE && A != B)) { return false; }
+
+    State.Models.Swap(A, B);
+    TArray<int32> Draft;
+    TestTrue(TEXT("Fire remains explicit"), Offer->ToggleSelection(Draft, 0));
+    TestTrue(TEXT("Lookup follows IDs across board order, independently of the firing draft"),
+        First.BearerIndex(State) == B && Excluded.BearerIndex(State) == A && Excluded.Highlights(State, A) &&
+        !First.Highlights(State, A) && !Excluded.Highlights(State, INDEX_NONE) &&
+        !Offer->ToggleSelection(Draft, 2) && Draft.Num() == 1 && Draft[0] == 0 && State.AcceptedActionCount == 0);
+    TestTrue(TEXT("No bearer for invalid inventory positions"),
+        FScoutRifleRow{Offer, INDEX_NONE}.BearerIndex(State) == INDEX_NONE &&
+        FScoutRifleRow{Offer, 5}.BearerIndex(State) == INDEX_NONE);
+
+    const auto Reject = [&](const TCHAR* Label, auto Change)
+    {
+        FLiveCoreState Other = State;
+        Change(Other);
+        TestTrue(Label, First.BearerIndex(Other) == INDEX_NONE && !First.Highlights(Other, B));
+    };
+    Reject(TEXT("Ambiguous token"), [A, B](auto& S) { S.Models[A].Id = S.Models[B].Id; });
+    Reject(TEXT("Different model"), [B](auto& S) { S.Models[B].Id += TEXT("-other"); });
+    Reject(TEXT("Different owner"), [B](auto& S) { S.Models[B].OwnerPlayerId = TEXT("player-b"); });
+    Reject(TEXT("Different unit"), [B](auto& S) { S.Models[B].PlacedUnitId = S.Models[B].PlacedUnitId.ToUpper(); });
+    Reject(TEXT("Different session"), [](auto& S) { S.SessionId += TEXT("-other"); });
+    Reject(TEXT("Different viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Reject(TEXT("Different request"), [](auto& S) { S.RequestId = S.RequestId.ToUpper(); });
+    Reject(TEXT("Different delivery"), [](auto& S) { ++S.ProjectionVersion; });
+    Reject(TEXT("Different revision"), [](auto& S) { ++S.SessionRevision; ++S.ProjectionRevision; });
+    Reject(TEXT("Replaced offer"), [](auto& S) { S.Shooting = MakeShared<FLiveCoreShootingOffer>(*S.Shooting); });
+    Reject(TEXT("Hidden action"), [](auto& S) { S.DecisionPresentation = ELiveCoreDecisionPresentation::Hidden; });
+    Reject(TEXT("Unknown outcome"), [](auto& S) { S.bUnknown = true; });
+    Reject(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Reject(TEXT("Reconciliation"), [](auto& S) { S.bCanReconcile = true; });
+    Reject(TEXT("Busy"), [](auto& S) { S.bBusy = true; });
+    TestTrue(TEXT("Same-revision refresh retires both rows and publishes a fresh binding"),
+        Read() && State.Shooting && State.ProjectionRevision == Offer->Revision &&
+        First.BearerIndex(State) == INDEX_NONE && Excluded.BearerIndex(State) == INDEX_NONE &&
+        FScoutRifleRow{State.Shooting, 0}.BearerIndex(State) != INDEX_NONE);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalSquadScopeTest,
     "Warhammer.LiveCore.Unit.Shooting.NormalSquadScope494", LiveCoreDeclarationTest::DeclarationFlags)
 bool FLiveCoreNormalSquadScopeTest::RunTest(const FString& Parameters)
@@ -808,6 +874,8 @@ bool FLiveCoreOverwatchSnapTest::RunTest(const FString& Parameters)
         State.Shooting->bOverwatchSnap && !State.Shooting->bRangerRifle && State.Shooting->Weapons.Num() == 5 &&
         State.Shooting->EligibleCount == 4 && State.Shooting->EligibleIndex == INDEX_NONE)) { return false; }
     const auto Offer = State.Shooting;
+    TestEqual(TEXT("Snap has no Normal bearer control"),
+        Warhammer::LiveCore::FScoutRifleRow{Offer, 0}.BearerIndex(State), int32(INDEX_NONE));
     const auto Proposal = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));
     const auto& Weapons = Proposal->GetArrayField(TEXT("available_weapons"));
     const FString Command = TEXT("snap-test");

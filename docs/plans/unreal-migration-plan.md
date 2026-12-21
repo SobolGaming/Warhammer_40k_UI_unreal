@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 567, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 570, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL8 — Connect Normal rifle choices to the Scouts on the board
+
+[PR #138](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/138) merged at 2026-12-21 09:37:49 UTC as `0004360fd38ee3653d54056009a7c966a4269f44`. Branch `codex/p3-rifle-inspection` starts there. Continue from [the five eligible rifles](../development/p5-full-squad-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [x] Let A show a Normal Scout rifle's physical bearer on the board from its declaration row. When A clicks a current bearer, identify its row. Keep inspection independent of weapon selection, target and submission.
+- [x] Use exact current model, declaration and player identities. Revoke stale controls after refresh and handoff. Test missing and contradictory references without inferring a bearer from the row number or coordinates.
+- [x] Reuse the five eligible rifles and the two-rifle declaration in a real 49.4.0 game. Keep the original gameplay command intact.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated full-squad regression.
+- [x] **P3-SEL8-V1 — Inspect both ways.** Check row-to-board and board-to-row identity. Inspect a different bearer with a draft. Check selection and zero submissions. Refresh, focus again and pass through both privacy curtains. Verify stale selections and A’s controls disappear for B.
+- [x] **P3-SEL8-V2 — Preserve the draft.** Inspect another model with two rifles selected. Review and cancel. Recheck both choices, commit once and verify both public histories, HTTP 200, points and two unanswered groups.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p3-rifle-inspection.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Other weapons, group resolution and Linux remain open.
+
+### Windows verification
+
+[PR #139](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/139) uses runtime `af6e9e80c0cf3f0eecb7ef69deb7f747a8d59a7e` on Windows x64 with UE 5.8.3. Codex verified [all 1538 automated checks and both independent reviews](evidence/2026-12-21-p3rifle-native.json) on 2026-12-21 UTC. PASS - both players' histories confirm one Normal declaration with the selected two rifles, unchanged points and models, and A's unanswered weapon groups. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,002,691,761 bytes. The executable SHA-256 is `d7859d45c37e0057c427759dd2fb161ecb1a3fbb15a0fcef2a5f5af61e505d78`. After the [dedicated game setup](../development/p3-rifle-inspection.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3rifle\af6e9e8\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P3-SEL8-V1 and P3-SEL8-V2 passed](evidence/2026-12-21-p3rifle-visible.json) using Computer Use from 09:49:52 to 09:53:04 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `af6e9e8` at checkpoint `ebe8a8a` with a separate Core 49.4.0 host. At 1201 × 721 all five rifles were selectable. Show bearer on row 2 selected the Scout at (1, 39). Clicking the adjacent token identified row 3 at (1, 40.8). Inspecting row 1 left row 3 selected for firing. Refresh cleared both. With a new draft and focus, B waited behind a private handoff without A’s controls. A returned with zero selected and zero accepted. Inspecting (1, 37.2) left only (1, 40.8) and (1, 39) selected. Review showed two distinct copies and Cancel preserved them. Confirm appeared under the prior Review position. Double-clicking Review left it open with no submission. One separate confirmation gave HTTP 200, accepted and committed at revision 128. Both players had 1 CP and 0 VP. Only the two chosen groups were offered, left unanswered. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 29 screenshots. No owner retest is required.
 
 ## P5-SKIP1 — Show which units will skip Shooting before ending the phase
 
