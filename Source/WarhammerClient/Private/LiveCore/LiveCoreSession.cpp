@@ -9575,6 +9575,176 @@ static bool PublicDiscardSet(const TSharedPtr<FJsonObject>& Choice, const FStrin
     return Exact(OptionId, TEXT("discard:") + FString::Join(Targets, TEXT("+")));
 }
 
+namespace Pledge
+{
+constexpr const TCHAR* Type = TEXT("submit_faction_rule_battle_round_quantity");
+constexpr const TCHAR* Label = TEXT("Pledge enemy units destroyed this battle round");
+constexpr const TCHAR* ProfileId = TEXT("000004077:fulgrim-epic-hero");
+
+// This first editor supports the two Warlords at the opening Command step.
+// Match the model Core selected to the visible card and the acting player's roster.
+static bool MatchesBoard(const FLiveCoreState& State, const FLiveCorePledgeOffer& Offer)
+{
+    const auto& Points = State.PublicPoints;
+    if (!Points || Points->CommandA || Points->CommandB || Points->VictoryA || Points->VictoryB ||
+        !Exact(Points->SessionId, Offer.SessionId) || !Exact(Points->ViewerPlayerId, Offer.ViewerId) ||
+        Points->Revision != Offer.Revision || Points->ProjectionVersion != Offer.ProjectionVersion ||
+        State.Models.Num() != 2 || State.UnplacedModelCount || !State.bHasPublicArmyRosters ||
+        State.PublicArmyRosters.Num() != 2) { return false; }
+
+    const auto* Roster = State.PublicArmyRosters.FindByPredicate([](const auto& R)
+        { return Exact(R.PlayerId, TEXT("player-a")); });
+    if (!Roster || !State.PublicArmyRosters.ContainsByPredicate([](const auto& R)
+            { return Exact(R.PlayerId, TEXT("player-b")); }) ||
+        !Exact(Roster->FactionId, TEXT("emperors-children")) || Roster->DetachmentIds.Num() != 1 ||
+        !Exact(Roster->DetachmentIds[0], TEXT("coterie-of-the-conceited")) ||
+        !Roster->Warlord || Roster->Warlord->ModelIndex != 1 || !Exact(Roster->Warlord->ModelProfileId, ProfileId) ||
+        Roster->UnitSelectionIds.Num() != 1 || !Exact(Roster->UnitSelectionIds[0], Roster->Warlord->UnitSelectionId))
+    { return false; }
+
+    bool bFound = false;
+    for (const auto& Model : State.Models)
+    {
+        if (!Model.Wounds || Model.Wounds->Starting != 16 || Model.Wounds->Remaining != 16 ||
+            !SafeId(Model.PlacedUnitId)) { return false; }
+        if (Exact(Model.Id, Offer.ModelId))
+        {
+            if (bFound || !Exact(Model.OwnerPlayerId, Offer.ViewerId) || !Exact(Model.PlacedUnitId, Offer.UnitId))
+            { return false; }
+            bFound = true;
+        }
+        else if (!Exact(Model.OwnerPlayerId, TEXT("player-b")) || Exact(Model.PlacedUnitId, Offer.UnitId))
+        { return false; }
+    }
+    return bFound;
+}
+
+static bool Interaction(const TSharedPtr<FJsonObject>& Request, const FString& ModelId)
+{
+    constexpr const TCHAR* Schema = TEXT("proposal-payload.schema.json#/$defs/battle_round_quantity");
+    constexpr const TCHAR* Submit = TEXT("submit_parameterized_payload");
+    const auto UI = Object(Request, TEXT("interaction"));
+    const auto Limits = Object(UI, TEXT("constraints"));
+    const auto Hints = Object(UI, TEXT("display_hints"));
+    const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+    const TArray<TSharedPtr<FJsonValue>>* Variants = nullptr;
+    if (!Array(Request, TEXT("options"), Options) || Options->Num() != 1 || (*Options)[0]->Type != EJson::Object ||
+        !Array(UI, TEXT("submission_variants"), Variants) || Variants->Num() != 1 || (*Variants)[0]->Type != EJson::Object)
+    { return false; }
+    const auto Option = (*Options)[0]->AsObject();
+    const auto Payload = Object(Option, TEXT("payload"));
+    const auto Variant = (*Variants)[0]->AsObject();
+    return IsString(Option, TEXT("option_id"), Submit) && Option->Values.Num() == 3 &&
+        IsString(Option, TEXT("label"), TEXT("Submit Parameterized Payload")) &&
+        IsString(Payload, TEXT("submission_kind"), TEXT("parameterized")) && Payload->Values.Num() == 1 &&
+        UI->Values.Num() == 9 && IsString(UI, TEXT("schema_version"), TEXT("interaction-descriptor-v2-variants")) &&
+        IsString(UI, TEXT("interaction_kind"), TEXT("quantity_selection")) &&
+        IsString(UI, TEXT("submission_kind"), TEXT("parameterized")) &&
+        IsString(UI, TEXT("proposal_kind"), TEXT("battle_round_quantity")) &&
+        ExactStrings(UI, TEXT("selected_entity_ids"), {*ModelId}) && ExactStrings(UI, TEXT("required_inputs"), {TEXT("quantity")}) &&
+        IsString(Hints, TEXT("confirm_label"), TEXT("Confirm Quantity")) && Null(Hints, TEXT("decline_label")) &&
+        Hints->Values.Num() == 2 && Variant->Values.Num() == 5 &&
+        IsString(Variant, TEXT("variant_id"), TEXT("battle_round_quantity")) &&
+        IsString(Variant, TEXT("interaction_kind"), TEXT("quantity_selection")) &&
+        IsString(Variant, TEXT("display_label"), TEXT("Confirm Quantity")) &&
+        IsString(Variant, TEXT("proposal_schema_ref"), Schema) && ExactStrings(Variant, TEXT("required_inputs"), {TEXT("quantity")}) &&
+        ExactStrings(Limits, TEXT("candidate_option_ids"), {Submit}) && Limits->Values.Num() == 12 &&
+        ExactStrings(Limits, TEXT("entity_kinds"), {}) && ExactStrings(Limits, TEXT("placement_kinds"), {}) &&
+        Null(Limits, TEXT("exact_model_count")) && Null(Limits, TEXT("maximum_distance_in")) &&
+        Null(Limits, TEXT("minimum_enemy_distance_in")) && Null(Limits, TEXT("may_enter_engagement_range")) &&
+        Null(Limits, TEXT("must_preserve_coherency")) && Null(Limits, TEXT("minimum_selections")) &&
+        Null(Limits, TEXT("maximum_selections")) && IsString(Limits, TEXT("proposal_schema_ref"), Schema) &&
+        IsString(Limits, TEXT("submission_schema_ref"), TEXT("parameterized-submission.schema.json"));
+}
+
+static TSharedPtr<const FLiveCorePledgeOffer> Read(const TSharedPtr<FJsonObject>& View,
+    const TSharedPtr<FJsonObject>& Request, const FLiveCoreState& State, const FString& GameId)
+{
+    const auto Payload = Object(Request, TEXT("payload"));
+    const auto Proposal = Object(View, TEXT("pending_proposal"));
+    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    FLiveCorePledgeOffer Offer;
+    Offer.SessionId = State.SessionId;
+    Offer.GameId = GameId;
+    Offer.ViewerId = State.ViewerPlayerId;
+    Offer.RequestId = State.RequestId;
+    Offer.Revision = State.ProjectionRevision;
+    Offer.ProjectionVersion = State.ProjectionVersion;
+    if (!Exact(Offer.ViewerId, TEXT("player-a")) || !SafeId(Offer.SessionId) || !SafeId(GameId) ||
+        !SafeId(Offer.RequestId) || Exact(Offer.RequestId, TEXT("hidden-request")) ||
+        !IsString(View, TEXT("stage"), TEXT("battle")) || !Null(View, TEXT("current_setup_step")) ||
+        !IsString(View, TEXT("current_battle_phase"), TEXT("command")) ||
+        !ExactStrings(View, TEXT("player_ids"), {TEXT("player-a"), TEXT("player-b")}) ||
+        !IsString(View, TEXT("active_player_id"), *Offer.ViewerId) ||
+        !Revision(View, TEXT("battle_round"), Offer.Round) || Offer.Round != 1 ||
+        !ExactStrings(View, TEXT("nested_interaction_requests"), {}) || Request->Values.Num() != 8 ||
+        !String(Payload, TEXT("model_instance_id"), Offer.ModelId) || !SafeId(Offer.ModelId) ||
+        !String(Payload, TEXT("label"), Offer.Label) || !Exact(Offer.Label, Label) || Payload->Values.Num() != 6 ||
+        !IsString(Proposal, TEXT("request_id"), *Offer.RequestId) || !IsString(Proposal, TEXT("actor_id"), *Offer.ViewerId) ||
+        !IsString(Proposal, TEXT("decision_type"), Type) || Proposal->Values.Num() != 9 ||
+        !IsString(Board, TEXT("request_id"), *Offer.RequestId) || Board->Values.Num() != 5 ||
+        !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {*Offer.ModelId}) ||
+        !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) || !ExactStrings(Board, TEXT("path_overlays"), {}) ||
+        !ExactStrings(Board, TEXT("measurement_overlays"), {}) || !Interaction(Request, Offer.ModelId))
+    { return {}; }
+
+    // The context is flat on this request. The separate proposal adds only its identities.
+    for (const auto& Context : {Payload, Proposal})
+    {
+        if (!IsString(Context, TEXT("game_id"), *GameId) || !MatchesInteger(Context, TEXT("battle_round"), Offer.Round) ||
+            !IsString(Context, TEXT("label"), Label) || !IsString(Context, TEXT("model_instance_id"), *Offer.ModelId) ||
+            !IsString(Context, TEXT("hook_id"), TEXT("warhammer_40000_11th:emperors_children:coterie:pledges:start")) ||
+            !IsString(Context, TEXT("source_rule_id"),
+                TEXT("gw-11e-faction-detachments-2026-27:detachment:emperors-children:coterie-of-the-conceited")))
+        { return {}; }
+    }
+    for (const auto& Model : State.Models)
+    {
+        const auto Card = Object(Object(View, TEXT("model_display_by_id")), *Model.Id);
+        const auto Unit = Object(Object(View, TEXT("unit_display_by_id")), *Model.PlacedUnitId);
+        if (!IsString(Card, TEXT("model_profile_id"), ProfileId) ||
+            !IsString(Card, TEXT("datasheet_id"), TEXT("000004077")) ||
+            !IsString(Unit, TEXT("datasheet_id"), TEXT("000004077")) ||
+            !ExactStrings(Unit, TEXT("model_instance_ids"), {*Model.Id})) { return {}; }
+        if (Exact(Model.Id, Offer.ModelId)) { Offer.UnitId = Model.PlacedUnitId; }
+    }
+    if (!MatchesBoard(State, Offer)) { return {}; }
+    return MakeShared<FLiveCorePledgeOffer>(MoveTemp(Offer));
+}
+}
+
+bool CanReviewPledge(const FLiveCoreState& State)
+{
+    const auto& Offer = State.CoteriePledge;
+    return Offer && State.DecisionPresentation == ELiveCoreDecisionPresentation::CoteriePledge &&
+        State.bHasSession && !State.bBusy && !State.bUnknown && !State.bCanReconcile && !State.bHandoffPending &&
+        !State.bDisplayDeclineSnapshot && !State.FinalResult && State.Options.IsEmpty() &&
+        !State.Deployment && !State.Melee && !State.Shooting && !State.HeroicIntervention && !State.Overwatch &&
+        !State.Counteroffensive && Exact(State.Phase, TEXT("battle / command")) &&
+        Exact(State.ViewerPlayerId, TEXT("player-a")) && Exact(State.ViewerPlayerId, Offer->ViewerId) &&
+        Exact(State.RequestType, Pledge::Type) && Exact(State.RequestId, Offer->RequestId) &&
+        Exact(State.SessionId, Offer->SessionId) && State.SessionRevision >= 0 &&
+        State.SessionRevision < E01::MaximumExactRevision && State.SessionRevision == State.ProjectionRevision &&
+        State.ProjectionRevision == Offer->Revision && State.ProjectionVersion == Offer->ProjectionVersion &&
+        Offer->ProjectionVersion != 0 && Offer->Round == 1 && Exact(Offer->Label, Pledge::Label) &&
+        Pledge::MatchesBoard(State, *Offer);
+}
+
+bool ParsePledgeQuantity(const FString& Text, int64& OutQuantity)
+{
+    // Core sets no upper limit. Restrict this client to its exact integer wire range.
+    if (Text.IsEmpty() || Text.Len() > 16) { return false; }
+    int64 Value = 0;
+    for (const TCHAR Digit : Text)
+    {
+        if (Digit < TEXT('0') || Digit > TEXT('9')) { return false; }
+        Value = Value * 10 + (Digit - TEXT('0'));
+    }
+    if (Value > E01::MaximumExactRevision) { return false; }
+    OutQuantity = Value;
+    return true;
+}
+
 static bool TacticalInteraction(const TSharedPtr<FJsonObject>& Request, const TCHAR* Kind,
     const TArray<FLiveCoreOption>& Options)
 {
@@ -10563,6 +10733,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.MissionReplacement.Reset();
     Candidate.TacticalCards.Reset();
     Candidate.bEndTurnScoring = false;
+    Candidate.CoteriePledge.Reset();
     Candidate.HeroicIntervention.Reset();
     Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Counteroffensive.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.BattleTurn.Reset();
@@ -10788,6 +10959,14 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 }
                 Candidate.DecisionPresentation = Candidate.Shooting.IsValid() ? ELiveCoreDecisionPresentation::Shooting :
                     ELiveCoreDecisionPresentation::ParameterizedUnsupported;
+            }
+            else if (Exact(Candidate.RequestType, Pledge::Type))
+            {
+                if (Parameterized && Profile == ECoreProfile::Core494 && Exact(Candidate.SessionId, SessionId) &&
+                    IsString(O, TEXT("game_id"), *ExpectedGameId) && FightHexId(OuterHash))
+                { Candidate.CoteriePledge = Pledge::Read(P, Pending, Candidate, ExpectedGameId); }
+                Candidate.DecisionPresentation = Candidate.CoteriePledge ?
+                    ELiveCoreDecisionPresentation::CoteriePledge : ELiveCoreDecisionPresentation::ParameterizedUnsupported;
             }
             else if (Exact(Candidate.RequestType, TEXT("submit_melee_declaration")))
             {
@@ -11265,6 +11444,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.MissionReplacement.Reset();
     State.TacticalCards.Reset();
     State.bEndTurnScoring = false;
+    State.CoteriePledge.Reset();
     State.HeroicIntervention.Reset();
     State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Counteroffensive.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.SaveRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
@@ -12693,6 +12873,56 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const
     return true;
 }
 
+bool FLiveCorePledgeReview::Begin(const FLiveCoreState& State, const FString& Text)
+{
+    if (Reviewed.IsValid() || !LiveCoreProtocol::CanReviewPledge(State) ||
+        !LiveCoreProtocol::ParsePledgeQuantity(Text, Quantity)) { return false; }
+    Reviewed = State.CoteriePledge;
+    return true;
+}
+
+bool FLiveCorePledgeReview::Matches(const FLiveCoreState& State) const
+{
+    return Quantity >= 0 && Reviewed.Pin() == State.CoteriePledge && LiveCoreProtocol::CanReviewPledge(State);
+}
+
+bool FLiveCorePledgeReview::Confirm(FLiveCoreSession& Session)
+{
+    const auto Offer = Reviewed.Pin();
+    const int64 Amount = Quantity;
+    const bool bCurrent = Matches(Session.GetState());
+    Cancel();
+    return Offer && bCurrent && Session.SubmitPledge(*Offer, Amount);
+}
+
+bool FLiveCoreSession::SubmitPledge(const FLiveCorePledgeOffer& Offer, int64 Quantity)
+{
+    check(IsInGameThread());
+    if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || bStopped || bCompletedSession ||
+        PendingCommand.IsSet() || ActiveRequest.IsValid() || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
+        !Exact(Offer.GameId, VerifiedGameId) || State.CoteriePledge.Get() != &Offer ||
+        !LiveCoreProtocol::CanReviewPledge(State) || Quantity < 0 || Quantity > E01::MaximumExactRevision)
+    { return false; }
+
+    // battle_round_quantity names the descriptor variant only. The two-field
+    // payload takes the full decision type and an integer token, including zero.
+    auto Payload = MakeShared<FJsonObject>();
+    Payload->SetStringField(TEXT("submission_kind"), State.RequestType);
+    Payload->SetField(TEXT("quantity"), MakeShared<FJsonValueNumberString>(LexToString(Quantity)));
+    auto Submission = MakeShared<FJsonObject>();
+    Submission->SetStringField(TEXT("submission_kind"), TEXT("parameterized_payload"));
+    Submission->SetObjectField(TEXT("payload"), Payload);
+    FPendingCommand Pending;
+    Pending.bCoteriePledge = true;
+    Pending.Id = TEXT("unreal-pledge-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Pending.ExpectedRevision = Offer.Revision;
+    Pending.Operation = TEXT("submit_parameterized_decision");
+    Pending.Body = Command(Offer.SessionId, Pending.Id, Offer.Revision, &Offer.RequestId, Submission);
+    if (Pending.Body.IsEmpty()) { return false; }
+    BeginPlayerCommand(MoveTemp(Pending));
+    return true;
+}
+
 bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index)
 {
     check(IsInGameThread());
@@ -12902,7 +13132,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         return;
     }
     const bool bGuardedChoice = Retained.bFightTargets || Retained.bImpactTargets || Retained.bChargeTargets || Retained.bMissionReplacement || Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad || Retained.bAssaultSquad ||
-        Retained.bOverwatchSave ||
+        Retained.bOverwatchSave || Retained.bCoteriePledge ||
         Retained.bScoutAllocation;
     if (bGuardedChoice &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
@@ -12916,6 +13146,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             Retained.bNewOrders ? TEXT("New Orders receipt has a different game or lacks a committed visible advance.") :
             Retained.bTacticalDraw ? TEXT("Mission draw receipt has a different game or lacks a committed visible advance.") :
             Retained.bScoutAllocation ? TEXT("Scout allocation receipt has a different game or lacks a committed visible advance.") :
+            Retained.bCoteriePledge ? TEXT("Coterie pledge receipt has a different game or lacks a committed visible advance.") :
             Retained.bOverwatchSave ? TEXT("Armour choice receipt has a different game or lacks a committed visible advance.") :
             Retained.bAssaultSquad ? TEXT("Assault shooting receipt has a different game or lacks a committed visible advance.") :
             Retained.bNormalSquad ? TEXT("Normal shooting receipt has a different game or lacks a committed visible advance.") :
@@ -12944,6 +13175,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             ? TEXT("Core rejected the Tactical draw. Reopen the session to inspect the current decision.")
             : Retained.bScoutAllocation
             ? TEXT("Core rejected the Scout allocation. Reopen the session to inspect the current decision.")
+            : Retained.bCoteriePledge
+            ? TEXT("Core rejected the Coterie pledge. Reopen the session to inspect the current decision.")
             : Retained.bOverwatchSave
             ? TEXT("Core rejected the armour choice. Reopen the session to inspect the current decision.")
             : Retained.bAssaultSquad
@@ -13209,7 +13442,7 @@ void FLiveCoreSession::Shutdown()
     State.DeploymentZones.Reset();
     if (ActiveRequest.IsValid()) { ActiveRequest->OnProcessRequestComplete().Unbind(); ActiveRequest->CancelRequest(); ActiveRequest.Reset(); }
     State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset();
-    if (State.FinalResult.IsSet()) { LiveCoreProtocol::InvalidateProjectionPresentation(State); }
+    if (State.FinalResult.IsSet() || State.CoteriePledge) { LiveCoreProtocol::InvalidateProjectionPresentation(State); }
     PendingFinalResult.Reset(); PendingFinalView.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;
     VerifiedGameId.Reset(); HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;

@@ -1076,6 +1076,365 @@ static bool CheckPaidStratagem494(FAutomationTestBase& Test, EPaidReaction494 Re
     return true;
 }
 
+namespace LiveCorePledgeTest
+{
+// Scoped synthetic player view. Keep the real flat request and proposal shapes,
+// with unrelated geometry and catalogs reduced to the supported reader fields.
+static FString Projection(const FString& SessionId, const FString& GameId)
+{
+    const FString Context = TEXT(R"(
+        "game_id":"GAME","battle_round":1,"model_instance_id":"model-a",
+        "source_rule_id":"gw-11e-faction-detachments-2026-27:detachment:emperors-children:coterie-of-the-conceited",
+        "hook_id":"warhammer_40000_11th:emperors_children:coterie:pledges:start",
+        "label":"Pledge enemy units destroyed this battle round")");
+    const auto Pair = [](const FString& Row)
+    {
+        return Row.Replace(TEXT("@"), TEXT("a")) + TEXT(",") + Row.Replace(TEXT("@"), TEXT("b"));
+    };
+    const FString Models = Pair(TEXT(R"("model-@":{
+        "entity_kind":"model","model_instance_id":"model-@","owner_player_id":"player-@",
+        "unit_instance_id":"unit-@","rules_unit_instance_id":"unit-@","state":"placed",
+        "state_context":{"reserve_kind":null,"transport_unit_instance_id":null},
+        "pose":{"position":{"x_inches":4,"y_inches":5,"z_inches":0},"facing_degrees":0},
+        "geometry":{"support_shape":{"kind":"circle","radius_inches":2,"length_inches":null,"width_inches":null,
+        "center":{"x_inches":0,"y_inches":0},"rotation_degrees":0,"vertices":[]}}})"));
+    const FString Cards = Pair(TEXT(R"("model-@":{
+        "model_instance_id":"model-@","unit_instance_id":"unit-@","starting_wounds":16,"wounds_remaining":16,
+        "visible_status":"visible","redaction":{"hidden":false,"reason":null},
+        "datasheet_id":"000004077","model_profile_id":"000004077:fulgrim-epic-hero"})"));
+    const FString Units = Pair(TEXT(R"("unit-@":{
+        "unit_instance_id":"unit-@","owner_player_id":"player-@","model_instance_ids":["model-@"],
+        "datasheet_id":"000004077","visible_status":"visible","redaction":{"hidden":false,"reason":null}})"));
+    const FString Rosters = Pair(TEXT(R"({"army_id":"army-@","player_id":"player-@",
+        "detachment_selection":{"faction_id":"emperors-children","detachment_ids":["coterie-of-the-conceited"]},
+        "unit_selections":[{"unit_selection_id":"hero-@"}],"enhancement_assignments":[],
+        "warlord_selection":{"unit_selection_id":"hero-@","model_index":1,
+            "model_profile_id":"000004077:fulgrim-epic-hero","source_id":"roster-@"},
+        "attachment_declarations":[],"dedicated_transport_manifests":[]})"));
+    FString Wire = TEXT(R"({
+        "schema_version":"session-projection-v10-viewer-identities","session_id":"SESSION",
+        "game_id":"GAME","session_revision":35,"visibility_role":"player","projection_state_hash":"HASH",
+        "projection":{
+            "projection_schema":"game-view-v14-viewer-identities","viewer_role":"player","viewer_player_id":"player-a",
+            "game_id":"GAME","projection_state_hash":"HASH","current_setup_step":null,"stage":"battle",
+            "current_battle_phase":"command","battle_round":1,"active_player_id":"player-a",
+            "player_ids":["player-a","player-b"],"nested_interaction_requests":[],
+            "battlefield_view":{"coordinate_space":"battlefield_inches_right_handed_z_up",
+                "bounds":{"min_x_inches":0,"max_x_inches":44,"min_y_inches":0,"max_y_inches":60},
+                "authoritative":{"terrain_features_by_id":{},"objectives_by_id":{},"models_by_id":{MODELS}},
+                "interaction":{"request_id":"offer-a","selected_or_acting_entity_ids":["model-a"],
+                    "legal_candidate_refs":[],"measurement_overlays":[],"path_overlays":[]}},
+            "model_display_by_id":{CARDS},"unit_display_by_id":{UNITS},"public_army_rosters":[ROSTERS],
+            "public_command_point_ledgers":[{"player_id":"player-a","command_points":0,"transactions":[]},
+                {"player_id":"player-b","command_points":0,"transactions":[]}],
+            "public_victory_point_ledgers":[{"player_id":"player-a","victory_points":0,"transactions":[]},
+                {"player_id":"player-b","victory_points":0,"transactions":[]}],
+            "public_secondary_mission_choices":[],
+            "pending_proposal":{"actor_id":"player-a","request_id":"offer-a",
+                "decision_type":"submit_faction_rule_battle_round_quantity",CONTEXT},
+            "pending_decision":{"actor_id":"player-a","request_id":"offer-a",
+                "schema_version":"decision-request-view-v6-viewer-identities","is_parameterized":true,
+                "decision_type":"submit_faction_rule_battle_round_quantity","payload":{CONTEXT},
+                "options":[{"option_id":"submit_parameterized_payload","label":"Submit Parameterized Payload",
+                    "payload":{"submission_kind":"parameterized"}}],
+                "interaction":{"schema_version":"interaction-descriptor-v2-variants","submission_kind":"parameterized",
+                    "interaction_kind":"quantity_selection","proposal_kind":"battle_round_quantity",
+                    "required_inputs":["quantity"],"selected_entity_ids":["model-a"],
+                    "display_hints":{"confirm_label":"Confirm Quantity","decline_label":null},
+                    "submission_variants":[{"proposal_schema_ref":"proposal-payload.schema.json#/$defs/battle_round_quantity",
+                        "interaction_kind":"quantity_selection","required_inputs":["quantity"],
+                        "variant_id":"battle_round_quantity","display_label":"Confirm Quantity"}],
+                    "constraints":{"candidate_option_ids":["submit_parameterized_payload"],
+                        "entity_kinds":[],"exact_model_count":null,"maximum_distance_in":null,"maximum_selections":null,
+                        "may_enter_engagement_range":null,"minimum_enemy_distance_in":null,"minimum_selections":null,
+                        "must_preserve_coherency":null,"placement_kinds":[],
+                        "proposal_schema_ref":"proposal-payload.schema.json#/$defs/battle_round_quantity",
+                        "submission_schema_ref":"parameterized-submission.schema.json"}}}}})");
+    Wire.ReplaceInline(TEXT("MODELS"), *Models, ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("CARDS"), *Cards, ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("UNITS"), *Units, ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("ROSTERS"), *Rosters, ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("CONTEXT"), *Context, ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("HASH"), *FString::ChrN(64, TEXT('a')), ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("GAME"), *GameId, ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT("SESSION"), *SessionId, ESearchCase::CaseSensitive);
+    return Wire;
+}
+
+static bool Read(FLiveCoreState& State, const FString& Wire,
+    LiveCoreProtocol::ECoreProfile Profile = LiveCoreProtocol::ECoreProfile::Core494,
+    const FString& Viewer = TEXT("player-a"))
+{
+    State.bHasSession = true;
+    State.SessionId = TEXT("session-test");
+    FString Error;
+    return LiveCoreProtocol::ReadProjection(Wire, State.SessionId, State, Error, Viewer, TEXT("game-test"),
+        nullptr, nullptr, Profile);
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePledgeOffer494Test,
+    "Warhammer.LiveCore.Unit.Command.PledgeOffer494", CreationFlags)
+bool FLiveCorePledgeOffer494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreProtocol;
+    using LiveCorePledgeTest::Read;
+    const FString Wire = LiveCorePledgeTest::Projection(TEXT("session-test"), TEXT("game-test"));
+    FLiveCoreState State;
+    FLiveCorePledgeReview Review;
+    if (!TestTrue(TEXT("One current mandatory quantity, no finite fallback"),
+        Read(State, Wire) && State.CoteriePledge && State.Options.IsEmpty() && CanReviewPledge(State) &&
+        State.CoteriePledge->ModelId == TEXT("model-a") && State.CoteriePledge->UnitId == TEXT("unit-a") &&
+        State.CoteriePledge->Round == 1 && Review.Begin(State, TEXT("1"))))
+    { return false; }
+    for (const auto Profile : {ECoreProfile::Core493, ECoreProfile::Invalid})
+    {
+        TestTrue(TEXT("Requires the explicit 49.4 profile"), Read(State, Wire, Profile) &&
+            !State.CoteriePledge && !Review.Matches(State) &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported);
+    }
+    const FString Waiting = Wire.Replace(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
+    TestTrue(TEXT("B sees A acting but cannot pledge"), Read(State, Waiting, ECoreProfile::Core494, TEXT("player-b")) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+        !State.CoteriePledge && State.Options.IsEmpty() && !CanReviewPledge(State));
+
+    const auto Block = [&](const TCHAR* Before, const TCHAR* After)
+    {
+        const FString Changed = Wire.Replace(Before, After, ESearchCase::CaseSensitive);
+        TestTrue(Before, !Changed.Equals(Wire, ESearchCase::CaseSensitive) && Read(State, Changed) &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+            !State.CoteriePledge && State.Options.IsEmpty() && !CanReviewPledge(State));
+    };
+    Block(TEXT(R"("is_parameterized":true)"), TEXT(R"("is_parameterized":false)"));
+    Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Block(TEXT(R"("current_battle_phase":"command")"), TEXT(R"("current_battle_phase":"fight")"));
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":1.0)"));
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":2)"));
+    Block(TEXT(R"("nested_interaction_requests":[])"), TEXT(R"("nested_interaction_requests":[{}])"));
+    Block(TEXT(R"("pending_proposal":{"actor_id":"player-a")"), TEXT(R"("pending_proposal":{"actor_id":"player-b")"));
+    Block(TEXT(R"("pending_proposal":{"actor_id":"player-a","request_id":"offer-a")"),
+        TEXT(R"("pending_proposal":{"actor_id":"player-a","request_id":"old")"));
+    Block(TEXT(R"("payload":{"submission_kind":"parameterized")"), TEXT(R"("payload":{"submission_kind":"finite")"));
+    Block(TEXT("submit_parameterized_payload"), TEXT("decline"));
+    Block(TEXT("coterie:pledges:start"), TEXT("coterie:pledges:end"));
+    Block(TEXT("detachment:emperors-children:"), TEXT("detachment:other:"));
+    Block(TEXT("Pledge enemy units"), TEXT("Pledge friendly units"));
+    Block(TEXT(R"("label":"Pledge)"), TEXT(R"("proposal_request":{},"label":"Pledge)"));
+    Block(TEXT(R"("model_instance_id":"model-a","owner_player_id":"player-a")"),
+        TEXT(R"("model_instance_id":"model-a","owner_player_id":"player-b")"));
+    Block(TEXT(R"("selected_or_acting_entity_ids":["model-a"])"), TEXT(R"("selected_or_acting_entity_ids":[])"));
+    Block(TEXT(R"("selected_entity_ids":["model-a"])"), TEXT(R"("selected_entity_ids":["model-b"])"));
+    Block(TEXT(R"("interaction":{"request_id":"offer-a")"), TEXT(R"("interaction":{"request_id":"stale")"));
+    Block(TEXT(R"("decline_label":null)"), TEXT(R"("decline_label":"Decline")"));
+    Block(TEXT(R"("maximum_selections":null)"), TEXT(R"("maximum_selections":2)"));
+    Block(TEXT(R"("required_inputs":["quantity"])"), TEXT(R"("required_inputs":["amount"])"));
+    Block(TEXT(R"("variant_id":"battle_round_quantity")"), TEXT(R"("variant_id":"submit_faction_rule_battle_round_quantity")"));
+    Block(TEXT("proposal-payload.schema.json"), TEXT("other.schema.json"));
+    Block(TEXT(R"("warlord_selection":{"unit_selection_id":"hero-a")"),
+        TEXT(R"("warlord_selection":{"unit_selection_id":"other")"));
+    Block(TEXT(R"("wounds_remaining":16)"), TEXT(R"("wounds_remaining":15)"));
+    Block(TEXT(R"("command_points":0)"), TEXT(R"("command_points":1)"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePledgeReview494Test,
+    "Warhammer.LiveCore.Unit.Command.PledgeReview494", CreationFlags)
+bool FLiveCorePledgeReview494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreProtocol;
+    FLiveCorePledgeReview Review;
+    FLiveCoreState State;
+    const FString Wire = LiveCorePledgeTest::Projection(TEXT("session-test"), TEXT("game-test"));
+    if (!TestTrue(TEXT("Initial view"), LiveCorePledgeTest::Read(State, Wire) && CanReviewPledge(State))) { return false; }
+    for (const TCHAR* Invalid : {TEXT(""), TEXT(" 1"), TEXT("1 "), TEXT("+1"), TEXT("-1"), TEXT("0.0"), TEXT("1e1"),
+        TEXT("1,000"), TEXT("1\n"), TEXT("\u0661"), TEXT("9007199254740992"), TEXT("00000000000000000"),
+        TEXT("18446744073709551616")})
+    {
+        int64 Value = -1;
+        TestTrue(TEXT("Reject malformed or out-of-range quantity without a review"),
+            !ParsePledgeQuantity(Invalid, Value) && Value == -1 && !Review.Begin(State, Invalid) && !Review.Matches(State));
+    }
+    TestTrue(TEXT("Zero is an explicit pledge, not a decline"), Review.Begin(State, TEXT("0")) &&
+        !Review.Begin(State, TEXT("1")) && Review.GetQuantity() == 0 && Review.Matches(State));
+    Review.Cancel();
+    TestTrue(TEXT("Cancel is local"), !Review.Matches(State) && State.AcceptedActionCount == 0 && CanReviewPledge(State));
+    const auto Held = State.CoteriePledge;
+    TestTrue(TEXT("Same revision, new delivery needs review"), Review.Begin(State, TEXT("01")) &&
+        Review.GetQuantity() == 1 && LiveCorePledgeTest::Read(State, Wire) && State.CoteriePledge != Held &&
+        Held->Revision == State.SessionRevision && !Review.Matches(State));
+    Review.Cancel();
+    if (!TestTrue(TEXT("Exact largest integer"), Review.Begin(State, TEXT("9007199254740991")) &&
+        Review.GetQuantity() == 9007199254740991LL)) { return false; }
+    const auto Stale = [&](const TCHAR* Label, auto Change)
+    {
+        FLiveCoreState Changed = State;
+        Change(Changed);
+        TestTrue(Label, !Review.Matches(Changed) && !CanReviewPledge(Changed));
+    };
+    Stale(TEXT("Different request"), [](auto& S) { S.RequestId = TEXT("Offer-a"); });
+    Stale(TEXT("Different session"), [](auto& S) { S.SessionId = TEXT("other"); });
+    Stale(TEXT("Different viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Stale(TEXT("Updated revision"), [](auto& S) { ++S.SessionRevision; });
+    Stale(TEXT("Changed delivery"), [](auto& S) { ++S.ProjectionVersion; });
+    Stale(TEXT("Busy"), [](auto& S) { S.bBusy = true; });
+    Stale(TEXT("Unknown"), [](auto& S) { S.bUnknown = true; });
+    Stale(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Stale(TEXT("Conflicting options"), [](auto& S) { S.Options.AddDefaulted(); });
+    Stale(TEXT("Missing board"), [](auto& S) { S.Models.Reset(); });
+    Stale(TEXT("Lost roster"), [](auto& S) { S.PublicArmyRosters.Reset(); });
+    Stale(TEXT("Changed ledger"), [](auto& S) { ++S.PublicPoints->Revision; });
+    InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Retire controls on invalidation"), !State.CoteriePledge && !Review.Matches(State));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePledgeReceipt494Test,
+    "Warhammer.LiveCore.Unit.Command.PledgeReceipt494", CreationFlags)
+bool FLiveCorePledgeReceipt494Test::RunTest(const FString&)
+{
+    using Access = FLiveCoreSessionCreationTestAccess;
+    namespace Wire = Warhammer::Migration::E01;
+    FString Legacy, Id;
+    if (!LoadActivePlayerMetadata(*this, Legacy, Id)) { return false; }
+    TSharedPtr<FJsonObject> Metadata;
+    Wire::FReadError Error;
+    if (!TestTrue(TEXT("Read synthetic metadata"), Wire::ParseObject(Legacy, Metadata, Error))) { return false; }
+    Metadata->SetStringField(TEXT("server_contract_version"), TEXT("49.4.0"));
+    Metadata->SetStringField(TEXT("engine_build_id"),
+        TEXT("warhammer40k-core-v2:runtime-tree-sha256-v1:0a6c9c223db5031b0eb2edd294b796912bdc7e2ce81bb944b99014f8f5886021"));
+    const auto Serialize = [&]()
+    {
+        FString Result;
+        FJsonSerializer::Serialize(Metadata.ToSharedRef(), TJsonWriterFactory<>::Create(&Result));
+        return Result;
+    };
+    const FString Active = Serialize();
+    const FString Game = Metadata->GetStringField(TEXT("game_id"));
+    const FString Projection = LiveCorePledgeTest::Projection(Id, Game);
+    const FString Cursor = Metadata->GetStringField(TEXT("event_cursor"));
+    FScopedOpenCredentials Credentials;
+    enum class EReply { Transport, BareError, WrongGame, NoAdvance, Recorded, Rejected, Accepted };
+    for (const auto Reply : {EReply::Transport, EReply::BareError, EReply::WrongGame, EReply::NoAdvance,
+        EReply::Recorded, EReply::Rejected, EReply::Accepted})
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id);
+        Access::ExistingReply(Client.Get(), 200, Active, Id);
+        Access::ProjectionReply(Client.Get(), 200, Projection);
+        const auto& State = Client->GetState();
+        FLiveCorePledgeReview Review;
+        if (!TestTrue(TEXT("Only review can authorize submission"), Attempts.Num() == 2 && !Review.Confirm(*Client) &&
+            Review.Begin(State, TEXT("0")) && Review.Matches(State))) { return false; }
+        Review.Cancel();
+        TestTrue(TEXT("Cancel leaves the mandatory request unanswered"), !Review.Confirm(*Client) &&
+            Attempts.Num() == 2 && State.AcceptedActionCount == 0 && Review.Begin(State, TEXT("1")));
+        const auto Old = State.CoteriePledge;
+        Client->Refresh();
+        TestTrue(TEXT("Refresh retires the offer immediately"), !State.CoteriePledge && !Review.Matches(State));
+        Access::ProjectionReply(Client.Get(), 200, Projection);
+        TestTrue(TEXT("A repeat delivery cannot reuse confirmation"),
+            State.CoteriePledge != Old && !Review.Confirm(*Client) && Attempts.Num() == 3);
+        if (Reply == EReply::Transport)
+        {
+            const auto Default = MakeShared<FLiveCoreSession>(TEXT(""));
+            Access::RecordAndBlockRequests(Default.Get(), Attempts);
+            Default->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id);
+            Access::ExistingReply(Default.Get(), 200, Legacy, Id);
+            Access::MutableState(Default.Get()) = State;
+            TestTrue(TEXT("Even an injected offer cannot travel through 49.3"), Review.Begin(State, TEXT("1")) &&
+                !Review.Confirm(*Default) && Attempts.Num() == 5);
+            Default->Shutdown();
+        }
+
+        Attempts.Reset();
+        const auto Offer = State.CoteriePledge;
+        const int64 Quantity = Reply == EReply::Transport ? 9007199254740991LL : Reply == EReply::BareError ? 0 : 1;
+        if (!TestTrue(TEXT("One explicit confirmation"), Offer && Review.Begin(State, LexToString(Quantity)) &&
+            Review.Confirm(*Client))) { return false; }
+        const FString Original = Access::PendingBody(Client.Get());
+        Wire::FCommandEnvelope Command;
+        if (!TestTrue(TEXT("One authenticated player POST with the original request and revision"),
+            Attempts.Num() == 1 && Attempts[0].Verb == TEXT("POST") && Attempts[0].bMutation && !Attempts[0].bAdministrator &&
+            Attempts[0].Path == TEXT("/sessions/") + Id + TEXT("/commands") && !State.CoteriePledge &&
+            !Client->BeginPlayerHandoff() && !Review.Confirm(*Client) && !Review.Begin(State, TEXT("2")) &&
+            Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49) &&
+            Command.ExpectedSessionRevision == Offer->Revision && Command.RequestId &&
+            Command.RequestId->Equals(Offer->RequestId, ESearchCase::CaseSensitive) &&
+            Command.SessionId == Id && Command.SubmissionKind == TEXT("parameterized_payload"))) { return false; }
+        const auto Payload = Command.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+        int64 Encoded = -1;
+        TestTrue(TEXT("Full submission kind and exact integer token only"), Payload->Values.Num() == 2 &&
+            Payload->GetStringField(TEXT("submission_kind")).Equals(TEXT("submit_faction_rule_battle_round_quantity"),
+                ESearchCase::CaseSensitive) &&
+            Wire::ReadExactRevision(Payload->TryGetField(TEXT("quantity")), Encoded, Error) && Encoded == Quantity);
+
+        const bool bRejected = Reply == EReply::Rejected || Reply == EReply::Recorded;
+        const int32 Revision = Reply == EReply::NoAdvance || Reply == EReply::Rejected ? 35 : 43;
+        Metadata->SetStringField(TEXT("game_id"), Reply == EReply::WrongGame ? FString(TEXT("other")) : Game);
+        Metadata->SetNumberField(TEXT("session_revision"), Revision);
+        const FString Receipt = FString::Printf(TEXT(R"({
+            "schema_version":"session-command-outcome-v47-contract","operation":"submit_parameterized_decision",
+            "command_id":"%s","accepted":%s,"committed":%s,"outcome_code":"%s","session":%s,
+            "checkpoint":{"session_revision":%d,"visibility_role":"player","viewer_player_id":"player-a",
+                "event_cursor":"%s","projection_state_hash":"%s"},
+            "event_range":{"from_cursor":"synthetic-cursor","to_cursor":"%s"}
+        })"), *Command.CommandId, bRejected ? TEXT("false") : TEXT("true"),
+            Reply == EReply::Rejected ? TEXT("false") : TEXT("true"),
+            bRejected ? TEXT("proposal_invalid") : TEXT("command_committed"), *Serialize(), Revision, *Cursor,
+            *Metadata->GetStringField(TEXT("projection_state_hash")), *Cursor);
+        if (Reply == EReply::Transport) { Access::CommandReply(Client.Get(), 503, FString()); }
+        else if (Reply == EReply::BareError)
+        {
+            Access::CommandReply(Client.Get(), 422, TEXT(R"({"schema_version":"error-envelope-v2-diagnostics",
+                "error":{"code":"proposal_invalid","message":"Unbound test error."}})"));
+            TestTrue(TEXT("Show the bare 422"), State.Error.Contains(TEXT("HTTP 422")) &&
+                State.Error.Contains(TEXT("proposal_invalid")));
+        }
+        else { Access::CommandReply(Client.Get(), bRejected ? 422 : 200, Receipt); }
+
+        if (bRejected)
+        {
+            Client->Refresh();
+            Client->ReconcileUnknown();
+            TestTrue(TEXT("Known rejection cannot replay or hand off"), State.bLastCommandHasOutcome &&
+                !State.bLastCommandAccepted && State.bLastCommandCommitted == (Reply == EReply::Recorded) &&
+                !State.bUnknown && !State.bCanReconcile && State.LastHttpStatus == 422 && !State.CoteriePledge &&
+                State.Status.Contains(TEXT("Coterie pledge")) && State.Error.Contains(TEXT("proposal_invalid")) &&
+                State.SessionRevision == Revision && State.AcceptedActionCount == 0 &&
+                !Client->BeginPlayerHandoff() && Attempts.Num() == 1);
+        }
+        else
+        {
+            if (Reply != EReply::Accepted)
+            {
+                Client->Refresh();
+                TestTrue(TEXT("Uncertain completion retains the command and blocks other actions"),
+                    State.bUnknown && State.bCanReconcile && !State.bLastCommandHasOutcome && !State.CoteriePledge &&
+                    State.AcceptedActionCount == 0 && State.SessionRevision == Offer->Revision &&
+                    !Client->BeginPlayerHandoff() && Attempts.Num() == 1);
+                Client->ReconcileUnknown();
+                TestTrue(TEXT("Only explicit reconciliation sends the exact original bytes"),
+                    Attempts.Num() == 2 && Attempts[1].bMutation && !Attempts[1].bAdministrator &&
+                    Attempts[1].Path == Attempts[0].Path &&
+                    Original.Equals(Access::PendingBody(Client.Get()), ESearchCase::CaseSensitive));
+                if (Reply != EReply::Transport) { Client->Shutdown(); continue; }
+                Access::CommandReply(Client.Get(), 200, Receipt);
+            }
+            TestTrue(TEXT("Accept once and request a fresh projection for A"),
+                State.bLastCommandAccepted && State.bLastCommandCommitted && State.AcceptedActionCount == 1 &&
+                !State.bUnknown && !State.bCanReconcile && State.SessionRevision == Revision &&
+                State.ProjectionRevision == Offer->Revision && !State.CoteriePledge &&
+                Access::PendingBody(Client.Get()).IsEmpty() && Attempts.Num() == (Reply == EReply::Transport ? 3 : 2) &&
+                Attempts.Last().Verb == TEXT("GET") && !Attempts.Last().bAdministrator &&
+                Attempts.Last().Path == TEXT("/sessions/") + Id + TEXT("/projection"));
+        }
+        Client->Shutdown();
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFrayReceipt494Test,
     "Warhammer.LiveCore.Unit.Charge.IntoTheFrayReceipt494", CreationFlags)
 bool FLiveCoreFrayReceipt494Test::RunTest(const FString& Parameters)

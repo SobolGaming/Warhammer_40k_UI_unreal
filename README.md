@@ -4,6 +4,8 @@ This C++ client presents the game state supplied by the separate Python Core. Th
 
 The [battle header](docs/development/p2-battle-turn.md) distinguishes who is viewing the game from whose turn it is and who must act. For example, **PLAYER A / R1 / TURN B / ACT A** means A is looking at the board and has a decision during B’s turn in round one. When the current decision cannot be verified, use the Action panel and refresh.
 
+In the [Coterie pledge game](docs/development/p5-pledge-quantity-494.md), enter the number of enemy units you pledge to destroy this round. Zero is a valid pledge. Check the Warlord and amount before you confirm. Cancel returns to editing. Core issues the next decision.
+
 **[Strategic Reserves squads](docs/development/p4-reserve-squad-494.md)** on Core 49.4.0 can enter directly in round two when Core offers only Strategic Reserves. Select the unit and **Ingress**. Pick or type a ground position and facing for each of the two to five circular models, check the preview and confirm once. Core checks the edge distance and group placement.
 
 **[Group arrivals](docs/development/p4-reserve-arrivals-494.md)** verify a three-model group from Strategic Reserves in round two of a 49.4.0 game. Select an offered method, enter positions and facing in the order shown, then review and confirm once. Core decides whether the group can arrive.
