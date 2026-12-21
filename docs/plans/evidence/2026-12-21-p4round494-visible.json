@@ -1,0 +1,176 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "db55b53bf8f67c95b9b15a4477cc0652473d3535",
+  "criteria": "8f2ea4664ed23e2cc2390bbff90af9aa50fcbdd3",
+  "runtimeSource": "6dc7995ab30c4a778143a34615db465727b72f1f",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1005817521,
+    "executableSha256": "cabf9703f0febdd38b362b9c82e4d89f3135d09369698b72fbf14eeb83673dd0",
+    "inventory": {
+      "privatePath": ".local/development/p4round494-outside-copy.json",
+      "sha256": "fef6499cdc780911732a77e115b10eab3437c5bdf762664fcfee15d0235f5fae"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4round494-package-result.json",
+      "sha256": "cb7118fe415f83a590eb77b276dc222b81ddd837588c76d367f6eefe9139873b"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "5ade94b7282390c1f575ee51f9b5b038ed9f7924",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4round494-visible-20261221T183527Z-07ca338429bb4c6996562111cd0f6104/result.json",
+    "sha256": "8ff7450a7b25e750e5709c052246bdb939dafea1b479487082b58a675261b487"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T18:35:27.6947336Z",
+    "finishedUtc": "2026-12-21T18:43:08.2453359Z",
+    "gameLifetimeSeconds": 458.4287706,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 164,
+    "index": {
+      "privatePath": ".local/development/p4round494-cleared-captures/index.json",
+      "sha256": "bd3eb449ab28130cc4df7393cda0b44d60c17fdef709c67fde2d35d3bb7b7e2b"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4round494-screen-verify.json",
+    "sha256": "3647aa96199fdfda9475a931111907cfcd2b09b83ca0e2e6b86a1e14f050c733"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4round494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T18:43:10.3250774Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4round494-visible-20261221T183527Z-07ca338429bb4c6996562111cd0f6104/native.log",
+    "sha256": "db3f0829823a049a2424f905d6eedf4e73353068d3a398426ad8cd240a33c933"
+  },
+  "closeMarkers": 1,
+  "throughDeployments": {
+    "launch": {
+      "privatePath": ".local/development/p4round494-visible-20261221T182909Z-2e7b1af155ea46419478e6d97ffe7d58/result.json",
+      "sha256": "6a3d38383bac8be890240a98043e39efa4baf56bbac238d40d42e8a6dc0adf77"
+    },
+    "log": {
+      "privatePath": ".local/development/p4round494-visible-20261221T182909Z-2e7b1af155ea46419478e6d97ffe7d58/native.log",
+      "sha256": "29d1dfa887e3e180c999fe41bcf17e50c86d3deb2820dbf5fa853be11e39e37b"
+    },
+    "observations": {
+      "startedUtc": "2026-12-21T18:29:09.6969067Z",
+      "finishedUtc": "2026-12-21T18:35:23.3505242Z",
+      "gameLifetimeSeconds": 371.3996522,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "P4-FRESH3-V1": "Created a fresh game, chose Fixed Assassination and Bring It Down for each player and reserved A’s vehicle and Deep Strike unit. Both players reviewed five pink markers before committing their deployments. The board showed ten placed and four unplaced models at A’s redeploy.",
+  "P4-FRESH3-V2": "Reopened as A and completed redeploys and prebattle. A’s five Scouts moved four inches. Both reserve units stayed off board. B’s Scouts remained stationary. The private view was hidden on handoffs. Each player declined Overwatch without spending CP and ended Shooting with one skipped unit. Both Session panels confirmed HTTP 200, accepted and committed. Round two opened with 3 CP and 0 VP each, A’s three Movement options and the same ten placed and four unplaced models. Both histories confirmed 25 decisions.",
+  "scenarioContract": "49.4.0",
+  "limits": "Windows x64, opt-in Core 49.4.0. Local Fixed setup through a complete first round with two off-board groups, no attacks or reinforcements. Later rounds, Tactical setup, remote play and Linux remain open.",
+  "secondBlockedRun": {
+    "dateUtc": "2026-12-21",
+    "platform": "Windows x64, UE 5.8.3 Development",
+    "base": "db55b53bf8f67c95b9b15a4477cc0652473d3535",
+    "criteria": "8f2ea4664ed23e2cc2390bbff90af9aa50fcbdd3",
+    "runtimeSource": "6dc7995ab30c4a778143a34615db465727b72f1f",
+    "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+    "contract": "49.4.0",
+    "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+    "defaultContract": "49.3.0",
+    "package": {
+      "files": 50,
+      "bytes": 1005817521,
+      "executableSha256": "cabf9703f0febdd38b362b9c82e4d89f3135d09369698b72fbf14eeb83673dd0",
+      "inventory": {
+        "privatePath": ".local/development/p4round494-outside-copy.json",
+        "sha256": "fef6499cdc780911732a77e115b10eab3437c5bdf762664fcfee15d0235f5fae"
+      },
+      "buildResult": {
+        "privatePath": ".local/development/p4round494-package-result.json",
+        "sha256": "cb7118fe415f83a590eb77b276dc222b81ddd837588c76d367f6eefe9139873b"
+      }
+    },
+    "gameCreated": false,
+    "host": {
+      "privatePath": ".local/development/core-host/20261221T170839Z-c2724c21af0f48f0b5aeb74ac9ef07f3/receipt.json",
+      "sha256": "3181955ce870cc56c838c6ba0d7c61bfd61200f140982156ba90190145af1399"
+    },
+    "tester": "Codex using Computer Use",
+    "launchCheckpoint": "5ade94b7282390c1f575ee51f9b5b038ed9f7924",
+    "mode": "Attach",
+    "launch": {
+      "privatePath": ".local/development/p4round494-visible-20261221T170852Z-692ebcabd4254c4eaaa25c8113bb2259/result.json",
+      "sha256": "0d3f4a96c128d4b0f19a050fb2cce707a485a85ffcd39505de42efacea4fc98b"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4round494-second-blocked-host-stop.json",
+      "sha256": "d71d47723dc3330afb72a46d69f4bca18b93212de332f203e6517bcb4479d797"
+    },
+    "observation": {
+      "status": "FAILED_PRESERVE_PRIVATE_EVIDENCE",
+      "startedUtc": "2026-12-21T17:08:52.2023725Z",
+      "finishedUtc": "2026-12-21T17:18:54.8630565Z",
+      "gameLifetimeSeconds": 600.1907512,
+      "maximumVisibleSeconds": 600,
+      "gameExit": null,
+      "launcherExit": null,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": true,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "captures": {
+      "count": 1,
+      "index": {
+        "privatePath": ".local/development/p4round494-restored-captures/index.json",
+        "sha256": "ecd6142c849c69e362b8f894ce331073188e2031437103841cbe122e9d538b11"
+      }
+    },
+    "graphics": "BLOCKED before game creation",
+    "reason": "A Windows Security public-network prompt covered the launched client. No public access granted by Codex. The visible time limit expired and the supervisor cleaned up the owned game. No game was created. No UI decision was submitted. The owned host stopped normally.",
+    "checks": {
+      "P4-FRESH3-V1": "BLOCKED",
+      "P4-FRESH3-V2": "NOT RUN"
+    }
+  }
+}

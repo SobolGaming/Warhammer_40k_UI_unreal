@@ -1,12 +1,52 @@
 # Unreal client migration and development plan
 
-**Revision 600, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 603, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-FRESH3 — Play both opening turns through the start of round two
+
+[PR #149](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/149) merged at 2026-12-21 16:46:56 UTC as `db55b53bf8f67c95b9b15a4477cc0652473d3535`. Branch `codex/p4-fresh-round-494` starts there. Extend the [first turn from Create a game](../development/p4-fresh-turn-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [x] Create the game in Unreal and complete both players’ first turns in that game. Keep all 21 earlier choices and the original test endpoint. Check B’s stationary Scouts, A’s free Overwatch decline and B’s one skipped shooter.
+- [x] Verify both public histories in segments. Capture the initial state, A’s committed move, B’s first Movement choice and A’s first round-two Movement choice. Join by viewer, reject gaps and duplicates, preserve the privacy curtain and use no external mutations.
+- [x] Check 25 unique decisions. Verify both five-model squads retain their positions and wounds, the four reserves stay off-board, both players have 3 CP and 0 VP and A sees the two reserve units and Scouts. Choose nothing in round two.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
+- [x] **P4-FRESH3-V1 — Create and deploy.** Create through the packaged UI. Record initial views. Choose Fixed missions, allocate both reserves and confirm each five-model deployment. Check the private handoffs and ten placed models.
+- [x] **P4-FRESH3-V2 — Complete round one.** Reopen on the same host. Play A’s turn, record [both intermediate checks](../development/p4-fresh-round-494.md#p4-fresh3-v2--complete-round-one), then play B’s turn. Check HTTP 200 and commitment for both completions, verify the board, points and next choice, close normally and check both histories.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p4-fresh-round-494.md). Both block merge. Use one packaged game window at a time for up to ten minutes each. Record UTC, tester, candidate, package and Core identities, actions and private evidence. No owner retest is required. Later rounds and Linux remain open.
+
+### Windows verification
+
+[PR #150](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/150) uses runtime `6dc7995ab30c4a778143a34615db465727b72f1f` on Windows x64 with UE 5.8.3. Codex verified [all 1665 automated checks and both independent reviews](evidence/2026-12-21-p4round494-native.json) on 2026-12-21 UTC. PASS - Unreal created the local game, checked both views, completed 25 commands and stopped with A choosing a unit in round two. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Packaged run blocked before game creation
+
+On 2026-12-21 UTC, Codex started the package from `6dc7995` at checkpoint `27e8d53` on Windows x64 with opt-in Core 49.4.0. A Windows Security request for public-network access covered the game. The [ten-minute run ended at the time limit](evidence/2026-12-21-p4round494-blocked.json). The supervisor closed the game and stopped the local host. No UI decision was submitted. The executable and all four configuration files were unchanged. A second attempt ended at the ten-minute limit at 17:18 UTC with the same prompt and no game created. V1 was blocked and V2 was not run on both attempts.
+
+- [x] **P4-FRESH3-Windows — Desktop owner, only if prompted.** If Windows Security asks whether to allow public networks to access **WarhammerClient**, choose **Cancel** and tell Codex the prompt is gone. The test connects to Core on `127.0.0.1` and needs no public-network permission. Codex will confirm that Session setup is unobstructed and record the UTC time and result here. If the prompt has already closed, the next run can proceed after confirming that Session setup is unobstructed. This blocks V1 and V2 only while the prompt covers the game. The owner confirmed dismissal. Codex verified an unobstructed game at 2026-12-21T18:29:40.595Z and both checks then passed.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,005,817,521 bytes. The executable SHA-256 is `cabf9703f0febdd38b362b9c82e4d89f3135d09369698b72fbf14eeb83673dd0`. After the [dedicated game setup](../development/p4-fresh-round-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4round494\6dc7995\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4-FRESH3-V1 and P4-FRESH3-V2 passed](evidence/2026-12-21-p4round494-visible.json) using Computer Use from 18:29:09 to 18:43:08 UTC on 2026-12-21. Codex used two sequential launches of the Windows x64 copy built from `6dc7995` at checkpoint `5ade94b` with a separate Core 49.4.0 host. Created a fresh game, chose Fixed Assassination and Bring It Down for each player and reserved A’s vehicle and Deep Strike unit. Both players reviewed five pink markers before committing their deployments. The board showed ten placed and four unplaced models at A’s redeploy. Reopened as A and completed redeploys and prebattle. A’s five Scouts moved four inches. Both reserve units stayed off board. B’s Scouts remained stationary. The private view was hidden on handoffs. Each player declined Overwatch without spending CP and ended Shooting with one skipped unit. Both Session panels confirmed HTTP 200, accepted and committed. Round two opened with 3 CP and 0 VP each, A’s three Movement options and the same ten placed and four unplaced models. Both histories confirmed 25 decisions. Both public views passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 164 screenshots. No owner retest is required.
 
 ## P5-HI3 — Select Khârn after Into the Fray and show the Charge roll
 
