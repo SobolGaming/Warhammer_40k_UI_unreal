@@ -172,6 +172,96 @@ bool FLiveCoreInspectionFocusTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReserveFocusTest,
+    "Warhammer.LiveCore.Unit.Inspection.ReserveFocus", InspectionFlags)
+bool FLiveCoreReserveFocusTest::RunTest(const FString& Parameters)
+{
+    using namespace Warhammer::LiveCore;
+    using Location = ELiveCoreUnitLocation;
+    FLiveCoreState State = InspectionState();
+    State.DecisionPresentation = ELiveCoreDecisionPresentation::FiniteOptions;
+    State.RequestType = TEXT("select_movement_unit");
+    State.RequestId = TEXT("choose-unit");
+    State.Models[0].OwnerPlayerId = State.ViewerPlayerId;
+    State.Models[0].PlacedUnitId = TEXT("placed");
+    State.UnplacedModelCount = 5;
+    auto Add = [&](const TCHAR* Id, Location Where, TArray<FString> Members)
+    {
+        auto& Item = State.Options.AddDefaulted_GetRef();
+        Item.Id = Id;
+        Item.Label = TEXT("Shared label");
+        auto& Unit = Item.OfferedUnit.Emplace();
+        Unit.Location = Where;
+        Unit.ModelIds = MoveTemp(Members);
+    };
+    Add(TEXT("z-unit"), Location::Reserve, {TEXT("r3"), TEXT("r1"), TEXT("r2")});
+    Add(TEXT("placed"), Location::Battlefield, {State.Models[0].Id});
+    Add(TEXT("passenger"), Location::Embarked, {TEXT("cargo")});
+    Add(TEXT("a-unit"), Location::Reserve, {TEXT("r4")});
+    const auto Rows = ReserveUnitRows(State);
+    if (!TestTrue(TEXT("Only reserves in offer order, even with shared labels"),
+        Rows.Num() == 2 && Rows[0].OptionIndex == 0 && Rows[1].OptionIndex == 3 &&
+        Rows[0].UnitId == TEXT("z-unit") && Rows[1].OptionId == TEXT("a-unit") &&
+        Rows[0].Label == State.Options[0].Label && Rows[0].ModelIds == State.Options[0].OfferedUnit->ModelIds &&
+        Rows[1].ModelIds == TArray<FString>{TEXT("r4")})) { return false; }
+    TestTrue(TEXT("Local focus returns the issued option without a token or command"),
+        InspectReserveUnit(State, Rows[0]) == 0 && InspectReserveUnit(State, Rows[1]) == 3 &&
+        FocusMembers(State, 0).IsEmpty() && FocusMembers(State, 3).IsEmpty() &&
+        State.Models.Num() == 1 && FocusForModel(State, 0) == 1 && PlacedUnitRows(State).Num() == 1 &&
+        State.AcceptedActionCount == 0);
+
+    auto Reject = [&](const TCHAR* Reason, auto Change)
+    {
+        FLiveCoreState Other = State;
+        Change(Other);
+        TestEqual(Reason, InspectReserveUnit(Other, Rows[0]), INDEX_NONE);
+    };
+    Reject(TEXT("Same revision redelivered"), [](auto& S) { ++S.ProjectionVersion; });
+    Reject(TEXT("New revision"), [](auto& S) { ++S.ProjectionRevision; ++S.SessionRevision; });
+    Reject(TEXT("Stale projection"), [](auto& S) { ++S.SessionRevision; });
+    Reject(TEXT("Other session"), [](auto& S) { S.SessionId = S.SessionId.ToUpper(); });
+    Reject(TEXT("Other viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Reject(TEXT("Other request"), [](auto& S) { S.RequestId = S.RequestId.ToUpper(); });
+    Reject(TEXT("Action follow-up"), [](auto& S) { S.RequestType = TEXT("select_movement_action"); });
+    Reject(TEXT("Waiting viewer"), [](auto& S) { S.DecisionPresentation = ELiveCoreDecisionPresentation::OtherActor; });
+    Reject(TEXT("Refresh"), [](auto& S) { S.bBusy = true; });
+    Reject(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Reject(TEXT("Unknown outcome"), [](auto& S) { S.bUnknown = true; });
+    Reject(TEXT("Reconciliation"), [](auto& S) { S.bCanReconcile = true; });
+    Reject(TEXT("Historical board"), [](auto& S) { S.bDisplayDeclineSnapshot = true; });
+    Reject(TEXT("Unavailable option"), [](auto& S) { S.Options[0].bAvailable = false; });
+    Reject(TEXT("Missing binding"), [](auto& S) { S.Options[0].OfferedUnit.Reset(); });
+    Reject(TEXT("Passenger"), [](auto& S) { S.Options[0].OfferedUnit->Location = Location::Embarked; });
+    Reject(TEXT("Option order changed"), [](auto& S) { S.Options.Swap(0, 3); });
+    Reject(TEXT("Label changed"), [](auto& S) { S.Options[0].Label = TEXT("Other"); });
+    Reject(TEXT("Member order changed"), [](auto& S) { S.Options[0].OfferedUnit->ModelIds.Swap(0, 2); });
+    Reject(TEXT("Member case changed"), [](auto& S) { S.Options[0].OfferedUnit->ModelIds[0] = TEXT("R3"); });
+    auto Forged = Rows[0];
+    Forged.OptionId = Forged.OptionId.ToUpper();
+    TestEqual(TEXT("Exact option identity"), InspectReserveUnit(State, Forged), INDEX_NONE);
+    Forged = Rows[0];
+    Forged.UnitId = Forged.UnitId.ToUpper();
+    TestEqual(TEXT("Exact unit identity"), InspectReserveUnit(State, Forged), INDEX_NONE);
+
+    auto Invalid = [&](const TCHAR* Reason, auto Change)
+    {
+        FLiveCoreState Other = State;
+        Change(Other);
+        TestTrue(Reason, ReserveUnitRows(Other).IsEmpty() && InspectReserveUnit(Other, Rows[0]) == INDEX_NONE);
+    };
+    Invalid(TEXT("Repeated option"), [](auto& S) { S.Options[3].Id = S.Options[0].Id; });
+    Invalid(TEXT("Second membership claim"), [](auto& S) { S.Options[3].OfferedUnit->ModelIds[0] = TEXT("r1"); });
+    Invalid(TEXT("Member already placed"), [](auto& S) { S.Models[0].Id = TEXT("r2"); });
+    Invalid(TEXT("Unit already placed"), [](auto& S) { S.Models[0].PlacedUnitId = TEXT("z-unit"); });
+    Invalid(TEXT("No reserve members"), [](auto& S) { S.Options[0].OfferedUnit->ModelIds.Reset(); });
+    Invalid(TEXT("More members than unplaced models"), [](auto& S) { S.UnplacedModelCount = 3; });
+    State.Options[0].OfferedUnit.Reset();
+    const auto Single = ReserveUnitRows(State);
+    TestTrue(TEXT("An unverified option cannot create a reserve row"),
+        Single.Num() == 1 && InspectReserveUnit(State, Single[0]) == 3);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShooterFocusTest,
     "Warhammer.LiveCore.Unit.Inspection.ShooterFocus", InspectionFlags)
 bool FLiveCoreShooterFocusTest::RunTest(const FString& Parameters)

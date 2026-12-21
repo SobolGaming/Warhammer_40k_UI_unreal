@@ -71,6 +71,25 @@ struct FPlacedUnitRow
 };
 TArray<FPlacedUnitRow> PlacedUnitRows(const FLiveCoreState& State);
 int32 InspectPlacedUnit(const FLiveCoreState& State, const FPlacedUnitRow& Row, int32 SelectedModel);
+
+// An offered reserve has a current option and member IDs, never a token index.
+struct FReserveUnitRow
+{
+    FString SessionId;
+    FString ViewerPlayerId;
+    FString RequestId;
+    FString UnitId;
+    FString OptionId;
+    FString Label;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    int32 OptionIndex = INDEX_NONE;
+    TArray<FString> ModelIds;
+};
+TArray<FReserveUnitRow> ReserveUnitRows(const FLiveCoreState& State);
+// Returns the current option index for local focus, or INDEX_NONE on a stale row.
+int32 InspectReserveUnit(const FLiveCoreState& State, const FReserveUnitRow& Row);
+
 // One transient hit on the current board. No action focus, selection or command.
 class FBoardHover
 {

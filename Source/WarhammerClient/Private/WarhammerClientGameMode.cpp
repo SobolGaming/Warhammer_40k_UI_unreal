@@ -1306,12 +1306,14 @@ public:
     TSharedPtr<SVerticalBox> RosterUnits;
     TSharedPtr<SVerticalBox> IntelUnits;
     TArray<Warhammer::LiveCore::FPlacedUnitRow> PlacedRows;
+    TArray<Warhammer::LiveCore::FReserveUnitRow> ReserveRows;
     uint64 RosterVersion = 0;
 
-    bool CurrentPlacedRow(int32 Index, uint64 Version) const
+    template <typename RowType>
+    bool CurrentRosterRow(const TArray<RowType>& Rows, int32 Index, uint64 Version) const
     {
-        if (!Scene || !Scene->Session || RosterVersion != Version || !PlacedRows.IsValidIndex(Index)) { return false; }
-        const auto& Row = PlacedRows[Index];
+        if (!Scene || !Scene->Session || RosterVersion != Version || !Rows.IsValidIndex(Index)) { return false; }
+        const auto& Row = Rows[Index];
         const auto& View = State();
         return Warhammer::LiveCore::CanInspect(View) && !View.bCanReconcile && !View.bDisplayDeclineSnapshot &&
             Row.ProjectionVersion == View.ProjectionVersion && Row.Revision == View.ProjectionRevision &&
@@ -1320,6 +1322,35 @@ public:
             Scene->RenderedProjectionVersion == View.ProjectionVersion &&
             Scene->RenderedSession.Equals(View.SessionId, ESearchCase::CaseSensitive) &&
             Scene->RenderedViewer.Equals(View.ViewerPlayerId, ESearchCase::CaseSensitive);
+    }
+
+    bool CurrentPlacedRow(int32 Index, uint64 Version) const
+    {
+        return CurrentRosterRow(PlacedRows, Index, Version);
+    }
+
+    bool CurrentReserveRow(int32 Index, uint64 Version) const
+    {
+        return CurrentRosterRow(ReserveRows, Index, Version) &&
+            ReserveRows[Index].RequestId.Equals(State().RequestId, ESearchCase::CaseSensitive);
+    }
+
+    enum class EReserveSurface : uint8 { Action, Roster, Intel };
+
+    FReply InspectReserve(int32 Index, uint64 Version, EReserveSurface Surface, uint64 ActionVersion)
+    {
+        if (!CurrentReserveRow(Index, Version) ||
+            (Surface == EReserveSurface::Action && (Page != EPage::Orders || ActionVersion != EditorVersion)) ||
+            (Surface == EReserveSurface::Roster && Page != EPage::Roster) ||
+            (Surface == EReserveSurface::Intel && !HudSize.bWide)) { return FReply::Handled(); }
+        const int32 Option = Warhammer::LiveCore::InspectReserveUnit(State(), ReserveRows[Index]);
+        if (Option == INDEX_NONE) { return FReply::Handled(); }
+
+        // Retire the placed selection, tint and overlap cycle. A reserve has no board token.
+        Scene->CancelAim();
+        Scene->SetSelectedModel(INDEX_NONE);
+        Scene->FocusedOption = Option;
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
 
     FReply InspectRosterRow(int32 Index, uint64 Version, bool bIntel)
@@ -1339,20 +1370,22 @@ public:
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
 
-    void RefreshPlacedUnits()
+    void RefreshRosterUnits()
     {
         using namespace LiveHud;
         // A projection counter can start over on a new session or return handoff.
         // A retained button must also match this panel's own generation.
         ++RosterVersion;
         PlacedRows = Warhammer::LiveCore::PlacedUnitRows(State());
+        ReserveRows = Warhammer::LiveCore::ReserveUnitRows(State());
         const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
         for (bool bIntel : {false, true})
         {
             const auto& List = bIntel ? IntelUnits : RosterUnits;
             List->ClearChildren();
-            if (PlacedRows.IsEmpty()) { continue; }
-            List->AddSlot().AutoHeight().Padding(0, 0, 0, 8)[Label(TEXT("PLACED UNITS"), 10, Mint, true)];
+            if (PlacedRows.IsEmpty() && ReserveRows.IsEmpty()) { continue; }
+            if (!PlacedRows.IsEmpty())
+            { List->AddSlot().AutoHeight().Padding(0, 0, 0, 8)[Label(TEXT("PLACED UNITS"), 10, Mint, true)]; }
             for (int32 Index = 0; Index < PlacedRows.Num(); ++Index)
             {
                 List->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
@@ -1378,6 +1411,35 @@ public:
                                 Row.Members.Num(), *Row.UnitId));
                         })]];
             }
+            if (!ReserveRows.IsEmpty())
+            { List->AddSlot().AutoHeight().Padding(0, 10, 0, 8)[Label(TEXT("RESERVE CHOICES"), 10, Mint, true)]; }
+            const auto Surface = bIntel ? EReserveSurface::Intel : EReserveSurface::Roster;
+            for (int32 Index = 0; Index < ReserveRows.Num(); ++Index)
+            {
+                List->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+                [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(9, 7)).HAlign(HAlign_Fill)
+                    .OnClicked(this, &SLiveCorePanel::InspectReserve, Index, RosterVersion, Surface, uint64(0))
+                    [SNew(STextBlock).AutoWrapText(true).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+                        .Font(Font(10, true))
+                        .ColorAndOpacity_Lambda([WeakPanel, Index, Version = RosterVersion]()
+                        {
+                            const auto Pinned = WeakPanel.Pin();
+                            const bool bSelected = Pinned && Pinned->CurrentReserveRow(Index, Version) &&
+                                Pinned->ReserveRows[Index].OptionIndex == Pinned->Scene->FocusedOption;
+                            return FSlateColor(bSelected ? Mint : Ice);
+                        })
+                        .Text_Lambda([WeakPanel, Index, Version = RosterVersion]()
+                        {
+                            const auto Pinned = WeakPanel.Pin();
+                            if (!Pinned || !Pinned->CurrentReserveRow(Index, Version)) { return FText::GetEmpty(); }
+                            const auto& Row = Pinned->ReserveRows[Index];
+                            const bool bSelected = Row.OptionIndex == Pinned->Scene->FocusedOption;
+                            return FText::FromString(FString::Printf(TEXT("%s   /   %s   /   %d %s\n%s\n%s"),
+                                bSelected ? TEXT("Selected") : TEXT("Inspect"), *Player(Row.ViewerPlayerId),
+                                Row.ModelIds.Num(), Row.ModelIds.Num() == 1 ? TEXT("model") : TEXT("models"),
+                                *Row.Label, *Row.UnitId));
+                        })]];
+            }
             List->AddSlot().AutoHeight().Padding(0, 10, 0, 6)[Label(TEXT("ORIGINAL SELECTIONS"), 10, Brass, true)];
         }
     }
@@ -1389,6 +1451,28 @@ public:
             .Text_Lambda([this]() { return FText::FromString(LiveCorePresentation::BuildPublicRosterSummary(State())); });
     }
 
+    const Warhammer::LiveCore::FReserveUnitRow* FocusedReserve() const
+    {
+        if (!Scene || Scene->SelectedModel != INDEX_NONE || Scene->FocusedOption == INDEX_NONE) { return nullptr; }
+        const int32 Index = ReserveRows.IndexOfByPredicate([this](const auto& Row)
+            { return Row.OptionIndex == Scene->FocusedOption; });
+        return CurrentReserveRow(Index, RosterVersion) ? &ReserveRows[Index] : nullptr;
+    }
+
+    FText InspectionDetails() const
+    {
+        if (!Scene) { return FText::GetEmpty(); }
+        if (const auto* Row = FocusedReserve())
+        {
+            return FText::FromString(FString::Printf(
+                TEXT("%s   /   %d %s in reserve\nNo board position.\nUnit   %s\n%s\nClick empty space to clear."),
+                *LiveHud::Player(Row->ViewerPlayerId), Row->ModelIds.Num(),
+                Row->ModelIds.Num() == 1 ? TEXT("model") : TEXT("models"),
+                *Row->UnitId, *FString::Join(Row->ModelIds, TEXT("\n"))));
+        }
+        return FText::FromString(Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel));
+    }
+
     TSharedRef<SWidget> Inspector()
     {
         using namespace LiveHud;
@@ -1398,6 +1482,7 @@ public:
             [SNew(STextBlock).Font(Font(10, true)).ColorAndOpacity(Mint)
                 .Text_Lambda([this]()
                 {
+                    if (FocusedReserve()) { return FText::FromString(TEXT("RESERVE UNIT")); }
                     if (Scene && State().Options.IsValidIndex(Scene->FocusedOption))
                     { return FText::FromString(TEXT("HIGHLIGHTED UNIT")); }
                     return FText::FromString(TEXT("MODEL INSPECTOR"));
@@ -1406,14 +1491,14 @@ public:
             [SNew(SScrollBox).ConsumeMouseWheel(EConsumeMouseWheel::Always)
                 + SScrollBox::Slot()
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ice).AutoWrapText(true)
+                    .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
                     .Visibility_Lambda([this]() { return Visible(Scene && State().Options.IsValidIndex(Scene->FocusedOption)); })
                     .Text_Lambda([this]() { return Scene && State().Options.IsValidIndex(Scene->FocusedOption)
                         ? FText::FromString(State().Options[Scene->FocusedOption].Label) : FText::GetEmpty(); })]
                 + SScrollBox::Slot()
                 [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Ice).AutoWrapText(true)
                     .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
-                    .Text_Lambda([this]() { return Scene ? FText::FromString(
-                        Warhammer::LiveCore::ModelSummary(State(), Scene->SelectedModel)) : FText::GetEmpty(); })]]];
+                    .Text(this, &SLiveCorePanel::InspectionDetails)]]];
     }
 
     TSharedRef<SWidget> Intel()
@@ -1556,7 +1641,7 @@ public:
                                 const FString Verb = State().Error.IsEmpty() || State().bBusy ? TEXT("Ready") : TEXT("Retry");
                                 return FText::FromString(Verb + TEXT("   /   ") + LiveHud::Player(State().HandoffTargetPlayerId));
                             })]]]]]];
-        RefreshPlacedUnits();
+        RefreshRosterUnits();
         RefreshBoardAids();
         RefreshOptions();
     }
@@ -1582,10 +1667,10 @@ public:
                         .Text(FText::FromString(Option.Label))]
                     + SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 10)
                     [SNew(STextBlock).AutoWrapText(true).Font(Font(10)).ColorAndOpacity(Mint)
-                        .Text_Lambda([this, Detail, Index]()
+                        .Text_Lambda([this, Detail, Index, bPlaced]()
                         {
-                            return FText::FromString(Scene && Scene->FocusedOption == Index
-                                ? FString(TEXT("Highlighted   /   ")) + Detail : Detail);
+                            if (!Scene || Scene->FocusedOption != Index) { return FText::FromString(Detail); }
+                            return FText::FromString(FString(bPlaced ? TEXT("Highlighted   /   ") : TEXT("Selected   /   ")) + Detail);
                         })]
                     + SVerticalBox::Slot().AutoHeight()[SAssignNew(Buttons, SHorizontalBox)]]]];
         if (bPlaced)
@@ -1595,6 +1680,19 @@ public:
                 .IsEnabled(Option.bAvailable && Warhammer::LiveCore::CanInspect(State()))
                 .OnClicked(this, &SLiveCorePanel::ShowUnit, Index, EditorVersion)
                 [Label(TEXT("Show on board"), 10, Ice, true)]];
+        }
+        else if (Unit.Location == ELiveCoreUnitLocation::Reserve)
+        {
+            const int32 RowIndex = ReserveRows.IndexOfByPredicate([Index](const auto& Row)
+                { return Row.OptionIndex == Index; });
+            if (RowIndex != INDEX_NONE)
+            {
+                Buttons->AddSlot().FillWidth(1).Padding(0, 0, 6, 0)
+                [SNew(SButton).ButtonStyle(Button()).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
+                    .OnClicked(this, &SLiveCorePanel::InspectReserve, RowIndex, RosterVersion,
+                        EReserveSurface::Action, EditorVersion)
+                    [Label(TEXT("Inspect reserve"), 10, Ice, true)]];
+            }
         }
         Buttons->AddSlot().FillWidth(1)
         [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
@@ -2023,7 +2121,7 @@ public:
         SelectedShots.Reset();
         if (State().Shooting && State().Shooting->EligibleCount == 1 && !State().Shooting->UsesExplicitSelection())
         { SelectedShots.Add(State().Shooting->EligibleIndex); }
-        RefreshPlacedUnits();
+        RefreshRosterUnits();
         RefreshBoardAids();
         Draft.OnSessionChanged(State());
         RefreshOptions();
@@ -2041,6 +2139,7 @@ public:
         if (ZoneChoices) { ZoneChoices->ClearChildren(); }
         ++RosterVersion;
         PlacedRows.Reset();
+        ReserveRows.Reset();
         if (RosterUnits) { RosterUnits->ClearChildren(); }
         if (IntelUnits) { IntelUnits->ClearChildren(); }
         if (SessionIdBox.IsValid()) { SessionIdBox->SetText(FText::GetEmpty()); }
@@ -2603,7 +2702,8 @@ public:
         const auto& State = Scene->Session->GetState();
         // Preserve focus-only primary clicks before setup and during camera proofs.
         const bool bAiming = Scene->AimingRow() != INDEX_NONE;
-        if (Button == EKeys::LeftMouseButton && (!Warhammer::LiveCore::CanInspect(State) || (State.Models.IsEmpty() && !bAiming)))
+        if (Button == EKeys::LeftMouseButton && (!Warhammer::LiveCore::CanInspect(State) ||
+            (State.Models.IsEmpty() && !bAiming && Scene->FocusedOption == INDEX_NONE)))
         { return Reply; }
         const auto Pointer = Button == EKeys::LeftMouseButton ? EPointerButton::Primary :
             Button == EKeys::RightMouseButton ? EPointerButton::Secondary : EPointerButton::Middle;

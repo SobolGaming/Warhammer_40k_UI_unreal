@@ -340,6 +340,80 @@ int32 InspectPlacedUnit(const FLiveCoreState& State, const FPlacedUnitRow& Row, 
     return INDEX_NONE;
 }
 
+TArray<FReserveUnitRow> ReserveUnitRows(const FLiveCoreState& State)
+{
+    if (!CanFocusUnit(State) || State.bDisplayDeclineSnapshot ||
+        !State.RequestType.Equals(TEXT("select_movement_unit"), ESearchCase::CaseSensitive) ||
+        State.RequestId.TrimStartAndEnd().IsEmpty() ||
+        (!State.ViewerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+         !State.ViewerPlayerId.Equals(TEXT("player-b"), ESearchCase::CaseSensitive))) { return {}; }
+
+    // BindUnitOptions proves actor, owner, ordinary membership and null poses.
+    // Never reconstruct a missing offer from the army list or an unplaced count.
+    TArray<FReserveUnitRow> Rows;
+    TSet<FString> OptionIds, ClaimedModels, PlacedModels, PlacedUnits;
+    for (const auto& Model : State.Models)
+    {
+        PlacedModels.Add(Model.Id);
+        if (!Model.PlacedUnitId.IsEmpty()) { PlacedUnits.Add(Model.PlacedUnitId); }
+    }
+    int32 Remaining = State.UnplacedModelCount;
+    for (int32 Index = 0; Index < State.Options.Num(); ++Index)
+    {
+        const auto& Item = State.Options[Index];
+        if (OptionIds.Contains(Item.Id)) { return {}; }
+        OptionIds.Add(Item.Id);
+        if (!Item.OfferedUnit) { continue; }
+        const auto& Unit = Item.OfferedUnit.GetValue();
+        for (const auto& Id : Unit.ModelIds)
+        {
+            if (ClaimedModels.Contains(Id)) { return {}; }
+            ClaimedModels.Add(Id);
+        }
+        if (!Item.bAvailable || Unit.Location != ELiveCoreUnitLocation::Reserve) { continue; }
+        if (Unit.bRemainingCombat || Item.Id.TrimStartAndEnd().IsEmpty() || Item.Label.TrimStartAndEnd().IsEmpty() ||
+            PlacedUnits.Contains(Item.Id) || Unit.ModelIds.IsEmpty() || Unit.ModelIds.Num() > Remaining ||
+            Unit.ModelIds.ContainsByPredicate([&](const FString& Id)
+            { return Id.TrimStartAndEnd().IsEmpty() || PlacedModels.Contains(Id); })) { return {}; }
+        Remaining -= Unit.ModelIds.Num();
+
+        auto& Row = Rows.AddDefaulted_GetRef();
+        Row.SessionId = State.SessionId;
+        Row.ViewerPlayerId = State.ViewerPlayerId;
+        Row.RequestId = State.RequestId;
+        Row.Revision = State.ProjectionRevision;
+        Row.ProjectionVersion = State.ProjectionVersion;
+        Row.OptionIndex = Index;
+        // This Movement family binds the unit_instance_id to the exact option_id.
+        Row.UnitId = Row.OptionId = Item.Id;
+        Row.Label = Item.Label;
+        Row.ModelIds = Unit.ModelIds;
+    }
+    return Rows;
+}
+
+int32 InspectReserveUnit(const FLiveCoreState& State, const FReserveUnitRow& Row)
+{
+    if (Row.ProjectionVersion != State.ProjectionVersion || Row.Revision != State.ProjectionRevision ||
+        !Row.SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) ||
+        !Row.ViewerPlayerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
+        !Row.RequestId.Equals(State.RequestId, ESearchCase::CaseSensitive)) { return INDEX_NONE; }
+    for (const auto& Current : ReserveUnitRows(State))
+    {
+        if (Current.OptionIndex != Row.OptionIndex) { continue; }
+        if (!Current.UnitId.Equals(Row.UnitId, ESearchCase::CaseSensitive) ||
+            !Current.OptionId.Equals(Row.OptionId, ESearchCase::CaseSensitive) ||
+            !Current.Label.Equals(Row.Label, ESearchCase::CaseSensitive) ||
+            Current.ModelIds.Num() != Row.ModelIds.Num()) { return INDEX_NONE; }
+        for (int32 I = 0; I < Current.ModelIds.Num(); ++I)
+        {
+            if (!Current.ModelIds[I].Equals(Row.ModelIds[I], ESearchCase::CaseSensitive)) { return INDEX_NONE; }
+        }
+        return Current.OptionIndex;
+    }
+    return INDEX_NONE;
+}
+
 namespace
 {
 bool CanHoverObjective(const FLiveCoreState& State, int32 Index)
