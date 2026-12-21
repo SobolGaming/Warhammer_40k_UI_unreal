@@ -2628,6 +2628,22 @@ bool FLiveCoreVolleyAllocation494Test::RunTest(const FString& Parameters)
     TestTrue(TEXT("Different weapon retains ordinary buttons"), Read() && !State.ScoutAllocation &&
         State.Options.Num() == 5 && State.FiniteOptionLabel(0) == State.Options[0].Id);
     for (const auto& Part : {Attack, Copy}) { Part->SetStringField(TEXT("weapon_profile_id"), TEXT("core-bolt-rifle:standard")); }
+    for (const TCHAR* Key : {TEXT("attacking_unit_instance_id"), TEXT("target_unit_instance_id")})
+    {
+        const FString OriginalUnit = Attack->GetStringField(Key);
+        for (const auto& Part : {Attack, Copy}) { Part->SetStringField(Key, TEXT("foreign-unit")); }
+        TestTrue(TEXT("Mirrored unit cannot contradict bearer or recipients"), Blocked());
+        for (const auto& Part : {Attack, Copy}) { Part->SetStringField(Key, OriginalUnit); }
+        FString Wire = DeclarationWire(Root);
+        Wire.ReplaceInline(*OriginalUnit, *(OriginalUnit + TEXT("-other")), ESearchCase::CaseSensitive);
+        TestTrue(TEXT("An independently verified other squad keeps ordinary actions"),
+            ReadProjection(Wire, State.SessionId, State, Error, TEXT("player-b"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494) &&
+            !State.ScoutAllocation && State.Options.Num() == 5 && State.FiniteOptionLabel(0) == State.Options[0].Id);
+    }
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("movement"));
+    TestTrue(TEXT("Normal sequence during Movement"), Blocked());
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("shooting"));
+    TestTrue(TEXT("Restored Normal request"), Read() && State.ScoutAllocation && State.Options.Num() == 5);
     const auto First = Pending->GetArrayField(TEXT("options"))[0]->AsObject()->GetObjectField(TEXT("payload"));
     First->SetField(TEXT("selected_model_id"), Members[0]);
     TestTrue(TEXT("Mismatched recipient"), Blocked());
@@ -2755,6 +2771,10 @@ bool FLiveCoreScoutAllocationTest::RunTest(const FString& Parameters)
     Block(TEXT("Only one selection"), Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints")),
         TEXT("maximum_selections"), MakeShared<FJsonValueNumber>(2));
     Block(TEXT("Wrong selected model"), Options[0]->AsObject()->GetObjectField(TEXT("payload")), TEXT("selected_model_id"), Second);
+    Block(TEXT("Overwatch with Shooting phase"), View, TEXT("current_battle_phase"),
+        MakeShared<FJsonValueString>(TEXT("shooting")));
+    Block(TEXT("Overwatch with Normal sequence in save"), Die->GetObjectField(TEXT("attack_context")), TEXT("sequence_id"),
+        MakeShared<FJsonValueString>(TEXT("attack-sequence:other")));
     Block(TEXT("Mismatched attack"), Die->GetObjectField(TEXT("attack_context")), TEXT("weapon_profile_id"), Other);
     Block(TEXT("Group target"), Payload->GetObjectField(TEXT("allocation_group")), TEXT("target_unit_instance_id"), Other);
     Block(TEXT("Current total"), Roll, TEXT("current_total"), MakeShared<FJsonValueNumber>(1));

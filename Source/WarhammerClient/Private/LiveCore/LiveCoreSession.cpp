@@ -5602,23 +5602,52 @@ bool IsScoutAllocation(const TSharedPtr<FJsonObject>& Projection, const TSharedP
         FString Other;
         return String(Attack, Key, Other) && !Exact(Other, Expected) && IsString(Copy, Key, *Other);
     };
-    FString Sequence;
-    if (IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")) ||
-        (String(Attack, TEXT("sequence_id"), Sequence) && Sequence.StartsWith(TEXT("attack-sequence:"), ESearchCase::CaseSensitive)) ||
-        (String(Copy, TEXT("sequence_id"), Sequence) && Sequence.StartsWith(TEXT("attack-sequence:"), ESearchCase::CaseSensitive)))
+    FString Sequence, SavedSequence;
+    const bool bHasAttack = String(Attack, TEXT("sequence_id"), Sequence);
+    const bool bHasCopy = String(Copy, TEXT("sequence_id"), SavedSequence);
+    const bool bNormal = IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting"));
+    const bool bSnap = Sequence.StartsWith(SequencePrefix, ESearchCase::CaseSensitive) ||
+        SavedSequence.StartsWith(SequencePrefix, ESearchCase::CaseSensitive);
+    const bool bInTurn = Sequence.StartsWith(TEXT("attack-sequence:"), ESearchCase::CaseSensitive) ||
+        SavedSequence.StartsWith(TEXT("attack-sequence:"), ESearchCase::CaseSensitive);
+    if (bNormal || bInTurn)
     {
-        // Normal shooting reverses the Snap fixture's roles. Match the
-        // actual units in both copies, independently of the pending actor.
-        if (BothOther(TEXT("weapon_profile_id"), Rifle) ||
-            BothOther(TEXT("attacking_unit_instance_id"), Target) ||
-            BothOther(TEXT("target_unit_instance_id"), Shooter) ||
-            BeyondOpeningGroups(Projection, Projection, Models, State, true)) { return false; }
+        // Fight also uses in-turn sequences. Keep other attacks independent.
+        if (!bNormal && IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) &&
+            IsString(Attack, TEXT("source_phase"), TEXT("fight")) && IsString(Copy, TEXT("source_phase"), TEXT("fight")))
+        { return false; }
         bInPhase = true;
-        return true;
+        // A conflicting phase or sequence must reach the strict reader before
+        // the reversed sides of Overwatch can look like unrelated units.
+        if (!bNormal || bSnap || !bInTurn || !bHasAttack || !bHasCopy || !Exact(Sequence, SavedSequence)) { return true; }
+        if (BothOther(TEXT("weapon_profile_id"), Rifle) ||
+            BeyondOpeningGroups(Projection, Projection, Models, State, true)) { return false; }
+        if (!BothOther(TEXT("attacking_unit_instance_id"), Target) &&
+            !BothOther(TEXT("target_unit_instance_id"), Shooter)) { return true; }
+
+        // Both attack copies come from the same source. Only treat the pair
+        // as another match-up when the bearer and recipients corroborate it.
+        FString Firing, Defending, Bearer, Attacker, Defender;
+        TArray<FString> Offered;
+        const auto Joined = [&](const FString& Id, const FString& Owner, const FString& Unit)
+        {
+            return State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+            { return Exact(Model.Id, Id) && Exact(Model.OwnerPlayerId, Owner) && Exact(Model.PlacedUnitId, Unit); });
+        };
+        if (!Exact(OfferDigest(Attack), OfferDigest(Copy)) ||
+            !String(Attack, TEXT("attacker_player_id"), Attacker) || !String(Attack, TEXT("defender_player_id"), Defender) ||
+            !String(Attack, TEXT("attacking_unit_instance_id"), Firing) || !String(Attack, TEXT("attacker_model_instance_id"), Bearer) ||
+            !Joined(Bearer, Attacker, Firing) || !String(Attack, TEXT("target_unit_instance_id"), Defending) ||
+            !IsString(Context, TEXT("target_unit_instance_id"), *Defending) || !IsString(Group, TEXT("target_unit_instance_id"), *Defending) ||
+            !StringIds(Payload, TEXT("legal_model_ids"), Offered) || Offered.IsEmpty() || Offered.Num() != State.Options.Num())
+        { return true; }
+        for (int32 I = 0; I < Offered.Num(); ++I)
+        {
+            if (!Exact(Offered[I], State.Options[I].Id) || !Joined(Offered[I], Defender, Defending)) { return true; }
+        }
+        return false;
     }
-    if (!IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) &&
-        (!String(Attack, TEXT("sequence_id"), Sequence) || !Sequence.StartsWith(SequencePrefix, ESearchCase::CaseSensitive)))
-    { return false; }
+    if (!IsString(Projection, TEXT("current_battle_phase"), TEXT("movement")) && !bSnap) { return false; }
     if (BothOther(TEXT("weapon_profile_id"), Rifle) ||
         (BothOther(TEXT("attacker_player_id"), TEXT("player-b")) && BothOther(TEXT("defender_player_id"), TEXT("player-a"))))
     { return false; }
