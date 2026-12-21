@@ -1540,6 +1540,26 @@ bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
     TestTrue(TEXT("Other enemy rosters retain their finite choice"),
         Read(State, Wire.Replace(TEXT("court-b"), TEXT("court-beta"), ESearchCase::CaseSensitive)) && Generic());
 
+    // Only the authoritative model row changes. Keep both public unit
+    // and model cards so the reader can distinguish reserves from omission.
+    const int32 Friendly = Wire.Find(TEXT(R"("models_by_id":{)"), ESearchCase::CaseSensitive);
+    if (Friendly == INDEX_NONE) { return false; }
+    const int32 Start = Friendly + FCString::Strlen(TEXT(R"("models_by_id":{)"));
+    const int32 End = Wire.Find(TEXT(R"(,"model-b":{)"), ESearchCase::CaseSensitive, ESearchDir::FromStart, Start);
+    if (End == INDEX_NONE) { return false; }
+    const FString Reserve = Wire.Left(Start) + TEXT(R"("model-a":{"entity_kind":"model","model_instance_id":"model-a",
+        "owner_player_id":"player-a","unit_instance_id":"court-a:fulgrim","rules_unit_instance_id":"court-a:fulgrim",
+        "state":"reserves","state_context":{"reserve_kind":"deep_strike","transport_unit_instance_id":null},"pose":null})") +
+        Wire.Mid(End);
+    TestTrue(TEXT("A in Deep Strike retains the finite option for the deployed enemy"),
+        Read(State, Reserve) && State.UnplacedModelCount == 1 && State.Models.Num() == 1 && Generic());
+    TestTrue(TEXT("Missing A is not positive evidence of reserves"),
+        Read(State, Wire.Left(Start) + Wire.Mid(End + 1)) && State.Options.IsEmpty() &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment);
+    TestTrue(TEXT("A reserve requires a consistent location"),
+        Read(State, Reserve.Replace(TEXT(R"("reserve_kind":"deep_strike")"), TEXT(R"("reserve_kind":null)"))) &&
+        State.Options.IsEmpty() && State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment);
+
     const FString Court = Wire.Replace(TEXT(R"("detachment_ids":["coterie-of-the-conceited"])"),
         TEXT(R"("detachment_ids":["court-of-the-phoenician","spectacle-of-slaughter"])"));
     TestTrue(TEXT("The December Court can receive the same mission choice"),

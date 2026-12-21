@@ -9805,6 +9805,45 @@ static bool OtherPack(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJso
     return true;
 }
 
+// A does not have to deploy a friendly model to receive this mission.
+// Confirm a different formation from the public model records rather than
+// inferring reserves from the absence of a token or from the button label.
+static bool DifferentFormation(const TSharedPtr<FJsonObject>& View, const FLiveCoreState& State)
+{
+    const auto Models = Object(Object(Object(View, TEXT("battlefield_view")), TEXT("authoritative")), TEXT("models_by_id"));
+    if (!Models || !State.bHasPublicArmyRosters) { return false; }
+    for (const auto& Roster : State.PublicArmyRosters)
+    {
+        if (Roster.UnitSelectionIds.Num() > 1 && Models->Values.Num() > 2) { return true; }
+        if (Roster.UnitSelectionIds.Num() != 1) { continue; }
+        const bool bA = Exact(Roster.PlayerId, TEXT("player-a"));
+        const FString UnitId = Roster.ArmyId + TEXT(":") + Roster.UnitSelectionIds[0];
+        const bool bOtherUnit = !Exact(UnitId, bA ? TEXT("court-a:fulgrim") : Enemy);
+        for (const auto& Pair : Models->Values)
+        {
+            const auto Model = Pair.Value->AsObject();
+            // The inspector's optional unit grouping can be unavailable for
+            // opaque IDs. Compare the public identities directly here.
+            if (!IsString(Model, TEXT("owner_player_id"), *Roster.PlayerId) ||
+                !IsString(Model, TEXT("unit_instance_id"), *UnitId)) { continue; }
+            if (bOtherUnit && (MatchesUnitLocation(Model, ELiveCoreUnitLocation::Battlefield, FString()) ||
+                MatchesUnitLocation(Model, ELiveCoreUnitLocation::Reserve, FString()))) { return true; }
+            if (!bA || State.UnplacedModelCount != 1 || State.Models.Num() != 1 ||
+                !Exact(State.Models[0].OwnerPlayerId, TEXT("player-b")) ||
+                !IsString(Model, TEXT("rules_unit_instance_id"), *UnitId) ||
+                !MatchesUnitLocation(Model, ELiveCoreUnitLocation::Reserve, FString())) { continue; }
+            const auto Unit = Object(Object(View, TEXT("unit_display_by_id")), *UnitId);
+            const auto Card = Object(Object(View, TEXT("model_display_by_id")), *Pair.Key);
+            if (IsString(Unit, TEXT("owner_player_id"), *Roster.PlayerId) &&
+                IsString(Unit, TEXT("unit_instance_id"), *UnitId) && ExactStrings(Unit, TEXT("model_instance_ids"), {*Pair.Key}) &&
+                IsString(Card, TEXT("model_instance_id"), *Pair.Key) && IsString(Card, TEXT("unit_instance_id"), *UnitId) &&
+                Roster.Warlord && Exact(Roster.Warlord->UnitSelectionId, Roster.UnitSelectionIds[0]) &&
+                IsString(Card, TEXT("model_profile_id"), *Roster.Warlord->ModelProfileId)) { return true; }
+        }
+    }
+    return false;
+}
+
 // Inspect both copies before routing by decision type. Keep other primary choices generic.
 static bool Mentions(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Payload,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FLiveCoreState& State)
@@ -9855,20 +9894,7 @@ static bool Mentions(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJson
         State.Options.ContainsByPredicate([](const auto& Item) { return Exact(Item.Label, TEXT("Select court-b:fulgrim")); });
     if ((!bAssigned && !bMission && !bIssuedEnemy) || OtherPack(View, Payload, Options)) { return false; }
 
-    // A different army can face the same enemy. Preserve other rosters'
-    // generic controls, but do not let a missing roster or a mismatched
-    // army ID downgrade this two-Warlord board to unguarded buttons.
-    for (const auto& Roster : State.PublicArmyRosters)
-    {
-        if (Roster.UnitSelectionIds.Num() > 1 && (State.Models.Num() > 2 || State.UnplacedModelCount > 0))
-        { return false; }
-        if (Roster.UnitSelectionIds.Num() != 1) { continue; }
-        const FString UnitId = Roster.ArmyId + TEXT(":") + Roster.UnitSelectionIds[0];
-        if (!Exact(UnitId, Exact(Roster.PlayerId, TEXT("player-a")) ? TEXT("court-a:fulgrim") : Enemy) &&
-            State.Models.ContainsByPredicate([&](const auto& Model)
-            { return Exact(Model.OwnerPlayerId, Roster.PlayerId) && Exact(Model.PlacedUnitId, UnitId); }))
-        { return false; }
-    }
+    if (DifferentFormation(View, State)) { return false; }
     // The mission belongs to A. On the scoped board, even a corrupted
     // label and two absent target payloads must go through the reader.
     return bIssuedEnemy || bTarget || (Exact(State.ViewerPlayerId, TEXT("player-a")) && State.Models.Num() == 2 &&
