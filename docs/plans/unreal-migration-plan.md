@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 577, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 578, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show a verified round-two Blessings offer for the player who can act when the opponent owns the turn. Keep the acting viewer, target units, Idol source and dice bound to the current request. Preserve the existing finite choices and generic fallback.
-- [ ] Let A submit No Blessing exactly once. Check the empty selection and B’s own roll in both player histories. Keep all three models, wounds, objectives, 2 CP per player and B’s 4 VP unchanged.
-- [ ] Check viewer isolation and stale data. Exercise the change of actor and B’s pool in a dedicated Unreal game and a separate packaged game. Leave B’s choice unanswered.
+- [x] Show a verified round-two Blessings offer for the player who can act when the opponent owns the turn. Keep the acting viewer, target units, Idol source and dice bound to the current request. Preserve the existing finite choices and generic fallback.
+- [x] Let A submit No Blessing exactly once. Check the empty selection and B’s own roll in both player histories. Keep all three models, wounds, objectives, 2 CP per player and B’s 4 VP unchanged.
+- [x] Check viewer isolation and stale data. Exercise the change of actor and B’s pool in a dedicated Unreal game and a separate packaged game. Leave B’s choice unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run the offline tests, launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and BlessingsSecond494.
+- [x] Obtain independent CODE and requirements reviews. Run the offline tests, launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and BlessingsSecond494.
 - [ ] **P5-BLS2-V1 — Submit No Blessing.** Verify A’s pool of nine for two units. Send No Blessing once. Expect HTTP 200, one committed action and a waiting view without B’s choices.
 - [ ] **P5-BLS2-V2 — Inspect B’s pool.** Pass through the privacy curtain to B. Check a nine-die offer for one unit, eight base dice, one Idol and no Bloodshed spent. Compare the labels and costs against Core. Return to A, then B. Verify both histories and leave B’s offer unanswered.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-blessings-second-494.md). Both block merge. Record UTC, tester, source, executable and Core identities, observed dice, outcomes and private captures. No owner retest is required. Activating a Blessing and Linux remain open.
+
+### Windows verification
+
+[PR #142](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/142) uses runtime `fd9dae81d5d3e4e2a59d533de3becb119dcd034c` on Windows x64 with UE 5.8.3. Review of `c55095e` passed both source audits. Its Editor build failed with C4456 because the live test reused Dice for a cost array. The repair names that array SpentFaces and checks the full turn and actor label as suggested. The packaged comparison checks exact live costs against Core. Codex verified [all 1572 automated checks and both independent reviews](evidence/2026-12-21-p5blessingssecond494-native.json) on 2026-12-21 UTC. PASS - both histories confirm A chose No Blessing once, unchanged models, wounds and points, and B's unanswered nine-die Blessings offer on A's turn. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,003,404,465 bytes. The executable SHA-256 is `dd0f9d76aba50934f32a00023c69b9077ae9da69d9e08bd7842cdc640b580e99`. After the [dedicated game setup](../development/p5-blessings-second-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5blessingssecond494\fd9dae8\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-BLS1 — Show the Blessings pool and dice spent by each option
 
