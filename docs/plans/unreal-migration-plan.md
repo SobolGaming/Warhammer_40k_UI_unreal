@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 558, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 559, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-FRESH1 — Guide a fresh local game through setup and the first Normal Move
+
+[PR #135](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/135) merged at 2026-12-21 08:01:41 UTC as `ea596090a15160c7b5c5249479f839bbcb2d0ee4`. Branch `codex/p4-fresh-match` starts there. Connect the existing [squad deployment](../development/p4-group-deployment-testing.md) and [Normal Move](../development/p4-normal-move.md) controls in one ordinary game on default Core **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Preserve opt-in 49.4.0.
+
+### Implementation
+
+- [ ] Add short instructions for secondaries, reserve declarations, deployment, redeployment and prebattle. Explain private handoffs without exposing hidden choices or inferring who acts. Show reserve figures only from a complete, consistent offer for the acting viewer. Preserve issued choices and explicit confirmation.
+- [ ] Create the ordinary game in Unreal. Follow the public session through both Fixed choices, two reserve declarations, two five-model deployments and completion of redeployment and prebattle. Make one Normal Move. Do not prepare this position with a script.
+- [ ] Exercise malformed and wrong-viewer data. Check handoff cleanup, both player views, all ten poses and four unplaced reserve members. Stop at A’s two outstanding Movement choices.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run verifier and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and an uninterrupted new game through Movement using Unreal automation.
+- [ ] **P4-FRESH1-V1 — Create and deploy.** Start at Create a game. Check the instructions and privacy through Fixed secondary choices and Strategic Reserves then Deep Strike. Place B’s five Scouts and A’s five Scouts, with review and confirmation. Verify both units and four unplaced models.
+- [ ] **P4-FRESH1-V2 — Reach Movement.** Complete redeploy and prebattle for A and B. Move A’s Scouts four inches along X. Check HTTP 200 and commitment, the new poses, B unchanged, 1 CP each, and A’s two unanswered reserve choices. B sees the move and waits. Verify both histories with player reads only.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p4-fresh-match.md). Both block merge. Use one packaged game window at a time for up to ten minutes each. Keep the dedicated server running if a handoff between windows is needed. Record UTC, tester, candidate, package and Core identities, actual actions and private evidence. No owner retest is required. Other opening routes and Linux remain open.
 
 ## P3-SEL7 — Inspect offered reserves without placing models
 
