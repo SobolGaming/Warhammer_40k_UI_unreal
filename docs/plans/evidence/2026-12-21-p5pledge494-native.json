@@ -1,0 +1,160 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "c82df5a2e277122a3fb0026afe2904ec42f55efe",
+  "criteria": "78fed111aa0699c8731010d73bde2d4357ab92fb",
+  "runtimeSource": "ff6fbf3ea151b0a8fd6bc891557d8c0480eaace0",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1004127921,
+    "executableSha256": "2b1087d47f5eec638f67c2217fe782c7cc35a16e8c21d5b3bb24a4fa05be6296",
+    "inventory": {
+      "privatePath": ".local/development/p5pledge494-outside-copy.json",
+      "sha256": "87d4cc0e63657584368acc3c784904f0db85584f9bf5e8d652a4abbe15e78ab5"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5pledge494-package-result.json",
+      "sha256": "f8eb37410e5a2b0fa44dc551d08c975220540b93a0f94fcb621ee3a677b43881"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T123431Z-47f6a865/uat-stdout.log",
+      "sha256": "802749598534b9ddc3a7aba073406aa15cfda4a32798046e3773003a5a45c95b"
+    },
+    "startedUtc": "2026-12-21T12:34:31.8299291Z",
+    "finishedUtc": "2026-12-21T12:37:07.7421831Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5pledge494-offline.json",
+    "sha256": "dee8c0365532082780e9216425cdb1b2c7cb6cd73fcdcc386209078c2047e5b7"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T123833Z-a7d5f6c76ce34b40adace193dee8cf85/result.json",
+        "sha256": "15d418663f701ea59f399abdc1beafc1ed7b2dd2f475a751245285f97f2e443b"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T123846Z-a3de39a93679433d8496a6ee4e4e5616/result.json",
+        "sha256": "a75b0563bbd10693606d1cef6a6b564bc34214ef2f6be926f01a3b0dd0d40e3d"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T123847Z-e7f8e4dd53254916b6041d6e97a98e01/receipt.json",
+        "sha256": "8c33920ff1f7cf02212d3f6435f73e6284261c8bdc974c636a1298a8127db91f"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 300,
+      "report": {
+        "privatePath": ".local/development/p5pledge494-unit-20261221T123711Z/result.json",
+        "sha256": "45df8b823a767ca4ef4802026cbc9f999bc9932ed6c9ff941e881e5d1cdb1db7"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T123938Z-3ec3fb01c4b84da0bc4de72770346238/result.json",
+        "sha256": "b603bbc32801e12f95ed185f980c87dd1120f24f535641bfde56ce10f2bfa824"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5pledge494-attach-result.json",
+        "sha256": "c11eea04ae41b707690c4b2ce5385f502ba9ba48059f330ef4b232d99b8797b5"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T123925Z-fd2122d0dce74035b126d9f72d2217d0/receipt.json",
+        "sha256": "f6090888f4944f5631be67accd2e880be4da1c33455df227eef33d2f9cda9ff3"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T124005Z-bef335333d364f28a80164703954926d/result.json",
+        "sha256": "65bda03169d6bd00aef6a51e9a75483a1eb076ff72e38abe113a8880200669d2"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T124006Z-ac1e413e7a23465bbdcc0701f09a86ca/receipt.json",
+        "sha256": "b6ef60e10a3f49e8647e2c0ea13e7daf199b399d3f2ab622f81d9be27afdab6d"
+      }
+    },
+    "Pledge494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5pledge494-ingress-20261221T124238Z/result.json",
+        "sha256": "07ccf0b6511b646aab13cf5f3239176781738d4c42cc977a54a50f7a8a6ab42f"
+      },
+      "resultSummary": "PASS - both player histories confirm one pledge of 1, 1 CP and 0 VP each, unchanged Warlords and A's unanswered Punishment target.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5pledge494-real-recovery-check.json",
+        "sha256": "a7edb4537d129d4bdaf486351960d1eabd9befccf7dfa367c200b4c6d58c7ae6"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T124054Z-7e4f8627c3ed43d28999a697cc892ce3/receipt.json",
+        "sha256": "d0fc11e569fa197c0cf0a2a22ef5f1406963f8486ebe22f1e1994852353b5d54"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1036,
+    "report": {
+      "privatePath": ".local/development/p5pledge494-verifier.json",
+      "sha256": "d350daaedb43e8dc914d125ac294659098430ce327541430d2214af179a6961f"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1600,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5pledge494-code.md",
+      "sha256": "a5224f014f64ca5bfa596bbcf912358fd01367ac155464127b39ab8fba18773c"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5pledge494-req.md",
+      "sha256": "414c84deb16b95afc8ca1d37ab0f3a760ba40fec73c96e6464ed3f38294e1fcb"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-pledge-quantity-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 with Core 49.4.0. A’s first-round pledge in a two-Warlord game. No later pledge, Punishment selection, additional faction or Linux claim.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T124054Z-7e4f8627c3ed43d28999a697cc892ce3/stderr.log",
+      "sha256": "cff0cb980c05ed40d449a1184acb8460018dff618a61bd38f9f5b16c6e68df0c"
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}

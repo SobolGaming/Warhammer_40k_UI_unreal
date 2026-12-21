@@ -795,6 +795,16 @@ struct FLiveCoreCounterOffer : FLiveCoreDeclineOffer
     int32 Cost = 0;
 };
 
+// The public round-start request names the Warlord. No roster alias is synthesized.
+struct FLiveCorePledgeOffer
+{
+    FString SessionId, GameId, ViewerId, RequestId;
+    FString ModelId, UnitId, Label;
+    int64 Round = 0;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+};
+
 struct FLiveCoreMissionChoice
 {
     FString GameId;
@@ -864,6 +874,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     Overwatch,
     Counteroffensive,
     HeroicIntervention,
+    CoteriePledge,
     Shooting,
     Melee,
     Deployment
@@ -980,6 +991,7 @@ struct FLiveCoreState
         if (DecisionPresentation == ELiveCoreDecisionPresentation::Counteroffensive && !Overwatch) { return Counteroffensive; }
         return {};
     }
+    TSharedPtr<const FLiveCorePledgeOffer> CoteriePledge;
     TSharedPtr<const FLiveCoreShootingOffer> Shooting;
     TSharedPtr<const FLiveCoreMeleeOffer> Melee;
     TOptional<FLiveCoreRollOffer> AttackCount;
@@ -1104,6 +1116,8 @@ FString MakeMeleeCommand(const FLiveCoreState& State, const FLiveCoreMeleeOffer&
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId,
     const TArray<int32>& Selected, ELiveCoreShootingChoice Choice = ELiveCoreShootingChoice::Fire);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
+bool CanReviewPledge(const FLiveCoreState& State);
+bool ParsePledgeQuantity(const FString& Text, int64& OutQuantity);
 bool CanDeclineHeroic(const FLiveCoreState& State);
 const FLiveCoreStratagemTarget* ReviewableIntoTheFray(const FLiveCoreState& State);
 FString MakeIntoTheFray(const FLiveCoreState& State, const FLiveCoreHeroicOffer& Offer, const FString& CommandId);
@@ -1115,6 +1129,23 @@ FString MakeChargeMoveDecline(const FLiveCoreState& State, const FLiveCoreDeploy
 FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FString& CommandId,
     const TArray<FLiveCoreDeploymentPose>& Poses, ELiveCorePlacementChoice Choice = ELiveCorePlacementChoice::Offered);
 }
+
+class FLiveCoreSession;
+
+// The same request can be delivered twice. Only the reviewed delivery can be confirmed.
+class FLiveCorePledgeReview
+{
+public:
+    bool Begin(const FLiveCoreState& State, const FString& Text);
+    bool Matches(const FLiveCoreState& State) const;
+    int64 GetQuantity() const { return Quantity; }
+    void Cancel() { Reviewed.Reset(); Quantity = -1; }
+    bool Confirm(FLiveCoreSession& Session);
+
+private:
+    TWeakPtr<const FLiveCorePledgeOffer> Reviewed;
+    int64 Quantity = -1;
+};
 
 // All methods, delegates and state access belong to the game thread. The HTTP completion
 // delegate explicitly requests that thread; weak callbacks cannot keep a torn-down mode alive.
@@ -1156,6 +1187,8 @@ public:
     FSimpleDelegate OnChanged;
 
 private:
+    friend class FLiveCorePledgeReview;
+    bool SubmitPledge(const FLiveCorePledgeOffer& Offer, int64 Quantity);
     friend class FLiveCoreStratagemReview;
     bool SubmitStratagemDecline(const FLiveCoreDeclineOffer& Offer, bool bReviewedHeroic);
     bool SubmitIntoTheFray(const FLiveCoreHeroicOffer& Offer);
@@ -1178,6 +1211,7 @@ private:
         bool bVehicleAdvance = false;
         bool bChargeMoveDecline = false;
         FString InvalidDeploymentResponse;
+        bool bCoteriePledge = false;
         bool bIntoTheFray = false;
         bool bHeroicDecline = false;
         bool bStratagemDecline = false;

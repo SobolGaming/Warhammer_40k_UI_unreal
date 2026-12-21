@@ -594,6 +594,8 @@ public:
                     if (V.HitRoll.IsSet()) { return FText::FromString(TEXT("Melee hit roll")); }
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
+                    if (V.DecisionPresentation == ELiveCoreDecisionPresentation::CoteriePledge)
+                    { return FText::FromString(ReviewingPledge.Matches(V) ? TEXT("Review pledge") : TEXT("Coterie pledge")); }
                     if (V.HeroicIntervention)
                     {
                         if (ReviewingStratagem.MatchesIntoTheFray(V)) { return FText::FromString(TEXT("Review Into the Fray")); }
@@ -656,7 +658,14 @@ public:
                                 : (Value.Shooting && Value.Shooting->EligibleCount > 1
                                     ? TEXT("Choose weapons or hold fire. Review before sending.")
                                     : TEXT("Review the available shot or hold fire.")));
+                        case ELiveCoreDecisionPresentation::CoteriePledge:
+                            if (!LiveCoreProtocol::CanReviewPledge(Value)) { return FText::GetEmpty(); }
+                            return FText::FromString(FString::Printf(
+                                TEXT("Coterie of the Conceited   /   Round %lld\n%s."),
+                                static_cast<long long>(Value.CoteriePledge->Round), *Value.CoteriePledge->Label));
                         case ELiveCoreDecisionPresentation::ParameterizedUnsupported:
+                            if (Value.RequestType.Equals(TEXT("submit_faction_rule_battle_round_quantity"), ESearchCase::CaseSensitive))
+                            { return FText::FromString(TEXT("Unsupported quantity request. This client needs Player A's round-one Coterie pledge on Core 49.4.0.")); }
                             if (Value.BattleFocus && Value.BattleFocus->bPathPending)
                             {
                                 const auto& Focus = Value.BattleFocus.GetValue();
@@ -2016,6 +2025,121 @@ public:
         }
     }
 
+    FLiveCorePledgeReview ReviewingPledge;
+    TSharedPtr<SEditableTextBox> PledgeInput;
+    bool bPledgeNotSent = false;
+    enum class EPledgeAction : uint8 { Review, Cancel, Confirm };
+
+    static void ConsumeDoubleClicks(SButton& Control)
+    {
+        Control.SetOnMouseDoubleClick(FPointerEventHandler::CreateLambda(
+            [](const FGeometry&, const FPointerEvent&) { return FReply::Handled(); }));
+    }
+
+    void ClearPledgeInput()
+    {
+        if (PledgeInput) { PledgeInput->SetText(FText::GetEmpty()); PledgeInput.Reset(); }
+    }
+
+    FReply PledgeAction(EPledgeAction Action, uint64 Version, TWeakPtr<const FLiveCorePledgeOffer> Offer)
+    {
+        if (!Scene || !Scene->Session || Page != EPage::Orders || Version != EditorVersion ||
+            EditorProjection != State().ProjectionVersion || !LiveCoreProtocol::CanReviewPledge(State()) ||
+            Offer.Pin() != State().CoteriePledge ||
+            (Action != EPledgeAction::Review) != ReviewingPledge.Matches(State()))
+        { return FReply::Handled(); }
+
+        bPledgeNotSent = false;
+        if (Action == EPledgeAction::Review)
+        {
+            if (!PledgeInput || !ReviewingPledge.Begin(State(), PledgeInput->GetText().ToString()))
+            { return FReply::Handled(); }
+        }
+        else if (Action == EPledgeAction::Cancel) { ReviewingPledge.Cancel(); }
+        else
+        {
+            // Dispatch can synchronously retire this offer and rebuild the panel.
+            if (ReviewingPledge.Confirm(*Scene->Session)) { return FReply::Handled(); }
+            bPledgeNotSent = true;
+        }
+        RefreshOptions();
+        OrdersScroll->ScrollToStart();
+        return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
+    }
+
+    void AddPledge()
+    {
+        using namespace LiveHud;
+        const TWeakPtr<const FLiveCorePledgeOffer> Offer = State().CoteriePledge;
+        const bool bReview = ReviewingPledge.Matches(State());
+        Options->AddSlot().AutoHeight().Padding(0, 0, 0, 12)
+        [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Ice).AutoWrapText(true)
+            .WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+            .Text(FText::FromString(TEXT("Warlord   /   ") + State().CoteriePledge->ModelId))];
+        if (bReview)
+        {
+            const int64 Amount = ReviewingPledge.GetQuantity();
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SNew(STextBlock).Font(Font(13, true)).ColorAndOpacity(Mint).AutoWrapText(true)
+                .Text(FText::FromString(FString::Printf(TEXT("%lld enemy %s"),
+                    static_cast<long long>(Amount), Amount == 1 ? TEXT("unit") : TEXT("units"))))];
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 12)
+            [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Muted).AutoWrapText(true)
+                .Text(FText::FromString(TEXT("Confirm sends this pledge. Cancel clears the draft.")))];
+        }
+        else
+        {
+            if (bPledgeNotSent)
+            {
+                Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+                [SNew(STextBlock).Font(Font(11)).ColorAndOpacity(Warning).AutoWrapText(true)
+                    .Text(FText::FromString(TEXT("Pledge was not sent. Refresh to check the current request.")))];
+            }
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [Label(TEXT("Required   /   Zero is a pledge."), 11, Ice, true)];
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
+            [SAssignNew(PledgeInput, SEditableTextBox).Padding(FMargin(9, 9)).SelectAllTextWhenFocused(true)
+                .HintText(FText::FromString(TEXT("Number of enemy units")))];
+        }
+
+        const TWeakPtr<SEditableTextBox> Field = PledgeInput;
+        const auto Valid = [Field]()
+        {
+            const auto Input = Field.Pin();
+            int64 Quantity = 0;
+            return Input && LiveCoreProtocol::ParsePledgeQuantity(Input->GetText().ToString(), Quantity);
+        };
+        if (!bReview)
+        {
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
+            [SNew(STextBlock).Font(Font(10)).ColorAndOpacity(Warning).AutoWrapText(true)
+                .Visibility_Lambda([Field, Valid]()
+                {
+                    const auto Input = Field.Pin();
+                    return Visible(Input && !Input->GetText().IsEmpty() && !Valid());
+                })
+                .Text(FText::FromString(TEXT("Use 1 to 16 digits. This client accepts 0 to 9007199254740991.")))];
+        }
+
+        // Keep Confirm outside the Review column even if the content scrolls or rewraps.
+        TSharedPtr<SButton> First, Confirm;
+        Options->AddSlot().AutoHeight()
+        [SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1).Padding(0, 0, 6, 0)
+            [SAssignNew(First, SButton).ButtonStyle(Button(!bReview)).ContentPadding(FMargin(8, 10)).HAlign(HAlign_Center)
+                .IsEnabled_Lambda([bReview, Valid]() { return bReview || Valid(); })
+                .OnClicked(this, &SLiveCorePanel::PledgeAction, bReview ? EPledgeAction::Cancel : EPledgeAction::Review,
+                    EditorVersion, Offer)
+                [Label(bReview ? TEXT("Cancel") : TEXT("Review"), 11, bReview ? Ice : Ink, true)]]
+            + SHorizontalBox::Slot().FillWidth(1)
+            [SAssignNew(Confirm, SButton).Visibility(bReview ? EVisibility::Visible : EVisibility::Hidden).ButtonStyle(Button(true))
+                .ContentPadding(FMargin(8, 10)).HAlign(HAlign_Center)
+                .OnClicked(this, &SLiveCorePanel::PledgeAction, EPledgeAction::Confirm, EditorVersion, Offer)
+                [Label(TEXT("Confirm"), 11, Ink, true)]]];
+        ConsumeDoubleClicks(*First);
+        ConsumeDoubleClicks(*Confirm);
+    }
+
     FLiveCoreStratagemReview ReviewingStratagem;
 
     enum class EStratagemAction : uint8 { Review, ReviewFray, Cancel, Confirm, ConfirmFray, Decline };
@@ -2119,7 +2243,13 @@ public:
         if (SessionIdBox.IsValid() && State().bHandoffPending)
         { SessionIdBox->SetText(FText::GetEmpty()); }
         if (!Options.IsValid()) { return; }
+        ClearPledgeInput();
         RebuildDeployment();
+        if (State().DecisionPresentation == ELiveCoreDecisionPresentation::CoteriePledge)
+        {
+            if (LiveCoreProtocol::CanReviewPledge(State())) { AddPledge(); }
+            return;
+        }
         if (State().DecisionPresentation == ELiveCoreDecisionPresentation::Melee && State().Melee &&
             !State().bBusy && !State().bUnknown && !State().bHandoffPending && !State().bCanReconcile)
         {
@@ -2170,14 +2300,18 @@ public:
                 AddUnitChoice(Option, Index);
                 continue;
             }
+            TSharedPtr<SButton> OptionButton;
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
-            [SNew(SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
+            [SAssignNew(OptionButton, SButton).ButtonStyle(LiveHud::Button()).ContentPadding(FMargin(12,11))
                 .IsEnabled_Lambda([this, bAvailable]() { return bAvailable && !State().bBusy && !State().bUnknown; })
                 .OnClicked(this, &SLiveCorePanel::SubmitOption, Index, EditorVersion)
                 [SNew(STextBlock).AutoWrapText(true).Font(LiveHud::Font(11, true)).ColorAndOpacity(LiveHud::Ice)
                     .WrappingPolicy(Option.bShowShootingUnitId || !Option.SkippedShootingUnitIds.IsEmpty() ?
                         ETextWrappingPolicy::AllowPerCharacterWrapping : ETextWrappingPolicy::DefaultWrapping)
                     .Text(FText::FromString(Prefix + State().FiniteOptionLabel(Index)))]];
+            // A fast pledge receipt can put the next immediate choice under the second press on Confirm.
+            if (State().RequestType.Equals(TEXT("select_primary_mission_choice"), ESearchCase::CaseSensitive))
+            { ConsumeDoubleClicks(*OptionButton); }
         }
     }
 
@@ -2236,6 +2370,8 @@ public:
             IntelScroll->ScrollToStart();
         }
         if (State().bBusy || State().bHandoffPending) { OrdersScroll->ScrollToStart(); }
+        ReviewingPledge.Cancel();
+        bPledgeNotSent = false;
         ReviewingStratagem.Cancel();
         ReviewingMelee.Reset();
         SelectedProfile = INDEX_NONE;
@@ -2251,6 +2387,8 @@ public:
 
     void Detach()
     {
+        ReviewingPledge.Cancel();
+        ClearPledgeInput();
         Draft = FDeploymentDraft();
         DeploymentFields.Reset();
         // Slate can retain this widget after it leaves the viewport (for example, focus).
