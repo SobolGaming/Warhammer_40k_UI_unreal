@@ -585,6 +585,7 @@ public:
                     if (V.ScoutAllocation.IsSet()) { return FText::FromString(TEXT("Choose a defending Scout")); }
                     if (V.MissionReplacement.IsSet()) { return FText::FromString(TEXT("End of Command")); }
                     if (V.NewOrders.IsSet()) { return FText::FromString(TEXT("New Orders")); }
+                    if (V.CurrentBlessings()) { return FText::FromString(TEXT("Blessings of Khorne")); }
                     if (V.TacticalDraw.IsSet()) { return FText::FromString(TEXT("Draw Tactical missions")); }
                     if (V.ScoutAttackRoll.IsSet())
                     { return FText::FromString(V.ScoutAttackRoll->bWound ? TEXT("Bolt rifle wound roll") : TEXT("Bolt rifle hit roll")); }
@@ -1041,6 +1042,7 @@ public:
                             {
                                 return FText::FromString(TEXT("Keep your missions for free or use New Orders once per battle to discard one and draw another. Base cost 1 CP. Submit now applies your choice immediately."));
                             }
+                            if (const auto* Offer = Value.CurrentBlessings()) { return FText::FromString(Offer->Summary); }
                             if (Value.TacticalDraw.IsSet())
                             {
                                 return FText::FromString(TEXT("Submit now draws your missions immediately. Open Session to read the full names of your active cards."));

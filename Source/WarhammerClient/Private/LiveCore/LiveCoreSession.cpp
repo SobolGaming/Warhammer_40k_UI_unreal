@@ -9932,6 +9932,199 @@ static void GuardTacticalDiscards(FLiveCoreState& State, const TArray<TSharedPtr
     }
 }
 
+namespace Blessings
+{
+constexpr auto Type = TEXT("select_faction_rule_battle_round_option");
+constexpr auto Effect = TEXT("world_eaters_blessings_of_khorne");
+using FRow = TSharedPtr<FJsonObject>;
+
+static bool Numbers(const FRow& Row, const TCHAR* Key, int32 Low, int32 High, TArray<int32>& Out)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+    if (!Array(Row, Key, Items) || Items->IsEmpty()) { return false; }
+    for (const auto& Item : *Items)
+    {
+        int64 Value;
+        E01::FReadError Error;
+        if (!E01::ReadExactRevision(Item, Value, Error) || Value < Low || Value > High) { return false; }
+        Out.Add(static_cast<int32>(Value));
+    }
+    return true;
+}
+
+static int32 Total(const TArray<int32>& Dice)
+{
+    int32 Sum = 0;
+    for (int32 Face : Dice) { Sum += Face; }
+    return Sum;
+}
+
+static bool Roll(const FRow& Result, const FString& Actor, const TCHAR* Kind, TSet<FString>& RollIds, TArray<int32>& Faces)
+{
+    const auto Spec = Object(Result, TEXT("spec"));
+    const auto Expression = Object(Spec, TEXT("expression"));
+    FString Id;
+    if (!String(Result, TEXT("roll_id"), Id) || !ScoringAlias(Id, TEXT("view-roll-")) || RollIds.Contains(Id)) { return false; }
+    RollIds.Add(Id);
+    return IsString(Result, TEXT("source"), TEXT("rng")) && IsString(Spec, TEXT("actor_id"), *Actor) &&
+        IsString(Spec, TEXT("roll_type"), Kind) && Numbers(Result, TEXT("values"), 1, 6, Faces) &&
+        MatchesInteger(Expression, TEXT("quantity"), Faces.Num()) && MatchesInteger(Expression, TEXT("sides"), 6) &&
+        MatchesInteger(Expression, TEXT("modifier"), 0) && MatchesInteger(Result, TEXT("total"), Total(Faces));
+}
+
+// Display current_values only. The original roll and any recorded replacements
+// corroborate those faces, never supply an alternative pool.
+static bool CurrentDice(const FRow& State, const FString& Actor, TArray<int32>& Faces)
+{
+    const TArray<TSharedPtr<FJsonValue>>* Rerolls = nullptr;
+    TSet<FString> RollIds;
+    TArray<int32> Original;
+    if (!Numbers(State, TEXT("current_values"), 1, 6, Faces) ||
+        !MatchesInteger(State, TEXT("current_total"), Total(Faces)) || !Null(State, TEXT("result_override")) ||
+        !Roll(Object(State, TEXT("original_result")), Actor, Effect, RollIds, Original) || Original.Num() != Faces.Num() ||
+        !Array(State, TEXT("rerolls"), Rerolls)) { return false; }
+    TSet<int32> Replaced;
+    for (const auto& Entry : *Rerolls)
+    {
+        const auto Record = Entry->Type == EJson::Object ? Entry->AsObject() : nullptr;
+        TArray<int32> Indices, Replacement;
+        if (!Numbers(Record, TEXT("selected_indices"), 0, Faces.Num() - 1, Indices) ||
+            !Roll(Object(Record, TEXT("replacement_result")), Actor,
+                TEXT("world_eaters_blessings_of_khorne.reroll"), RollIds, Replacement) ||
+            Indices.Num() != Replacement.Num()) { return false; }
+        for (int32 I = 0; I < Indices.Num(); ++I)
+        {
+            if (Replaced.Contains(Indices[I]) || Faces[Indices[I]] != Replacement[I]) { return false; }
+            Replaced.Add(Indices[I]);
+        }
+    }
+    for (int32 I = 0; I < Faces.Num(); ++I)
+    {
+        if (!Replaced.Contains(I) && Faces[I] != Original[I]) { return false; }
+    }
+    return true;
+}
+
+static bool MatchesPool(const FRow& Data, const TArray<int32>& Faces, int64 Bloodshed)
+{
+    constexpr auto Bloodlust = TEXT("warhammer_40000_11th:world_eaters:faction_pack:rules_updates:unbridled_bloodlust");
+    constexpr auto Icon = TEXT("warhammer_40000_11th:world_eaters:faction_pack:rules_updates:icon_of_khorne");
+    TArray<int32> Copy;
+    return MatchesInteger(Data, TEXT("battle_round"), 2) && IsString(Data, TEXT("faction_id"), TEXT("world-eaters")) &&
+        IsString(Data, TEXT("source_rule_id"), TEXT("phase17f:phase17e:world-eaters:army-rule")) &&
+        IsString(Data, TEXT("hook_id"), TEXT("warhammer_40000_11th:world_eaters:army_rule:blessings_of_khorne")) &&
+        IsString(Data, TEXT("effect_kind"), Effect) && MatchesInteger(Data, TEXT("bloodshed_points_spent"), Bloodshed) &&
+        Numbers(Data, TEXT("dice_values"), 1, 6, Copy) && Copy == Faces &&
+        (Bloodshed ? ExactStrings(Data, TEXT("rules_update_sources"), {Bloodlust, Icon})
+                   : ExactStrings(Data, TEXT("rules_update_sources"), {Bloodlust}));
+}
+
+// The option names and index sets come from Core. Never search the dice for a recipe.
+static bool Annotate(const FRow& Data, const TArray<int32>& Faces, FLiveCoreBlessings::FChoice& Choice)
+{
+    const auto Used = Object(Data, TEXT("consumed_dice_by_blessing_id"));
+    TArray<FString> Ids, Labels, Lines;
+    if (!StringIds(Data, TEXT("selected_blessing_ids"), Ids) || Ids.Num() > 2 ||
+        !StringIds(Data, TEXT("selected_blessing_labels"), Labels) || Labels.Num() != Ids.Num() ||
+        !Used || Used->Values.Num() != Ids.Num()) { return false; }
+    if (Ids.IsEmpty())
+    {
+        Choice.WithDice = Choice.Label;
+        return Exact(Choice.Id, TEXT("world_eaters:blessings:none")) && Exact(Choice.Label, TEXT("No Blessing"));
+    }
+    if (!Exact(Choice.Id, TEXT("world_eaters:blessings:") + FString::Join(Ids, TEXT("+"))) ||
+        !Exact(Choice.Label, FString::Join(Labels, TEXT(", ")))) { return false; }
+    TSet<int32> Consumed;
+    for (int32 I = 0; I < Ids.Num(); ++I)
+    {
+        TArray<int32> Indices;
+        if (!SafeId(Ids[I]) || Exact(Ids[I], TEXT("none")) || Labels[I].TrimStartAndEnd().IsEmpty() ||
+            !Numbers(Used, *Ids[I], 0, Faces.Num() - 1, Indices)) { return false; }
+        TArray<FString> Values;
+        for (int32 Index : Indices)
+        {
+            if (Consumed.Contains(Index)) { return false; }
+            Consumed.Add(Index);
+            Values.Add(FString::FromInt(Faces[Index]));
+        }
+        Lines.Add(Labels[I] + TEXT("   /   ") + FString::Join(Values, TEXT(" ")));
+    }
+    Choice.WithDice = FString::Join(Lines, TEXT("\n"));
+    return true;
+}
+
+static TSharedPtr<const FLiveCoreBlessings> Read(const FRow& View, const FRow& Request,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, const FLiveCoreState& State)
+{
+    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    const auto Data = Object(Request, TEXT("payload"));
+    const auto& Actor = State.ViewerPlayerId;
+    TArray<int32> Faces;
+    TArray<FString> Targets, Idols;
+    const bool bHasIdols = Field(Data, TEXT("idol_source_model_ids")).IsValid();
+    int64 Base, Bloodshed;
+    if (Game.IsEmpty() || Request->Values.Num() != 8 || !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
+        !IsString(View, TEXT("stage"), TEXT("battle")) || !Null(View, TEXT("current_setup_step")) ||
+        !MatchesInteger(View, TEXT("battle_round"), 2) || !IsString(View, TEXT("current_battle_phase"), TEXT("command")) ||
+        !IsString(View, TEXT("active_player_id"), *Actor) || !Null(View, TEXT("pending_proposal")) ||
+        !ExactStrings(View, TEXT("nested_interaction_requests"), {}) ||
+        !IsString(Board, TEXT("request_id"), *State.RequestId) || !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) ||
+        !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
+        !TacticalInteraction(Request, TEXT("opportunity_window"), State.Options) ||
+        !IsString(Data, TEXT("game_id"), *Game) || !IsString(Data, TEXT("phase"), TEXT("command")) ||
+        Data->Values.Num() != (bHasIdols ? 14 : 13) || !Revision(Data, TEXT("base_dice_count"), Base) || Base != 8 ||
+        !Revision(Data, TEXT("bloodshed_points_spent"), Bloodshed) ||
+        !StringIds(Data, TEXT("target_unit_instance_ids"), Targets) || Targets.IsEmpty() ||
+        (bHasIdols && (!StringIds(Data, TEXT("idol_source_model_ids"), Idols) || Idols.IsEmpty())) ||
+        !CurrentDice(Object(Data, TEXT("roll_state")), Actor, Faces) || Faces.Num() != Base + Bloodshed + Idols.Num() ||
+        !MatchesPool(Data, Faces, Bloodshed)) { return {}; }
+
+    for (const auto& Id : Targets)
+    {
+        const auto Unit = Object(Object(View, TEXT("unit_display_by_id")), *Id);
+        bool bHidden = true;
+        if (!IsString(Unit, TEXT("unit_instance_id"), *Id) || !IsString(Unit, TEXT("owner_player_id"), *Actor) ||
+            !IsString(Unit, TEXT("visible_status"), TEXT("visible")) ||
+            !Boolean(Object(Unit, TEXT("redaction")), TEXT("hidden"), bHidden) || bHidden)
+        { return {}; }
+    }
+    for (const auto& Id : Idols)
+    {
+        if (!State.Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
+            { return Exact(Model.Id, Id) && Exact(Model.OwnerPlayerId, Actor) && !Model.PlacedUnitId.IsEmpty(); })) { return {}; }
+    }
+
+    auto Offer = MakeShared<FLiveCoreBlessings>();
+    bool bHasNone = false;
+    for (int32 I = 0; I < Options.Num(); ++I)
+    {
+        const auto& Item = State.Options[I];
+        const auto Row = Object(Options[I]->AsObject(), TEXT("payload"));
+        auto& Choice = Offer->Choices.AddDefaulted_GetRef();
+        Choice.Id = Item.Id;
+        Choice.Label = Item.Label;
+        if (!Item.bAvailable || !IsString(Row, TEXT("player_id"), *Actor) ||
+            !IsString(Row, TEXT("submission_kind"), TEXT("select_world_eaters_blessings")) ||
+            Row->Values.Num() != 13 || !MatchesPool(Row, Faces, Bloodshed) || !Annotate(Row, Faces, Choice)) { return {}; }
+        bHasNone |= Exact(Item.Id, TEXT("world_eaters:blessings:none"));
+    }
+    if (!bHasNone) { return {}; }
+    Offer->SessionId = State.SessionId;
+    Offer->RequestId = State.RequestId;
+    Offer->ViewerId = Actor;
+    Offer->Revision = State.ProjectionRevision;
+    Offer->ProjectionVersion = State.ProjectionVersion;
+    TArray<FString> Values;
+    for (int32 Face : Faces) { Values.Add(FString::FromInt(Face)); }
+    Offer->Summary = FString::Printf(
+        TEXT("Round 2   /   %d affected unit%s\nDice   %s\nBase %d   /   Bloodshed %d   /   Idol %d\n")
+        TEXT("Each Blessing shows the dice it uses. Submit now sends your choice immediately."),
+        Targets.Num(), Targets.Num() == 1 ? TEXT("") : TEXT("s"), *FString::Join(Values, TEXT("  ")),
+        static_cast<int32>(Base), static_cast<int32>(Bloodshed), Idols.Num());
+    return Offer;
+}
+}
+
 static TOptional<FLiveCoreTacticalDraw> TacticalDrawOffer(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Request, const TArray<TSharedPtr<FJsonValue>>& Options,
     const FString& Game, const FLiveCoreState& State)
@@ -10163,6 +10356,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.OverwatchArmour.Reset();
     Candidate.ScoutArmour.Reset();
     Candidate.ScoutAttackRoll.Reset();
+    Candidate.Blessings.Reset();
     Candidate.TacticalDraw.Reset();
     Candidate.NewOrders.Reset();
     Candidate.MissionReplacement.Reset();
@@ -10662,6 +10856,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                         Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedRangerReaction;
                     }
                 }
+                else if (Profile == ECoreProfile::Core494 && Exact(Candidate.RequestType, Blessings::Type) &&
+                    IsString(O, TEXT("game_id"), *ExpectedGameId))
+                { Candidate.Blessings = Blessings::Read(P, Pending, *Options, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_reserve_declaration")) && IsString(O, TEXT("game_id"), *ExpectedGameId))
                 { BindReserveFigures(P, FinitePayload, Models, *Options, ExpectedGameId, Candidate); }
                 else if (Exact(Candidate.RequestType, TEXT("select_movement_action")))
@@ -10856,6 +11053,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.OverwatchArmour.Reset();
     State.ScoutArmour.Reset();
     State.ScoutAttackRoll.Reset();
+    State.Blessings.Reset();
     State.TacticalDraw.Reset();
     State.NewOrders.Reset();
     State.MissionReplacement.Reset();
@@ -11869,6 +12067,22 @@ FString FLiveCoreState::ReserveMovementSummary() const
         Reserve.ModelCount, Reserve.ModelCount == 1 ? TEXT("") : TEXT("s"));
 }
 
+const FLiveCoreBlessings* FLiveCoreState::CurrentBlessings() const
+{
+    if (!Blessings || !bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending || bDisplayDeclineSnapshot ||
+        DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || !Exact(Phase, TEXT("battle / command")) ||
+        !Exact(RequestType, LiveCoreProtocol::Blessings::Type) || !Exact(ViewerPlayerId, Blessings->ViewerId) ||
+        !Exact(RequestId, Blessings->RequestId) || !Exact(SessionId, Blessings->SessionId) ||
+        ProjectionRevision != SessionRevision || ProjectionRevision != Blessings->Revision ||
+        ProjectionVersion != Blessings->ProjectionVersion || Options.Num() != Blessings->Choices.Num()) { return nullptr; }
+    for (int32 I = 0; I < Options.Num(); ++I)
+    {
+        const auto& Choice = Blessings->Choices[I];
+        if (!Options[I].bAvailable || !Exact(Options[I].Id, Choice.Id) || !Exact(Options[I].Label, Choice.Label)) { return nullptr; }
+    }
+    return Blessings.Get();
+}
+
 bool FLiveCoreState::HasAvailableOption(const FString& OptionId) const
 {
     return !RequestId.IsEmpty() && Options.ContainsByPredicate([&](const FLiveCoreOption& Option)
@@ -11985,6 +12199,7 @@ FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
         }
         if (Item.bShowShootingUnitId) { return Item.Label + TEXT("\n") + Item.Id; }
     }
+    if (const auto* Offer = CurrentBlessings()) { return Offer->Choices[Index].WithDice; }
     const auto& Option = Options[Index];
     if (DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && Option.ReserveFigures &&
         Exact(RequestType, TEXT("select_reserve_declaration")) && !bHandoffPending && !bBusy && !bUnknown && !bCanReconcile &&
