@@ -1,0 +1,145 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "cecc0ca4405d06a777ae3eb1001e829bf774aabb",
+  "criteria": "46fe39b765ef128837de5d501554bdfac83b09de",
+  "runtimeSource": "49241b5f6b751eb01bd9db6dbb698afadd55334a",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000983217,
+    "executableSha256": "258b92c25928b92c092bbc852df9e3e04237bd6f0a34fd4f21d4650d3da9fa6f",
+    "inventory": {
+      "privatePath": ".local/development/p4vehicleadv-outside-copy.json",
+      "sha256": "6232d243ba51781f818d39009457fc20d759e27bea2771b96d0fe8befe85745c"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4vehicleadv-package-result.json",
+      "sha256": "c2aad6951d8160e538f8080ce62595a4ddf368bfe4bd614e338e80935635884b"
+    }
+  },
+  "screenContract": "49.3.0",
+  "screenCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "Rect": {
+    "tester": "Codex coordinator using Computer Use with private captures",
+    "launchCheckpoint": "8e7e6a6f479efde8ae0b9f081ecd9cb542aa9c9b",
+    "mode": "Attach",
+    "launch": {
+      "privatePath": ".local/development/p4rectadv-visible-20261221T054657Z-7326fe9280ae44b8bb57135d717e5705/result.json",
+      "sha256": "08907dbe0742150a1c0d1139e09d826554126cfda0dd38101f8aa2b0d7397e10"
+    },
+    "observation": {
+      "startedUtc": "2026-12-21T05:46:57.1980676Z",
+      "finishedUtc": "2026-12-21T05:49:21.4667049Z",
+      "gameLifetimeSeconds": 141.0260087,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "captures": {
+      "count": 33,
+      "index": {
+        "privatePath": ".local/development/p4rectadv-visible-captures/index.json",
+        "sha256": "7cb52e58a887f777d45af2712d41ebd6c5f27a4912924eba87f428b6785b3e60"
+      },
+      "initial": [
+        2882,
+        1668
+      ],
+      "resized": [
+        1201,
+        721
+      ]
+    },
+    "verification": {
+      "privatePath": ".local/development/p4rectadv-screen-verify.json",
+      "sha256": "b3b97f5a4d7a712be9ccd9c5d09f8183e0bd56507d2008cfc8191bc4ebb388aa"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4rectadv-screen-stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "attachedHostSurvived": true,
+    "screenResult": {
+      "status": "PASS",
+      "confirmedViews": 2,
+      "health": "ATTACHED_HEALTHY",
+      "verifiedUtc": "2026-12-21T05:49:23.5655513Z"
+    },
+    "log": {
+      "privatePath": ".local/development/p4rectadv-visible-20261221T054657Z-7326fe9280ae44b8bb57135d717e5705/native.log",
+      "sha256": "50ed62fbaef80fb27c2add4d4cab765584d6d42596c1a84639b6412a712095d9"
+    },
+    "closeMarkers": 1
+  },
+  "Oval": {
+    "tester": "Codex coordinator using Computer Use with private captures",
+    "launchCheckpoint": "8e7e6a6f479efde8ae0b9f081ecd9cb542aa9c9b",
+    "mode": "Attach",
+    "launch": {
+      "privatePath": ".local/development/p4ovaladv-visible-20261221T055045Z-8539d6c138d946e7b3df958202d509f8/result.json",
+      "sha256": "4b2e454aef7977de9e7963d0f440149d08c06b08e29c6d1d26870bc49ae1fc7a"
+    },
+    "observation": {
+      "startedUtc": "2026-12-21T05:50:45.7240538Z",
+      "finishedUtc": "2026-12-21T05:53:51.2680873Z",
+      "gameLifetimeSeconds": 182.4363871,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "captures": {
+      "count": 32,
+      "index": {
+        "privatePath": ".local/development/p4ovaladv-visible-captures/index.json",
+        "sha256": "f48c7265527503321fa366951be8b872f1fe983407b3f21347f5f9343a305673"
+      },
+      "initial": [
+        1201,
+        721
+      ],
+      "resized": [
+        1201,
+        721
+      ]
+    },
+    "verification": {
+      "privatePath": ".local/development/p4ovaladv-screen-verify.json",
+      "sha256": "7a5ef973322e0cb83885072599ba9cc748ecdbfd5aa2b72a3b4c3a0fa95f2d5b"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4ovaladv-screen-stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "attachedHostSurvived": true,
+    "screenResult": {
+      "status": "PASS",
+      "confirmedViews": 2,
+      "health": "ATTACHED_HEALTHY",
+      "verifiedUtc": "2026-12-21T05:53:53.2787763Z"
+    },
+    "log": {
+      "privatePath": ".local/development/p4ovaladv-visible-20261221T055045Z-8539d6c138d946e7b3df958202d509f8/native.log",
+      "sha256": "654dcc9206600ec35b2f3a0ef60ddbfce83efa5630196b890fb5de0d40bbd98d"
+    },
+    "closeMarkers": 1
+  },
+  "P4-MV7-V1": "V1 showed the 7.5 × 5 inch rectangle at (10, 57.4), facing 0°. Refresh retained the +3 inch bonus. The straight path preview cleared on cancel. The handoff hid A’s view. B could only wait. A returned with no draft and zero accepted actions. One confirmation returned HTTP 200 with one committed acceptance. The inspector showed (21.5, 57.4) at 0° for A and (40, 57.4) at 180° for B. Both players had 2 CP. B's first Movement choice stayed unanswered.",
+  "P4-MV7-V2": "V2 showed the 4.724 × 3.622 inch ellipse at (11.5, 58) with 0° facing and local rotation. The +2 inch bonus held through refresh, straight preview, cancellation and private handoffs. B had no editor. A returned with zero accepted actions and a clear draft. One confirmation returned HTTP 200 with one committed acceptance. Inspection showed A at (17.5, 58) facing 0° with 0° local rotation and B at (40, 57.4) facing 180°. B’s first Movement choice remained open with 2 CP each.",
+  "limits": "Windows x64 with Core 49.3.0. One grounded vehicle, no extra grants or attachments. Straight Advance on a rectangle or ellipse through the next Movement choice. No purchase, path retry, extra movement or Linux claim."
+}

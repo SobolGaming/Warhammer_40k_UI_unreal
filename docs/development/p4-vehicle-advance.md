@@ -79,6 +79,8 @@ Set-Location -LiteralPath 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal'
 
 The helper sets up ordinary Movement, chooses A’s vehicle and Advance, and requires the path request immediately after the roll. Any intervening choice stops preparation. It stops at the path editor. Use a fresh host and terminal 2 for each run. Stop on a failed prerequisite or uncertain outcome. Codex runs the two graphical criteria on Windows x64, each in a separate window for at most ten minutes. Record date, tester, source and package identities, Core, visible observations and private screenshots. Both block merge.
 
+[Automated checks](../plans/evidence/2026-12-21-p4vehicleadv-native.json) and [P4-MV7-V1 and V2](../plans/evidence/2026-12-21-p4vehicleadv-visible.json) passed. Reproduction is optional.
+
 ## P4-MV7-V1 — Rectangular vehicle
 
 Start the server above. In terminal 2 run this block once. Keep terminal 2 open.
