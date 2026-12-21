@@ -1475,6 +1475,12 @@ bool FLiveCoreReserveFiguresTest::RunTest(const FString& Parameters)
         return Read() && State.Options.Num() == 3 && State.Options[0].bAvailable &&
             State.FiniteOptionLabel(0) == State.Options[0].Label && State.FiniteOptionLabel(1) == State.Options[1].Label;
     };
+    // The fixture already redacts B's formation. A's own model must still resolve.
+    const auto Vehicle = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"))->GetObjectField(TEXT("army-alpha:strategic-reserve-unit:core-vehicle-monster:001"));
+    Vehicle->SetField(TEXT("rules_unit_instance_id"), MakeShared<FJsonValueNull>());
+    TestTrue(TEXT("A redacted own unit cannot support reserve figures"), Unadorned());
+    Vehicle->SetStringField(TEXT("rules_unit_instance_id"), TEXT("army-alpha:strategic-reserve-unit"));
     const auto Choice = Pending->GetArrayField(TEXT("options"))[1]->AsObject()->GetObjectField(TEXT("payload"));
     Choice->SetStringField(TEXT("player_id"), TEXT("player-b"));
     TestTrue(TEXT("One foreign row suppresses every annotation"), Unadorned());
@@ -1489,11 +1495,36 @@ bool FLiveCoreReserveFiguresTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("No rounding"), Unadorned());
     Choice->SetNumberField(TEXT("points_after_declaration"), 51);
     TestTrue(TEXT("Inconsistent totals fall back"), Unadorned());
+    Choice->SetNumberField(TEXT("points_contribution"), 1);
+    Choice->SetNumberField(TEXT("unit_points"), 1);
+    TestTrue(TEXT("Even balanced positive Deep Strike figures suppress all annotations"), Unadorned());
+    Choice->SetNumberField(TEXT("unit_points"), 0);
     Choice->SetNumberField(TEXT("points_after_declaration"), 50);
     Choice->RemoveField(TEXT("points_contribution"));
     TestTrue(TEXT("No missing value defaults"), Unadorned());
     Choice->SetNumberField(TEXT("points_contribution"), 0);
     const auto Request = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("reserve_declaration_request"));
+    const auto& Rows = Pending->GetArrayField(TEXT("options"));
+    const auto Strategic = Rows[0]->AsObject()->GetObjectField(TEXT("payload"));
+    Strategic->SetNumberField(TEXT("unit_points"), 74);
+    TestTrue(TEXT("Contribution differs from the supplied components"), Unadorned());
+    Strategic->SetNumberField(TEXT("embarked_unit_points"), 1);
+    TestTrue(TEXT("Embarked points require a cargo manifest"), Unadorned());
+    Strategic->SetNumberField(TEXT("unit_points"), 75);
+    Strategic->SetNumberField(TEXT("embarked_unit_points"), 0);
+    auto SetLimit = [&](int32 Value)
+    {
+        Request->SetNumberField(TEXT("strategic_reserves_points_limit"), Value);
+        for (const auto& Row : Rows)
+        {
+            Row->AsObject()->GetObjectField(TEXT("payload"))->SetNumberField(TEXT("strategic_reserves_points_limit"), Value);
+        }
+    };
+    SetLimit(100);
+    TestTrue(TEXT("Even a consistent limit cannot be exceeded"), Unadorned());
+    SetLimit(125);
+    TestTrue(TEXT("Exactly at the limit is consistent"), Read() && State.FiniteOptionLabel(0).Contains(TEXT("125 of 125 pts")));
+    SetLimit(500);
     Request->SetStringField(TEXT("request_id"), TEXT("different"));
     TestTrue(TEXT("Mismatched request identity"), Unadorned());
     Request->SetStringField(TEXT("request_id"), Pending->GetStringField(TEXT("request_id")));

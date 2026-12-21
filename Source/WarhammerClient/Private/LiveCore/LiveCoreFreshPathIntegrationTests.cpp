@@ -183,6 +183,15 @@ public:
             const int32 Index = Choice(State, Next.Option);
             if (State.DecisionPresentation != Presentation::FiniteOptions || State.Deployment || Index == INDEX_NONE)
             { return Finish(TEXT("Missing current finite option.")); }
+            if (Same(Next.Request, TEXT("select_reserve_declaration")))
+            {
+                const auto& Figures = State.Options[Index].ReserveFigures;
+                if (!Figures || Figures->Current != ReservedPoints || Figures->After > Figures->Limit ||
+                    (Completed == 2 ? Figures->Contribution <= 0 : Figures->Contribution != 0) ||
+                    !State.FiniteOptionLabel(Index).Contains(TEXT(" pts after")))
+                { return Finish(TEXT("Expected the offered reserve contribution and updated total before submission.")); }
+                ReservedPoints = Figures->After;
+            }
             const FString Issued = State.Options[Index].Id;
             Session->SelectOfferedOption(Issued);
         }
@@ -254,6 +263,8 @@ private:
 
     bool BoardMatches(const FLiveCoreState& State) const
     {
+        if (Completed == ActionCount && (!State.PublicPoints || State.PublicPoints->CommandA != 1 ||
+            State.PublicPoints->CommandB != 1)) { return false; }
         if (State.BoardBoundsInches.Min != FVector2D(0, 0) || State.BoardBoundsInches.Max != FVector2D(44, 60) ||
             State.Models.Num() != Expected.Num() || State.UnplacedModelCount != 14 - Expected.Num()) { return false; }
         for (const auto& Want : Expected)
@@ -364,7 +375,7 @@ private:
     FLiveCoreSnap494TestAccess Requests;
     const TCHAR* Viewer = A;
     int32 Completed = 0, Handoffs = 0, LocalCount = 0, ReceiptStatus = 0;
-    int64 Before = -1, ReceiptRevision = -1;
+    int64 Before = -1, ReceiptRevision = -1, ReservedPoints = 0;
     bool bAwaitingResult = false, bStale = false;
     TArray<FLiveCoreModel> Expected;
     TArray<TPair<FString, FString>> ReserveUnits;

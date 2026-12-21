@@ -9871,6 +9871,14 @@ static void BindReserveFigures(const TSharedPtr<FJsonObject>& Projection, const 
     {
         const auto Model = Pair.Value->AsObject();
         FString Unit;
+        if (!IsString(Model, TEXT("owner_player_id"), *Player))
+        {
+            // Setup can redact the opponent's formation. Still reject any visible identity collision.
+            if (!IsString(Model, TEXT("owner_player_id"), Exact(Player, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a")) ||
+                !String(Model, TEXT("unit_instance_id"), Unit)) { return; }
+            OtherUnits.Add(Unit);
+            if (Null(Model, TEXT("rules_unit_instance_id"))) { continue; }
+        }
         if (!String(Model, TEXT("rules_unit_instance_id"), Unit)) { return; }
         if (IsString(Model, TEXT("owner_player_id"), *Player)) { OwnUnits.Add(Unit); }
         else { OtherUnits.Add(Unit); }
@@ -9896,7 +9904,7 @@ static void BindReserveFigures(const TSharedPtr<FJsonObject>& Projection, const 
             !IsString(Choice, TEXT("setup_step"), Step) || !IsString(Choice, TEXT("ruleset_descriptor_hash"), *Hash) ||
             !Revision(Choice, TEXT("current_strategic_reserves_points"), Before) || Before != Current ||
             !Revision(Choice, TEXT("strategic_reserves_points_limit"), Cap) || Cap != Limit ||
-            !Revision(Choice, TEXT("points_after_declaration"), After) ||
+            !Revision(Choice, TEXT("points_after_declaration"), After) || After > Cap ||
             !Revision(Choice, TEXT("points_contribution"), Contribution) || After - Before != Contribution ||
             !Revision(Choice, TEXT("unit_points"), UnitPoints) || !Revision(Choice, TEXT("embarked_unit_points"), EmbarkedPoints) ||
             !StringIds(Choice, TEXT("source_ids"), Sources) || !StringIds(Choice, TEXT("embarked_unit_instance_ids"), Cargo))
@@ -9920,6 +9928,9 @@ static void BindReserveFigures(const TSharedPtr<FJsonObject>& Projection, const 
             !Exact(Item.Id, TEXT("declare_") + Kind + TEXT(":") + Unit) ||
             !Exact(Item.Label, FString(Exact(Kind, TEXT("deep_strike")) ? TEXT("Declare Deep Strike ") :
                 TEXT("Declare Strategic Reserves ")) + Unit)) { return; }
+        // Cross-check only the supplied values. Never price a unit or filter a Core choice here.
+        if (Contribution - UnitPoints != EmbarkedPoints || (Cargo.IsEmpty() && EmbarkedPoints != 0) ||
+            (Exact(Kind, TEXT("deep_strike")) && (Contribution != 0 || !Cargo.IsEmpty()))) { return; }
         Figures[Index] = FLiveCoreReserveFigures{Player, State.RequestId, Item.Id, Contribution, Current, After, Limit};
     }
     if (!bComplete) { return; }
