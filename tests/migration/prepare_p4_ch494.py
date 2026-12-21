@@ -144,14 +144,10 @@ def decline(proposal):
                 movement_mode=proposal["context"]["movement_mode"], charge_target_unit_instance_ids=[])
 
 
-def check_history(events, before, frame):
+def check_decline(events, before, frame):
     game, key = frame.view["game_id"], before["request"]
-    ending = fight.consolidate.KINDS[2:]
-    if frame.viewer == B:
-        ending.insert(7, fight.consolidate.CHECKPOINT)
-    require([e["event_type"] for e in events] == OPENING + ending, "unexpected decline or continuation events")
     fight.history(events, before, frame.row)
-    record, declined, done, _, _, _, advanced = [e["payload"] for e in events[:7]]
+    record, declined = (e["payload"] for e in events[:2])
     proposal = record["request"]["payload"]["proposal_request"]
     require(record["request"]["decision_type"] == target.MOVE and proposal["request_id"] == key
             and proposal["context"].get("charge_move_required_target_unit_instance_ids") == [],
@@ -162,8 +158,19 @@ def check_history(events, before, frame):
     expected = dict(turn, phase="charge", unit_instance_id=units[B], request_id=key, proposal_request_id=key,
                     phase_body_status="charge_move_declined", result_id=record["result"]["result_id"],
                     proposal_validation=validation)
-    require(digest(declined) == digest(expected)
-            and digest(done) == digest(dict(turn, phase="charge", phase_body_status="charge_phase_complete",
+    require(digest(declined) == digest(expected), "wrong Charge decline or validation")
+    return turn
+
+
+def check_history(events, before, frame):
+    game = frame.view["game_id"]
+    ending = fight.consolidate.KINDS[2:]
+    if frame.viewer == B:
+        ending.insert(7, fight.consolidate.CHECKPOINT)
+    require([e["event_type"] for e in events] == OPENING + ending, "unexpected decline or continuation events")
+    turn = check_decline(events, before, frame)
+    done, advanced = events[2]["payload"], events[6]["payload"]
+    require(digest(done) == digest(dict(turn, phase="charge", phase_body_status="charge_phase_complete",
                                             skipped_unit_ids=[]))
             and digest(advanced) == digest(dict(turn, completed_phase="charge", next_phase="fight",
                                                 phase_body_status="charge_phase_complete")),
@@ -227,25 +234,31 @@ def credentials(actors):
         require(0 < len(token) <= 256 and all(32 < ord(c) < 127 for c in token), "invalid credentials")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+def run_cli(description, prefix, make_receipt, verify_receipt):
+    parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--prepare", type=Path)
     mode.add_argument("--verify", type=Path)
     args = parser.parse_args()
     path = args.prepare or args.verify
-    require(path.is_absolute() and re.fullmatch(PREFIX + r"[0-9a-f]{32}\.json", path.name)
+    require(path.is_absolute() and re.fullmatch(prefix + r"[0-9a-f]{32}\.json", path.name)
             and path.parent == core.LOCAL == core.LOCAL.resolve() and path.resolve() == path, "expected a private receipt")
     credentials(PLAYERS if args.verify else (core.ADMIN, *PLAYERS))
     if args.prepare:
         with path.open("x", encoding="utf-8") as stream:
-            private = json.dumps(prepare(), allow_nan=False)
+            private = json.dumps(make_receipt(), allow_nan=False)
             require(len(private.encode()) <= 8192, "oversized receipt")
             stream.write(private)
+        return True
+    require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
+    verify_receipt(json.loads(path.read_bytes()))
+    return False
+
+
+def main():
+    if run_cli(__doc__, PREFIX, prepare, verify):
         print("Decline B's optional Charge Move once. Stop before A's round-two Blessings decision.")
     else:
-        require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        verify(json.loads(path.read_bytes()))
         print("PASS - both histories confirm one decline, unchanged vehicles, no Fights First and A's next offer.")
 
 

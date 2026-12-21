@@ -1,0 +1,224 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "cb83e9e58ff51019891a0957099a86dbc8db285c",
+  "criteria": "199887c1bb070560cea69de8b85177689c929d19",
+  "runtimeSource": "da33de494b07ba2e68edd73842c948cdb4651f37",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000744625,
+    "executableSha256": "be4fc8da5ac6a9b56e4776d52e55a4ae960cfd5f806d32aeb236e6788a00f6a7",
+    "inventory": {
+      "privatePath": ".local/development/p4pairdecline494-outside-copy.json",
+      "sha256": "26ffc0f3a347ce34396694a54ceb86b341d292383e6b988719c10f01d049386b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4pairdecline494-package-result.json",
+      "sha256": "6bb7433753790ef9da29bf8a7f63706875354d54b86eed5829d9170cc791d095"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T003702Z-983a0cfe/uat-stdout.log",
+      "sha256": "5ac0fb2b91c6eca9497f80f53038d92958d5ce17c1d29d294857fdc5f9ed2f48"
+    },
+    "startedUtc": "2026-12-21T00:37:02.9379187Z",
+    "finishedUtc": "2026-12-21T00:38:14.7930436Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4pairdecline494-offline.json",
+    "sha256": "e9a44c949db7dd88e582199b8b72afeb9fdda471b10880d7b36e1cebc6efe75b"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T003934Z-860229f26aff4a0fbaa209d6c6694132/result.json",
+        "sha256": "14d01e51c7376eec2b27ba22fa35afccaf99d290205d8965f85e5c0e4dbaf0f6"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T003946Z-358f38698fc84d7b820cd9ce1a05e2e1/result.json",
+        "sha256": "3c989166964e90a8b2bfb542def32bea84efe2b65d4eee4c3720e71afa59b24c"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T003947Z-a34f682d398e47a792c5e87026992d74/receipt.json",
+        "sha256": "ca1564887ce2839b4e8c3763ad7fed7424eff0f8e696fbfef11e9bcf7b4b6525"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 277,
+      "report": {
+        "privatePath": ".local/development/p4pairdecline494-unit-20261221T003818Z/result.json",
+        "sha256": "4ab6f867fa5edcd6524c55f1bb1c71202997734f582fa514f686a916477ea0ac"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T004048Z-d244b42f29404ff1920a5d48f28280ea/result.json",
+        "sha256": "b21614ba28e73749060f13e578cb8894db1e95c5dc01358f023a1acc82418f96"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4pairdecline494-attach-result.json",
+        "sha256": "419ddd7eb17884bc24fbc8a3f75a3eba944aa10a55e4c0e095eea08d91d1565d"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T004036Z-fa7ec35a70ea4689a5d2466405ecd2c5/receipt.json",
+        "sha256": "887e814152ae667c8f24191edaddc63a1f04ab1a2075135ec41322d82ce626c5"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T004114Z-2f2ceecedc2d4fd798c0232ee2be32db/result.json",
+        "sha256": "357c0c921508a40933e262bcdcb52aa455b6ce0355a30dd7af7ecbc70b705373"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T004115Z-ae5d9cc71b384ccb865f817de26c48df/receipt.json",
+        "sha256": "997ff7e3134c1d2103d6c8af43997e54548d892f7e103a492a764499c1f407c1"
+      }
+    },
+    "PairDecline494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4pairdecline494-ingress-20261221T004441Z/result.json",
+        "sha256": "81d4852d6927de7737d50b2afcd1984d561707002d899e0c1d677b55864bc6ca"
+      },
+      "resultSummary": "PASS - both histories confirm one decline, unchanged models, wounds, CP and VP, no Fights First grant on the decline and A's unanswered Heroic Intervention choice.",
+      "viewCheck": {
+        "privatePath": ".local/development/p4pairdecline494-real-recovery-check.json",
+        "sha256": "e51a1c380541e7ce43031c20a96e6e938d0a21a4b989e884c3e191d8e5f1c71e"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T004207Z-6cf5a38036bb459bad8548072c4b4e14/receipt.json",
+        "sha256": "408f317d71e3c91ab42f2f7e04f6e0776da71cc037c63dc27f943efc95cc782d"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 903,
+    "report": {
+      "privatePath": ".local/development/p4pairdecline494-verifier.json",
+      "sha256": "91ab0066fad3510ec7897dc8fa5a6ef77be6119ec89a8fd466a31c5c6e87328f"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1444,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria and the recorded continuation correction.",
+    "code": {
+      "privatePath": ".local/development/p4pairdecline494-code.md",
+      "sha256": "b1b3e98e5f0cd234a4032d3308abb46cbc6a76bbd413aed6ab6d9bd693fc1269"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4pairdecline494-req.md",
+      "sha256": "ad6ac6b5e5d4b2b56cdb2bdc8af98f7e1270f90bf1944d5f12b428b70fd2742c"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-pair-decline-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "supplementalOfflineCheck": {
+    "result": {
+      "sourceHead": "da33de494b07ba2e68edd73842c948cdb4651f37",
+      "status": "PASS",
+      "scope": "Offline history replay. Replaced only B’s public catalog name in memory in all its copies. Matching records passed with viewer-local aliases, individually valid disagreement was rejected at cross-player comparison. No live request."
+    },
+    "report": {
+      "privatePath": ".local/development/p4pairdecline494-catalog-negative.json",
+      "sha256": "49c8ce53aac9585f8f5b5779c52bd35501c55e01007a576caf6a39f098d3b177"
+    },
+    "includedInTotal": false
+  },
+  "originalCriteria": "1800916b8dd0826fd2ab62ad17c2bcab8b33a4ad",
+  "unexpectedContinuation": {
+    "runtimeSource": "7ec1f7d0e9230adc70fe56f4714fc0815ec5e690",
+    "failures": [
+      {
+        "result": "FAILED",
+        "run": {
+          "privatePath": ".local/development/p4pairdecline494-ingress-20261220T224244Z/report/index.json",
+          "sha256": "b98705181b99566a6a17c1af16f053009549812d534fbfbb6121c179f7eb6f42"
+        },
+        "summary": {
+          "privatePath": ".local/development/p4pairdecline494-initial-7ec1f7d/p4pairdecline494-ingress-summary.json",
+          "sha256": "2dd9b1de52e71967a9f9fcff0943b1b1124fd0b60760b27574e119d27f96098f"
+        },
+        "stop": {
+          "privatePath": ".local/development/p4pairdecline494-initial-7ec1f7d/p4pairdecline494-real-outer-stop.json",
+          "sha256": "0f1f9113f9796133c9d4960ad591bab01ede61b6bf9ff03b97c0b5565a45a7ea"
+        }
+      },
+      {
+        "result": "FAILED",
+        "run": {
+          "privatePath": ".local/development/p4pairdecline494-ingress-20261220T224710Z/report/index.json",
+          "sha256": "5150aeb0d3007a08a874da83d6b643a3cb90ad9abfe88f3a90b4e47dfdb35515"
+        },
+        "summary": {
+          "privatePath": ".local/development/p4pairdecline494-initial-7ec1f7d/p4pairdecline494-diagnostic-ingress.json",
+          "sha256": "ca8f134aeb38ae6675fd694bf7488f79e79cbd4c63cc8559bf6cf9a0588c98b8"
+        },
+        "stop": {
+          "privatePath": ".local/development/p4pairdecline494-initial-7ec1f7d/p4pairdecline494-diagnostic-outer-stop.json",
+          "sha256": "d9c2d866200f5f6f5234ae11e7cb7585c3231e33b04c73336e46938cd4715a16"
+        }
+      }
+    ],
+    "publicEventTypes": {
+      "privatePath": ".local/development/p4pairdecline494-initial-7ec1f7d/p4pairdecline494-diagnostic-types.json",
+      "sha256": "89e935dcc1d428f0e8aa073e8ffc308f0d3b8e96be1c763b9213998af33bc5e3"
+    }
+  },
+  "earlierReview7ec1f7d": {
+    "runtimeSource": "7ec1f7d0e9230adc70fe56f4714fc0815ec5e690",
+    "code": {
+      "privatePath": ".local/development/p4pairdecline494-initial-7ec1f7d/p4pairdecline494-code.md",
+      "sha256": "1d0f2bd2514826ffcbc683637a47ca0e4a2b551b8037971460827325295c49a8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4pairdecline494-initial-7ec1f7d/p4pairdecline494-req.md",
+      "sha256": "adc129be7683a434dd913314d1d8f552fc720accc6a728f3c24ef04a4fb690f1"
+    },
+    "result": "Both initial source reviews passed. The live expectation of an immediate move to Command failed twice."
+  },
+  "limits": "Windows x64 on Core 49.4.0. One grounded rectangular charging model against two reachable opposing units. Covers either actor on the supported path route with no required target. A synthetically with one or both committed, B live with both. No mandatory target, flight, multi-model path or stratagem submission. No claim about a subsequent Fight registry or Blessings. Linux remains untested.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T004207Z-6cf5a38036bb459bad8548072c4b4e14/stderr.log",
+      "sha256": "abf51f83b8b066c27cb8e6c8c69fcf83d82a6c5484385be0a88b2181cad5cc0c"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

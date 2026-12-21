@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "cb83e9e58ff51019891a0957099a86dbc8db285c",
+  "criteria": "199887c1bb070560cea69de8b85177689c929d19",
+  "runtimeSource": "da33de494b07ba2e68edd73842c948cdb4651f37",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000744625,
+    "executableSha256": "be4fc8da5ac6a9b56e4776d52e55a4ae960cfd5f806d32aeb236e6788a00f6a7",
+    "inventory": {
+      "privatePath": ".local/development/p4pairdecline494-outside-copy.json",
+      "sha256": "26ffc0f3a347ce34396694a54ceb86b341d292383e6b988719c10f01d049386b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4pairdecline494-package-result.json",
+      "sha256": "6bb7433753790ef9da29bf8a7f63706875354d54b86eed5829d9170cc791d095"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "f2ee2ea623f9dcecb55e5fcefb375a1c77dbf802",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4pairdecline494-visible-20261221T030454Z-d9c031484dc6478693e825facfef0ee2/result.json",
+    "sha256": "99052645ea911af2a236d48f334a2ae945dc074ce9bc90aed4c4739cee331fea"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T03:04:54.7040457Z",
+    "finishedUtc": "2026-12-21T03:07:01.2758138Z",
+    "gameLifetimeSeconds": 124.2777656,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 24,
+    "index": {
+      "privatePath": ".local/development/p4pairdecline494-restored-captures/index.json",
+      "sha256": "bf2a425a2b8f92142491eb0e0a9257f5578a2464ace8da1d900ae183722f7149"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p4pairdecline494-screen-verify.json",
+    "sha256": "1b24c6c38a6b4d12db76673ed12fcd0d4db0459236820277a9e47c16e5c8fff9"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4pairdecline494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T03:07:03.9912025Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p4pairdecline494-visible-20261221T030454Z-d9c031484dc6478693e825facfef0ee2/native.log",
+    "sha256": "ced9383d7b6888d4b048bcca83888165d6cd846f9f2acdf98328e7f5daa770ea"
+  },
+  "closeMarkers": 1,
+  "P4-CH4-V1": "B’s Charge Move displayed both targets and the rolled 8-inch limit (4 + 4). The review explained that B would stay in place without Fights First from the charge. Cancel, Refresh and a private handoff to A and back each cleared confirmation. A waited and B returned at revision 208 with zero actions accepted.",
+  "P4-CH4-V2": "One confirmation brought B to revision 212 with one accepted action, HTTP 200 and a committed receipt. The roster inspector showed B’s Lord at (29.500, 57.460), facing 180°, with all 24 wounds. Both players retained 2 CP and 0 VP. B waited in Charge. After handoff A saw the unsupported `submit_stratagem_target_proposal` notice. The test left Heroic Intervention open.",
+  "limits": "Windows x64 on Core 49.4.0. One grounded rectangular charging model against two reachable opposing units. Covers either actor on the supported path route with no required target. A synthetically with one or both committed, B live with both. No mandatory target, flight, multi-model path or stratagem submission. No claim about a subsequent Fight registry or Blessings. Linux remains untested."
+}
