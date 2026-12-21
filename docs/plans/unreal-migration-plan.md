@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 595, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 596, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Identify A’s friendly Fulgrim by issued unit identity even when both Warlords have the same name. Show the cost for Unshakeable Opponents, a free decline and a cancellable review before spending. Send the exact issued finite option once on confirmation.
-- [ ] Check the actor, request, target and price. Prevent a stale, hidden or inconsistent review from submitting. Test cancellation, refresh, handoff and duplicate input.
-- [ ] Verify both player histories, the binding to A’s Warlord, Core’s effect, unchanged models, A at 1 CP, B at 2 CP and 0 VP each. Leave Movement unanswered.
+- [x] Identify A’s friendly Fulgrim by issued unit identity even when both Warlords have the same name. Show the cost for Unshakeable Opponents, a free decline and a cancellable review before spending. Send the exact issued finite option once on confirmation.
+- [x] Check the actor, request, target and price. Prevent a stale, hidden or inconsistent review from submitting. Test cancellation, refresh, handoff and duplicate input.
+- [x] Verify both player histories, the binding to A’s Warlord, Core’s effect, unchanged models, A at 1 CP, B at 2 CP and 0 VP each. Leave Movement unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Command game.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Command game.
 - [ ] **P5-CMD1-V1 — Inspect and cancel.** Open A’s Command phase. Check owner, target, price and free decline. Review and cancel, refresh, hand off to B and back. Check the privacy curtains and verify no spend or submission.
-- [ ] **P5-CMD1-V2 — Use the stratagem.** Review the 1 CP option and confirm once. Check HTTP 200, accepted and committed. Read both balances and verify both public histories through the unanswered Movement choice.
+- [ ] **P5-CMD1-V2 — Use the stratagem.** Review the 1 CP option. Test duplicate input with one double-click gesture on Confirm. Expect exactly one command and no Movement submission. Check HTTP 200, accepted and committed. Read both balances and verify both public histories through the unanswered Movement choice.
 
 Codex runs both checks in one packaged Windows x64 window for up to ten minutes using the [build and test procedure](../development/p5-command-stratagem-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Later effect use and Linux remain open.
+
+### Windows verification
+
+[PR #148](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/148) uses runtime `e7b052c7cfb2d01e7ec88faf9b8049c73eb6a6eb` on Windows x64 with UE 5.8.3. Review of `87aaf97` found that checking only ordinary units could suppress valid choices for attached and embarked targets. Three Unreal tests also failed when a fixture changed an ID before splicing at the old offsets. The repair preserves physical target IDs and decline, verifies the target policy and fixes the fixture order. Review of `a13c4e3` identified a separate Command offer after declining. A fresh Core-only diagnostic confirmed three offers at revisions 73, 76 and 83 before Movement at 93. The last two used two-field payloads. Both players kept 2 CP. The revised client verifies both forms and requires a fresh review for each new two-choice offer on A’s Warlord. Review of `bf3aa19` passed. A negative test then reused a later revision and failed on stale input before the individual checks. Each mutation now runs with independent state. Movement buttons also consume a double-click crossing the transition. Codex verified [all 1631 automated checks and both independent reviews](evidence/2026-12-21-p5unshake494-native.json) on 2026-12-21 UTC. PASS - both histories confirm one 1 CP use for A's Fulgrim, attacker modifier permission through turn end, unchanged Warlords, A 1 CP, B 2 CP, 0 VP each and A's unanswered Movement unit choice. Existing E02 C4701 warning repeated. Linux remains untested. Multi-target Command lists keep Core’s original labels, which may repeat. Custom IDs that Core masks separately from option IDs are outside this verification.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,005,185,201 bytes. The executable SHA-256 is `83a455e0c73a3a057d4ae94f77edc9def64959ec73ef0a29b9f6860261efe62b`. After the [dedicated game setup](../development/p5-command-stratagem-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5unshake494\e7b052c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-ABILITY1 — Show the source and modes of a Command ability
 

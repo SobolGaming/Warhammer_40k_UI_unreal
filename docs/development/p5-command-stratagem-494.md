@@ -2,6 +2,14 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,005,185,201 bytes. The executable SHA-256 is `83a455e0c73a3a057d4ae94f77edc9def64959ec73ef0a29b9f6860261efe62b`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5unshake494\e7b052c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -83,7 +91,7 @@ $exe = (Get-Content -LiteralPath ./.local/p5unshake494-client-executable.txt -Ra
 
 ## P5-CMD1-V2 — Use the stratagem
 
-1. Open the paid review again. Confirm once. Check one accepted action and the Session result for HTTP 200 and commitment. Never submit again if the outcome is unclear.
+1. Open the paid review again. For the duplicate-input test, make one double-click gesture on Confirm. Wait for Core. Expect one submitted choice and no Movement command. During ordinary play click once. Check one accepted action and the Session result for HTTP 200 and commitment. Never submit again if the outcome is unclear.
 2. Verify 1 CP for A, 2 CP for B and 0 VP each. Leave A's Movement choice unanswered. Check B waits and both Warlords remain on the board. Close normally.
 3. Verify both histories in terminal 2. Stop the server with Enter in terminal 1.
 
