@@ -220,11 +220,12 @@ def normal_move(queue, movement, action, starts):
     unit = SCOUT[A]
     source = dict(source_decision_request_id=action["request_id"], source_decision_result_id=action["result_id"])
     proposal = take(queue, "decision_requested")["payload"]["proposal_request"]
-    request = dict(movement, **source, unit_instance_id=unit, request_id=proposal["request_id"],
+    request = dict(source, unit_instance_id=unit, request_id=proposal["request_id"], game_id=movement["game_id"],
+                   battle_round=movement["battle_round"], phase=movement["phase"],
                    proposal_kind="normal_move", movement_phase_action="normal_move")
     volley.fields(proposal, dict(request, actor_id=A, decision_type=fresh.MOVE), "wrong path request")
-    same(take(queue, "movement_proposal_requested"), dict(request, phase_body_status="movement_proposal_required"),
-         "wrong proposal notice")
+    notice = dict(request, active_player_id=movement["active_player_id"], phase_body_status="movement_proposal_required")
+    same(take(queue, "movement_proposal_requested"), notice, "wrong proposal notice")
     answer = take(queue, "decision_recorded")["result"]
     ids = [p["model_id"] for p in answer["payload"]["witness"]["model_paths"]]
     require(volley.inventory(ids, starts), "missing or duplicated path")

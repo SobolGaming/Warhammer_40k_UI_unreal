@@ -221,6 +221,15 @@ public:
                 { return Finish(TEXT("Expected the offered reserve contribution and updated total before submission.")); }
                 ReservedPoints = Figures->After;
             }
+            if (Same(Next.Option, TEXT("remain_stationary")))
+            {
+                const bool bDeep = Completed == ActionCount + 1;
+                const auto& Unit = State.Options[Index].ReserveMovement;
+                if (!Unit || !Same(Unit->UnitId, bDeep ? DeepStrike : Strategic) ||
+                    !Same(Unit->ReserveKind, bDeep ? TEXT("deep_strike") : TEXT("strategic_reserves")) ||
+                    Unit->ModelCount != (bDeep ? 3 : 1) || State.ReserveMovementSummary().IsEmpty())
+                { return Finish(TEXT("Missing reserve summary for the issued stationary choice.")); }
+            }
             const FString Issued = State.Options[Index].Id;
             Session->SelectOfferedOption(Issued);
         }

@@ -50,7 +50,8 @@ def movement(viewer):
         add("decision_requested", request)
         if proposal:
             notice = {k: v for k, v in proposal.items() if k not in ("actor_id", "decision_type")}
-            add("movement_proposal_requested", dict(notice, phase_body_status="movement_proposal_required"))
+            add("movement_proposal_requested", dict(notice, active_player_id=A,
+                                                     phase_body_status="movement_proposal_required"))
         result = dict(who, selected_option_id=selected, result_id=key + "-answer", payload=options[selected])
         if proposal:
             result.update(payload=dict(path, proposal_request_id=key, proposal_kind="normal_move"))
@@ -83,7 +84,8 @@ def movement(viewer):
             continue
         normal = dict(movement_phase_action="normal_move", unit_instance_id=unit, movement_mode="normal")
         ids = choose("select_movement_action", action, {"normal_move": normal}, "normal_move")
-        proposal = dict(MOVE, source_decision_request_id=ids["request_id"], source_decision_result_id=ids["result_id"],
+        proposal = dict(game_id=GAME, phase="movement", battle_round=1,
+                        source_decision_request_id=ids["request_id"], source_decision_result_id=ids["result_id"],
                         actor_id=A, decision_type="submit_movement_proposal", unit_instance_id=unit,
                         proposal_kind="normal_move", movement_phase_action="normal_move")
         paths, moves = [], []
@@ -329,7 +331,14 @@ class FreshTurnTests(unittest.TestCase):
         for viewer, data in self.players.items():
             normal, deep, vehicle = payloads(data, "movement_activation_completed")
             move = next(r for r in payloads(data, "decision_recorded") if r["request"]["decision_type"] == check.fresh.MOVE)
+            proposal = move["request"]["payload"]["proposal_request"]
+            issued = next(r for r in payloads(data, "decision_requested") if r["decision_type"] == check.fresh.MOVE)
+            self.assertNotIn("active_player_id", proposal)
+            with (self.subTest(viewer=viewer, field="proposal actor"), patch.dict(proposal, actor_id=B),
+                  patch.dict(issued["payload"]["proposal_request"], actor_id=B), self.assertRaises(SystemExit)):
+                self.observe("--verify")
             for target, key, value in (
+                (payloads(data, "movement_proposal_requested")[0], "active_player_id", B),
                 (payloads(data, "movement_unit_selected")[1], "unit_instance_id", STRATEGIC),
                 (payloads(data, "movement_proposal_requested")[0], "source_decision_result_id", "other"),
                 (move["result"]["payload"]["witness"]["model_paths"][0]["poses"][0]["position"], "z", False),
