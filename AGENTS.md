@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P5-ABILITY1** on `codex/p5-command-ability-494` from PR #146 merge `1ba36b4`. Follow [Command ability choices on Core 49.4](docs/development/p5-command-ability-494.md). Keep 49.3.0 as default. Preserve issued choices. Stop at A’s unanswered Unshakeable Opponents offer.
+
 Completed **[P5-MSN1 / PR #146](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/146)** on `codex/p5-punishment-494` from PR #145 merge `624a3c4`. Follow [Punishment target on Core 49.4](docs/development/p5-punishment-494.md). Keep 49.3.0 as default. Preserve issued choices. Acceptance ends at B’s unanswered Command ability choice. [1608 checks](docs/plans/evidence/2026-12-21-p5punishment494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-21-p5punishment494-visible.json) passed. No owner retest is required.
 
 Completed **[P5-QTY1 / PR #145](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/145)** on `codex/p5-pledge-quantity-494` from PR #144 merge `c82df5a`. Follow [Coterie pledge quantity on Core 49.4](docs/development/p5-pledge-quantity-494.md). Keep 49.3.0 as default. Preserve issued choices. Acceptance ends at A’s unanswered Punishment target. [1600 checks](docs/plans/evidence/2026-12-21-p5pledge494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-21-p5pledge494-visible.json) passed. No owner retest is required.

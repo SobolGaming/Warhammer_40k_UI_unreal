@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 591, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 592, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-ABILITY1 — Show the source and modes of a Command ability
+
+[PR #146](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/146) merged at 2026-12-21 13:36:05 UTC as `1ba36b48e86381c399c532ce856e7c6dcbdc37d8`. Branch `codex/p5-command-ability-494` starts there. Continue from [A’s Punishment choice](../development/p5-punishment-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Show the source of a Command ability and the modes offered by Core. Keep the order and IDs. Distinguish B’s choice from A’s turn. Leave effect application and expiry with Core.
+- [ ] Check current ownership, source and mode identities. Test malformed, stale and wrong-viewer data. Retain immediate explicit submission.
+- [ ] Choose Daemonic Speed once as B. Verify the recorded ability, its effect, unchanged Warlords and 2 CP and 0 VP each in both histories. Stop before A responds to the following stratagem window.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Command ability game.
+- [ ] **P5-ABILITY1-V1 — Identify the source.** Check all three choices on B’s view. Confirm refresh, both privacy curtains, A waiting and B returning without a submission.
+- [ ] **P5-ABILITY1-V2 — Choose Daemonic Speed.** Submit the middle option once and inspect the committed HTTP 200 result and points. Leave A’s next stratagem offer unanswered. Verify both public histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-command-ability-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Later ability use and Linux remain open.
 
 ## P5-MSN1 — Explain and submit a Punishment target in Command
 
