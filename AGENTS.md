@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P4-FRESH2** on `codex/p4-fresh-turn-494` from PR #139 merge `a5c9c27`. Follow [A complete opening turn from Create a game on Core 49.4](docs/development/p4-fresh-turn-494.md). Keep 49.3.0 as default. Preserve issued choices and viewer isolation. Stop at B’s first unanswered Movement choice.
+
 Completed **[P3-SEL8 / PR #139](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/139)** on `codex/p3-rifle-inspection` from PR #138 merge `0004360`. Follow [Inspect individual Scout rifle bearers on Core 49.4](docs/development/p3-rifle-inspection.md). Keep 49.3.0 as default. Keep inspection separate from gameplay. Acceptance ends at A’s unanswered two-group choice. [1538 checks](docs/plans/evidence/2026-12-21-p3rifle-native.json) and [both graphical checks](docs/plans/evidence/2026-12-21-p3rifle-visible.json) passed. No owner retest is required.
 
 Completed **[P5-SKIP1 / PR #138](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/138)** on `codex/p5-shooting-skip-494` from PR #137 merge `0712efc`. Follow [Units skipped at the end of Shooting on Core 49.4](docs/development/p5-shooting-skip-494.md). Keep 49.3.0 as default. Preserve shooter focus. Acceptance ends at B’s unanswered Movement unit choice. [1537 checks](docs/plans/evidence/2026-12-21-p5skip494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-21-p5skip494-visible.json) passed. No owner retest is required.
