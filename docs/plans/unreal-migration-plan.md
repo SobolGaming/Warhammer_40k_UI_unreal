@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 598, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 599, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Identify A’s pending selection of Khârn during B’s Charge phase. Show the paid cost, the enemy candidate and a read-only way to locate Khârn. Confirm the unit once with its issued identity. Core rolls the dice.
-- [ ] Verify payment, request, eligible unit and viewer. Reject changed, hidden and stale controls or repeated input. Show the roll from the matching committed command and clear it on refresh or handoff.
-- [ ] Check both histories from before the 2 CP payment. Expect A at 0 CP, B at 2 CP, three unchanged models and no further charge spend. Check both possible outcomes in tests and record the actual live branch. Leave A’s next decision open.
+- [x] Identify A’s pending selection of Khârn during B’s Charge phase. Show the paid cost, the enemy candidate and a read-only way to locate Khârn. Confirm the unit once with its issued identity. Core rolls the dice.
+- [x] Verify payment, request, eligible unit and viewer. Reject changed, hidden and stale controls or repeated input. Show the roll from the matching committed command and clear it on refresh or handoff.
+- [x] Check both histories from before the 2 CP payment. Expect A at 0 CP, B at 2 CP, three unchanged models and no further charge spend. Check both possible outcomes in tests and record the actual live branch. Leave A’s next decision open.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated interrupted Charge game.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated interrupted Charge game.
 - [ ] **P5-HI3-V1 — Inspect the unit.** Check the interrupted turn, paid status, enemy and selection. Highlight only Khârn. Confirm no mutation on focus, refresh or private handoff. Check B waits without A’s controls.
 - [ ] **P5-HI3-V2 — Ask Core to roll.** Confirm once. Check both dice, capped value, accepted and committed HTTP 200, and the next request. On 4+ expect A’s target choice and 0 VP each. On 2–3 expect B’s 4 VP and A’s next-round Blessings. Check that the transient roll clears and both histories agree.
 
 Codex runs both checks in one packaged Windows x64 window for up to ten minutes using the [build and test procedure](../development/p5-heroic-charge-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Later choices and Linux remain open.
+
+### Windows verification
+
+[PR #149](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/149) uses runtime `ab7edff82cd38902b86f9e3fdbddb667e20e8f4a` on Windows x64 with UE 5.8.3. The reviews of `3a68e57`, `ff40148` and `ba69a3a` led to checks for contradictory offers and hidden controls, explicit feedback when roll history is unavailable, and a distinct Into the Fray title. Dispatch tests verify zero requests for the inconsistent copies. B rolled below four during an earlier setup at 16:34:34 UTC, which remains untested. A fresh game and server supplied the result below. One rules catalog probe disconnected before the first POST. Codex verified [all 1654 automated checks and both independent reviews](evidence/2026-12-21-p5herosingle494-native.json) on 2026-12-21 UTC. PASS - both histories confirm one use of Into the Fray for 2 CP and one selection of Khârn. Core rolled 3 + 2 for a Charge budget of 5 inches. All three models are unchanged. A has 0 CP and B has 2 CP. B still owns Charge. Both have 0 VP. A's choice to target B's Khorne Lord of Skulls or decline is unanswered. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,005,777,073 bytes. The executable SHA-256 is `707f3178de74c000e5588d20882534929e66f21a3cb3bbb431d552b7682eb051`. After the [dedicated game setup](../development/p5-heroic-charge-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5herosingle494\ab7edff\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-CMD1 — Review a friendly Command stratagem before spending 1 CP
 
