@@ -4844,7 +4844,7 @@ bool OtherScoutVolley(const TArray<TSharedPtr<FJsonValue>>& Options)
             Exact(Type, TEXT("close_quarters")) != HasRule(TEXT("weapon-ability:close-quarters"))) { return false; }
     }
     return Exact(Kind, TEXT("close_quarters")) || Exact(Kind, TEXT("indirect")) ||
-        ((Exact(Kind, TEXT("normal")) || Exact(Kind, TEXT("assault"))) && Options.Num() > 4);
+        (Exact(Kind, TEXT("normal")) && Options.Num() > 5) || (Exact(Kind, TEXT("assault")) && Options.Num() > 4);
 }
 
 bool IsInPhaseScoutGroupOffer(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Context,
@@ -5103,7 +5103,8 @@ bool BindScoutGroups(bool bInPhase, const TSharedPtr<FJsonObject>& Projection,
     const TCHAR* Actor = bInPhase ? TEXT("player-a") : TEXT("player-b");
     const TCHAR* SequencePrefix = bInPhase ? TEXT("attack-sequence:") : TEXT("out-of-phase-attack-sequence:");
     FString Sequence;
-    if (!Models || Game.IsEmpty() || Options.Num() < 2 || Options.Num() > 4 || !Exact(State.ViewerPlayerId, Actor) ||
+    const int32 MaxGroups = bInPhase && !Groups.IsAssault() ? 5 : 4;
+    if (!Models || Game.IsEmpty() || Options.Num() < 2 || Options.Num() > MaxGroups || !Exact(State.ViewerPlayerId, Actor) ||
         !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
         !IsString(Request, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) ||
         !IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
@@ -5130,7 +5131,8 @@ bool BindScoutGroups(bool bInPhase, const TSharedPtr<FJsonObject>& Projection,
 
     TSet<int64> Pools;
     TSet<FString> Weapons, Bearers;
-    FString Labels[4];
+    TArray<FString, TInlineAllocator<5>> Labels;
+    Labels.SetNum(Options.Num());
     for (int32 I = 0; I < Options.Num(); ++I)
     {
         if (!ScoutGroupLabel(Options[I]->AsObject(), State.Options[I], Sequence, Groups, State,

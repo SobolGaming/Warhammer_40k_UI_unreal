@@ -10,8 +10,8 @@ namespace LiveCoreSnap494Integration
 class FScoutOrderCheck final : public IAutomationLatentCommand
 {
 public:
-    FScoutOrderCheck(FAutomationTestBase* InTest, FString InId, bool bInAssault)
-        : Test(InTest), Id(MoveTemp(InId)), bAssault(bInAssault), Started(FPlatformTime::Seconds()) {}
+    FScoutOrderCheck(FAutomationTestBase* InTest, FString InId, bool bInAssault, bool bInFull = false)
+        : Test(InTest), Id(MoveTemp(InId)), bAssault(bInAssault), bFull(bInFull), Started(FPlatformTime::Seconds()) {}
 
     virtual bool Update() override
     {
@@ -46,7 +46,7 @@ public:
 
         FString Selected;
         if (!Inventory(State, Selected))
-        { return Finish(TEXT("Expected A's unchanged pair at (1, 39) and (1, 40.8) in either order.")); }
+        { return Finish(TEXT("Expected the issued rifle groups in any order with unchanged positions.")); }
         if (Step == EStep::OpenA)
         {
             RequestA = State.RequestId;
@@ -79,9 +79,9 @@ public:
 private:
     enum class EStep { OpenA, RefreshedA, WaitB, ReturnA, ResultA, ResultB };
 
-    static bool BothSquads(const FLiveCoreState& State)
+    bool BothSquads(const FLiveCoreState& State) const
     {
-        const FVector PositionsA[] = {{1, 39, 0}, {1, 40.8, 0}, {2.8, 39, 0}, {2.8, 40.8, 0}, {1, 42.6, 0}};
+        const FVector PositionsA[] = {{1, 39, 0}, {1, 40.8, 0}, {2.8, 39, 0}, {2.8, 40.8, 0}, {1, bFull ? 37.2 : 42.6, 0}};
         const FVector PositionsB[] = {{1, 17, 0}, {1, 15.2, 0}, {2.8, 17, 0}, {2.8, 15.2, 0}, {1, 13.4, 0}};
         for (bool bA : {true, false})
         {
@@ -101,7 +101,7 @@ private:
 
     bool Inventory(const FLiveCoreState& State, FString& Selected)
     {
-        if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
+        if (State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != (bFull ? 5 : 2) ||
             !State.WeaponGroups || !State.WeaponGroups->IsInPhaseSquad() || State.WeaponGroups->IsAssault() != bAssault ||
             State.WeaponGroups->bOverwatchSnap ||
             State.WeaponGroups->SquadGameId.IsEmpty() || !Exact(State.WeaponGroups->RequestId, State.RequestId) ||
@@ -111,17 +111,20 @@ private:
             Exact(State.Options[0].Id, State.Options[1].Id)) { return false; }
         const TCHAR* Labels[] = {
             TEXT("X 1.00   Y 39.00\n2 attacks   /   5 visible   /   4 in range"),
-            TEXT("X 1.00   Y 40.80\n2 attacks   /   5 visible   /   2 in range")
+            TEXT("X 1.00   Y 40.80\n2 attacks   /   5 visible   /   2 in range"),
+            TEXT("X 2.80   Y 39.00\n2 attacks   /   3 visible   /   4 in range"),
+            TEXT("X 2.80   Y 40.80\n2 attacks   /   3 visible   /   2 in range"),
+            TEXT("X 1.00   Y 37.20\n2 attacks   /   5 visible   /   5 in range")
         };
-        for (int32 I = 0; I < 2; ++I)
+        for (int32 I = 0; I < State.Options.Num(); ++I)
         {
             const TCHAR* Label = Labels[I];
             const int32 Index = State.Options.IndexOfByPredicate([Label](const FLiveCoreOption& Option)
             { return Option.bAvailable && !Option.Id.IsEmpty() && Exact(Option.Label, Label); });
             if (Index == INDEX_NONE || !Exact(State.FiniteOptionLabel(Index), Label)) { return false; }
             const FString& Issued = State.Options[Index].Id;
-            if (Step == EStep::OpenA) { InitialIds[I] = Issued; }
-            else if (!Exact(InitialIds[I], Issued)) { return false; }
+            if (Step == EStep::OpenA) { InitialIds.Add(Issued); }
+            else if (!InitialIds.IsValidIndex(I) || !Exact(InitialIds[I], Issued)) { return false; }
             if (I == 0) { Selected = Issued; }
         }
         return !Selected.IsEmpty();
@@ -142,7 +145,7 @@ private:
             if (State.Options.IsEmpty() || State.Options.ContainsByPredicate([&](const FLiveCoreOption& Option)
             {
                 return !Option.bAvailable || Option.Id.IsEmpty() || Option.Label.IsEmpty() ||
-                    (bA && (Exact(Option.Id, InitialIds[0]) || Exact(Option.Id, InitialIds[1])));
+                    (bA && InitialIds.ContainsByPredicate([&](const FString& Old) { return Exact(Option.Id, Old); }));
             })) { return Finish(TEXT("Expected the next actor's current options without stale group controls.")); }
         }
         else if (State.DecisionPresentation != Presentation::OtherActor || !State.Options.IsEmpty())
@@ -176,14 +179,26 @@ private:
     FAutomationTestBase* Test;
     FString Id;
     bool bAssault;
+    bool bFull;
     double Started;
     TSharedPtr<FLiveCoreSession> Session;
     FLiveCoreSnap494TestAccess Requests;
     EStep Step = EStep::OpenA;
-    FString InitialIds[2], RequestA, RequestB;
+    TArray<FString, TInlineAllocator<5>> InitialIds;
+    FString RequestA, RequestB;
     int64 RevisionA = -1, RevisionB = -1;
     uint64 DeliveryA = 0;
 };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFullOrder494RealTest,
+    "Warhammer.LiveCore.Shooting.FullOrder494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreFullOrder494RealTest::RunTest(const FString& Parameters)
+{
+    FString Id;
+    if (!LiveCoreSnap494Integration::ReadGame(*this, LiveCoreSnap494Integration::FullOrderGame, Id)) { return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreSnap494Integration::FScoutOrderCheck(this, Id, false, true));
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreNormalOrder494RealTest,
