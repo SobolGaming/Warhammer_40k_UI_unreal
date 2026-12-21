@@ -1,12 +1,34 @@
 # Unreal client migration and development plan
 
-**Revision 603, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 604, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-FRESH4 — Play a five-round Fixed game from Create through the final score
+
+[PR #150](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/150) merged at 2026-12-21 18:43:55 UTC as `c32b68f6e9f2d095016236c04c743bd2956e976b`. Branch `codex/p4-match-494` starts there. Extend the [opening round](../development/p4-fresh-round-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Play a complete Fixed game from Create using only the Unreal client's normal choices. Preserve all earlier endpoints. Have both reserve groups arrive in round two and keep all units stationary afterward. Decline optional reactions and skip attacks.
+- [ ] Verify the known opening, both arrivals, all later movement decisions, reactions, skipped shooters and the final choice. Record both public histories in overlapping time spans joined by each viewer's cursor. Reject missing, repeated or unexpected decisions.
+- [ ] Check the committed last action, all models, final result and score against Core. Confirm that refresh, handoff and reopening on the same host are read-only. Keep other game paths outside this acceptance.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
+- [ ] **P4-FRESH4-V1 — Create and deploy.** Create the game, record both initial views, choose Fixed, declare reserves and deploy ten Scouts. Keep private handoffs covered.
+- [ ] **P4-FRESH4-V2 — Complete round one.** Reopen the live game. Play the first 25 choices through both opening turns, checking both viewers after A’s move, before B’s Movement choice and before A’s next Movement.
+- [ ] **P4-FRESH4-V3 — Bring on both reserves.** Confirm the vehicle and three-model group separately, inspect all 14 models and play through B’s second turn. Record both histories at the start of every turn.
+- [ ] **P4-FRESH4-V4 — Play rounds three and four.** Remain stationary, decline reactions for free and complete Shooting. Verify the skipped units, command points, scores and handoffs.
+- [ ] **P4-FRESH4-V5 — Finish the game.** Play round five. Capture both views just before the final skip. Submit it once, check the receipt and inspect both players’ final results, refresh and lack of decisions.
+- [ ] **P4-FRESH4-V6 — Reopen the result.** Reopen the same completed match, verify the same board and score with no new actions, close and check both histories.
+
+Codex runs all six blocking checks on the [same live match](../development/p4-match-494.md) in sequential packaged Windows x64 windows, one at a time, up to ten minutes each. Record UTC, tester, package, source, Core, observations and private evidence. No owner retest is required. Combat, Tactical missions and Linux remain open.
 
 ## P4-FRESH3 — Play both opening turns through the start of round two
 
