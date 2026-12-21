@@ -535,6 +535,18 @@ FString EllipticalNormalProjection(int32 Count = 1)
     return RectangleNormalProjection(Count).Replace(RectangleSupport, OvalMoverSupport, ESearchCase::CaseSensitive);
 }
 
+// Keep the authenticated vehicle board and both copies of the issued Advance.
+FString VehicleAdvanceProjection(bool bOval, int32 Count, int32 Bonus = 4)
+{
+    const auto Board = bOval ? EllipticalNormalProjection(Count) : RectangleNormalProjection(Count);
+    const auto Advance = AdvanceProjection(Count, Bonus);
+    constexpr const TCHAR* Pending = TEXT(R"("pending_decision":)");
+    const int32 BoardAt = Board.Find(Pending, ESearchCase::CaseSensitive);
+    const int32 AdvanceAt = Advance.Find(Pending, ESearchCase::CaseSensitive);
+    if (BoardAt == INDEX_NONE || AdvanceAt == INDEX_NONE) { return {}; }
+    return Board.Left(BoardAt) + Advance.Mid(AdvanceAt);
+}
+
 bool ReadOvalMove(const FString& Wire, FLiveCoreState& State)
 {
     FString Error;
@@ -811,18 +823,7 @@ bool FLiveCoreVehicleAdvanceTest::RunTest(const FString& Parameters)
     for (const bool bOval : {false, true})
     {
         const FString Shape = bOval ? TEXT("Ellipse ") : TEXT("Rectangle ");
-        // Keep the authenticated vehicle board and both copies of the issued Advance.
-        auto Vehicle = [bOval](int32 Count, int32 Bonus = 4) -> FString
-        {
-            const auto Board = bOval ? EllipticalNormalProjection(Count) : RectangleNormalProjection(Count);
-            const auto Advance = AdvanceProjection(Count, Bonus);
-            constexpr const TCHAR* Pending = TEXT(R"("pending_decision":)");
-            const int32 BoardAt = Board.Find(Pending, ESearchCase::CaseSensitive);
-            const int32 AdvanceAt = Advance.Find(Pending, ESearchCase::CaseSensitive);
-            if (BoardAt == INDEX_NONE || AdvanceAt == INDEX_NONE) { return {}; }
-            return Board.Left(BoardAt) + Advance.Mid(AdvanceAt);
-        };
-        const FString Original = Vehicle(1);
+        const FString Original = VehicleAdvanceProjection(bOval, 1);
         FLiveCoreState State;
         State.bHasSession = true;
         State.SessionId = TEXT("session-test");
@@ -939,7 +940,7 @@ bool FLiveCoreVehicleAdvanceTest::RunTest(const FString& Parameters)
         Stale(TEXT("changed support"), Original.Replace(bOval ? TEXT("3.625") : TEXT(R"("width_inches":5)"),
             bOval ? TEXT("3.5") : TEXT(R"("width_inches":4.5)")));
         Stale(TEXT("new die with the same result"), Original.Replace(TEXT("die-1"), TEXT("die-2")));
-        Stale(TEXT("changed settled bonus"), Vehicle(1, 6), 6);
+        Stale(TEXT("changed settled bonus"), VehicleAdvanceProjection(bOval, 1, 6), 6);
 
         FDeploymentDraft Detour;
         Rows[0].Waypoints.Add({TEXT("10"), TEXT("7"), TEXT("90")});
@@ -980,7 +981,7 @@ bool FLiveCoreVehicleAdvanceTest::RunTest(const FString& Parameters)
             TestTrue(Shape + TEXT("rejects malformed support"), !ReadOvalMove(Wire, Trial) &&
                 Trial.Models.IsEmpty() && !Trial.Deployment && Trial.Options.IsEmpty());
         }
-        const auto Pair = Vehicle(2);
+        const auto Pair = VehicleAdvanceProjection(bOval, 2);
         constexpr const TCHAR* Circle = TEXT(R"({"kind":"circle","length_inches":null,"width_inches":null,"rotation_degrees":0,"vertices":[],"center":{"x_inches":0,"y_inches":0},"radius_inches":2.125})");
         for (const TCHAR* Other : {Circle, RectangleSupport, OvalMoverSupport})
         {
@@ -2589,7 +2590,7 @@ bool FLiveCoreEllipticalEditorsTest::RunTest(const FString& Parameters)
     };
     Check(TEXT("No elliptical member in a group"), Projection(2), Member, 0, 2);
     Check(TEXT("No single Normal Move without board binding"), NormalProjection(1), Member, 1, 0);
-    Check(TEXT("No single Advance"), AdvanceProjection(1), Member, 1, 0);
+    Check(TEXT("No single Advance without board binding"), AdvanceProjection(1), Member, 1, 0);
     Check(TEXT("No single Scout move"), ScoutProjection(1), Member, 1, 0);
     Check(TEXT("No partial Normal Move"), NormalProjection(5), Member, 5, 0);
     Check(TEXT("No partial redeployment"), RedeployProjection(5), Member, 5, 0);
