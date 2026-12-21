@@ -2773,6 +2773,13 @@ bool FLiveCoreScoutAllocationTest::RunTest(const FString& Parameters)
     Block(TEXT("Wrong selected model"), Options[0]->AsObject()->GetObjectField(TEXT("payload")), TEXT("selected_model_id"), Second);
     Block(TEXT("Overwatch with Shooting phase"), View, TEXT("current_battle_phase"),
         MakeShared<FJsonValueString>(TEXT("shooting")));
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("shooting"));
+    FString Response = DeclarationWire(Root);
+    Response.ReplaceInline(TEXT("core-bolt-rifle:standard"), TEXT("other-profile"), ESearchCase::CaseSensitive);
+    TestTrue(TEXT("Other out-of-phase weapons during Shooting keep ordinary controls"),
+        ReadProjection(Response, State.SessionId, State, Error, TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494) &&
+        Generic());
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("movement"));
     Block(TEXT("Overwatch with Normal sequence in save"), Die->GetObjectField(TEXT("attack_context")), TEXT("sequence_id"),
         MakeShared<FJsonValueString>(TEXT("attack-sequence:other")));
     Block(TEXT("Mismatched attack"), Die->GetObjectField(TEXT("attack_context")), TEXT("weapon_profile_id"), Other);

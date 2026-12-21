@@ -5610,7 +5610,11 @@ bool IsScoutAllocation(const TSharedPtr<FJsonObject>& Projection, const TSharedP
         SavedSequence.StartsWith(SequencePrefix, ESearchCase::CaseSensitive);
     const bool bInTurn = Sequence.StartsWith(TEXT("attack-sequence:"), ESearchCase::CaseSensitive) ||
         SavedSequence.StartsWith(TEXT("attack-sequence:"), ESearchCase::CaseSensitive);
-    if (bNormal || bInTurn)
+    // Out-of-phase shooting can interrupt Shooting itself. When both
+    // sequences match, retain the existing out-of-phase dispatcher below.
+    // Its Scout reader still requires Movement for our Overwatch workflow.
+    const bool bOutOfPhase = bSnap && bHasAttack && bHasCopy && Exact(Sequence, SavedSequence);
+    if ((bNormal && !bOutOfPhase) || bInTurn)
     {
         // Fight also uses in-turn sequences. Keep other attacks independent.
         if (!bNormal && IsString(Projection, TEXT("current_battle_phase"), TEXT("fight")) &&
