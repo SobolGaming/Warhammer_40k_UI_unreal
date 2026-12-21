@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "0004360fd38ee3653d54056009a7c966a4269f44",
+  "criteria": "7f565521a1b2e98acdf84f765f9e3f74054c1548",
+  "runtimeSource": "af6e9e80c0cf3f0eecb7ef69deb7f747a8d59a7e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1002691761,
+    "executableSha256": "d7859d45c37e0057c427759dd2fb161ecb1a3fbb15a0fcef2a5f5af61e505d78",
+    "inventory": {
+      "privatePath": ".local/development/p3rifle-outside-copy.json",
+      "sha256": "81ea4779f06aedb056de2246f1be4bf1b29d7af5d98f55f188f207755999f2a4"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3rifle-package-result.json",
+      "sha256": "9d24c825b10334a4286f9d1ecdb356e8ddf489636e824ecf17309bb8bd190c49"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "ebe8a8ae139293f0b7ccd02aab10fcbafec21d47",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3rifle-visible-20261221T094952Z-e5c19a80c38a4e3ab1ab2a456dacc755/result.json",
+    "sha256": "caaf16da540a5e78ee1a865c45add65fba3a42189cf560763bb032510f200eee"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T09:49:52.2791326Z",
+    "finishedUtc": "2026-12-21T09:53:04.7365218Z",
+    "gameLifetimeSeconds": 189.6276525,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 29,
+    "index": {
+      "privatePath": ".local/development/p3rifle-visible-captures/index.json",
+      "sha256": "061e1733fc138ee8c91cf5147e0f6c374294fa251207b9dda0349ae9f52a022e"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3rifle-screen-verify.json",
+    "sha256": "3e3a5813c8e702e83bc3f03f648fcfba1b2d1d698559843bf975987fa8e511c2"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3rifle-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T09:53:07.1053932Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p3rifle-visible-20261221T094952Z-e5c19a80c38a4e3ab1ab2a456dacc755/native.log",
+    "sha256": "db42e10be0d3abd513c81889227eaa7efdc89dce65175fdc6caa5d916c7e05d9"
+  },
+  "closeMarkers": 1,
+  "P3-SEL8-V1": "At 1201 × 721 all five rifles were selectable. Show bearer on row 2 selected the Scout at (1, 39). Clicking the adjacent token identified row 3 at (1, 40.8). Inspecting row 1 left row 3 selected for firing. Refresh cleared both. With a new draft and focus, B waited behind a private handoff without A’s controls. A returned with zero selected and zero accepted.",
+  "P3-SEL8-V2": "Inspecting (1, 37.2) left only (1, 40.8) and (1, 39) selected. Review showed two distinct copies and Cancel preserved them. Confirm appeared under the prior Review position. Double-clicking Review left it open with no submission. One separate confirmation gave HTTP 200, accepted and committed at revision 128. Both players had 1 CP and 0 VP. Only the two chosen groups were offered, left unanswered.",
+  "limits": "Windows x64 on opt-in Core 49.4.0. Local focus in a five-rifle Normal declaration. No group resolution, automatic selections, targeting changes or Linux claim."
+}

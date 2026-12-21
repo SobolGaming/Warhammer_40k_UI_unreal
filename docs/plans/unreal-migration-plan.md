@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 569, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 570, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated full-squad regression.
-- [ ] **P3-SEL8-V1 — Inspect both ways.** Check row-to-board and board-to-row identity. Inspect a different bearer with a draft. Check selection and zero submissions. Refresh, focus again and pass through both privacy curtains. Verify stale selections and A’s controls disappear for B.
-- [ ] **P3-SEL8-V2 — Preserve the draft.** Inspect another model with two rifles selected. Review and cancel. Recheck both choices, commit once and verify both public histories, HTTP 200, points and two unanswered groups.
+- [x] **P3-SEL8-V1 — Inspect both ways.** Check row-to-board and board-to-row identity. Inspect a different bearer with a draft. Check selection and zero submissions. Refresh, focus again and pass through both privacy curtains. Verify stale selections and A’s controls disappear for B.
+- [x] **P3-SEL8-V2 — Preserve the draft.** Inspect another model with two rifles selected. Review and cancel. Recheck both choices, commit once and verify both public histories, HTTP 200, points and two unanswered groups.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p3-rifle-inspection.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Other weapons, group resolution and Linux remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,002,691,761 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3rifle\af6e9e8\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P3-SEL8-V1 and P3-SEL8-V2 passed](evidence/2026-12-21-p3rifle-visible.json) using Computer Use from 09:49:52 to 09:53:04 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `af6e9e8` at checkpoint `ebe8a8a` with a separate Core 49.4.0 host. At 1201 × 721 all five rifles were selectable. Show bearer on row 2 selected the Scout at (1, 39). Clicking the adjacent token identified row 3 at (1, 40.8). Inspecting row 1 left row 3 selected for firing. Refresh cleared both. With a new draft and focus, B waited behind a private handoff without A’s controls. A returned with zero selected and zero accepted. Inspecting (1, 37.2) left only (1, 40.8) and (1, 39) selected. Review showed two distinct copies and Cancel preserved them. Confirm appeared under the prior Review position. Double-clicking Review left it open with no submission. One separate confirmation gave HTTP 200, accepted and committed at revision 128. Both players had 1 CP and 0 VP. Only the two chosen groups were offered, left unanswered. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 29 screenshots. No owner retest is required.
 
 ## P5-SKIP1 — Show which units will skip Shooting before ending the phase
 

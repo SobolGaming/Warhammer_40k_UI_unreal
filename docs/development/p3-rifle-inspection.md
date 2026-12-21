@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p3rifle-client-executable.txt -Raw).Tr
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p3rifle-native.json) and [P3-SEL8-V1 and V2](../plans/evidence/2026-12-21-p3rifle-visible.json) passed. Reproduction is optional.
+
 ## P3-SEL8-V1 — Inspect both ways
 
 1. Enter the printed session ID and choose **Open existing session** as A. Check five selectable Normal rifles and 1 CP each. Scroll through Action to find **Show bearer** at X 1, Y 39. Use it. Check the selected token and model inspector match those inches. No shot has been selected.
@@ -93,7 +95,7 @@ $exe = (Get-Content -LiteralPath ./.local/p3rifle-client-executable.txt -Raw).Tr
 ## P3-SEL8-V2 — Preserve the draft
 
 1. Select X 1, Y 40.8 then X 1, Y 39. Inspect X 1, Y 37.2. Check this third model is highlighted and the other two remain selected. Choose **Review selected (2)** and check the two intended positions and weapon copies. Cancel. Verify the pair remains selected.
-2. Review again and choose **Confirm shooting** once. Check HTTP 200 and one accepted action. Scroll in Session and verify the committed command. Return to Action. Check 1 CP each and two pending weapon groups. Leave them unanswered.
+2. Review again and choose **Confirm shooting** once. In the compact layout, if checking double-click protection, double-click **Review selected (2)** when reopening the review. Verify the review stays open with zero accepted actions before pressing Confirm separately. Check HTTP 200 and one accepted action. Scroll in Session and verify the committed command. Return to Action. Check 1 CP each and two pending weapon groups. Leave them unanswered.
 3. Close normally. In terminal 2 verify both public histories. Stop the server with Enter in terminal 1.
 
 ```powershell
