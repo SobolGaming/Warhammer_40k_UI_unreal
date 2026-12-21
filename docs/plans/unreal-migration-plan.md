@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 556, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 557, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show the current actor’s verified reserve choices in issued order with unit identity and count. Provide local inspection from the roster and Action. No invented position, arrival method or eligibility.
-- [ ] Switching to a reserve clears board selection and tint. Keep actual submission separate. Reject stale rows, hidden or invalid members and other viewers. Clear focus on refresh and handoff.
-- [ ] Test both reserves in a disposable game. Verify no submission on inspection. Select the placed Scouts explicitly once and confirm both projections still match the original board.
+- [x] Show the current actor’s verified reserve choices in issued order with unit identity and count. Provide local inspection from the roster and Action. No invented position, arrival method or eligibility.
+- [x] Switching to a reserve clears board selection and tint. Keep actual submission separate. Reject stale rows, hidden or invalid members and other viewers. Clear focus on refresh and handoff.
+- [x] Test both reserves in a disposable game. Verify no submission on inspection. Select the placed Scouts explicitly once and confirm both projections still match the original board.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and FocusSession.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and FocusSession.
 - [ ] **P3-SEL7-V1 — Inspect reserves.** In compact and wide layouts, inspect both reserve units and a placed squad. Check the same focus in both panels, no reserve token, no retained tint and no accepted action. Refresh to clear.
 - [ ] **P3-SEL7-V2 — Privacy and explicit action.** Hand off to B and back. Check viewer isolation, then submit only the placed squad. Verify HTTP 200, one committed action, three available movement actions and the original poses through both views.
 
 Codex runs both checks in one packaged Windows x64 game for up to ten minutes with the [build and test procedure](../development/p3-reserve-focus.md). Both block merge. Record UTC, tester, source, package and Core revisions, actual observations and the private capture index. No owner retest is required. Transport inspection and Linux verification remain open.
+
+### Windows verification
+
+[PR #135](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/135) uses runtime `fc48fb699f382c1fb583eed3447715761500ae5b` on Windows x64 with UE 5.8.3. Review of `7ac7c2a` found that relying on the Movement offer and battlefield alone could leave a hidden member inspectable. The reserve row now requires consistent visible cards with no redaction. Review of `3049d4d` found that the synthetic session had no connection metadata. UnitProjection failed with the other 284 tests passing. The test now supplies the session identity. Inspection also rejects a competing claim inside an invalid member list. Codex verified [all 1503 automated checks and both independent reviews](evidence/2026-12-21-p3reservefocus-native.json) on 2026-12-21 UTC. PASS – both views show the original zones, all fourteen models unchanged and A's three movement actions No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,001,716,401 bytes. The executable SHA-256 is `f565a85fab505ad9503e9203c60eb3c99ac685669171b994959a46588f683d34`. After the [dedicated game setup](../development/p3-reserve-focus.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3reservefocus\fc48fb6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-HI1 — Review and decline Heroic Intervention at the end of Charge
 
