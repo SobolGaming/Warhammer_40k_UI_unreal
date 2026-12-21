@@ -1,0 +1,199 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "85f1413a56313e0a9132a74889943c29292bc738",
+  "criteria": "7eac3420ea9ceee8f4694c7f40682b89d226a33d",
+  "runtimeSource": "fc48fb699f382c1fb583eed3447715761500ae5b",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1001716401,
+    "executableSha256": "f565a85fab505ad9503e9203c60eb3c99ac685669171b994959a46588f683d34",
+    "inventory": {
+      "privatePath": ".local/development/p3reservefocus-outside-copy.json",
+      "sha256": "1514b602267f79478a9277a37e306bde6fc9a78d0402bf48c1563b1b00d5fa29"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3reservefocus-package-result.json",
+      "sha256": "c48cea6408da3875b2418df9957369dc9fa59bdd43d29ef68dd2954cf6bc574b"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T074732Z-e67ccdd2/uat-stdout.log",
+      "sha256": "14a68e25ee16c72b5d6d06f3ab3d496e2ade898ab99ebe7e12917612d316573a"
+    },
+    "startedUtc": "2026-12-21T07:47:32.5406411Z",
+    "finishedUtc": "2026-12-21T07:48:38.8131876Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3reservefocus-offline.json",
+    "sha256": "df1a5000c5cfc2a9b485052eff9589771be866ec7c9870b126e5be55b6763dfc"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T075015Z-9109cbe22bac48368beae030da7fa312/result.json",
+        "sha256": "2423e7d98ec30c637dfd68489f18ff722b0b32a2af916d04dee83c5f52df8ecc"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T075027Z-92681394eee84b608d3f51ff262406a8/result.json",
+        "sha256": "a8436ccdc2a4b711d0dd81a65cd88d28751dee85fff48bc309221a06d78d3501"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T075028Z-fedcbaf11db2420e86d83dfadcdc00a9/receipt.json",
+        "sha256": "4833e1de0fd5eef00eb6e8faf961efd892b6f64cf4f056d9edde907b07e17bc0"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 285,
+      "report": {
+        "privatePath": ".local/development/p3reservefocus-unit-20261221T074844Z/result.json",
+        "sha256": "c5258161b090abe9f17b651425948360f488ee1604e43c7d939cd612ac6b69df"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T075131Z-e87a653f45064cc3a9f7267d942839f1/result.json",
+        "sha256": "340d24669d142aa967e0fa6a1919aba9f4af29f1955825100038b4e789fb5753"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3reservefocus-attach-result.json",
+        "sha256": "4c32ddd3f1c817b8acb807bbab44b1e75ca65242556367256d9a3205f77c0fb2"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T075119Z-5b82ce160c4b4c75ad500f3c1270f9a7/receipt.json",
+        "sha256": "2b83d1988d575ac7cbecbd07cd9bf040e9df03f35f1687c63837e291e98d40b7"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T075155Z-da39be0dee204c9c95d3c69ef71556d6/result.json",
+        "sha256": "1940be914e8b89571293c91c706af00e52dff8def1f8ed4614a72ce311178eac"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T075156Z-c1a9ac49d8d04e9cabf73399f7a9d38b/receipt.json",
+        "sha256": "ee03d8ffc00b3c64275aec03d6273f62826301632054146721e21806c564ab40"
+      }
+    },
+    "FocusSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3reservefocus-ingress-20261221T075327Z/result.json",
+        "sha256": "f02661299f02e8abcaaca0753452c5aba73da1405fa37debc6ddaf637356e7b7"
+      },
+      "resultSummary": "PASS – both views show the original zones, all fourteen models unchanged and A's three movement actions",
+      "viewCheck": {
+        "privatePath": ".local/development/p3reservefocus-real-recovery-check.json",
+        "sha256": "119b0531e54ec6fe9463f5e84e5eef39d9477b0e66dc1d6f9194349f8a9d9227"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T075245Z-d6f2a477516643cf96321a6889dcdbf9/receipt.json",
+        "sha256": "1941b6d8423c3d7a6d504109b09ee7a3137d8753f2e4b6af55788302dcf3e9e3"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 954,
+    "report": {
+      "privatePath": ".local/development/p3reservefocus-verifier.json",
+      "sha256": "d960aef7259a8126b519b24ae364328ade6646fd2f95c5ba5537c7560f8ee458"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1503,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3reservefocus-code.md",
+      "sha256": "f25ddfb31d7a938198b57fe1107a48400726c4359ba34e07509cef36e43d18a3"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3reservefocus-req.md",
+      "sha256": "f3f9af00410052cd60aedbb199b49c35e7eade18f91f9347b4dc87c2ca11d2bf"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-reserve-focus.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "scenarioContract": "49.3.0",
+  "earlierReview7ac7c2a": {
+    "runtimeSource": "7ac7c2a9e9055a31a6050e45582e17a48eeda538",
+    "code": {
+      "privatePath": ".local/development/p3reservefocus-initial-7ac7c2a/p3reservefocus-code.md",
+      "sha256": "9affbcf13136f5b4ddea4b2fb25711a93ba9c7e7e729df5b216a5512162b25c6"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3reservefocus-initial-7ac7c2a/p3reservefocus-req.md",
+      "sha256": "3a3dbd0d6c504eae07be014a125088b1e000542cf4545ea2049460ebb8aad09f"
+    },
+    "result": "Requirements passed. CODE requested reserve unit and member display checks on contradictory projections."
+  },
+  "failedProjectionTest": {
+    "source": "3049d4dbcf96dd41c7011b171f6596fd747fa7fc",
+    "failed": 1,
+    "succeeded": 284,
+    "report": {
+      "privatePath": ".local/development/p3reservefocus-unit-20261221T074501Z/report/index.json",
+      "sha256": "3336d15229403684468a848a15a7fc31e8e14235ddc1ba6a1e8ae62b8b9d68fd"
+    },
+    "cleanup": {
+      "privatePath": ".local/development/p3reservefocus-unit-20261221T074501Z/result.json",
+      "sha256": "6140a7ef55f6300b6e6c8786264028b5d2adb08849c731b03553e69623195627"
+    },
+    "test": "Warhammer.LiveCore.Unit.Movement.UnitProjection"
+  },
+  "earlierReview3049d4d": {
+    "runtimeSource": "3049d4dbcf96dd41c7011b171f6596fd747fa7fc",
+    "code": {
+      "privatePath": ".local/development/p3reservefocus-initial-3049d4d/p3reservefocus-code.md",
+      "sha256": "0dfe4f4566d02e432137c5b72ba79b3202f3f85a0ea4c369806f87e548b8c2d2"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3reservefocus-initial-3049d4d/p3reservefocus-req.md",
+      "sha256": "af69e8c194d64354cf6a591d7d8f99a76ff654e8391713faffa80263f465d13f"
+    },
+    "result": "Both reviews found missing connected state in the test. CODE also requested accounting for duplicate claims in malformed member lists."
+  },
+  "limits": "Windows x64 with default Core 49.3.0. Local focus for the acting player’s reserve choices in Movement. The test covers a three-model and a single-model unit. No location inference, reserve submission, transport inspection or Linux proof.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T075245Z-d6f2a477516643cf96321a6889dcdbf9/stderr.log",
+      "sha256": "411b54dc60efbb414a158f2952dfd77f52168ddd41c45e1ce1f87c1791ceae18"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}

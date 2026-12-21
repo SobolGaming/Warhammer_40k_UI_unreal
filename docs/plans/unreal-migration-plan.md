@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 555, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 558, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL7 — Inspect offered reserves without placing models
+
+[PR #134](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/134) merged at 2026-12-21 07:35:29 UTC as `85f1413a56313e0a9132a74889943c29292bc738`. Branch `codex/p3-reserve-focus` starts there. Extend [roster focus](../development/p3-roster-focus.md) with a separate list for the current player’s issued reserve choices. Run the default **49.3.0** game at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1`. Keep 49.4.0 opt-in.
+
+### Implementation
+
+- [x] Show the current actor’s verified reserve choices in issued order with unit identity and count. Provide local inspection from the roster and Action. No invented position, arrival method or eligibility.
+- [x] Switching to a reserve clears board selection and tint. Keep actual submission separate. Reject stale rows, hidden or invalid members and other viewers. Clear focus on refresh and handoff.
+- [x] Test both reserves in a disposable game. Verify no submission on inspection. Select the placed Scouts explicitly once and confirm both projections still match the original board.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and FocusSession.
+- [x] **P3-SEL7-V1 — Inspect reserves.** In compact and wide layouts, inspect both reserve units and a placed squad. Check the same focus in both panels, no reserve token, no retained tint and no accepted action. Refresh to clear.
+- [x] **P3-SEL7-V2 — Privacy and explicit action.** Hand off to B and back. Check viewer isolation, then submit only the placed squad. Verify HTTP 200, one committed action, three available movement actions and the original poses through both views.
+
+Codex runs both checks in one packaged Windows x64 game for up to ten minutes with the [build and test procedure](../development/p3-reserve-focus.md). Both block merge. Record UTC, tester, source, package and Core revisions, actual observations and the private capture index. No owner retest is required. Transport inspection and Linux verification remain open.
+
+### Windows verification
+
+[PR #135](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/135) uses runtime `fc48fb699f382c1fb583eed3447715761500ae5b` on Windows x64 with UE 5.8.3. Review of `7ac7c2a` found that relying on the Movement offer and battlefield alone could leave a hidden member inspectable. The reserve row now requires consistent visible cards with no redaction. Review of `3049d4d` found that the synthetic session had no connection metadata. UnitProjection failed with the other 284 tests passing. The test now supplies the session identity. Inspection also rejects a competing claim inside an invalid member list. Codex verified [all 1503 automated checks and both independent reviews](evidence/2026-12-21-p3reservefocus-native.json) on 2026-12-21 UTC. PASS – both views show the original zones, all fourteen models unchanged and A's three movement actions No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,001,716,401 bytes. The executable SHA-256 is `f565a85fab505ad9503e9203c60eb3c99ac685669171b994959a46588f683d34`. After the [dedicated game setup](../development/p3-reserve-focus.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3reservefocus\fc48fb6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P3-SEL7-V1 and P3-SEL7-V2 passed](evidence/2026-12-21-p3reservefocus-visible.json) using Computer Use from 07:55:15 to 08:00:22 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `fc48fb6` at checkpoint `87ff044` with a separate Core 49.3.0 host. At 1201×721 and 3840×2088, inspecting A’s five placed Scouts highlighted their tokens. Selecting the three Deep Strike models or the single strategic reserve synchronized the lists and inspector, removed the tint and left the camera and board unchanged. Empty ground and Refresh cleared focus. A stayed at revision 80 with zero accepted actions. Both privacy curtains cleared selection. B could inspect a placed Scout at (3, 3) without A’s reserve controls. Back as A, I previewed the five Scouts and submitted their unit once. Session showed HTTP 200, command_committed, accepted and committed true, revision 83 and one accepted action. Advance, Normal Move and Remain Stationary remained unanswered. Both public views passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 32 screenshots. No owner retest is required.
 
 ## P5-HI1 — Review and decline Heroic Intervention at the end of Charge
 

@@ -6,6 +6,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
+#include "LiveCore/LiveCoreSnap494TestAccess.h"
 #include "Misc/AutomationTest.h"
 
 namespace
@@ -23,12 +24,15 @@ public:
         if (!Session)
         {
             Session = FLiveCoreSession::Create();
+            Requests.Observe(*Session, Id);
             Session->OpenExistingSession(TEXT("http://127.0.0.1:19159"), Id);
             return false;
         }
         if (FPlatformTime::Seconds() - Started > 150.0)
         { return Finish(TEXT("Movement focus test timed out. Discard this disposable game.")); }
 
+        if (Requests.bUnexpected || Requests.Posts != (Step == EStep::Actions ? 1 : 0))
+        { return Finish(TEXT("Only the explicit placed squad selection may send a command.")); }
         const auto& State = Session->GetState();
         if (State.bBusy) { return false; }
         if (!Warhammer::LiveCore::CanInspect(State) || State.bCanReconcile || State.LastHttpStatus != 200 ||
@@ -67,6 +71,7 @@ public:
             Session->OnChanged.BindLambda([this]()
             {
                 const auto& Current = Session->GetState();
+                Requests.CaptureReceipt(Current);
                 bCleared = Current.DecisionPresentation == ELiveCoreDecisionPresentation::Unavailable &&
                     Current.RequestId.IsEmpty() && Current.Options.IsEmpty() && !Warhammer::LiveCore::CanInspect(Current) &&
                     LastHover.Details(Current).IsEmpty() &&
@@ -103,6 +108,7 @@ public:
         case EStep::Returned:
         {
             if (!SameOffer(State)) { return Finish(TEXT("Expected A's original unit choices on return.")); }
+            if (Requests.Posts || Requests.bUnexpected) { return Finish(TEXT("Reserve inspection sent a command.")); }
             const FString OfferedId = State.Options[SquadIndex].Id;
             Step = EStep::Actions;
             bCleared = false;
@@ -112,6 +118,8 @@ public:
         }
         case EStep::Actions:
             if (!State.ViewerPlayerId.Equals(TEXT("player-a"), ESearchCase::CaseSensitive) || State.ProjectionRevision <= RevisionA ||
+                Requests.ReceiptStatus != 200 || Requests.ReceiptRevision != State.ProjectionRevision ||
+                Requests.ProjectionsAfterPost != 1 ||
                 !State.bLastCommandHasOutcome || !State.bLastCommandAccepted || !State.bLastCommandCommitted ||
                 State.AcceptedActionCount != 1 || !State.RequestType.Equals(TEXT("select_movement_action"), ESearchCase::CaseSensitive) ||
                 State.Options.Num() != 3 || State.RequestId.IsEmpty() || State.RequestId.Equals(RequestA, ESearchCase::CaseSensitive) ||
@@ -146,6 +154,48 @@ private:
                 { return Member.Equals(Model.Id, ESearchCase::CaseSensitive); })) { return false; }
         }
         return true;
+    }
+
+    bool PreviousReservesStale(const FLiveCoreState& State) const
+    {
+        for (const auto& Row : LastReserves)
+        {
+            if (Warhammer::LiveCore::InspectReserveUnit(State, Row) != INDEX_NONE) { return false; }
+        }
+        return true;
+    }
+
+    bool CheckReserveRows(const FLiveCoreState& State)
+    {
+        using namespace Warhammer::LiveCore;
+        auto Rows = ReserveUnitRows(State);
+        if (Rows.Num() != 2 || !PreviousReservesStale(State)) { return false; }
+        // The fixture has one placed option. Keep the two reserves in issued order.
+        int32 Next = 0;
+        for (int32 Index = 0; Index < State.Options.Num(); ++Index)
+        {
+            if (Index == SquadIndex) { continue; }
+            const auto& Option = State.Options[Index];
+            if (!Rows.IsValidIndex(Next) || !Option.OfferedUnit) { return false; }
+            const auto& Row = Rows[Next++];
+            const auto& Members = Option.OfferedUnit->ModelIds;
+            if (!Row.SessionId.Equals(Id, ESearchCase::CaseSensitive) ||
+                !Row.ViewerPlayerId.Equals(State.ViewerPlayerId, ESearchCase::CaseSensitive) ||
+                !Row.RequestId.Equals(State.RequestId, ESearchCase::CaseSensitive) ||
+                !Row.UnitId.Equals(Option.Id, ESearchCase::CaseSensitive) ||
+                !Row.OptionId.Equals(Option.Id, ESearchCase::CaseSensitive) ||
+                !Row.Label.Equals(Option.Label, ESearchCase::CaseSensitive) ||
+                Row.Revision != State.ProjectionRevision || Row.ProjectionVersion != State.ProjectionVersion ||
+                Row.OptionIndex != Index || Row.ModelIds.Num() != Members.Num()) { return false; }
+            for (int32 Member = 0; Member < Members.Num(); ++Member)
+            {
+                if (!Row.ModelIds[Member].Equals(Members[Member], ESearchCase::CaseSensitive)) { return false; }
+            }
+            const int32 Focus = InspectReserveUnit(State, Row);
+            if (Focus != Index || !FocusMembers(State, Focus).IsEmpty()) { return false; }
+        }
+        LastReserves = MoveTemp(Rows);
+        return Next == LastReserves.Num();
     }
 
     bool CheckZones(const FLiveCoreState& State) const
@@ -242,7 +292,7 @@ private:
                 Warhammer::LiveCore::FocusForModel(State, Index) != (bFriendly ? SquadIndex : INDEX_NONE))
             { return false; }
         }
-        return Friendly == 5;
+        return Friendly == 5 && CheckReserveRows(State);
     }
 
     bool SameOffer(const FLiveCoreState& State)
@@ -253,7 +303,8 @@ private:
 
     bool NoFocus(const FLiveCoreState& State) const
     {
-        if (!Warhammer::LiveCore::FocusMembers(State, SquadIndex).IsEmpty()) { return false; }
+        if (!Warhammer::LiveCore::ReserveUnitRows(State).IsEmpty() || !PreviousReservesStale(State) ||
+            !Warhammer::LiveCore::FocusMembers(State, SquadIndex).IsEmpty()) { return false; }
         for (const auto& Option : State.Options)
         {
             if (Option.OfferedUnit.IsSet()) { return false; }
@@ -305,6 +356,8 @@ private:
     FString Id;
     double Started;
     TSharedPtr<FLiveCoreSession> Session;
+    FLiveCoreSnap494TestAccess Requests;
+    TArray<Warhammer::LiveCore::FReserveUnitRow> LastReserves;
     EStep Step = EStep::Open;
     TArray<FLiveCoreModel> Originals;
     int64 RevisionA = -1;
