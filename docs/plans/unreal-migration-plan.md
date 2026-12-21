@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 546, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 547, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SQUAD8 — Choose the first of five Normal Scout weapon groups
+
+[PR #131](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/131) merged at 2026-12-21 05:54:42 UTC as `b5fa558fb9c94258d52040ba017e952f686f09ae`. Branch `codex/p5-full-order-494` starts there. Extend [Normal weapon order](../development/p5-normal-order-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Present A’s five separate Normal Scout rifle groups by physical position, attack count and separate visibility and range counts. Preserve the two to four group routes, Assault, Snap and other earlier workflows.
+- [ ] Follow the current request and issued order. Keep the actual weapon, bearer, target, pool and option together across permutations. Withhold ambiguous or damaged five-rifle choices without inferring a target or changing the attack rules.
+- [ ] In a fresh game prepare all five declarations, submit the rifle at (1, 39) once in Unreal and independently verify both public histories through the first hit offer.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated five-group test.
+- [ ] **P5-SQUAD8-V1 — Identify the rifles.** Check all five positions, attack, visibility and range counts. Refresh. Check privacy on both handoffs, no controls for B, all five choices for A and zero accepted actions.
+- [ ] **P5-SQUAD8-V2 — Fire one rifle.** Choose (1, 39) once. Check one committed action, HTTP 200, 1 CP each and A's first hit roll. Leave the next decision unanswered and check both histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-full-order-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Further groups and Linux remain open.
 
 ## P4-MV7 — Advance a vehicle on a rectangular or elliptical support
 
