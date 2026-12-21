@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 547, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 548, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Present A’s five separate Normal Scout rifle groups by physical position, attack count and separate visibility and range counts. Preserve the two to four group routes, Assault, Snap and other earlier workflows.
-- [ ] Follow the current request and issued order. Keep the actual weapon, bearer, target, pool and option together across permutations. Withhold ambiguous or damaged five-rifle choices without inferring a target or changing the attack rules.
-- [ ] In a fresh game prepare all five declarations, submit the rifle at (1, 39) once in Unreal and independently verify both public histories through the first hit offer.
+- [x] Present A’s five separate Normal Scout rifle groups by physical position, attack count and separate visibility and range counts. Preserve the two to four group routes, Assault, Snap and other earlier workflows.
+- [x] Follow the current request and issued order. Keep the actual weapon, bearer, target, pool and option together across permutations. Withhold ambiguous or damaged five-rifle choices without inferring a target or changing the attack rules.
+- [x] In a fresh game prepare all five declarations, submit the rifle at (1, 39) once in Unreal and independently verify both public histories through the first hit offer.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated five-group test.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated five-group test.
 - [ ] **P5-SQUAD8-V1 — Identify the rifles.** Check all five positions, attack, visibility and range counts. Refresh. Check privacy on both handoffs, no controls for B, all five choices for A and zero accepted actions.
 - [ ] **P5-SQUAD8-V2 — Fire one rifle.** Choose (1, 39) once. Check one committed action, HTTP 200, 1 CP each and A's first hit roll. Leave the next decision unanswered and check both histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-full-order-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Further groups and Linux remain open.
+
+### Windows verification
+
+[PR #132](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/132) uses runtime `319a2c630db3e7a99c75f55a84d86538d0f4a393` on Windows x64 with UE 5.8.3. Review of `3f40053` found that distinct bearers could share a displayed position and leave two identical buttons. Both auditors requested changes. The original build passed its offline, Unit, Camera and Resources checks. The launch runner stopped on its clean-source check during the repair. This revision requires five distinct displayed positions and tests exact collisions, rounding and recovery. Codex verified [all 1466 automated checks and both independent reviews](evidence/2026-12-21-p5fullorder494-native.json) on 2026-12-21 UTC. PASS - both histories confirm five Normal rifles, one group chosen at (1, 39), hits rolled 6 and 1, 1 CP each and A's unanswered Command Re-roll on 6. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,001,034,417 bytes. The executable SHA-256 is `788e1c44412a9ce4dfa6b421ad436dfd40b5a12ab4d6657bac49dda449127ff1`. After the [dedicated game setup](../development/p5-full-order-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5fullorder494\319a2c6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-MV7 — Advance a vehicle on a rectangular or elliptical support
 
