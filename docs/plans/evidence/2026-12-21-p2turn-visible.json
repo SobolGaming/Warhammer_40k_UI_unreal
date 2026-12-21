@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "f257ee0ae821cc0a06cf532bb44e74340ed3118c",
+  "criteria": "8e2900b37906fd55fe2a32405b01a34c2fcff3d4",
+  "runtimeSource": "cf7d998159ebea1a7919b05a764d675edd6d640f",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1003679921,
+    "executableSha256": "2053a4d5bd92683acac28c62ed9172b84a241c9b8f81afc3e3e170b5aa9c3381",
+    "inventory": {
+      "privatePath": ".local/development/p2turn-outside-copy.json",
+      "sha256": "348b868d241398b52101ad5cd312d9f6fefe138ec69cdfe8914f170839c74479"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2turn-package-result.json",
+      "sha256": "63efd37c3fd17c9efa57c3c6d950d459b6ec66b67446f98a20deb89d4a352e1b"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "56303f851ca2a6e3a03af716c0d91a0dbbab510c",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p2turn-visible-20261221T122930Z-fa56f7ee82894958914247846cb65bb6/result.json",
+    "sha256": "1d0824d53afcc813f26477a16d3ea7a47422a5fba8e937282ae0d02527f89309"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T12:29:30.8837244Z",
+    "finishedUtc": "2026-12-21T12:32:16.3162197Z",
+    "gameLifetimeSeconds": 162.9068165,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 32,
+    "index": {
+      "privatePath": ".local/development/p2turn-visible-captures/index.json",
+      "sha256": "0c59f2d46afa0313ed8eb84219deab2b07ab28f8646e1acac98e123436716923"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      723
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p2turn-screen-verify.json",
+    "sha256": "3f19c4d7ea347dffbd91e19e2389eb6479cb9cbd77609ebd998fb2d5a2b87172"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p2turn-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T12:32:19.1933405Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p2turn-visible-20261221T122930Z-fa56f7ee82894958914247846cb65bb6/native.log",
+    "sha256": "70702cff6cde05e662900ee2cbd7c3d257c1d5426e45a917ace813136c93c287"
+  },
+  "closeMarkers": 1,
+  "P2-TURN1-V1": "At 1561×924 and 1201×723 A saw R1 / TURN B / ACT A in Charge with both review options and 2 CP and 0 VP each. Both handoffs hid the board and header. B waited without controls and saw the same turn and actor at 1201×723 and 3840×2088. Refresh restored A’s choices.",
+  "P2-TURN1-V1b": "Direct Session clicks and clicks after settling the pointer over Session with a one-pixel scroll both opened the panel at 1561×924 and 1201×723. Action reopened on every return click. A stayed at revision 213 with zero accepted actions. Enter was unnecessary. The intermittent focus-only behavior in earlier runs did not recur here and remains open in P6.",
+  "P2-TURN1-V2": "A confirmed the free decline once. The turn details cleared during sync. Session showed HTTP 200, accepted and committed once at revision 243. Both players saw R2 / TURN A / ACT A in Command, 2 CP each, A at 0 VP and B at 4 VP. A’s Blessings remained unanswered. B waited without dice or options.",
+  "limits": "Windows x64 player HUD. Heroic Intervention through Command on Core 49.4.0. No spectator change, new gameplay command, full phase coverage or Linux proof."
+}

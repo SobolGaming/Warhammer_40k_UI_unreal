@@ -869,11 +869,31 @@ bool FLiveCoreOverwatchSnapTest::RunTest(const FString& Parameters)
     FString Error;
     const auto Read = [&]() { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error,
         TEXT("player-b"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
+    const auto SnapView = Root->GetObjectField(TEXT("projection"));
+    const auto SnapRequest = SnapView->GetObjectField(TEXT("pending_decision"));
+    SnapView->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"))->SetStringField(
+        TEXT("request_id"), SnapRequest->GetStringField(TEXT("request_id")));
+    SnapView->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    FLiveCoreState Waiting;
+    Waiting.SessionId = State.SessionId;
+    Waiting.bHasSession = true;
+    const auto Wait = [&]() { return ReadProjection(DeclarationWire(Root), Waiting.SessionId, Waiting, Error,
+        TEXT("player-a"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
+    TestTrue(TEXT("A waits on A's turn while B shoots"), Wait() && !Waiting.Shooting &&
+        Waiting.PlayerHeader() == TEXT("PLAYER A   /   R1   /   TURN A   /   ACT B"));
+    const auto Paid = SnapRequest->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("request_context"))
+        ->GetObjectField(TEXT("source_context"))->GetObjectField(TEXT("stratagem_use"));
+    Paid->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("Original use contradicts the projection"), Wait() && !Waiting.BattleTurn);
+    Paid->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    SnapView->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
     if (!TestTrue(TEXT("Only B sees four eligible copies, none preselected"), Read() && State.Shooting &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::Shooting && State.Options.IsEmpty() &&
         State.Shooting->bOverwatchSnap && !State.Shooting->bRangerRifle && State.Shooting->Weapons.Num() == 5 &&
         State.Shooting->EligibleCount == 4 && State.Shooting->EligibleIndex == INDEX_NONE)) { return false; }
     const auto Offer = State.Shooting;
+    TestEqual(TEXT("Snap shooter does not own the turn"), State.PlayerHeader(),
+        FString(TEXT("PLAYER B   /   R1   /   TURN A   /   ACT B")));
     TestEqual(TEXT("Snap has no Normal bearer control"),
         Warhammer::LiveCore::FScoutRifleRow{Offer, 0}.BearerIndex(State), int32(INDEX_NONE));
     const auto Proposal = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_proposal"));

@@ -40,6 +40,16 @@ struct FLiveCoreFrayBinding
     TArray<FMember> Members;
 };
 
+struct FLiveCoreBattleTurn
+{
+    FString SessionId, ViewerId, RequestId, RequestType, Phase;
+    int64 Revision;
+    uint64 ProjectionVersion;
+    ELiveCoreDecisionPresentation Presentation;
+    int32 Round;
+    FString TurnPlayerId, ActorId;
+};
+
 namespace
 {
 namespace E01 = Warhammer::Migration::E01;
@@ -10336,6 +10346,180 @@ static TSharedPtr<const FLiveCoreReserveMovement> ReserveMovementContext(const T
     return MakeShared<FLiveCoreReserveMovement>(MoveTemp(Result));
 }
 
+// The active player owns the turn. Only the visible pending decision names the actor.
+// Missing or inconsistent display metadata must never change the available actions.
+static TSharedPtr<const FLiveCoreBattleTurn> ReadBattleTurn(const TSharedPtr<FJsonObject>& View,
+    const FLiveCoreState& State, const FString& Actor, bool bParameterized)
+{
+    TArray<FString> Players;
+    FString Owner, Phase, Game;
+    int64 Round = 0;
+    const auto Interaction = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    if (!String(View, TEXT("game_id"), Game) || Game.IsEmpty() || !KnownPlayer(Actor) || Exact(State.RequestId, TEXT("hidden-request")) ||
+        !IsString(Interaction, TEXT("request_id"), *State.RequestId) ||
+        !StringIds(View, TEXT("player_ids"), Players) || Players.Num() != 2 ||
+        !KnownPlayer(Players[0]) || !KnownPlayer(Players[1]) ||
+        !String(View, TEXT("active_player_id"), Owner) || !KnownPlayer(Owner) ||
+        !Null(View, TEXT("current_setup_step")) || !String(View, TEXT("current_battle_phase"), Phase) ||
+        !(Exact(Phase, TEXT("command")) || Exact(Phase, TEXT("movement")) || Exact(Phase, TEXT("shooting")) ||
+          Exact(Phase, TEXT("charge")) || Exact(Phase, TEXT("fight"))) ||
+        // Reserve at most two digits in the compact header, independent of game length.
+        !Revision(View, TEXT("battle_round"), Round) || Round < 1 || Round > 99)
+    { return {}; }
+    // Both viewers can read the current request. A waiting viewer never runs the
+    // actor's command validators, so check any duplicate turn fields here too.
+    const auto Pending = Object(View, TEXT("pending_decision"));
+    const auto Payload = Object(Pending, TEXT("payload"));
+    const auto Consistent = [&](const TSharedPtr<FJsonObject>& Copy)
+    {
+        return Copy && (!Field(Copy, TEXT("game_id")) || IsString(Copy, TEXT("game_id"), *Game)) &&
+            (!Field(Copy, TEXT("battle_round")) || MatchesInteger(Copy, TEXT("battle_round"), Round)) &&
+            (!Field(Copy, TEXT("phase")) || IsString(Copy, TEXT("phase"), *Phase)) &&
+            (!Field(Copy, TEXT("active_player_id")) || IsString(Copy, TEXT("active_player_id"), *Owner));
+    };
+    if (!Consistent(Payload)) { return {}; }
+    const auto Eligible = [&](const TSharedPtr<FJsonObject>& Window)
+    {
+        TArray<FString> Ids;
+        return StringIds(Window, TEXT("eligible_player_ids"), Ids) &&
+            Ids.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Actor); }) &&
+            !Ids.ContainsByPredicate([](const FString& Id) { return !KnownPlayer(Id); });
+    };
+    if (bParameterized)
+    {
+        const auto Proposal = Object(View, TEXT("pending_proposal"));
+        const auto MatchesRequest = [&](const TSharedPtr<FJsonObject>& Copy)
+        {
+            return IsString(Copy, TEXT("request_id"), *State.RequestId) &&
+                IsString(Copy, TEXT("decision_type"), *State.RequestType) && IsString(Copy, TEXT("actor_id"), *Actor);
+        };
+        if (!MatchesRequest(Proposal)) { return {}; }
+        const auto RequestContext = Object(Payload, TEXT("request_context"));
+        if (Exact(State.RequestType, TEXT("submit_shooting_declaration")) &&
+            IsString(RequestContext, TEXT("request_kind"), TEXT("out_of_phase_shooting")))
+        {
+            // Fire Overwatch names the shooter as active on the declaration only.
+            // Keep the actual turn owner from the projection and the original use.
+            const auto Source = Object(RequestContext, TEXT("source_context"));
+            const auto Use = Object(Source, TEXT("stratagem_use"));
+            FString Origin, Result;
+            if (!IsString(RequestContext, TEXT("source_rule_id"), TEXT("core:fire-overwatch")) ||
+                !IsString(Source, TEXT("source_kind"), TEXT("fire_overwatch")) ||
+                !Exact(Phase, TEXT("movement")) || Exact(Actor, Owner) ||
+                !String(Use, TEXT("request_id"), Origin) || Origin.IsEmpty() ||
+                !String(Use, TEXT("result_id"), Result) || Result.IsEmpty()) { return {}; }
+            const auto MatchesUse = [&](const TSharedPtr<FJsonObject>& Record)
+            {
+                return Consistent(Record) && IsString(Record, TEXT("handler_id"), TEXT("core:fire-overwatch")) &&
+                    IsString(Record, TEXT("active_player_id"), *Owner) && IsString(Record, TEXT("player_id"), *Actor) &&
+                    MatchesInteger(Record, TEXT("battle_round"), Round) && IsString(Record, TEXT("phase"), *Phase);
+            };
+            const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
+            bool bMatched = false;
+            if (!MatchesUse(Use) || !Array(View, TEXT("public_stratagem_use_records"), Records)) { return {}; }
+            for (const auto& Value : *Records)
+            {
+                if (!Value || Value->Type != EJson::Object) { return {}; }
+                const auto Record = Value->AsObject();
+                if (!IsString(Record, TEXT("request_id"), *Origin)) { continue; }
+                if (bMatched || !IsString(Record, TEXT("result_id"), *Result) || !MatchesUse(Record)) { return {}; }
+                bMatched = true;
+            }
+            if (!bMatched) { return {}; }
+            for (const auto& Copy : {Proposal, Object(Payload, TEXT("proposal_request"))})
+            {
+                if (!MatchesRequest(Copy) || !IsString(Copy, TEXT("active_player_id"), *Actor) ||
+                    !IsString(Copy, TEXT("phase"), *Phase) || !IsString(Copy, TEXT("game_id"), *Game) ||
+                    !MatchesInteger(Copy, TEXT("battle_round"), Round) ||
+                    !IsString(Copy, TEXT("source_decision_request_id"), *Origin) ||
+                    !IsString(Copy, TEXT("source_decision_result_id"), *Result)) { return {}; }
+            }
+        }
+        else if (!Consistent(Proposal)) { return {}; }
+        bool bInterrupt = false;
+        Boolean(Payload, TEXT("interrupts_parent"), bInterrupt);
+        if (bInterrupt || (Field(Payload, TEXT("reaction_window")) && !Null(Payload, TEXT("reaction_window"))))
+        {
+            const auto Reaction = Object(Payload, TEXT("reaction_window"));
+            const auto Timing = Object(Reaction, TEXT("timing_window"));
+            FString WindowId;
+            if (!Eligible(Reaction) || !String(Timing, TEXT("window_id"), WindowId) || WindowId.IsEmpty())
+            { return {}; }
+            const auto Descriptor = Object(Timing, TEXT("descriptor"));
+            const auto SameTurn = [&](const TSharedPtr<FJsonObject>& Copy)
+            {
+                return IsString(Copy, TEXT("game_id"), *Game) && MatchesInteger(Copy, TEXT("battle_round"), Round) &&
+                    IsString(Copy, TEXT("phase"), *Phase) && IsString(Copy, TEXT("active_player_id"), *Owner);
+            };
+            const auto SameTrigger = [&](const TSharedPtr<FJsonObject>& Trigger)
+            {
+                return Consistent(Trigger) &&
+                    (!Field(Trigger, TEXT("timing_window_id")) || IsString(Trigger, TEXT("timing_window_id"), *WindowId)) &&
+                    (!Field(Trigger, TEXT("reacting_player_id")) ||
+                    IsString(Trigger, TEXT("reacting_player_id"), *Actor));
+            };
+            if (!SameTurn(Timing) || !Consistent(Descriptor) || !IsString(Descriptor, TEXT("phase"), *Phase) ||
+                !IsString(Object(Payload, TEXT("parent")), TEXT("phase"), *Phase) ||
+                !SameTrigger(Object(Descriptor, TEXT("metadata")))) { return {}; }
+            for (const auto& Copy : {Proposal, Object(Payload, TEXT("proposal_request")),
+                     Object(Object(Payload, TEXT("handler_payload")), TEXT("proposal_request"))})
+            {
+                const auto Context = Object(Copy, TEXT("context"));
+                if (!MatchesRequest(Copy) || !Consistent(Copy) || !SameTurn(Context) || !IsString(Context, TEXT("player_id"), *Actor) ||
+                    !IsString(Context, TEXT("timing_window_id"), *WindowId) ||
+                    !SameTrigger(Object(Context, TEXT("trigger_payload")))) { return {}; }
+            }
+        }
+        else if (Field(Proposal, TEXT("context")) && !Consistent(Object(Proposal, TEXT("context")))) { return {}; }
+    }
+    else
+    {
+        if (!Null(View, TEXT("pending_proposal"))) { return {}; }
+        // The opportunity window names the turn owner separately from the
+        // player offered the action. A nested roll can have its own phase.
+        if (Exact(State.RequestType, TEXT("use_stratagem")) || Field(Payload, TEXT("stratagem_context")) ||
+            Field(Payload, TEXT("opportunity_window")))
+        {
+            const auto Context = Object(Payload, TEXT("stratagem_context"));
+            const auto Window = Object(Payload, TEXT("opportunity_window"));
+            const auto Timing = Object(Window, TEXT("timing_window"));
+            FString WindowId;
+            if (!Consistent(Context) || !IsString(Context, TEXT("player_id"), *Actor) ||
+                !IsString(Context, TEXT("active_player_id"), *Owner) || !MatchesInteger(Context, TEXT("battle_round"), Round) ||
+                !IsString(Context, TEXT("game_id"), *Game) || !IsString(Context, TEXT("phase"), *Phase) ||
+                !String(Context, TEXT("timing_window_id"), WindowId) || WindowId.IsEmpty()) { return {}; }
+            if (Field(Payload, TEXT("opportunity_window")) || Field(Payload, TEXT("opportunity_window_id")))
+            {
+                if (!Eligible(Window) || !IsString(Window, TEXT("acting_player_id"), *Owner) ||
+                    !IsString(Window, TEXT("window_id"), *WindowId) || !IsString(Timing, TEXT("window_id"), *WindowId) ||
+                    !IsString(Payload, TEXT("opportunity_window_id"), *WindowId) ||
+                    !IsString(Timing, TEXT("game_id"), *Game) || !MatchesInteger(Timing, TEXT("battle_round"), Round) ||
+                    !IsString(Timing, TEXT("active_player_id"), *Owner)) { return {}; }
+            }
+        }
+        if (Exact(State.RequestType, TEXT("select_faction_rule_battle_round_option")))
+        {
+            const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+            if (!MatchesInteger(Payload, TEXT("battle_round"), Round) || !IsString(Payload, TEXT("phase"), *Phase) ||
+                !IsString(Payload, TEXT("game_id"), *Game) || !Array(Pending, TEXT("options"), Options)) { return {}; }
+            const auto Roll = Object(Object(Payload, TEXT("roll_state")), TEXT("original_result"));
+            const auto Spec = Object(Roll, TEXT("spec"));
+            if (Field(Spec, TEXT("actor_id")) && !IsString(Spec, TEXT("actor_id"), *Actor)) { return {}; }
+            for (const auto& Option : *Options)
+            {
+                if (!Option || Option->Type != EJson::Object) { return {}; }
+                const auto Data = Object(Option->AsObject(), TEXT("payload"));
+                if (!Consistent(Data) || (Field(Data, TEXT("player_id")) &&
+                    !IsString(Data, TEXT("player_id"), *Actor))) { return {}; }
+            }
+        }
+    }
+    return MakeShared<FLiveCoreBattleTurn>(FLiveCoreBattleTurn{
+        State.SessionId, State.ViewerPlayerId, State.RequestId, State.RequestType, State.Phase,
+        State.ProjectionRevision, State.ProjectionVersion, State.DecisionPresentation,
+        static_cast<int32>(Round), Owner, Actor});
+}
+
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId, const FString& ExpectedGameId, LiveCoreAttackOutcome::FRead* History,
     TOptional<FCompletedView>* OutCompletedView, ECoreProfile Profile)
@@ -10381,6 +10565,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.bEndTurnScoring = false;
     Candidate.HeroicIntervention.Reset();
     Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Counteroffensive.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
+    Candidate.BattleTurn.Reset();
     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::NoPending;
     FString Stage;
     if (!String(P, TEXT("stage"), Stage)) { OutError = TEXT("Projection stage is missing."); return false; }
@@ -10991,6 +11176,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                     }
                 }
             }
+            if (bHasActor && Exact(Stage, TEXT("battle")) && Exact(Candidate.SessionId, SessionId) &&
+                !ExpectedGameId.IsEmpty() && IsString(O, TEXT("game_id"), *ExpectedGameId) && FightHexId(OuterHash))
+            { Candidate.BattleTurn = ReadBattleTurn(P, Candidate, Actor, Parameterized); }
         }
     }
     // A fresh valid snapshot recovers a GET/parser error, while a known recorded
@@ -11057,6 +11245,7 @@ bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
 
 void InvalidateDecisionPresentation(FLiveCoreState& State)
 {
+    State.BattleTurn.Reset();
     if (State.FinalResult.IsSet())
     {
         State.FinalResult.Reset();
@@ -11999,6 +12188,22 @@ void FLiveCoreSession::HandleCreateReply(int32 Status, const FString& Response)
     Command.ExpectedRevision = 0; Command.Credential = ECredential::Administrator;
     PendingCommand = MoveTemp(Command); SendPendingCommand();
 }
+FString FLiveCoreState::PlayerHeader() const
+{
+    if (!bHasSession || bHandoffPending || !KnownPlayer(ViewerPlayerId)) { return TEXT("LOCAL PLAY"); }
+    const TCHAR* Viewer = Exact(ViewerPlayerId, TEXT("player-a")) ? TEXT("PLAYER A") : TEXT("PLAYER B");
+    if (!BattleTurn || bBusy || bUnknown || bCanReconcile || bDisplayDeclineSnapshot || FinalResult || !BoardBoundsInches.bIsValid ||
+        SessionId.IsEmpty() || !Exact(SessionId, BattleTurn->SessionId) || !Exact(ViewerPlayerId, BattleTurn->ViewerId) ||
+        ProjectionRevision < 0 || ProjectionRevision != SessionRevision || ProjectionRevision != BattleTurn->Revision ||
+        ProjectionVersion != BattleTurn->ProjectionVersion || DecisionPresentation != BattleTurn->Presentation ||
+        !Exact(RequestId, BattleTurn->RequestId) || !Exact(RequestType, BattleTurn->RequestType) ||
+        !Exact(Phase, BattleTurn->Phase))
+    { return Viewer; }
+    return FString::Printf(TEXT("%s   /   R%d   /   TURN %s   /   ACT %s"), Viewer, BattleTurn->Round,
+        Exact(BattleTurn->TurnPlayerId, TEXT("player-a")) ? TEXT("A") : TEXT("B"),
+        Exact(BattleTurn->ActorId, TEXT("player-a")) ? TEXT("A") : TEXT("B"));
+}
+
 TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, bool bSuggestZones) const
 {
     if (!bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending || !KnownPlayer(ViewerPlayerId) ||
@@ -13000,6 +13205,7 @@ void FLiveCoreSession::ReconcileUnknown()
 void FLiveCoreSession::Shutdown()
 {
     bStopped = true; ++Generation;
+    State.BattleTurn.Reset();
     State.DeploymentZones.Reset();
     if (ActiveRequest.IsValid()) { ActiveRequest->OnProcessRequestComplete().Unbind(); ActiveRequest->CancelRequest(); ActiveRequest.Reset(); }
     State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset();

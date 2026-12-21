@@ -41,6 +41,11 @@ public:
             Warhammer::LiveCore::PublicPointsSummary(State).IsEmpty() ||
             State.PublicPoints->CommandA != 2 || State.PublicPoints->CommandB != 2)
         { return Finish(TEXT("Expected the current player view, 2 CP each and no unrelated command.")); }
+        const FString Header = bAfter
+            ? (bA ? TEXT("PLAYER A   /   R2   /   TURN A   /   ACT A") : TEXT("PLAYER B   /   R2   /   TURN A   /   ACT A"))
+            : (bA ? TEXT("PLAYER A   /   R1   /   TURN B   /   ACT A") : TEXT("PLAYER B   /   R1   /   TURN B   /   ACT A"));
+        if (!Exact(State.PlayerHeader(), Header))
+        { return Finish(TEXT("Wrong viewer, round, turn owner or decision actor during Heroic Intervention or Blessings.")); }
         if (Step != EStep::ResultA && !NoReceipt(State))
         { return Finish(TEXT("Unexpected command before confirmation or across handoff.")); }
 
@@ -164,7 +169,8 @@ private:
 
     static bool Cleared(const FLiveCoreState& State)
     {
-        return ClearedOffer(State) && NoHeroic(State) && !State.Deployment && !State.Overwatch && !State.Counteroffensive;
+        return !State.BattleTurn && ClearedOffer(State) && NoHeroic(State) &&
+            !State.Deployment && !State.Overwatch && !State.Counteroffensive;
     }
 
     bool Handoff(const FLiveCoreState& State, const TCHAR* Target, EStep Next)
@@ -180,7 +186,7 @@ private:
 
     bool Result(const FLiveCoreState& State, const FBefore& Before, bool bA)
     {
-        // The history verifier checks the actual round number and the recorded decline payload.
+        // The history verifier independently checks the round and the recorded decline payload.
         if (State.ProjectionRevision <= Before.Revision || Exact(State.RequestId, Before.Request) ||
             !Exact(State.Phase, TEXT("battle / command")) ||
             !Exact(State.RequestType, TEXT("select_faction_rule_battle_round_option")) ||

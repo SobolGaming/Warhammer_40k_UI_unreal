@@ -910,6 +910,9 @@ struct FLiveCoreFinalResult : LiveCoreProtocol::FCompletedView
     bool HasPublicOutcome() const;
 };
 
+// Opaque read-only snapshot for the player header. No command consumes it.
+struct FLiveCoreBattleTurn;
+
 struct FLiveCoreActionPrompt
 {
     const TCHAR* Title;
@@ -949,6 +952,8 @@ struct FLiveCoreState
     TOptional<FLiveCoreMissionChoice> MissionReplacement;
     TOptional<FLiveCoreFinalResult> FinalResult;
     TOptional<FLiveCorePublicPoints> PublicPoints;
+    TSharedPtr<const FLiveCoreBattleTurn> BattleTurn;
+    FString PlayerHeader() const;
     FString LastOutcomeCode;
     // Current player's returned visible-event count; also the minimum acceptable
     // projection in that viewer namespace. Administrator start is separate.

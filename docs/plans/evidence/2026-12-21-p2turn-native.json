@@ -1,0 +1,184 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "f257ee0ae821cc0a06cf532bb44e74340ed3118c",
+  "criteria": "8e2900b37906fd55fe2a32405b01a34c2fcff3d4",
+  "runtimeSource": "cf7d998159ebea1a7919b05a764d675edd6d640f",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1003679921,
+    "executableSha256": "2053a4d5bd92683acac28c62ed9172b84a241c9b8f81afc3e3e170b5aa9c3381",
+    "inventory": {
+      "privatePath": ".local/development/p2turn-outside-copy.json",
+      "sha256": "348b868d241398b52101ad5cd312d9f6fefe138ec69cdfe8914f170839c74479"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p2turn-package-result.json",
+      "sha256": "63efd37c3fd17c9efa57c3c6d950d459b6ec66b67446f98a20deb89d4a352e1b"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T121649Z-76fbb6d0/uat-stdout.log",
+      "sha256": "f6602b466e4aff453ca2cc01538822baa27abca042d40c3e525b93b54affb35c"
+    },
+    "startedUtc": "2026-12-21T12:16:49.5609924Z",
+    "finishedUtc": "2026-12-21T12:19:04.3495168Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p2turn-offline.json",
+    "sha256": "6e24cfd9d1e0a0b12b9042c4b5a98fdd6b9dceaaade4711318528bde8955ca0e"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T122034Z-5a61b9014b97463081acb205ace672a4/result.json",
+        "sha256": "d8d7a608bfb9cd2a676d9f16c64afbdc262a2df243fdb3b08529ef075f4b933b"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T122045Z-3b83c24eaf2f400eadb2041c6cdd3e02/result.json",
+        "sha256": "2429ef1d824cfa3a69b2755e8d1c3ab682535179d423990be50db5df26b7a68f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T122046Z-5655ef5a95f24eab9961e6c704244706/receipt.json",
+        "sha256": "e31c873014e03319464f9b97301c229590527ab42fb1094764f62f7935897ecf"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 297,
+      "report": {
+        "privatePath": ".local/development/p2turn-unit-20261221T121909Z/result.json",
+        "sha256": "0a8b4a1d3f7cdd4fe483bac07d1fc496d9b6d12eae7b4463002eae36cd95447d"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T122137Z-2b481b8a76d8437186595d33d1b3397f/result.json",
+        "sha256": "8449aefda452b0b80bb4a5a9f917ae6e5f2bc191278174800aa810f6da4c2609"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p2turn-attach-result.json",
+        "sha256": "d534d5935d1423548fa68b9406432a105391314d9d3b9414458bbe1bea1e8044"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T122125Z-4166f033c54e4fa7b845a84e42061131/receipt.json",
+        "sha256": "a3331b2a96456c351f8ad2932c5d3e0d9a8e3c24c43ea49b9e336fa28ba064af"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T122203Z-47d3ac1179c44ef4a1bee904d44c089a/result.json",
+        "sha256": "8075a9bcccaa1a04e849269f3db7cff3229152ad11f9d8f366d06a1a08a29980"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T122204Z-b6082b8276474c3cb2d3a9f554700990/receipt.json",
+        "sha256": "9752f626b2309d80d8f3763a18e5cc421f2a1f910edc51235b4b85722da80152"
+      }
+    },
+    "Heroic494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p2turn-ingress-20261221T122534Z/result.json",
+        "sha256": "d88f805faa0bc1e8e9c0fb15ceec8239dcfc4e95f6917b24786310383984f6f6"
+      },
+      "resultSummary": "PASS - both histories confirm a free Heroic Intervention decline, unchanged models and CP, B scoring 4 VP for Outmaneuver, no Fights First, engagement or activation, and A's unanswered Blessings for both units.",
+      "viewCheck": {
+        "privatePath": ".local/development/p2turn-real-recovery-check.json",
+        "sha256": "3e314433d906a446a8fa78f81ac6c3580cb726182b1b54935a2fa721b6435fd1"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T122248Z-4ff5ed418eed4f0b95e97963710fe2d8/receipt.json",
+        "sha256": "8f90d78f596edf038b7421e13ca4c31fb45918688a39b9feebcfee02fd23d0e0"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1032,
+    "report": {
+      "privatePath": ".local/development/p2turn-verifier.json",
+      "sha256": "ce9a4f20091f419d62c213482fadc9080d7c23345d8c6677cd3d3de3f26dc58b"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1593,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p2turn-code.md",
+      "sha256": "2187d780873cd057fae994e402013ae065309c0abc74cc39ef91736d30280230"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p2turn-req.md",
+      "sha256": "47f796493e8fbc610a8f08e3641f7f542aae93a5d01838bb97cd5fdf8ea5cb31"
+    }
+  },
+  "commands": [
+    "See docs/development/p2-battle-turn.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview6794fba": {
+    "runtimeSource": "6794fbad84fec1f24047d220b7aa28e78d024627",
+    "code": {
+      "privatePath": ".local/development/p2turn-initial-6794fba/p2turn-code.md",
+      "sha256": "9709fd7e963795447cd34414308524a605610f1486b617253025593cf2e32cb5"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p2turn-initial-6794fba/p2turn-req.md",
+      "sha256": "caf5150ed0f8b115a42334200d3cfc5136d277c07f1008adb10850b5618d5202"
+    },
+    "result": "Both reviews requested changes for a turn or round conflict between the board and the current public decision."
+  },
+  "earlierReview00aff98": {
+    "runtimeSource": "00aff986e885b180bb3246819ed3fa739fdef352",
+    "code": {
+      "privatePath": ".local/development/p2turn-initial-00aff98/p2turn-code.md",
+      "sha256": "23421e8a7e6819abab3cd216a047f2306b2934f634b164449e214b75a1ec6a9e"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p2turn-initial-00aff98/p2turn-req.md",
+      "sha256": "a8c97dd94c8c641ead2bf5a417f8e7e2119a1a6e7dd86775ccfdbc6e20ebab70"
+    },
+    "result": "Both reviews requested changes to eligibility and public decision metadata."
+  },
+  "limits": "Windows x64 player HUD. Heroic Intervention through Command on Core 49.4.0. No spectator change, new gameplay command, full phase coverage or Linux proof.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T122248Z-4ff5ed418eed4f0b95e97963710fe2d8/stderr.log",
+      "sha256": "ee3e904052c151eed7ca1d95b10d01ef96db67348772dd3a036e2f165e2994b7"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}
