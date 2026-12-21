@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 567, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 568, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-SEL8 — Connect Normal rifle choices to the Scouts on the board
+
+[PR #138](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/138) merged at 2026-12-21 09:37:49 UTC as `0004360fd38ee3653d54056009a7c966a4269f44`. Branch `codex/p3-rifle-inspection` starts there. Continue from [the five eligible rifles](../development/p5-full-squad-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Let A show a Normal Scout rifle's physical bearer on the board from its declaration row. When A clicks a current bearer, identify its row. Keep inspection independent of weapon selection, target and submission.
+- [ ] Use exact current model, declaration and player identities. Revoke stale controls after refresh and handoff. Test missing and contradictory references without inferring a bearer from the row number or coordinates.
+- [ ] Reuse the five eligible rifles and the two-rifle declaration in a real 49.4.0 game. Keep the original gameplay command intact.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated full-squad regression.
+- [ ] **P3-SEL8-V1 — Inspect both ways.** Check row-to-board and board-to-row identity. Inspect a different bearer with a draft. Check selection and zero submissions. Refresh, focus again and pass through both privacy curtains. Verify stale selections and A’s controls disappear for B.
+- [ ] **P3-SEL8-V2 — Preserve the draft.** Inspect another model with two rifles selected. Review and cancel. Recheck both choices, commit once and verify both public histories, HTTP 200, points and two unanswered groups.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p3-rifle-inspection.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Other weapons, group resolution and Linux remain open.
 
 ## P5-SKIP1 — Show which units will skip Shooting before ending the phase
 
