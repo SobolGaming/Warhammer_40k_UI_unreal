@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "6b8c5965e766fe1b20280abbf35f5cb4aadee1f7",
+  "criteria": "4309e47560d4c068b7449325bec1b07eafd33889",
+  "runtimeSource": "ab7edff82cd38902b86f9e3fdbddb667e20e8f4a",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1005777073,
+    "executableSha256": "707f3178de74c000e5588d20882534929e66f21a3cb3bbb431d552b7682eb051",
+    "inventory": {
+      "privatePath": ".local/development/p5herosingle494-outside-copy.json",
+      "sha256": "8e7d2d3c9180b4c0c74a577ed12fb386886315da098098fd3af37c6f0ab342ad"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5herosingle494-package-result.json",
+      "sha256": "749688bacb3045c47d71527e0deadc2702b1cc6081ebaafe54dbb35760ab6a1e"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "4f00beff3243c74c04c1234369ebd717cd7d60d1",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5herosingle494-visible-20261221T164342Z-2b65ea9d28e84ef18d9967ce9da137ed/result.json",
+    "sha256": "4de0c3d7476fd76b825c32cdc1d299d5763bf6a98848b8d9a72ff973d2cd6ffd"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T16:43:42.2307232Z",
+    "finishedUtc": "2026-12-21T16:46:05.0677752Z",
+    "gameLifetimeSeconds": 140.4833271,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 20,
+    "index": {
+      "privatePath": ".local/development/p5herosingle494-visible-captures/index.json",
+      "sha256": "8179789723a584f4dd6a6b7a21355d41af9af5f4b1e878093ce2d79cd98117fc"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5herosingle494-screen-verify.json",
+    "sha256": "2f4ca68dc09ab8fede0ecb1133e1d5c5de66885b5bcc0da3217b4e1b2e2200c0"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5herosingle494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T16:46:07.8485241Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5herosingle494-visible-20261221T164342Z-2b65ea9d28e84ef18d9967ce9da137ed/native.log",
+    "sha256": "3aa24e6d49752d76263ca33e36c4a06ad79b42d2f640675118d57bd258e785a0"
+  },
+  "closeMarkers": 1,
+  "P5-HI3-V1": "The compact HUD showed Into the Fray, B’s Charge, A acting, 2 CP already paid and B’s Lord of Skulls as the candidate. Show on board highlighted only A’s Khârn. Refresh cleared the highlight. A saw the same unit after handoff, B waited, the curtain hid the board and no action had been accepted.",
+  "P5-HI3-V2": "One Confirm Charge produced a committed HTTP 200 and one accepted action. Core rolled 5 + 1 for six inches. A retained 0 CP, B retained 2 CP, both had 0 VP and all three models stayed in place. B saw neither the roll nor A’s controls. Returning and refreshing left the target and decline choices unanswered and the roll cleared. Both live runs reached the target branch. Only synthetic tests covered the miss.",
+  "limits": "Windows x64 on opt-in Core 49.4.0. Only the paid single-unit Heroic Intervention after B declines a Charge Move. No target submission, Charge Move, reroll, further Blessings or Linux claim."
+}

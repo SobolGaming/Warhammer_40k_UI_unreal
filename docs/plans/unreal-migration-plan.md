@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 599, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 600, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated interrupted Charge game.
-- [ ] **P5-HI3-V1 — Inspect the unit.** Check the interrupted turn, paid status, enemy and selection. Highlight only Khârn. Confirm no mutation on focus, refresh or private handoff. Check B waits without A’s controls.
-- [ ] **P5-HI3-V2 — Ask Core to roll.** Confirm once. Check both dice, capped value, accepted and committed HTTP 200, and the next request. On 4+ expect A’s target choice and 0 VP each. On 2–3 expect B’s 4 VP and A’s next-round Blessings. Check that the transient roll clears and both histories agree.
+- [x] **P5-HI3-V1 — Inspect the unit.** Check the interrupted turn, paid status, enemy and selection. Highlight only Khârn. Confirm no mutation on focus, refresh or private handoff. Check B waits without A’s controls.
+- [x] **P5-HI3-V2 — Ask Core to roll.** Confirm once. Check both dice, capped value, accepted and committed HTTP 200, and the next request. On 4+ expect A’s target choice and 0 VP each. On 2–3 expect B’s 4 VP and A’s next-round Blessings. Check that the transient roll clears and both histories agree.
 
 Codex runs both checks in one packaged Windows x64 window for up to ten minutes using the [build and test procedure](../development/p5-heroic-charge-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Later choices and Linux remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,005,777,073 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5herosingle494\ab7edff\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-HI3-V1 and P5-HI3-V2 passed](evidence/2026-12-21-p5herosingle494-visible.json) using Computer Use from 16:43:42 to 16:46:05 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `ab7edff` at checkpoint `4f00bef` with a separate Core 49.4.0 host. The compact HUD showed Into the Fray, B’s Charge, A acting, 2 CP already paid and B’s Lord of Skulls as the candidate. Show on board highlighted only A’s Khârn. Refresh cleared the highlight. A saw the same unit after handoff, B waited, the curtain hid the board and no action had been accepted. One Confirm Charge produced a committed HTTP 200 and one accepted action. Core rolled 5 + 1 for six inches. A retained 0 CP, B retained 2 CP, both had 0 VP and all three models stayed in place. B saw neither the roll nor A’s controls. Returning and refreshing left the target and decline choices unanswered and the roll cleared. Both live runs reached the target branch. Only synthetic tests covered the miss. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 20 screenshots. No owner retest is required.
 
 ## P5-CMD1 — Review a friendly Command stratagem before spending 1 CP
 
