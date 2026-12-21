@@ -1224,6 +1224,25 @@ static bool CheckInPhaseOrder(FAutomationTestBase& Test, bool bAssault, bool bFu
         if (bFull)
         {
             const auto Fifth = Options.Last()->AsObject()->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("gathered_group"));
+            const auto Signature = Fifth->GetObjectField(TEXT("signature"));
+            const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+                ->GetObjectField(TEXT("models_by_id"));
+            const auto Position = Models->GetObjectField(Signature->GetStringField(TEXT("attacker_model_instance_id")))
+                ->GetObjectField(TEXT("pose"))->GetObjectField(TEXT("position"));
+            const auto Range = Signature->GetArrayField(TEXT("target_in_range_model_ids"));
+            if (!Test.TestEqual(TEXT("The fifth pool has five targets in range"), Range.Num(), 5)) { return false; }
+            Position->SetNumberField(TEXT("y_inches"), 39.001);
+            Test.TestTrue(TEXT("Different ranges do not disambiguate positions rounded to the same X/Y"),
+                Read() && !State.WeaponGroups && State.Options.IsEmpty() &&
+                State.DecisionPresentation == Presentation::UnsupportedNormalGroups);
+            Position->SetNumberField(TEXT("y_inches"), 39.0);
+            Signature->SetArrayField(TEXT("target_in_range_model_ids"), TArray<TSharedPtr<FJsonValue>>(Range.GetData() + 1, 4));
+            Test.TestTrue(TEXT("Two identical position and count labels withhold all five buttons"),
+                Read() && !State.WeaponGroups && State.Options.IsEmpty() &&
+                State.DecisionPresentation == Presentation::UnsupportedNormalGroups);
+            Position->SetNumberField(TEXT("y_inches"), 37.2);
+            Signature->SetArrayField(TEXT("target_in_range_model_ids"), Range);
+            if (!Check()) { return false; }
             Fifth->SetArrayField(TEXT("pool_indices"), {MakeShared<FJsonValueNumber>(0)});
             Fifth->GetArrayField(TEXT("contributions"))[0]->AsObject()->SetNumberField(TEXT("pool_index"), 0);
             Test.TestTrue(TEXT("A duplicated last pool withholds all five buttons"),

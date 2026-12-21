@@ -4935,7 +4935,7 @@ bool ScoutGroupRules(const TSharedPtr<FJsonObject>& Signature, const FLiveCoreWe
 
 bool ScoutGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOption& Entry, const FString& Sequence,
     const FLiveCoreWeaponGroups& Groups, const FLiveCoreState& State, TSet<int64>& Pools, TSet<FString>& Weapons,
-    TSet<FString>& Bearers, FString& Label)
+    TSet<FString>& Bearers, TSet<FString>& Positions, FString& Label)
 {
     const bool bInPhase = Groups.IsInPhaseSquad();
     const auto Payload = Object(Option, TEXT("payload"));
@@ -5009,8 +5009,10 @@ bool ScoutGroupLabel(const TSharedPtr<FJsonObject>& Option, const FLiveCoreOptio
     const int32 Visible = CountTargets(TEXT("target_visible_model_ids"));
     const int32 InRange = CountTargets(TEXT("target_in_range_model_ids"));
     if (!Model || !Visible || !InRange) { return false; }
-    Label = FString::Printf(TEXT("X %.2f   Y %.2f\n%d attacks   /   %d visible   /   %d in range"),
-        Model->PositionInches.X, Model->PositionInches.Y, static_cast<int32>(Attacks), Visible, InRange);
+    const FString Position = FString::Printf(TEXT("X %.2f   Y %.2f"), Model->PositionInches.X, Model->PositionInches.Y);
+    Positions.Add(Position);
+    Label = Position + FString::Printf(TEXT("\n%d attacks   /   %d visible   /   %d in range"),
+        static_cast<int32>(Attacks), Visible, InRange);
     return true;
 }
 
@@ -5130,14 +5132,16 @@ bool BindScoutGroups(bool bInPhase, const TSharedPtr<FJsonObject>& Projection,
     { return false; }
 
     TSet<int64> Pools;
-    TSet<FString> Weapons, Bearers;
+    TSet<FString> Weapons, Bearers, Positions;
     TArray<FString, TInlineAllocator<5>> Labels;
     Labels.SetNum(Options.Num());
     for (int32 I = 0; I < Options.Num(); ++I)
     {
         if (!ScoutGroupLabel(Options[I]->AsObject(), State.Options[I], Sequence, Groups, State,
-            Pools, Weapons, Bearers, Labels[I])) { return false; }
+            Pools, Weapons, Bearers, Positions, Labels[I])) { return false; }
     }
+    // A full Normal volley identifies five physical rifles by the X/Y shown on the buttons.
+    if (Options.Num() == 5 && Positions.Num() != Options.Num()) { return false; }
     // Do not label a multi-bearer option with just one position. All of
     // its physical contributions were checked, so keep the issued buttons.
     if (Pools.Num() != Options.Num()) { return true; }
