@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 604a, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 604b, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -35,6 +35,10 @@ Codex runs all six blocking checks on the [same live match](../development/p4-ma
 On 2026-12-21 UTC, the first dedicated Windows test at `16962d5` [failed after 58 verified gameplay choices](evidence/2026-12-21-p4match494-failed.json). Core spent about 31 seconds processing A’s fourth Shooting completion. It logged HTTP 200, then reported a closed connection while writing the response. Both player views showed B’s Movement. The client could not verify the receipt. The host stopped without retrying the command. Three earlier catalog connection aborts occurred before creation.
 
 The 120-second total request limit left Unreal’s separate activity limit at 30 seconds. Apply the same 120-second budget to mutation activity. Keep read limits, explicit reconciliation and the ten-minute limit per visible window. Allow 30 minutes for the automated game as a whole. Check a fresh game for 75 committed choices with no retransmission, including the late turns. Record intervals between command responses as a local measurement. These include projection reads and handoffs.
+
+### Final board regression
+
+On 2026-12-21 UTC, the next dedicated game at `1a43ee4` [failed the final board check](evidence/2026-12-21-p4match494-final-board-failed.json). All 75 gameplay commands returned HTTP 200. The check stopped before verifying the final receipt. Both Core views showed a draw with 14 healthy models in four units. The client’s inspector dropped visible wounds and membership when the stage changed from battle to complete. Keep the validated card data through completion, require matching player metadata before inspection and verify that setup, hidden cards and handoff remain protected.
 
 ## P4-FRESH3 — Play both opening turns through the start of round two
 

@@ -425,7 +425,7 @@ bool CenteredCircle(const TSharedPtr<FJsonObject>& Model, double& Radius)
         Number(Shape, TEXT("radius_inches"), Radius) && Radius > 0;
 }
 
-// Battle only. The inspector reads placed models. Save receipts can also
+// The inspector reads placed models in battle and on a completed board. Save receipts can also
 // confirm destroyed models. During setup a visible opponent datacard
 // can report starting wounds in place of the private formation's current value.
 bool VisibleCardForUnit(const TSharedPtr<FJsonObject>& Card, const FString& UnitId)
@@ -438,9 +438,10 @@ bool VisibleCardForUnit(const TSharedPtr<FJsonObject>& Card, const FString& Unit
 }
 
 TSharedPtr<FJsonObject> InspectorDetail(const TSharedPtr<FJsonObject>& Projection,
-    const TSharedPtr<FJsonObject>& Model, const FLiveCoreModel& Token, FString& UnitId)
+    const TSharedPtr<FJsonObject>& Model, const FLiveCoreModel& Token, FString& UnitId, bool bCompletedBoard = false)
 {
-    if (!IsString(Projection, TEXT("stage"), TEXT("battle")) || !Null(Projection, TEXT("current_setup_step")) ||
+    if (!IsString(Projection, TEXT("stage"), bCompletedBoard ? TEXT("complete") : TEXT("battle")) ||
+        !Null(Projection, TEXT("current_setup_step")) ||
         !KnownPlayer(Token.OwnerPlayerId) || !SafeId(Token.Id) ||
         !String(Model, TEXT("unit_instance_id"), UnitId) || !SafeId(UnitId)) { return {}; }
 
@@ -12014,7 +12015,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         if (!Pose.IsValid() || !DisplaySupport(Model, Item))
         { OutError = TEXT("Placed model lacks supported actual pose/support geometry."); return false; }
         FString CurrentUnit;
-        const auto Detail = InspectorDetail(P, Model, Item, CurrentUnit);
+        // A completed candidate remains non-inspectable until BindFinalResult
+        // pairs it with the same player's terminal metadata.
+        const auto Detail = InspectorDetail(P, Model, Item, CurrentUnit, Completed.IsSet());
         Item.Wounds = InspectorWounds(Detail);
         if (Detail && IsString(Model, TEXT("rules_unit_instance_id"), *CurrentUnit) && !Field(Model, TEXT("split_origin")) &&
             MatchesUnitLocation(Model, ELiveCoreUnitLocation::Battlefield, FString()))
