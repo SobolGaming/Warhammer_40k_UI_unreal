@@ -1,0 +1,227 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "578559ce15e92a77fb73526fef1a461467864166",
+  "criteria": "53f82af67f7022153df79cf13f1474c99877d4c6",
+  "runtimeSource": "8aa6c93b01da3fdf03dc8566898048edb8344b7f",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1001201841,
+    "executableSha256": "375f806c9bbfa157699a8b05f63c4acee6fcb641ccd1240cffa63c92e2cb487e",
+    "inventory": {
+      "privatePath": ".local/development/p5normalvolley494-outside-copy.json",
+      "sha256": "a97f4edf432cb146f9a2e01328e1af94502b975b5029d4fdbf2b3c2174448ad4"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5normalvolley494-package-result.json",
+      "sha256": "ebafef4b769a4ef164015a988c32a13af3172386e4cb1339892997a940984e8c"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T063730Z-b7918eb7/uat-stdout.log",
+      "sha256": "86841e67d373efa6a537a112a6465bcf2d43f9e56e32a0c0c108968f98c6ecd1"
+    },
+    "startedUtc": "2026-12-21T06:37:30.5801995Z",
+    "finishedUtc": "2026-12-21T06:38:38.0767107Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5normalvolley494-offline.json",
+    "sha256": "b0e60113f95f35c4c0e2e4f847edf5596ce50771721003c80e12a4a509744ff4"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T064008Z-67db6013f82949e689fb687136fe06fc/result.json",
+        "sha256": "fd94e89d5d48fe77f859680d35692c11f6d803ee00bec6d776d4f5b7069cb9d5"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T064019Z-9a171aed9aab47c682754d5dc633b732/result.json",
+        "sha256": "497feaf4459abec640b5b10288d9f2b2296fad13abfc12d48fdc6dd59b977512"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T064020Z-637f408edcc543babe6795fb68c4feb1/receipt.json",
+        "sha256": "5dab5662d24b9c329df78f17334f5def2623ed9923ff9b691c4021837cf11911"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 282,
+      "report": {
+        "privatePath": ".local/development/p5normalvolley494-unit-20261221T063842Z/result.json",
+        "sha256": "1d8e7ad35803b08dcb14a6650d6aae31534f4ea674b57b9b17abeae72f5698ce"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T064110Z-0b2d169af8214603bdf421587bd42814/result.json",
+        "sha256": "7ae29537c4afc536d929d9250d1368a15063d0b2216a30401427206320421458"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5normalvolley494-attach-result.json",
+        "sha256": "127d765d0fed1e72f39cee9390bcc96911ddc2b3ba665b8a0cacf2a6cae71034"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T064058Z-e228faed3f284a63b4b99af92185d155/receipt.json",
+        "sha256": "036c3d474da76956d85d1eee453498ede296f14dd4f6f9002796c001ff9c7a04"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T064136Z-8b61bb149fb34addb549efd7cbdf6a17/result.json",
+        "sha256": "fc080e379a88b1d1aa91f685eb1fa2813b8ef3cfd05f2f8703ce705f9662535b"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T064137Z-8f00943d7d15426a87f448720426a86b/receipt.json",
+        "sha256": "370c49cebaa1794640d99af94608d33860a47fb3339982b42188e28a63ebf384"
+      }
+    },
+    "Volley494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5normalvolley494-ingress-20261221T064351Z/result.json",
+        "sha256": "bd82f2d3fbcd76a2e650ce6eef9f4f98bf9d64fa3115a080ff902695750f445d"
+      },
+      "resultSummary": "PASS - both histories confirm two rifles, four attacks, 7 dice kept, 1 model choices, 0 wounds lost and 0 Scouts destroyed. VP unchanged, 2 CP each. B's Movement selection is unanswered.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5normalvolley494-real-recovery-check.json",
+        "sha256": "16777a6f4138901d00f07bf2f37009d798402d3b6aa34516140eb0bb73a28fe5"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T064220Z-2146100ce7b7422aae6f39ced9c664fc/receipt.json",
+        "sha256": "8bf82d5c156e8ef6c97022f2c7777fd77fb9b0c1a6e07b218614ba66c63c3039"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 937,
+    "report": {
+      "privatePath": ".local/development/p5normalvolley494-verifier.json",
+      "sha256": "181919142da49cef912a2329f3041a35382cc13a462e18153a4d4605a3615807"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1483,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5normalvolley494-code.md",
+      "sha256": "bb564d5c12153364296aa74991a4eea615e21f5aaf10163a60c1b2196c71b0bd"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5normalvolley494-req.md",
+      "sha256": "35b27229c6c72740324da8dedbe0cf2f51ae7942ad50b688aaec927e20e4fd92"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-normal-volley-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview30a17a8": {
+    "runtimeSource": "30a17a8ee8eed3ed20a0b11cbc63afaa5bd5385d",
+    "code": {
+      "privatePath": ".local/development/p5normalvolley494-initial-30a17a8/p5normalvolley494-code.md",
+      "sha256": "93f9b8c37d7fd7791779b96f9e65c878fd42bf9f6500221cd669583756e15569"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5normalvolley494-initial-30a17a8/p5normalvolley494-req.md",
+      "sha256": "bfc3727fa8222ea2d378715bd2d2fe29b05a5762c69d551eba47fb1cf01f29aa"
+    },
+    "result": "Requirements PASS. CODE requested changes for a contradictory allocation falling through to generic controls. Offline, both builds, Unit, Camera, Resources and launch modes passed. No live volley on this revision."
+  },
+  "earlierReview2274701": {
+    "runtimeSource": "22747014db758ab28aefa15643d0de4a68dc2aab",
+    "code": {
+      "privatePath": ".local/development/p5normalvolley494-initial-2274701/p5normalvolley494-code.md",
+      "sha256": "12549731e5ff812fb8470bfbd7a041d6b5e5d0744a748ea88508ad343f57c689"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5normalvolley494-initial-2274701/p5normalvolley494-req.md",
+      "sha256": "272170d00a4c08361e5c0a4682905cacebdaf6f762675e65cf9e974ca2335643"
+    },
+    "result": "Both reviews requested changes. Offline and Windows checks through all three launch modes passed. No live volley on this revision."
+  },
+  "earlierReviewc142941": {
+    "runtimeSource": "c1429412ed842f60e8963fd1b2fdbda685f10d0c",
+    "code": {
+      "privatePath": ".local/development/p5normalvolley494-initial-c142941/p5normalvolley494-code.md",
+      "sha256": "e5cfccb28d010a924bdb78eef14b359a1da24baa233980453c2e845beb50a4a4"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5normalvolley494-initial-c142941/p5normalvolley494-req.md",
+      "sha256": "49e524b241ccdf5efae06aeb146b11fba7e5e62c6b0d183d8fe299d193cf770c"
+    },
+    "result": "Requirements PASS. CODE requested changes to preserve return-fire saves and check mirrored attack IDs against the independent attack context and die. All pre-volley Windows checks passed. No dedicated game."
+  },
+  "limits": "Windows x64 on Core 49.4.0. Normal fire with two specific Scout rifles, keeping all dice. Damage and defender decisions depend on the rolls. Excludes paid re-rolls, Shoot Again, mixed profiles and Linux.",
+  "rollsByWeapon": {
+    "first": {
+      "hit": [
+        1,
+        2
+      ],
+      "wound": [],
+      "save": [],
+      "issuedModelChoices": 0,
+      "forcedAllocations": 0
+    },
+    "second": {
+      "hit": [
+        6,
+        3
+      ],
+      "wound": [
+        1,
+        6
+      ],
+      "save": [
+        5
+      ],
+      "issuedModelChoices": 1,
+      "forcedAllocations": 0
+    }
+  },
+  "rollsCheck": {
+    "privatePath": ".local/development/p5normalvolley494-real-dice.json",
+    "sha256": "c75b2c17e5ce73e4bba384b0e83ea7f385de205dd673451f071bc7e0659fa21e"
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T064220Z-2146100ce7b7422aae6f39ced9c664fc/stderr.log",
+      "sha256": "85ffd6dd83261ebcc6fe9067f1112a70eb14b406115b47f48a17d405a38bea9a"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}
