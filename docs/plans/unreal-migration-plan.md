@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 564, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 565, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SKIP1 — Show which units will skip Shooting before ending the phase
+
+[PR #137](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/137) merged at 2026-12-21 09:17:32 UTC as `0712efc4cc15397e5819fadf31580aabdb6cc3fe`. Branch `codex/p5-shooting-skip-494` starts there. Continue from [selecting a shooter](../development/p5-shooting-selection.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Explain the immediate end-of-Shooting option. Show how many units will skip Shooting and identify each of them using the issued list. Keep the Core option order and the separate shooter focus.
+- [ ] Match the current candidate and skipped identities without guessing from the board. Test duplicate, missing and unrelated units. Preserve 49.3.0 and reject stale submissions.
+- [ ] Use Core 49.4.0 after B declines Overwatch. Complete A’s Shooting once without firing. Check both public histories for the skipped Scout, unchanged models and VP, CP and the next decision.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and dedicated Shooting completion.
+- [ ] **P5-SKIP1-V1 — Inspect the skipped unit.** Check the count and identity against A’s shooter. Focus without submitting. Refresh and verify both private handoffs. Confirm B waits and A returns with no accepted actions.
+- [ ] **P5-SKIP1-V2 — Finish Shooting.** End Shooting once and check HTTP 200 and a committed action. Verify B’s Movement choice, points, models and both public histories. Leave Movement unanswered.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-shooting-skip-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Multiple shooters in the same live game and Linux remain open.
 
 ## P5-HI2 — Review and spend 2 CP for Into the Fray with Khârn
 
@@ -4931,9 +4949,17 @@ The owner explicitly confirmed on 2026-10-24 that the Python UI baseline is `War
 
 ## What exists today
 
-The current Windows development preview has Editor and standalone Development Game routes. It creates/starts one canonical development session or reopens a known active ID as player-a on a retained Core service, displays that viewer's projection, offers nonparameterized finite choices, submits one offered setup choice and refreshes the authoritative result. It supports local handoff, a read-only public roster scoped to the current viewer, token inspection and ordinary ground deployment of one to five models per supported unit with review and explicit confirmation. [P4-DEP3](#p4-dep3--pick-deployment-coordinates-on-the-board) lets the player type X/Y or pick a ground point for each row. [P4-RD1](#p4-rd1--redeploy-one-placed-unit) lets the player review and replace an eligible placed unit while keeping the original tokens available for inspection until confirmation. [P4-SC1](#p4-sc1--one-straight-scout-move) adds a straight Scout move for one eligible unit with editable destinations and a preview before confirmation. [P4-SC2](#p4-sc2--scout-waypoints) adds ordered waypoints and rendered path review. [P4-MV1](#p4-mv1--one-ordinary-normal-move) supports a first ordinary Normal Move. [P4-MV2](#p4-mv2--one-ordinary-advance) adds ordinary Advance with the settled roll. Its current world DTO and fixed panel are deliberately small. It has basic 3D board rendering, managed/attached Core startup and camera controls. P1b passed bounded non-visible and visible Windows package checks, including the actual manual launcher, viewer-safe status, camera/UI behavior, HTTP401 and normal ownership cleanup. See the [migration evidence index](README.md) for exact revisions and limits.
+The Windows x64 Development client runs in the Editor or as a packaged game. [Choose an exact runtime](../development/p10-core494-client.md) before launch. Managed starts a local development host. Attach leaves an existing host running. Players can create a local game as A, reopen an existing game as A or B and hand off through the privacy screen.
 
-It does not yet provide general parameterized gameplay editors, complete roster/world/HUD synchronization, configurable live HUD/profile parity, other viewer modes or durable recovery. The Development folder is not clean-machine or release delivery. The older cooked Game parser/caller proof is narrower than the current package checks. Authored profile roundtrip source at `0719125` remains deferred, unreviewed and unexecuted; earlier parser/P0 passes do not establish live profile parity.
+| Starting point | Verified Windows workflow | Boundary |
+|---|---|---|
+| [Create a game, default 49.3.0](../development/p4-fresh-match.md) | Both players choose Fixed missions. A declares reserves. Both deploy five Scouts. Reopen on the same host, complete prebattle and move A’s Scouts. | The next decision still belongs to A. Reopening requires the original live server. |
+| [Inspect units](../development/p3-roster-focus.md) | Use board, roster and Movement choices to focus models. Inspect [off-board reserves](../development/p3-reserve-focus.md) and [overlapping models](../development/p3-overlap-selection.md). | Exposure follows each viewer’s projection. Physical components and less common footprints still need coverage. |
+| [Choose a shooter on 49.4.0](../development/p5-normal-volley-494.md) | A two-rifle Normal volley covers attacks, defence, allocation, wounds and B’s Movement offer. [Fire Overwatch](../development/p5-overwatch-use-494.md) also has its own game. | These are separate prepared scenarios. Multi-profile, borrowed weapons and broader assignments remain open. |
+| [Charge and react on 49.4.0](../development/p5-heroic-paid-494.md) | A can [decline](../development/p5-heroic-decline-494.md) or pay 2 CP for Into the Fray with Khârn in B’s Charge phase. | The paid test stops before the interrupted charge. [Return Fight](../development/p5-return-fight.md) is a separate workflow. |
+| [Observe setup](../development/p7-delayed-setup-494.md) or [read a final result](../development/p5-game-complete.md) | Read-only delayed setup status on 49.4.0 and reopening an already completed 49.3.0 game. | The delayed view lacks the full board. Full-match play from creation through scoring remains open. |
+
+The [evidence index](README.md) records other supported variants and exact revisions. Configurable HUD and profile compatibility, remote participants, durable recovery, clean-machine delivery and native Linux remain open. Profile roundtrip source at `0719125` remains deferred, unreviewed and unexecuted.
 
 ## Parity ledger and completion rules
 
