@@ -2,6 +2,12 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
+### Packaged run blocked before game creation
+
+On 2026-12-21 UTC, Codex started the package from `457c39f` at checkpoint `1463320` on Windows x64 with opt-in Core 49.4.0. A Windows Security request for public-network access covered the game. The [ten-minute run ended at the time limit](../plans/evidence/2026-12-21-p4match494-blocked.json). The supervisor closed the game and stopped the local host. No UI decision was submitted. The executable and all four configuration files were unchanged. This attempt stopped before V1. V2 through V6 did not run.
+
+- [ ] **P4-FRESH4-Windows — Desktop owner, only if prompted.** If Windows Security asks whether to allow public networks to access **WarhammerClient**, choose **Cancel** and tell Codex the prompt is gone. The test connects to Core on `127.0.0.1` and needs no public-network permission. Codex will confirm that Session setup is unobstructed and record the UTC time and result here. If the prompt has already closed, the next run can proceed after confirming that Session setup is unobstructed. Codex will run V1 through V6 in a fresh game before merge. No owner gameplay test is required.
+
 ## Verified Windows copy
 
 The whole Windows x64 Development package has 50 files and 1,005,955,249 bytes. The executable SHA-256 is `af5c1640c0d6631a5c84676206c4aac7c923269be9d4b6367edb5a659e92a7dd`. After the dedicated game setup below in the two terminals, use the following in place of the last two lines of the terminal 2 launch block. Run the launcher line again at each indicated restart.

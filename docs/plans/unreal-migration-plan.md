@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 605, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 605a, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -45,6 +45,12 @@ On 2026-12-21 UTC, the next dedicated game at `1a43ee4` [failed the final board 
 [PR #151](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/151) uses runtime `457c39fd7e2d5d22ffa0ff247987d19fc9df0aa4` on Windows x64 with UE 5.8.3. Review of `b929781` found that the observer could accept a changed activation order or a mismatched list of skipped shooters. The corrected observer checks the exact Movement sequence in each view, the order issued by Core and the agreement of both players’ public lists. Regression tests reject all three deviations. Review of `16962d5` passed. A lost response on choice 59 exposed the earlier activity limit described above. A new test checks the three timeout policies. Review of `1a43ee4` passed. The final-board failure led to a separate test for visible and redacted cards, the metadata check and the private handoff. Codex verified [all 1674 automated checks and both independent reviews](evidence/2026-12-21-p4match494-native.json) on 2026-12-21 UTC. PASS - Unreal created the local game, checked both views, completed 75 gameplay choices, checked the result, refreshed, handed off and reopened the match. No C4701 in this build log. Linux remains untested.
 
 The median intervals between successful gameplay responses were 3.0, 7.5, 14.0, 24.0, 37.0 seconds for rounds one through five, in order. The first group includes setup and excludes the administrator start. The longest interval was 52 seconds. These figures include client readbacks and handoffs. All 75 choices needed just one submission each.
+
+### Packaged run blocked before game creation
+
+On 2026-12-21 UTC, Codex started the package from `457c39f` at checkpoint `1463320` on Windows x64 with opt-in Core 49.4.0. A Windows Security request for public-network access covered the game. The [ten-minute run ended at the time limit](evidence/2026-12-21-p4match494-blocked.json). The supervisor closed the game and stopped the local host. No UI decision was submitted. The executable and all four configuration files were unchanged. This attempt stopped before V1. V2 through V6 did not run.
+
+- [ ] **P4-FRESH4-Windows — Desktop owner, only if prompted.** If Windows Security asks whether to allow public networks to access **WarhammerClient**, choose **Cancel** and tell Codex the prompt is gone. The test connects to Core on `127.0.0.1` and needs no public-network permission. Codex will confirm that Session setup is unobstructed and record the UTC time and result here. If the prompt has already closed, the next run can proceed after confirming that Session setup is unobstructed. Codex will run V1 through V6 in a fresh game before merge. No owner gameplay test is required.
 
 ### Verified Windows copy
 
