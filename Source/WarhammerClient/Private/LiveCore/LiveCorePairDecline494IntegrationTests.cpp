@@ -202,9 +202,9 @@ private:
     {
         if (!FLiveCoreSnap494TestAccess::SameGame(*Session, GameId) || State.Deployment ||
             State.ProjectionRevision <= Before.Revision || Exact(State.RequestId, Before.Request) ||
-            !Exact(State.Phase, TEXT("battle / command")) ||
-            !Exact(State.RequestType, TEXT("select_faction_rule_battle_round_option")))
-        { return Finish(TEXT("Expected a new Command decision without Charge controls.")); }
+            !Exact(State.Phase, TEXT("battle / charge")) ||
+            !Exact(State.RequestType, TEXT("submit_stratagem_target_proposal")))
+        { return Finish(TEXT("Expected a fresh stratagem target request with no remaining Charge Move controls.")); }
         if (!bA)
         {
             if (Requests.ReceiptStatus != 200 || Requests.ReceiptRevision != State.ProjectionRevision ||
@@ -214,11 +214,11 @@ private:
             { return Finish(TEXT("Expected B to wait for A after one committed HTTP 200 decline.")); }
             return Handoff(State, PlayerA, EStep::ResultA);
         }
-        if (State.DecisionPresentation != Presentation::FiniteOptions ||
-            !State.Options.ContainsByPredicate([](const FLiveCoreOption& Choice)
-            { return Choice.bAvailable && Exact(Choice.Id, TEXT("world_eaters:blessings:none")); }))
-        { return Finish(TEXT("Expected A's unanswered Blessings choice.")); }
-        Test->AddInfo(TEXT("B declined once. All three models, wounds, CP and VP stayed fixed. A's Blessings await input."));
+        // The two public histories identify the reaction. Do not answer it here.
+        if (State.DecisionPresentation != Presentation::ParameterizedUnsupported || !State.Options.IsEmpty() ||
+            State.Overwatch || State.Counteroffensive || State.bLastCommandHasOutcome || State.AcceptedActionCount)
+        { return Finish(TEXT("Expected A's unanswered stratagem proposal.")); }
+        Test->AddInfo(TEXT("B declined once. All three models, wounds, CP and VP stayed fixed. A's reaction awaits input."));
         return Finish(nullptr);
     }
 

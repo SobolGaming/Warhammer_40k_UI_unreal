@@ -144,16 +144,10 @@ def decline(proposal):
                 movement_mode=proposal["context"]["movement_mode"], charge_target_unit_instance_ids=[])
 
 
-def check_history(events, before, frame, *, blessings_targets=None):
-    if blessings_targets is None:
-        blessings_targets = [units[A]]
+def check_decline(events, before, frame):
     game, key = frame.view["game_id"], before["request"]
-    ending = fight.consolidate.KINDS[2:]
-    if frame.viewer == B:
-        ending.insert(7, fight.consolidate.CHECKPOINT)
-    require([e["event_type"] for e in events] == OPENING + ending, "unexpected decline or continuation events")
     fight.history(events, before, frame.row)
-    record, declined, done, _, _, _, advanced = [e["payload"] for e in events[:7]]
+    record, declined = (e["payload"] for e in events[:2])
     proposal = record["request"]["payload"]["proposal_request"]
     require(record["request"]["decision_type"] == target.MOVE and proposal["request_id"] == key
             and proposal["context"].get("charge_move_required_target_unit_instance_ids") == [],
@@ -164,8 +158,19 @@ def check_history(events, before, frame, *, blessings_targets=None):
     expected = dict(turn, phase="charge", unit_instance_id=units[B], request_id=key, proposal_request_id=key,
                     phase_body_status="charge_move_declined", result_id=record["result"]["result_id"],
                     proposal_validation=validation)
-    require(digest(declined) == digest(expected)
-            and digest(done) == digest(dict(turn, phase="charge", phase_body_status="charge_phase_complete",
+    require(digest(declined) == digest(expected), "wrong Charge decline or validation")
+    return turn
+
+
+def check_history(events, before, frame):
+    game = frame.view["game_id"]
+    ending = fight.consolidate.KINDS[2:]
+    if frame.viewer == B:
+        ending.insert(7, fight.consolidate.CHECKPOINT)
+    require([e["event_type"] for e in events] == OPENING + ending, "unexpected decline or continuation events")
+    turn = check_decline(events, before, frame)
+    done, advanced = events[2]["payload"], events[6]["payload"]
+    require(digest(done) == digest(dict(turn, phase="charge", phase_body_status="charge_phase_complete",
                                             skipped_unit_ids=[]))
             and digest(advanced) == digest(dict(turn, completed_phase="charge", next_phase="fight",
                                                 phase_body_status="charge_phase_complete")),
@@ -193,7 +198,7 @@ def check_history(events, before, frame, *, blessings_targets=None):
             and type(payload["battle_round"]) is int and payload["battle_round"] == 2
             and payload["effect_kind"] == die["spec"]["roll_type"] == fight.consolidate.BLESSINGS
             and die["spec"]["actor_id"] == A and digest(payload["roll_state"]) == digest(fight.roll_state(events[-3]))
-            and payload["target_unit_instance_ids"] == blessings_targets and payload["idol_source_model_ids"] == [models[A]]
+            and payload["target_unit_instance_ids"] == [units[A]] and payload["idol_source_model_ids"] == [models[A]]
             and fight.distinct(ids) and co.rect.CHOICES[NEXT] in ids and ui["submission_kind"] == "finite"
             and ui["interaction_kind"] == "opportunity_window" and ui["constraints"]["candidate_option_ids"] == ids,
             "wrong unanswered Blessings offer")

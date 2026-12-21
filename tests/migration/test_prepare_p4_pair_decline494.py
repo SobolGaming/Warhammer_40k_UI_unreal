@@ -26,17 +26,35 @@ def fixture(viewer, revision):
         view["public_command_point_ledgers"][0]["transactions"].append(dict(event_id="private-" + viewer))
         view["public_victory_point_ledgers"][1]["transactions"].append(dict(request_id="local-" + viewer))
     p.start = revision + len(p.events)
-    # Use the existing no-move history with the pair request and A's two living units.
-    p.delta, p.final = single.returned.rebind(single.completed(viewer, p.after, p.start), {single.GAME: GAME})
-    # A has one placed idol in addition to the eight base dice.
-    die = p.delta[-3]["payload"]
-    die["spec"]["expression"]["quantity"] = 9
-    die.update(values=[3] * 9, total=27)
-    for request in (p.delta[-2]["payload"], p.final["pending_decision"]):
-        state = dict(original_result=deepcopy(die), current_values=[3] * 9, current_total=27,
-                     rerolls=[], result_override=None)
-        request["payload"].update(target_unit_instance_ids=[HERO, LORD], dice_values=[3] * 9, roll_state=state)
-        request["options"][0]["payload"]["dice_values"] = [3] * 9
+    # Reuse only the shared no-move prefix. A can intervene before Charge ends here.
+    events, _ = single.returned.rebind(single.completed(viewer, p.after, p.start), {single.GAME: GAME})
+    key, timing = "reaction-" + viewer, "window-" + viewer
+    turn = dict(game_id=GAME, phase="charge", battle_round=1, active_player_id=B)
+    step = "charge_phase_end_reactions"
+    descriptor = dict(trigger_kind="end_phase", phase="charge", source_step=step)
+    window = dict(blocks_parent=True, eligible_player_ids=[A],
+                  timing_window=dict(turn, descriptor=descriptor, window_id=timing))
+    trigger = dict(trigger_window="end_opponent_charge_phase", timing_window_id=timing,
+                   reacting_player_id=A, active_player_id=B)
+    ctx = dict(turn, timing_window_id=timing, trigger_kind="end_phase", player_id=A, trigger_payload=trigger)
+    rule = dict(handler_id="core:heroic-intervention", command_point_cost=1)
+    record = dict(definition=rule, disabled=False, record_id="catalog-" + viewer)
+    kind = "submit_stratagem_target_proposal"
+    proposal = dict(request_id=key, actor_id=A, decision_type=kind, proposal_kind="stratagem_target_binding",
+                    context=ctx, catalog_record=record, target_binding=None, effect_selection=None)
+    handler = dict(declinable=True, proposal_request=proposal)
+    payload = dict(handler, handler_payload=deepcopy(handler), parent=dict(phase="charge", step=step),
+                   interrupts_parent=True, reaction_window=window)
+    issued = dict(request_id=key, actor_id=A, decision_type=kind, options=deepcopy(p.after["pending_decision"]["options"]),
+                  payload=payload)
+    asked = dict(issued, schema_version=p.after["pending_decision"]["schema_version"], is_parameterized=True,
+                 interaction=dict(submission_kind="parameterized", interaction_kind="entity_selection"))
+    opened = dict(request_id=key, reaction_window=deepcopy(window), parent_phase="charge", parent_step=step)
+    p.delta = events[:2] + single.returned.events(
+        [("reaction_window_opened", opened), ("decision_requested", deepcopy(issued))], p.start + 2)
+    for j, event in enumerate(p.delta):
+        event["event_id"] = f"event-{viewer}-{j}"
+    p.final = dict(deepcopy(p.after), pending_decision=asked, pending_proposal=proposal, projection_state_hash="c" * 64)
     return p
 
 
@@ -149,17 +167,16 @@ class PairDeclineTests(unittest.TestCase):
     def test_no_fights_first_or_additional_commands(self):
         self.ready()
         p = self.players[A]
-        order = p.delta[9]["payload"]["fight_phase_state"]["fight_order_state"]
-        self.reject((order["fights_first_registry"], "sources", [dict(unit_instance_id=CHARGER)]),
-                    (order, "selected_to_fight_unit_ids", [CHARGER]), (p.delta[1], "sequence_number", 2),
-                    (p.delta[4], "event_id", p.delta[0]["event_id"]))
+        self.reject((p.delta[1], "sequence_number", 2), (p.delta[3], "event_id", p.delta[0]["event_id"]),
+                    (p.delta[2]["payload"], "parent_step", "fight"),
+                    (p.delta[2]["payload"]["reaction_window"], "blocks_parent", False))
         for kind in ("decision_recorded", "charge_move_declined", "charge_move_completed", "stratagem_used"):
             extra = dict(event_type=kind, event_id="extra", sequence_number=p.start + len(p.delta) + 1, payload={})
             with self.subTest(kind=kind), patch.object(p, "delta", [*p.delta, extra]), self.assertRaises(SystemExit):
                 ch.verify(self.saved)
         self.commands.assert_not_called()
 
-    def test_both_views_retain_positions_wounds_points_and_player_a_blessings(self):
+    def test_both_views_retain_positions_wounds_points_and_player_a_reaction(self):
         self.ready()
         p = self.players[A]
         view = p.final
@@ -172,11 +189,27 @@ class PairDeclineTests(unittest.TestCase):
                     (view["public_command_point_ledgers"][0], "transactions", []),
                     (view["public_victory_point_ledgers"][1], "victory_points", 1),
                     (view, "public_stratagem_use_records", [{}]), (view, "current_battle_phase", "fight"),
-                    (view, "active_player_id", B), (ask, "actor_id", B), (ask, "decision_type", "use_stratagem"),
+                    (view, "active_player_id", A), (ask, "actor_id", B), (ask, "decision_type", "use_stratagem"),
                     (p.delta[-1]["payload"], "request_id", "stale"))
-        for key, bad in (("target_unit_instance_ids", [LORD]), ("dice_values", [6] * 9)):
-            with self.subTest(key=key), patch.dict(ask["payload"], {key: bad}), \
-                    patch.dict(p.delta[-2], payload=ch.co.decision(ask)), self.assertRaises(SystemExit):
+        for path, key, bad in (
+            (("catalog_record", "definition"), "command_point_cost", True),
+            (("catalog_record", "definition"), "handler_id", "core:fire-overwatch"),
+            (("catalog_record",), "record_id", ""),
+            (("context", "trigger_payload"), "reacting_player_id", B),
+            (("context",), "active_player_id", A),
+            (("context",), "timing_window_id", "another"),
+            ((), "target_binding", dict(unit_instance_id=HERO)),
+        ):
+            other = deepcopy(ask)
+            payload = other["payload"]
+            row = payload["proposal_request"]
+            for part in path:
+                row = row[part]
+            row[key] = bad
+            payload["handler_payload"]["proposal_request"] = deepcopy(payload["proposal_request"])
+            with self.subTest(key=key), patch.dict(view, pending_decision=other,
+                    pending_proposal=payload["proposal_request"]), patch.dict(p.delta[-1], payload=ch.co.decision(other)), \
+                    self.assertRaises(SystemExit):
                 ch.verify(self.saved)
 
 
