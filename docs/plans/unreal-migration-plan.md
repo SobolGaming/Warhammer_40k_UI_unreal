@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 579, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 580, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-BLS3 — Use Unbridled Bloodlust during the opposing player’s turn
+
+[PR #142](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/142) merged at 2026-12-21 11:40:06 UTC as `783b8d4b736449b83e7cd69854c53b44389a0a1c`. Branch `codex/p5-blessing-choice-494` starts there. Continue from [B’s Blessings offer](../development/p5-blessings-second-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep default 49.3.0.
+
+### Implementation
+
+- [ ] Exercise one issued Unbridled Bloodlust choice as B while A owns the turn. Check the displayed dice and the cost against the current request. Use the exact issued option without rolling, paying or applying rules in the client.
+- [ ] Verify one committed selection and the resulting round-two effect for B’s Lord in both player histories. Check the two consumed dice, the target and duration, the unchanged board and wounds, 3 CP each and VP of 0 for A and 4 for B. Keep the two viewers’ histories separate.
+- [ ] Check handoff through to A’s Movement choice between Khârn and the Lord. Keep the waiting view clear of the other player’s controls. Do not select a mover.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run the offline tests, launcher checks, Windows builds, Unit and Camera, Resources, Managed, Attach, default and BlessingChoice494.
+- [ ] **P5-BLS3-V1 — Choose one Blessing.** Verify A waits and B has a nine-die pool for one unit. Match the single issued Unbridled Bloodlust dice pair, submit once and check HTTP 200 with one accepted and committed action.
+- [ ] **P5-BLS3-V2 — Check the turn transition.** Check B waits, hand off to A, verify the points and two Movement choices with no old dice controls and leave them unanswered. Check both histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-blessing-choice-494.md). Both block merge. Record UTC, tester, source, executable and Core identities, actual dice, outcomes and private captures. No owner retest is required. Combined Blessings, applying the effect on a later roll and Linux remain open.
 
 ## P5-BLS2 — Pass from No Blessing to the second player’s own dice
 
