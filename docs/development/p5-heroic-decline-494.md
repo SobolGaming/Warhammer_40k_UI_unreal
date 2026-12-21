@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5heroic494-client-executable.txt -Raw
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p5heroic494-native.json) and [P5-HI1-V1 and V2](../plans/evidence/2026-12-21-p5heroic494-visible.json) passed. Reproduction is optional.
+
 ## P5-HI1-V1 — Inspect and cancel
 
 1. Enter the printed session ID and choose **Open existing session** as A. Check that Charge is still active. Verify Heroic Intervention and its base cost, 2 CP and 0 VP each, and no paid action.

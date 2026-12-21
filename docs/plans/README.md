@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-HI1** in [PR #134](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/134) covers [Heroic Intervention decline on Core 49.4](../development/p5-heroic-decline-494.md). [1502 automated checks](evidence/2026-12-21-p5heroic494-native.json) passed.
+**P5-HI1** in [PR #134](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/134) covers [Heroic Intervention decline on Core 49.4](../development/p5-heroic-decline-494.md). [1502 automated checks](evidence/2026-12-21-p5heroic494-native.json) and [both screen checks](evidence/2026-12-21-p5heroic494-visible.json) passed.
 
 **P5-SQUAD9** in [PR #133](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/133) covers [Normal Scout volley through defender resolution on Core 49.4](../development/p5-normal-volley-494.md). [1483 automated checks](evidence/2026-12-21-p5normalvolley494-native.json) and [both screen checks](evidence/2026-12-21-p5normalvolley494-visible.json) passed.
 

@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "85f15d10d37bc9f4006452d29ccadf99c7bb4e9b",
+  "criteria": "4febd22e5a2a21444a2e9b6f0fe760a891f330a9",
+  "runtimeSource": "7f29650baec3bdaaab80929c3cf170ee4638e59e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1001441969,
+    "executableSha256": "e915433c39e7f9f64c03d90d319476cb4bd84c38bc30a85aa553b5fa5dd00e6d",
+    "inventory": {
+      "privatePath": ".local/development/p5heroic494-outside-copy.json",
+      "sha256": "fb3de80aac33ba8c82168855a0d1f43c293e9cedc8e8a5b5b3476869b73e982b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5heroic494-package-result.json",
+      "sha256": "cf3b901a9ab2bef855601259a4ca1d0bd7b607be3cd135778e486f5324a54024"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "751af8b54ed228dbd07164a07f8d02a7bad21c0e",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5heroic494-visible-20261221T073144Z-ecf8fa1f0e6e4e75ba3fba9d66a06974/result.json",
+    "sha256": "3811254fdd2c2af480b5840676adb47c28f37f0fcbda29e36248987201428163"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T07:31:44.7316655Z",
+    "finishedUtc": "2026-12-21T07:34:27.2355276Z",
+    "gameLifetimeSeconds": 159.8529566,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 21,
+    "index": {
+      "privatePath": ".local/development/p5heroic494-visible-captures/index.json",
+      "sha256": "94e47e19c5b975448a58344c468868b6a3c7395befbf3d9e7af3f2361e2a49f0"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5heroic494-screen-verify.json",
+    "sha256": "bf97624f3b9bfb93bf40bd58ce1a04a46ddf0ca6a0cf90cd7a3e30deb7be2acf"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5heroic494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T07:34:30.1564584Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5heroic494-visible-20261221T073144Z-ecf8fa1f0e6e4e75ba3fba9d66a06974/native.log",
+    "sha256": "d31c60e9cc35fb69953fe623960ea833bcbae24d9da90ab58c2b095fb41fee86"
+  },
+  "closeMarkers": 1,
+  "P5-HI1-V1": "At revision 213 A saw Heroic Intervention in Charge, the base cost of 1 CP, a free decline and no paid control. Cancel and refresh cleared review. Both curtains hid the board. B waited and A returned at the same revision with zero accepted actions. Both had 2 CP and 0 VP.",
+  "P5-HI1-V2": "A confirmed once. Session showed HTTP 200, one accepted action and command_committed with accepted and committed both true at revision 243. Command offered A No Blessing and other round-two options. Both viewers saw three models, 2 CP each, A at 0 VP and B at 4 VP. B waited without A’s controls. No Blessings choice was submitted.",
+  "limits": "Windows x64 on Core 49.4.0. Free decline of A’s Heroic Intervention after B declines a Charge Move. No paid mode, extra charge or Blessings submission. Linux remains untested."
+}
