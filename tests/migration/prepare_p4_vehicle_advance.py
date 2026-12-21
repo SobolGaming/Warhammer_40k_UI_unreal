@@ -139,9 +139,10 @@ def check_events(route, events, original, view):
     prefix = ["decision_recorded", "movement_activation_completed", "move_units_completed"]
     tracked = ("decision_", "movement_", "advance_", "stratagem_", "dice_", "command_reroll_", "command_points_")
     phases = ["shooting_phase_completed", "charge_phase_completed", "fight_phase_completed"]
-    require(kinds[:3] == prefix and kinds[-1] == "decision_requested"
+    tail = ["movement_phase_entered", "decision_requested"]
+    require(kinds[:3] == prefix and kinds[-2:] == tail
             and [k for k in kinds if k.startswith(tracked) or k in phases + ["move_units_completed", "command_step_started"]]
-            == [*prefix, *phases, "command_points_gained", "command_points_gained", "command_step_started", "decision_requested"]
+            == [*prefix, *phases, "command_points_gained", "command_points_gained", "command_step_started", *tail]
             and len({e["event_id"] for e in events}) == len(events) and all(e["event_id"].strip() for e in events),
             "unexpected Advance history")
     record, activation, done = (event["payload"] for event in events[:3])
@@ -163,6 +164,8 @@ def check_events(route, events, original, view):
     require(kinds[index - 2:index] == ["command_points_gained"] * 2, "misplaced CP gains")
     miss.check_gains([e["payload"] for e in events[index - 2:index]], events[index]["payload"],
                      view["game_id"], move.roll.ledger_map(view), original["ledgers"])
+    movement = dict(turn, phase="movement", active_player_id=B)
+    require(digest(events[-2]["payload"]) == digest(movement), "wrong Movement phase entry")
     request = view["pending_decision"]
     roster = route.fixture.rect
     unit = roster.UNITS[B]

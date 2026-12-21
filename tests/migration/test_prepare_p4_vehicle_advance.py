@@ -77,6 +77,8 @@ def fixture(shape, player, face):
     data.events.extend(next_turn.events[-4:])
     data.events[-2]["payload"]["game_id"] = data.game
     data.events[-1]["payload"] = deepcopy(check.move.roll.decision_fields(unit))
+    entry = dict(game_id=data.game, battle_round=1, phase="movement", active_player_id=B)
+    data.events.insert(-1, dict(event_type="movement_phase_entered", payload=entry))
     for i, event in enumerate(data.events, data.initial["session_revision"] + 1):
         event.update(event_id=f"event-{player}-{i}", sequence_number=i)
     final = data.initial["session_revision"] + len(data.events)
@@ -262,6 +264,22 @@ class VehicleAdvance(unittest.TestCase):
                 with self.subTest(shape=shape, field=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
                     self.verify(saved)
 
+    def test_requires_one_movement_entry_for_b_immediately_before_the_unit_choice(self):
+        for shape in SHAPES:
+            self.arrange(shape)
+            saved = self.prepare()
+            for player, data in self.players.items():
+                entry = data.events[-2]
+                for obj, field, value in (
+                    (entry, "event_type", "timing_window_resolved"),
+                    (data.events[-1], "event_type", "movement_phase_entered"),
+                    (entry["payload"], "active_player_id", A), (entry["payload"], "phase", "shooting"),
+                    (entry["payload"], "game_id", "other"), (entry["payload"], "battle_round", True),
+                ):
+                    with self.subTest(shape=shape, player=player, field=field), patch.dict(
+                            obj, {field: value}), self.assertRaises(SystemExit):
+                        self.verify(saved)
+
     def test_stale_cross_viewer_or_spent_cp_and_later_choices_fail_verification(self):
         self.arrange("oval")
         saved = self.prepare()
@@ -275,7 +293,7 @@ class VehicleAdvance(unittest.TestCase):
             (self.b.after["pending_decision"], "actor_id", A), (events[-1]["payload"], "request_id", "late"),
             (self.b.after["public_command_point_ledgers"][1], "command_points", 0),
             (self.b.after["public_command_point_ledgers"][0]["transactions"][0], "amount", 8),
-            (self.a.events[-3]["payload"], "applied_amount", 0),
+            (self.a.events[-4]["payload"], "applied_amount", 0),
         ):
             with self.subTest(field=key), patch.dict(obj, {key: value}), self.assertRaises(SystemExit):
                 self.verify(saved)
