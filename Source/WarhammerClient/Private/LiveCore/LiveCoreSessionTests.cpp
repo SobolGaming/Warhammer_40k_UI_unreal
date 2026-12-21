@@ -3042,6 +3042,178 @@ bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreReserveMovementTest,
+    "Warhammer.LiveCore.Unit.Movement.ReserveAction494", LiveSessionTestFlags)
+bool FLiveCoreReserveMovementTest::RunTest(const FString& Parameters)
+{
+    // Synthetic finite decisions over the committed Movement board. No preceding unit selection.
+    FString Text, Error;
+    E01::FReadError ParseError;
+    TSharedPtr<FJsonObject> Root, Pending;
+    const FString Decision = TEXT(R"({
+        "schema_version":"decision-request-view-v6-viewer-identities","actor_id":"player-a",
+        "decision_type":"select_movement_action","is_parameterized":false,
+        "payload":{"game_id":"game-1","battle_round":1,"phase":"movement","active_player_id":"player-a",
+            "source_rule_id":"gw-11e-core-rules:movement-phase:move-units-step"},
+        "options":[{"option_id":"remain_stationary","label":"Remain Stationary",
+            "payload":{"movement_phase_action":"remain_stationary","unit_location":"strategic_reserves",
+                "movement_inches":0,"model_movements":[],"witness":null}}],
+        "interaction":{"schema_version":"interaction-descriptor-v2-variants","interaction_kind":"finite_option_list",
+            "submission_kind":"finite","proposal_kind":null,"required_inputs":["selected_option"],
+            "display_hints":{"confirm_label":"Confirm Option","decline_label":null},
+            "submission_variants":[{"variant_id":"finite_option","interaction_kind":"finite_option_list",
+                "display_label":"Confirm Option","required_inputs":["selected_option"],"proposal_schema_ref":null}],
+            "constraints":{"candidate_option_ids":["remain_stationary"],"entity_kinds":[],
+                "minimum_selections":1,"maximum_selections":1,"exact_model_count":null,
+                "maximum_distance_in":null,"minimum_enemy_distance_in":null,"placement_kinds":[],
+                "must_preserve_coherency":null,"may_enter_engagement_range":null,
+                "submission_schema_ref":"finite-submission.schema.json","proposal_schema_ref":null}}})");
+    if (!Load(*this, TEXT("wire/movement_before/playerA.json"), Text) ||
+        !E01::ParseObject(Text, Root, ParseError) || !E01::ParseObject(Decision, Pending, ParseError))
+    { AddError(TEXT("Invalid synthetic reserve action control")); return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto BoardUI = Board->GetObjectField(TEXT("interaction"));
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    const auto Request = Pending->GetObjectField(TEXT("payload"));
+    const auto Option = Pending->GetArrayField(TEXT("options"))[0]->AsObject();
+    const auto Choice = Option->GetObjectField(TEXT("payload"));
+    Root->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    View->SetStringField(TEXT("game_id"), TEXT("game-1"));
+    View->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    View->SetNumberField(TEXT("battle_round"), 1);
+    View->SetObjectField(TEXT("pending_decision"), Pending);
+    View->SetField(TEXT("pending_proposal"), MakeShared<FJsonValueNull>());
+    View->SetArrayField(TEXT("nested_interaction_requests"), {});
+    BoardUI->SetArrayField(TEXT("legal_candidate_refs"), {});
+
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    using EProfile = LiveCoreProtocol::ECoreProfile;
+    auto Read = [&](EProfile Profile = EProfile::Core494)
+    {
+        return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error,
+            TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, Profile);
+    };
+    auto Str = [](const FString& Id) { return MakeShared<FJsonValueString>(Id); };
+    auto Select = [&](const FString& Id, TCHAR Suffix)
+    {
+        const FString Alias = TEXT("view-request-") + FString::ChrN(64, Suffix);
+        Pending->SetStringField(TEXT("request_id"), Alias);
+        BoardUI->SetStringField(TEXT("request_id"), Alias);
+        Request->SetStringField(TEXT("unit_instance_id"), Id);
+        Choice->SetStringField(TEXT("unit_instance_id"), Id);
+        BoardUI->SetArrayField(TEXT("selected_or_acting_entity_ids"), {Str(Id)});
+        UI->SetArrayField(TEXT("selected_entity_ids"), {Str(Id)});
+        Units->GetObjectField(Id)->SetStringField(TEXT("unit_display_name"), TEXT("Same name"));
+    };
+    auto PlainAction = [&]()
+    {
+        return State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions &&
+            State.Options.Num() == 1 && State.Options[0].bAvailable && !State.Options[0].OfferedUnit &&
+            State.Options[0].Id.Equals(TEXT("remain_stationary"), ESearchCase::CaseSensitive) &&
+            State.FiniteOptionLabel(0).Equals(TEXT("Remain Stationary"), ESearchCase::CaseSensitive);
+    };
+    const FString Strategic = TEXT("army-alpha:strategic-reserve-unit");
+    const FString Deep = TEXT("army-alpha:deep-strike-unit");
+    Select(Strategic, TEXT('a'));
+    if (!TestTrue(TEXT("The single Strategic Reserves model stays off the board"),
+        Read() && PlainAction() && State.Models.Num() == 10 && State.UnplacedModelCount == 4 &&
+        State.ReserveMovementSummary().Equals(TEXT("Same name\n") + Strategic +
+            TEXT("\nStrategic Reserves   /   1 model\nRemain Stationary leaves this unit off-board."), ESearchCase::CaseSensitive)))
+    { return false; }
+    Select(Deep, TEXT('b'));
+    const FString Expected = TEXT("Same name\n") + Deep + TEXT("\nDeep Strike   /   3 models\nRemain Stationary leaves this unit off-board.");
+    if (!TestTrue(TEXT("The latest request and model records distinguish the other reserve despite identical labels"),
+        Read() && PlainAction() && State.ReserveMovementSummary().Equals(Expected, ESearchCase::CaseSensitive))) { return false; }
+    const FString Wire = LiveCoreProtocol::MakeFiniteCommand(State.SessionId, TEXT("cmd-stay"), State.SessionRevision,
+        State.RequestId, State.Options[0].Id);
+    E01::FCommandEnvelope Envelope;
+    if (!TestTrue(TEXT("Only the current request and untouched option go to Core"),
+        E01::ReadCommandEnvelope(Wire, Envelope, ParseError, E01::EWireProfile::Contract49) && Envelope.RequestId.IsSet() &&
+        Envelope.RequestId->Equals(State.RequestId, ESearchCase::CaseSensitive) &&
+        Envelope.Json->GetObjectField(TEXT("submission"))->Values.Num() == 2 &&
+        Envelope.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")).Equals(
+            TEXT("remain_stationary"), ESearchCase::CaseSensitive))) { return false; }
+
+    auto Stale = [&](const TCHAR* Label, auto Change)
+    {
+        auto Copy = State;
+        Change(Copy);
+        TestTrue(Label, Copy.ReserveMovementSummary().IsEmpty());
+    };
+    Stale(TEXT("Refresh"), [](auto& S) { S.bBusy = true; });
+    Stale(TEXT("Uncertain command"), [](auto& S) { S.bUnknown = true; });
+    Stale(TEXT("Handoff curtain"), [](auto& S) { S.bHandoffPending = true; });
+    Stale(TEXT("New viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Stale(TEXT("Different session"), [](auto& S) { S.SessionId += TEXT("-other"); });
+    Stale(TEXT("Other phase"), [](auto& S) { S.Phase = TEXT("battle / shooting"); });
+    Stale(TEXT("New request"), [](auto& S) { S.RequestId += TEXT("-other"); });
+    Stale(TEXT("Receipt before projection"), [](auto& S) { ++S.SessionRevision; });
+    Stale(TEXT("Same-revision redelivery"), [](auto& S) { ++S.ProjectionVersion; });
+    Stale(TEXT("Stale button"), [](auto& S) { S.Options[0].Id = TEXT("ingress"); });
+    Stale(TEXT("Dispatch clears details"), [](auto& S) { LiveCoreProtocol::InvalidateDecisionPresentation(S); });
+
+    auto Omit = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Field,
+        const TSharedPtr<FJsonValue>& Replacement)
+    {
+        const auto Saved = Row->TryGetField(Field);
+        Row->SetField(Field, Replacement);
+        TestTrue(Label, Read() && PlainAction() && State.ReserveMovementSummary().IsEmpty());
+        if (Saved) { Row->SetField(Field, Saved); } else { Row->RemoveField(Field); }
+    };
+    const auto Card = Units->GetObjectField(Deep);
+    const auto& Members = Card->GetArrayField(TEXT("model_instance_ids"));
+    if (!TestEqual(TEXT("Synthetic squad size"), Members.Num(), 3)) { return false; }
+    const auto Member = Models->GetObjectField(Members[0]->AsString());
+    const auto Detail = View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Members[0]->AsString());
+    const auto Context = Member->GetObjectField(TEXT("state_context"));
+    Omit(TEXT("Other game"), Root, TEXT("game_id"), Str(TEXT("game-2")));
+    Omit(TEXT("Inactive viewer"), View, TEXT("active_player_id"), Str(TEXT("player-b")));
+    Omit(TEXT("Round disagreement"), Request, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Omit(TEXT("Unrelated rule"), Request, TEXT("source_rule_id"), Str(TEXT("other")));
+    Omit(TEXT("Stale board"), BoardUI, TEXT("request_id"), Str(TEXT("previous")));
+    Omit(TEXT("Board selected a different unit"), BoardUI, TEXT("selected_or_acting_entity_ids"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(Strategic)}));
+    Omit(TEXT("Different candidate"), UI->GetObjectField(TEXT("constraints")), TEXT("candidate_option_ids"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Str(TEXT("ingress"))}));
+    Omit(TEXT("Case-sensitive unit identity"), Choice, TEXT("unit_instance_id"), Str(Deep.ToUpper()));
+    Omit(TEXT("Embarked stationary action"), Choice, TEXT("unit_location"), Str(TEXT("embarked")));
+    Omit(TEXT("Nonstationary payload"), Choice, TEXT("movement_inches"), MakeShared<FJsonValueNumber>(1));
+    Omit(TEXT("Hidden unit"), Card, TEXT("visible_status"), Str(TEXT("hidden")));
+    Omit(TEXT("Redacted member"), Detail->GetObjectField(TEXT("redaction")), TEXT("hidden"), MakeShared<FJsonValueBoolean>(true));
+    Omit(TEXT("Partial membership"), Card, TEXT("model_instance_ids"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Members[0]}));
+    Omit(TEXT("Opponent member"), Member, TEXT("owner_player_id"), Str(TEXT("player-b")));
+    Omit(TEXT("Different rules unit"), Member, TEXT("rules_unit_instance_id"), Str(Strategic));
+    Omit(TEXT("Split group"), Member, TEXT("split_origin"), MakeShared<FJsonValueNull>());
+    Omit(TEXT("Mixed locations"), Member, TEXT("state"), Str(TEXT("undeployed")));
+    Omit(TEXT("Mixed reserve types"), Context, TEXT("reserve_kind"), Str(TEXT("strategic_reserves")));
+    Omit(TEXT("Unexpected carrier"), Context, TEXT("transport_unit_instance_id"), Str(TEXT("carrier")));
+
+    const auto Original = Pending->GetArrayField(TEXT("options"));
+    const auto Ingress = MakeShared<FJsonObject>();
+    Ingress->SetStringField(TEXT("option_id"), TEXT("ingress"));
+    Ingress->SetStringField(TEXT("label"), TEXT("Ingress"));
+    Pending->SetArrayField(TEXT("options"), {Original[0], MakeShared<FJsonValueObject>(Ingress)});
+    TestTrue(TEXT("An alternative action leaves both buttons intact without the opening description"),
+        Read() && State.Options.Num() == 2 && State.Options[0].bAvailable && State.Options[1].bAvailable &&
+        State.Options[1].Id == TEXT("ingress") && State.ReserveMovementSummary().IsEmpty());
+    Pending->SetArrayField(TEXT("options"), Original);
+    TestTrue(TEXT("Fresh view recovers"), Read() && State.ReserveMovementSummary() == Expected);
+    TestTrue(TEXT("Default profile keeps the original presentation"),
+        Read(EProfile::Core493) && PlainAction() && State.ReserveMovementSummary().IsEmpty());
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    TestTrue(TEXT("Waiting clears details"), Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+        State.Options.IsEmpty() && State.ReserveMovementSummary().IsEmpty());
+    Pending->SetStringField(TEXT("decision_type"), TEXT("hidden_decision"));
+    TestTrue(TEXT("Hidden request reveals nothing"), Read() && State.RequestId.IsEmpty() && State.ReserveMovementSummary().IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreShootingUnitProjectionTest, "Warhammer.LiveCore.Unit.Shooting.UnitProjection", LiveSessionTestFlags)
 bool FLiveCoreShootingUnitProjectionTest::RunTest(const FString& Parameters)
 {

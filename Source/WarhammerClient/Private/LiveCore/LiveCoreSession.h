@@ -27,6 +27,19 @@ struct FLiveCoreReserveFigures
     int64 Limit = 0;
 };
 
+// Read-only context for the single stationary option. Never used for submission or board focus.
+struct FLiveCoreReserveMovement
+{
+    FString SessionId;
+    FString RequestId;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    FString UnitId;
+    FString UnitName;
+    FString ReserveKind;
+    int32 ModelCount = 0;
+};
+
 struct FLiveCoreOption
 {
     FString Id;
@@ -42,6 +55,7 @@ struct FLiveCoreOption
     bool bShowShootingUnitId = false;
     // Only the verified 49.4 completion carries these IDs. This never gives it board focus.
     TArray<FString> SkippedShootingUnitIds = {};
+    TSharedPtr<const FLiveCoreReserveMovement> ReserveMovement = {};
 
     bool OffersDesperateEscape() const;
 };
@@ -973,6 +987,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreWeaponGroups> WeaponGroups;
     bool bEndTurnScoring = false;
     TOptional<FLiveCoreActionPrompt> SetupPrompt(bool bCanHandOff, bool bSuggestZones) const;
+    FString ReserveMovementSummary() const;
     bool HasAvailableOption(const FString& OptionId) const;
     FString FiniteOptionLabel(int32 Index) const;
     TArray<FLiveCoreOption> Options;
