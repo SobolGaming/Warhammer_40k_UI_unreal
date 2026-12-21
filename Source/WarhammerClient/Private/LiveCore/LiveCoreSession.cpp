@@ -9826,7 +9826,8 @@ static bool Mentions(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJson
     // army ID downgrade this two-Warlord board to unguarded buttons.
     for (const auto& Roster : State.PublicArmyRosters)
     {
-        if (Roster.UnitSelectionIds.Num() > 1) { return false; }
+        if (Roster.UnitSelectionIds.Num() > 1 && (State.Models.Num() > 2 || State.UnplacedModelCount > 0))
+        { return false; }
         if (Roster.UnitSelectionIds.Num() != 1) { continue; }
         const FString UnitId = Roster.ArmyId + TEXT(":") + Roster.UnitSelectionIds[0];
         if (!Exact(UnitId, Exact(Roster.PlayerId, TEXT("player-a")) ? TEXT("court-a:fulgrim") : Enemy) &&
@@ -9843,7 +9844,9 @@ static bool Mentions(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJson
 static bool MatchesBoard(const FLiveCoreState& State, const FLiveCorePunishment& Offer)
 {
     const auto& Points = State.PublicPoints;
-    if (!Points || Points->CommandA != 1 || Points->CommandB != 1 || Points->VictoryA || Points->VictoryB ||
+    // The choice is free. Bind the public ledgers to this delivery, but let
+    // Core decide when to issue it regardless of balances or detachment.
+    if (!Points ||
         !Exact(Points->SessionId, Offer.SessionId) || !Exact(Points->ViewerPlayerId, Offer.ViewerId) ||
         Points->Revision != Offer.Revision || Points->ProjectionVersion != Offer.ProjectionVersion ||
         State.Models.Num() != 2 || State.UnplacedModelCount || !State.bHasPublicArmyRosters ||
@@ -9856,11 +9859,10 @@ static bool MatchesBoard(const FLiveCoreState& State, const FLiveCorePunishment&
         const auto* Model = State.Models.FindByPredicate([Player](const auto& M) { return Exact(M.OwnerPlayerId, Player); });
         if (!Roster || !Exact(Roster->FactionId, TEXT("emperors-children")) ||
             !Exact(Roster->ArmyId, bA ? TEXT("court-a") : TEXT("court-b")) ||
-            (bA && (Roster->DetachmentIds.Num() != 1 || !Exact(Roster->DetachmentIds[0], TEXT("coterie-of-the-conceited")))) ||
             !Roster->Warlord || Roster->Warlord->ModelIndex != 1 || !Exact(Roster->Warlord->ModelProfileId, Pledge::ProfileId) ||
             Roster->UnitSelectionIds.Num() != 1 || !Exact(Roster->UnitSelectionIds[0], TEXT("fulgrim")) ||
             !Exact(Roster->Warlord->UnitSelectionId, Roster->UnitSelectionIds[0]) ||
-            !Model || !Model->Wounds || Model->Wounds->Starting != 16 || Model->Wounds->Remaining != 16 ||
+            !Model || !Model->Wounds || Model->Wounds->Starting != 16 || Model->Wounds->Remaining <= 0 ||
             !Exact(Model->PlacedUnitId, bA ? TEXT("court-a:fulgrim") : Enemy) ||
             Exact(Model->Id, Offer.ModelId) == bA) { return false; }
     }
@@ -9914,7 +9916,8 @@ static TSharedPtr<const FLiveCorePunishment> Read(const TSharedPtr<FJsonObject>&
         !ScoringAlias(State.RequestId, TEXT("view-request-")) || !Exact(State.ViewerPlayerId, TEXT("player-a")) ||
         !IsString(View, TEXT("stage"), TEXT("battle")) || !Null(View, TEXT("current_setup_step")) ||
         !IsString(View, TEXT("current_battle_phase"), TEXT("command")) || !MatchesInteger(View, TEXT("battle_round"), 1) ||
-        !ExactStrings(View, TEXT("player_ids"), {TEXT("player-a"), TEXT("player-b")}) ||
+        (!ExactStrings(View, TEXT("player_ids"), {TEXT("player-a"), TEXT("player-b")}) &&
+            !ExactStrings(View, TEXT("player_ids"), {TEXT("player-b"), TEXT("player-a")})) ||
         !IsString(View, TEXT("active_player_id"), *State.ViewerPlayerId) || !Null(View, TEXT("pending_proposal")) ||
         !ExactStrings(View, TEXT("nested_interaction_requests"), {}) || !Assigned(Object(View, TEXT("mission_setup"))) ||
         !IsString(Board, TEXT("request_id"), *State.RequestId) || Board->Values.Num() != 5 ||

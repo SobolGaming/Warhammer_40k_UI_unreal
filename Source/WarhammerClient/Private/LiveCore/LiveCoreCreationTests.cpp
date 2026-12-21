@@ -1535,6 +1535,18 @@ bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
     TestTrue(TEXT("Other enemy rosters retain their finite choice"),
         Read(State, Wire.Replace(TEXT("court-b"), TEXT("court-beta"), ESearchCase::CaseSensitive)) && Generic());
 
+    const FString Court = Wire.Replace(TEXT(R"("detachment_ids":["coterie-of-the-conceited"])"),
+        TEXT(R"("detachment_ids":["court-of-the-phoenician","spectacle-of-slaughter"])"));
+    TestTrue(TEXT("The December Court can receive the same mission choice"),
+        Court != Wire && Read(State, Court) && State.CurrentPunishment());
+    const FString Reversed = Wire.Replace(TEXT(R"("player_ids":["player-a","player-b"])"),
+        TEXT(R"("player_ids":["player-b","player-a"])"));
+    TestTrue(TEXT("Roster order does not determine the active player"),
+        Reversed != Wire && Read(State, Reversed) && State.CurrentPunishment());
+    const FString Spent = Wire.Replace(TEXT(R"("command_points":1)"), TEXT(R"("command_points":0)"));
+    TestTrue(TEXT("A free choice does not require a specific balance"),
+        Spent != Wire && Read(State, Spent) && State.CurrentPunishment());
+
     const auto Block = [&](const TCHAR* Before, const TCHAR* After)
     {
         const FString Changed = Wire.Replace(Before, After, ESearchCase::CaseSensitive);
@@ -1588,7 +1600,10 @@ bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
         TEXT(R"("model_instance_id":"model-b","owner_player_id":"player-a")"));
     Block(TEXT(R"("warlord_selection":{"unit_selection_id":"fulgrim")"),
         TEXT(R"("warlord_selection":{"unit_selection_id":"other")"));
-    Block(TEXT(R"("command_points":1)"), TEXT(R"("command_points":0)"));
+    Block(TEXT(R"("command_points":1)"), TEXT(R"("command_points":null)"));
+    Block(TEXT(R"("player_ids":["player-a","player-b"])"), TEXT(R"("player_ids":["player-a","player-a"])"));
+    Block(TEXT(R"("unit_selections":[)"), TEXT(R"("unit_selections":[{"unit_selection_id":"phantom"},)"));
+    Block(TEXT(R"("wounds_remaining":16)"), TEXT(R"("wounds_remaining":0)"));
     return true;
 }
 
@@ -1984,6 +1999,16 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         if (bPunishment)
         {
             const auto Original = State;
+            const FString Inconsistent = LiveCorePunishmentTest::Projection()
+                .Replace(TEXT(R"("unit_selections":[)"), TEXT(R"("unit_selections":[{"unit_selection_id":"phantom"},)"))
+                .Replace(TEXT("Select court-b:fulgrim"), TEXT("Select court-a:fulgrim"));
+            if (!Test.TestTrue(TEXT("A stray roster row cannot restore a conflicting target"),
+                LiveCorePledgeTest::Read(State, Inconsistent) && State.Options.IsEmpty() &&
+                State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedPunishment)) { return false; }
+            Client->SelectOfferedOption(Selected);
+            if (!Test.TestTrue(TEXT("A stale click sends no POST for the inconsistent offer"),
+                Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty())) { return false; }
+            State = Original;
             const auto RejectStale = [&]()
             {
                 const FString Choice = State.Options[0].Id;
