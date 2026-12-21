@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
+#include "LiveCore/LiveCoreDeploymentDraft.h"
 #include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreSnap494TestAccess.h"
 #include "Misc/AutomationTest.h"
@@ -73,7 +74,54 @@ constexpr FStep Reply494[] = {
 constexpr int32 RoundActionCount = TurnActionCount + static_cast<int32>(UE_ARRAY_COUNT(Reply494));
 static_assert(TurnActionCount == 21 && RoundActionCount == 25);
 
-enum class EStop { NormalMove, OpeningTurn, OpeningRound };
+enum class EStop { NormalMove, OpeningTurn, OpeningRound, Match };
+
+constexpr const TCHAR* MovementAction = TEXT("select_movement_action");
+constexpr const TCHAR* Placement = TEXT("submit_placement_proposal");
+constexpr const TCHAR* Ingress = TEXT("ingress");
+constexpr const TCHAR* Stationary = TEXT("remain_stationary");
+constexpr int32 MatchActionCount = 75;
+
+struct FMatchStep
+{
+    FStep Decision;
+    int32 Round;
+    const TCHAR* Owner;
+    const TCHAR* Reserve = nullptr;
+};
+
+// This is a fixed test script. Never advance past a missing or different offer.
+TArray<FMatchStep> RemainingTurns()
+{
+    TArray<FMatchStep> Result;
+    for (int32 Round = 2; Round <= 5; ++Round)
+    {
+        const auto AddA = [&](const TCHAR* Request, const TCHAR* Option)
+        { Result.Add(FMatchStep{{A, Request, Option}, Round, A}); };
+        if (Round == 2)
+        {
+            for (const TCHAR* Unit : {Strategic, DeepStrike})
+            {
+                AddA(UnitChoice, Unit);
+                Result.Add(FMatchStep{{A, MovementAction, Ingress}, Round, A, Unit});
+                Result.Add(FMatchStep{{A, Placement, nullptr}, Round, A, Unit});
+            }
+        }
+        AddA(UnitChoice, ScoutsA);
+        AddA(MovementAction, Stationary);
+        if (Round > 2)
+        {
+            AddA(UnitChoice, DeepStrike);
+            AddA(MovementAction, Stationary);
+            AddA(UnitChoice, Strategic);
+            AddA(MovementAction, Stationary);
+        }
+        Result.Add(FMatchStep{{B, Reaction, nullptr}, Round, A});
+        AddA(ShootingChoice, CompleteShooting);
+        for (const auto& Step : Reply494) { Result.Add(FMatchStep{Step, Round, B}); }
+    }
+    return Result;
+}
 
 bool Same(const FString& Actual, const FString& Expected)
 {
@@ -97,6 +145,7 @@ bool ControlsCleared(const FLiveCoreState& State)
         State.RequestType.IsEmpty() && State.Options.IsEmpty() && !State.Deployment && !State.PublicPoints &&
         !State.Overwatch && !State.Counteroffensive && !State.HeroicIntervention && !State.Shooting && !State.Melee &&
         !State.BattleTurn && !State.HeroicCharge && !State.HeroicChargeRoll && !State.Blessings &&
+        !State.FinalResult && FinalResultSummary(State).IsEmpty() &&
         !State.DeploymentZones && !State.bHasPublicArmyRosters && State.PublicArmyRosters.IsEmpty() &&
         !CanInspect(State) && PlacedUnitRows(State).IsEmpty();
 }
@@ -119,17 +168,22 @@ class FFreshPathCheck final : public IAutomationLatentCommand
 public:
     FFreshPathCheck(FAutomationTestBase* InTest, FString InEndpoint, EStop InStop = EStop::NormalMove)
         : Test(InTest), Endpoint(MoveTemp(InEndpoint)), Started(FPlatformTime::Seconds()), Stop(InStop),
-          bCore494(InStop != EStop::NormalMove) {}
+          bCore494(InStop != EStop::NormalMove)
+    {
+        if (Stop == EStop::Match) { Later = RemainingTurns(); }
+    }
 
     virtual bool Update() override
     {
         if (!Session)
         {
+            if (Stop == EStop::Match && RoundActionCount + Later.Num() != MatchActionCount)
+            { Test->AddError(TEXT("Unexpected match script length.")); return true; }
             Session = FLiveCoreSession::Create();
             Session->CreateAndStart(Endpoint);
             return false;
         }
-        if (FPlatformTime::Seconds() - Started > (bCore494 ? 420.0 : 240.0))
+        if (FPlatformTime::Seconds() - Started > (Stop == EStop::Match ? 900.0 : (bCore494 ? 420.0 : 240.0)))
         { return Finish(TEXT("Timed out. Discard the disposable game without retrying.")); }
         const auto& State = Session->GetState();
         if (bStale || Requests.bUnexpected) { return Finish(TEXT("Unexpected request or stale presentation.")); }
@@ -149,8 +203,8 @@ public:
         if (bCore494 && (!Id.StartsWith(TEXT("session-unreal-live-"), ESearchCase::CaseSensitive) ||
             !FLiveCoreSnap494TestAccess::SameGame(*Session, Id.RightChop(FCString::Strlen(TEXT("session-"))))))
         { return Finish(TEXT("Expected the original client-created game.")); }
-        if (!Same(State.SessionId, Id) || !BoardMatches(State))
-        { return Finish(TEXT("The projected game, Scout poses or board inventory changed unexpectedly.")); }
+        if (!Same(State.SessionId, Id) || !BoardMatches(State) || Arrival.Offer || !Arrival.Poses.IsEmpty())
+        { return Finish(TEXT("Unexpected game, model state or stale arrival review.")); }
 
         if (bAwaitingResult)
         {
@@ -169,21 +223,26 @@ public:
             !FormerSurfacesHidden(State))
         { return Finish(TEXT("A new viewer inherited a receipt, action count or inspectable selection.")); }
 
-        // One POST and projection per command, one metadata and projection read per handoff.
-        if (Requests.Posts != Completed || Requests.ProjectionsAfterPost != Completed + Handoffs ||
-            Requests.RequestsSeen != 2 * (Completed + Handoffs))
+        // The final command requires one more metadata GET to confirm the completed projection.
+        // Each handoff, refresh and reopen adds one metadata GET and one projection GET.
+        const int32 Deliveries = Completed + Handoffs + Readbacks;
+        if (Requests.Posts != Completed || Requests.ProjectionsAfterPost != Deliveries ||
+            Requests.RequestsSeen != 2 * Deliveries + (Completed == MatchActionCount ? 1 : 0))
         { return Finish(TEXT("Unexpected number of commands or refreshed projections.")); }
         const bool bOwnMissionChosen = Completed >= (Same(Viewer, A) ? 1 : 2);
         if (bOwnMissionChosen ? !Same(State.MissionSummary, TEXT("fixed: assassination, bring_it_down"))
                               : !State.MissionSummary.IsEmpty())
         { return Finish(TEXT("Unexpected mission disclosure for this viewer.")); }
 
+        const int32 LaterIndex = Completed - RoundActionCount;
+        if (Stop == EStop::Match && Completed == MatchActionCount) { return CheckFinal(State); }
+        const FMatchStep* Current = Later.IsValidIndex(LaterIndex) ? &Later[LaterIndex] : nullptr;
         if (bCore494 && Completed >= ActionCount)
         {
-            if (!TurnProjection(State))
-            { return Finish(TEXT("Unexpected phase, points, Scout condition or controls after the Normal Move.")); }
+            if (!TurnProjection(State, Current))
+            { return Finish(TEXT("Unexpected turn, phase, points, model condition or controls.")); }
             if (Completed == TurnActionCount && Stop == EStop::OpeningTurn) { return FinishTurn(State); }
-            if (Completed == RoundActionCount) { return FinishRound(State); }
+            if (Completed == RoundActionCount && Stop == EStop::OpeningRound) { return FinishRound(State); }
         }
         else if (Completed == ActionCount)
         {
@@ -201,7 +260,7 @@ public:
             return Finish(nullptr);
         }
 
-        const auto& Next = Completed < ActionCount ? Steps[Completed] :
+        const auto& Next = Current ? Current->Decision : Completed < ActionCount ? Steps[Completed] :
             Completed < TurnActionCount ? Turn494[Completed - ActionCount] : Reply494[Completed - TurnActionCount];
         if (!Same(Viewer, Next.Player))
         {
@@ -216,10 +275,19 @@ public:
         }
         if (!Same(State.RequestType, Next.Request) || State.RequestId.IsEmpty())
         { return Finish(TEXT("Core did not offer the next expected decision.")); }
-        if (Same(Next.Request, UnitChoice) && !CheckUnits(State, Next.Option))
+        if (Stop == EStop::Match)
+        {
+            auto& Answered = Same(Viewer, A) ? AnsweredA : AnsweredB;
+            if (Answered.Contains(State.RequestId))
+            { return Finish(TEXT("This player has already submitted for this request.")); }
+            Answered.Add(State.RequestId);
+        }
+        if (Same(Next.Request, UnitChoice) &&
+            !(Current && Same(Viewer, A) ? LaterUnits(State, LaterIndex) : CheckUnits(State, Next.Option)))
         { return Finish(TEXT("Unexpected Movement units or reserve membership for this player.")); }
-        if (Same(Next.Request, ShootingChoice) && !ShootingChoices(State, Same(Viewer, A) ? ScoutsA : ScoutsB))
-        { return Finish(TEXT("Expected this player's Scouts and the option to skip exactly that unit.")); }
+        if (Same(Next.Request, ShootingChoice) && !(Current && Same(Viewer, A)
+            ? SkipPlacedUnits(State) : ShootingChoices(State, Same(Viewer, A) ? ScoutsA : ScoutsB)))
+        { return Finish(TEXT("Expected this player's units and the option to skip exactly those offered.")); }
         Before = State.ProjectionRevision;
         PreviousRequest = State.RequestId;
         ReceiptStatus = 0;
@@ -227,7 +295,14 @@ public:
         bAwaitingResult = true;
         if (Next.Option)
         {
-            const int32 Index = Choice(State, Next.Option);
+            int32 Index = Choice(State, Next.Option);
+            if (Current && Current->Reserve && Same(Next.Option, Ingress) && Same(Current->Reserve, DeepStrike))
+            {
+                // The public contract also permits distinct method IDs. Use the issued Deep Strike choice.
+                const int32 Deep = Choice(State, TEXT("ingress:deep_strike"));
+                if (Deep != INDEX_NONE && Index != INDEX_NONE) { return Finish(TEXT("Ambiguous Ingress choices.")); }
+                if (Deep != INDEX_NONE) { Index = Deep; }
+            }
             if (State.DecisionPresentation != Presentation::FiniteOptions || State.Deployment || Index == INDEX_NONE)
             { return Finish(TEXT("Missing current finite option.")); }
             if (Same(Next.Request, TEXT("select_reserve_declaration")))
@@ -239,13 +314,13 @@ public:
                 { return Finish(TEXT("Expected the offered reserve contribution and updated total before submission.")); }
                 ReservedPoints = Figures->After;
             }
-            if (Same(Next.Option, TEXT("remain_stationary")) && Same(Viewer, B))
+            if (Same(Next.Option, Stationary) && (Current || Same(Viewer, B)))
             {
                 if (State.Options[Index].ReserveMovement || !State.ReserveMovementSummary().IsEmpty() ||
                     !Same(State.FiniteOptionLabel(Index), TEXT("Remain Stationary")))
-                { return Finish(TEXT("Expected B's placed Scouts to stay without A's reserve details.")); }
+                { return Finish(TEXT("Expected a placed unit to stay without any reserve details.")); }
             }
-            else if (Same(Next.Option, TEXT("remain_stationary")))
+            else if (Same(Next.Option, Stationary))
             {
                 const bool bDeep = Completed == ActionCount + 1;
                 const auto& Unit = State.Options[Index].ReserveMovement;
@@ -266,6 +341,11 @@ public:
                 !Session->DeclineStratagem(*Offer))
             { return Finish(TEXT("Expected the reacting player's current Fire Overwatch decline.")); }
         }
+        else if (Same(Next.Request, Placement))
+        {
+            if (!Current || !Current->Reserve || !SubmitArrival(State, Current->Reserve))
+            { return Finish(TEXT("Expected a reviewed placement for the selected reserve group.")); }
+        }
         else if (!SubmitGroup(State, Same(Next.Request, TEXT("submit_movement_proposal"))))
         { return Finish(TEXT("Expected one matching five-Scout ground submission.")); }
         if (!State.bBusy || !ControlsCleared(State) || Session->CanBeginPlayerHandoff() ||
@@ -275,39 +355,42 @@ public:
     }
 
 private:
-    bool TurnProjection(const FLiveCoreState& State) const
+    bool PointsMatch(const FLiveCoreState& State, int32 CP) const
     {
-        const bool bRoundTwo = Completed == RoundActionCount;
-        const bool bTurnB = Completed >= TurnActionCount && !bRoundTwo;
-        const bool bEndingShooting = Completed == TurnActionCount - 1 || Completed == RoundActionCount - 1;
-        const bool bReaction = Completed == TurnActionCount - 2 || Completed == RoundActionCount - 2;
+        const auto& Points = State.PublicPoints;
+        return Points && Same(Points->SessionId, Id) && Same(Points->ViewerPlayerId, Viewer) &&
+            Points->Revision == State.ProjectionRevision && Points->ProjectionVersion == State.ProjectionVersion &&
+            Points->CommandA == CP && Points->CommandB == CP && Points->VictoryA == 0 && Points->VictoryB == 0;
+    }
+
+    bool TurnProjection(const FLiveCoreState& State, const FMatchStep* Current) const
+    {
+        const int32 Round = Current ? Current->Round : (Completed == RoundActionCount ? 2 : 1);
+        const bool bTurnB = Current ? Same(Current->Owner, B) :
+            Completed >= TurnActionCount && Completed < RoundActionCount;
+        const bool bEndingShooting = Current ? Same(Current->Decision.Request, ShootingChoice) :
+            Completed == TurnActionCount - 1 || Completed == RoundActionCount - 1;
+        const bool bReaction = Current ? Same(Current->Decision.Request, Reaction) :
+            Completed == TurnActionCount - 2 || Completed == RoundActionCount - 2;
+        const bool bArrival = Current && Same(Current->Decision.Request, Placement);
         const TCHAR* Owner = bTurnB ? B : A;
         const TCHAR* Actor = bReaction ? (bTurnB ? A : B) : Owner;
-        const int32 CP = bRoundTwo ? 3 : (bTurnB ? 2 : 1);
-        if (Stop == EStop::OpeningRound)
+        if (Stop == EStop::OpeningRound || Stop == EStop::Match)
         {
             const FString Header = FString::Printf(TEXT("PLAYER %s   /   R%d   /   TURN %s   /   ACT %s"),
-                Same(Viewer, A) ? TEXT("A") : TEXT("B"), bRoundTwo ? 2 : 1,
+                Same(Viewer, A) ? TEXT("A") : TEXT("B"), Round,
                 Same(Owner, A) ? TEXT("A") : TEXT("B"), Same(Actor, A) ? TEXT("A") : TEXT("B"));
             if (!Same(State.PlayerHeader(), Header) || PublicPointsSummary(State).IsEmpty()) { return false; }
         }
-        const auto& Points = State.PublicPoints;
         if (!Same(State.Phase, bEndingShooting ? TEXT("battle / shooting") : TEXT("battle / movement")) ||
-            State.RequestId.IsEmpty() || State.Deployment || State.Counteroffensive || State.HeroicIntervention ||
+            State.RequestId.IsEmpty() || State.Deployment.IsSet() != bArrival || State.Counteroffensive || State.HeroicIntervention ||
             State.Shooting || State.Melee || State.WeaponGroups || State.bDisplayDeclineSnapshot ||
             State.Overwatch.IsValid() != (bReaction && Same(Viewer, Actor)) ||
             (bReaction && !Same(State.RequestType, Reaction)) ||
-            !Points || !Same(Points->SessionId, Id) || !Same(Points->ViewerPlayerId, Viewer) ||
-            Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion ||
-            Points->CommandA != CP || Points->CommandB != CP || Points->VictoryA != 0 || Points->VictoryB != 0 ||
-            State.Models.Num() != 10 || State.UnplacedModelCount != 4 || PlacedUnitRows(State).Num() != 2)
+            !PointsMatch(State, 2 * Round - (bTurnB ? 0 : 1)) || State.FinalResult ||
+            PlacedUnitRows(State).Num() != ExpectedUnitCount())
         { return false; }
-        for (const auto& Model : State.Models)
-        {
-            if (!Model.Wounds || Model.Wounds->Starting != 2 || Model.Wounds->Remaining != 2 ||
-                !Same(Model.PlacedUnitId, Same(Model.OwnerPlayerId, A) ? ScoutsA : ScoutsB)) { return false; }
-        }
-        return true;
+        return Current || (State.Models.Num() == 10 && State.UnplacedModelCount == 4);
     }
 
     static bool ScoutChoice(const FLiveCoreState& State, const TCHAR* Unit)
@@ -332,6 +415,38 @@ private:
         return !End.OfferedUnit && FocusMembers(State, Index).IsEmpty() &&
             End.SkippedShootingUnitIds.Num() == 1 && Same(End.SkippedShootingUnitIds[0], Unit) &&
             Same(State.FiniteOptionLabel(Index), FString(TEXT("End Shooting and skip 1 unit\n")) + Unit);
+    }
+
+    static bool PlacedChoice(const FLiveCoreState& State, const FString& Unit)
+    {
+        const int32 Index = Choice(State, *Unit);
+        const int32 Count = Same(Unit, ScoutsA) ? 5 : Same(Unit, DeepStrike) ? 3 : Same(Unit, Strategic) ? 1 : 0;
+        if (Index == INDEX_NONE || Count == 0 || !State.Options[Index].SkippedShootingUnitIds.IsEmpty() ||
+            FocusMembers(State, Index).Num() != Count) { return false; }
+        for (int32 I = 0; I < State.Models.Num(); ++I)
+        {
+            if ((FocusForModel(State, I) == Index) != Same(State.Models[I].PlacedUnitId, Unit)) { return false; }
+        }
+        return true;
+    }
+
+    static bool SkipPlacedUnits(const FLiveCoreState& State)
+    {
+        const int32 End = Choice(State, CompleteShooting);
+        if (End == INDEX_NONE || State.Options[End].OfferedUnit || !FocusMembers(State, End).IsEmpty() ||
+            !PlacedChoice(State, ScoutsA)) { return false; }
+        // Check every issued shooter, in Core's order. Do not infer eligibility from the board.
+        const auto& Skipped = State.Options[End].SkippedShootingUnitIds;
+        if (Skipped.Num() != State.Options.Num() - 1 || Skipped.IsEmpty()) { return false; }
+        int32 Next = 0;
+        for (int32 Index = 0; Index < State.Options.Num(); ++Index)
+        {
+            if (Index == End) { continue; }
+            const auto& Unit = State.Options[Index].Id;
+            if (!Same(Skipped[Next++], Unit) || !PlacedChoice(State, Unit)) { return false; }
+        }
+        return Same(State.FiniteOptionLabel(End), FString::Printf(TEXT("End Shooting and skip %d unit%s\n%s"),
+            Skipped.Num(), Skipped.Num() == 1 ? TEXT("") : TEXT("s"), *FString::Join(Skipped, TEXT("\n"))));
     }
 
     bool FinishTurn(const FLiveCoreState& State)
@@ -373,6 +488,74 @@ private:
         return Finish(nullptr);
     }
 
+    enum class EFinalRead { OutcomeB, HandoffA, RefreshA, ReopenB, RefreshB };
+
+    bool CheckFinal(const FLiveCoreState& State)
+    {
+        const bool bA = FinalRead == EFinalRead::HandoffA || FinalRead == EFinalRead::RefreshA;
+        const auto& Result = State.FinalResult;
+        const FString Summary = FinalResultSummary(State);
+        if (State.DecisionPresentation != Presentation::GameComplete || !Same(State.Phase, TEXT("complete")) ||
+            State.BattleTurn || !Same(State.PlayerHeader(), bA ? TEXT("PLAYER A") : TEXT("PLAYER B")) ||
+            !State.RequestId.IsEmpty() || !State.RequestType.IsEmpty() || !State.Options.IsEmpty() ||
+            State.Deployment || State.Overwatch || State.Counteroffensive || State.HeroicIntervention ||
+            State.HeroicCharge || State.HeroicChargeRoll || State.Blessings || State.Shooting || State.Melee || State.WeaponGroups ||
+            State.bDisplayDeclineSnapshot || !Session->CanRefresh() || !Session->CanBeginPlayerHandoff() ||
+            State.Models.Num() != 14 || State.UnplacedModelCount != 0 || PlacedUnitRows(State).Num() != 4 ||
+            !PointsMatch(State, 10) || !Result || !FLiveCoreSnap494TestAccess::SameGame(*Session, Result->GameId) ||
+            Result->BattleRound != 5 || !Result->bDraw || Result->VictoryA != 0 || Result->VictoryB != 0 ||
+            Result->RawVictoryA != 0 || Result->RawVictoryB != 0 || Result->ProjectionHash.IsEmpty() ||
+            !Same(Summary, TEXT("Draw    /    Final VP    A 0    B 0")) || !Same(PublicPointsSummary(State), Summary))
+        { return Finish(TEXT("Expected Core's round-five draw, 10 CP each and 14 read-only models.")); }
+
+        // Compare hashes and visible revisions only within the same viewer.
+        if (FinalRead == EFinalRead::OutcomeB)
+        {
+            if (Handoffs != 37 || LocalCount != 1 || !Same(Viewer, B) ||
+                AnsweredA.Num() + AnsweredB.Num() != MatchActionCount)
+            { return Finish(TEXT("Expected B's final committed Shooting completion.")); }
+            FinalB = *Result;
+            FinalRead = EFinalRead::HandoffA;
+            return HandOff(A);
+        }
+        if (Handoffs != 38 || !Same(Viewer, bA ? A : B))
+        { return Finish(TEXT("Unexpected viewer after completion.")); }
+        if (FinalRead == EFinalRead::HandoffA) { FinalA = *Result; }
+        const auto& Original = bA ? FinalA : FinalB;
+        if (Result->Revision != Original.Revision || !Same(Result->ProjectionHash, Original.ProjectionHash))
+        { return Finish(TEXT("A read changed this player's final checkpoint.")); }
+        if (FinalRead == EFinalRead::HandoffA || FinalRead == EFinalRead::ReopenB)
+        {
+            FinalDelivery = State.ProjectionVersion;
+            FinalRead = bA ? EFinalRead::RefreshA : EFinalRead::RefreshB;
+            ++Readbacks;
+            Session->Refresh();
+            if (!State.bBusy || !ControlsCleared(State) || Session->CanBeginPlayerHandoff())
+            { return Finish(TEXT("Refresh retained a stale result or enabled a handoff.")); }
+            return false;
+        }
+        if (State.ProjectionVersion <= FinalDelivery)
+        { return Finish(TEXT("Expected a fresh delivery of the completed board.")); }
+        if (FinalRead == EFinalRead::RefreshA)
+        {
+            // Reopen as B in a new client. Retain the HTTP observer's totals across both clients.
+            Session->Shutdown();
+            PreviousHover.Clear();
+            PreviousRow.Reset();
+            Viewer = B;
+            FinalRead = EFinalRead::ReopenB;
+            ++Readbacks;
+            Session = FLiveCoreSession::Create();
+            Requests.Observe(*Session, Id);
+            Session->OnChanged.BindLambda([this]() { ObserveChange(); });
+            Session->OpenExistingSession(Endpoint, Id, Viewer);
+            return false;
+        }
+        Test->AddInfo(TEXT("Created and finished a five-round 49.4 game in 75 committed player commands. ")
+            TEXT("Both viewers confirmed a 0-0 draw and 14 undamaged models through handoff, refresh and reopen."));
+        return Finish(nullptr);
+    }
+
     bool FormerSurfacesHidden(const FLiveCoreState& State) const
     {
         return PreviousHover.Details(State).IsEmpty() &&
@@ -382,7 +565,16 @@ private:
     void ObserveChange()
     {
         const auto& State = Session->GetState();
+        Arrival.OnSessionChanged(State);
         if (State.bHandoffPending) { bStale |= !CurtainClear(State, Viewer) || !FormerSurfacesHidden(State); }
+        else if (Completed == MatchActionCount && State.bBusy)
+        {
+            // A fresh open has no viewer until metadata is verified.
+            const bool bOpening = FinalRead == EFinalRead::ReopenB && State.SessionId.IsEmpty() &&
+                State.ViewerPlayerId.IsEmpty() && !State.bHasSession;
+            bStale |= !ControlsCleared(State) || !State.MissionSummary.IsEmpty() ||
+                (!bOpening && !Same(State.ViewerPlayerId, Viewer));
+        }
         else if (!Same(State.ViewerPlayerId, Viewer) || (State.bBusy && !bAwaitingResult))
         {
             // Ready must keep the curtain up throughout both authenticated reads.
@@ -391,8 +583,8 @@ private:
         if (bAwaitingResult && State.bBusy)
         {
             bStale |= !ControlsCleared(State);
-            // Capture the actual POST receipt before its automatic projection GET finishes.
-            if (State.bLastCommandHasOutcome)
+            // Keep the POST status even when the final projection triggers a metadata GET.
+            if (State.bLastCommandHasOutcome && ReceiptRevision < 0)
             {
                 ReceiptStatus = State.LastHttpStatus;
                 ReceiptRevision = State.SessionRevision;
@@ -402,19 +594,18 @@ private:
 
     bool HandOff(const TCHAR* Target)
     {
-        // Exercise real cached presentation handles when a board is available,
-        // including the final switch with all ten Scouts in view.
+        // Exercise cached inspection handles before clearing the board for the other player.
         const auto& Current = Session->GetState();
         PreviousHover.Clear();
         PreviousRow.Reset();
         if (!Current.Models.IsEmpty() &&
             (!PreviousHover.Update(Current, 0) || PreviousHover.Details(Current).IsEmpty()))
-        { return Finish(TEXT("Could not inspect a placed Scout before handoff.")); }
-        if (Same(Current.Phase, TEXT("battle / movement")))
+        { return Finish(TEXT("Could not inspect a placed model before handoff.")); }
+        if (Same(Current.Phase, TEXT("battle / movement")) || Current.FinalResult)
         {
             const auto Rows = PlacedUnitRows(Current);
-            if (Rows.Num() != 2 || InspectPlacedUnit(Current, Rows[0], INDEX_NONE) == INDEX_NONE)
-            { return Finish(TEXT("Could not inspect the Scout roster before handoff.")); }
+            if (Rows.Num() != ExpectedUnitCount() || InspectPlacedUnit(Current, Rows[0], INDEX_NONE) == INDEX_NONE)
+            { return Finish(TEXT("Could not inspect the placed roster before handoff.")); }
             PreviousRow = Rows[0];
         }
         const int32 BeforeHandoff = Requests.RequestsSeen;
@@ -432,18 +623,27 @@ private:
         return false;
     }
 
+    int32 ExpectedUnitCount() const
+    {
+        return Expected.Num() == 14 ? 4 : Expected.Num() == 11 ? 3 : 2;
+    }
+
     bool BoardMatches(const FLiveCoreState& State) const
     {
         if (Completed == ActionCount && (!State.PublicPoints || State.PublicPoints->CommandA != 1 ||
             State.PublicPoints->CommandB != 1)) { return false; }
         if (State.BoardBoundsInches.Min != FVector2D(0, 0) || State.BoardBoundsInches.Max != FVector2D(44, 60) ||
             State.Models.Num() != Expected.Num() || State.UnplacedModelCount != 14 - Expected.Num()) { return false; }
+        const bool bCheckWounds = bCore494 && Completed + (bAwaitingResult ? 1 : 0) >= ActionCount;
         for (const auto& Want : Expected)
         {
             const auto* Model = FindModel(State.Models, Want.Id);
+            const int32 Wounds = Same(Want.PlacedUnitId, Strategic) ? 12 : 2;
             if (!Model || !Same(Model->OwnerPlayerId, Want.OwnerPlayerId) || Model->RadiusInches != Want.RadiusInches ||
                 Model->FacingDegrees != Want.FacingDegrees || !Model->PositionInches.Equals(Want.PositionInches, 1.e-9) ||
-                (Same(State.Phase, TEXT("battle / movement")) && !Same(Model->PlacedUnitId, Want.PlacedUnitId)))
+                Model->Rectangle != Want.Rectangle || Model->Ellipse != Want.Ellipse ||
+                (bCheckWounds && (!Model->Wounds || Model->Wounds->Starting != Wounds || Model->Wounds->Remaining != Wounds)) ||
+                ((bCheckWounds || Same(State.Phase, TEXT("battle / movement"))) && !Same(Model->PlacedUnitId, Want.PlacedUnitId)))
             { return false; }
         }
         return true;
@@ -505,6 +705,92 @@ private:
         return Session->SubmitDeployment(Offer, Poses);
     }
 
+    bool ReserveMember(const FString& Member, const FString& Unit) const
+    {
+        return ReserveUnits.ContainsByPredicate([&](const auto& Pair)
+        { return Same(Pair.Key, Member) && Same(Pair.Value, Unit); });
+    }
+
+    bool SubmitArrival(const FLiveCoreState& State, const TCHAR* Unit)
+    {
+        if (State.DecisionPresentation != Presentation::Deployment || !State.Options.IsEmpty() || !State.Deployment)
+        { return false; }
+        const auto& Offer = *State.Deployment;
+        const bool bVehicle = Same(Unit, Strategic);
+        if (!Same(Offer.SessionId, Id) || !Same(Offer.PlayerId, A) || !Same(Offer.UnitId, Unit) ||
+            !Same(Offer.RequestId, State.RequestId) || Offer.Revision != Before || !Offer.HasPlacementContext() ||
+            !FLiveCoreSnap494TestAccess::SameGame(*Session, Offer.GameId) || Offer.ArrivalMethods ||
+            !(bVehicle ? Offer.IsStrategicReserves() : Offer.IsDeepStrike()) ||
+            Offer.Members.Num() != (bVehicle ? 1 : 3)) { return false; }
+
+        const FVector2D Group[] = {{2, 56}, {2, 58}, {4, 58}};
+        const auto Target = [&](int32 Index) { return bVehicle ? FVector2D(7, 57) : Group[Index]; };
+        TArray<FDeploymentRow> Rows;
+        for (int32 I = 0; I < Offer.Members.Num(); ++I)
+        {
+            const auto& Member = Offer.Members[I];
+            if (!Member.HasSupport() || !Member.PlacedPoseDigest.IsEmpty() || FindModel(Expected, Member.ModelId) ||
+                !ReserveMember(Member.ModelId, Unit)) { return false; }
+            const auto Point = Target(I);
+            Rows.Add(FDeploymentRow{Member.ModelId, FString::SanitizeFloat(Point.X),
+                FString::SanitizeFloat(Point.Y), TEXT("0")});
+        }
+        if (!Arrival.Review(Offer, MoveTemp(Rows)) || Arrival.Stage != FDeploymentDraft::EStage::Review ||
+            !Arrival.Offer || !Arrival.Offer->Matches(Offer) || Arrival.PlacementChoice() != ELiveCorePlacementChoice::Offered ||
+            Arrival.Poses.Num() != Offer.Members.Num() || Requests.Posts != Completed) { return false; }
+        for (int32 I = 0; I < Offer.Members.Num(); ++I)
+        {
+            const auto& Member = Offer.Members[I];
+            const auto& Pose = Arrival.Poses[I];
+            if (!Same(Pose.ModelId, Member.ModelId) || Pose.PositionInches != Target(I) ||
+                Pose.FacingDegrees != 0 || !Pose.Waypoints.IsEmpty()) { return false; }
+            auto& Want = Expected.AddDefaulted_GetRef();
+            Want.Id = Pose.ModelId;
+            Want.OwnerPlayerId = A;
+            Want.PlacedUnitId = Offer.UnitId;
+            Want.PositionInches = FVector(Pose.PositionInches, 0);
+            Want.FacingDegrees = Pose.FacingDegrees;
+            Want.RadiusInches = Member.RadiusInches;
+            Want.Rectangle = Member.Rectangle;
+            Want.Ellipse = Member.Ellipse;
+        }
+        // Submit the frozen review once. Session callbacks can invalidate it during dispatch.
+        const auto Reviewed = *Arrival.Offer;
+        const auto Poses = Arrival.Poses;
+        Arrival.Stage = FDeploymentDraft::EStage::Submitted;
+        return Session->SubmitDeployment(Reviewed, Poses);
+    }
+
+    bool LaterUnits(const FLiveCoreState& State, int32 Start) const
+    {
+        const auto Reserves = ReserveUnitRows(State);
+        int32 Count = 0, ReserveCount = 0;
+        for (int32 I = Start; I < Later.Num(); ++I)
+        {
+            const auto& Step = Later[I].Decision;
+            if (Same(Step.Request, Reaction)) { break; }
+            if (!Same(Step.Request, UnitChoice)) { continue; }
+            ++Count;
+            const int32 Index = Choice(State, Step.Option);
+            if (Index == INDEX_NONE) { return false; }
+            if (Later[I].Round > 2 || Same(Step.Option, ScoutsA))
+            {
+                if (!PlacedChoice(State, Step.Option)) { return false; }
+                continue;
+            }
+            ++ReserveCount;
+            const auto* Row = Reserves.FindByPredicate([&](const FReserveUnitRow& Item)
+            { return Same(Item.UnitId, Step.Option); });
+            if (!Row || InspectReserveUnit(State, *Row) != Index || !FocusMembers(State, Index).IsEmpty() ||
+                Row->ModelIds.Num() != (Same(Step.Option, Strategic) ? 1 : 3)) { return false; }
+            for (const auto& Member : Row->ModelIds)
+            {
+                if (!ReserveMember(Member, Step.Option) || FindModel(State.Models, Member)) { return false; }
+            }
+        }
+        return Count == State.Options.Num() && ReserveCount == Reserves.Num();
+    }
+
     bool CheckUnits(const FLiveCoreState& State, const TCHAR* NextUnit)
     {
         if (Same(NextUnit, ScoutsB))
@@ -540,8 +826,7 @@ private:
                 Seen.Add(Member);
                 // Capture only A's first offer. Compare all later offers, including round two.
                 if (Completed < ActionCount) { ReserveUnits.Emplace(Member, UnitId); }
-                else if (!ReserveUnits.ContainsByPredicate([&](const auto& Pair)
-                    { return Same(Pair.Key, Member) && Same(Pair.Value, UnitId); })) { return false; }
+                else if (!ReserveMember(Member, UnitId)) { return false; }
             }
         }
         return Seen.Num() == (bLast ? 1 : 4) && ReserveUnits.Num() == 4;
@@ -559,6 +844,13 @@ private:
     double Started;
     const EStop Stop;
     const bool bCore494;
+    TArray<FMatchStep> Later;
+    TSet<FString> AnsweredA, AnsweredB;
+    FDeploymentDraft Arrival;
+    EFinalRead FinalRead = EFinalRead::OutcomeB;
+    FLiveCoreFinalResult FinalA, FinalB;
+    uint64 FinalDelivery = 0;
+    int32 Readbacks = 0;
     TSharedPtr<FLiveCoreSession> Session;
     FLiveCoreSnap494TestAccess Requests;
     const TCHAR* Viewer = A;
@@ -610,6 +902,20 @@ bool FLiveCoreFreshRound494RealTest::RunTest(const FString&)
     { AddError(TEXT("Set WH_LIVE_CORE_TEST_URL for dedicated loopback Core 49.4.0 on port 19159.")); return false; }
     ADD_LATENT_AUTOMATION_COMMAND(LiveCoreFreshPathIntegration::FFreshPathCheck(
         this, Valid, LiveCoreFreshPathIntegration::EStop::OpeningRound));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFreshMatch494RealTest,
+    "Warhammer.LiveCore.Fresh.Match494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreFreshMatch494RealTest::RunTest(const FString&)
+{
+    const FString Endpoint = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_LIVE_CORE_TEST_URL"));
+    FString Valid, Error;
+    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core494 ||
+        !LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error) || Valid != TEXT("http://127.0.0.1:19159"))
+    { AddError(TEXT("Set WH_LIVE_CORE_TEST_URL for dedicated loopback Core 49.4.0 on port 19159.")); return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreFreshPathIntegration::FFreshPathCheck(
+        this, Valid, LiveCoreFreshPathIntegration::EStop::Match));
     return true;
 }
 #endif
