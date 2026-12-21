@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 600, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 601, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-FRESH3 — Play both opening turns through the start of round two
+
+[PR #149](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/149) merged at 2026-12-21 16:46:56 UTC as `db55b53bf8f67c95b9b15a4477cc0652473d3535`. Branch `codex/p4-fresh-round-494` starts there. Extend the [first turn from Create a game](../development/p4-fresh-turn-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Create the game in Unreal and complete both players’ first turns in that game. Keep all 21 earlier choices and the original test endpoint. Check B’s stationary Scouts, A’s free Overwatch decline and B’s one skipped shooter.
+- [ ] Verify both public histories in segments. Capture the initial state, A’s committed move, B’s first Movement choice and A’s first round-two Movement choice. Join by viewer, reject gaps and duplicates, preserve the privacy curtain and use no external mutations.
+- [ ] Check 25 unique decisions. Verify both five-model squads retain their positions and wounds, the four reserves stay off-board, both players have 3 CP and 0 VP and A sees the two reserve units and Scouts. Choose nothing in round two.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
+- [ ] **P4-FRESH3-V1 — Create and deploy.** Create through the packaged UI. Record initial views. Choose Fixed missions, allocate both reserves and confirm each five-model deployment. Check the private handoffs and ten placed models.
+- [ ] **P4-FRESH3-V2 — Complete round one.** Reopen on the same host. Play A’s turn, record [both intermediate checks](../development/p4-fresh-round-494.md#p4-fresh3-v2--complete-round-one), then play B’s turn. Check HTTP 200 and commitment for both completions, verify the board, points and next choice, close normally and check both histories.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p4-fresh-round-494.md). Both block merge. Use one packaged game window at a time for up to ten minutes each. Record UTC, tester, candidate, package and Core identities, actions and private evidence. No owner retest is required. Later rounds and Linux remain open.
 
 ## P5-HI3 — Select Khârn after Into the Fray and show the Charge roll
 
