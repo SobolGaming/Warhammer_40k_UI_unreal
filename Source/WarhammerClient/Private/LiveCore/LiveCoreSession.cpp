@@ -5335,6 +5335,27 @@ bool IsScoutAttackRoll(const TSharedPtr<FJsonObject>& Projection, const TSharedP
     }
     if (!bShooting || !bAttack || !bScout || !Models || BeyondOpeningGroups(Projection, Context, Models, State, true))
     { return false; }
+    if (bArmour && IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")))
+    {
+        // Return fire can itself occur during Shooting. Match its reason
+        // across the trigger, both actions and the paid option's context.
+        const auto Trigger = Object(Context, TEXT("trigger_payload"));
+        const auto Roll = Object(Trigger, TEXT("dice_roll_state"));
+        const auto Spec = Object(Object(Roll, TEXT("original_result")), TEXT("spec"));
+        FString Reason, Model, Source, WindowId, Fingerprint;
+        FLiveCoreRollOffer Other;
+        Other.UnitId = Unit;
+        if (IsString(Trigger, TEXT("affected_unit_instance_id"), Unit) &&
+            IsString(Spec, TEXT("actor_id"), TEXT("player-b")) && IsString(Spec, TEXT("roll_type"), ScoutArmourKind.RollType) &&
+            String(Spec, TEXT("reason"), Reason) && Reason.RemoveFromStart(TEXT("armour save for "), ESearchCase::CaseSensitive) &&
+            Reason.Split(TEXT(" from out-of-phase-attack-sequence:"), &Model, &Source, ESearchCase::CaseSensitive) &&
+            Source.Contains(TEXT(":pool-"), ESearchCase::CaseSensitive) && Source.Contains(TEXT(":attack-"), ESearchCase::CaseSensitive) &&
+            State.Models.ContainsByPredicate([&](const FLiveCoreModel& Item)
+            { return Exact(Item.Id, Model) && Exact(Item.OwnerPlayerId, TEXT("player-b")) && Exact(Item.PlacedUnitId, Unit); }) &&
+            String(Window, TEXT("window_id"), WindowId) && String(Payload, TEXT("legal_action_fingerprint"), Fingerprint) &&
+            RerollChoices(ScoutArmourKind, Options, Context, Window, WindowId, Fingerprint, TEXT("player-b"), Other))
+        { return false; }
+    }
     const TCHAR* Opponent = bArmour ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
     for (const auto& Pair : Models->Values)
     {
@@ -5614,6 +5635,23 @@ bool IsScoutAllocation(const TSharedPtr<FJsonObject>& Projection, const TSharedP
     // sequences match, retain the existing out-of-phase dispatcher below.
     // Its Scout reader still requires Movement for our Overwatch workflow.
     const bool bOutOfPhase = bSnap && bHasAttack && bHasCopy && Exact(Sequence, SavedSequence);
+    if (bOutOfPhase && bNormal && !BothOther(TEXT("weapon_profile_id"), Rifle))
+    {
+        // The echoed sequence alone cannot distinguish return fire from
+        // a corrupted Normal save. Check the actual attack and roll as well.
+        const auto Roll = Object(Object(Payload, TEXT("save_die")), TEXT("roll_state"));
+        const auto Spec = Object(Object(Roll, TEXT("original_result")), TEXT("spec"));
+        FString AttackId, Reason;
+        if (!Exact(OfferDigest(Attack), OfferDigest(Copy)) ||
+            !String(Attack, TEXT("attack_context_id"), AttackId) ||
+            !AttackId.StartsWith(Sequence + TEXT(":pool-"), ESearchCase::CaseSensitive) ||
+            !String(Spec, TEXT("reason"), Reason) ||
+            !Reason.EndsWith(TEXT(" from ") + AttackId, ESearchCase::CaseSensitive))
+        {
+            bInPhase = true;
+            return true;
+        }
+    }
     if ((bNormal && !bOutOfPhase) || bInTurn)
     {
         // Fight also uses in-turn sequences. Keep other attacks independent.

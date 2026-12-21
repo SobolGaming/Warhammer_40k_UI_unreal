@@ -2564,6 +2564,17 @@ bool FLiveCoreScoutArmour494Test::RunTest(const FString& Parameters)
     TestTrue(TEXT("Conflicting price"), Blocked());
     Definition->SetNumberField(TEXT("command_point_cost"), 1);
     const auto Trigger = Payload->GetObjectField(TEXT("stratagem_context"))->GetObjectField(TEXT("trigger_payload"));
+    const auto Spec = Trigger->GetObjectField(TEXT("dice_roll_state"))->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec"));
+    const FString Reason = Spec->GetStringField(TEXT("reason"));
+    Spec->SetStringField(TEXT("reason"), Reason.Replace(TEXT(" from attack-sequence:"), TEXT(" from out-of-phase-attack-sequence:")));
+    TestTrue(TEXT("A changed trigger alone cannot turn the save into return fire"), Blocked());
+    Spec->SetStringField(TEXT("reason"), Reason);
+    FString ReturnFire = DeclarationWire(Root);
+    ReturnFire.ReplaceInline(TEXT(" from attack-sequence:"), TEXT(" from out-of-phase-attack-sequence:"), ESearchCase::CaseSensitive);
+    TestTrue(TEXT("Corroborated response during Shooting keeps the original die options"),
+        ReadProjection(ReturnFire, State.SessionId, State, Error, TEXT("player-b"), TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494) &&
+        State.DecisionPresentation == Presentation::FiniteOptions && !State.ScoutArmour && State.Options.Num() == 2 &&
+        State.FiniteOptionLabel(0) == State.Options[0].Label && State.FiniteOptionLabel(1) == State.Options[1].Label);
     Trigger->SetStringField(TEXT("affected_unit_instance_id"), TEXT("army-alpha:scout-redeploy-unit"));
     TestTrue(TEXT("A contradictory target cannot expose raw buttons"), Blocked());
     Trigger->SetStringField(TEXT("affected_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit"));
@@ -2643,6 +2654,19 @@ bool FLiveCoreVolleyAllocation494Test::RunTest(const FString& Parameters)
     View->SetStringField(TEXT("current_battle_phase"), TEXT("movement"));
     TestTrue(TEXT("Normal sequence during Movement"), Blocked());
     View->SetStringField(TEXT("current_battle_phase"), TEXT("shooting"));
+    const FString Sequence = Attack->GetStringField(TEXT("sequence_id"));
+    const FString AttackId = Attack->GetStringField(TEXT("attack_context_id"));
+    for (const auto& Part : {Attack, Copy})
+    { Part->SetStringField(TEXT("sequence_id"), TEXT("out-of-phase-") + Sequence); }
+    TestTrue(TEXT("Mirrored return fire contradicts Normal attack ID"), Blocked());
+    for (const auto& Part : {Attack, Copy})
+    { Part->SetStringField(TEXT("attack_context_id"), TEXT("out-of-phase-") + AttackId); }
+    TestTrue(TEXT("Mirrored return fire contradicts save reason"), Blocked());
+    for (const auto& Part : {Attack, Copy})
+    {
+        Part->SetStringField(TEXT("sequence_id"), Sequence);
+        Part->SetStringField(TEXT("attack_context_id"), AttackId);
+    }
     TestTrue(TEXT("Restored Normal request"), Read() && State.ScoutAllocation && State.Options.Num() == 5);
     const auto First = Pending->GetArrayField(TEXT("options"))[0]->AsObject()->GetObjectField(TEXT("payload"));
     First->SetField(TEXT("selected_model_id"), Members[0]);
