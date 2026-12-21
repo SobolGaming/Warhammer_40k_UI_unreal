@@ -32,6 +32,7 @@ inline constexpr TCHAR BlessingsSecondGame[] = TEXT("WH_P5BLESSINGS494_DISPOSABL
 inline constexpr TCHAR PledgeGame[] = TEXT("WH_P5PLEDGE494_DISPOSABLE_SESSION");
 inline constexpr TCHAR PunishmentGame[] = TEXT("WH_P5PUNISHMENT494_DISPOSABLE_SESSION");
 inline constexpr TCHAR CommandModeGame[] = TEXT("WH_P5COMMANDMODE494_DISPOSABLE_SESSION");
+inline constexpr TCHAR UnshakeGame[] = TEXT("WH_P5UNSHAKE494_DISPOSABLE_SESSION");
 inline constexpr TCHAR HeroicPaidGame[] = TEXT("WH_P5HEROICPAID494_DISPOSABLE_SESSION");
 inline constexpr TCHAR PairMoveGame[] = TEXT("WH_P4CHARGEPAIR494_DISPOSABLE_SESSION");
 inline constexpr TCHAR ChargePairGame[] = TEXT("WH_P5CHARGEPAIR494_DISPOSABLE_SESSION");
@@ -69,6 +70,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         Exact(Variable, PledgeGame) ? TEXT("session-p5pledge494-") :
         Exact(Variable, PunishmentGame) ? TEXT("session-p5punishment494-") :
         Exact(Variable, CommandModeGame) ? TEXT("session-p5commandmode494-") :
+        Exact(Variable, UnshakeGame) ? TEXT("session-p5unshake494-") :
         bDualReserve ? TEXT("session-dual494-") :
         (Exact(Variable, TacticalGame) || Exact(Variable, OrdersGame) || Exact(Variable, ReplaceGame) || Exact(Variable, ShootingSkipGame))
         ? TEXT("session-p5ow494-") : TEXT("session-p5owuse494-");
@@ -82,7 +84,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
         AllocateGame, RerollGame, AssaultGame, SquadGame, SoloScoutGame, ShortSquadGame, FullSquadGame, FullOrderGame, AssaultOrderGame, NormalOrderGame, SecondHitGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
         ReserveMethodGame, ReserveDeepGame, ReserveStrategicGame, ReserveSquadGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION"),
         HeroicGame, HeroicPaidGame, PledgeGame, PunishmentGame, CommandModeGame, BlessingsSecondGame, BlessingChoiceGame, ShootingSkipGame,
-        NormalVolleyGame, TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION")};
+        UnshakeGame, NormalVolleyGame, TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
     {
         if (!Exact(Variable, Other) && Exact(Id, FPlatformMisc::GetEnvironmentVariable(Other)))
@@ -136,6 +138,48 @@ struct FLiveCoreSnap494TestAccess
     static bool SameGame(const FLiveCoreSession& Client, const FString& Game)
     {
         return !Game.IsEmpty() && LiveCoreSnap494Integration::Exact(Client.VerifiedGameId, Game);
+    }
+
+    // The end of the Command mode test and start of the paid test must agree on the offer.
+    static bool UnshakeableOffer(const FLiveCoreSession& Client)
+    {
+        using LiveCoreSnap494Integration::Exact;
+        using LiveCoreSnap494Integration::PlayerA;
+        using LiveCoreSnap494Integration::Presentation;
+        const auto& State = Client.GetState();
+        const auto* Offer = State.CurrentUnshakeable();
+        if (!Offer || Offer != State.Unshakeable.Get() || State.AbilityModes || State.CurrentAbilityModes() ||
+            State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
+            !Exact(State.RequestType, TEXT("use_stratagem")) || !Exact(State.ViewerPlayerId, PlayerA) ||
+            !SameGame(Client, Offer->GameId) || !Exact(Offer->SessionId, State.SessionId) ||
+            !Exact(Offer->ViewerId, PlayerA) || !Exact(Offer->RequestId, State.RequestId) ||
+            Offer->Revision != State.ProjectionRevision || Offer->ProjectionVersion != State.ProjectionVersion ||
+            Offer->Cost != 1 || !Exact(Offer->TargetId, TEXT("court-a:fulgrim")) || !Exact(Offer->TargetName, TEXT("Fulgrim")) ||
+            !Exact(Offer->ModelId, TEXT("court-a:fulgrim:000004077:fulgrim-epic-hero:001")) ||
+            !Exact(Offer->Summary, TEXT("Your unit   /   Fulgrim\nplayer-a   /   court-a:fulgrim\n\n")
+                TEXT("Review either choice before sending it to Core."))) { return false; }
+
+        const auto& Decline = State.Options[0];
+        const auto& Use = State.Options[1];
+        return !Decline.bRequiresAbilityModes && !Use.bRequiresAbilityModes && Decline.bAvailable && Use.bAvailable &&
+            Exact(Decline.Id, TEXT("decline_stratagem_window")) && Exact(Decline.Label, TEXT("Decline Stratagem Window")) &&
+            Exact(Use.Id, TEXT("use-stratagem:000010015003:target:court-a:fulgrim")) && Exact(Use.Label, TEXT("UNSHAKEABLE OPPONENTS")) &&
+            Exact(Offer->DeclineId, Decline.Id) && Exact(Offer->UseId, Use.Id) &&
+            State.HasAvailableOption(Decline.Id) && State.HasAvailableOption(Use.Id) &&
+            Exact(State.FiniteOptionLabel(0), TEXT("Decline (free)")) && Exact(State.FiniteOptionLabel(1), TEXT("Use (1 CP)"));
+    }
+
+    static bool PendingUnshakeable(const FLiveCoreSession& Client, const FString& SessionId,
+        int64 Revision, const FString& RequestId, const FString& OptionId)
+    {
+        using LiveCoreSnap494Integration::Exact;
+        const auto& Pending = Client.PendingCommand;
+        return Pending && Pending->bUnshakeable && !Pending->Id.IsEmpty() && !Pending->Body.IsEmpty() &&
+            Pending->ExpectedRevision == Revision && Pending->Credential == FLiveCoreSession::ECredential::Player &&
+            Exact(Pending->ViewerPlayerId, LiveCoreSnap494Integration::PlayerA) &&
+            Exact(Pending->Operation, TEXT("submit_finite_decision")) &&
+            Exact(Pending->Body, LiveCoreProtocol::MakeFiniteCommand(
+                SessionId, Pending->Id, Revision, RequestId, OptionId));
     }
 
     static bool PendingCommandMode(const FLiveCoreSession& Client, const FString& SessionId,

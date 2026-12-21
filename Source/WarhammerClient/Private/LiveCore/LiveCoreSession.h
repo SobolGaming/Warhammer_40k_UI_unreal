@@ -59,6 +59,7 @@ struct FLiveCoreOption
     TSharedPtr<const FLiveCoreReserveMovement> ReserveMovement = {};
     bool bRequiresPunishment = false;
     bool bRequiresAbilityModes = false;
+    bool bRequiresUnshakeable = false;
 
     bool OffersDesperateEscape() const;
 };
@@ -833,6 +834,19 @@ struct FLiveCoreAbilityModes
     TArray<FChoice> Choices;
 };
 
+// One finite Command window. Core has already bound the paid option to a unit.
+struct FLiveCoreUnshakeable
+{
+    FString SessionId, GameId, ViewerId, RequestId;
+    FString TargetId, TargetName, ModelId, PlacedUnitId, UseId, DeclineId, Summary;
+    // Nonempty only for a verified window outside the opening one-model review.
+    TArray<FString> OtherOptionIds;
+    int64 Revision = -1;
+    uint64 ProjectionVersion = 0;
+    int32 Cost = 0;
+    int32 UseIndex = INDEX_NONE;
+};
+
 struct FLiveCoreMissionChoice
 {
     FString GameId;
@@ -900,6 +914,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedMissionReplacement,
     UnsupportedPunishment,
     UnsupportedAbilityModes,
+    UnsupportedUnshakeable,
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
@@ -1026,6 +1041,9 @@ struct FLiveCoreState
     const FLiveCorePunishment* CurrentPunishment() const;
     TSharedPtr<const FLiveCoreAbilityModes> AbilityModes;
     const FLiveCoreAbilityModes* CurrentAbilityModes() const;
+    TSharedPtr<const FLiveCoreUnshakeable> Unshakeable;
+    TSharedPtr<const FLiveCoreUnshakeable> OtherUnshakeable;
+    const FLiveCoreUnshakeable* CurrentUnshakeable() const;
     TSharedPtr<const FLiveCoreShootingOffer> Shooting;
     TSharedPtr<const FLiveCoreMeleeOffer> Melee;
     TOptional<FLiveCoreRollOffer> AttackCount;
@@ -1166,6 +1184,20 @@ FString MakeDeploymentCommand(const FLiveCoreDeploymentRequest& Offer, const FSt
 
 class FLiveCoreSession;
 
+class FLiveCoreUnshakeableReview
+{
+public:
+    bool Begin(const FLiveCoreState& State, const FString& OptionId);
+    bool IsCurrent(const FLiveCoreState& State) const;
+    int32 SelectedIndex() const { return Index; }
+    void Cancel() { Reviewed.Reset(); Index = INDEX_NONE; }
+    bool Confirm(FLiveCoreSession& Session);
+
+private:
+    TWeakPtr<const FLiveCoreUnshakeable> Reviewed;
+    int32 Index = INDEX_NONE;
+};
+
 // The same request can be delivered twice. Only the reviewed delivery can be confirmed.
 class FLiveCorePledgeReview
 {
@@ -1221,6 +1253,8 @@ public:
     FSimpleDelegate OnChanged;
 
 private:
+    friend class FLiveCoreUnshakeableReview;
+    bool SubmitUnshakeable(const FLiveCoreUnshakeable& Offer, int32 Index);
     friend class FLiveCorePledgeReview;
     bool SubmitPledge(const FLiveCorePledgeOffer& Offer, int64 Quantity);
     friend class FLiveCoreStratagemReview;
@@ -1248,6 +1282,7 @@ private:
         bool bCoteriePledge = false;
         bool bPunishment = false;
         bool bAbilityModes = false;
+        bool bUnshakeable = false;
         bool bIntoTheFray = false;
         bool bHeroicDecline = false;
         bool bStratagemDecline = false;

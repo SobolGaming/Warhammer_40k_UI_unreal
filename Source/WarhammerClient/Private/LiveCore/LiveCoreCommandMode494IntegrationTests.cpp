@@ -77,7 +77,7 @@ public:
         }
         if (Step == EStep::ResultA)
         {
-            if (!CheckStratagem(State))
+            if (!FLiveCoreSnap494TestAccess::UnshakeableOffer(*Session))
             { return Finish(TEXT("Expected only A's unanswered Unshakeable Opponents and decline options.")); }
             Test->AddInfo(TEXT("B chose Daemonic Speed once in A's Command phase. Both players have 2 CP and 0 VP. ")
                 TEXT("A's Unshakeable Opponents offer remains unanswered."));
@@ -179,20 +179,6 @@ private:
             TEXT("000004077:fulgrim-epic-hero:001:000004077:daemonic-speed"));
     }
 
-    static bool CheckStratagem(const FLiveCoreState& State)
-    {
-        if (State.AbilityModes || State.CurrentAbilityModes() || State.DecisionPresentation != Presentation::FiniteOptions ||
-            State.Options.Num() != 2) { return false; }
-        const auto Offered = [&](int32 Index, const TCHAR* OptionId, const TCHAR* Label)
-        {
-            const auto& Option = State.Options[Index];
-            return !Option.bRequiresAbilityModes && Option.bAvailable && Exact(Option.Id, OptionId) &&
-                Exact(Option.Label, Label) && Exact(State.FiniteOptionLabel(Index), Label);
-        };
-        return Offered(0, TEXT("decline_stratagem_window"), TEXT("Decline Stratagem Window")) &&
-            Offered(1, TEXT("use-stratagem:000010015003:target:court-a:fulgrim"), TEXT("UNSHAKEABLE OPPONENTS"));
-    }
-
     static bool CheckBoard(const FLiveCoreState& State, const FBefore& Before)
     {
         if (Before.Objectives.IsEmpty() || State.Objectives.Num() != Before.Objectives.Num()) { return false; }
@@ -228,7 +214,7 @@ private:
     static bool NoControls(const FLiveCoreState& State)
     {
         return !State.AbilityModes && !State.CurrentAbilityModes() && !State.Punishment && !State.CoteriePledge &&
-            State.Options.IsEmpty() && State.FiniteOptionLabel(0).IsEmpty();
+            !State.Unshakeable && !State.CurrentUnshakeable() && State.Options.IsEmpty() && State.FiniteOptionLabel(0).IsEmpty();
     }
 
     bool Handoff(const FLiveCoreState& State, const TCHAR* Viewer, EStep Next)

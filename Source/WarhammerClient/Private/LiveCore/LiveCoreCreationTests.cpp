@@ -1694,6 +1694,217 @@ bool FLiveCoreAbilityModesInvalid494Test::RunTest(const FString&)
     return true;
 }
 
+namespace LiveCoreUnshakeableTest
+{
+// Synthetic two-Warlord board and finite opportunity descriptor. The catalog
+// is reduced to fields used by the reader. The paid target is already issued.
+static FString Projection(bool bUse = true, bool bFree = true, bool bAnotherTarget = false)
+{
+    FString Wire = LiveCoreAbilityModesTest::Projection(true);
+    const int32 First = Wire.Find(TEXT(R"("decision_type":)"), ESearchCase::CaseSensitive);
+    const int32 Last = Wire.Find(TEXT(R"("interaction":{"schema_version":)"), ESearchCase::CaseSensitive);
+    if (First == INDEX_NONE || Last <= First) { return {}; }
+    const FString Context = TEXT(R"({"game_id":"game-test","phase":"command","battle_round":1,
+        "active_player_id":"player-a","player_id":"player-a","trigger_kind":"during_phase","timing_window_id":"window-a"})");
+    TArray<FString> Choices, Ids;
+    if (bFree)
+    {
+        Ids.Add(TEXT(R"("decline_stratagem_window")"));
+        Choices.Add(TEXT(R"({"option_id":"decline_stratagem_window","label":"Decline Stratagem Window",
+            "payload":{"submission_kind":"decline_stratagem_window"}})"));
+    }
+    if (bUse)
+    {
+        Ids.Add(TEXT(R"("use-stratagem:000010015003:target:court-a:fulgrim")"));
+        Choices.Add(TEXT(R"({"option_id":"use-stratagem:000010015003:target:court-a:fulgrim","label":"UNSHAKEABLE OPPONENTS",
+            "payload":{"submission_kind":"use_stratagem","context":CONTEXT,"effect_selection":null,
+                "target_binding":{"target_kind":"friendly_unit","target_player_id":"player-a","target_unit_instance_id":"court-a:fulgrim"},
+                "catalog_record":{"record_id":"record-a","disabled":false,"availability_kind":"detachment",
+                    "detachment_id":"coterie-of-the-conceited","definition":{"stratagem_id":"000010015003",
+                    "name":"UNSHAKEABLE OPPONENTS","handler_id":"generic:rule-ir","command_point_cost":1,
+                    "timing":{"phase":"command","trigger_kind":"during_phase","timing_window_id":null},
+                    "effect_payload":{"activation_profile_id":"phase17s:stratagem:emperors-children:coterie-of-the-conceited:000010015003"},
+                    "target_spec":{"target_kind":"friendly_unit","enumerable":true}}}}})"));
+    }
+    if (bAnotherTarget && bUse)
+    {
+        Ids.Add(Ids.Last().Replace(TEXT("court-a:fulgrim"), TEXT("court-a:guard")));
+        Choices.Add(Choices.Last().Replace(TEXT("court-a:fulgrim"), TEXT("court-a:guard")));
+        Wire.ReplaceInline(TEXT("court-b:fulgrim"), TEXT("court-a:guard"));
+        Wire.ReplaceInline(TEXT(R"("owner_player_id":"player-b")"), TEXT(R"("owner_player_id":"player-a")"));
+    }
+    Wire = Wire.Left(First) + TEXT(R"("decision_type":"use_stratagem","payload":{"finite":true,"stratagem_context":CONTEXT,
+        "timing_participant_id":"stratagem:command-stratagems:game-test:1:player-a:player-a:gw-11e-phase17s-faction-stratagem-activation-2026-27:phase17s:stratagem:emperors-children:coterie-of-the-conceited:000010015003:phase:command"},
+        "options":[)") + FString::Join(Choices, TEXT(",")) + TEXT("],") + Wire.Mid(Last);
+    Wire.ReplaceInline(TEXT("CONTEXT"), *Context, ESearchCase::CaseSensitive);
+    Wire.ReplaceInline(TEXT(R"("issued-7","issued-8")"), *FString::Join(Ids, TEXT(",")));
+    Wire.ReplaceInline(TEXT(R"("viewer_player_id":"player-b")"), TEXT(R"("viewer_player_id":"player-a")"));
+    Wire.ReplaceInline(TEXT(R"("actor_id":"player-b")"), TEXT(R"("actor_id":"player-a")"));
+    Wire.ReplaceInline(TEXT(R"("command_points":1)"), TEXT(R"("command_points":2)"));
+    return Wire;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreUnshakeableOffer494Test,
+    "Warhammer.LiveCore.Unit.Command.UnshakeableOffer494", CreationFlags)
+bool FLiveCoreUnshakeableOffer494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreProtocol;
+    using LiveCorePledgeTest::Read;
+    const FString Wire = LiveCoreUnshakeableTest::Projection();
+    FLiveCoreState State;
+    FLiveCoreUnshakeableReview Review;
+    if (!TestTrue(TEXT("The friendly Fulgrim is selected by ID despite matching names"), Read(State, Wire) &&
+        State.CurrentUnshakeable() && State.Unshakeable->TargetId == TEXT("court-a:fulgrim") &&
+        State.Unshakeable->ModelId == TEXT("model-a") && State.Unshakeable->ViewerId == TEXT("player-a") &&
+        State.Unshakeable->TargetName == TEXT("Fulgrim") && State.Unshakeable->Cost == 1 &&
+        State.Unshakeable->Summary.Contains(TEXT("player-a   /   court-a:fulgrim")) &&
+        State.FiniteOptionLabel(0) == TEXT("Decline (free)") && State.FiniteOptionLabel(1) == TEXT("Use (1 CP)") &&
+        State.FiniteOptionLabel(2).IsEmpty() && State.HasAvailableOption(State.Unshakeable->UseId) &&
+        State.HasAvailableOption(State.Unshakeable->DeclineId))) { return false; }
+    const auto First = State.Unshakeable;
+    TestTrue(TEXT("Both choices need a deliberate review"), !Review.Begin(State, TEXT("other")) &&
+        Review.Begin(State, First->UseId) && Review.SelectedIndex() == 1 && !Review.Begin(State, First->DeclineId));
+    Review.Cancel();
+    TestTrue(TEXT("Cancel, review decline, then invalidate across equal revisions"), !Review.IsCurrent(State) &&
+        Review.Begin(State, First->DeclineId) && Review.SelectedIndex() == 0 && Read(State, Wire) &&
+        State.CurrentUnshakeable() && State.Unshakeable != First && !Review.IsCurrent(State));
+    State.Unshakeable = First;
+    TestTrue(TEXT("Cannot restore earlier delivery"), !State.CurrentUnshakeable() &&
+        !State.HasAvailableOption(First->DeclineId) && State.FiniteOptionLabel(1).IsEmpty());
+    InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("No stale options"), !State.Unshakeable && State.Options.IsEmpty());
+    const FString Waiting = Wire.Replace(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
+    TestTrue(TEXT("B cannot review A's offer"), Read(State, Waiting, ECoreProfile::Core494, TEXT("player-b")) &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && State.Options.IsEmpty() && !State.Unshakeable);
+    const auto Generic = [&]() { return !State.Unshakeable && State.Options.Num() == 2 &&
+        !State.Options[0].bRequiresUnshakeable && State.FiniteOptionLabel(0) == TEXT("Decline Stratagem Window"); };
+    TestTrue(TEXT("Default profile preserves generic finite choices"), Read(State, Wire, ECoreProfile::Core493) && Generic());
+    TestTrue(TEXT("Other Command stratagems stay available"), Read(State, Wire.Replace(TEXT("000010015003"), TEXT("other"))
+        .Replace(TEXT("UNSHAKEABLE OPPONENTS"), TEXT("Other offer"))) && Generic());
+    const FString Sequence = Wire.Left(Wire.Find(TEXT(R"("decision_type":)"), ESearchCase::CaseSensitive)) +
+        TEXT(R"("decision_type":"resolve_sequencing_order","payload":{"sequencing_model":"select_next_participant"},
+        "options":[{"option_id":"next:stratagem:command-stratagems:test","label":"UNSHAKEABLE OPPONENTS","payload":{}}]}}})");
+    TestTrue(TEXT("Sequencing a participant does not buy the Stratagem"), Read(State, Sequence) &&
+        !State.Unshakeable && !State.OtherUnshakeable && State.FiniteOptionLabel(0) == TEXT("UNSHAKEABLE OPPONENTS"));
+    const FString Other = Wire.Replace(TEXT("court-a:fulgrim"), TEXT("friendly-issued-id"))
+        .Replace(TEXT("Fulgrim"), TEXT("Other unit"), ESearchCase::CaseSensitive);
+    TestTrue(TEXT("No fixture-specific unit ID or display name"), Read(State, Other) && State.CurrentUnshakeable() &&
+        State.Unshakeable->TargetId == TEXT("friendly-issued-id") && State.Unshakeable->TargetName == TEXT("Other unit"));
+    Review.Cancel();
+    const auto OtherWindow = [&](const FString& Text, int32 Count)
+    {
+        return Read(State, Text) && !State.Unshakeable && State.OtherUnshakeable && State.Options.Num() == Count &&
+            State.FiniteOptionLabel(0) == TEXT("Decline Stratagem Window") &&
+            State.FiniteOptionLabel(1) == TEXT("UNSHAKEABLE OPPONENTS") &&
+            State.HasAvailableOption(State.Options.Last().Id) && !Review.Begin(State, State.Options[1].Id);
+    };
+    const FString OddId = Wire.Replace(TEXT("court-a:fulgrim"), TEXT("A's host / Fulgrim #1"));
+    TestTrue(TEXT("An issued ID with spaces stays bound to the review"), Read(State, OddId) &&
+        State.CurrentUnshakeable() && State.Unshakeable->TargetId == TEXT("A's host / Fulgrim #1") &&
+        State.Unshakeable->UseId == TEXT("use-stratagem:000010015003:target:A's host / Fulgrim #1"));
+    TestTrue(TEXT("The turn owner can differ from the acting player"), OtherWindow(Wire
+        .Replace(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"))
+        .Replace(TEXT("game-test:1:player-a:player-a:"), TEXT("game-test:1:player-b:player-a:")), 2));
+    TestTrue(TEXT("A second player's offer in A's turn stays generic"),
+        Read(State, Wire.Replace(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"))
+            .Replace(TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"))
+            .Replace(TEXT(R"("player_id":"player-a","trigger_kind")"), TEXT(R"("player_id":"player-b","trigger_kind")"))
+            .Replace(TEXT(R"("target_player_id":"player-a")"), TEXT(R"("target_player_id":"player-b")"))
+            .Replace(TEXT("game-test:1:player-a:player-a:"), TEXT("game-test:1:player-a:player-b:"))
+            .Replace(TEXT(":target:court-a:fulgrim"), TEXT(":target:court-b:fulgrim"))
+            .Replace(TEXT(R"("target_unit_instance_id":"court-a:fulgrim")"), TEXT(R"("target_unit_instance_id":"court-b:fulgrim")")),
+            ECoreProfile::Core494, TEXT("player-b")) && State.OtherUnshakeable && !State.Unshakeable &&
+            State.Options.Num() == 2 && State.FiniteOptionLabel(1) == TEXT("UNSHAKEABLE OPPONENTS"));
+    TestTrue(TEXT("Later rounds keep their finite choices"), OtherWindow(Wire
+        .Replace(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":2)"))
+        .Replace(TEXT("game-test:1:player-a:"), TEXT("game-test:2:player-a:")), 2));
+    TestTrue(TEXT("Two friendly targets retain the original order"), OtherWindow(LiveCoreUnshakeableTest::Projection(true, true, true), 3) &&
+        State.Options[2].Id == TEXT("use-stratagem:000010015003:target:court-a:guard"));
+    // Keep B's unit intact. Duplicate one visible member of A's unit in both maps.
+    TSharedPtr<FJsonObject> Root;
+    Warhammer::Migration::E01::FReadError Error;
+    if (!Warhammer::Migration::E01::ParseObject(Wire, Root, Error)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Duplicate = [](const TSharedPtr<FJsonObject>& Map)
+    {
+        const auto Member = MakeShared<FJsonObject>();
+        Member->Values = Map->GetObjectField(TEXT("model-a"))->Values;
+        Member->SetStringField(TEXT("model_instance_id"), TEXT("model-extra"));
+        Map->SetObjectField(TEXT("model-extra"), Member);
+    };
+    Duplicate(Models);
+    Duplicate(View->GetObjectField(TEXT("model_display_by_id")));
+    View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(TEXT("court-a:fulgrim"))
+        ->SetArrayField(TEXT("model_instance_ids"), {MakeShared<FJsonValueString>(TEXT("model-a")),
+            MakeShared<FJsonValueString>(TEXT("model-extra"))});
+    FString Squad;
+    FJsonSerializer::Serialize(Root.ToSharedRef(), TJsonWriterFactory<>::Create(&Squad));
+    TestTrue(TEXT("One multi-model target keeps both choices"), OtherWindow(Squad, 2));
+    InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Generic authorization retires too"), !State.OtherUnshakeable && State.Options.IsEmpty());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreUnshakeableInvalid494Test,
+    "Warhammer.LiveCore.Unit.Command.UnshakeableInvalid494", CreationFlags)
+bool FLiveCoreUnshakeableInvalid494Test::RunTest(const FString&)
+{
+    using LiveCoreUnshakeableTest::Projection;
+    const FString Wire = Projection();
+    FLiveCoreState State;
+    const auto Blocked = [&](const FString& Changed)
+    {
+        return LiveCorePledgeTest::Read(State, Changed) && !State.Unshakeable && State.Options.IsEmpty() &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedUnshakeable;
+    };
+    const FString Many = Projection(true, true, true);
+    const int32 Cost = Many.Find(TEXT(R"("command_point_cost":1)"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+    TestTrue(TEXT("A second target cannot hide a changed cost"), Cost != INDEX_NONE && Blocked(Many.Left(Cost) +
+        Many.Mid(Cost).Replace(TEXT(R"("command_point_cost":1)"), TEXT(R"("command_point_cost":0)"))));
+    TestTrue(TEXT("Every target must belong to the actor"), Blocked(Many.Replace(
+        TEXT(R"("owner_player_id":"player-a")"), TEXT(R"("owner_player_id":"player-b")"))));
+    TestTrue(TEXT("Adding an unverified member cannot bypass review"), Blocked(Wire.Replace(
+        TEXT(R"("model_instance_ids":["model-a"])"), TEXT(R"("model_instance_ids":["model-a","phantom"])"))));
+    TestTrue(TEXT("A stale timing participant cannot change the turn"), Blocked(Wire.Replace(
+        TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"))));
+    TestTrue(TEXT("Missing paid choice cannot expose generic decline"), Blocked(Projection(false)));
+    TestTrue(TEXT("A paid choice without the issued decline is incomplete"), Blocked(Projection(true, false)));
+    TestTrue(TEXT("Both target copies refer to the enemy"), Blocked(Wire
+        .Replace(TEXT(":target:court-a:fulgrim"), TEXT(":target:court-b:fulgrim"))
+        .Replace(TEXT(R"("target_unit_instance_id":"court-a:fulgrim")"), TEXT(R"("target_unit_instance_id":"court-b:fulgrim")"))));
+    const auto Block = [&](const TCHAR* Before, const TCHAR* After, bool bLast = false)
+    {
+        const int32 At = Wire.Find(Before, ESearchCase::CaseSensitive, bLast ? ESearchDir::FromEnd : ESearchDir::FromStart);
+        if (TestTrue(Before, At != INDEX_NONE))
+        { TestTrue(Before, Blocked(Wire.Left(At) + After + Wire.Mid(At + FCString::Strlen(Before)))); }
+    };
+    Block(TEXT(R"("decision_type":"use_stratagem")"), TEXT(R"("decision_type":"other")"));
+    Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
+    Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":2)"), true);
+    Block(TEXT("game-test:1:player-a"), TEXT("other:1:player-a"));
+    Block(TEXT("window-a"), TEXT("window-b"), true);
+    Block(TEXT(R"("finite":true)"), TEXT(R"("finite":false)"));
+    Block(TEXT("Resolve Opportunity"), TEXT("Confirm Option"));
+    Block(TEXT(":target:court-a:fulgrim"), TEXT(":target:wrong"), true);
+    Block(TEXT("Decline Stratagem Window"), TEXT("Pay instead"));
+    Block(TEXT(R"("submission_kind":"decline_stratagem_window")"), TEXT(R"("submission_kind":"other")"));
+    Block(TEXT("UNSHAKEABLE OPPONENTS"), TEXT("Wrong name"), true);
+    Block(TEXT(R"("disabled":false)"), TEXT(R"("disabled":true)"));
+    Block(TEXT(R"("command_point_cost":1)"), TEXT(R"("command_point_cost":0)"));
+    Block(TEXT("generic:rule-ir"), TEXT("other"));
+    Block(TEXT("phase17s:stratagem:"), TEXT("wrong:"), true);
+    Block(TEXT(R"("effect_selection":null)"), TEXT(R"("effect_selection":{})"));
+    Block(TEXT(R"("enumerable":true)"), TEXT(R"("enumerable":false)"));
+    Block(TEXT(R"("target_player_id":"player-a")"), TEXT(R"("target_player_id":"player-b")"));
+    Block(TEXT(R"("rules_unit_instance_id":"court-a:fulgrim")"), TEXT(R"("rules_unit_instance_id":"court-b:fulgrim")"));
+    Block(TEXT(R"("hidden":false)"), TEXT(R"("hidden":true)"));
+    Block(TEXT(R"("model_instance_ids":["model-b"])"), TEXT(R"("model_instance_ids":["model-a","model-b"])"));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCorePunishmentOffer494Test,
     "Warhammer.LiveCore.Unit.Command.PunishmentOffer494", CreationFlags)
 bool FLiveCorePunishmentOffer494Test::RunTest(const FString&)
@@ -2048,7 +2259,7 @@ namespace LiveCoreChargePairTest
 bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 }
 
-enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment, AbilityModes };
+enum class EScoutReceipt { TerrorPair, ImpactPair, ChargeTargets, Group, NormalGroup, AssaultGroup, Keep, Reroll, Allocate, NormalHitKeep, NormalHitReroll, WoundKeep, WoundReroll, Tactical, Orders, Replace, Punishment, AbilityModes, Unshakeable };
 static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int32 Attack = 1)
 {
     using Access = FLiveCoreSessionCreationTestAccess;
@@ -2060,6 +2271,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const bool bDraw = Path == EScoutReceipt::Tactical;
     const bool bPunishment = Path == EScoutReceipt::Punishment;
     const bool bModes = Path == EScoutReceipt::AbilityModes;
+    const bool bUnshakeable = Path == EScoutReceipt::Unshakeable;
     const bool bSingle = bDraw || bPunishment;
     const bool bAssault = Path == EScoutReceipt::AssaultGroup;
     const bool bInPhase = bAssault || Path == EScoutReceipt::NormalGroup;
@@ -2068,7 +2280,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const bool bTargets = Path == EScoutReceipt::ChargeTargets;
     const bool bWound = Path == EScoutReceipt::WoundKeep || Path == EScoutReceipt::WoundReroll;
     const bool bAttackDie = bWound || Path == EScoutReceipt::NormalHitKeep || Path == EScoutReceipt::NormalHitReroll;
-    const bool bPay = Path == EScoutReceipt::Reroll || Path == EScoutReceipt::NormalHitReroll || Path == EScoutReceipt::WoundReroll;
+    const bool bPay = Path == EScoutReceipt::Reroll || Path == EScoutReceipt::NormalHitReroll ||
+        Path == EScoutReceipt::WoundReroll || (bUnshakeable && Attack == 1);
     const bool bSave = Path == EScoutReceipt::Reroll || Path == EScoutReceipt::Keep;
     const bool bDie = bSave || bAttackDie;
     const bool bAllocate = Path == EScoutReceipt::Allocate;
@@ -2081,6 +2294,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 bImpact ? LiveCoreImpactPairTest::Build(Test, Root) : bTargets ? LiveCoreChargePairTest::Build(Test, Root) :
                 bPunishment ? Wire::ParseObject(LiveCorePunishmentTest::Projection(), Root, Error) :
                 bModes ? Wire::ParseObject(LiveCoreAbilityModesTest::Projection(), Root, Error) :
+                bUnshakeable ? Wire::ParseObject(LiveCoreUnshakeableTest::Projection(), Root, Error) :
                 bReplace ? LiveCoreMissionReplaceTest::Build(Test, Root, TEXT("game-Test")) :
                 bOrders ? LiveCoreOrdersTest::Build(Test, Root, TEXT("game-Test")) :
                 bDraw ? LiveCoreTacticalTest::Build(Test, Root, TEXT("game-Test")) :
@@ -2091,7 +2305,7 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     Root->SetStringField(TEXT("session_id"), Id);
     const auto Pending = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("pending_decision"));
     const auto Options = Pending->GetArrayField(TEXT("options"));
-    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bModes || bCard || bImpact || bTerror) ? 3 : bSingle ? 1 : bAllocate ? 5 : (bDie || bInPhase) ? 2 : 4)) { return false; }
+    if (!Test.TestEqual(TEXT("Issued actions"), Options.Num(), (bModes || bCard || bImpact || bTerror) ? 3 : bSingle ? 1 : bAllocate ? 5 : (bDie || bInPhase || bUnshakeable) ? 2 : 4)) { return false; }
     // Exercise both option orders. The original offer lists the decline first.
     if (bPay)
     {
@@ -2112,8 +2326,8 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Limits->SetArrayField(TEXT("candidate_option_ids"), {Ids[1], Ids[2], Ids[0]});
     }
     const int32 Selection = (bImpact || bTerror) ? (Attack + 2) % 3 :
-        (bModes || bCard || bTargets) ? Attack : bAllocate ? 3 : (bDie || bSingle) ? 0 : bInPhase ? 1 : 2;
-    const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || bInPhase || bSingle || bCard) ? TEXT("player-a") : TEXT("player-b");
+        (bModes || bCard || bTargets) ? Attack : bAllocate ? 3 : (bDie || bSingle || bUnshakeable) ? 0 : bInPhase ? 1 : 2;
+    const TCHAR* Viewer = (bImpact || bTargets || bAllocate || bDie || bInPhase || bSingle || bCard || bUnshakeable) ? TEXT("player-a") : TEXT("player-b");
     const FString Issued = Options[bPay ? 1 : (bImpact || bTerror) ? Attack : Selection]->AsObject()->GetStringField(TEXT("option_id"));
     const FString Game = Root->GetStringField(TEXT("game_id"));
     const int32 Before = static_cast<int32>(Root->GetNumberField(TEXT("session_revision")));
@@ -2127,6 +2341,32 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
     const FString Active = DeclarationWire(Metadata), Projection = DeclarationWire(Root);
     const FString Cursor = Metadata->GetStringField(TEXT("event_cursor"));
     FScopedOpenCredentials Credentials;
+    if (bUnshakeable)
+    {
+        TArray<FOpenRequestAttempt> Attempts;
+        const auto Client = MakeShared<FLiveCoreSession>(TEXT("-WarhammerCoreVersion=49.4.0"));
+        Access::RecordAndBlockRequests(Client.Get(), Attempts);
+        Client->OpenExistingSession(TEXT("http://127.0.0.1:8765"), Id, Viewer);
+        Access::ExistingReply(Client.Get(), 200, Active, Id);
+        Access::ProjectionReply(Client.Get(), 200, LiveCoreUnshakeableTest::Projection(true, true, true)
+            .Replace(TEXT("session-test"), *Id));
+        auto& Current = Access::MutableState(Client.Get());
+        if (!Test.TestTrue(TEXT("The other window remains generic"), Current.OtherUnshakeable &&
+            !Current.Unshakeable && Current.Options.Num() == 3)) { return false; }
+        Attempts.Reset();
+        const auto Held = Current.OtherUnshakeable;
+        Current.OtherUnshakeable.Reset();
+        Client->SubmitOption(Issued);
+        Current.OtherUnshakeable = Held;
+        Current.Options.Swap(1, 2);
+        Client->SubmitOption(Issued);
+        if (!Test.TestTrue(TEXT("Other offers cannot lose or swap their bindings"), Attempts.IsEmpty())) { return false; }
+        Current.Options.Swap(1, 2);
+        Client->SubmitOption(Issued);
+        Test.TestTrue(TEXT("Generic use and decline still send their issued ID"), Attempts.Num() == 1 &&
+            Attempts[0].bMutation && Access::PendingBody(Client.Get()).Contains(Issued) && !Current.OtherUnshakeable);
+        Client->Shutdown();
+    }
     if (bCard && Selection == 0)
     {
         // The old paid ID is still offered after the owner makes a private selection.
@@ -2201,6 +2441,13 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
                 State.FiniteOptionLabel(Selection).Equals(Labels[Selection], ESearchCase::CaseSensitive)))
             { return false; }
         }
+        else if (bUnshakeable)
+        {
+            if (!Test.TestTrue(TEXT("A can review either issued ID in either order"), State.CurrentUnshakeable() &&
+                Access::UsesPlayerACredential(Client.Get()) &&
+                State.FiniteOptionLabel(Selection) == (bPay ? TEXT("Use (1 CP)") : TEXT("Decline (free)"))))
+            { return false; }
+        }
         else if (bModes)
         {
             if (!Test.TestTrue(TEXT("Only B can send this mode"), State.CurrentAbilityModes() &&
@@ -2242,6 +2489,66 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
             State.WeaponGroups && State.WeaponGroups->bOverwatchSnap)) { return false; }
         Attempts.Reset();
         const FString Selected = State.Options[Selection].Id;
+        FLiveCoreUnshakeableReview Review;
+        if (bUnshakeable)
+        {
+            Client->SelectOfferedOption(Selected);
+            Client->SubmitOption(State.Options[1].Id);
+            if (!Test.TestTrue(TEXT("Neither direct call bypasses review"), Attempts.IsEmpty() &&
+                !Review.Confirm(*Client) && Review.Begin(State, Selected))) { return false; }
+            Review.Cancel();
+            if (!Test.TestTrue(TEXT("Cancelling sends nothing"), !Review.Confirm(*Client) &&
+                Attempts.IsEmpty() && Review.Begin(State, Selected))) { return false; }
+            const auto Held = State.Unshakeable;
+            Client->Refresh();
+            if (!Test.TestTrue(TEXT("Refresh retires both choices immediately"),
+                !State.Unshakeable && !Review.IsCurrent(State) && State.Options.IsEmpty())) { return false; }
+            Access::ProjectionReply(Client.Get(), 200, Projection);
+            if (!Test.TestTrue(TEXT("Equal request and revision cannot revive the old confirmation"),
+                State.CurrentUnshakeable() && State.Unshakeable != Held && !Review.Confirm(*Client) &&
+                Attempts.Num() == 1 && !Attempts[0].bMutation)) { return false; }
+            Attempts.Reset();
+            const auto Original = State;
+            const auto RejectStale = [&]()
+            {
+                Client->SelectOfferedOption(Selected);
+                const bool bBlocked = Test.TestTrue(TEXT("Never send a stale or incomplete choice"),
+                    !Review.IsCurrent(State) && !Review.Confirm(*Client) && Attempts.IsEmpty() &&
+                    Access::PendingBody(Client.Get()).IsEmpty() && State.FiniteOptionLabel(Selection).IsEmpty());
+                State = Original;
+                return bBlocked && Review.Begin(State, Selected);
+            };
+            if (!Review.Begin(State, Selected)) { return false; }
+            State.Unshakeable.Reset();
+            if (!RejectStale()) { return false; }
+            State.BattleTurn.Reset();
+            if (!RejectStale()) { return false; }
+            auto ChangedCost = MakeShared<FLiveCoreUnshakeable>(*State.Unshakeable);
+            ChangedCost->Cost = 0;
+            State.Unshakeable = ChangedCost;
+            if (!RejectStale()) { return false; }
+            State.Options[1].bRequiresUnshakeable = false;
+            if (!RejectStale()) { return false; }
+            State.Options[1].Id = TEXT("different");
+            if (!RejectStale()) { return false; }
+            State.Options.Swap(0, 1);
+            if (!RejectStale()) { return false; }
+            State.RequestId = TEXT("different");
+            if (!RejectStale()) { return false; }
+            State.ViewerPlayerId = TEXT("player-b");
+            if (!RejectStale()) { return false; }
+            State.Models.Reset();
+            if (!RejectStale()) { return false; }
+            State.bHandoffPending = true;
+            if (!RejectStale()) { return false; }
+            Review.Cancel();
+            auto OtherGame = MakeShared<FLiveCoreUnshakeable>(*State.Unshakeable);
+            OtherGame->GameId = TEXT("other-game");
+            State.Unshakeable = OtherGame;
+            if (!Test.TestTrue(TEXT("Only the authenticated game may send this choice"), Review.Begin(State, Selected) &&
+                !Review.Confirm(*Client) && Attempts.IsEmpty())) { return false; }
+            State = Original;
+        }
         if (bModes)
         {
             const auto Original = State;
@@ -2501,7 +2808,12 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         if (!Test.TestTrue(TEXT("Stale projection cannot dispatch"), Attempts.IsEmpty() && Access::PendingBody(Client.Get()).IsEmpty()))
         { return false; }
         State.ProjectionRevision = Before;
-        Client->SelectOfferedOption(Selected);
+        if (bUnshakeable)
+        {
+            if (!Test.TestTrue(TEXT("Confirm only once"), Review.Begin(State, Selected) && Review.Confirm(*Client) &&
+                !Review.Confirm(*Client) && !State.Unshakeable && !Review.IsCurrent(State))) { return false; }
+        }
+        else { Client->SelectOfferedOption(Selected); }
         const FString Original = Access::PendingBody(Client.Get());
         Client->SelectOfferedOption(Selected);
         const auto PlayerPost = [&]() { return Attempts.Last().bMutation && !Attempts.Last().bAdministrator &&
@@ -2584,6 +2896,14 @@ static bool CheckScoutReceipt(FAutomationTestBase& Test, EScoutReceipt Path, int
         Client->Shutdown();
     }
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreUnshakeableReceipts494Test,
+    "Warhammer.LiveCore.Unit.Command.UnshakeableReceipts494", CreationFlags)
+bool FLiveCoreUnshakeableReceipts494Test::RunTest(const FString&)
+{
+    return CheckScoutReceipt(*this, EScoutReceipt::Unshakeable, 0) &&
+        CheckScoutReceipt(*this, EScoutReceipt::Unshakeable, 1);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreAbilityModesReceipts494Test,

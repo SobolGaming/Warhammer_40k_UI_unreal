@@ -587,6 +587,7 @@ public:
                     if (V.CurrentBlessings()) { return FText::FromString(TEXT("Blessings of Khorne")); }
                     if (V.CurrentPunishment()) { return FText::FromString(TEXT("Punishment")); }
                     if (V.CurrentAbilityModes()) { return FText::FromString(TEXT("Choose an ability mode")); }
+                    if (V.CurrentUnshakeable()) { return FText::FromString(TEXT("Unshakeable Opponents")); }
                     if (V.TacticalDraw.IsSet()) { return FText::FromString(TEXT("Draw Tactical missions")); }
                     if (V.ScoutAttackRoll.IsSet())
                     { return FText::FromString(V.ScoutAttackRoll->bWound ? TEXT("Bolt rifle wound roll") : TEXT("Bolt rifle hit roll")); }
@@ -875,6 +876,8 @@ public:
                             return FText::FromString(TEXT("Cannot verify the Punishment target. Refresh to check the current choice."));
                         case ELiveCoreDecisionPresentation::UnsupportedAbilityModes:
                             return FText::FromString(TEXT("Cannot verify the ability source or modes. Refresh to check the current choice."));
+                        case ELiveCoreDecisionPresentation::UnsupportedUnshakeable:
+                            return FText::FromString(TEXT("Cannot verify Unshakeable Opponents. Refresh to check the target and cost."));
                         case ELiveCoreDecisionPresentation::UnsupportedMissionReplacement:
                             return FText::FromString(TEXT("Cannot verify the replacement. Refresh to check your missions."));
                         case ELiveCoreDecisionPresentation::UnsupportedNewOrders:
@@ -1059,6 +1062,7 @@ public:
                             if (const auto* Offer = Value.CurrentBlessings()) { return FText::FromString(Offer->Summary); }
                             if (const auto* Offer = Value.CurrentPunishment()) { return FText::FromString(Offer->Summary); }
                             if (const auto* Offer = Value.CurrentAbilityModes()) { return FText::FromString(Offer->Summary); }
+                            if (const auto* Offer = Value.CurrentUnshakeable()) { return FText::FromString(Offer->Summary); }
                             if (Value.TacticalDraw.IsSet())
                             {
                                 return FText::FromString(TEXT("Submit now draws your missions immediately. Open Session to read the full names of your active cards."));
@@ -2242,6 +2246,60 @@ public:
         }
     }
 
+    FLiveCoreUnshakeableReview ReviewingUnshakeable;
+
+    void AddUnshakeable()
+    {
+        using namespace LiveHud;
+        if (!State().CurrentUnshakeable()) { return; }
+        const TWeakPtr<const FLiveCoreUnshakeable> Delivery = State().Unshakeable;
+        const bool bReview = ReviewingUnshakeable.IsCurrent(State());
+        const auto Control = [this, Delivery, bReview](const FString& Text, int32 Index, bool bConfirm)
+        {
+            auto ButtonWidget = SNew(SButton).ButtonStyle(Button(bConfirm)).ContentPadding(FMargin(8, 10)).HAlign(HAlign_Center)
+                .OnClicked_Lambda([this, Delivery, bReview, Index, bConfirm, Version = EditorVersion]()
+                {
+                    const auto Offer = Delivery.Pin();
+                    if (!Scene || !Scene->Session || Page != EPage::Orders || Version != EditorVersion ||
+                        EditorProjection != State().ProjectionVersion || !Offer || Offer.Get() != State().CurrentUnshakeable() ||
+                        bReview != ReviewingUnshakeable.IsCurrent(State())) { return FReply::Handled(); }
+                    if (bConfirm)
+                    {
+                        // Dispatch may synchronously invalidate the panel.
+                        if (bReview && ReviewingUnshakeable.Confirm(*Scene->Session)) { return FReply::Handled(); }
+                    }
+                    else if (bReview) { ReviewingUnshakeable.Cancel(); }
+                    else if (!ReviewingUnshakeable.Begin(State(), State().Options[Index].Id)) { return FReply::Handled(); }
+                    RefreshOptions();
+                    OrdersScroll->ScrollToStart();
+                    return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
+                })
+                [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bConfirm ? Ink : Ice).AutoWrapText(true)
+                    .Text(FText::FromString(Text))];
+            ConsumeDoubleClicks(*ButtonWidget);
+            return ButtonWidget;
+        };
+        // Both review buttons stay left of Confirm, even after wrapping or scrolling.
+        if (bReview)
+        {
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 10)
+            [Label(State().FiniteOptionLabel(ReviewingUnshakeable.SelectedIndex()), 13, Mint, true)];
+            Options->AddSlot().AutoHeight()
+            [SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().FillWidth(2).Padding(0, 0, 6, 0)[Control(TEXT("Cancel"), INDEX_NONE, false)]
+                + SHorizontalBox::Slot().FillWidth(1)[Control(TEXT("Confirm"), INDEX_NONE, true)]];
+            return;
+        }
+        for (int32 I = 0; I < State().Options.Num(); ++I)
+        {
+            Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().FillWidth(2).Padding(0, 0, 6, 0)
+                [Control(TEXT("Review   /   ") + State().FiniteOptionLabel(I), I, false)]
+                + SHorizontalBox::Slot().FillWidth(1)[SNew(SBox)]];
+        }
+    }
+
     void AddAbilityModes()
     {
         const auto* Offer = State().CurrentAbilityModes();
@@ -2279,6 +2337,11 @@ public:
         if (!Options.IsValid()) { return; }
         ClearPledgeInput();
         RebuildDeployment();
+        if (State().Unshakeable || State().Options.ContainsByPredicate([](const auto& Row) { return Row.bRequiresUnshakeable; }))
+        {
+            AddUnshakeable();
+            return;
+        }
         if (State().AbilityModes || State().Options.ContainsByPredicate([](const auto& Row) { return Row.bRequiresAbilityModes; }))
         {
             AddAbilityModes();
@@ -2411,6 +2474,7 @@ public:
         if (State().bBusy || State().bHandoffPending) { OrdersScroll->ScrollToStart(); }
         ReviewingPledge.Cancel();
         bPledgeNotSent = false;
+        ReviewingUnshakeable.Cancel();
         ReviewingStratagem.Cancel();
         ReviewingMelee.Reset();
         SelectedProfile = INDEX_NONE;
@@ -2427,6 +2491,7 @@ public:
     void Detach()
     {
         ReviewingPledge.Cancel();
+        ReviewingUnshakeable.Cancel();
         ClearPledgeInput();
         Draft = FDeploymentDraft();
         DeploymentFields.Reset();
