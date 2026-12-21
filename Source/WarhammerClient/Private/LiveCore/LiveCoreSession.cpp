@@ -10062,7 +10062,7 @@ static TSharedPtr<const FLiveCoreBlessings> Read(const FRow& View, const FRow& R
     TArray<int32> Faces;
     TArray<FString> Targets, Idols;
     const bool bHasIdols = Field(Data, TEXT("idol_source_model_ids")).IsValid();
-    int64 Base, Bloodshed;
+    int64 Base = 0, Bloodshed = 0;
     if (Game.IsEmpty() || Request->Values.Num() != 8 || !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
         !IsString(View, TEXT("stage"), TEXT("battle")) || !Null(View, TEXT("current_setup_step")) ||
         !MatchesInteger(View, TEXT("battle_round"), 2) || !IsString(View, TEXT("current_battle_phase"), TEXT("command")) ||

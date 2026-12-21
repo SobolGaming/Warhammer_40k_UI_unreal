@@ -144,6 +144,35 @@ bool FLiveCoreBlessings494Test::RunTest(const FString& Parameters)
                 Row->GetStringField(TEXT("option_id")), ESearchCase::CaseSensitive));
     }
 
+    // Costs belong to individual options. The pair can spend a different
+    // double for Bloodlust and a triple for Decapitating Strikes.
+    {
+        FOffer Alternative;
+        if (!Alternative.Build(*this)) { return false; }
+        auto Faces = Alternative.Data->GetArrayField(TEXT("dice_values"));
+        Faces[4] = MakeShared<FJsonValueNumber>(3);
+        Faces[5] = MakeShared<FJsonValueNumber>(3);
+        Alternative.Data->SetArrayField(TEXT("dice_values"), Faces);
+        Alternative.Roll->SetArrayField(TEXT("current_values"), Faces);
+        Alternative.Roll->SetNumberField(TEXT("current_total"), 27);
+        const auto First = Alternative.Roll->GetObjectField(TEXT("original_result"));
+        First->SetArrayField(TEXT("values"), Faces);
+        First->SetNumberField(TEXT("total"), 27);
+        for (const auto& Row : Alternative.Request->GetArrayField(TEXT("options")))
+        {
+            Row->AsObject()->GetObjectField(TEXT("payload"))->SetArrayField(TEXT("dice_values"), Faces);
+        }
+        const auto Costs = Alternative.Pair->GetObjectField(TEXT("consumed_dice_by_blessing_id"));
+        Costs->SetArrayField(TEXT("unbridled_bloodlust"), {MakeShared<FJsonValueNumber>(2), MakeShared<FJsonValueNumber>(7)});
+        Costs->SetArrayField(TEXT("decapitating_strikes"), {MakeShared<FJsonValueNumber>(3),
+            MakeShared<FJsonValueNumber>(4), MakeShared<FJsonValueNumber>(5)});
+        if (!TestTrue(TEXT("Alternate per-option costs"), Alternative.Read() && Alternative.State.CurrentBlessings())) { return false; }
+        TestEqualSensitive(TEXT("Standalone double"), Alternative.State.FiniteOptionLabel(1),
+            FString(TEXT("Unbridled Bloodlust   /   1 1")));
+        TestEqualSensitive(TEXT("Distinct double and triple"), Alternative.State.FiniteOptionLabel(2),
+            FString(TEXT("Unbridled Bloodlust   /   2 2\nDecapitating Strikes   /   3 3 3")));
+    }
+
     // Change the first original face. Only a matching recorded replacement can explain the current one.
     const auto Original = Offer.Roll->GetObjectField(TEXT("original_result"));
     auto Initial = Original->GetArrayField(TEXT("values"));
