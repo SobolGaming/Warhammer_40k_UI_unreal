@@ -1,0 +1,84 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "85f1413a56313e0a9132a74889943c29292bc738",
+  "criteria": "7eac3420ea9ceee8f4694c7f40682b89d226a33d",
+  "runtimeSource": "fc48fb699f382c1fb583eed3447715761500ae5b",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1001716401,
+    "executableSha256": "f565a85fab505ad9503e9203c60eb3c99ac685669171b994959a46588f683d34",
+    "inventory": {
+      "privatePath": ".local/development/p3reservefocus-outside-copy.json",
+      "sha256": "1514b602267f79478a9277a37e306bde6fc9a78d0402bf48c1563b1b00d5fa29"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3reservefocus-package-result.json",
+      "sha256": "c48cea6408da3875b2418df9957369dc9fa59bdd43d29ef68dd2954cf6bc574b"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "87ff0446b8e9f90b1d05aae0e32c6c9f9526b87e",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p3reservefocus-visible-20261221T075515Z-b7d438324f3c4e6cb83e291bfb0871cf/result.json",
+    "sha256": "b52848bc6f0f74b6af04e400e154e3a1ef4e6487b9cace3c2b72120e1a1bc2c0"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T07:55:15.6592397Z",
+    "finishedUtc": "2026-12-21T08:00:22.7301136Z",
+    "gameLifetimeSeconds": 303.9804424,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 32,
+    "index": {
+      "privatePath": ".local/development/p3reservefocus-visible-captures/index.json",
+      "sha256": "613558beca83ab1598527a01bbd4aabdb3d0e5a22eaa5027861c2452f6a80703"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p3reservefocus-screen-verify.json",
+    "sha256": "f8d2676d99aae4c65c985e42b7685e374f57024368168498907947c247e44a94"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p3reservefocus-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T08:00:24.1440995Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p3reservefocus-visible-20261221T075515Z-b7d438324f3c4e6cb83e291bfb0871cf/native.log",
+    "sha256": "d3a49f36ed5a031fb9b174bea8bf70dd76390c1085413581260bd8c04b6a069e"
+  },
+  "closeMarkers": 1,
+  "P3-SEL7-V1": "At 1201×721 and 3840×2088, inspecting A’s five placed Scouts highlighted their tokens. Selecting the three Deep Strike models or the single strategic reserve synchronized the lists and inspector, removed the tint and left the camera and board unchanged. Empty ground and Refresh cleared focus. A stayed at revision 80 with zero accepted actions.",
+  "P3-SEL7-V2": "Both privacy curtains cleared selection. B could inspect a placed Scout at (3, 3) without A’s reserve controls. Back as A, I previewed the five Scouts and submitted their unit once. Session showed HTTP 200, command_committed, accepted and committed true, revision 83 and one accepted action. Advance, Normal Move and Remain Stationary remained unanswered.",
+  "scenarioContract": "49.3.0",
+  "limits": "Windows x64 with default Core 49.3.0. Local focus for the acting player’s reserve choices in Movement. The test covers a three-model and a single-model unit. No location inference, reserve submission, transport inspection or Linux proof."
+}

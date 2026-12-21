@@ -99,6 +99,8 @@ $exe = (Get-Content -LiteralPath ./.local/p3reservefocus-client-executable.txt -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p3reservefocus-native.json) and [P3-SEL7-V1 and V2](../plans/evidence/2026-12-21-p3reservefocus-visible.json) passed. Reproduction is optional.
+
 ## P3-SEL7-V1 — Inspect reserves
 
 1. Enter the printed ID, open as A and resize to about 1200 pixels wide. In Roster, inspect A’s placed squad. Check five highlighted Scouts, ten placed models overall and four unplaced.
