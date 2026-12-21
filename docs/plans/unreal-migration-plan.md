@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 550, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 551, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,37 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Carry one two-rifle Normal Scout volley through both weapons and all intervening decisions. Keep dice explicitly. Follow Core’s issued actors, rolls, save windows, eligible defenders, wounds and removals without predicting results or choosing for a player.
-- [ ] Show enough information for the defender to identify the save or model decision. Keep the issuing viewer, request and option paired. Clear old controls under refresh and handoff. Preserve existing attacks and the separate Movement Overwatch route.
-- [ ] Verify the entire sequence with a single fresh game in Unreal automation and separately in the standalone client. Compare both public histories and the new turn, including issued decisions, damage and remaining models. Record which branches the dice actually exercised.
+- [x] Carry one two-rifle Normal Scout volley through both weapons and all intervening decisions. Keep dice explicitly. Follow Core’s issued actors, rolls, save windows, eligible defenders, wounds and removals without predicting results or choosing for a player.
+- [x] Show enough information for the defender to identify the save or model decision. Keep the issuing viewer, request and option paired. Clear old controls under refresh and handoff. Preserve existing attacks and the separate Movement Overwatch route.
+- [x] Verify the entire sequence with a single fresh game in Unreal automation and separately in the standalone client. Compare both public histories and the new turn, including issued decisions, damage and remaining models. Record which branches the dice actually exercised.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run verifier and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated volley automation.
+- [x] Obtain independent CODE and requirements reviews. Run verifier and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated volley automation.
 - [ ] **P5-SQUAD9-V1 — Choose a group.** Verify the two rifles and zero accepted actions after refresh and private handoff. Fire (1, 39) once. Check the receipt, first hit and 1 CP each.
 - [ ] **P5-SQUAD9-V2 — Finish the volley.** Keep the offered dice and respond to any issued defender choices through both groups. Check privacy, both histories, models, points and B’s next Movement offer. Leave it unanswered.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-normal-volley-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Paid re-rolls, mixed profiles and Linux remain separate.
+
+### Windows verification
+
+[PR #133](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/133) uses runtime `8aa6c93b01da3fdf03dc8566898048edb8344b7f` on Windows x64 with UE 5.8.3.
+
+All three earlier revisions passed the Windows checks through Managed, Attach and default launch. None advanced to a live volley.
+
+- At `30a17a8` the code review found that conflicting units or phases could expose unverified allocation buttons. The requirements review passed. The client now checks the firing model and the recipients against the board.
+- At `2274701` both reviews caught a regression that hid return fire with an unrelated weapon. The dispatcher now preserves that workflow when the sequences agree.
+- At `c142941` the code review identified conflicting attack IDs and a valid return-fire save that could lose its controls. The requirements review passed. The client cross-checks the sequence, attack and save reason and keeps the original actions for corroborated return fire.
+
+Codex verified [all 1483 automated checks and both independent reviews](evidence/2026-12-21-p5normalvolley494-native.json) on 2026-12-21 UTC. Both public histories agreed. The first rifle rolled 1 and 2 to hit. The second rolled 6 and 3 to hit, 1 and 6 to wound and 5 to save. B chose one model. Both sides kept all seven dice. No model lost wounds. B reached Movement with 2 CP each and unchanged VP. The next choice remained unanswered. Two catalog probes disconnected before the first POST. There were no later server errors. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,001,201,841 bytes. The executable SHA-256 is `375f806c9bbfa157699a8b05f63c4acee6fcb641ccd1240cffa63c92e2cb487e`. After the [dedicated game setup](../development/p5-normal-volley-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5normalvolley494\8aa6c93\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SQUAD8 — Choose the first of five Normal Scout weapon groups
 
