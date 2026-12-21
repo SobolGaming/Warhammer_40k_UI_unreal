@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 583, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 584, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,18 +14,30 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] In the player HUD show who is looking, the battle round, whose turn it is and who owns the pending decision. Use the current viewer’s own projection, including when that player is waiting. Keep player controls unchanged.
-- [ ] Suppress the additional information when unavailable, inconsistent or stale, including across handoff, invalidation and refresh. Preserve the existing setup and completed game presentation. Test malformed and mismatched identities.
-- [ ] Exercise both sides of the same round-one reaction and the next round. Verify the free decline once in both histories and leave A’s next offer unanswered.
+- [x] In the player HUD show who is looking, the battle round, whose turn it is and who owns the pending decision. Use the current viewer’s own projection, including when that player is waiting. Keep player controls unchanged.
+- [x] Suppress the additional information when unavailable, inconsistent or stale, including across handoff, invalidation and refresh. Preserve the existing setup and completed game presentation. Test malformed and mismatched identities.
+- [x] Exercise both sides of the same round-one reaction and the next round. Verify the free decline once in both histories and leave A’s next offer unanswered.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline, launcher, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Heroic494 test.
+- [x] Obtain independent CODE and requirements reviews. Run offline, launcher, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Heroic494 test.
 - [ ] **P2-TURN1-V1 — Read the reaction.** Check A and B see B’s turn and A’s decision during round-one Charge. Check the viewer changes behind a privacy curtain, B waits without controls and A can review. Verify compact and wide headers.
 - [ ] **P2-TURN1-V1b — Record mouse behavior.** During V1 compare read-only tab clicks before and after resizing. Record which controls activate, whether Enter works after a focus-only click and whether the action count stays at zero. This observation is required. Any intermittent automation issue belongs to the P6 input investigation.
 - [ ] **P2-TURN1-V2 — Read the round change.** Confirm A’s free decline once and verify HTTP 200 with a committed result. Check round two shows A’s turn and A acting in Command for both viewers. B waits, A’s Blessings stay unanswered and the histories agree.
 
 Codex runs all three checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p2-battle-turn.md). All three block merge. Record UTC, tester, source, executable and Core identities, observed headers and private captures. No owner retest is required. Spectator changes and Linux remain open.
+
+### Windows verification
+
+[PR #144](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/144) uses runtime `cf7d998159ebea1a7919b05a764d675edd6d640f` on Windows x64 with UE 5.8.3. Review of `6794fba` found that a waiting or acting player could see a header that contradicted the reaction or Blessings request. The repair checks turn copies for both players, adds conflicting owner and round cases and initializes the round explicitly after a compiler warning. Inconsistent copies leave only the viewer name and do not change game controls. Review of `00aff98` found conflicting eligibility, missing finite opportunity validation and loss of the header when a Snap declaration names the reacting shooter. The new checks cover both viewers and allow a nested roll phase to differ from its parent. Codex verified [all 1593 automated checks and both independent reviews](evidence/2026-12-21-p2turn-native.json) on 2026-12-21 UTC. PASS - both histories confirm a free Heroic Intervention decline, unchanged models and CP, B scoring 4 VP for Outmaneuver, no Fights First, engagement or activation, and A's unanswered Blessings for both units. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,003,679,921 bytes. The executable SHA-256 is `2053a4d5bd92683acac28c62ed9172b84a241c9b8f81afc3e3e170b5aa9c3381`. After the [dedicated game setup](../development/p2-battle-turn.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p2turn\cf7d998\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-BLS3 — Use Unbridled Bloodlust during the opposing player’s turn
 
