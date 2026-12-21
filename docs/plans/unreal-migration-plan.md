@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 585, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 586, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-QTY1 — Review and submit the opening Coterie pledge
+
+[PR #144](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/144) merged at 2026-12-21 12:33:15 UTC as `c82df5a2e277122a3fb0026afe2904ec42f55efe`. Branch `codex/p5-pledge-quantity-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e` for this [pledge](../development/p5-pledge-quantity-494.md). Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Recognize the issued mandatory quantity request for A’s Coterie in the opening round with one Fulgrim on each side. Confirm the public descriptor, actor and Warlord. Do not infer a maximum from the number of models.
+- [ ] Accept whole numbers from 0 to 9007199254740991. Explain the client limit for exact numbers. Support review, cancellation and explicit confirmation. Clear stale drafts on refresh and handoff, protect uncertain commands and hide the input from B.
+- [ ] Verify one confirmed pledge of 1 using both player histories. Check both Warlords remain at 16 wounds, 1 CP and 0 VP each and A’s unanswered Punishment choice.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated pledge game.
+- [ ] **P5-QTY1-V1 — Check entry and cancellation.** Verify invalid input, review zero and cancel. Check the largest supported amount in review, refresh, test both handoffs and verify B waits while A returns to a blank input and zero accepted actions.
+- [ ] **P5-QTY1-V2 — Confirm one pledge.** Pledge 1 once, check the committed HTTP 200 result, points and next actor. Verify B waits. Leave A’s Punishment choice unanswered and check both public histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-pledge-quantity-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Other quantity requests and Linux remain open.
 
 ## P2-TURN1 — Distinguish the viewer, turn owner and acting player in battle
 
