@@ -314,12 +314,29 @@ class HeroicDeclineTests(unittest.TestCase):
                         (meta, "victory_points_per_count", 3), (meta, "scoring_rule_id", "other"),
                         (meta, "objective_control_record_id", "control-3"),
                         (self.saved["baseline"][viewer], "vp", "f" * 64))
-        control = [e["payload"] for e in self.players[B].delta
-                   if e["event_type"] == "end_boundary_objective_control_determined"][-1]
-        control["record_ids"].append("another")
         checkpoint = next(e["payload"] for e in self.players[B].delta
                           if e["event_type"] == "primary_scoring_commit_checkpoint_recorded")
         self.reject((checkpoint, "objective_control_record_id", "another"))
+
+    def test_distinct_end_of_turn_objective_control_in_both_histories(self):
+        self.ready()
+        for viewer, player in self.players.items():
+            charge, fight, turn = [e["payload"] for e in player.delta
+                                   if e["event_type"] == "end_boundary_objective_control_determined"]
+            self.reject((turn, "record_ids", "prefix-control-7"), (turn, "record_ids", ["control-7", "other"]),
+                        (turn, "record_ids", []), (turn, "phase", "charge"), (turn, "game_id", "other"),
+                        (turn, "battle_round", True), (fight, "record_ids", charge["record_ids"]))
+            rows = player.final["public_victory_point_ledgers"]
+            meta = next(r for r in rows if r["player_id"] == B)["transactions"][0]["metadata"]
+            # B sees the scoring checkpoint too. Reuse the earlier ID everywhere it is visible.
+            checkpoint = next((e["payload"] for e in player.delta
+                               if e["event_type"] == "primary_scoring_commit_checkpoint_recorded"), {})
+            stale = fight["record_ids"][0]
+            with (patch.dict(turn, record_ids=[stale]), patch.dict(meta, objective_control_record_id=stale),
+                  patch.dict(checkpoint, objective_control_record_id=stale)):
+                with self.assertRaisesRegex(SystemExit, "reused control boundary"):
+                    hi.verify(self.saved)
+        self.commands.assert_not_called()
 
     def test_both_views_keep_poses_health_public_points_and_pending_actor(self):
         self.ready()

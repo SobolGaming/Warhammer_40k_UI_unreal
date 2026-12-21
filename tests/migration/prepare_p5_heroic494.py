@@ -93,6 +93,16 @@ def check_award(events, frame):
                   source_id="primary-outmaneuver", source_kind="primary", amount=4, hidden=False)
     require(digest({key: award.get(key) for key in fields}) == digest(fields), "wrong public Outmaneuver award")
     controls = [e["payload"] for e in events if e["event_type"] == "end_boundary_objective_control_determined"]
+    # Charge end, Fight end and turn end are separate control boundaries in each viewer stream.
+    require(len(controls) == 3, "expected three objective control records")
+    record_ids = []
+    for control, phase in zip(controls, ("charge", "fight", "fight"), strict=True):
+        ids = control.get("record_ids")
+        require(control.get("game_id") == frame.view["game_id"] and control.get("phase") == phase
+                and type(control.get("battle_round")) is int and control["battle_round"] == 1
+                and type(ids) is list and len(ids) == 1 and isinstance(ids[0], str)
+                and ids[0].strip() and ids[0] not in record_ids, "wrong or reused control boundary")
+        record_ids.append(ids[0])
     meta = award["metadata"]
     record = meta.get("objective_control_record_id")
     rule = "outmaneuver-first-round-objectives"
@@ -103,7 +113,7 @@ def check_award(events, frame):
     require(digest({key: meta.get(key) for key in facts}) == digest(facts)
             and objective in frame.view["battlefield_view"]["authoritative"]["objectives_by_id"]
             and objective not in meta["home_objective_ids"] and isinstance(record, str) and record.strip()
-            and record in controls[-1]["record_ids"], "wrong scoring objective or control record")
+            and record == record_ids[-1], "wrong scoring objective or control record")
     if frame.viewer == B:
         commits = [e["payload"] for e in events if e["event_type"] == "primary_scoring_commit_checkpoint_recorded"]
         require(len(commits) == 1 and commits[0]["objective_control_record_id"] == record,
