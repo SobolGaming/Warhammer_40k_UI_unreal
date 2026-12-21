@@ -8375,6 +8375,13 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
     const FString Window = TEXT("view-window-") + FString::ChrN(64, TEXT('b'));
     Pending->SetStringField(TEXT("request_id"), Request);
     Proposal->SetStringField(TEXT("request_id"), Request);
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    Board->SetStringField(TEXT("request_id"), Request);
+    Board->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
+    const auto Ref = MakeShared<FJsonObject>();
+    Ref->SetStringField(TEXT("reference_kind"), TEXT("decision_option"));
+    Ref->SetStringField(TEXT("reference_id"), TEXT("submit_parameterized_payload"));
+    Board->SetArrayField(TEXT("legal_candidate_refs"), {MakeShared<FJsonValueObject>(Ref)});
     View->SetStringField(TEXT("current_battle_phase"), TEXT("charge"));
     for (const auto& Part : {Parent, Timing, Descriptor, Context, Rule->GetObjectField(TEXT("timing"))})
     { Part->SetStringField(TEXT("phase"), TEXT("charge")); }
@@ -8461,6 +8468,17 @@ bool FLiveCoreHeroicOffer494Test::RunTest(const FString& Parameters)
     Block(TEXT("Other round"), Context, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
     Block(TEXT("Active viewer"), View, TEXT("active_player_id"), MakeShared<FJsonValueString>(TEXT("player-b")));
     Block(TEXT("Request drift"), Proposal, TEXT("request_id"), Wrong);
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const auto Choice = Board->GetArrayField(TEXT("legal_candidate_refs"))[0];
+    Block(TEXT("Earlier battlefield request"), Board, TEXT("request_id"), Wrong);
+    Block(TEXT("Earlier selection"), Board, TEXT("selected_or_acting_entity_ids"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Wrong}));
+    Block(TEXT("No battlefield choice"), Board, TEXT("legal_candidate_refs"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{}));
+    Block(TEXT("Extra battlefield choice"), Board, TEXT("legal_candidate_refs"),
+        MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{Choice, Choice}));
+    Block(TEXT("Wrong battlefield choice"), Choice->AsObject(), TEXT("reference_id"), Wrong);
+    Block(TEXT("Wrong battlefield reference kind"), Choice->AsObject(), TEXT("reference_kind"), Wrong);
     Block(TEXT("Bound target"), Proposal, TEXT("target_binding"), Wrong);
     Block(TEXT("Bound mode"), Proposal, TEXT("effect_selection"), Wrong);
     Block(TEXT("Altered proposal copy"), View, TEXT("pending_proposal"), Wrong);

@@ -4336,6 +4336,20 @@ bool IsDeclineWindow(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
     const FLiveCoreState& State, const FDeclinePattern& Pattern, LiveCoreProtocol::ECoreProfile Profile, bool& bComplete)
 {
     const auto& [Phase, Step, TriggerKind, Stratagem, SourceRule, TargetPolicy, DescriptorId] = Pattern;
+    if (&Pattern == &HeroicWindow)
+    {
+        const auto Board = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
+        const TArray<TSharedPtr<FJsonValue>>* Refs = nullptr;
+        if (!IsString(Board, TEXT("request_id"), *State.RequestId) ||
+            !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) ||
+            !ExactStrings(Board, TEXT("measurement_overlays"), {}) || !ExactStrings(Board, TEXT("path_overlays"), {}) ||
+            !Array(Board, TEXT("legal_candidate_refs"), Refs) || Board->Values.Num() != 5 ||
+            Refs->Num() != 1 || (*Refs)[0]->Type != EJson::Object) { return false; }
+        const auto Ref = (*Refs)[0]->AsObject();
+        if (!IsString(Ref, TEXT("reference_kind"), TEXT("decision_option")) ||
+            !IsString(Ref, TEXT("reference_id"), TEXT("submit_parameterized_payload")) || Ref->Values.Num() != 2)
+        { return false; }
+    }
     const bool bOverwatch = &Pattern == &OverwatchWindow;
     const auto Payload = Object(Pending, TEXT("payload"));
     const auto Parent = Object(Payload, TEXT("parent"));
