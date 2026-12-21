@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 575, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 576, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline tests, launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and Heroic494 with the new pool assertions.
-- [ ] **P5-BLS1-V1 — Read the pool.** Decline Heroic Intervention once for free. Verify HTTP 200 and commitment. Check two units, nine faces, eight base dice, zero Bloodshed and one Idol. Check the option labels and displayed dice against Core’s issued indexes. Leave all options untouched.
-- [ ] **P5-BLS1-V2 — Protect the choice.** Refresh. Hand off to B, check the private waiting view, then return to A. Check that the same dice and options return. Verify the two histories and leave the choice unanswered.
+- [x] **P5-BLS1-V1 — Read the pool.** Decline Heroic Intervention once for free. Verify HTTP 200 and commitment. Check two units, nine faces, eight base dice, zero Bloodshed and one Idol. Check the option labels and displayed dice against Core’s issued indexes. Leave all options untouched.
+- [x] **P5-BLS1-V2 — Protect the choice.** Refresh. Hand off to B, check the private waiting view, then return to A. Check that the same dice and options return. Verify the two histories and leave the choice unanswered.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-blessings-pool-494.md). Both block merge. Record UTC, tester, source, executable and Core identities, observed dice and costs, and private captures. No owner retest is required. The second player's pool, applying a Blessing and Linux remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,003,202,737 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5blessings494\8a7baf9\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-BLS1-V1 and P5-BLS1-V2 passed](evidence/2026-12-21-p5blessings494-visible.json) using Computer Use from 11:10:53 to 11:18:14 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `8a7baf9` at checkpoint `5dae0ee` with a separate Core 49.4.0 host. At 1201×721 A declined Heroic Intervention once for 0 CP. Session showed HTTP 200, accepted and committed, revision 213 to 243. A had 2 CP and 0 VP, B had 2 CP and 4 VP. A’s round-two panel matched the public decision for two units, base 8, Bloodshed 0, Idol 1, dice 1 6 4 5 4 2 3 2 1 and all ten options. No Blessing used no dice. Martial Excellence, Rage-fuelled Invigoration and Total Carnage each used 4 4 alone. Invigoration also used 2 2 paired with either of the others at 4 4. Unbridled Bloodlust used 1 1 alone and with each of those three at 4 4. Both ones remained legible across the line wrap. Refresh preserved the offer. The privacy screen concealed it and B saw only waiting, with three models and no dice or actions. Returning through Ready restored A’s same nine dice and ten costs at 243. No Blessing decision was submitted. Several automated mouse clicks only focused buttons in this launch. Keyboard navigation and Enter completed the check. Recheck mouse activation in the next package and track any reproducible problem under P6. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 55 screenshots. No owner retest is required.
 
 ## P4-FRESH2 — Play a full opening turn with both reserve units and no attacks
 

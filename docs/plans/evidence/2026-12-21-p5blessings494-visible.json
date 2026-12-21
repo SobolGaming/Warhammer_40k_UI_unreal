@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "bd1b04612d8edb7dd39ef0b3d8d08391185cdfb7",
+  "criteria": "aba9c91b258bdfa200e22f49b1b0c8a8fa37ca47",
+  "runtimeSource": "8a7baf9c9a653046f4b6a91be01b95600f5fb35c",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1003202737,
+    "executableSha256": "8e66f5576909005372da3c717676fb14778741188b7cdeb0c6f48f1ff53d5eb1",
+    "inventory": {
+      "privatePath": ".local/development/p5blessings494-outside-copy.json",
+      "sha256": "fab1eadda0c2ac8ed1e4e3bbe5e3bb45fa7b26603b6770cdd40ffb563033f848"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5blessings494-package-result.json",
+      "sha256": "a3b66a7b3062291ac1b6eb38ff7683af41b0156cd41f25d568f05aa343844e97"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "5dae0eea64957595386d78d573d5847b94ece238",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5blessings494-visible-20261221T111053Z-05427932faca41029197744726e83f8c/result.json",
+    "sha256": "4aec5bd139e611a4a1440aaa508c7d1e518660e9b2b99d1c8dddedd4d2114df8"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T11:10:53.8274545Z",
+    "finishedUtc": "2026-12-21T11:18:14.7656843Z",
+    "gameLifetimeSeconds": 438.0788369,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 55,
+    "index": {
+      "privatePath": ".local/development/p5blessings494-visible-captures/index.json",
+      "sha256": "070f955968df92e0ccf7fe839f94240ae24532d419c664971a5093cce0429519"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5blessings494-screen-verify.json",
+    "sha256": "01ee7bce8eeca5b8caca3d8eaf889f2c9cbc96870f06d2a6e5c3ea3e199e9bc2"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5blessings494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T11:18:17.9547776Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5blessings494-visible-20261221T111053Z-05427932faca41029197744726e83f8c/native.log",
+    "sha256": "398dd6ef2c446369e6b707a1af144f268f8e0e6f998e5d84a7bd81bcdfe7ff16"
+  },
+  "closeMarkers": 1,
+  "P5-BLS1-V1": "At 1201×721 A declined Heroic Intervention once for 0 CP. Session showed HTTP 200, accepted and committed, revision 213 to 243. A had 2 CP and 0 VP, B had 2 CP and 4 VP. A’s round-two panel matched the public decision for two units, base 8, Bloodshed 0, Idol 1, dice 1 6 4 5 4 2 3 2 1 and all ten options. No Blessing used no dice. Martial Excellence, Rage-fuelled Invigoration and Total Carnage each used 4 4 alone. Invigoration also used 2 2 paired with either of the others at 4 4. Unbridled Bloodlust used 1 1 alone and with each of those three at 4 4. Both ones remained legible across the line wrap.",
+  "P5-BLS1-V2": "Refresh preserved the offer. The privacy screen concealed it and B saw only waiting, with three models and no dice or actions. Returning through Ready restored A’s same nine dice and ten costs at 243. No Blessing decision was submitted. Several automated mouse clicks only focused buttons in this launch. Keyboard navigation and Enter completed the check. Recheck mouse activation in the next package and track any reproducible problem under P6.",
+  "limits": "Windows x64, opt-in 49.4.0, active player A in round-two Command. Dice and selection costs for Core’s issued options after a free decline. No Blessings submission, non-active player editor, additional Blessings, dice reroll UI or Linux proof."
+}

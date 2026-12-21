@@ -85,15 +85,18 @@ $exe = (Get-Content -LiteralPath ./.local/p5blessings494-client-executable.txt -
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p5blessings494-native.json) and [P5-BLS1-V1 and V2](../plans/evidence/2026-12-21-p5blessings494-visible.json) passed. Reproduction is optional.
+
 ## P5-BLS1-V1 — Read the pool
 
-1. Open the prepared game as A. Review the free decline of Heroic Intervention and confirm the decline once. Check 2 CP each and 4 VP for B. In Session check HTTP 200 and one committed action.
+1. Open the prepared game as A. If a button only takes focus, check the screen before doing anything else. Use Tab or Shift+Tab to focus a control and Enter to activate it once. Never repeat an uncertain submission. Review the free decline of Heroic Intervention and confirm the decline once. Check 2 CP each and 4 VP for B. In Session check HTTP 200 and one committed action.
 2. In Action check **Blessings of Khorne**, round 2, two affected units and nine dice. Verify eight base dice, zero Bloodshed spent and one Idol. Scroll through all choices without pressing **Submit now**. Check No Blessing and the dice on each individual or combined Blessing.
 3. In a new PowerShell 7 terminal 3 compare those faces to Core's option indexes using the following read-only check. Leave the offer unanswered. Terminal 2 is occupied by the game. When prompted, paste the private receipt path printed there before launch.
 
 ```powershell
 Set-Location -LiteralPath 'C:/SWDev/warhammer/Warhammer_40k_UI_unreal'
 $ErrorActionPreference = 'Stop'
+$null = & ./scripts/Start-CoreDevelopmentServer.ps1 -Mode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/'
 $receiptPath = Read-Host 'Private receipt path'
 if (!(Test-Path -LiteralPath $receiptPath -PathType Leaf)) { throw 'Check receipt path.' }
 @'
