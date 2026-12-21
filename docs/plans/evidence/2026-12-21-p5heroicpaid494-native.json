@@ -3,29 +3,29 @@
   "platform": "Windows x64, UE 5.8.3 Development",
   "base": "c74aab0b46e48b2862c7319885b41252c936a538",
   "criteria": "ead74ba61962981a98bcb2e384e0f48f8c00007d",
-  "runtimeSource": "586a43de96ffa900c22f618643774dafda88adad",
+  "runtimeSource": "94c39d4e5255c38271cbfd2778a9576a6c55de27",
   "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
   "contract": "49.4.0",
   "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
   "defaultContract": "49.3.0",
   "package": {
     "files": 50,
-    "bytes": 1002410161,
-    "executableSha256": "24cbf00ad6de064f8be49d31db4fd339d5845d470939d196cf4b20700d883a0f",
+    "bytes": 1002418865,
+    "executableSha256": "aa174bdf9cd14f6306e0ca27b65737a448915e924602c048d8724483ee17bd62",
     "inventory": {
       "privatePath": ".local/development/p5heroicpaid494-outside-copy.json",
-      "sha256": "a13a68fcc895bf2ee8fc27884f16eb58c3242a8f224f6c764872109113642154"
+      "sha256": "2d692491b98ef198993a1a0008c2533fea2ec16054f38302966350798d92b3fa"
     },
     "buildResult": {
       "privatePath": ".local/development/p5heroicpaid494-package-result.json",
-      "sha256": "4894045942f5d1a20e18380077dde244a7e277885ba43c4f0f6c5a6ca27201e4"
+      "sha256": "4bc39b4b1a4747c66a44aff73ba2bee358f2e6b5b3840b9ff77c49707a12607b"
     },
     "buildLog": {
-      "privatePath": ".local/packages/20261221T084243Z-1e0d4f43/uat-stdout.log",
-      "sha256": "f700c19d5fa6ec5ae811d38f57912669b54687a0db6da709f12e82e39e8ee1ba"
+      "privatePath": ".local/packages/20261221T090024Z-5f2ebb0b/uat-stdout.log",
+      "sha256": "a7c0a82357a9f95cff53258898f34556f4ae2436b23677766d947294b498a003"
     },
-    "startedUtc": "2026-12-21T08:42:43.4925379Z",
-    "finishedUtc": "2026-12-21T08:43:33.8760675Z"
+    "startedUtc": "2026-12-21T09:00:24.3004368Z",
+    "finishedUtc": "2026-12-21T09:02:00.8436707Z"
   },
   "offlinePassed": {
     "Test-CoreRuntimeProfiles": 41,
@@ -39,21 +39,21 @@
   },
   "offlineReport": {
     "privatePath": ".local/development/p5heroicpaid494-offline.json",
-    "sha256": "fab38f32919c844ea3fb35d51ddcf2186655bf3341ffc7f57cfa97c705641909"
+    "sha256": "101d324bfd45ce1f89e0360f9302b440130b25ab86c1b8629185e56ab57864da"
   },
   "native": {
     "Resources": {
       "passed": 4,
       "report": {
-        "privatePath": ".local/testpackage/20261221T084530Z-70ad8d4328db4e028cecc1fa9f981db4/result.json",
-        "sha256": "4891b6170c26494299e7b3564ff9cb7610c2d105c705df5ca612e38bb0099b9c"
+        "privatePath": ".local/testpackage/20261221T090335Z-ab24141de5c9435d890bb7722edd1c90/result.json",
+        "sha256": "36f72a6fb4896b297acf39be38917ac694bdb4dd0de03e18e66b1fef05496ce7"
       }
     },
     "Managed": {
       "passed": 3,
       "report": {
-        "privatePath": ".local/testpackage/20261221T084543Z-8dfdb8956a6242a8b37a9f42927c7c6a/result.json",
-        "sha256": "0b31ed26880a4eda9328984e772b1cb107b7ccdf3bd961d21f93e6acbd2bb2cf"
+        "privatePath": ".local/testpackage/20261221T090421Z-9f2735b2dbe54880b89c75acac685df7/result.json",
+        "sha256": "794d1c7d91d970f73394684e7bf1675085a637199e7ebc2ddba817297c4a4d68"
       },
       "hostStop": {
         "status": "STOPPED",
@@ -61,37 +61,37 @@
         "forcedTermination": false
       },
       "owner": {
-        "privatePath": ".local/development/core-host/20261221T084544Z-fdafe50e1d314c51aadf2de4c6cf147d/receipt.json",
-        "sha256": "16cc2b95df6889744041e6954a13e9102d4d11e6255ffeb973c2b48db6463bcb"
+        "privatePath": ".local/development/core-host/20261221T090422Z-7297c5cc40474da1ab68be27a1c10931/receipt.json",
+        "sha256": "2e39798fe263f96bc8b1585116ac1c660652db09802d8be15fb42e5791accf62"
       }
     },
     "UnitAndCamera": {
       "passed": 289,
       "report": {
-        "privatePath": ".local/development/p5heroicpaid494-unit-20261221T084339Z/result.json",
-        "sha256": "764874625e18650f51a5343de0dcbd92b1c776ba801ee4c6c4a2c05933400fe8"
+        "privatePath": ".local/development/p5heroicpaid494-unit-20261221T090205Z/result.json",
+        "sha256": "cb6215466f30b67170dc12a10771a39e7c184ae39afb1f55d95ad623733736d6"
       }
     },
     "Attach": {
       "passed": 3,
       "report": {
-        "privatePath": ".local/testpackage/20261221T084641Z-36004b64dcbd412799559d9dd409ea23/result.json",
-        "sha256": "b44463947d2026859762c000da618a082a31267efd3c67a1fac6db35bb6c6412"
+        "privatePath": ".local/testpackage/20261221T090520Z-179d23fa2933486aba17c5f990f02bb0/result.json",
+        "sha256": "1228dbc76386e4352c5d031111365351af862befeb834686cb5b729bb995109d"
       },
       "survivalAndStop": {
         "privatePath": ".local/development/p5heroicpaid494-attach-result.json",
-        "sha256": "45c1eccfa023142cd19f674728c29fe62ba815151e47ccf9615617f76922b062"
+        "sha256": "335508b037fee2d6f44ec676eb76a82dbdde2a3ab5fb95f89cbc0a07879e2802"
       },
       "owner": {
-        "privatePath": ".local/development/core-host/20261221T084627Z-16a966a0ac1a43508f5e54a88da03f0b/receipt.json",
-        "sha256": "99dc5f8f85ae4fc24d4ee0697d5f9d005a517adbf93afe1abf8909db7eafa445"
+        "privatePath": ".local/development/core-host/20261221T090503Z-839c4240b82148a6b05f7cea4d3e5fba/receipt.json",
+        "sha256": "db45f5cad36714a846c359c52b43b0ef2faece01769057de85dad2eaf980f4a1"
       }
     },
     "Default": {
       "passed": 3,
       "report": {
-        "privatePath": ".local/testpackage/20261221T084708Z-cfa2046bc3854b6d8d40ba9d320848e2/result.json",
-        "sha256": "1cd77592c77159377e2943148d62c625ada3f2be07afacd50c7f5fcd1c8cbde8"
+        "privatePath": ".local/testpackage/20261221T090548Z-77599dd9c6a84d2db281e372625da95f/result.json",
+        "sha256": "a4840d184acecba36a1e888cecaac3acfb5f1d284ffb83631a774a25b219a0d5"
       },
       "hostStop": {
         "status": "STOPPED",
@@ -99,25 +99,25 @@
         "forcedTermination": false
       },
       "owner": {
-        "privatePath": ".local/development/core-host/20261221T084709Z-09712f496c784298b4106e907cc86c6d/receipt.json",
-        "sha256": "c20af0f37c73be2215ecae9e0d5c28dca8f345938b071ff29e8edbde12fde840"
+        "privatePath": ".local/development/core-host/20261221T090549Z-a809cdbac9094b3cb13dbd1b069e4e4c/receipt.json",
+        "sha256": "9229c7beccbccbd2f9586d5ffbe25df2d2d8bbd8cf9949941f8baad6060e8476"
       }
     },
     "HeroicPaid494": {
       "passed": 1,
       "report": {
-        "privatePath": ".local/development/p5heroicpaid494-ingress-20261221T085110Z/result.json",
-        "sha256": "f7be5b7a3e3c3c563975f4d0acb61857652ad75c787a06715f4ed3d6dccfd5b5"
+        "privatePath": ".local/development/p5heroicpaid494-ingress-20261221T091002Z/result.json",
+        "sha256": "f4a800076a546e5152be764143c0d92f25b5eaef35b96d1569f6ea7447df9dcf"
       },
       "resultSummary": "PASS - both histories confirm one Into the Fray use on Khârn, A at 0 CP, B at 2 CP, unchanged models and VP and A's unanswered charging-unit choice before rolling.",
       "summaryNote": "Corrected the replacement character in the unit name from the Windows console encoding. Original output retained.",
       "viewCheck": {
         "privatePath": ".local/development/p5heroicpaid494-real-recovery-check.json",
-        "sha256": "3045444226a7a3725db6135198b7cba06a2413fc5a69ea4da96085012d7f584b"
+        "sha256": "0833ddcee8ff6ce3998fd93a2c56f1c5c0e449d87e67a257870428ec2ff244d0"
       },
       "owner": {
-        "privatePath": ".local/development/core-host/20261221T084811Z-78749fee12e34688b0e79564981efb7d/receipt.json",
-        "sha256": "40b3cd7f57d964c7c93901d20137c685f89601d97a4d19aa8c1087c85278be29"
+        "privatePath": ".local/development/core-host/20261221T090637Z-76b0f042d19d444a8dc5b2a4486e8dbf/receipt.json",
+        "sha256": "a4e1bb30d2d8053470f5d26ef0b13d5c74f16d486b2347a06c1322140ba7b60f"
       }
     }
   },
@@ -125,7 +125,7 @@
     "passed": 976,
     "report": {
       "privatePath": ".local/development/p5heroicpaid494-verifier.json",
-      "sha256": "b92f2a8bd5c309b4e3bb32aeb4dba794a8f44cb79c32dac94d3268efe4902229"
+      "sha256": "221e2e19953c2f05477b0827876951d141369630c9ab1fd415b37e15bf574112"
     },
     "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
   },
@@ -135,11 +135,11 @@
     "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
     "code": {
       "privatePath": ".local/development/p5heroicpaid494-code.md",
-      "sha256": "a1a47093cae7824dfaa2901f4650f2463094c090b538c5652f9463340ecb2d0e"
+      "sha256": "6f4697f7430cac813ca591d4035a412bdc50557cc1310df0e069ad2f25b5f0a4"
     },
     "requirements": {
       "privatePath": ".local/development/p5heroicpaid494-req.md",
-      "sha256": "5fe475c57e075707363cfde2960d3f915cbaa06e6fcc036c7c1f2c52e1f9cc87"
+      "sha256": "b0be22fce33d01802307802b4c4a59e3ac8ba3f8b797c6b988c455c3431fc556"
     }
   },
   "commands": [
@@ -161,17 +161,36 @@
     },
     "result": "Both source reviews requested changes to two assertions. IntoTheFray494 failed with those two assertions, 288 tests passed and one failed."
   },
+  "earlierReview586a43d": {
+    "runtimeSource": "586a43de96ffa900c22f618643774dafda88adad",
+    "code": {
+      "privatePath": ".local/development/p5heroicpaid494-initial-586a43d/p5heroicpaid494-code.md",
+      "sha256": "a1a47093cae7824dfaa2901f4650f2463094c090b538c5652f9463340ecb2d0e"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5heroicpaid494-initial-586a43d/p5heroicpaid494-req.md",
+      "sha256": "5fe475c57e075707363cfde2960d3f915cbaa06e6fcc036c7c1f2c52e1f9cc87"
+    },
+    "screen": {
+      "privatePath": ".local/development/p5heroicpaid494-initial-586a43d/p5heroicpaid494-preserved-visible.json",
+      "sha256": "29dde7b61202b9efa8c0ed6a5b75e5f48cd5831caf140e43b924d0da428d77bc"
+    },
+    "native": {
+      "privatePath": ".local/development/p5heroicpaid494-initial-586a43d/p5heroicpaid494-preserved-native.json",
+      "sha256": "1b5b7612c484159b064fdffb347a42a3d0256ddf7d8507a1ceb01b283b899993"
+    },
+    "result": "Both source reviews and 1529 Windows checks passed. Screen checks passed but showed the free review and confirmation in the same place. No accidental decline was observed. Fresh checks for UI hardening."
+  },
   "limits": "Windows x64 with Core 49.4.0. One Heroic Intervention with Into the Fray using Khârn in this specific three-model game. No further charge, different target, other paid mode or Linux claim.",
   "catalogProbes": {
-    "countBeforeFirstPOST": 2,
+    "countBeforeFirstPOST": 1,
     "diagnostics": [
-      "ConnectionAbortedError",
       "ConnectionAbortedError"
     ],
     "log": {
-      "privatePath": ".local/development/core-host/20261221T084811Z-78749fee12e34688b0e79564981efb7d/stderr.log",
-      "sha256": "c3c801df297abaed6cd3047ed1e761c3c10f61a3a70ca9c6ba740663e9e049d4"
+      "privatePath": ".local/development/core-host/20261221T090637Z-76b0f042d19d444a8dc5b2a4486e8dbf/stderr.log",
+      "sha256": "a8ceff288177205666ca7aa20565c9032f2d7397180bca503e2f121b1b90ec65"
     }
   },
-  "compiler": "No C4701 in this build log."
+  "compiler": "Existing E02 C4701 warning repeated."
 }
