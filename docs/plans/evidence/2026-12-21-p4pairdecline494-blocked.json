@@ -1,0 +1,63 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "cb83e9e58ff51019891a0957099a86dbc8db285c",
+  "criteria": "199887c1bb070560cea69de8b85177689c929d19",
+  "runtimeSource": "da33de494b07ba2e68edd73842c948cdb4651f37",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1000744625,
+    "executableSha256": "be4fc8da5ac6a9b56e4776d52e55a4ae960cfd5f806d32aeb236e6788a00f6a7",
+    "inventory": {
+      "privatePath": ".local/development/p4pairdecline494-outside-copy.json",
+      "sha256": "26ffc0f3a347ce34396694a54ceb86b341d292383e6b988719c10f01d049386b"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4pairdecline494-package-result.json",
+      "sha256": "6bb7433753790ef9da29bf8a7f63706875354d54b86eed5829d9170cc791d095"
+    }
+  },
+  "tester": "Codex using Computer Use",
+  "launchCheckpoint": "9ff224c6f5eeb21654429d76bdc1c24971e6316c",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p4pairdecline494-visible-20261221T004829Z-2dcc2e8437e140d0b122a023defcdaac/result.json",
+    "sha256": "3615e48ee13413b4a9cf8ba38610040add6a0545d4713baa652d325724c2fb5c"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p4pairdecline494-blocked-host-stop.json",
+    "sha256": "d71d47723dc3330afb72a46d69f4bca18b93212de332f203e6517bcb4479d797"
+  },
+  "observation": {
+    "status": "FAILED_PRESERVE_PRIVATE_EVIDENCE",
+    "startedUtc": "2026-12-21T00:48:29.4936025Z",
+    "finishedUtc": "2026-12-21T00:58:32.1267364Z",
+    "gameLifetimeSeconds": 600.0379808,
+    "maximumVisibleSeconds": 600,
+    "gameExit": null,
+    "launcherExit": null,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": true,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 7,
+    "index": {
+      "privatePath": ".local/development/p4pairdecline494-visible-captures/index.json",
+      "sha256": "2558239bb8121ebd59366a916d330c3aa2f9840abbfc7b1050b3a33b8a9fc946"
+    }
+  },
+  "graphics": "BLOCKED before opening the session",
+  "reason": "A Windows Security public-network prompt covered the launched client. No public access granted by Codex. The visible time limit expired and the supervisor cleaned up the owned game. No UI decision was submitted. The owned host stopped normally.",
+  "checks": {
+    "P4-CH4-V1": "BLOCKED",
+    "P4-CH4-V2": "NOT RUN"
+  }
+}

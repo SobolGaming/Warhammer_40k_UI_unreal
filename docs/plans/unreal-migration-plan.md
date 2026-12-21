@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 542, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 542a, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -34,6 +34,12 @@ Codex runs both checks in one packaged Windows x64 game window for up to ten min
 ### Windows verification
 
 [PR #130](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/130) uses runtime `da33de494b07ba2e68edd73842c948cdb4651f37` on Windows x64 with UE 5.8.3. Review of `7ec1f7d` passed both source audits. The two failed continuation checks above led to the revised criteria at `199887c` and updated tests. Codex verified [all 1444 automated checks and both independent reviews](evidence/2026-12-21-p4pairdecline494-native.json) on 2026-12-21 UTC. PASS - both histories confirm one decline, unchanged models, wounds, CP and VP, no Fights First grant on the decline and A's unanswered Heroic Intervention choice. A supplemental offline replay accepted different viewer aliases and rejected inconsistent catalog names. It is separate from the automated total. No C4701 in this build log. Linux remains untested.
+
+### Packaged run blocked before session entry
+
+On 2026-12-21 UTC, Codex started the package from `da33de4` at checkpoint `9ff224c` on Windows x64 with opt-in Core 49.4.0. A Windows Security request for public-network access covered the game. The [ten-minute run ended at the time limit](evidence/2026-12-21-p4pairdecline494-blocked.json). The supervisor closed the game and stopped the local host. No UI decision was submitted. The executable and all four configuration files were unchanged. V1 remains blocked and V2 was not run.
+
+- [ ] **P4-CH4-Windows — Desktop owner, only if prompted.** At the verified launch below, check that the prompt names WarhammerClient and choose **Cancel**. The test connects to Core on `127.0.0.1` and needs no public-network permission. Confirm that Session setup is unobstructed. Record the UTC time and result here. A prompt that clears on its own also permits the test to proceed. This blocks V1 and V2 only while the prompt covers the game. Codex runs both in a fresh game before merge.
 
 ### Verified Windows copy
 
