@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 549, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 550, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-SQUAD9 — Play a two-rifle Scout volley through the next phase
+
+[PR #132](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/132) merged at 2026-12-21 06:16:00 UTC as `578559ce15e92a77fb73526fef1a461467864166`. Branch `codex/p5-normal-volley-494` starts there. Extend [Normal weapon order](../development/p5-normal-order-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Carry one two-rifle Normal Scout volley through both weapons and all intervening decisions. Keep dice explicitly. Follow Core’s issued actors, rolls, save windows, eligible defenders, wounds and removals without predicting results or choosing for a player.
+- [ ] Show enough information for the defender to identify the save or model decision. Keep the issuing viewer, request and option paired. Clear old controls under refresh and handoff. Preserve existing attacks and the separate Movement Overwatch route.
+- [ ] Verify the entire sequence with a single fresh game in Unreal automation and separately in the standalone client. Compare both public histories and the new turn, including issued decisions, damage and remaining models. Record which branches the dice actually exercised.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run verifier and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated volley automation.
+- [ ] **P5-SQUAD9-V1 — Choose a group.** Verify the two rifles and zero accepted actions after refresh and private handoff. Fire (1, 39) once. Check the receipt, first hit and 1 CP each.
+- [ ] **P5-SQUAD9-V2 — Finish the volley.** Keep the offered dice and respond to any issued defender choices through both groups. Check privacy, both histories, models, points and B’s next Movement offer. Leave it unanswered.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-normal-volley-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Paid re-rolls, mixed profiles and Linux remain separate.
 
 ## P5-SQUAD8 — Choose the first of five Normal Scout weapon groups
 
