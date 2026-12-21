@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 597, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 598, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-HI3 — Select Khârn after Into the Fray and show the Charge roll
+
+[PR #148](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/148) merged at 2026-12-21 14:27:46 UTC as `6b8c5965e766fe1b20280abbf35f5cb4aadee1f7`. Branch `codex/p5-heroic-charge-494` starts there. Resume [Into the Fray](../development/p5-heroic-paid-494.md) with one eligible charging unit on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Identify A’s pending selection of Khârn during B’s Charge phase. Show the paid cost, the enemy candidate and a read-only way to locate Khârn. Confirm the unit once with its issued identity. Core rolls the dice.
+- [ ] Verify payment, request, eligible unit and viewer. Reject changed, hidden and stale controls or repeated input. Show the roll from the matching committed command and clear it on refresh or handoff.
+- [ ] Check both histories from before the 2 CP payment. Expect A at 0 CP, B at 2 CP, three unchanged models and no further charge spend. Check both possible outcomes in tests and record the actual live branch. Leave A’s next decision open.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated interrupted Charge game.
+- [ ] **P5-HI3-V1 — Inspect the unit.** Check the interrupted turn, paid status, enemy and selection. Highlight only Khârn. Confirm no mutation on focus, refresh or private handoff. Check B waits without A’s controls.
+- [ ] **P5-HI3-V2 — Ask Core to roll.** Confirm once. Check both dice, capped value, accepted and committed HTTP 200, and the next request. On 4+ expect A’s target choice and 0 VP each. On 2–3 expect B’s 4 VP and A’s next-round Blessings. Check that the transient roll clears and both histories agree.
+
+Codex runs both checks in one packaged Windows x64 window for up to ten minutes using the [build and test procedure](../development/p5-heroic-charge-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Later choices and Linux remain open.
 
 ## P5-CMD1 — Review a friendly Command stratagem before spending 1 CP
 

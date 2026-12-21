@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-HI3** covers [Khârn’s interrupted Charge on Core 49.4](../development/p5-heroic-charge-494.md).
+
 **P5-CMD1** in [PR #148](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/148) covers [Command stratagem review on Core 49.4](../development/p5-command-stratagem-494.md). [1631 automated checks](evidence/2026-12-21-p5unshake494-native.json) and [both screen checks](evidence/2026-12-21-p5unshake494-visible.json) passed.
 
 **P5-ABILITY1** in [PR #147](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/147) covers [Command ability choices on Core 49.4](../development/p5-command-ability-494.md). [1618 automated checks](evidence/2026-12-21-p5commandmode494-native.json) and [both screen checks](evidence/2026-12-21-p5commandmode494-visible.json) passed.

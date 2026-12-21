@@ -6,6 +6,8 @@ Read `../AGENTS.md`, the legacy `../Warhammer_40k_UI_arcade/AGENTS.md` and the [
 
 Prioritize access to current Core functionality through basic controls on the approved HUD. Defer extensive visual iteration until that coverage is in place. Keep agent-run graphical checks and explicitly identify any decisions requiring human verification.
 
+Active **P5-HI3** on `codex/p5-heroic-charge-494` from PR #148 merge `6b8c596`. Follow [Khârn’s interrupted Charge on Core 49.4](docs/development/p5-heroic-charge-494.md). Keep 49.3.0 as default. Preserve issued choices. Stop at A’s unanswered Charge target or round-two Blessings decision.
+
 Completed **[P5-CMD1 / PR #148](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/148)** on `codex/p5-command-stratagem-494` from PR #147 merge `2f89e44`. Follow [Command stratagem review on Core 49.4](docs/development/p5-command-stratagem-494.md). Keep 49.3.0 as default. Preserve issued choices. Acceptance ends at A’s next unanswered Movement choice. [1631 checks](docs/plans/evidence/2026-12-21-p5unshake494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-21-p5unshake494-visible.json) passed. No owner retest is required.
 
 Completed **[P5-ABILITY1 / PR #147](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/147)** on `codex/p5-command-ability-494` from PR #146 merge `1ba36b4`. Follow [Command ability choices on Core 49.4](docs/development/p5-command-ability-494.md). Keep 49.3.0 as default. Preserve issued choices. Acceptance ends at A’s unanswered Unshakeable Opponents offer. [1618 checks](docs/plans/evidence/2026-12-21-p5commandmode494-native.json) and [both graphical checks](docs/plans/evidence/2026-12-21-p5commandmode494-visible.json) passed. No owner retest is required.
