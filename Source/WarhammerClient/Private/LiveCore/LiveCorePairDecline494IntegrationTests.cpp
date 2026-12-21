@@ -215,9 +215,11 @@ private:
             return Handoff(State, PlayerA, EStep::ResultA);
         }
         // The two public histories identify the reaction. Do not answer it here.
+        const auto* Target = LiveCoreProtocol::ReviewableIntoTheFray(State);
         if (State.DecisionPresentation != Presentation::HeroicIntervention || !LiveCoreProtocol::CanDeclineHeroic(State) ||
+            !Target || Target->Cost != 2 || !Exact(Target->UnitId, TEXT("vehicles-a:kharn-the-betrayer")) ||
             LiveCoreProtocol::ReviewableStratagem(State) || !NoReceipt(State))
-        { return Finish(TEXT("Expected A's unanswered Heroic Intervention with only a free decline available.")); }
+        { return Finish(TEXT("Expected A's unanswered Heroic Intervention with a free decline and a 2 CP proposal.")); }
         Test->AddInfo(TEXT("B declined once. All three models, wounds, CP and VP stayed fixed. A's reaction awaits input."));
         return Finish(nullptr);
     }

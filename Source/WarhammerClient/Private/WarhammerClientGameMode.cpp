@@ -595,7 +595,10 @@ public:
                     if (V.ChargeRoll.IsSet()) { return FText::FromString(TEXT("Charge roll")); }
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
                     if (V.HeroicIntervention)
-                    { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Heroic Intervention")); }
+                    {
+                        if (ReviewingStratagem.MatchesIntoTheFray(V)) { return FText::FromString(TEXT("Review Into the Fray")); }
+                        return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Heroic Intervention"));
+                    }
                     if (V.Overwatch && LiveCoreProtocol::ReviewableStratagem(V))
                     { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review Fire Overwatch") : TEXT("Fire Overwatch")); }
                     if (V.Counteroffensive && LiveCoreProtocol::ReviewableStratagem(V))
@@ -693,10 +696,22 @@ public:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
                         case ELiveCoreDecisionPresentation::HeroicIntervention:
                             if (!Value.HeroicIntervention) { return FText::GetEmpty(); }
+                            if (ReviewingStratagem.MatchesIntoTheFray(Value))
+                            {
+                                return FText::FromString(TEXT("Propose Khârn the Betrayer for Into the Fray?\n")
+                                    TEXT("1 CP base + 1 CP for this mode. If accepted, you spend 2 CP and have 0 CP left.\n")
+                                    TEXT("Core checks eligibility. You choose the charge separately."));
+                            }
                             if (ReviewingStratagem.Matches(Value))
                             {
                                 return FText::FromString(TEXT("Decline Heroic Intervention for this window?\n")
                                     TEXT("You spend 0 CP. Core resumes the opponent's Charge phase. Cancel to go back."));
+                            }
+                            if (LiveCoreProtocol::ReviewableIntoTheFray(Value))
+                            {
+                                return FText::FromString(TEXT("End of the opponent's Charge phase.\n")
+                                    TEXT("Propose Khârn the Betrayer for 2 CP or decline for free.\n")
+                                    TEXT("Core checks eligibility. Leap to Defend is unavailable in this client."));
                             }
                             return FText::FromString(FString::Printf(
                                 TEXT("End of the opponent's Charge phase.\nBase cost to use is %d CP. Paid choices are unavailable here.\n")
@@ -1942,17 +1957,20 @@ public:
 
     FLiveCoreStratagemReview ReviewingStratagem;
 
-    enum class EStratagemAction : uint8 { Review, Cancel, Confirm, Decline };
+    enum class EStratagemAction : uint8 { Review, ReviewFray, Cancel, Confirm, ConfirmFray, Decline };
 
     FReply StratagemAction(EStratagemAction Action, uint64 Version)
     {
         if (!Scene || !Scene->Session || Version != EditorVersion || EditorProjection != State().ProjectionVersion ||
             (!LiveCoreProtocol::ReviewableStratagem(State()) && !LiveCoreProtocol::CanDeclineHeroic(State())))
         { return FReply::Handled(); }
-        const bool bReview = Action == EStratagemAction::Confirm || Action == EStratagemAction::Cancel;
-        if (bReview != ReviewingStratagem.Matches(State())) { return FReply::Handled(); }
-        if (Action == EStratagemAction::Confirm)
+        const bool bConfirm = Action == EStratagemAction::Confirm || Action == EStratagemAction::ConfirmFray;
+        if ((bConfirm || Action == EStratagemAction::Cancel) != ReviewingStratagem.Matches(State()))
+        { return FReply::Handled(); }
+        if (bConfirm)
         {
+            if ((Action == EStratagemAction::ConfirmFray) != ReviewingStratagem.MatchesIntoTheFray(State()))
+            { return FReply::Handled(); }
             ReviewingStratagem.Confirm(*Scene->Session);
             return FReply::Handled();
         }
@@ -1964,6 +1982,10 @@ public:
             return FReply::Handled();
         }
         if (Action == EStratagemAction::Cancel) { ReviewingStratagem.Cancel(); }
+        else if (Action == EStratagemAction::ReviewFray)
+        {
+            if (!ReviewingStratagem.BeginIntoTheFray(State())) { return FReply::Handled(); }
+        }
         else if (!ReviewingStratagem.Begin(State())) { return FReply::Handled(); }
         RefreshOptions();
         OrdersScroll->ScrollToStart();
@@ -1975,20 +1997,38 @@ public:
         using namespace LiveHud;
         const auto Choice = [this](const FString& Text, EStratagemAction Action, bool bPrimary)
         {
+            TSharedPtr<SButton> ActionButton;
             Options->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
-            [SNew(SButton).ButtonStyle(Button(bPrimary)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
+            [SAssignNew(ActionButton, SButton).ButtonStyle(Button(bPrimary)).ContentPadding(FMargin(10, 10)).HAlign(HAlign_Center)
                 .OnClicked(this, &SLiveCorePanel::StratagemAction, Action, EditorVersion)
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bPrimary ? Ink : Ice).AutoWrapText(true)
                     .Text(FText::FromString(Text))]];
+            // Reflow can put a rebuilt button under the second press.
+            if (State().HeroicIntervention)
+            {
+                ActionButton->SetOnMouseDoubleClick(FPointerEventHandler::CreateLambda(
+                    [](const FGeometry&, const FPointerEvent&) { return FReply::Handled(); }));
+            }
         };
         if (State().HeroicIntervention)
         {
             if (ReviewingStratagem.Matches(State()))
             {
-                Choice(TEXT("Cancel"), EStratagemAction::Cancel, false);
-                Choice(TEXT("Confirm decline • 0 CP"), EStratagemAction::Confirm, true);
+                // Keep Cancel in the slot used to open the review. Decline
+                // occupies the first slot when no paid target is available.
+                const bool bPaid = ReviewingStratagem.MatchesIntoTheFray(State());
+                const bool bCancelLast = !bPaid && LiveCoreProtocol::ReviewableIntoTheFray(State());
+                if (!bCancelLast) { Choice(TEXT("Cancel"), EStratagemAction::Cancel, false); }
+                if (bPaid) { Choice(TEXT("Confirm Into the Fray • 2 CP"), EStratagemAction::ConfirmFray, true); }
+                else { Choice(TEXT("Confirm decline • 0 CP"), EStratagemAction::Confirm, true); }
+                if (bCancelLast) { Choice(TEXT("Cancel"), EStratagemAction::Cancel, false); }
             }
-            else { Choice(TEXT("Review decline • 0 CP"), EStratagemAction::Review, true); }
+            else
+            {
+                if (LiveCoreProtocol::ReviewableIntoTheFray(State()))
+                { Choice(TEXT("Review Into the Fray • 2 CP"), EStratagemAction::ReviewFray, true); }
+                Choice(TEXT("Review decline • 0 CP"), EStratagemAction::Review, false);
+            }
             return;
         }
         if (ReviewingStratagem.Matches(State()))

@@ -8641,6 +8641,223 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
 }
 }
 
+namespace LiveCoreHeroicTest
+{
+// Combine two synthetic controls. Deliberately unrelated unit and model IDs
+// prevent fixture names, the first friendly model or the Lord from choosing the target.
+bool BuildPaid(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    TSharedPtr<FJsonObject> Pair;
+    if (!Build(Test, Root) || !LiveCoreChargePairTest::Build(Test, Pair)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Window = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("reaction_window"));
+    const auto Timing = Window->GetObjectField(TEXT("timing_window"));
+    const auto Issued = View->GetObjectField(TEXT("pending_proposal"));
+    const auto Context = Issued->GetObjectField(TEXT("context"));
+    const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    View->SetArrayField(TEXT("public_stratagem_use_records"), {});
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    Issued->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    Context->SetStringField(TEXT("player_id"), TEXT("player-a"));
+    Window->SetArrayField(TEXT("eligible_player_ids"), {MakeShared<FJsonValueString>(TEXT("player-a"))});
+    Trigger->SetStringField(TEXT("reacting_player_id"), TEXT("player-a"));
+    for (const auto& Row : {View, Timing, Context, Trigger})
+    { Row->SetStringField(TEXT("active_player_id"), TEXT("player-b")); }
+    for (const auto& Ledger : View->GetArrayField(TEXT("public_command_point_ledgers")))
+    { Ledger->AsObject()->SetNumberField(TEXT("command_points"), 2); }
+
+    for (const TCHAR* Key : {TEXT("battlefield_view"), TEXT("unit_display_by_id"), TEXT("model_display_by_id")})
+    { View->SetObjectField(Key, Pair->GetObjectField(TEXT("projection"))->GetObjectField(Key)); }
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto BoardUI = Board->GetObjectField(TEXT("interaction"));
+    BoardUI->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
+    BoardUI->SetArrayField(TEXT("selected_or_acting_entity_ids"), {});
+    auto Ref = MakeShared<FJsonObject>();
+    Ref->SetStringField(TEXT("reference_kind"), TEXT("decision_option"));
+    Ref->SetStringField(TEXT("reference_id"), TEXT("submit_parameterized_payload"));
+    BoardUI->SetArrayField(TEXT("legal_candidate_refs"), {MakeShared<FJsonValueObject>(Ref)});
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    for (const TCHAR* Id : {TEXT("m1"), TEXT("m2"), TEXT("m5")})
+    {
+        const auto Model = Models->GetObjectField(Id);
+        const auto Unit = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Model->GetStringField(TEXT("unit_instance_id")));
+        const auto Card = View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Id);
+        const bool bHero = FString(Id) == TEXT("m2");
+        if (bHero)
+        {
+            Model->SetStringField(TEXT("owner_player_id"), TEXT("player-a"));
+            Unit->SetStringField(TEXT("owner_player_id"), TEXT("player-a"));
+        }
+        for (const auto& Row : {Unit, Card})
+        { Row->SetStringField(TEXT("datasheet_id"), bHero ? TEXT("000002622") : TEXT("000002642")); }
+        Card->SetNumberField(TEXT("starting_wounds"), bHero ? 5 : 24);
+        Card->SetNumberField(TEXT("wounds_remaining"), bHero ? 5 : 24);
+    }
+    return true;
+}
+
+FString PaidProjection(FAutomationTestBase& Test, const FString& SessionId, const FString& GameId)
+{
+    TSharedPtr<FJsonObject> Root;
+    if (!BuildPaid(Test, Root)) { return {}; }
+    Root->SetStringField(TEXT("session_id"), SessionId);
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Payload = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
+    const auto Timing = Payload->GetObjectField(TEXT("reaction_window"))->GetObjectField(TEXT("timing_window"));
+    const auto Context = View->GetObjectField(TEXT("pending_proposal"))->GetObjectField(TEXT("context"));
+    for (const auto& Row : {Root, View, Timing, Context})
+    { Row->SetStringField(TEXT("game_id"), GameId); }
+    return Serialize(Root.ToSharedRef());
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFray494Test,
+    "Warhammer.LiveCore.Unit.Charge.IntoTheFray494", LiveSessionTestFlags)
+bool FLiveCoreFray494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreHeroicTest::BuildPaid(*this, Root)) { return false; }
+    FLiveCoreState State;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    State.bHasSession = true;
+    FString Error;
+    auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494)
+    {
+        return ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error,
+            TEXT("player-a"), TEXT("game-1"), nullptr, nullptr, Profile);
+    };
+    FLiveCoreStratagemReview Review;
+    if (!TestTrue(TEXT("No 49.3 or unpinned use"), Read(ECoreProfile::Core493) && !Review.BeginIntoTheFray(State) &&
+        Read(ECoreProfile::Invalid) && !Review.BeginIntoTheFray(State))) { return false; }
+    if (!TestTrue(TEXT("Only A's current rules unit and 1 + 1 CP proposal alongside the free response"),
+        Read() && CanDeclineHeroic(State) && !ReviewableStratagem(State) && ReviewableIntoTheFray(State) &&
+        ReviewableIntoTheFray(State)->UnitId.Equals(TEXT("sentinel"), ESearchCase::CaseSensitive) &&
+        ReviewableIntoTheFray(State)->Cost == 2 && Review.Begin(State) && !Review.MatchesIntoTheFray(State) &&
+        !Review.BeginIntoTheFray(State) && Review.Matches(State))) { return false; }
+    Review.Cancel();
+    const auto Previous = State.HeroicIntervention;
+    const FString Id = TEXT("use-heroic-494");
+    TestTrue(TEXT("A paid review cannot become a decline"), Review.BeginIntoTheFray(State) &&
+        !Review.Begin(State) && !Review.BeginIntoTheFray(State) && Review.Matches(State) && Review.MatchesIntoTheFray(State));
+    Review.Cancel();
+    if (!TestTrue(TEXT("Cancel spends nothing and a repeated delivery requires another review"),
+        !Review.Matches(State) && State.AcceptedActionCount == 0 && State.PublicPoints->CommandA == 2 &&
+        Review.BeginIntoTheFray(State) && Read() && CanDeclineHeroic(State) && State.SessionRevision == Previous->Revision &&
+        !Review.Matches(State) && MakeIntoTheFray(State, *Previous, Id).IsEmpty())) { return false; }
+    Review.Cancel();
+    const auto Offer = State.HeroicIntervention;
+    const auto Copy = *Offer;
+    TestTrue(TEXT("No copied request, unsafe id or generic paid fallback"), MakeIntoTheFray(State, Copy, Id).IsEmpty() &&
+        MakeIntoTheFray(State, *Offer, TEXT("bad id")).IsEmpty() && MakeStratagemUse(State, *Offer, Id).IsEmpty());
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("No paid fields in the free decline"),
+        E01::ReadCommandEnvelope(MakeStratagemDecline(State, *Offer, Id), Envelope, ParseError, E01::EWireProfile::Contract49) &&
+        Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"))->Values.Num() == 1)) { return false; }
+    if (!TestTrue(TEXT("Paid command uses the delivered request and viewer revision"),
+        Review.BeginIntoTheFray(State) &&
+        E01::ReadCommandEnvelope(MakeIntoTheFray(State, *Offer, Id), Envelope, ParseError, E01::EWireProfile::Contract49) &&
+        Envelope.SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) && Envelope.ExpectedSessionRevision == Offer->Revision &&
+        Envelope.CommandId.Equals(Id, ESearchCase::CaseSensitive) && Envelope.RequestId &&
+        Envelope.RequestId->Equals(Offer->RequestId, ESearchCase::CaseSensitive) && Envelope.ResultId &&
+        Envelope.ResultId->Equals(Id + TEXT("-result"), ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Body = Envelope.Json->GetObjectField(TEXT("submission"))->GetObjectField(TEXT("payload"));
+    const auto Sent = Body->GetObjectField(TEXT("proposal"));
+    const auto Target = Sent->GetObjectField(TEXT("target_binding"));
+    const auto Mode = Sent->GetObjectField(TEXT("effect_selection"));
+    TestTrue(TEXT("Exactly one friendly unit and mode, with no cost, enemy, model or charge selection"),
+        Body->Values.Num() == 1 && Sent->Values.Num() == 5 && Target->Values.Num() == 3 && Mode->Values.Num() == 1 &&
+        Sent->GetStringField(TEXT("proposal_kind")).Equals(TEXT("stratagem_target_binding"), ESearchCase::CaseSensitive) &&
+        Target->GetStringField(TEXT("target_kind")).Equals(TEXT("friendly_unit"), ESearchCase::CaseSensitive) &&
+        Target->GetStringField(TEXT("target_player_id")).Equals(TEXT("player-a"), ESearchCase::CaseSensitive) &&
+        Target->GetStringField(TEXT("target_unit_instance_id")).Equals(TEXT("sentinel"), ESearchCase::CaseSensitive) &&
+        Mode->GetStringField(TEXT("mode")).Equals(TEXT("into_the_fray"), ESearchCase::CaseSensitive));
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Issued = View->GetObjectField(TEXT("pending_proposal"));
+    for (const TCHAR* Field : {TEXT("context"), TEXT("catalog_record")})
+    {
+        const auto Before = Issued->TryGetField(Field);
+        const auto After = Sent->TryGetField(Field);
+        TestTrue(TEXT("Preserve the full issued subtree"), Before && After && FJsonValue::CompareEqual(*Before, *After));
+    }
+
+    auto Block = [&](const TCHAR* Label, auto Change)
+    {
+        auto Changed = State;
+        Change(Changed);
+        TestTrue(Label, !Review.Matches(Changed) && !ReviewableIntoTheFray(Changed) &&
+            MakeIntoTheFray(Changed, *Offer, Id).IsEmpty());
+    };
+    Block(TEXT("Wrong viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-b"); });
+    Block(TEXT("Wrong request"), [](auto& S) { S.RequestId += TEXT("a"); });
+    Block(TEXT("Wrong session"), [](auto& S) { S.SessionId += TEXT("a"); });
+    Block(TEXT("Stale revision"), [](auto& S) { ++S.SessionRevision; });
+    Block(TEXT("Stale delivery"), [](auto& S) { ++S.ProjectionVersion; });
+    Block(TEXT("Busy"), [](auto& S) { S.bBusy = true; });
+    Block(TEXT("Recovery"), [](auto& S) { S.bCanReconcile = true; });
+    Block(TEXT("Uncertain"), [](auto& S) { S.bUnknown = true; });
+    Block(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Block(TEXT("Different ledger viewer"), [](auto& S) { S.PublicPoints->ViewerPlayerId = TEXT("player-b"); });
+    Block(TEXT("Other ledger delivery"), [](auto& S) { ++S.PublicPoints->ProjectionVersion; });
+    Block(TEXT("Different A balance"), [](auto& S) { --S.PublicPoints->CommandA; });
+    Block(TEXT("Different B balance"), [](auto& S) { ++S.PublicPoints->CommandB; });
+    Block(TEXT("Lost unit"), [](auto& S) { S.Models[0].PlacedUnitId.Reset(); });
+    Block(TEXT("Other model"), [](auto& S) { S.Models[0].Id += TEXT("a"); });
+    Block(TEXT("Missing wounds"), [](auto& S) { S.Models[0].Wounds.Reset(); });
+    Block(TEXT("Removed unit"), [](auto& S) { S.Models.Pop(); });
+    Review.Cancel();
+
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"));
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Cards = View->GetObjectField(TEXT("model_display_by_id"));
+    auto FreeOnly = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row, const TCHAR* Field, const TSharedPtr<FJsonValue>& Bad)
+    {
+        const auto Original = Row->TryGetField(Field);
+        Row->SetField(Field, Bad);
+        TestTrue(Label, Read() && CanDeclineHeroic(State) && !Review.BeginIntoTheFray(State) &&
+            MakeIntoTheFray(State, *State.HeroicIntervention, Id).IsEmpty() &&
+            !MakeStratagemDecline(State, *State.HeroicIntervention, Id).IsEmpty());
+        if (Original) { Row->SetField(Field, Original); }
+        else { Row->RemoveField(Field); }
+    };
+    const auto Wrong = MakeShared<FJsonValueString>(TEXT("other"));
+    const auto Hero = Models->GetObjectField(TEXT("m2"));
+    // Both responses require the same battlefield request. Only the paid
+    // proposal needs a fully verified target, balance and prior-use history.
+    const auto Interaction = Board->GetObjectField(TEXT("interaction"));
+    for (const TCHAR* Field : {TEXT("request_id"), TEXT("legal_candidate_refs")})
+    {
+        const auto Original = Interaction->TryGetField(Field);
+        Interaction->SetField(Field, Wrong);
+        TestTrue(FString::Printf(TEXT("No Heroic response for mismatched %s"), Field),
+            Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+            !State.HeroicIntervention && !CanDeclineHeroic(State) && !Review.BeginIntoTheFray(State) &&
+            MakeIntoTheFray(State, *Offer, Id).IsEmpty() && MakeStratagemDecline(State, *Offer, Id).IsEmpty());
+        Interaction->SetField(Field, Original);
+    }
+    FreeOnly(TEXT("Different rules identity"), Hero, TEXT("rules_unit_instance_id"), Wrong);
+    FreeOnly(TEXT("Different physical identity"), Hero, TEXT("unit_instance_id"), Wrong);
+    FreeOnly(TEXT("Split identity"), Hero, TEXT("split_origin"), Wrong);
+    FreeOnly(TEXT("Enemy unit"), Hero, TEXT("owner_player_id"), MakeShared<FJsonValueString>(TEXT("player-b")));
+    FreeOnly(TEXT("Other hero"), Units->GetObjectField(TEXT("sentinel")), TEXT("datasheet_id"), Wrong);
+    FreeOnly(TEXT("Other hero model"), Cards->GetObjectField(TEXT("m2")), TEXT("datasheet_id"), Wrong);
+    FreeOnly(TEXT("Other Lord"), Units->GetObjectField(TEXT("carrier")), TEXT("datasheet_id"), Wrong);
+    FreeOnly(TEXT("Injured hero"), Cards->GetObjectField(TEXT("m2")), TEXT("wounds_remaining"), MakeShared<FJsonValueNumber>(4));
+    FreeOnly(TEXT("Injured Lord"), Cards->GetObjectField(TEXT("m1")), TEXT("wounds_remaining"), MakeShared<FJsonValueNumber>(23));
+    FreeOnly(TEXT("Extra display"), Units, TEXT("unbound"), MakeShared<FJsonValueObject>(MakeShared<FJsonObject>()));
+    FreeOnly(TEXT("Missing CP"), View, TEXT("public_command_point_ledgers"), Wrong);
+    FreeOnly(TEXT("Other stratagem history"), View, TEXT("public_stratagem_use_records"), Wrong);
+    TestTrue(TEXT("Original offer restored"), Read() && Review.BeginIntoTheFray(State));
+    InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("No stale review after invalidation"), !Review.Matches(State) && !ReviewableIntoTheFray(State));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreHeroicOffer494Test,
     "Warhammer.LiveCore.Unit.Charge.HeroicOffer494", LiveSessionTestFlags)
 bool FLiveCoreHeroicOffer494Test::RunTest(const FString& Parameters)

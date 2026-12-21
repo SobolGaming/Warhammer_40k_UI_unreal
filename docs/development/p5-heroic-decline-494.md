@@ -88,7 +88,7 @@ $exe = (Get-Content -LiteralPath ./.local/p5heroic494-client-executable.txt -Raw
 
 ## P5-HI1-V1 — Inspect and cancel
 
-1. Enter the printed session ID and choose **Open existing session** as A. Check that Charge is still active. Verify Heroic Intervention and its base cost, 2 CP and 0 VP each, and no paid action.
+1. Enter the printed session ID and choose **Open existing session** as A. Check that Charge is still active. Verify Heroic Intervention and its base cost, 2 CP and 0 VP each, and no paid action at the original P5-HI1 revision. With [P5-HI2](p5-heroic-paid-494.md), a separate paid review is available. For this free test use the decline review only.
 2. Open the decline review and check the free response. Cancel. Review again, refresh and check no pending confirmation. Review once more and hand off through the privacy curtain to B. Verify B waits without a submission control.
 3. Pass back to A and check that the initial reaction has returned with no pending confirmation and zero accepted actions.
 

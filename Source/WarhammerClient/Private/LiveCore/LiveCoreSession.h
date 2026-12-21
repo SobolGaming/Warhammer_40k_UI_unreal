@@ -762,10 +762,13 @@ struct FLiveCoreDeclineOffer
     TSharedPtr<const FLiveCoreStratagemBinding> Binding = nullptr;
 };
 
+struct FLiveCoreFrayBinding;
 struct FLiveCoreHeroicOffer : FLiveCoreDeclineOffer
 {
     FString GameId;
     int32 BaseCost = 0;
+    // The free decline is independent of this optional, viewer-scoped proposal.
+    TSharedPtr<const FLiveCoreFrayBinding> IntoTheFray;
 };
 
 struct FLiveCoreCounterOffer : FLiveCoreDeclineOffer
@@ -1061,6 +1064,8 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
     const TArray<int32>& Selected, ELiveCoreShootingChoice Choice = ELiveCoreShootingChoice::Fire);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
 bool CanDeclineHeroic(const FLiveCoreState& State);
+const FLiveCoreStratagemTarget* ReviewableIntoTheFray(const FLiveCoreState& State);
+FString MakeIntoTheFray(const FLiveCoreState& State, const FLiveCoreHeroicOffer& Offer, const FString& CommandId);
 FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId);
 const FLiveCoreStratagemTarget* ReviewableStratagem(const FLiveCoreState& State);
 FString MakeStratagemUse(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId);
@@ -1112,6 +1117,7 @@ public:
 private:
     friend class FLiveCoreStratagemReview;
     bool SubmitStratagemDecline(const FLiveCoreDeclineOffer& Offer, bool bReviewedHeroic);
+    bool SubmitIntoTheFray(const FLiveCoreHeroicOffer& Offer);
     bool SubmitStratagemUse(const FLiveCoreDeclineOffer& Offer);
     friend struct Warhammer::LiveCore::FDeploymentDraft;
     bool SubmitChargeMoveDecline(const FLiveCoreDeploymentRequest& Offer);
@@ -1131,6 +1137,7 @@ private:
         bool bVehicleAdvance = false;
         bool bChargeMoveDecline = false;
         FString InvalidDeploymentResponse;
+        bool bIntoTheFray = false;
         bool bHeroicDecline = false;
         bool bStratagemDecline = false;
         bool bCounterUse = false;
