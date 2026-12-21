@@ -25,6 +25,7 @@ struct FLiveCoreOption
     // An issued pair must never fall back to a generic button if its binding is lost.
     bool bRequiresImpactPair = false;
     bool bRequiresFightPair = false;
+    bool bRequiresScoutDefence = false;
 
     bool OffersDesperateEscape() const;
 };
@@ -562,6 +563,7 @@ struct FLiveCoreScoutAllocation
     int64 Revision = -1;
     TArray<FString> ModelIds;
     TArray<FString> Labels;
+    bool bInPhase = false;
 };
 
 // Scout hit and armour offers are bound to a specific current roll.
@@ -796,6 +798,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedNormalGroups,
     UnsupportedScoutAllocation,
     UnsupportedOverwatchArmour,
+    UnsupportedScoutArmour,
     UnsupportedChargeTargets,
     UnsupportedImpactTargets,
     UnsupportedFightTargets,
@@ -912,6 +915,7 @@ struct FLiveCoreState
     TOptional<FLiveCoreRollOffer> SaveRoll;
     TOptional<FLiveCoreScoutAllocation> ScoutAllocation;
     TOptional<FLiveCoreScoutRoll> OverwatchArmour;
+    TOptional<FLiveCoreScoutRoll> ScoutArmour;
     TOptional<FLiveCoreScoutRoll> ScoutAttackRoll;
     TOptional<LiveCoreAttackOutcome::FSaveResult> SaveOutcome;
     TOptional<LiveCoreAttackOutcome::FWoundResult> WoundOutcome;

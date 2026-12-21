@@ -1781,26 +1781,27 @@ namespace LiveCoreDeclarationTest
 {
 // These 49.4 Scout opportunities target A's own squad. A hit or wound uses
 // Shooting throughout. A Snap armour save belongs to B's paid reaction in Movement.
-static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack, bool bWound = false)
+static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, int32 Attack, bool bWound = false, bool bDefence = false)
 {
     const bool bInPhase = Attack != 0;
+    const TCHAR* Actor = bDefence ? TEXT("player-b") : TEXT("player-a");
     if (!(bInPhase ? LoadNormalOrder(Test, Root, 2) : LoadSnapOrder(Test, Root))) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Order = View->GetObjectField(TEXT("pending_decision"))->GetObjectField(TEXT("payload"));
-    const FString Target = Order->GetStringField(bInPhase ? TEXT("attacking_unit_instance_id") : TEXT("target_unit_instance_id"));
+    const FString Target = Order->GetStringField(bInPhase && !bDefence ? TEXT("attacking_unit_instance_id") : TEXT("target_unit_instance_id"));
     const auto& Members = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(Target)
         ->GetArrayField(TEXT("model_instance_ids"));
     if (Members.Num() != 5) { return false; }
     const FString Sequence = Order->GetStringField(TEXT("sequence_id"));
     FString Json = TEXT(R"({
         "schema_version":"decision-request-view-v6-viewer-identities","request_id":"view-request-$request",
-        "decision_type":"use_stratagem","actor_id":"player-a","is_parameterized":false,
+        "decision_type":"use_stratagem","actor_id":"$actor","is_parameterized":false,
         "options":[
             {"option_id":"$decline","label":"Decline Stratagem Window","payload":{
                 "submission_kind":"$decline","opportunity_submission":{$submission,"action":$pass}}},
             {"option_id":"$use","label":"Command Re-roll","payload":{
                 "submission_kind":"use_stratagem","context":$context,"effect_selection":null,
-                "target_binding":{"target_kind":"friendly_unit","target_player_id":"player-a","target_unit_instance_id":"$unit"},
+                "target_binding":{"target_kind":"friendly_unit","target_player_id":"$actor","target_unit_instance_id":"$unit"},
                 "catalog_record":{"record_id":"view-record-$record","availability_kind":"core","disabled":false,
                     "detachment_id":null,"definition":{
                         "stratagem_id":"command-reroll","name":"Command Re-roll","handler_id":"core:command-reroll",
@@ -1830,8 +1831,8 @@ static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& 
         "payload":{"finite":true,"stratagem_context":$context,"submission_family":"opportunity_window",
             "opportunity_window_id":"view-window-$window","legal_action_fingerprint":"$fingerprint",
             "opportunity_window":{"window_id":"view-window-$window","state_hash":"$state","sequence_number":$number,"revision":1,
-                "anchor_event_ids":["view-event-$event"],"acting_player_id":"player-a","priority_order":["player-a"],
-                "eligible_player_ids":["player-a"],"default_action_id":"$decline","legal_actions":[$pass,$reroll],
+                "anchor_event_ids":["view-event-$event"],"acting_player_id":"player-a","priority_order":["$actor"],
+                "eligible_player_ids":["$actor"],"default_action_id":"$decline","legal_actions":[$pass,$reroll],
                 "closes_on":"all_players_pass_current_revision",
                 "metadata":{"roll_id":"view-roll-$die","roll_type":"$kind","phase":"shooting"},
                 "timing_window":{"window_id":"view-window-$window","game_id":"game-Test","battle_round":1,
@@ -1846,27 +1847,28 @@ static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& 
     Json.ReplaceInline(TEXT("$pass"), TEXT(R"({"action_id":"$decline","action_kind":"pass","controller_id":null,
         "source_id":"core:pass","label":"Decline Command Re-roll","cost":[],"target_ids":[],"target_spec":null,
         "batching_mode":"none","payload":{"pass":true}})"));
-    Json.ReplaceInline(TEXT("$reroll"), TEXT(R"({"action_id":"$use","action_kind":"reroll","controller_id":"player-a",
+    Json.ReplaceInline(TEXT("$reroll"), TEXT(R"({"action_id":"$use","action_kind":"reroll","controller_id":"$actor",
         "source_id":"core:command-reroll","label":"Command Re-roll","cost":[{"resource":"cp","amount":1}],
         "target_ids":["$unit"],"target_spec":{$target},"batching_mode":"one_of",
         "payload":{"stratagem_id":"command-reroll","option_id":"$use","roll_state":$roll}})"));
-    Json.ReplaceInline(TEXT("$context"), TEXT(R"({"player_id":"player-a","game_id":"game-Test","battle_round":1,
+    Json.ReplaceInline(TEXT("$context"), TEXT(R"({"player_id":"$actor","game_id":"game-Test","battle_round":1,
         "phase":"$parent","active_player_id":"player-a","trigger_kind":"after_dice_roll","timing_window_id":"view-window-$window",
         "trigger_payload":{$target,"source_phase":"shooting","dice_roll_state":$roll}})"));
     Json.ReplaceInline(TEXT("$target"), TEXT(R"("affected_unit_instance_id":"$unit","roll_id":"view-roll-$die",
         "roll_type":"$kind")"));
     Json.ReplaceInline(TEXT("$roll"), TEXT(R"({"original_result":{"roll_id":"view-roll-$die","source":"rng",
         "values":[$face],"total":$face,"spec":{"expression":{"quantity":1,"sides":6,"modifier":0},
-            "actor_id":"player-a","roll_type":"$kind","reroll_forbidden_rule_ids":[],
+            "actor_id":"$actor","roll_type":"$kind","reroll_forbidden_rule_ids":[],
             "reason":"$reason"}},
         "current_values":[$face],"current_total":$face,"rerolls":[],"result_override":null})"));
     Json.ReplaceInline(TEXT("$use"), TEXT("use-stratagem:command-reroll:target:$unit"));
     Json.ReplaceInline(TEXT("$decline"), TEXT("decline_stratagem_window"));
-    const FString Reason = bInPhase
+    Json.ReplaceInline(TEXT("$actor"), Actor);
+    const FString Reason = bInPhase && !bDefence
         ? FString::Printf(TEXT("%s roll for core-bolt-rifle:standard attack $sequence:pool-001:attack-%03d"), bWound ? TEXT("Wound") : TEXT("Hit"), Attack)
-        : FString(TEXT("armour save for $member from $sequence:pool-002:attack-001"));
+        : FString::Printf(TEXT("armour save for $member from $sequence:pool-002:attack-%03d"), bDefence ? Attack : 1);
     Json.ReplaceInline(TEXT("$reason"), *Reason);
-    Json.ReplaceInline(TEXT("$kind"), bInPhase ? (bWound ? TEXT("attack_sequence.wound") : TEXT("attack_sequence.hit")) : TEXT("attack_sequence.save.armour"));
+    Json.ReplaceInline(TEXT("$kind"), bInPhase && !bDefence ? (bWound ? TEXT("attack_sequence.wound") : TEXT("attack_sequence.hit")) : TEXT("attack_sequence.save.armour"));
     Json.ReplaceInline(TEXT("$parent"), bInPhase ? TEXT("shooting") : TEXT("movement"));
     Json.ReplaceInline(TEXT("$unit"), *Target);
     Json.ReplaceInline(TEXT("$member"), *Members[0]->AsString());
@@ -1886,7 +1888,7 @@ static bool LoadScoutReroll(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& 
     Boundary::FReadError Error;
     if (!Boundary::ParseObject(Json, Pending, Error)) { return false; }
     Root->SetNumberField(TEXT("session_revision"), bSecond ? 137 : 132);
-    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    View->SetStringField(TEXT("viewer_player_id"), Actor);
     View->SetObjectField(TEXT("pending_decision"), Pending);
     const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
     Board->SetField(TEXT("request_id"), Pending->TryGetField(TEXT("request_id")));
@@ -2395,27 +2397,29 @@ bool FLiveCoreOverwatchArmourUnitTest::RunTest(const FString& Parameters)
 
 namespace LiveCoreDeclarationTest
 {
-bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face)
+static bool BuildScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face, bool bInPhase)
 {
-    if (!LoadSnapArmour(Test, Root, Face)) { return false; }
+    if (!LoadScoutReroll(Test, Root, Face, bInPhase ? 1 : 0, false, bInPhase)) { return false; }
     const auto View = Root->GetObjectField(TEXT("projection"));
     const auto Pending = View->GetObjectField(TEXT("pending_decision"));
     const auto Roll = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("stratagem_context"))
         ->GetObjectField(TEXT("trigger_payload"))->GetObjectField(TEXT("dice_roll_state"));
     const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
-    const auto& Members = Units->GetObjectField(TEXT("army-alpha:scout-redeploy-unit"))->GetArrayField(TEXT("model_instance_ids"));
-    const auto& Shooters = Units->GetObjectField(TEXT("army-beta:scout-redeploy-unit"))->GetArrayField(TEXT("model_instance_ids"));
+    const TCHAR* Target = bInPhase ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit");
+    const TCHAR* Shooter = bInPhase ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
+    const auto& Members = Units->GetObjectField(Target)->GetArrayField(TEXT("model_instance_ids"));
+    const auto& Shooters = Units->GetObjectField(Shooter)->GetArrayField(TEXT("model_instance_ids"));
     if (Members.Num() != 5 || Shooters.Num() != 5) { return false; }
 
     // Only hit and wound fields consumed by this reader are included.
     FString Json = TEXT(R"({
         "selection_kind":"damage_allocation_model",
         "attack_context":{"source_phase":"shooting","sequence_id":"$sequence","attack_context_id":"$sequence:pool-002:attack-001",
-            "pool_index":1,"attack_index":0,"generated_hit_index":0,"attacker_player_id":"player-b","defender_player_id":"player-a",
-            "attacking_unit_instance_id":"army-beta:scout-redeploy-unit","attacker_model_instance_id":"$bearer",
+            "pool_index":1,"attack_index":0,"generated_hit_index":0,"attacker_player_id":"$attacker","defender_player_id":"$defender",
+            "attacking_unit_instance_id":"$shooter","attacker_model_instance_id":"$bearer",
             "target_unit_instance_id":"$target","weapon_instance_id":"$weapon","weapon_profile_id":"core-bolt-rifle:standard",
             "is_psychic_attack":false,"selected_weapon_ability_ids":[],"damage_profile":{"fixed_damage":1,"dice_expression":null},
-            "hit_roll":{"successful":true,"minimum_unmodified_success":6},"wound_roll":{"successful":true},"allocation":null,"save_options":[]},
+            "hit_roll":{"successful":true,"minimum_unmodified_success":$minimum},"wound_roll":{"successful":true},"allocation":null,"save_options":[]},
         "allocation_context":{"target_unit_instance_id":"$target","already_allocated_model_ids":[],"wounded_model_ids":[],
             "attached_unit_bodyguard_model_ids":[],"attached_unit_character_model_ids":[],"attacker_constraint":null},
         "allocation_group":{"group_id":"allocation-group:synthetic","target_unit_instance_id":"$target","role":"non_character",
@@ -2424,10 +2428,16 @@ bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Roo
             "legality_reasons":["legal_allocation_group"]},
         "save_die":{}
     })");
-    Json.ReplaceInline(TEXT("$sequence"), *(TEXT("out-of-phase-attack-sequence:view-result-") + FString::ChrN(64, TEXT('e'))));
+    const FString Sequence = FString(bInPhase ? TEXT("attack-sequence:view-result-") :
+        TEXT("out-of-phase-attack-sequence:view-result-")) + FString::ChrN(64, TEXT('e'));
+    Json.ReplaceInline(TEXT("$sequence"), *Sequence);
+    Json.ReplaceInline(TEXT("$minimum"), bInPhase ? TEXT("2") : TEXT("6"));
+    Json.ReplaceInline(TEXT("$attacker"), bInPhase ? TEXT("player-a") : TEXT("player-b"));
+    Json.ReplaceInline(TEXT("$defender"), bInPhase ? TEXT("player-b") : TEXT("player-a"));
+    Json.ReplaceInline(TEXT("$shooter"), Shooter);
     Json.ReplaceInline(TEXT("$weapon"), *(TEXT("weapon-instance:") + FString::ChrN(64, TEXT('b'))));
     Json.ReplaceInline(TEXT("$bearer"), *Shooters[1]->AsString());
-    Json.ReplaceInline(TEXT("$target"), TEXT("army-alpha:scout-redeploy-unit"));
+    Json.ReplaceInline(TEXT("$target"), Target);
     TSharedPtr<FJsonObject> Payload;
     Boundary::FReadError Error;
     if (!Boundary::ParseObject(Json, Payload, Error)) { return false; }
@@ -2482,6 +2492,179 @@ bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Roo
     }
     return true;
 }
+
+bool LoadScoutAllocation(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root, int32 Face)
+{
+    return BuildScoutAllocation(Test, Root, Face, false);
+}
+
+static void SetDefenderWounds(const TSharedPtr<FJsonObject>& View, int32 Index, int32 Wounds)
+{
+    const auto Unit = View->GetObjectField(TEXT("unit_display_by_id"))->GetObjectField(TEXT("army-beta:scout-redeploy-unit"));
+    const FString Id = Unit->GetArrayField(TEXT("model_instance_ids"))[Index]->AsString();
+    View->GetObjectField(TEXT("model_display_by_id"))->GetObjectField(Id)->SetNumberField(TEXT("wounds_remaining"), Wounds);
+    if (Wounds == 0)
+    {
+        // Keep the pose. A destroyed model must never become a selectable token.
+        View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->
+            GetObjectField(TEXT("models_by_id"))->GetObjectField(Id)->SetStringField(TEXT("state"), TEXT("destroyed"));
+    }
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutArmour494Test,
+    "Warhammer.LiveCore.Unit.Shooting.ScoutArmour494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreScoutArmour494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    using Presentation = ELiveCoreDecisionPresentation;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic defending die"), LoadScoutReroll(*this, Root, 2, 2, false, true))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Window = Payload->GetObjectField(TEXT("opportunity_window"));
+    const auto Options = Pending->GetArrayField(TEXT("options"));
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    const auto Read = [&](const TCHAR* Player = TEXT("player-b"), ECoreProfile Profile = ECoreProfile::Core494)
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Player, TEXT("game-Test"), nullptr, nullptr, Profile); };
+    const auto Blocked = [&]()
+    { return Read() && State.DecisionPresentation == Presentation::UnsupportedScoutArmour &&
+        State.Options.IsEmpty() && !State.ScoutArmour && !State.OverwatchArmour; };
+    if (!TestTrue(TEXT("B owns the armour choice during A's shooting"), Read() && State.ScoutArmour &&
+        State.ScoutArmour->Die == 2 && State.ScoutArmour->Attack == 2 && State.ScoutArmour->Cost == 1 &&
+        State.ScoutArmour->Revision == State.ProjectionRevision && State.Options.Num() == 2 &&
+        !State.OverwatchArmour && !State.ScoutAttackRoll && !State.SaveRoll)) { return false; }
+    TestEqualSensitive(TEXT("Defending unit"), State.ScoutArmour->TargetId, FString(TEXT("army-beta:scout-redeploy-unit")));
+    TestEqualSensitive(TEXT("Keep"), State.FiniteOptionLabel(0), FString(TEXT("Keep die")));
+    TestEqualSensitive(TEXT("Paid"), State.FiniteOptionLabel(1), FString(TEXT("Command Re-roll (1 CP)")));
+    for (int32 I = 0; I < 2; ++I)
+    {
+        TestEqualSensitive(TEXT("Preserves issued option"), State.Options[I].Id, Options[I]->AsObject()->GetStringField(TEXT("option_id")));
+        TestEqualSensitive(TEXT("Preserves issued label"), State.Options[I].Label, Options[I]->AsObject()->GetStringField(TEXT("label")));
+    }
+    State.ScoutArmour.Reset();
+    TestTrue(TEXT("Lost binding hides both actions"), State.FiniteOptionLabel(0).IsEmpty() && State.FiniteOptionLabel(1).IsEmpty());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("A waits"), Read(TEXT("player-a")) && !State.ScoutArmour && State.Options.IsEmpty() &&
+        State.DecisionPresentation == Presentation::OtherActor);
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("Default adapter retains finite labels"), Read(TEXT("player-b"), ECoreProfile::Core493) &&
+        !State.ScoutArmour && State.Options.Num() == 2 && State.FiniteOptionLabel(0) == State.Options[0].Label);
+    Window->SetStringField(TEXT("acting_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("B cannot take A's turn"), Blocked());
+    Window->SetStringField(TEXT("acting_player_id"), TEXT("player-a"));
+    const auto Use = Options[1]->AsObject()->GetObjectField(TEXT("payload"));
+    const auto Definition = Use->GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition"));
+    Definition->SetNumberField(TEXT("command_point_cost"), 2);
+    TestTrue(TEXT("Conflicting price"), Blocked());
+    Definition->SetNumberField(TEXT("command_point_cost"), 1);
+    const auto Trigger = Payload->GetObjectField(TEXT("stratagem_context"))->GetObjectField(TEXT("trigger_payload"));
+    Trigger->SetStringField(TEXT("affected_unit_instance_id"), TEXT("army-alpha:scout-redeploy-unit"));
+    TestTrue(TEXT("A contradictory target cannot expose raw buttons"), Blocked());
+    Trigger->SetStringField(TEXT("affected_unit_instance_id"), TEXT("army-beta:scout-redeploy-unit"));
+    SetDefenderWounds(View, 3, 1);
+    TestTrue(TEXT("A prior wound still permits the save"), Read() && State.ScoutArmour);
+    SetDefenderWounds(View, 3, 0);
+    TestTrue(TEXT("B rolls after a verified casualty"), Read() && State.ScoutArmour);
+    SetDefenderWounds(View, 3, 1);
+    TestTrue(TEXT("Positive wounds on a destroyed row"), Blocked());
+    for (bool bWound : {false, true})
+    {
+        if (!LoadScoutReroll(*this, Root, 4, 2, bWound)) { return false; }
+        SetDefenderWounds(Root->GetObjectField(TEXT("projection")), 0, 0);
+        TestTrue(TEXT("A's later rifle still has issued hit and wound choices"), Read(TEXT("player-a")) &&
+            State.ScoutAttackRoll && State.ScoutAttackRoll->bWound == bWound && !State.ScoutArmour && State.Options.Num() == 2);
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreVolleyAllocation494Test,
+    "Warhammer.LiveCore.Unit.Shooting.VolleyAllocation494", LiveCoreDeclarationTest::DeclarationFlags)
+bool FLiveCoreVolleyAllocation494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreDeclarationTest;
+    using namespace LiveCoreProtocol;
+    using Presentation = ELiveCoreDecisionPresentation;
+    TSharedPtr<FJsonObject> Root;
+    if (!TestTrue(TEXT("Synthetic in-phase allocation"), BuildScoutAllocation(*this, Root, 6, true))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Group = Payload->GetObjectField(TEXT("allocation_group"));
+    const auto Context = Payload->GetObjectField(TEXT("allocation_context"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const auto Limits = Pending->GetObjectField(TEXT("interaction"))->GetObjectField(TEXT("constraints"));
+    const auto Members = Group->GetArrayField(TEXT("model_ids"));
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    const auto Read = [&](const TCHAR* Player = TEXT("player-b"))
+    { return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, Player, TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494); };
+    const auto Blocked = [&]()
+    { return Read() && State.DecisionPresentation == Presentation::UnsupportedScoutAllocation &&
+        !State.ScoutAllocation && State.Options.IsEmpty(); };
+    if (!TestTrue(TEXT("A high die still offers B all issued recipients"), Read() && State.ScoutAllocation &&
+        State.ScoutAllocation->bInPhase && State.ScoutAllocation->Die == 6 && State.Options.Num() == 5 &&
+        !State.OverwatchArmour && !State.ScoutArmour)) { return false; }
+    TestEqualSensitive(TEXT("First issued recipient"), State.Options[0].Id, Members[4]->AsString());
+    TestEqualSensitive(TEXT("B's board position"), State.FiniteOptionLabel(0), FString(TEXT("X 2.80   Y 15.20")));
+    State.ScoutAllocation.Reset();
+    TestTrue(TEXT("Orphaned allocation cannot expose the raw ID"), State.FiniteOptionLabel(0).IsEmpty());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("A waits for allocation"), Read(TEXT("player-a")) && !State.ScoutAllocation &&
+        State.DecisionPresentation == Presentation::OtherActor && State.Options.IsEmpty());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    const auto Attack = Payload->GetObjectField(TEXT("attack_context"));
+    const auto Copy = Payload->GetObjectField(TEXT("save_die"))->GetObjectField(TEXT("attack_context"));
+    Attack->SetStringField(TEXT("weapon_profile_id"), TEXT("other"));
+    TestTrue(TEXT("Contradictory weapons"), Blocked());
+    Copy->SetStringField(TEXT("weapon_profile_id"), TEXT("other"));
+    TestTrue(TEXT("Different weapon retains ordinary buttons"), Read() && !State.ScoutAllocation &&
+        State.Options.Num() == 5 && State.FiniteOptionLabel(0) == State.Options[0].Id);
+    for (const auto& Part : {Attack, Copy}) { Part->SetStringField(TEXT("weapon_profile_id"), TEXT("core-bolt-rifle:standard")); }
+    const auto First = Pending->GetArrayField(TEXT("options"))[0]->AsObject()->GetObjectField(TEXT("payload"));
+    First->SetField(TEXT("selected_model_id"), Members[0]);
+    TestTrue(TEXT("Mismatched recipient"), Blocked());
+    First->SetField(TEXT("selected_model_id"), Members[4]);
+    Context->SetArrayField(TEXT("already_allocated_model_ids"), Members);
+    TestTrue(TEXT("Group allocation advances before the saved group changes"), Read() && State.ScoutAllocation);
+    SetDefenderWounds(View, 0, 1);
+    TestTrue(TEXT("Stale wounded snapshot"), Blocked());
+    SetDefenderWounds(View, 0, 0);
+    TestTrue(TEXT("Never offer a destroyed recipient"), Blocked());
+    auto Alive = Members;
+    Alive.RemoveAt(0);
+    Context->SetArrayField(TEXT("alive_model_ids"), Alive);
+    Context->SetArrayField(TEXT("already_allocated_model_ids"), Alive);
+    Group->SetBoolField(TEXT("wounded"), true);
+    Group->SetArrayField(TEXT("wounded_model_ids"), {Members[0]});
+    Group->SetArrayField(TEXT("already_allocated_model_ids"), Members);
+    const auto RemoveCasualty = [](const TSharedPtr<FJsonObject>& Row, const TCHAR* Key)
+    {
+        auto Values = Row->GetArrayField(Key);
+        Values.RemoveAt(2); // The representative was third in the issued order.
+        Row->SetArrayField(Key, MoveTemp(Values));
+    };
+    RemoveCasualty(Pending, TEXT("options"));
+    RemoveCasualty(Payload, TEXT("legal_model_ids"));
+    RemoveCasualty(Limits, TEXT("candidate_option_ids"));
+    RemoveCasualty(Board, TEXT("legal_candidate_refs"));
+    if (!TestTrue(TEXT("The earlier representative is absent from the four current choices"), Read() &&
+        State.ScoutAllocation && State.ScoutAllocation->bInPhase && State.Options.Num() == 4)) { return false; }
+    TestEqualSensitive(TEXT("Preserve the new third option"), State.Options[2].Id, Members[3]->AsString());
+    TestEqualSensitive(TEXT("Current third option position"), State.FiniteOptionLabel(2), FString(TEXT("X 2.80   Y 17.00")));
+    Context->SetArrayField(TEXT("already_allocated_model_ids"), Members);
+    TestTrue(TEXT("A dead model cannot be in the current allocated set"), Blocked());
+    Context->SetArrayField(TEXT("already_allocated_model_ids"), Alive);
+    TestTrue(TEXT("A clean refresh restores verified choices"), Read() && State.ScoutAllocation);
+    InvalidateDecisionPresentation(State);
+    return TestTrue(TEXT("Invalidation removes defence"), !State.ScoutAllocation && !State.ScoutArmour && State.Options.IsEmpty());
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutAllocationTest,

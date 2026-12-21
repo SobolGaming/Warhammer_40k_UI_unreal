@@ -30,6 +30,7 @@ inline constexpr TCHAR ChargePairGame[] = TEXT("WH_P5CHARGEPAIR494_DISPOSABLE_SE
 inline constexpr TCHAR SecondHitGame[] = TEXT("WH_P5SECONDHIT494_DISPOSABLE_SESSION");
 inline constexpr TCHAR NormalHitGame[] = TEXT("WH_P5NORMALHIT494_DISPOSABLE_SESSION");
 inline constexpr TCHAR AssaultOrderGame[] = TEXT("WH_P5ASSAULTORDER494_DISPOSABLE_SESSION");
+inline constexpr TCHAR NormalVolleyGame[] = TEXT("WH_P5NORMALVOLLEY494_DISPOSABLE_SESSION");
 inline constexpr TCHAR NormalOrderGame[] = TEXT("WH_P5NORMALORDER494_DISPOSABLE_SESSION");
 inline constexpr TCHAR AssaultGame[] = TEXT("WH_P5ASSAULT494_DISPOSABLE_SESSION");
 inline constexpr TCHAR SoloScoutGame[] = TEXT("WH_P5SOLOSCOUT494_DISPOSABLE_SESSION");
@@ -68,7 +69,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
     const TCHAR* Games[] = {FightPairGame, ImpactPairGame, PairMoveGame, PairDeclineGame, ChargePairGame, SingleGame, VolleyGame, OrderGame, PairGame, TrioGame, ArmourGame, KeepGame,
         AllocateGame, RerollGame, AssaultGame, SquadGame, SoloScoutGame, ShortSquadGame, FullSquadGame, FullOrderGame, AssaultOrderGame, NormalOrderGame, SecondHitGame, NormalHitGame, TacticalGame, OrdersGame, ReplaceGame,
         ReserveMethodGame, ReserveDeepGame, ReserveStrategicGame, ReserveSquadGame, TEXT("WH_P5OW494_DISPOSABLE_SESSION"),
-        TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION")};
+        NormalVolleyGame, TEXT("WH_P5OWUSE494_DISPOSABLE_SESSION")};
     for (const TCHAR* Other : Games)
     {
         if (!Exact(Variable, Other) && Exact(Id, FPlatformMisc::GetEnvironmentVariable(Other)))
@@ -80,7 +81,7 @@ inline bool ReadGame(FAutomationTestBase& Test, const TCHAR* Variable, FString& 
 inline bool ClearedOffer(const FLiveCoreState& State)
 {
     return State.DecisionPresentation == Presentation::Unavailable && !State.Shooting && !State.PublicPoints &&
-        !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutAttackRoll &&
+        !State.WeaponGroups && !State.ScoutAllocation && !State.OverwatchArmour && !State.ScoutArmour && !State.ScoutAttackRoll &&
         !State.AttackCount && !State.AttackDice && State.Options.IsEmpty() &&
         State.RequestId.IsEmpty() && State.RequestType.IsEmpty();
 }
@@ -142,10 +143,10 @@ struct FLiveCoreSnap494TestAccess
         };
     }
 
-    void CaptureReceipt(const FLiveCoreState& State)
+    void CaptureReceipt(const FLiveCoreState& State, int32 ExpectedPosts = 1)
     {
         // Capture the actual POST status before the projection GET replaces it.
-        if (Posts == 1 && ReceiptStatus < 0 && State.bBusy && State.bLastCommandHasOutcome)
+        if (Posts == ExpectedPosts && ReceiptStatus < 0 && State.bBusy && State.bLastCommandHasOutcome)
         {
             ReceiptStatus = State.LastHttpStatus;
             ReceiptRevision = State.SessionRevision;

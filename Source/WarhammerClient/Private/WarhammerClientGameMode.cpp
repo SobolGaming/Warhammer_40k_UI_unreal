@@ -576,7 +576,7 @@ public:
                     if (V.TacticalDraw.IsSet()) { return FText::FromString(TEXT("Draw Tactical missions")); }
                     if (V.ScoutAttackRoll.IsSet())
                     { return FText::FromString(V.ScoutAttackRoll->bWound ? TEXT("Bolt rifle wound roll") : TEXT("Bolt rifle hit roll")); }
-                    if (V.OverwatchArmour.IsSet()) { return FText::FromString(TEXT("Armour save")); }
+                    if (V.OverwatchArmour.IsSet() || V.ScoutArmour.IsSet()) { return FText::FromString(TEXT("Armour save")); }
                     if (V.SaveRoll.IsSet()) { return FText::FromString(TEXT("Invulnerable save")); }
                     if (V.WoundRoll.IsSet()) { return FText::FromString(TEXT("Melee wound roll")); }
                     if (V.HitRoll.IsSet()) { return FText::FromString(TEXT("Melee hit roll")); }
@@ -834,6 +834,7 @@ public:
                             return FText::FromString(TEXT("Cannot verify these Charge targets. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedScoutAttackRoll:
                             return FText::FromString(TEXT("Cannot verify this Scout attack roll. Refresh to check the current choices."));
+                        case ELiveCoreDecisionPresentation::UnsupportedScoutArmour:
                         case ELiveCoreDecisionPresentation::UnsupportedOverwatchArmour:
                             return FText::FromString(TEXT("Cannot verify this armour save. Refresh to check the current choices."));
                         case ELiveCoreDecisionPresentation::UnsupportedNormalGroups:
@@ -987,8 +988,8 @@ public:
                                     ? FString::Printf(TEXT("Command Re-roll\nArmour die %d re-rolled to %d"), Choice.OriginalDie, Choice.Die)
                                     : FString::Printf(TEXT("Armour die %d"), Choice.Die);
                                 return FText::FromString(FString::Printf(
-                                    TEXT("Fire Overwatch   /   %s\n\nChoose one Scout by board position in inches. Submit now sends your choice immediately. Core then resolves the save."),
-                                    *Save));
+                                    TEXT("%s   /   %s\n\nChoose one Scout by board position in inches. Submit now sends your choice immediately. Core then resolves the save."),
+                                    Choice.bInPhase ? TEXT("Shooting") : TEXT("Fire Overwatch"), *Save));
                             }
                             if (Value.MissionReplacement.IsSet())
                             {
@@ -1008,6 +1009,13 @@ public:
                                 return FText::FromString(FString::Printf(
                                     TEXT("Shooter   /   %s\nAttack %d   /   %s die   /   %d\n\nKeep this die for free or spend %d CP to re-roll it. Submit now applies the choice immediately."),
                                     *Die.TargetId, Die.Attack, Die.bWound ? TEXT("Wound") : TEXT("Hit"), Die.Die, Die.Cost));
+                            }
+                            if (Value.ScoutArmour.IsSet())
+                            {
+                                const auto& Save = Value.ScoutArmour.GetValue();
+                                return FText::FromString(FString::Printf(
+                                    TEXT("Defender   /   %s\nAttack %d   /   Armour die   /   %d\n\nKeep this die for free or spend %d CP to re-roll it. Submit now applies the choice immediately."),
+                                    *Save.TargetId, Save.Attack, Save.Die, Save.Cost));
                             }
                             if (Value.OverwatchArmour.IsSet())
                             {
