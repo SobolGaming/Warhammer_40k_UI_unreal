@@ -16,15 +16,19 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 - [ ] Recognize A’s Heroic Intervention reaction at the end of B’s Charge and identify its base cost. Let A review and confirm the free decline only. Preserve Overwatch and Counter-offensive. Keep paid modes unavailable here.
 - [ ] Check the actor, window, unbound target and proposal, catalog rule, timing and copies. Reject stale, mandatory and contradictory offers. Revoke pending confirmations during refresh and handoff.
-- [ ] Verify one decline, both public histories, unchanged poses, wounds, VP and CP, the absence of a Fights First benefit and A’s unanswered round-two Blessings offer.
+- [ ] Verify one decline, both public histories, unchanged poses, wounds and CP, A at 0 VP and B at 4 VP from a single end-of-turn Outmaneuver award, the absence of a Fights First benefit and A’s unanswered round-two Blessings offer.
 
 ### Verification
 
 - [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Heroic Intervention game.
 - [ ] **P5-HI1-V1 — Inspect and cancel.** Check A’s reaction, review the free decline and cancel. Review again and refresh. Check privacy on both handoffs, B waiting and A with zero accepted actions.
-- [ ] **P5-HI1-V2 — Decline once.** Confirm once as A. Check one committed action, HTTP 200, both players at 2 CP, and the next Blessings offer. Pass to B and verify the waiting view. Leave Blessings unanswered. Verify both histories.
+- [ ] **P5-HI1-V2 — Decline once.** Confirm once as A. Check one committed action, HTTP 200, both players at 2 CP, A at 0 VP, B at 4 VP, and the next Blessings offer. Pass to B and verify the waiting view. Leave Blessings unanswered. Verify both histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-heroic-decline-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Paid modes and Linux remain open.
+
+### Correction from the first live game
+
+The live test on `65cedb4` failed after the single accepted decline. It expected unchanged VP at the next decision. Both histories showed that advancing through Fight awards B 4 VP for controlling one non-home objective under Outmaneuver. No model moved or lost wounds. Require the public award and its objective-control evidence in each view, plus B’s scoring checkpoint. The free decline itself spends no CP. Keep that game closed and rerun from a fresh setup. The original criteria are at `4febd22`.
 
 ## P5-SQUAD9 — Play a two-rifle Scout volley through the next phase
 

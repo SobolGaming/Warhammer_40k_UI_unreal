@@ -84,9 +84,9 @@ $exe = (Get-Content -LiteralPath ./.local/p5heroic494-client-executable.txt -Raw
 
 ## P5-HI1-V2 — Decline once
 
-1. Review declining and confirm it just once. Check HTTP 200, one accepted action and A’s new Blessings offer in Command. Check that points and models are unchanged. Scroll in Session to verify the committed outcome.
+1. Review declining and confirm it just once. Check HTTP 200, one accepted action and A’s new Blessings offer in Command. Check the same three models and 2 CP each. A stays at 0 VP. B now has 4 VP from Outmaneuver at turn end. Scroll in Session to verify the committed outcome.
 2. Return to Action. Pass to B. Check that B waits without any reaction controls. Leave A’s Blessings unanswered and close normally.
-3. In terminal 2 verify both histories and that B gained no Fights First from the earlier Charge. Stop the server with Enter in terminal 1.
+3. In terminal 2 verify both histories, including B’s single 4 VP award for one non-home objective and that B gained no Fights First from the earlier Charge. Stop the server with Enter in terminal 1.
 
 ```powershell
 & ./.local/core-49.4.0/Scripts/python.exe -I -B ./tests/migration/prepare_p5_heroic494.py --verify $receiptPath
