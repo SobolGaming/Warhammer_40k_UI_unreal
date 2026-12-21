@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 552, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 553, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-HI1 — Review and decline Heroic Intervention at the end of Charge
+
+[PR #133](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/133) merged at 2026-12-21 06:53:23 UTC as `85f15d10d37bc9f4006452d29ccadf99c7bb4e9b`. Branch `codex/p5-heroic-decline-494` starts there. Continue from [the two-target decline](../development/p4-pair-decline-494.md) on opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Recognize A’s Heroic Intervention reaction at the end of B’s Charge and identify its base cost. Let A review and confirm the free decline only. Preserve Overwatch and Counter-offensive. Keep paid modes unavailable here.
+- [ ] Check the actor, window, unbound target and proposal, catalog rule, timing and copies. Reject stale, mandatory and contradictory offers. Revoke pending confirmations during refresh and handoff.
+- [ ] Verify one decline, both public histories, unchanged poses, wounds, VP and CP, the absence of a Fights First benefit and A’s unanswered round-two Blessings offer.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Heroic Intervention game.
+- [ ] **P5-HI1-V1 — Inspect and cancel.** Check A’s reaction, review the free decline and cancel. Review again and refresh. Check privacy on both handoffs, B waiting and A with zero accepted actions.
+- [ ] **P5-HI1-V2 — Decline once.** Confirm once as A. Check one committed action, HTTP 200, both players at 2 CP, and the next Blessings offer. Pass to B and verify the waiting view. Leave Blessings unanswered. Verify both histories.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-heroic-decline-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Paid modes and Linux remain open.
 
 ## P5-SQUAD9 — Play a two-rifle Scout volley through the next phase
 
