@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5skip494-client-executable.txt -Raw).
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p5skip494-native.json) and [P5-SKIP1-V1 and V2](../plans/evidence/2026-12-21-p5skip494-visible.json) passed. Reproduction is optional.
+
 ## P5-SKIP1-V1 — Inspect the skipped unit
 
 1. Open the printed session with **Open existing session** as A. Verify Shooting, 1 CP and 0 VP each and the choice of one Scout unit or finishing the phase. Check the completion button names the same one unit. Use **Show on board** for the shooter without submitting.

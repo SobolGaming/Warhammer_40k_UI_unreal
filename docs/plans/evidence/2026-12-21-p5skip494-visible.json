@@ -1,0 +1,83 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "0712efc4cc15397e5819fadf31580aabdb6cc3fe",
+  "criteria": "6988e073281264c0b34e8fb6fe4f3f38f3dec6dc",
+  "runtimeSource": "bcfe2e9706d5521e1a08e503ab7c9c2f05a9e00e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1002557617,
+    "executableSha256": "456ba02fc048078545b61e22249ae8cf9534eb926c95fc465b43236796e49eed",
+    "inventory": {
+      "privatePath": ".local/development/p5skip494-outside-copy.json",
+      "sha256": "0088f86720a9534b4c7baa1a3c0987921cc81fe5f0d83991ab590505a133199f"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5skip494-package-result.json",
+      "sha256": "3dcec764682f628212b5d6b7a688586d0d244449940adfb8dc29da52a921f0bd"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "09338d92514caa4ba50c617ee59d8d3bbbd464b0",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5skip494-visible-20261221T093524Z-445fec807c594b308c250fe7dcda65da/result.json",
+    "sha256": "6b070f4ddaaee5656a4d5fde8d93cf99ec9bcb50720b6152c138145eb907d87e"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T09:35:24.6912221Z",
+    "finishedUtc": "2026-12-21T09:36:59.3974811Z",
+    "gameLifetimeSeconds": 91.8537181,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 16,
+    "index": {
+      "privatePath": ".local/development/p5skip494-visible-captures/index.json",
+      "sha256": "bc136e1be68411053778e1bd16d0e65dbc56f5fad9432c985763b8c265ae5309"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5skip494-screen-verify.json",
+    "sha256": "79f6edf41ab22c766aa914f1d3c5a871125643ef1f9601a49f400ba669b5a208"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5skip494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T09:37:01.3231453Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5skip494-visible-20261221T093524Z-445fec807c594b308c250fe7dcda65da/native.log",
+    "sha256": "669d3c9baf0acb6663fdaf63ed47c444821e195106009731756c4e9738e831d8"
+  },
+  "closeMarkers": 1,
+  "P5-SKIP1-V1": "At 1201 × 721 the end-of-phase button named the same army-alpha:scout-redeploy-unit as the shooter and indicated one skipped unit. Show on board highlighted all five Scouts, and refresh cleared the highlight. Both privacy curtains worked. B waited, and A returned to revision 111 with zero accepted actions and both options intact.",
+  "P5-SKIP1-V2": "A ended Shooting once. Session showed HTTP 200, accepted and committed at revision 164. A waited and B had one five-model Movement choice. The HUD showed 2 CP and 0 VP each, ten models placed and four unplaced. B’s choice remained unanswered.",
+  "limits": "Windows x64 with Core 49.4.0. Explicitly ending Shooting with one eligible Scout in this game. No second shooter exercised live, attack or Linux claim."
+}
