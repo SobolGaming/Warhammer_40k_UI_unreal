@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 565, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 566, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Explain the immediate end-of-Shooting option. Show how many units will skip Shooting and identify each of them using the issued list. Keep the Core option order and the separate shooter focus.
-- [ ] Match the current candidate and skipped identities without guessing from the board. Test duplicate, missing and unrelated units. Preserve 49.3.0 and reject stale submissions.
-- [ ] Use Core 49.4.0 after B declines Overwatch. Complete A’s Shooting once without firing. Check both public histories for the skipped Scout, unchanged models and VP, CP and the next decision.
+- [x] Explain the immediate end-of-Shooting option. Show how many units will skip Shooting and identify each of them using the issued list. Keep the Core option order and the separate shooter focus.
+- [x] Match the current candidate and skipped identities without guessing from the board. Test duplicate, missing and unrelated units. Preserve 49.3.0 and reject stale submissions.
+- [x] Use Core 49.4.0 after B declines Overwatch. Complete A’s Shooting once without firing. Check both public histories for the skipped Scout, unchanged models and VP, CP and the next decision.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and dedicated Shooting completion.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and dedicated Shooting completion.
 - [ ] **P5-SKIP1-V1 — Inspect the skipped unit.** Check the count and identity against A’s shooter. Focus without submitting. Refresh and verify both private handoffs. Confirm B waits and A returns with no accepted actions.
 - [ ] **P5-SKIP1-V2 — Finish Shooting.** End Shooting once and check HTTP 200 and a committed action. Verify B’s Movement choice, points, models and both public histories. Leave Movement unanswered.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-shooting-skip-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Multiple shooters in the same live game and Linux remain open.
+
+### Windows verification
+
+[PR #138](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/138) uses runtime `bcfe2e9706d5521e1a08e503ab7c9c2f05a9e00e` on Windows x64 with UE 5.8.3. Review of `5991814` found a path that could submit completion through the wrong decision type. The client now identifies the option before routing, discards choices for the wrong decision type and tests the submission guard after a refresh. Codex verified [all 1537 automated checks and both independent reviews](evidence/2026-12-21-p5skip494-native.json) on 2026-12-21 UTC. PASS - both histories confirm one skipped Scout unit, no attacks, unchanged models and VP, 2 CP each and B's unanswered Movement selection. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,002,557,617 bytes. The executable SHA-256 is `456ba02fc048078545b61e22249ae8cf9534eb926c95fc465b43236796e49eed`. After the [dedicated game setup](../development/p5-shooting-skip-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5skip494\bcfe2e9\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-HI2 — Review and spend 2 CP for Into the Fray with Khârn
 
