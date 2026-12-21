@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 559, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 560, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Add short instructions for secondaries, reserve declarations, deployment, redeployment and prebattle. Explain private handoffs without exposing hidden choices or inferring who acts. Show reserve figures only from a complete, consistent offer for the acting viewer. Preserve issued choices and explicit confirmation.
-- [ ] Create the ordinary game in Unreal. Follow the public session through both Fixed choices, two reserve declarations, two five-model deployments and completion of redeployment and prebattle. Make one Normal Move. Do not prepare this position with a script.
-- [ ] Exercise malformed and wrong-viewer data. Check handoff cleanup, both player views, all ten poses and four unplaced reserve members. Stop at A’s two outstanding Movement choices.
+- [x] Add short instructions for secondaries, reserve declarations, deployment, redeployment and prebattle. Explain private handoffs without exposing hidden choices or inferring who acts. Show reserve figures only from a complete, consistent offer for the acting viewer. Preserve issued choices and explicit confirmation.
+- [x] Create the ordinary game in Unreal. Follow the public session through both Fixed choices, two reserve declarations, two five-model deployments and completion of redeployment and prebattle. Make one Normal Move. Do not prepare this position with a script.
+- [x] Exercise malformed and wrong-viewer data. Check handoff cleanup, both player views, all ten poses and four unplaced reserve members. Stop at A’s two outstanding Movement choices.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run verifier and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and an uninterrupted new game through Movement using Unreal automation.
+- [x] Obtain independent CODE and requirements reviews. Run verifier and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and an uninterrupted new game through Movement using Unreal automation.
 - [ ] **P4-FRESH1-V1 — Create and deploy.** Start at Create a game. Check the instructions and privacy through Fixed secondary choices and Strategic Reserves then Deep Strike. Place B’s five Scouts and A’s five Scouts, with review and confirmation. Verify both units and four unplaced models.
 - [ ] **P4-FRESH1-V2 — Reach Movement.** Complete redeploy and prebattle for A and B. Move A’s Scouts four inches along X. Check HTTP 200 and commitment, the new poses, B unchanged, 1 CP each, and A’s two unanswered reserve choices. B sees the move and waits. Verify both histories with player reads only.
 
 Codex runs both checks using the [Windows build and play procedure](../development/p4-fresh-match.md). Both block merge. Use one packaged game window at a time for up to ten minutes each. Keep the dedicated server running if a handoff between windows is needed. Record UTC, tester, candidate, package and Core identities, actual actions and private evidence. No owner retest is required. Other opening routes and Linux remain open.
+
+### Windows verification
+
+[PR #136](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/136) uses runtime `cdf5be6f371a845a65cf459ab20c9f5bd764d7ab` on Windows x64 with UE 5.8.3. Review of `9481df2` found that inconsistent reserve costs could display. The first SetupReserveFigures run also failed because an opponent’s masked formation suppressed valid amounts. The fix checks component sums, cargo, limits and Deep Strike, accepts explicit opponent redaction and checks the displayed values in a live game. Review of `a03733f` also identified masked opposing rows in the history checker and inconsistent sources or cargo in reserve data. The checker now compares the physical roster separately and verifies masking for both viewers. The HUD omits amounts on unsupported rows. Codex verified [all 1514 automated checks and both independent reviews](evidence/2026-12-21-p4fresh-native.json) on 2026-12-21 UTC. PASS - Unreal created the local game, checked both views, completed 15 commands and 9 handoffs and stopped with A choosing between two reserves. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,002,018,993 bytes. The executable SHA-256 is `b8f643a5eac74bd24aa3b60b27a38b00d73e62152983c38db6cc6b500dcf41f5`. After the [dedicated game setup](../development/p4-fresh-match.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4fresh\cdf5be6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P3-SEL7 — Inspect offered reserves without placing models
 

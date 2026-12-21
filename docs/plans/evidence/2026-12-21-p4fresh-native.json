@@ -1,0 +1,189 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "ea596090a15160c7b5c5249479f839bbcb2d0ee4",
+  "criteria": "7b6507cedada831c243743a9afeb0a67de05a91e",
+  "runtimeSource": "cdf5be6f371a845a65cf459ab20c9f5bd764d7ab",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1002018993,
+    "executableSha256": "b8f643a5eac74bd24aa3b60b27a38b00d73e62152983c38db6cc6b500dcf41f5",
+    "inventory": {
+      "privatePath": ".local/development/p4fresh-outside-copy.json",
+      "sha256": "b05fbb66136ef06c2c7e0c1db752b562c0275324a73179757c8166e7fcb267a4"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4fresh-package-result.json",
+      "sha256": "f58d96fc317b98af2d7676dae848ff66a2c577aa29efe48d5443f244ccf3b550"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T081550Z-d0193276/uat-stdout.log",
+      "sha256": "53d316982e46eb697f90412dc9dc101f8f04f1991ae4c912d4074c9631c371a1"
+    },
+    "startedUtc": "2026-12-21T08:15:50.8306342Z",
+    "finishedUtc": "2026-12-21T08:16:57.4444260Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4fresh-offline.json",
+    "sha256": "06b7772ce2c967c3300e45fe0d0f10fa2703a7355a484c2d82b3b99e7a361459"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T081827Z-abbb111aba9b4cba81545a726da3f3ff/result.json",
+        "sha256": "97904e24c723b4f0bbe2706d63b8f3f0e88b5632edc6dc966f0b307b9dfe566c"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T081838Z-05af5c6f55624e2385741550cc2a7a45/result.json",
+        "sha256": "177c6928e17faec7a83ce4f8c333f2314adef1db7f0d2131bfd7f1e8be0c574d"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T081839Z-a5866520ede4478f8cf389e0b30a62b8/receipt.json",
+        "sha256": "57ec8a45069f3d4e9732c25daee08a2610dab7b889e2867288a53502b9516bd4"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 287,
+      "report": {
+        "privatePath": ".local/development/p4fresh-unit-20261221T081701Z/result.json",
+        "sha256": "3f21e4bf6d4873749b34f98d2c7f538104e5b0c8599164bbca5e890163537ddd"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T081931Z-ba49762607a743a9b810b62827b60c48/result.json",
+        "sha256": "f369aeb98225d5252c26b50dc18801c5658714c30ce6fb82c0140716b51b86d1"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4fresh-attach-result.json",
+        "sha256": "2fe66ee255833565f5d70b3af8214e71cee6271daf91d921c4df103ada8a82a7"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T081918Z-36876cc960304fc3b611cc64b1fb2f7d/receipt.json",
+        "sha256": "e8c7f4ed2f10679c92860b5689a98c8882d10c5ec7abbf3f37eb7d4dac633cd8"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T081958Z-6615dc4913ca473f85569a3f287fe234/result.json",
+        "sha256": "fe092cd2344122082acd7ee25bec7cc7a4dbf8abf8e42b6fb9fdfb9defa5fc2c"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T081958Z-ad23769c1d0b4a11af878c8ceaa0312a/receipt.json",
+        "sha256": "7ac08762005ceb136504716653caac4b1fcae9b9f1659d67f996bd091cf12250"
+      }
+    },
+    "FreshPathSession": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p4fresh-ingress-20261221T082100Z/result.json",
+        "sha256": "b2e10dc1b29b70129ddb894a0eb2ac9592a250b9c2fb90b10a6697458a1f70aa"
+      },
+      "resultSummary": "PASS - Unreal created the local game, checked both views, completed 15 commands and 9 handoffs and stopped with A choosing between two reserves.",
+      "viewCheck": {
+        "privatePath": ".local/development/p4fresh-real-recovery-check.json",
+        "sha256": "ab0096a29f681ebf173e95c6860407066950f2cc5e48a6f0a8c8e4cbd6139a93"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T082046Z-ccd35abbfc7e4b948acb348c7ffdb5db/receipt.json",
+        "sha256": "f62ff304fe8d68b2408702952f41942909df7567a516070c5920f4fb86c10833"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 963,
+    "report": {
+      "privatePath": ".local/development/p4fresh-verifier.json",
+      "sha256": "520cb676a8c7439b1a8c4e96566b7a93de2d61ad3c6d843103963caa5ff281fa"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1514,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4fresh-code.md",
+      "sha256": "1754abd0a3aa2d804458b559e634d712a7e361216956b294fcb9354838f3ac66"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4fresh-req.md",
+      "sha256": "a32c601abf493d130e104595cb135d16061e0843aa279675b2d94cf9fc4cac68"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-fresh-match.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "scenarioContract": "49.3.0",
+  "earlierReview9481df2": {
+    "failedUnit": {
+      "privatePath": ".local/development/p4fresh-initial-9481df2/p4fresh-unit-summary.json",
+      "sha256": "90d7f795d3c0eb73693e5c01179650ad6076156c4ae29e836feabb78f755235a"
+    },
+    "runtimeSource": "9481df2ed7aac3a6a39c81f82764ae210bd6e106",
+    "code": {
+      "privatePath": ".local/development/p4fresh-initial-9481df2/p4fresh-code.md",
+      "sha256": "e69b4042fb6491bd0e786bc8166be46a7c220dc59229dd4aba40604977414798"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4fresh-initial-9481df2/p4fresh-req.md",
+      "sha256": "b11de1fa6b01e041cd000f2b62618e23eaa32a70b3928f5245747eeab8be2029"
+    },
+    "result": "Both reviews requested changes for inconsistent reserve points. SetupReserveFigures also failed on the valid masked view (286 passed, one failed)."
+  },
+  "earlierReviewa03733f": {
+    "runtimeSource": "a03733f3a94e66f317f39c72e21045b993be025d",
+    "code": {
+      "privatePath": ".local/development/p4fresh-initial-a03733f/p4fresh-code.md",
+      "sha256": "7df65df6cbd5aa7261a77c75f13f6d9256930b41e271d3518f5973aa84b55434"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4fresh-initial-a03733f/p4fresh-req.md",
+      "sha256": "a5475c2d0c9fe643ce80aaa39a70c16b4ca8502affa51e45af73a281134e164d"
+    },
+    "result": "Both requested initial masked roster handling in the verifier. CODE also flagged missing Strategic sources and self-cargo."
+  },
+  "limits": "Windows x64, default Core 49.3.0 and Fixed secondaries. The existing local starter fixture through one Normal Move. No automated player choices in the HUD, Tactical playthrough, remote setup, persistence or Linux claim.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T082046Z-ccd35abbfc7e4b948acb348c7ffdb5db/stderr.log",
+      "sha256": "b0c37482c003e63da1f3eba41c0024392efb7ae26c1ff3f37380c2c741aee07e"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}
