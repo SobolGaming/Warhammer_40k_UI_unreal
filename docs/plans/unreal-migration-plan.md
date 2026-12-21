@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 593, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 594, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated Command ability game.
-- [ ] **P5-ABILITY1-V1 — Identify the source.** Check all three choices on B’s view. Confirm refresh, both privacy curtains, A waiting and B returning without a submission.
-- [ ] **P5-ABILITY1-V2 — Choose Daemonic Speed.** Submit the middle option once and inspect the committed HTTP 200 result and points. Leave A’s next stratagem offer unanswered. Verify both public histories.
+- [x] **P5-ABILITY1-V1 — Identify the source.** Check all three choices on B’s view. Confirm refresh, both privacy curtains, A waiting and B returning without a submission.
+- [x] **P5-ABILITY1-V2 — Choose Daemonic Speed.** Submit the middle option once and inspect the committed HTTP 200 result and points. Leave A’s next stratagem offer unanswered. Verify both public histories.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-command-ability-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Later ability use and Linux remain open.
 
@@ -37,6 +37,10 @@ The whole Windows x64 Development package has 50 files and 1,004,810,929 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5commandmode494\a9574fe\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-ABILITY1-V1 and P5-ABILITY1-V2 passed](evidence/2026-12-21-p5commandmode494-visible.json) using Computer Use from 13:50:00 to 13:53:39 UTC on 2026-12-21. Codex launched the Windows x64 copy built from `a9574fe` at checkpoint `857b73f` with a separate Core 49.4.0 host. B saw its own Fulgrim in A’s Command phase at 1 CP and 0 VP each. The inspector confirmed B’s model at (40, 4.5) with 16 wounds. Beguiling Form, Daemonic Speed and Enthralling Hypnosis (Aura) stayed in order after Refresh and the return through both privacy curtains. A waited without those controls. Zero actions accepted. One Daemonic Speed click returned HTTP 200 and one accepted action. Session showed command_committed with accepted and committed true. B waited. After handoff A had the unanswered Unshakeable Opponents window with both Warlords placed, 2 CP and 0 VP each. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 19 screenshots. No owner retest is required.
 
 ## P5-MSN1 — Explain and submit a Punishment target in Command
 

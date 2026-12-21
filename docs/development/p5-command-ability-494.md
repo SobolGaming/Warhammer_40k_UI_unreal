@@ -84,6 +84,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5commandmode494-client-executable.txt
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-21-p5commandmode494-native.json) and [P5-ABILITY1-V1 and V2](../plans/evidence/2026-12-21-p5commandmode494-visible.json) passed. Reproduction is optional.
+
 ## P5-ABILITY1-V1 — Identify the source
 
 1. Enter the printed session ID and choose **Open as B**. Check 1 CP and 0 VP each, B acting in A’s Command phase, B’s Fulgrim and three modes. Core offers Beguiling Form, Daemonic Speed and Enthralling Hypnosis (Aura).
