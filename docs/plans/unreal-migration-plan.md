@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 544, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 545, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,33 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Show one direct ground Advance for either a single centered rectangle or a single centered ellipse. Display Core’s settled D6 bonus, shape and dimensions, including local rotation for the ellipse. Show the destination separately from the starting pose.
-- [ ] Bind the board, support, actor, movement action, request, placed start and roll. Keep path review and explicit confirmation. No extra waypoints, grants, modifiers, re-rolled dice, split units or attachments. Count acceptance only on a matching game and a newer committed player revision. Preserve Normal Move and circular Advance.
-- [ ] Verify invalid and stale forms synthetically. Submit one path per shape in separate disposable games. Check both histories, the settled roll, new pose, unchanged opponent and B’s next unit choice.
+- [x] Show one direct ground Advance for either a single centered rectangle or a single centered ellipse. Display Core’s settled D6 bonus, shape and dimensions, including local rotation for the ellipse. Show the destination separately from the starting pose.
+- [x] Bind the board, support, actor, movement action, request, placed start and roll. Keep path review and explicit confirmation. No extra waypoints, grants, modifiers, re-rolled dice, split units or attachments. Count acceptance only on a matching game and a newer committed player revision. Preserve Normal Move and circular Advance.
+- [x] Verify invalid and stale forms synthetically. Submit one path per shape in separate disposable games. Check both histories, the settled roll, new pose, unchanged opponent and B’s next unit choice.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the two real Advance workflows.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the two real Advance workflows.
 - [ ] **P4-MV7-V1 — Rectangular vehicle.** As A check the bonus, shape and starting pose. Review and cancel a direct path, hand off privately and return. Confirm once to (21.5, 57.4) at 0°. Check HTTP 200, one committed action, both poses, B's unanswered Movement choice, 2 CP each and both histories.
 - [ ] **P4-MV7-V2 — Elliptical vehicle.** Repeat in a fresh game with an ellipse and endpoint (17.5, 58) at 0°. Check local rotation, unchanged roll and the same handoff and history evidence.
 
 Codex runs both checks in separate packaged Windows x64 game windows, one at a time for up to ten minutes each, using the [build and test procedure](../development/p4-vehicle-advance.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Linux remains untested.
+
+### Windows verification
+
+[PR #131](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/131) uses runtime `49241b5f6b751eb01bd9db6dbb698afadd55334a` on Windows x64 with UE 5.8.3. Both independent reviews passed on `efbd9fc`. The follow-up test covers a mismatched game and an unchanged revision, verifies exact command retention on reconciliation and checks that a repeated success counts once. The earlier unbound ellipse test now states why the Advance is refused.
+
+Both reviews also passed on `8bfef43`. In the first real game Unreal confirmed the rectangular Advance, but the history check failed. A separate game confirmed that the verifier had omitted Core’s entry into B’s Movement phase. The corrected verifier requires exactly one matching entry before the unit choice, with new regression tests on both shapes and both player views.
+
+Codex verified [all 1456 automated checks and both independent reviews](evidence/2026-12-21-p4vehicleadv-native.json) on 2026-12-21 UTC. On Core 49.3.0 one rectangular and one elliptical vehicle each submitted a single Advance in separate games. In both, the two player histories agreed on the roll, pose and unchanged opponent through B’s unanswered Movement choice. The rectangle host logged two closed catalog connections and the ellipse host logged one, all before the first POST. All game requests returned HTTP 200 or 201. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,000,983,217 bytes. The executable SHA-256 is `258b92c25928b92c092bbc852df9e3e04237bd6f0a34fd4f21d4650d3da9fa6f`. After the [dedicated game setup](../development/p4-vehicle-advance.md#dedicated-game) for the chosen shape, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.3.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4vehicleadv\49241b5\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-CH4 — Decline an optional Charge Move with two reachable enemies
 
