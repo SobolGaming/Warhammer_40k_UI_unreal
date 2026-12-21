@@ -10378,6 +10378,13 @@ static TSharedPtr<const FLiveCoreBattleTurn> ReadBattleTurn(const TSharedPtr<FJs
             (!Field(Copy, TEXT("active_player_id")) || IsString(Copy, TEXT("active_player_id"), *Owner));
     };
     if (!Consistent(Payload)) { return {}; }
+    const auto Eligible = [&](const TSharedPtr<FJsonObject>& Window)
+    {
+        TArray<FString> Ids;
+        return StringIds(Window, TEXT("eligible_player_ids"), Ids) &&
+            Ids.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Actor); }) &&
+            !Ids.ContainsByPredicate([](const FString& Id) { return !KnownPlayer(Id); });
+    };
     if (bParameterized)
     {
         const auto Proposal = Object(View, TEXT("pending_proposal"));
@@ -10386,12 +10393,58 @@ static TSharedPtr<const FLiveCoreBattleTurn> ReadBattleTurn(const TSharedPtr<FJs
             return IsString(Copy, TEXT("request_id"), *State.RequestId) &&
                 IsString(Copy, TEXT("decision_type"), *State.RequestType) && IsString(Copy, TEXT("actor_id"), *Actor);
         };
-        if (!MatchesRequest(Proposal) || !Consistent(Proposal)) { return {}; }
+        if (!MatchesRequest(Proposal)) { return {}; }
+        const auto RequestContext = Object(Payload, TEXT("request_context"));
+        if (Exact(State.RequestType, TEXT("submit_shooting_declaration")) &&
+            IsString(RequestContext, TEXT("request_kind"), TEXT("out_of_phase_shooting")))
+        {
+            // Fire Overwatch names the shooter as active on the declaration only.
+            // Keep the actual turn owner from the projection and the original use.
+            const auto Source = Object(RequestContext, TEXT("source_context"));
+            const auto Use = Object(Source, TEXT("stratagem_use"));
+            FString Origin, Result;
+            if (!IsString(RequestContext, TEXT("source_rule_id"), TEXT("core:fire-overwatch")) ||
+                !IsString(Source, TEXT("source_kind"), TEXT("fire_overwatch")) ||
+                !Exact(Phase, TEXT("movement")) || Exact(Actor, Owner) ||
+                !String(Use, TEXT("request_id"), Origin) || Origin.IsEmpty() ||
+                !String(Use, TEXT("result_id"), Result) || Result.IsEmpty()) { return {}; }
+            const auto MatchesUse = [&](const TSharedPtr<FJsonObject>& Record)
+            {
+                return Consistent(Record) && IsString(Record, TEXT("handler_id"), TEXT("core:fire-overwatch")) &&
+                    IsString(Record, TEXT("active_player_id"), *Owner) && IsString(Record, TEXT("player_id"), *Actor) &&
+                    MatchesInteger(Record, TEXT("battle_round"), Round) && IsString(Record, TEXT("phase"), *Phase);
+            };
+            const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
+            bool bMatched = false;
+            if (!MatchesUse(Use) || !Array(View, TEXT("public_stratagem_use_records"), Records)) { return {}; }
+            for (const auto& Value : *Records)
+            {
+                if (!Value || Value->Type != EJson::Object) { return {}; }
+                const auto Record = Value->AsObject();
+                if (!IsString(Record, TEXT("request_id"), *Origin)) { continue; }
+                if (bMatched || !IsString(Record, TEXT("result_id"), *Result) || !MatchesUse(Record)) { return {}; }
+                bMatched = true;
+            }
+            if (!bMatched) { return {}; }
+            for (const auto& Copy : {Proposal, Object(Payload, TEXT("proposal_request"))})
+            {
+                if (!MatchesRequest(Copy) || !IsString(Copy, TEXT("active_player_id"), *Actor) ||
+                    !IsString(Copy, TEXT("phase"), *Phase) || !IsString(Copy, TEXT("game_id"), *Game) ||
+                    !MatchesInteger(Copy, TEXT("battle_round"), Round) ||
+                    !IsString(Copy, TEXT("source_decision_request_id"), *Origin) ||
+                    !IsString(Copy, TEXT("source_decision_result_id"), *Result)) { return {}; }
+            }
+        }
+        else if (!Consistent(Proposal)) { return {}; }
         bool bInterrupt = false;
         Boolean(Payload, TEXT("interrupts_parent"), bInterrupt);
         if (bInterrupt || (Field(Payload, TEXT("reaction_window")) && !Null(Payload, TEXT("reaction_window"))))
         {
-            const auto Timing = Object(Object(Payload, TEXT("reaction_window")), TEXT("timing_window"));
+            const auto Reaction = Object(Payload, TEXT("reaction_window"));
+            const auto Timing = Object(Reaction, TEXT("timing_window"));
+            FString WindowId;
+            if (!Eligible(Reaction) || !String(Timing, TEXT("window_id"), WindowId) || WindowId.IsEmpty())
+            { return {}; }
             const auto Descriptor = Object(Timing, TEXT("descriptor"));
             const auto SameTurn = [&](const TSharedPtr<FJsonObject>& Copy)
             {
@@ -10400,7 +10453,9 @@ static TSharedPtr<const FLiveCoreBattleTurn> ReadBattleTurn(const TSharedPtr<FJs
             };
             const auto SameTrigger = [&](const TSharedPtr<FJsonObject>& Trigger)
             {
-                return Consistent(Trigger) && (!Field(Trigger, TEXT("reacting_player_id")) ||
+                return Consistent(Trigger) &&
+                    (!Field(Trigger, TEXT("timing_window_id")) || IsString(Trigger, TEXT("timing_window_id"), *WindowId)) &&
+                    (!Field(Trigger, TEXT("reacting_player_id")) ||
                     IsString(Trigger, TEXT("reacting_player_id"), *Actor));
             };
             if (!SameTurn(Timing) || !Consistent(Descriptor) || !IsString(Descriptor, TEXT("phase"), *Phase) ||
@@ -10411,6 +10466,7 @@ static TSharedPtr<const FLiveCoreBattleTurn> ReadBattleTurn(const TSharedPtr<FJs
             {
                 const auto Context = Object(Copy, TEXT("context"));
                 if (!MatchesRequest(Copy) || !Consistent(Copy) || !SameTurn(Context) || !IsString(Context, TEXT("player_id"), *Actor) ||
+                    !IsString(Context, TEXT("timing_window_id"), *WindowId) ||
                     !SameTrigger(Object(Context, TEXT("trigger_payload")))) { return {}; }
             }
         }
@@ -10419,6 +10475,28 @@ static TSharedPtr<const FLiveCoreBattleTurn> ReadBattleTurn(const TSharedPtr<FJs
     else
     {
         if (!Null(View, TEXT("pending_proposal"))) { return {}; }
+        // The opportunity window names the turn owner separately from the
+        // player offered the action. A nested roll can have its own phase.
+        if (Exact(State.RequestType, TEXT("use_stratagem")) || Field(Payload, TEXT("stratagem_context")) ||
+            Field(Payload, TEXT("opportunity_window")))
+        {
+            const auto Context = Object(Payload, TEXT("stratagem_context"));
+            const auto Window = Object(Payload, TEXT("opportunity_window"));
+            const auto Timing = Object(Window, TEXT("timing_window"));
+            FString WindowId;
+            if (!Consistent(Context) || !IsString(Context, TEXT("player_id"), *Actor) ||
+                !IsString(Context, TEXT("active_player_id"), *Owner) || !MatchesInteger(Context, TEXT("battle_round"), Round) ||
+                !IsString(Context, TEXT("game_id"), *Game) || !IsString(Context, TEXT("phase"), *Phase) ||
+                !String(Context, TEXT("timing_window_id"), WindowId) || WindowId.IsEmpty()) { return {}; }
+            if (Field(Payload, TEXT("opportunity_window")) || Field(Payload, TEXT("opportunity_window_id")))
+            {
+                if (!Eligible(Window) || !IsString(Window, TEXT("acting_player_id"), *Owner) ||
+                    !IsString(Window, TEXT("window_id"), *WindowId) || !IsString(Timing, TEXT("window_id"), *WindowId) ||
+                    !IsString(Payload, TEXT("opportunity_window_id"), *WindowId) ||
+                    !IsString(Timing, TEXT("game_id"), *Game) || !MatchesInteger(Timing, TEXT("battle_round"), Round) ||
+                    !IsString(Timing, TEXT("active_player_id"), *Owner)) { return {}; }
+            }
+        }
         if (Exact(State.RequestType, TEXT("select_faction_rule_battle_round_option")))
         {
             const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;

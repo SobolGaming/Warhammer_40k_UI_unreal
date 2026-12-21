@@ -462,6 +462,17 @@ bool FLiveCorePlayerHeaderMetadataTest::RunTest(const FString&)
     TestTrue(TEXT("Conflicting trigger owner"), ViewerOnly());
     Trigger->RemoveField(TEXT("active_player_id"));
     TestTrue(TEXT("Valid reaction restored"), C.Read() && C.State.BattleTurn);
+    const auto Reaction = Payload->GetObjectField(TEXT("reaction_window"));
+    const auto WrongEligibility = [&]()
+    {
+        return ViewerOnly() && C.Read(TEXT("player-b")) && !C.State.BattleTurn &&
+            C.State.PlayerHeader() == TEXT("PLAYER B");
+    };
+    Reaction->SetArrayField(TEXT("eligible_player_ids"), {MakeShared<FJsonValueString>(TEXT("player-a"))});
+    TestTrue(TEXT("Neither viewer sees an ineligible actor"), WrongEligibility());
+    Reaction->SetStringField(TEXT("eligible_player_ids"), TEXT("player-b"));
+    TestTrue(TEXT("Neither viewer trusts malformed eligibility"), WrongEligibility());
+    Reaction->SetArrayField(TEXT("eligible_player_ids"), {MakeShared<FJsonValueString>(TEXT("player-b"))});
     FPlayerHeaderControl Acting;
     if (!Acting.Initialize(*this) || !TestTrue(TEXT("Reacting viewer"),
         Acting.Read(TEXT("player-b")) && Acting.State.BattleTurn)) { return false; }
@@ -483,6 +494,34 @@ bool FLiveCorePlayerHeaderMetadataTest::RunTest(const FString&)
     C.Pending->SetField(TEXT("interaction"), MakeShared<FJsonValueNull>());
     TestTrue(TEXT("B acts on B's new turn"), C.Read() &&
         C.State.PlayerHeader() == TEXT("PLAYER A   /   R2   /   TURN B   /   ACT B"));
+    // A roll in Shooting can be offered during Movement. The two copies
+    // still need to agree on who owns the turn and which round it is.
+    C.Pending->SetStringField(TEXT("decision_type"), TEXT("use_stratagem"));
+    const auto Finite = C.Pending->GetObjectField(TEXT("payload"));
+    const auto Window = MakeShared<FJsonObject>();
+    const auto RollTiming = MakeShared<FJsonObject>(*Timing);
+    RollTiming->SetStringField(TEXT("phase"), TEXT("shooting"));
+    Window->SetObjectField(TEXT("timing_window"), RollTiming);
+    Window->SetStringField(TEXT("acting_player_id"), TEXT("player-a"));
+    Window->SetArrayField(TEXT("eligible_player_ids"), {MakeShared<FJsonValueString>(TEXT("player-b"))});
+    Window->SetStringField(TEXT("window_id"), TEXT("window-1"));
+    Finite->SetStringField(TEXT("opportunity_window_id"), TEXT("window-1"));
+    Finite->SetObjectField(TEXT("opportunity_window"), Window);
+    Finite->SetObjectField(TEXT("stratagem_context"), Context);
+    C.View->SetNumberField(TEXT("battle_round"), 1);
+    C.View->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("Finite offer during Movement"), C.Read() &&
+        C.State.PlayerHeader() == TEXT("PLAYER A   /   R1   /   TURN A   /   ACT B"));
+    C.View->SetNumberField(TEXT("battle_round"), 2);
+    TestTrue(TEXT("Stale opportunity"), ViewerOnly());
+    C.View->SetNumberField(TEXT("battle_round"), 1);
+    Context->SetStringField(TEXT("player_id"), TEXT("player-a"));
+    TestTrue(TEXT("Wrong context player"), ViewerOnly());
+    Context->SetStringField(TEXT("player_id"), TEXT("player-b"));
+    RollTiming->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    TestTrue(TEXT("Conflicting roll timing"), ViewerOnly());
+    C.Pending->SetObjectField(TEXT("payload"), MakeShared<FJsonObject>());
+    C.Pending->SetStringField(TEXT("decision_type"), TEXT("select_movement_unit"));
     C.Pending->SetStringField(TEXT("actor_id"), TEXT("other"));
     TestTrue(TEXT("Unknown decision actor"), ViewerOnly());
     C.Pending->SetField(TEXT("actor_id"), MakeShared<FJsonValueNull>());
