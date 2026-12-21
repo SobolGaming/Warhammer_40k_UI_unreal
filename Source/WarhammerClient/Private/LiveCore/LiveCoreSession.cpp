@@ -404,6 +404,15 @@ bool CenteredCircle(const TSharedPtr<FJsonObject>& Model, double& Radius)
 // Battle only. The inspector reads placed models. Save receipts can also
 // confirm destroyed models. During setup a visible opponent datacard
 // can report starting wounds in place of the private formation's current value.
+bool VisibleCardForUnit(const TSharedPtr<FJsonObject>& Card, const FString& UnitId)
+{
+    const auto Redaction = Object(Card, TEXT("redaction"));
+    bool bHidden = true;
+    return IsString(Card, TEXT("visible_status"), TEXT("visible")) &&
+        IsString(Card, TEXT("unit_instance_id"), *UnitId) &&
+        Boolean(Redaction, TEXT("hidden"), bHidden) && !bHidden && Null(Redaction, TEXT("reason"));
+}
+
 TSharedPtr<FJsonObject> InspectorDetail(const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Model, const FLiveCoreModel& Token, FString& UnitId)
 {
@@ -413,13 +422,7 @@ TSharedPtr<FJsonObject> InspectorDetail(const TSharedPtr<FJsonObject>& Projectio
 
     const auto Unit = Object(Object(Projection, TEXT("unit_display_by_id")), *UnitId);
     const auto Detail = Object(Object(Projection, TEXT("model_display_by_id")), *Token.Id);
-    for (const auto& Row : {Unit, Detail})
-    {
-        const auto Redaction = Object(Row, TEXT("redaction"));
-        bool bHidden = true;
-        if (!IsString(Row, TEXT("visible_status"), TEXT("visible")) || !IsString(Row, TEXT("unit_instance_id"), *UnitId) ||
-            !Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason"))) { return {}; }
-    }
+    if (!VisibleCardForUnit(Unit, UnitId) || !VisibleCardForUnit(Detail, UnitId)) { return {}; }
     TArray<FString> Members;
     if (!IsString(Unit, TEXT("owner_player_id"), *Token.OwnerPlayerId) ||
         !StringIds(Unit, TEXT("model_instance_ids"), Members) ||
@@ -1255,6 +1258,60 @@ TOptional<FLiveCoreChargeTarget> ChargeTargetOffer(const TSharedPtr<FJsonObject>
     return Result;
 }
 
+// An issued Movement option can remain usable even when the display cards cannot
+// support inspection. Check only this viewer's reserve details and keep the issued order.
+struct FReserveCards
+{
+    TMap<FString, TSharedPtr<FJsonObject>> Units, Models;
+    TMap<FString, int32> UnitClaims, ModelClaims, MemberCounts;
+
+    explicit FReserveCards(const TSharedPtr<FJsonObject>& Projection)
+    {
+        const auto UnitMap = Object(Projection, TEXT("unit_display_by_id"));
+        const auto ModelMap = Object(Projection, TEXT("model_display_by_id"));
+        if (!UnitMap || !ModelMap) { return; }
+        for (const auto& Entry : UnitMap->Values)
+        {
+            const auto Card = Entry.Value->Type == EJson::Object ? Entry.Value->AsObject() : nullptr;
+            const FString Id(Entry.Key.Len(), *Entry.Key);
+            TArray<FString> Members;
+            if (!StringIds(Card, TEXT("model_instance_ids"), Members)) { continue; }
+            for (const FString& Member : Members) { ++UnitClaims.FindOrAdd(Member); }
+            if (SafeId(Id) && VisibleCardForUnit(Card, Id)) { Units.Add(Id, Card); }
+        }
+        for (const auto& Entry : ModelMap->Values)
+        {
+            const auto Card = Entry.Value->Type == EJson::Object ? Entry.Value->AsObject() : nullptr;
+            const FString Key(Entry.Key.Len(), *Entry.Key);
+            FString ModelId, UnitId;
+            if (String(Card, TEXT("unit_instance_id"), UnitId)) { ++MemberCounts.FindOrAdd(UnitId); }
+            if (!String(Card, TEXT("model_instance_id"), ModelId)) { continue; }
+            ++ModelClaims.FindOrAdd(ModelId);
+            if (SafeId(ModelId) && Exact(Key, ModelId) && VisibleCardForUnit(Card, UnitId)) { Models.Add(ModelId, Card); }
+        }
+    }
+
+    bool Matches(const FString& UnitId, const FString& Owner, const TArray<FString>& Offered) const
+    {
+        const auto Unit = Units.FindRef(UnitId);
+        TArray<FString> Members;
+        if (!SafeId(UnitId) || !IsString(Unit, TEXT("unit_instance_id"), *UnitId) ||
+            !IsString(Unit, TEXT("owner_player_id"), *Owner) || !StringIds(Unit, TEXT("model_instance_ids"), Members) ||
+            Members.Num() != Offered.Num() || MemberCounts.FindRef(UnitId) != Offered.Num()) { return false; }
+        TSet<FString> Listed;
+        for (const auto& Id : Members) { Listed.Add(Id); }
+        for (const auto& Id : Offered)
+        {
+            const auto Detail = Models.FindRef(Id);
+            const auto* Match = Listed.Find(Id);
+            if (!SafeId(Id) || !Match || !Exact(*Match, Id) || UnitClaims.FindRef(Id) != 1 || ModelClaims.FindRef(Id) != 1 ||
+                !IsString(Detail, TEXT("model_instance_id"), *Id) || !IsString(Detail, TEXT("unit_instance_id"), *UnitId))
+            { return false; }
+        }
+        return true;
+    }
+};
+
 void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Pending,
     const TArray<TSharedPtr<FJsonValue>>& Options, const TSharedPtr<FJsonObject>& Models,
     const FString& GameId, FLiveCoreState& State)
@@ -1308,6 +1365,7 @@ void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
 
     TSet<FString> ClaimedModels;
     TMap<int32, FLiveCoreOfferedUnit> Verified;
+    TOptional<FReserveCards> ReserveCards;
     bool bSawCompletion = false;
     TArray<FString> Skipped;
     // One entry per actual unit, including those with more than one option.
@@ -1384,7 +1442,13 @@ void BindUnitOptions(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr
             return Id.TrimStartAndEnd().IsEmpty() || !IsString(Model, TEXT("model_instance_id"), *Id) ||
                 !IsString(Model, TEXT("unit_instance_id"), *Item.Id) || !MatchesUnitLocation(Model, Unit.Location, Transport);
         });
-        if (!bMismatch) { Verified.Add(Index, MoveTemp(Unit)); }
+        if (bMismatch) { continue; }
+        if (Unit.Location == ELiveCoreUnitLocation::Reserve)
+        {
+            if (!ReserveCards) { ReserveCards.Emplace(Projection); }
+            if (!ReserveCards->Matches(Item.Id, State.ViewerPlayerId, Unit.ModelIds)) { continue; }
+        }
+        Verified.Add(Index, MoveTemp(Unit));
     }
     if (bUseBoardMembers && !bSawCompletion) { return; }
     if (bCharge)

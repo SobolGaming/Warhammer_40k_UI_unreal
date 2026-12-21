@@ -2770,6 +2770,15 @@ bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
     const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
     const auto Member = Models->GetObjectField(TEXT("m1"));
     const auto Cargo = Models->GetObjectField(TEXT("m4"))->GetObjectField(TEXT("state_context"));
+    TSharedPtr<FJsonObject> Units, Cards;
+    E01::FReadError ParseError;
+    if (!E01::ParseObject(TEXT(R"({"Bravo":{"unit_instance_id":"Bravo","visible_status":"visible","owner_player_id":"player-a",
+        "model_instance_ids":["m3"],"redaction":{"hidden":false,"reason":null}}})"), Units, ParseError) ||
+        !E01::ParseObject(TEXT(R"({"m3":{"model_instance_id":"m3","unit_instance_id":"Bravo",
+        "visible_status":"visible","redaction":{"hidden":false,"reason":null}}})"), Cards, ParseError))
+    { AddError(TEXT("Invalid reserve display fixture")); return false; }
+    View->SetObjectField(TEXT("unit_display_by_id"), Units);
+    View->SetObjectField(TEXT("model_display_by_id"), Cards);
     FLiveCoreState State;
     const FString Session = Root->GetStringField(TEXT("session_id"));
     auto Read = [&]() { return LiveCoreProtocol::ReadProjection(Serialize(Root.ToSharedRef()), Session, State, Error, TEXT("player-a"), TEXT("game-1")); };
@@ -2805,6 +2814,33 @@ bool FLiveCoreMovementUnitProjectionTest::RunTest(const FString& Parameters)
     Block(TEXT("Different rules unit"), Member, TEXT("rules_unit_instance_id"), StringValue(TEXT("group")));
     Block(TEXT("Split member"), Member, TEXT("split_origin"), StringValue(TEXT("split")));
     auto Ids = [&](const TCHAR* Id) { return MakeShared<FJsonValueArray>(TArray<TSharedPtr<FJsonValue>>{StringValue(Id)}); };
+    const auto Unit = Units->GetObjectField(TEXT("Bravo"));
+    const auto Card = Cards->GetObjectField(TEXT("m3"));
+    const auto Inspectable = [&]() { return Warhammer::LiveCore::ReserveUnitRows(State).Num() == 1; };
+    TestTrue(TEXT("Reserve is visible from this player's matched unit and model cards"), Read() && Inspectable());
+    for (const auto& Row : {Unit, Card})
+    {
+        Block(TEXT("Hidden card"), Row, TEXT("visible_status"), StringValue(TEXT("hidden")), 1);
+        Block(TEXT("Redaction flag"), Row->GetObjectField(TEXT("redaction")), TEXT("hidden"), MakeShared<FJsonValueBoolean>(true), 1);
+        Block(TEXT("Redaction reason"), Row->GetObjectField(TEXT("redaction")), TEXT("reason"), StringValue(TEXT("private")), 1);
+        Block(TEXT("Wrong unit"), Row, TEXT("unit_instance_id"), StringValue(TEXT("bravo")), 1);
+    }
+    Block(TEXT("Wrong reserve owner"), Unit, TEXT("owner_player_id"), StringValue(TEXT("player-b")), 1);
+    Block(TEXT("Different displayed member"), Unit, TEXT("model_instance_ids"), Ids(TEXT("m4")), 1);
+    Block(TEXT("Card identity mismatch"), Card, TEXT("model_instance_id"), StringValue(TEXT("M3")), 1);
+    Block(TEXT("Missing unit map"), View, TEXT("unit_display_by_id"), MakeShared<FJsonValueNull>(), 1);
+    Block(TEXT("Missing model map"), View, TEXT("model_display_by_id"), MakeShared<FJsonValueNull>(), 1);
+    Units->RemoveField(TEXT("Bravo"));
+    TestTrue(TEXT("No unit card keeps both other options and no reserve inspector"),
+        Read() && State.Options.Num() == 3 && State.Options[0].OfferedUnit && State.Options[2].OfferedUnit && !Inspectable());
+    Units->SetObjectField(TEXT("Bravo"), Unit);
+    Cards->RemoveField(TEXT("m3"));
+    TestTrue(TEXT("No member card keeps the finite choice without inspection"),
+        Read() && State.Options.Num() == 3 && State.Options[1].Id == TEXT("Bravo") && !Inspectable());
+    Cards->SetObjectField(TEXT("m3"), Card);
+    Block(TEXT("Additional unit claim"), Units, TEXT("extra"), MakeShared<FJsonValueObject>(Unit), 1);
+    Block(TEXT("Additional member claim"), Cards, TEXT("extra"), MakeShared<FJsonValueObject>(Card), 1);
+    TestTrue(TEXT("Restoring the cards restores inspection"), Read() && Inspectable());
     Block(TEXT("Incomplete inventory"), Payload, TEXT("model_instance_ids"), Ids(TEXT("m1")));
     Block(TEXT("Wrong component"), Payload, TEXT("component_unit_instance_ids"), Ids(TEXT("Bravo")));
     Block(TEXT("A later claim also invalidates the first join"), Options[1]->AsObject()->GetObjectField(TEXT("payload")),
