@@ -8827,8 +8827,19 @@ bool FLiveCoreFray494Test::RunTest(const FString& Parameters)
     };
     const auto Wrong = MakeShared<FJsonValueString>(TEXT("other"));
     const auto Hero = Models->GetObjectField(TEXT("m2"));
-    FreeOnly(TEXT("Different acting board"), Board->GetObjectField(TEXT("interaction")), TEXT("request_id"), Wrong);
-    FreeOnly(TEXT("Different candidate"), Board->GetObjectField(TEXT("interaction")), TEXT("legal_candidate_refs"), Wrong);
+    // Both responses require the same battlefield request. Only the paid
+    // proposal needs a fully verified target, balance and prior-use history.
+    const auto Interaction = Board->GetObjectField(TEXT("interaction"));
+    for (const TCHAR* Field : {TEXT("request_id"), TEXT("legal_candidate_refs")})
+    {
+        const auto Original = Interaction->TryGetField(Field);
+        Interaction->SetField(Field, Wrong);
+        TestTrue(FString::Printf(TEXT("No Heroic response for mismatched %s"), Field),
+            Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+            !State.HeroicIntervention && !CanDeclineHeroic(State) && !Review.BeginIntoTheFray(State) &&
+            MakeIntoTheFray(State, *Offer, Id).IsEmpty() && MakeStratagemDecline(State, *Offer, Id).IsEmpty());
+        Interaction->SetField(Field, Original);
+    }
     FreeOnly(TEXT("Different rules identity"), Hero, TEXT("rules_unit_instance_id"), Wrong);
     FreeOnly(TEXT("Different physical identity"), Hero, TEXT("unit_instance_id"), Wrong);
     FreeOnly(TEXT("Split identity"), Hero, TEXT("split_origin"), Wrong);
