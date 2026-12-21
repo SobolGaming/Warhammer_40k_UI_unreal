@@ -86,8 +86,12 @@ def roster(view, after):
     for model, row in rows.items():
         unit = row["unit_instance_id"]
         actor = B if unit == SCOUT[B] else A
+        # Opposing formation membership stays private until Core reveals it.
+        # The physical roster remains comparable across viewers and phases.
+        expected_rules_unit = unit if after or actor == view["viewer_player_id"] else None
         require(model.strip() and row["entity_kind"] == "model" and row["model_instance_id"] == model
-                and row["rules_unit_instance_id"] == unit and row["owner_player_id"] == actor and unit in units,
+                and row["rules_unit_instance_id"] == expected_rules_unit and row["owner_player_id"] == actor
+                and unit in units,
                 "unexpected model identity")
         units[unit].append(model)
         reserve = RESERVES.get(unit) if after else None

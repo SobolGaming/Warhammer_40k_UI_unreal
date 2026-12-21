@@ -1506,6 +1506,13 @@ bool FLiveCoreReserveFiguresTest::RunTest(const FString& Parameters)
     const auto Request = Pending->GetObjectField(TEXT("payload"))->GetObjectField(TEXT("reserve_declaration_request"));
     const auto& Rows = Pending->GetArrayField(TEXT("options"));
     const auto Strategic = Rows[0]->AsObject()->GetObjectField(TEXT("payload"));
+    Strategic->SetArrayField(TEXT("source_ids"), {});
+    TestTrue(TEXT("Strategic points require sources"), Unadorned());
+    Strategic->SetArrayField(TEXT("source_ids"), {MakeShared<FJsonValueString>(TEXT("source"))});
+    Strategic->SetArrayField(TEXT("embarked_unit_instance_ids"),
+        {MakeShared<FJsonValueString>(TEXT("army-alpha:strategic-reserve-unit"))});
+    TestTrue(TEXT("The declaring unit cannot also be its cargo"), Unadorned());
+    Strategic->SetArrayField(TEXT("embarked_unit_instance_ids"), {});
     Strategic->SetNumberField(TEXT("unit_points"), 74);
     TestTrue(TEXT("Contribution differs from the supplied components"), Unadorned());
     Strategic->SetNumberField(TEXT("embarked_unit_points"), 1);

@@ -37,7 +37,7 @@ def pose(point):
     return dict(position=dict(x=x, y=y, z=0), facing=dict(degrees=facing))
 
 
-def models(after):
+def models(viewer, after):
     rows = {}
     for unit, ids in UNITS.items():
         actor = B if unit == SCOUT[B] else A
@@ -46,7 +46,8 @@ def models(after):
             projected = dict(position=dict(x_inches=x, y_inches=y, z_inches=0), facing_degrees=f)
             state = ("reserves" if reserve else "placed") if after else "undeployed"
             rows[model] = dict(model_instance_id=model, owner_player_id=actor, entity_kind="model",
-                               rules_unit_instance_id=unit, unit_instance_id=unit, state=state,
+                               rules_unit_instance_id=unit if after or actor == viewer else None,
+                               unit_instance_id=unit, state=state,
                                state_context=dict(reserve_kind=reserve, transport_unit_instance_id=None),
                                pose=projected if state == "placed" else None)
     return rows
@@ -78,7 +79,7 @@ def snapshot(viewer, pending, revision, after):
                 stage=stage, current_setup_step=None if after else "select_secondary_missions",
                 current_battle_phase="movement" if after else None, active_player_id=A if after else None,
                 battle_round=int(after), pending_decision=request, pending_proposal=None, nested_interaction_requests=[],
-                public_command_point_ledgers=ledgers, battlefield_view=dict(authoritative=dict(models_by_id=models(after))))
+                public_command_point_ledgers=ledgers, battlefield_view=dict(authoritative=dict(models_by_id=models(viewer, after))))
     envelope = dict(common, schema_version="session-projection-v10-viewer-identities", visibility_role="player",
                     projection=view)
     return meta, envelope
@@ -259,6 +260,14 @@ class FreshMatchTests(unittest.TestCase):
         self.http.assert_not_called()
 
     def test_initial_privacy_and_version(self):
+        for side, owner, wrong in ((self.a, B, SCOUT[B]), (self.b, A, SCOUT[A]),
+                                   (self.a, A, None), (self.b, B, None)):
+            rows = side.before[1]["projection"]["battlefield_view"]["authoritative"]["models_by_id"]
+            model = rows[UNITS[SCOUT[owner]][0]]
+            with self.subTest(owner=owner, wrong=wrong), patch.dict(model, rules_unit_instance_id=wrong):
+                with self.assertRaisesRegex(SystemExit, "model identity"):
+                    self.run_mode("--prepare")
+                self.assertFalse(self.path.exists())
         self.b.before[1]["projection"]["pending_decision"]["interaction"] = {}
         with self.assertRaisesRegex(SystemExit, "unredacted"):
             self.run_mode("--prepare")
@@ -271,6 +280,7 @@ class FreshMatchTests(unittest.TestCase):
         self.run_mode("--prepare")
         rows = self.b.view["battlefield_view"]["authoritative"]["models_by_id"]
         for target, name, value in (
+            (rows[UNITS[SCOUT[A]][0]], "rules_unit_instance_id", None),
             (rows[UNITS[SCOUT[A]][0]]["pose"]["position"], "x_inches", 2),
             (rows[UNITS[SCOUT[B]][4]]["pose"], "facing_degrees", 0),
             (rows[UNITS[DEEP][1]]["state_context"], "reserve_kind", "strategic_reserves"),

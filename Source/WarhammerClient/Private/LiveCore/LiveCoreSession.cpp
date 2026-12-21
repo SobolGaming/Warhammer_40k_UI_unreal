@@ -9924,12 +9924,14 @@ static void BindReserveFigures(const TSharedPtr<FJsonObject>& Projection, const 
             !IsString(Choice, TEXT("reserve_origin"), Step) || !String(Choice, TEXT("reserve_kind"), Kind) ||
             !(Exact(Kind, TEXT("strategic_reserves")) || Exact(Kind, TEXT("deep_strike"))) ||
             !IsString(Choice, TEXT("source_rule_id"), *Kind) || !String(Choice, TEXT("unit_instance_id"), Unit) ||
-            !IsOwnUnit(Unit) || Cargo.ContainsByPredicate([&](const FString& Id) { return !IsOwnUnit(Id); }) ||
+            !IsOwnUnit(Unit) || Cargo.ContainsByPredicate([&](const FString& Id) { return Exact(Id, Unit) || !IsOwnUnit(Id); }) ||
             !Exact(Item.Id, TEXT("declare_") + Kind + TEXT(":") + Unit) ||
             !Exact(Item.Label, FString(Exact(Kind, TEXT("deep_strike")) ? TEXT("Declare Deep Strike ") :
                 TEXT("Declare Strategic Reserves ")) + Unit)) { return; }
         // Cross-check only the supplied values. Never price a unit or filter a Core choice here.
-        if (Contribution - UnitPoints != EmbarkedPoints || (Cargo.IsEmpty() && EmbarkedPoints != 0) ||
+        if ((Exact(Kind, TEXT("strategic_reserves")) && Sources.IsEmpty()) ||
+            Sources.ContainsByPredicate([](const FString& Id) { return Id.TrimStartAndEnd().IsEmpty(); }) ||
+            Contribution - UnitPoints != EmbarkedPoints || (Cargo.IsEmpty() && EmbarkedPoints != 0) ||
             (Exact(Kind, TEXT("deep_strike")) && (Contribution != 0 || !Cargo.IsEmpty()))) { return; }
         Figures[Index] = FLiveCoreReserveFigures{Player, State.RequestId, Item.Id, Contribution, Current, After, Limit};
     }
