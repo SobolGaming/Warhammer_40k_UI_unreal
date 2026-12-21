@@ -2,6 +2,8 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
+**P5-BLS2** covers [Second player’s round-two Blessings offer on Core 49.4](../development/p5-blessings-second-494.md).
+
 **P5-BLS1** in [PR #141](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/141) covers [Round-two Blessings dice on Core 49.4](../development/p5-blessings-pool-494.md). [1556 automated checks](evidence/2026-12-21-p5blessings494-native.json) and [both screen checks](evidence/2026-12-21-p5blessings494-visible.json) passed.
 
 **P4-FRESH2** in [PR #140](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/140) covers [A complete opening turn from Create a game on Core 49.4](../development/p4-fresh-turn-494.md). [1554 automated checks](evidence/2026-12-21-p4turn494-native.json) and [both screen checks](evidence/2026-12-21-p4turn494-visible.json) passed.

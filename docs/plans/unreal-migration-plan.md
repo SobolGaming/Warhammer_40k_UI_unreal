@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 576, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 577, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-BLS2 — Pass from No Blessing to the second player’s own dice
+
+[PR #141](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/141) merged at 2026-12-21 11:19:24 UTC as `6a892dccb389f4381d3d6980784e5cef7ba6382f`. Branch `codex/p5-blessings-second-494` starts there. Continue from [A’s Blessings offer](../development/p5-blessings-pool-494.md) on Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep default 49.3.0.
+
+### Implementation
+
+- [ ] Show a verified round-two Blessings offer for the player who can act when the opponent owns the turn. Keep the acting viewer, target units, Idol source and dice bound to the current request. Preserve the existing finite choices and generic fallback.
+- [ ] Let A submit No Blessing exactly once. Check the empty selection and B’s own roll in both player histories. Keep all three models, wounds, objectives, 2 CP per player and B’s 4 VP unchanged.
+- [ ] Check viewer isolation and stale data. Exercise the change of actor and B’s pool in a dedicated Unreal game and a separate packaged game. Leave B’s choice unanswered.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run the offline tests, launcher checks, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and BlessingsSecond494.
+- [ ] **P5-BLS2-V1 — Submit No Blessing.** Verify A’s pool of nine for two units. Send No Blessing once. Expect HTTP 200, one committed action and a waiting view without B’s choices.
+- [ ] **P5-BLS2-V2 — Inspect B’s pool.** Pass through the privacy curtain to B. Check a nine-die offer for one unit, eight base dice, one Idol and no Bloodshed spent. Compare the labels and costs against Core. Return to A, then B. Verify both histories and leave B’s offer unanswered.
+
+Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-blessings-second-494.md). Both block merge. Record UTC, tester, source, executable and Core identities, observed dice, outcomes and private captures. No owner retest is required. Activating a Blessing and Linux remain open.
 
 ## P5-BLS1 — Show the Blessings pool and dice spent by each option
 
