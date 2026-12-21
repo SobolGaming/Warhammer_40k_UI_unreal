@@ -1,0 +1,94 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "2f89e4401cf1534c5483563709e8a7057cf5ac2e",
+  "criteria": "4240caf21590433aad904d84a6a1e0804a0eb879",
+  "runtimeSource": "e7b052c7cfb2d01e7ec88faf9b8049c73eb6a6eb",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1005185201,
+    "executableSha256": "83a455e0c73a3a057d4ae94f77edc9def64959ec73ef0a29b9f6860261efe62b",
+    "inventory": {
+      "privatePath": ".local/development/p5unshake494-outside-copy.json",
+      "sha256": "e7ae3cde8532f48e244c2f2c22a6027420b0b43ebcf52b2a205bf2ab9b5182f2"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5unshake494-package-result.json",
+      "sha256": "82f4bcaa13e098c6a5ed57a83bceb06ea1c409f7c6e5012c1d5d52a582f67dd4"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "5d11908f1f74bc8894128a00413a0006f47b30c2",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5unshake494-visible-20261221T142456Z-8dc2c91b3d41492682eaaf0511c62151/result.json",
+    "sha256": "4ac70612bbb8cede8ecd7933972ae6b661555c4112928a7ef7bd4d90f3867f37"
+  },
+  "observation": {
+    "startedUtc": "2026-12-21T14:24:56.3344379Z",
+    "finishedUtc": "2026-12-21T14:26:56.8612602Z",
+    "gameLifetimeSeconds": 117.9225135,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 21,
+    "index": {
+      "privatePath": ".local/development/p5unshake494-visible-captures/index.json",
+      "sha256": "8266db56661bff758b144fb48253b1e620ab54d6a9dbd7c4abf2320f11c6bdc2"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5unshake494-screen-verify.json",
+    "sha256": "1da6e0d28783a62f889629d196985b49bcab8e7c4af67f57ddac51d486c65fca"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5unshake494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-21T14:26:58.7962176Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5unshake494-visible-20261221T142456Z-8dc2c91b3d41492682eaaf0511c62151/native.log",
+    "sha256": "7eaa5fdbd50ab81b529b5d01807d976e4a0347ddcacf05a327b5b4ae53e40ff1"
+  },
+  "closeMarkers": 1,
+  "screenHost": {
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T142311Z-a47f081cc73f4fd0af43e923275a3ed4/stderr.log",
+      "sha256": "81a92003ba258cf30b21c4d395f9cfe9aedb0ca7c414004193fb9b00552f2258"
+    },
+    "setupCommands": 13,
+    "playerCommandsAfterOpening": 1,
+    "earlyCatalogErrors": [
+      "ConnectionAbortedError"
+    ]
+  },
+  "P5-CMD1-V1": "A’s inspector and action panel matched court-a:fulgrim. A cancelled the 1 CP review, refreshed a free decline review and handed off during a fresh paid review. B waited without the controls. Both curtains hid the board. Returning to A showed both options with zero accepted actions and 2 CP each.",
+  "P5-CMD1-V2": "One double-click gesture on Confirm produced one more command POST. Session showed HTTP 200, accepted and committed. The new Movement button overlapped the top edge of the previous Confirm area in the compact layout. The gesture landed just below the overlap. A’s Movement decision remained unanswered, B waited, both Warlords stayed placed and A had 1 CP, B 2 CP, 0 VP each.",
+  "limits": "Windows x64 on opt-in 49.4.0. Unshakeable Opponents on A’s Fulgrim in A’s first Command phase. No later attacks, modifier decisions, other stratagems or Linux claim."
+}

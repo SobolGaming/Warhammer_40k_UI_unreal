@@ -1,0 +1,249 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "2f89e4401cf1534c5483563709e8a7057cf5ac2e",
+  "criteria": "4240caf21590433aad904d84a6a1e0804a0eb879",
+  "runtimeSource": "e7b052c7cfb2d01e7ec88faf9b8049c73eb6a6eb",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1005185201,
+    "executableSha256": "83a455e0c73a3a057d4ae94f77edc9def64959ec73ef0a29b9f6860261efe62b",
+    "inventory": {
+      "privatePath": ".local/development/p5unshake494-outside-copy.json",
+      "sha256": "e7ae3cde8532f48e244c2f2c22a6027420b0b43ebcf52b2a205bf2ab9b5182f2"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5unshake494-package-result.json",
+      "sha256": "82f4bcaa13e098c6a5ed57a83bceb06ea1c409f7c6e5012c1d5d52a582f67dd4"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T141517Z-72717b39/uat-stdout.log",
+      "sha256": "9fbc85222a9502b198b5d847e8a5ce6d7bad04968a55380bdc27e366bd322166"
+    },
+    "startedUtc": "2026-12-21T14:15:17.1323916Z",
+    "finishedUtc": "2026-12-21T14:16:30.0043938Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5unshake494-offline.json",
+    "sha256": "fdb94590a09f48264e5b89eaaa9b3b2a01bda1be982dfee971c6cb6a7836744d"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T141808Z-125afb0f52814f93a11811842d1a669c/result.json",
+        "sha256": "2ce635f5ebf75004c63d8ed131d02818e668448bd17057987d0ff4d90e2ea259"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T141819Z-edd21d68d6e34a1685a2fbeaa7b80207/result.json",
+        "sha256": "966ebe97e7448d73a45ba72f7e148d8c3d812d34901d56cebc91dc59f716615f"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T141820Z-d1fe56ba2eef48769a2fef3ee0d0220a/receipt.json",
+        "sha256": "14df7bd97f07720e96d09bb72571fcf27af5cd4bf7043bd96e4775184851cafd"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 308,
+      "report": {
+        "privatePath": ".local/development/p5unshake494-unit-20261221T141637Z/result.json",
+        "sha256": "76578f75016197b1a408216b1cde3f9ece15cacfe20cc15c85c73cb9327879dc"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T141911Z-20bbd2be9c0147188190f882f76aa835/result.json",
+        "sha256": "ce368bd6eb5073d6928560990491703f92b672f9c03371c2c2d72e52732f08f8"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5unshake494-attach-result.json",
+        "sha256": "fd95cd58926ba2ede8900237f2c6d260603fb994ad17af23dbd1c0d823034c7b"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T141859Z-3db2e343431d47b38428cbebb171b7cf/receipt.json",
+        "sha256": "b13943b8451de9dfce565286c27b2ea4344c7d737a50248a330636c0ad8bb228"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T141937Z-f33d3f3903bb49279f5f66ee023956be/result.json",
+        "sha256": "3fae3dfa5875b891885c0c24575284b4ca083385b3d5a6e2acd5bbdc9ee120c9"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T141937Z-f9ca1d7a70c9459abcb81c3df1758881/receipt.json",
+        "sha256": "5c1f23ae87bfc3337d4334925a3374a10486facf6194ecf452b31dda7f9caf21"
+      }
+    },
+    "Unshake494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5unshake494-ingress-20261221T142206Z/result.json",
+        "sha256": "a6dd19f8eaee75cac370fe4e8fd1b7ee1d0595da12cd89159fadf974c61c4ddd"
+      },
+      "resultSummary": "PASS - both histories confirm one 1 CP use for A's Fulgrim, attacker modifier permission through turn end, unchanged Warlords, A 1 CP, B 2 CP, 0 VP each and A's unanswered Movement unit choice.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5unshake494-real-recovery-check.json",
+        "sha256": "7e8003331758635386b2c4d83884c95701f4e7255aca0594a5497e998c1b842f"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T142021Z-58d7297485224da5a81f9d46be5568fb/receipt.json",
+        "sha256": "000e075c9baa827202f865338ee44890a41341154dc95e2c3cee02393d52e784"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1059,
+    "report": {
+      "privatePath": ".local/development/p5unshake494-verifier.json",
+      "sha256": "e1a4e754811a389600d7167209bf84cb5e957fce59069ed299d72f5233ba00ac"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1631,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5unshake494-code.md",
+      "sha256": "d8cfeab1bdb36007e26fe3a9f42acd25bc6d18bda72da74818d11ea20d4c1e8a"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5unshake494-req.md",
+      "sha256": "3321927b7200d4a6df8d20c2045c841897fd1ed1181ab10d837709956df643cf"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-command-stratagem-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReview87aaf97": {
+    "runtimeSource": "87aaf9760e70e2669289ab90e3c7b9f7099487ff",
+    "code": {
+      "privatePath": ".local/development/p5unshake494-initial-87aaf97/p5unshake494-code.md",
+      "sha256": "d148ce3bbc3df2f0e3ce747b8ac767a12b18f8c94c8177db125b93785dde9bca"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5unshake494-initial-87aaf97/p5unshake494-req.md",
+      "sha256": "19927226a0812267de2598950cc09453f9806ede8d1f199c072b2c2d082a42d6"
+    },
+    "result": "Both reviews requested changes for attached targets. The first Unit and Camera run also passed 305 and failed three synthetic multi-target tests. Runtime testing stopped there.",
+    "unitSummary": {
+      "privatePath": ".local/development/p5unshake494-initial-87aaf97/p5unshake494-unit-summary.json",
+      "sha256": "e391cfda9f582254ceb8cc176905a7bbdce884ae305ff6b5eea922933e642959"
+    },
+    "report": {
+      "privatePath": ".local/development/p5unshake494-unit-20261221T135817Z/report/index.json",
+      "sha256": "70ccbf34632467effd64ee8a3f49db513dd02e997d91e8c80b38694bdde18935"
+    },
+    "failedTests": [
+      "Warhammer.LiveCore.Unit.Command.UnshakeableInvalid494",
+      "Warhammer.LiveCore.Unit.Command.UnshakeableOffer494",
+      "Warhammer.LiveCore.Unit.Command.UnshakeableReceipts494"
+    ]
+  },
+  "earlierReviewa13c4e3": {
+    "runtimeSource": "a13c4e3589bb31e2c6465a55179d2303bc6aed7a",
+    "code": {
+      "privatePath": ".local/development/p5unshake494-initial-a13c4e3/p5unshake494-code.md",
+      "sha256": "b8584ca5d0b9b501020792081a35d6e935dc39cff96b79af41bd0bab1c5277c8"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5unshake494-initial-a13c4e3/p5unshake494-req.md",
+      "sha256": "7a10f49275c2a454cbae50332e7eaf1efecf11f29ab2b2ca13b67654619e82f9"
+    },
+    "result": "Both reviews identified a later Command window without a timing participant. A separate Core-only diagnostic confirmed two subsequent offers. The client now validates either payload and retires the earlier review."
+  },
+  "declineDiagnostic": {
+    "source": "Core-only, separate game. No Unreal runtime credit.",
+    "helper": {
+      "privatePath": ".local/development/probe-unshakeable-declines.py",
+      "sha256": "9c7ec962962a7c439d11c4365eaebbb19d16b65e5dbbbdfda5229aa1764e6627"
+    },
+    "offers": [
+      73,
+      76,
+      83
+    ],
+    "participants": [
+      true,
+      false,
+      false
+    ],
+    "declineIndices": [
+      0,
+      0,
+      0
+    ],
+    "movementRevision": 93,
+    "cpEach": 2,
+    "vpEach": 0,
+    "owner": {
+      "privatePath": ".local/development/core-host/20261221T140742Z-2068d914184a47f4a20530ea7debb211/receipt.json",
+      "sha256": "3aef42ef4e72921f29dc9e0a442bade1ef109d468eaab4faf358629e930502e6"
+    }
+  },
+  "earlierReviewbf3aa19": {
+    "runtimeSource": "bf3aa1935497622205d82bd6485de75b33482ecd",
+    "code": {
+      "privatePath": ".local/development/p5unshake494-initial-bf3aa19/p5unshake494-code.md",
+      "sha256": "0af6ac30bb8b9af14e3b9b882a6db60a2acf9a2873ce03066747a73a72e2b975"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5unshake494-initial-bf3aa19/p5unshake494-req.md",
+      "sha256": "b0be481d6919a2ddaf40b5563170baed166ef38896a559f7f236334f9edb54a0"
+    },
+    "result": "Source reviews passed. One synthetic negative test failed when reusing state after a later revision, other 307 Unit and Camera tests passed. Isolate each mutation. Also consume a second click on the next Movement decision.",
+    "unitSummary": {
+      "privatePath": ".local/development/p5unshake494-initial-bf3aa19/p5unshake494-unit-summary.json",
+      "sha256": "a7b4b9007062e067637246efea9e74e4ee6fd6c56433536d9550c030491b57dd"
+    },
+    "report": {
+      "privatePath": ".local/development/p5unshake494-unit-20261221T141321Z/report/index.json",
+      "sha256": "81ef750a3f2f54f7da119e47e141a561bdde7fb52256117d8276dab3235992c8"
+    },
+    "failedTests": [
+      "Warhammer.LiveCore.Unit.Command.UnshakeableInvalid494"
+    ]
+  },
+  "limits": "Windows x64 on opt-in 49.4.0. Unshakeable Opponents on A’s Fulgrim in A’s first Command phase. No later attacks, modifier decisions, other stratagems or Linux claim.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T142021Z-58d7297485224da5a81f9d46be5568fb/stderr.log",
+      "sha256": "4f1d785c59a39599b2dabeee5db9b3b80029542e95364e33631ea7a66c3d96df"
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}

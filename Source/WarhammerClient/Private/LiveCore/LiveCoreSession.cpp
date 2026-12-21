@@ -454,9 +454,12 @@ TSharedPtr<FJsonObject> InspectorDetail(const TSharedPtr<FJsonObject>& Projectio
     return Detail;
 }
 
+enum class EMembershipScope { Ordinary, PhysicalComponents };
+
 // Check both directions of the viewer's unit and model card links.
 bool ConsistentUnitMembership(const TSharedPtr<FJsonObject>& Projection, const TSharedPtr<FJsonObject>& Models,
-    const TSet<FString>& CheckedUnits, TFunctionRef<bool(const TSharedPtr<FJsonObject>&)> CheckMember)
+    const TSet<FString>& CheckedUnits, TFunctionRef<bool(const TSharedPtr<FJsonObject>&)> CheckMember,
+    bool (*ValidId)(const FString&) = SafeId, EMembershipScope Scope = EMembershipScope::Ordinary)
 {
     const auto Units = Object(Projection, TEXT("unit_display_by_id"));
     if (!Units) { return false; }
@@ -466,7 +469,7 @@ bool ConsistentUnitMembership(const TSharedPtr<FJsonObject>& Projection, const T
     for (const auto& Pair : Models->Values)
     {
         const FString Id(Pair.Key.Len(), *Pair.Key);
-        if (!SafeId(Id) || Battlefield.Contains(Id)) { return false; }
+        if (!ValidId(Id) || Battlefield.Contains(Id)) { return false; }
         Battlefield.Add(Id, Pair.Value->AsObject());
     }
     const auto Cards = Object(Projection, TEXT("model_display_by_id"));
@@ -480,9 +483,9 @@ bool ConsistentUnitMembership(const TSharedPtr<FJsonObject>& Projection, const T
         bool bHidden = true;
         FString CardId, UnitId;
         if (!Boolean(Redaction, TEXT("hidden"), bHidden) || bHidden || !Null(Redaction, TEXT("reason")) ||
-            !String(Card, TEXT("model_instance_id"), CardId) || !SafeId(CardId) ||
+            !String(Card, TEXT("model_instance_id"), CardId) || !ValidId(CardId) ||
             !FStringView(*Pair.Key, Pair.Key.Len()).Equals(CardId, ESearchCase::CaseSensitive) ||
-            !String(Card, TEXT("unit_instance_id"), UnitId) || !SafeId(UnitId)) { return false; }
+            !String(Card, TEXT("unit_instance_id"), UnitId) || !ValidId(UnitId)) { return false; }
         if (const auto* Key = CheckedUnits.Find(UnitId))
         {
             // FString container lookup folds case. Verify the complete
@@ -501,7 +504,7 @@ bool ConsistentUnitMembership(const TSharedPtr<FJsonObject>& Projection, const T
         const auto Unit = Pair.Value->Type == EJson::Object ? Pair.Value->AsObject() : nullptr;
         if (!IsString(Unit, TEXT("visible_status"), TEXT("visible"))) { continue; }
         const FString Key(Pair.Key.Len(), *Pair.Key);
-        if (!SafeId(Key)) { return false; }
+        if (!ValidId(Key)) { return false; }
         const auto Redaction = Object(Unit, TEXT("redaction"));
         bool bHidden = true;
         TArray<FString> Members;
@@ -514,7 +517,7 @@ bool ConsistentUnitMembership(const TSharedPtr<FJsonObject>& Projection, const T
         if (CheckedKey && !Exact(*CheckedKey, Key)) { return false; }
         for (const auto& Id : Members)
         {
-            if (!SafeId(Id)) { return false; }
+            if (!ValidId(Id)) { return false; }
             const auto Member = Battlefield.FindRef(Id);
             FString MemberUnit;
             if (!CheckedKey && (!String(Member, TEXT("unit_instance_id"), MemberUnit) ||
@@ -531,15 +534,16 @@ bool ConsistentUnitMembership(const TSharedPtr<FJsonObject>& Projection, const T
     {
         const auto& Member = Pair.Value;
         FString Physical, Rules;
-        if (!String(Member, TEXT("unit_instance_id"), Physical) || !SafeId(Physical) ||
-            !String(Member, TEXT("rules_unit_instance_id"), Rules) || !SafeId(Rules)) { return false; }
+        if (!String(Member, TEXT("unit_instance_id"), Physical) || !ValidId(Physical) ||
+            !String(Member, TEXT("rules_unit_instance_id"), Rules) || !ValidId(Rules)) { return false; }
         const bool bPhysical = CheckedUnits.Contains(Physical);
         const bool bRules = CheckedUnits.Contains(Rules);
         if (!bPhysical && !bRules) { continue; }
-        // Only ordinary units are supported. A second component can have
-        // a different physical ID while sharing the checked unit's rules ID.
-        if (!bPhysical || !bRules || !Exact(Physical, Rules) || Field(Member, TEXT("split_origin")) ||
-            !ListedMembers.Contains(Pair.Key) || !VisibleMembers.Contains(Pair.Key)) { return false; }
+        // Physical targets can be issued by component. Other callers
+        // require a one-to-one join between the physical and rules unit.
+        if (!bPhysical || !ListedMembers.Contains(Pair.Key) || !VisibleMembers.Contains(Pair.Key)) { return false; }
+        if (Scope == EMembershipScope::Ordinary &&
+            (!bRules || !Exact(Physical, Rules) || Field(Member, TEXT("split_origin")))) { return false; }
         if (!CheckMember(Member)) { return false; }
     }
     return true;
@@ -9993,6 +9997,312 @@ static TSharedPtr<const FLiveCoreAbilityModes> Read(const TSharedPtr<FJsonObject
 }
 }
 
+namespace Unshakeable
+{
+constexpr TCHAR Name[] = TEXT("UNSHAKEABLE OPPONENTS");
+constexpr TCHAR Stratagem[] = TEXT("000010015003");
+constexpr TCHAR Activation[] = TEXT("phase17s:stratagem:emperors-children:coterie-of-the-conceited:000010015003");
+constexpr TCHAR Prefix[] = TEXT("use-stratagem:000010015003:target:");
+constexpr TCHAR Decline[] = TEXT("decline_stratagem_window");
+constexpr TCHAR DeclineLabel[] = TEXT("Decline Stratagem Window");
+
+static bool IdentifiesChoice(const FLiveCoreOption& Item)
+{
+    return Item.bRequiresUnshakeable || Item.Id.StartsWith(Prefix);
+}
+
+// Check each copy independently. The shared use_stratagem type and free decline
+// alone do not identify this opportunity.
+static bool Mentions(const TSharedPtr<FJsonObject>& Request, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const FLiveCoreState& State)
+{
+    const auto Limits = Object(Object(Request, TEXT("interaction")), TEXT("constraints"));
+    const TArray<TSharedPtr<FJsonValue>>* Ids = nullptr;
+    FString Participant;
+    // Sequencing uses the same label for a next: participant.
+    if (State.Options.ContainsByPredicate(IdentifiesChoice) ||
+        (Exact(State.RequestType, TEXT("use_stratagem")) && State.Options.ContainsByPredicate(
+            [](const auto& Item) { return Item.Label.Equals(Name, ESearchCase::IgnoreCase); })) ||
+        (String(Object(Request, TEXT("payload")), TEXT("timing_participant_id"), Participant) && Participant.Contains(Activation)) ||
+        (Array(Limits, TEXT("candidate_option_ids"), Ids) && Ids->ContainsByPredicate([](const auto& Id)
+        { return Id->Type == EJson::String && Id->AsString().StartsWith(Prefix); }))) { return true; }
+    for (const auto& Value : Options)
+    {
+        const auto Choice = Object(Value->AsObject(), TEXT("payload"));
+        const auto Definition = Object(Object(Choice, TEXT("catalog_record")), TEXT("definition"));
+        if (IsString(Definition, TEXT("stratagem_id"), Stratagem) || IsString(Definition, TEXT("name"), Name) ||
+            IsString(Object(Definition, TEXT("effect_payload")), TEXT("activation_profile_id"), Activation)) { return true; }
+    }
+    return false;
+}
+
+static bool ReadCost(const TSharedPtr<FJsonObject>& Record, int32& Out)
+{
+    const auto Definition = Object(Record, TEXT("definition"));
+    const auto Timing = Object(Definition, TEXT("timing"));
+    const auto Spec = Object(Definition, TEXT("target_spec"));
+    FString RecordId;
+    int64 Cost = 0;
+    bool bDisabled = true, bEnumerable = false;
+    if (!CommandModes::TextField(Record, TEXT("record_id"), RecordId) ||
+        !Boolean(Record, TEXT("disabled"), bDisabled) || bDisabled ||
+        !IsString(Record, TEXT("availability_kind"), TEXT("detachment")) ||
+        !IsString(Record, TEXT("detachment_id"), TEXT("coterie-of-the-conceited")) ||
+        !IsString(Definition, TEXT("stratagem_id"), Stratagem) || !IsString(Definition, TEXT("name"), Name) ||
+        !IsString(Definition, TEXT("handler_id"), TEXT("generic:rule-ir")) ||
+        !Revision(Definition, TEXT("command_point_cost"), Cost) || Cost != 1 ||
+        !IsString(Object(Definition, TEXT("effect_payload")), TEXT("activation_profile_id"), Activation) ||
+        !IsString(Timing, TEXT("phase"), TEXT("command")) || !IsString(Timing, TEXT("trigger_kind"), TEXT("during_phase")) ||
+        !Null(Timing, TEXT("timing_window_id")) || Timing->Values.Num() != 3 ||
+        !IsString(Spec, TEXT("target_policy_id"), TEXT("friendly_unit")) ||
+        !IsString(Spec, TEXT("target_kind"), TEXT("friendly_unit")) || !Boolean(Spec, TEXT("enumerable"), bEnumerable) ||
+        !bEnumerable) { return false; }
+    Out = static_cast<int32>(Cost);
+    return true;
+}
+
+// Core embeds the actual unit ID in the finite option. Do not impose the
+// compact board inspector's ASCII alphabet or accept a truncated map key.
+static bool EntityId(const FString& Id)
+{
+    if (Id.IsEmpty() || Id.Len() > 4096 || !Exact(Id, Id.TrimStartAndEnd())) { return false; }
+    for (TCHAR C : Id) { if (C < TEXT(' ') || C == 127) { return false; } }
+    return true;
+}
+
+static bool MatchesUnit(const FLiveCoreState& State, const FLiveCoreUnshakeable& Offer)
+{
+    if (!Offer.PlacedUnitId.IsEmpty() && !Exact(Offer.TargetId, Offer.PlacedUnitId)) { return false; }
+    // The inspector's optional group link may be empty. The raw membership
+    // has already been checked against this exact model, unit and viewer.
+    bool bFound = false;
+    for (const auto& Model : State.Models)
+    {
+        if (!Exact(Model.PlacedUnitId, Offer.TargetId) && !Exact(Model.Id, Offer.ModelId)) { continue; }
+        if (bFound || !Exact(Model.PlacedUnitId, Offer.PlacedUnitId) || !Exact(Model.Id, Offer.ModelId) ||
+            !Exact(Model.OwnerPlayerId, Offer.ViewerId)) { return false; }
+        bFound = true;
+    }
+    return bFound;
+}
+
+static bool CanSubmitOther(const FLiveCoreState& State, const FString& Viewer, const FString& Game)
+{
+    const auto& Other = State.OtherUnshakeable;
+    if (!Other || Other->OtherOptionIds.Num() < 2 || Other->OtherOptionIds.Num() != State.Options.Num() ||
+        Other->OtherOptionLabels.Num() != State.Options.Num() ||
+        !State.BattleTurn || !Exact(State.BattleTurn->ActorId, Viewer) ||
+        State.BattleTurn->ProjectionVersion != State.ProjectionVersion || State.BattleTurn->Revision != State.ProjectionRevision ||
+        !Exact(State.BattleTurn->RequestId, State.RequestId) || !Exact(State.BattleTurn->SessionId, State.SessionId) ||
+        !Exact(Other->GameId, Game) || !Exact(Other->ViewerId, Viewer) || !Exact(State.ViewerPlayerId, Viewer) ||
+        !Exact(Other->SessionId, State.SessionId) || !Exact(Other->RequestId, State.RequestId) ||
+        !Exact(State.RequestType, TEXT("use_stratagem")) || !Exact(State.Phase, TEXT("battle / command")) ||
+        State.bCanReconcile || State.bHandoffPending || State.bDisplayDeclineSnapshot || State.FinalResult ||
+        State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions || Other->Cost != 1 ||
+        Other->ProjectionVersion != State.ProjectionVersion || Other->Revision != State.SessionRevision ||
+        Other->Revision != State.ProjectionRevision) { return false; }
+    for (int32 I = 0; I < State.Options.Num(); ++I)
+    {
+        const auto& Item = State.Options[I];
+        if (!Item.bAvailable || Item.bRequiresUnshakeable || !Exact(Item.Id, Other->OtherOptionIds[I]) ||
+            !Exact(Item.Label, Other->OtherOptionLabels[I])) { return false; }
+    }
+    return true;
+}
+
+static TSharedPtr<const FLiveCoreUnshakeable> Read(const TSharedPtr<FJsonObject>& View,
+    const TSharedPtr<FJsonObject>& Request, const TArray<TSharedPtr<FJsonValue>>& Options,
+    const TSharedPtr<FJsonObject>& Models, const FLiveCoreState& State, const FString& Game)
+{
+    const auto Board = Object(Object(View, TEXT("battlefield_view")), TEXT("interaction"));
+    const auto Payload = Object(Request, TEXT("payload"));
+    const auto Context = Object(Payload, TEXT("stratagem_context"));
+    const auto& Viewer = State.ViewerPlayerId;
+    TArray<FString> Players;
+    FString Window, Turn;
+    bool bFinite = false;
+    int64 Round = 0;
+    if (!SafeId(Game) || !SafeId(State.SessionId) || !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
+        !Exact(State.RequestType, TEXT("use_stratagem")) || Request->Values.Num() != 8 || Options.Num() < 2 ||
+        !IsString(View, TEXT("stage"), TEXT("battle")) || !Null(View, TEXT("current_setup_step")) ||
+        !StringIds(View, TEXT("player_ids"), Players) || Players.Num() != 2 || !KnownPlayer(Players[0]) || !KnownPlayer(Players[1]) ||
+        !IsString(View, TEXT("current_battle_phase"), TEXT("command")) || !String(View, TEXT("active_player_id"), Turn) || !KnownPlayer(Turn) ||
+        !Revision(View, TEXT("battle_round"), Round) || Round < 1 || !Null(View, TEXT("pending_proposal")) ||
+        !ExactStrings(View, TEXT("nested_interaction_requests"), {}) || !IsString(Board, TEXT("request_id"), *State.RequestId) ||
+        !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) || !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) ||
+        !ExactStrings(Board, TEXT("path_overlays"), {}) || !ExactStrings(Board, TEXT("measurement_overlays"), {}) ||
+        !CommandInteraction(Request, State, true) || !Boolean(Payload, TEXT("finite"), bFinite) || !bFinite ||
+        !CommandModes::TextField(Context, TEXT("timing_window_id"), Window) ||
+        Context->Values.Num() != 7 || !IsString(Context, TEXT("game_id"), *Game) || !MatchesInteger(Context, TEXT("battle_round"), Round) ||
+        !IsString(Context, TEXT("player_id"), *Viewer) || !IsString(Context, TEXT("active_player_id"), *Turn) ||
+        !IsString(Context, TEXT("phase"), TEXT("command")) || !IsString(Context, TEXT("trigger_kind"), TEXT("during_phase"))) { return {}; }
+
+    const FString Participant = FString::Printf(TEXT("stratagem:command-stratagems:%s:%lld:%s:%s:")
+        TEXT("gw-11e-phase17s-faction-stratagem-activation-2026-27:%s:phase:command"),
+        *Game, static_cast<long long>(Round), *Turn, *Viewer, Activation);
+    // A timing participant polls its own record. Core can subsequently
+    // open a separate phase window without a participant. The window
+    // ID is viewer-specific and checked against each submitted context.
+    const bool bPhaseWindow = Payload->Values.Num() == 2;
+    if (bPhaseWindow)
+    {
+        if (!Exact(Turn, Viewer)) { return {}; }
+    }
+    else if (Payload->Values.Num() != 3 || !IsString(Payload, TEXT("timing_participant_id"), *Participant)) { return {}; }
+
+    FLiveCoreUnshakeable Offer;
+    Offer.SessionId = State.SessionId;
+    Offer.GameId = Game;
+    Offer.ViewerId = Viewer;
+    Offer.RequestId = State.RequestId;
+    Offer.Revision = State.ProjectionRevision;
+    Offer.ProjectionVersion = State.ProjectionVersion;
+    const auto Units = Object(View, TEXT("unit_display_by_id"));
+    TSet<FString> Targets;
+    int32 OtherRecords = 0;
+    FString Catalog;
+    for (int32 I = 0; I < Options.Num(); ++I)
+    {
+        const auto& Item = State.Options[I];
+        const auto Row = Options[I]->AsObject();
+        const auto Choice = Object(Row, TEXT("payload"));
+        if (!Item.bAvailable || Row->Values.Num() != 3 || !Choice) { return {}; }
+        if (Exact(Item.Id, Decline))
+        {
+            if (!Exact(Item.Label, DeclineLabel) || !IsString(Choice, TEXT("submission_kind"), Decline) ||
+                Choice->Values.Num() != 1) { return {}; }
+            Offer.DeclineId = Item.Id;
+            continue;
+        }
+        const auto Target = Object(Choice, TEXT("target_binding"));
+        const auto Record = Object(Choice, TEXT("catalog_record"));
+        if (Choice->Values.Num() != 5 || !IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) ||
+            !Exact(OfferDigest(Object(Choice, TEXT("context"))), OfferDigest(Context))) { return {}; }
+        if (bPhaseWindow && !IdentifiesChoice(Item))
+        {
+            // A phase poll can include unrelated catalog entries. Keep their
+            // existing finite actions, without representing them as this offer.
+            const auto Definition = Object(Record, TEXT("definition"));
+            FString Id, Label;
+            bool bDisabled = true;
+            if (!CommandModes::TextField(Definition, TEXT("stratagem_id"), Id) || Exact(Id, Stratagem) ||
+                !CommandModes::TextField(Definition, TEXT("name"), Label) || Label.Equals(Name, ESearchCase::IgnoreCase) ||
+                IsString(Object(Definition, TEXT("effect_payload")), TEXT("activation_profile_id"), Activation) ||
+                !Boolean(Record, TEXT("disabled"), bDisabled) || bDisabled || !Target || !Field(Choice, TEXT("effect_selection")) ||
+                !Item.Id.StartsWith(TEXT("use-stratagem:") + Id + TEXT(":target:"), ESearchCase::CaseSensitive) ||
+                (!Exact(Item.Label, Label) && !(Item.Label.StartsWith(Label + TEXT(" ("), ESearchCase::CaseSensitive) &&
+                    Item.Label.EndsWith(TEXT(")"))))) { return {}; }
+            ++OtherRecords;
+            continue;
+        }
+        if (!Exact(Item.Label, Name) || !Null(Choice, TEXT("effect_selection")) || !ReadCost(Record, Offer.Cost) ||
+            !IsString(Target, TEXT("target_kind"), TEXT("friendly_unit")) || Target->Values.Num() != 3 ||
+            !IsString(Target, TEXT("target_player_id"), *Viewer) || !String(Target, TEXT("target_unit_instance_id"), Offer.TargetId) ||
+            !EntityId(Offer.TargetId) || !Exact(Item.Id, FString(Prefix) + Offer.TargetId)) { return {}; }
+        const auto Unit = Object(Units, *Offer.TargetId);
+        TArray<FString> Members;
+        if (!VisibleCardForUnit(Unit, Offer.TargetId) || !IsString(Unit, TEXT("owner_player_id"), *Viewer) ||
+            !CommandModes::TextField(Unit, TEXT("unit_display_name"), Offer.TargetName) ||
+            !StringIds(Unit, TEXT("model_instance_ids"), Members) || Members.IsEmpty()) { return {}; }
+        if (Options.Num() > 2)
+        {
+            // A timing participant emits a single catalog record, repeated for each target.
+            if (Targets.IsEmpty()) { Catalog = OfferDigest(Record); }
+            else if (!Exact(Catalog, OfferDigest(Record))) { return {}; }
+        }
+        Targets.Add(Offer.TargetId);
+        if (Options.Num() == 2 && Members.Num() == 1) { Offer.ModelId = Members[0]; }
+        Offer.UseIndex = I;
+        Offer.UseId = Item.Id;
+    }
+    if (Offer.DeclineId.IsEmpty() || Targets.IsEmpty() || Targets.Num() + OtherRecords != Options.Num() - 1) { return {}; }
+    // Core enumerates physical army components for friendly_unit. Verify the
+    // same physical links even when the effect will resolve on a rules unit.
+    TMap<FString, FString> RulesByUnit;
+    TSet<FString> Attached;
+    bool bOrdinaryPlaced = true;
+    const bool bConsistent = ConsistentUnitMembership(View, Models, Targets, [&](const auto& Model)
+    {
+        FString UnitId, Rules;
+        if (!IsString(Model, TEXT("owner_player_id"), *Viewer) ||
+            !String(Model, TEXT("unit_instance_id"), UnitId) || !String(Model, TEXT("rules_unit_instance_id"), Rules)) { return false; }
+        if (const auto* Existing = RulesByUnit.Find(UnitId))
+        {
+            if (!Exact(*Existing, Rules)) { return false; }
+        }
+        else { RulesByUnit.Add(UnitId, Rules); }
+        if (!Exact(UnitId, Rules))
+        {
+            if (!Rules.StartsWith(TEXT("attached-unit:"), ESearchCase::CaseSensitive) ||
+                Exact(Rules, TEXT("attached-unit:")) || Object(Units, *Rules)) { return false; }
+            Attached.Add(Rules);
+            bOrdinaryPlaced = false;
+        }
+        if (Field(Model, TEXT("split_origin")))
+        {
+            if (!ScoutSplitMatches(View, Models, UnitId, Object(Model, TEXT("split_origin")))) { return false; }
+            bOrdinaryPlaced = false;
+        }
+        if (MatchesUnitLocation(Model, ELiveCoreUnitLocation::Battlefield, FString())) { return true; }
+        bOrdinaryPlaced = false;
+        if (IsString(Model, TEXT("state"), TEXT("removed")) || IsString(Model, TEXT("state"), TEXT("destroyed")) ||
+            MatchesUnitLocation(Model, ELiveCoreUnitLocation::Reserve, FString())) { return true; }
+        const auto Location = Object(Model, TEXT("state_context"));
+        if (!Location || Location->Values.Num() != 2 || !Null(Model, TEXT("pose"))) { return false; }
+        if (IsString(Model, TEXT("state"), TEXT("undeployed")))
+        {
+            return !Exact(UnitId, Rules) && Null(Location, TEXT("reserve_kind")) &&
+                Null(Location, TEXT("transport_unit_instance_id"));
+        }
+        FString Transport;
+        return IsString(Model, TEXT("state"), TEXT("embarked")) &&
+            String(Location, TEXT("transport_unit_instance_id"), Transport) && EntityId(Transport) &&
+            !Exact(Transport, UnitId) && !Exact(Transport, Rules) &&
+            (Null(Location, TEXT("reserve_kind")) || KnownReserveKind(Location));
+    }, EntityId, EMembershipScope::PhysicalComponents);
+    if (!bConsistent || RulesByUnit.Num() != Targets.Num()) { return {}; }
+    if (!Attached.IsEmpty())
+    {
+        TMap<FString, TSet<FString>> Components;
+        for (const auto& Pair : Models->Values)
+        {
+            const auto Member = Pair.Value->AsObject();
+            FString Rules, Id;
+            if (!String(Member, TEXT("rules_unit_instance_id"), Rules)) { return {}; }
+            const auto* Key = Attached.Find(Rules);
+            if (!Key) { continue; }
+            if (!Exact(*Key, Rules) || !String(Member, TEXT("unit_instance_id"), Id) ||
+                !IsString(Member, TEXT("owner_player_id"), *Viewer)) { return {}; }
+            Components.FindOrAdd(Rules).Add(Id);
+        }
+        for (const auto& Id : Attached)
+        {
+            const auto* Parts = Components.Find(Id);
+            if (!Parts || Parts->Num() < 2) { return {}; }
+        }
+    }
+
+    // Other verified windows retain every issued finite ID, including decline.
+    if (!bOrdinaryPlaced || Options.Num() != 2 || Offer.ModelId.IsEmpty() || Round != 1 ||
+        !Exact(Viewer, TEXT("player-a")) || !Exact(Turn, Viewer))
+    {
+        for (const auto& Item : State.Options)
+        {
+            Offer.OtherOptionIds.Add(Item.Id);
+            Offer.OtherOptionLabels.Add(Item.Label);
+        }
+        return MakeShared<FLiveCoreUnshakeable>(MoveTemp(Offer));
+    }
+    const auto* Token = State.Models.FindByPredicate([&](const auto& Row) { return Exact(Row.Id, Offer.ModelId); });
+    if (!Token) { return {}; }
+    Offer.PlacedUnitId = Token->PlacedUnitId;
+    if (!MatchesUnit(State, Offer)) { return {}; }
+    Offer.Summary = FString::Printf(TEXT("Your unit   /   %s\n%s   /   %s\n\nReview either choice before sending it to Core."),
+        *Offer.TargetName, *Viewer, *Offer.TargetId);
+    return MakeShared<FLiveCoreUnshakeable>(MoveTemp(Offer));
+}
+}
+
 namespace Punishment
 {
 constexpr TCHAR Type[] = TEXT("select_primary_mission_choice");
@@ -11199,6 +11509,8 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.CoteriePledge.Reset();
     Candidate.Punishment.Reset();
     Candidate.AbilityModes.Reset();
+    Candidate.Unshakeable.Reset();
+    Candidate.OtherUnshakeable.Reset();
     Candidate.HeroicIntervention.Reset();
     Candidate.Options.Reset(); Candidate.Deployment.Reset(); Candidate.Overwatch.Reset(); Candidate.Counteroffensive.Reset(); Candidate.Shooting.Reset(); Candidate.Melee.Reset(); Candidate.AttackCount.Reset(); Candidate.ChargeRoll.Reset(); Candidate.HitRoll.Reset(); Candidate.WoundRoll.Reset(); Candidate.SaveRoll.Reset(); Candidate.ChargeTarget.Reset(); Candidate.Impact.Reset(); Candidate.FightStart.Reset(); Candidate.FightStratagem.Reset(); Candidate.AttackDice.Reset(); Candidate.AttackOutcome.Reset(); Candidate.ChargeOutcome.Reset(); Candidate.ShockOutcome.Reset(); Candidate.HitOutcome.Reset(); Candidate.WoundOutcome.Reset(); Candidate.SaveOutcome.Reset(); Candidate.WeaponGroups.Reset(); Candidate.RequestId.Reset(); Candidate.RequestType.Reset(); Candidate.MissionSummary.Reset();
     Candidate.BattleTurn.Reset();
@@ -11530,6 +11842,23 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                 {
                     Candidate.Options.Reset();
                     Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
+                }
+                else if (Profile == ECoreProfile::Core494 && Unshakeable::Mentions(Pending, *Options, Candidate))
+                {
+                    if (Exact(Candidate.SessionId, SessionId) && IsString(O, TEXT("game_id"), *ExpectedGameId) &&
+                        FightHexId(OuterHash))
+                    { Candidate.Unshakeable = Unshakeable::Read(P, Pending, *Options, Models, Candidate, ExpectedGameId); }
+                    if (Candidate.Unshakeable && !Candidate.Unshakeable->OtherOptionIds.IsEmpty())
+                    { Candidate.OtherUnshakeable = MoveTemp(Candidate.Unshakeable); }
+                    else if (Candidate.Unshakeable)
+                    {
+                        for (auto& Item : Candidate.Options) { Item.bRequiresUnshakeable = true; }
+                    }
+                    else
+                    {
+                        Candidate.Options.Reset();
+                        Candidate.DecisionPresentation = ELiveCoreDecisionPresentation::UnsupportedUnshakeable;
+                    }
                 }
                 else if (Profile == ECoreProfile::Core494 && CommandModes::Mentions(Pending, *Options))
                 {
@@ -11939,6 +12268,8 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.CoteriePledge.Reset();
     State.Punishment.Reset();
     State.AbilityModes.Reset();
+    State.Unshakeable.Reset();
+    State.OtherUnshakeable.Reset();
     State.HeroicIntervention.Reset();
     State.Options.Reset(); State.Deployment.Reset(); State.Overwatch.Reset(); State.Counteroffensive.Reset(); State.Shooting.Reset(); State.Melee.Reset(); State.AttackCount.Reset(); State.ChargeRoll.Reset(); State.HitRoll.Reset(); State.WoundRoll.Reset(); State.SaveRoll.Reset(); State.ChargeTarget.Reset(); State.Impact.Reset(); State.FightStart.Reset(); State.FightStratagem.Reset(); State.AttackDice.Reset(); State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset(); State.WeaponGroups.Reset(); State.RequestId.Reset(); State.RequestType.Reset();
     State.DecisionPresentation = ELiveCoreDecisionPresentation::Unavailable;
@@ -13018,18 +13349,51 @@ const FLiveCoreAbilityModes* FLiveCoreState::CurrentAbilityModes() const
     return AbilityModes.Get();
 }
 
+const FLiveCoreUnshakeable* FLiveCoreState::CurrentUnshakeable() const
+{
+    namespace Window = LiveCoreProtocol::Unshakeable;
+    if (!Unshakeable || OtherUnshakeable || !Unshakeable->OtherOptionIds.IsEmpty() ||
+        !BattleTurn || BattleTurn->Round != 1 || !Exact(ViewerPlayerId, TEXT("player-a")) ||
+        !Exact(BattleTurn->TurnPlayerId, ViewerPlayerId) || !Exact(BattleTurn->ActorId, ViewerPlayerId) ||
+        BattleTurn->ProjectionVersion != ProjectionVersion || BattleTurn->Revision != ProjectionRevision ||
+        !Exact(BattleTurn->SessionId, SessionId) || !Exact(BattleTurn->RequestId, RequestId) ||
+        !bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending || bDisplayDeclineSnapshot ||
+        Punishment || AbilityModes || CoteriePledge || FinalResult || DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
+        !Exact(Phase, TEXT("battle / command")) || !Exact(RequestType, TEXT("use_stratagem")) ||
+        !Exact(ViewerPlayerId, Unshakeable->ViewerId) || !Exact(SessionId, Unshakeable->SessionId) ||
+        !Exact(RequestId, Unshakeable->RequestId) || SessionRevision < 0 || SessionRevision >= E01::MaximumExactRevision ||
+        SessionRevision != ProjectionRevision || ProjectionRevision != Unshakeable->Revision ||
+        !ProjectionVersion || ProjectionVersion != Unshakeable->ProjectionVersion ||
+        Options.Num() != 2 || !Options.IsValidIndex(Unshakeable->UseIndex) || Unshakeable->Cost != 1 ||
+        !Window::MatchesUnit(*this, *Unshakeable)) { return nullptr; }
+    const auto& Use = Options[Unshakeable->UseIndex];
+    const auto& Decline = Options[1 - Unshakeable->UseIndex];
+    if (!Use.bRequiresUnshakeable || !Decline.bRequiresUnshakeable || !Use.bAvailable || !Decline.bAvailable ||
+        !Exact(Use.Id, Unshakeable->UseId) || !Exact(Use.Id, FString(Window::Prefix) + Unshakeable->TargetId) ||
+        !Exact(Use.Label, Window::Name) || !Exact(Decline.Id, Unshakeable->DeclineId) ||
+        !Exact(Decline.Id, Window::Decline) || !Exact(Decline.Label, Window::DeclineLabel)) { return nullptr; }
+    return Unshakeable.Get();
+}
+
 bool FLiveCoreState::HasAvailableOption(const FString& OptionId) const
 {
     return !RequestId.IsEmpty() && Options.ContainsByPredicate([&](const FLiveCoreOption& Option)
     {
         return Option.bAvailable && Exact(Option.Id, OptionId) &&
-            (!(AbilityModes || Option.bRequiresAbilityModes) || CurrentAbilityModes());
+            (!(AbilityModes || Option.bRequiresAbilityModes) || CurrentAbilityModes()) &&
+            (!(Unshakeable || Option.bRequiresUnshakeable) || CurrentUnshakeable());
     });
 }
 
 FString FLiveCoreState::FiniteOptionLabel(int32 Index) const
 {
     if (!Options.IsValidIndex(Index)) { return {}; }
+    if (Unshakeable || Options[Index].bRequiresUnshakeable)
+    {
+        const auto* Offer = CurrentUnshakeable();
+        if (!Offer) { return {}; }
+        return Index == Offer->UseIndex ? FString::Printf(TEXT("Use (%d CP)"), Offer->Cost) : FString(TEXT("Decline (free)"));
+    }
     if (AbilityModes || Options[Index].bRequiresAbilityModes)
     { return CurrentAbilityModes() ? Options[Index].Label : FString(); }
     if (Punishment || Options[Index].bRequiresPunishment)
@@ -13171,6 +13535,11 @@ void FLiveCoreSession::SelectOfferedOption(const FString& OptionId)
 {
     check(IsInGameThread());
     if (bStopped || bCompletedSession || State.bBusy || State.bUnknown || !State.bHasSession || PendingCommand.IsSet()) { return; }
+    // Both the free and paid IDs require an explicit review of this delivery.
+    if (State.OtherUnshakeable && (Profile != LiveCoreProtocol::ECoreProfile::Core494 ||
+        !LiveCoreProtocol::Unshakeable::CanSubmitOther(State, ExpectedViewerPlayerId, VerifiedGameId))) { return; }
+    if (State.Unshakeable || (!State.OtherUnshakeable && Profile == LiveCoreProtocol::ECoreProfile::Core494 &&
+        State.Options.ContainsByPredicate(LiveCoreProtocol::Unshakeable::IdentifiesChoice))) { return; }
     if (!State.HasAvailableOption(OptionId))
     { Fail(TEXT("Only an option from the current authenticated player's offered request may be submitted.")); return; }
     if (State.SessionRevision < 0 || State.SessionRevision >= E01::MaximumExactRevision) { Fail(TEXT("Session revision cannot be represented safely.")); return; }
@@ -13425,6 +13794,47 @@ bool FLiveCoreSession::SubmitShooting(const FLiveCoreShootingOffer& Offer, const
     Command.Body = LiveCoreProtocol::MakeShootingCommand(State, Offer, Command.Id, Selected, Choice);
     if (Command.Body.IsEmpty()) { return false; }
     BeginPlayerCommand(MoveTemp(Command));
+    return true;
+}
+
+bool FLiveCoreUnshakeableReview::Begin(const FLiveCoreState& State, const FString& OptionId)
+{
+    if (Reviewed.IsValid() || !State.CurrentUnshakeable()) { return false; }
+    Index = State.Options.IndexOfByPredicate([&](const auto& Item) { return Exact(Item.Id, OptionId); });
+    if (Index == INDEX_NONE) { return false; }
+    Reviewed = State.Unshakeable;
+    return true;
+}
+
+bool FLiveCoreUnshakeableReview::IsCurrent(const FLiveCoreState& State) const
+{
+    return State.Options.IsValidIndex(Index) && Reviewed.Pin() == State.Unshakeable && State.CurrentUnshakeable();
+}
+
+bool FLiveCoreUnshakeableReview::Confirm(FLiveCoreSession& Session)
+{
+    const auto Offer = Reviewed.Pin();
+    const int32 Selection = Index;
+    Cancel();
+    return Offer && Session.SubmitUnshakeable(*Offer, Selection);
+}
+
+bool FLiveCoreSession::SubmitUnshakeable(const FLiveCoreUnshakeable& Offer, int32 Index)
+{
+    check(IsInGameThread());
+    if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || bStopped || bCompletedSession ||
+        PendingCommand.IsSet() || ActiveRequest.IsValid() || !Exact(ExpectedViewerPlayerId, Offer.ViewerId) ||
+        !Exact(VerifiedGameId, Offer.GameId) || State.CurrentUnshakeable() != &Offer ||
+        !State.Options.IsValidIndex(Index)) { return false; }
+    FPendingCommand Pending;
+    Pending.bUnshakeable = true;
+    Pending.Id = TEXT("unreal-choice-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Pending.Operation = TEXT("submit_finite_decision");
+    Pending.ExpectedRevision = Offer.Revision;
+    Pending.Body = LiveCoreProtocol::MakeFiniteCommand(Offer.SessionId, Pending.Id, Offer.Revision,
+        Offer.RequestId, State.Options[Index].Id);
+    if (Pending.Body.IsEmpty()) { return false; }
+    BeginPlayerCommand(MoveTemp(Pending));
     return true;
 }
 
@@ -13688,7 +14098,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     }
     const bool bGuardedChoice = Retained.bFightTargets || Retained.bImpactTargets || Retained.bChargeTargets || Retained.bMissionReplacement || Retained.bNewOrders || Retained.bTacticalDraw || Retained.bChargeMoveDecline || Retained.bOverwatchSnap || Retained.bNormalSquad || Retained.bAssaultSquad ||
         Retained.bOverwatchSave || Retained.bCoteriePledge || Retained.bPunishment || Retained.bAbilityModes ||
-        Retained.bScoutAllocation;
+        Retained.bScoutAllocation || Retained.bUnshakeable;
     if (bGuardedChoice &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
         (Outcome.bAccepted && (!Outcome.bCommitted || Status != 200 || Outcome.Revision <= Retained.ExpectedRevision))))
@@ -13704,6 +14114,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             Retained.bCoteriePledge ? TEXT("Coterie pledge receipt has a different game or lacks a committed visible advance.") :
             Retained.bPunishment ? TEXT("Punishment receipt has a different game or lacks a committed visible advance.") :
             Retained.bAbilityModes ? TEXT("Ability receipt has a different game or lacks a committed visible advance.") :
+            Retained.bUnshakeable ? TEXT("Unshakeable Opponents receipt has a different game or lacks a committed visible advance.") :
             Retained.bOverwatchSave ? TEXT("Armour choice receipt has a different game or lacks a committed visible advance.") :
             Retained.bAssaultSquad ? TEXT("Assault shooting receipt has a different game or lacks a committed visible advance.") :
             Retained.bNormalSquad ? TEXT("Normal shooting receipt has a different game or lacks a committed visible advance.") :
@@ -13738,6 +14149,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             ? TEXT("Core rejected the Punishment target. Reopen the session to inspect the current decision.")
             : Retained.bAbilityModes
             ? TEXT("Core rejected the ability mode. Reopen the session to inspect the current decision.")
+            : Retained.bUnshakeable
+            ? TEXT("Core rejected the Unshakeable Opponents choice. Reopen the session to inspect the current decision.")
             : Retained.bOverwatchSave
             ? TEXT("Core rejected the armour choice. Reopen the session to inspect the current decision.")
             : Retained.bAssaultSquad
@@ -13999,11 +14412,12 @@ void FLiveCoreSession::ReconcileUnknown()
 void FLiveCoreSession::Shutdown()
 {
     bStopped = true; ++Generation;
+    if (State.OtherUnshakeable) { LiveCoreProtocol::InvalidateProjectionPresentation(State); }
     State.BattleTurn.Reset();
     State.DeploymentZones.Reset();
     if (ActiveRequest.IsValid()) { ActiveRequest->OnProcessRequestComplete().Unbind(); ActiveRequest->CancelRequest(); ActiveRequest.Reset(); }
     State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset();
-    if (State.FinalResult.IsSet() || State.CoteriePledge || State.Punishment || State.AbilityModes)
+    if (State.FinalResult.IsSet() || State.CoteriePledge || State.Punishment || State.AbilityModes || State.Unshakeable)
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); }
     PendingFinalResult.Reset(); PendingFinalView.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;
