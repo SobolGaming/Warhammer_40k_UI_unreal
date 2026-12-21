@@ -8355,6 +8355,216 @@ bool FLiveCoreOverwatchBinding494Test::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace LiveCoreHeroicTest
+{
+// Reuse the synthetic reaction envelope only. No target binding or movement is needed to decline.
+bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    if (!LiveCoreOverwatchTest::Build(Test, Root, TEXT("game-1"))) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Parent = Payload->GetObjectField(TEXT("parent"));
+    const auto Timing = Payload->GetObjectField(TEXT("reaction_window"))->GetObjectField(TEXT("timing_window"));
+    const auto Descriptor = Timing->GetObjectField(TEXT("descriptor"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+    const auto Rule = Proposal->GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition"));
+    const FString Request = TEXT("view-request-") + FString::ChrN(64, TEXT('a'));
+    const FString Window = TEXT("view-window-") + FString::ChrN(64, TEXT('b'));
+    Pending->SetStringField(TEXT("request_id"), Request);
+    Proposal->SetStringField(TEXT("request_id"), Request);
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("charge"));
+    for (const auto& Part : {Parent, Timing, Descriptor, Context, Rule->GetObjectField(TEXT("timing"))})
+    { Part->SetStringField(TEXT("phase"), TEXT("charge")); }
+    Parent->SetStringField(TEXT("step"), TEXT("charge_phase_end_reactions"));
+    Timing->SetStringField(TEXT("window_id"), Window);
+    Descriptor->SetStringField(TEXT("descriptor_id"), TEXT("core-heroic-intervention-end-opponent-charge"));
+    Descriptor->SetStringField(TEXT("source_rule_id"), TEXT("core:heroic-intervention"));
+    Descriptor->SetStringField(TEXT("source_step"), TEXT("charge_phase_end_reactions"));
+    Descriptor->SetObjectField(TEXT("metadata"), Trigger);
+    Context->SetStringField(TEXT("timing_window_id"), Window);
+    Trigger->SetStringField(TEXT("trigger_window"), TEXT("end_opponent_charge_phase"));
+    Trigger->SetStringField(TEXT("timing_window_id"), Window);
+    Trigger->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    Trigger->SetStringField(TEXT("reacting_player_id"), TEXT("player-b"));
+    Rule->SetStringField(TEXT("stratagem_id"), TEXT("heroic-intervention"));
+    Rule->SetStringField(TEXT("name"), TEXT("Heroic Intervention"));
+    Rule->SetStringField(TEXT("handler_id"), TEXT("core:heroic-intervention"));
+    Rule->SetStringField(TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:heroic-intervention"));
+    Rule->SetStringField(TEXT("when_descriptor"), TEXT("end of the opponent charge phase"));
+    Rule->SetStringField(TEXT("target_descriptor"), TEXT("one friendly unengaged unit within 12 inches of enemy units; ")
+        TEXT("vehicles must be character or walker units"));
+    Rule->SetStringField(TEXT("effect_descriptor"), TEXT("resolve a charge using Leap to Defend or the +1CP Into the Fray mode"));
+    Rule->GetObjectField(TEXT("target_spec"))->SetStringField(TEXT("target_policy_id"), TEXT("heroic_intervention_unit"));
+    TSharedPtr<FJsonObject> Effects;
+    E01::FReadError Error;
+    if (!Test.TestTrue(TEXT("Synthetic Heroic modes"), E01::ParseObject(TEXT(R"({"modes":[
+        {"mode":"leap_to_defend","additional_command_point_cost":0},
+        {"mode":"into_the_fray","additional_command_point_cost":1}]})"), Effects, Error))) { return false; }
+    Rule->SetObjectField(TEXT("effect_payload"), Effects);
+    return true;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreHeroicOffer494Test,
+    "Warhammer.LiveCore.Unit.Charge.HeroicOffer494", LiveSessionTestFlags)
+bool FLiveCoreHeroicOffer494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreHeroicTest::Build(*this, Root)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto UI = Pending->GetObjectField(TEXT("interaction"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Window = Payload->GetObjectField(TEXT("reaction_window"));
+    const auto Timing = Window->GetObjectField(TEXT("timing_window"));
+    const auto Descriptor = Timing->GetObjectField(TEXT("descriptor"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    const auto Trigger = Context->GetObjectField(TEXT("trigger_payload"));
+    const auto Record = Proposal->GetObjectField(TEXT("catalog_record"));
+    const auto Rule = Record->GetObjectField(TEXT("definition"));
+    const auto Modes = Rule->GetObjectField(TEXT("effect_payload"))->GetArrayField(TEXT("modes"));
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494)
+    {
+        return ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error,
+            TEXT("player-b"), TEXT("game-1"), nullptr, nullptr, Profile);
+    };
+    auto Blocked = [&](ECoreProfile Profile)
+    {
+        return Read(Profile) && State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+            !State.CurrentDecline() && !State.HeroicIntervention && !CanDeclineHeroic(State) && State.Options.IsEmpty();
+    };
+    if (!TestTrue(TEXT("Only the free response is available"), Read() && CanDeclineHeroic(State) &&
+        State.HeroicIntervention->BaseCost == 1 && !State.HeroicIntervention->Binding &&
+        !State.Overwatch && !State.Counteroffensive && !ReviewableStratagem(State))) { return false; }
+    TestTrue(TEXT("No diagnostic or unpinned Heroic fallback"), Blocked(ECoreProfile::Core493) && Blocked(ECoreProfile::Invalid));
+    const auto Wrong = MakeShared<FJsonValueString>(TEXT("other"));
+    const auto No = MakeShared<FJsonValueBoolean>(false);
+    const auto Block = [&](const TCHAR* Label, const TSharedPtr<FJsonObject>& Row,
+        const TCHAR* Key, const TSharedPtr<FJsonValue>& Changed)
+    {
+        const auto Original = Row->TryGetField(Key);
+        Row->SetField(Key, Changed);
+        TestTrue(Label, Blocked(ECoreProfile::Core494));
+        Row->SetField(Key, Original);
+    };
+    Block(TEXT("Other outer game"), Root, TEXT("game_id"), Wrong);
+    Block(TEXT("Other phase"), View, TEXT("current_battle_phase"), Wrong);
+    Block(TEXT("Other round"), Context, TEXT("battle_round"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Active viewer"), View, TEXT("active_player_id"), MakeShared<FJsonValueString>(TEXT("player-b")));
+    Block(TEXT("Request drift"), Proposal, TEXT("request_id"), Wrong);
+    Block(TEXT("Bound target"), Proposal, TEXT("target_binding"), Wrong);
+    Block(TEXT("Bound mode"), Proposal, TEXT("effect_selection"), Wrong);
+    Block(TEXT("Altered proposal copy"), View, TEXT("pending_proposal"), Wrong);
+    Block(TEXT("Mandatory window"), Payload, TEXT("declinable"), No);
+    Block(TEXT("Mandatory handler"), Payload->GetObjectField(TEXT("handler_payload")), TEXT("declinable"), No);
+    Block(TEXT("Parent can continue"), Window, TEXT("blocks_parent"), No);
+    Block(TEXT("Other reactor"), Window, TEXT("eligible_player_ids"), Wrong);
+    Block(TEXT("Wrong parent"), Payload->GetObjectField(TEXT("parent")), TEXT("step"), Wrong);
+    Block(TEXT("Unexpected trigger event"), Timing, TEXT("trigger_event_id"), Wrong);
+    Block(TEXT("Wrong source"), Descriptor, TEXT("source_rule_id"), Wrong);
+    Block(TEXT("Metadata drift"), Descriptor, TEXT("metadata"), Wrong);
+    Block(TEXT("Other trigger"), Trigger, TEXT("trigger_window"), Wrong);
+    Block(TEXT("Other window"), Trigger, TEXT("timing_window_id"), Wrong);
+    Block(TEXT("Other turn owner"), Trigger, TEXT("active_player_id"), Wrong);
+    Block(TEXT("Other reacting player"), Trigger, TEXT("reacting_player_id"), Wrong);
+    Block(TEXT("Disabled catalog"), Record, TEXT("disabled"), MakeShared<FJsonValueBoolean>(true));
+    Block(TEXT("Unscoped record"), Record, TEXT("record_id"), Wrong);
+    Block(TEXT("Handler"), Rule, TEXT("handler_id"), Wrong);
+    Block(TEXT("Wrong name"), Rule, TEXT("name"), Wrong);
+    Block(TEXT("Wrong base CP"), Rule, TEXT("command_point_cost"), MakeShared<FJsonValueNumber>(2));
+    Block(TEXT("Wrong target policy"), Rule->GetObjectField(TEXT("target_spec")), TEXT("target_policy_id"), Wrong);
+    Block(TEXT("Other mode"), Modes[0]->AsObject(), TEXT("mode"), Wrong);
+    Block(TEXT("Incorrect additional CP"), Modes[1]->AsObject(), TEXT("additional_command_point_cost"), No);
+    Block(TEXT("Changed option"), Pending->GetArrayField(TEXT("options"))[0]->AsObject(), TEXT("option_id"), Wrong);
+    Block(TEXT("Schema"), UI->GetObjectField(TEXT("constraints")), TEXT("proposal_schema_ref"), Wrong);
+    Block(TEXT("Variant"), UI->GetArrayField(TEXT("submission_variants"))[0]->AsObject(), TEXT("proposal_schema_ref"), Wrong);
+    Block(TEXT("Nested choices"), View, TEXT("nested_interaction_requests"), Wrong);
+    TestTrue(TEXT("Restored reaction"), Read() && CanDeclineHeroic(State));
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    TestTrue(TEXT("No control for a different actor"), Read() &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && !State.CurrentDecline());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreHeroicDecline494Test,
+    "Warhammer.LiveCore.Unit.Charge.HeroicDecline494", LiveSessionTestFlags)
+bool FLiveCoreHeroicDecline494Test::RunTest(const FString& Parameters)
+{
+    using namespace LiveCoreProtocol;
+    TSharedPtr<FJsonObject> Root;
+    if (!LiveCoreHeroicTest::Build(*this, Root)) { return false; }
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    auto Read = [&]()
+    {
+        return ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error,
+            TEXT("player-b"), TEXT("game-1"), nullptr, nullptr, ECoreProfile::Core494);
+    };
+    const FString Id = TEXT("heroic-decline-1");
+    FLiveCoreStratagemReview Review;
+    if (!TestTrue(TEXT("Explicit review only"), Read() && CanDeclineHeroic(State) && !Review.Matches(State) &&
+        Review.Begin(State) && Review.Matches(State) && !Review.Begin(State))) { return false; }
+    const auto First = State.HeroicIntervention;
+    Review.Cancel();
+    TestTrue(TEXT("Cancel keeps the same free response"), !Review.Matches(State) &&
+        State.AcceptedActionCount == 0 && CanDeclineHeroic(State) && Review.Begin(State));
+    if (!TestTrue(TEXT("A refreshed offer invalidates review even at the same revision"),
+        Read() && CanDeclineHeroic(State) && State.SessionRevision == First->Revision &&
+        !Review.Matches(State) && MakeStratagemDecline(State, *First, Id).IsEmpty())) { return false; }
+    Review.Cancel();
+    const auto Offer = State.HeroicIntervention;
+    const auto Copy = *Offer;
+    TestTrue(TEXT("No use, copied offer or malformed command"), MakeStratagemUse(State, *Offer, Id).IsEmpty() &&
+        MakeStratagemDecline(State, Copy, Id).IsEmpty() && MakeStratagemDecline(State, *Offer, TEXT("bad id")).IsEmpty());
+    if (!TestTrue(TEXT("Review the fresh delivery"), Review.Begin(State))) { return false; }
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("Current request and viewer revision"),
+        E01::ReadCommandEnvelope(MakeStratagemDecline(State, *Offer, Id), Envelope, ParseError, E01::EWireProfile::Contract49) &&
+        Envelope.ExpectedSessionRevision == Offer->Revision && Envelope.RequestId.IsSet() &&
+        Envelope.RequestId->Equals(Offer->RequestId, ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Submission = Envelope.Json->GetObjectField(TEXT("submission"));
+    const auto Body = Submission->GetObjectField(TEXT("payload"));
+    TestTrue(TEXT("Decline alone with no proposal, target, mode or cost"), Submission->Values.Num() == 2 &&
+        Body->Values.Num() == 1 &&
+        Body->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive));
+    const auto Block = [&](const TCHAR* Label, auto Change)
+    {
+        FLiveCoreState Changed = State;
+        Change(Changed);
+        TestTrue(Label, !Review.Matches(Changed) && !CanDeclineHeroic(Changed) &&
+            MakeStratagemDecline(Changed, *Offer, Id).IsEmpty());
+    };
+    Block(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Block(TEXT("Pending command"), [](auto& S) { S.bBusy = true; });
+    Block(TEXT("Uncertain completion"), [](auto& S) { S.bUnknown = true; });
+    Block(TEXT("Recovery"), [](auto& S) { S.bCanReconcile = true; });
+    Block(TEXT("Other request"), [](auto& S) { S.RequestId += TEXT("x"); });
+    Block(TEXT("Other session"), [](auto& S) { S.SessionId += TEXT("x"); });
+    Block(TEXT("Wrong viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-a"); });
+    Block(TEXT("Other revision"), [](auto& S) { ++S.SessionRevision; });
+    Block(TEXT("Other delivery"), [](auto& S) { ++S.ProjectionVersion; });
+    Block(TEXT("Other phase"), [](auto& S) { S.Phase = TEXT("battle / fight"); });
+    Block(TEXT("Overlapping offer"), [](auto& S) { S.Overwatch = S.HeroicIntervention; });
+    Block(TEXT("Stale presentation"), [](auto& S) { S.DecisionPresentation = ELiveCoreDecisionPresentation::Overwatch; });
+    InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Invalidation clears action and review"), !State.HeroicIntervention && !State.CurrentDecline() &&
+        !Review.Matches(State) && MakeStratagemDecline(State, *Offer, Id).IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreOverwatchDeclineTest, "Warhammer.LiveCore.Unit.Overwatch.Decline", LiveSessionTestFlags)
 bool FLiveCoreOverwatchDeclineTest::RunTest(const FString& Parameters)
 {

@@ -749,6 +749,12 @@ struct FLiveCoreDeclineOffer
     TSharedPtr<const FLiveCoreStratagemBinding> Binding = nullptr;
 };
 
+struct FLiveCoreHeroicOffer : FLiveCoreDeclineOffer
+{
+    FString GameId;
+    int32 BaseCost = 0;
+};
+
 struct FLiveCoreCounterOffer : FLiveCoreDeclineOffer
 {
     FString EligibleUnitId;
@@ -809,6 +815,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
+    HeroicIntervention,
     Shooting,
     Melee,
     Deployment
@@ -900,8 +907,15 @@ struct FLiveCoreState
     // Replace on every snapshot. Old Slate callbacks cannot submit a refreshed offer.
     TSharedPtr<const FLiveCoreDeclineOffer> Overwatch;
     TSharedPtr<const FLiveCoreCounterOffer> Counteroffensive;
+    TSharedPtr<const FLiveCoreHeroicOffer> HeroicIntervention;
     TSharedPtr<const FLiveCoreDeclineOffer> CurrentDecline() const
     {
+        if (HeroicIntervention)
+        {
+            if (!Overwatch && !Counteroffensive && DecisionPresentation == ELiveCoreDecisionPresentation::HeroicIntervention)
+            { return HeroicIntervention; }
+            return {};
+        }
         if (DecisionPresentation == ELiveCoreDecisionPresentation::Overwatch && !Counteroffensive) { return Overwatch; }
         if (DecisionPresentation == ELiveCoreDecisionPresentation::Counteroffensive && !Overwatch) { return Counteroffensive; }
         return {};
@@ -1026,6 +1040,7 @@ FString MakeMeleeCommand(const FLiveCoreState& State, const FLiveCoreMeleeOffer&
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId,
     const TArray<int32>& Selected, ELiveCoreShootingChoice Choice = ELiveCoreShootingChoice::Fire);
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
+bool CanDeclineHeroic(const FLiveCoreState& State);
 FString MakeStratagemDecline(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId);
 const FLiveCoreStratagemTarget* ReviewableStratagem(const FLiveCoreState& State);
 FString MakeStratagemUse(const FLiveCoreState& State, const FLiveCoreDeclineOffer& Offer, const FString& CommandId);
@@ -1076,6 +1091,7 @@ public:
 
 private:
     friend class FLiveCoreStratagemReview;
+    bool SubmitStratagemDecline(const FLiveCoreDeclineOffer& Offer, bool bReviewedHeroic);
     bool SubmitStratagemUse(const FLiveCoreDeclineOffer& Offer);
     friend struct Warhammer::LiveCore::FDeploymentDraft;
     bool SubmitChargeMoveDecline(const FLiveCoreDeploymentRequest& Offer);
@@ -1095,6 +1111,7 @@ private:
         bool bVehicleAdvance = false;
         bool bChargeMoveDecline = false;
         FString InvalidDeploymentResponse;
+        bool bHeroicDecline = false;
         bool bStratagemDecline = false;
         bool bCounterUse = false;
         bool bOverwatchUse = false;

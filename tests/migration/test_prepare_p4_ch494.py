@@ -72,8 +72,8 @@ def completed(viewer, view, revision):
     for _, payload in (*opening, *ending):
         if "fight_phase_state" in payload:
             order = dict(fights_first_registry=dict(sources=[]), engaged_at_fight_step_start_unit_ids=[],
-                         selected_to_fight_unit_ids=[])
-            payload["fight_phase_state"].update(fight_order_state=order, active_activation=None,
+                         selected_to_fight_unit_ids=[], activation_selections=[])
+            payload["fight_phase_state"].update(fight_order_state=order, active_activation=None, attack_sequence=None,
                                                pile_in_state=dict(completed_unit_ids=[]),
                                                consolidate_state=dict(completed_unit_ids=[]))
     following["schema_version"] = base.SCHEMA

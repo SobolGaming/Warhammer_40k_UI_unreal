@@ -163,27 +163,48 @@ def check_decline(events, before, frame):
 
 
 def check_history(events, before, frame):
-    game = frame.view["game_id"]
-    ending = fight.consolidate.KINDS[2:]
-    if frame.viewer == B:
-        ending.insert(7, fight.consolidate.CHECKPOINT)
-    require([e["event_type"] for e in events] == OPENING + ending, "unexpected decline or continuation events")
+    require([e["event_type"] for e in events] == OPENING[:2] + charge_end_events(frame.viewer),
+            "unexpected decline or continuation events")
     turn = check_decline(events, before, frame)
-    done, advanced = events[2]["payload"], events[6]["payload"]
+    return check_charge_end(events[2:], turn, frame, [units[A]])
+
+
+def charge_end_events(viewer):
+    ending = fight.consolidate.KINDS[2:]
+    if viewer == B:
+        ending.insert(7, fight.consolidate.CHECKPOINT)
+    return OPENING[2:] + ending
+
+
+def check_charge_end(events, turn, frame, targets):
+    """Charge completion through an empty Fight and A's unanswered round-two Blessings."""
+    game = frame.view["game_id"]
+    split = len(OPENING) - 2
+    opening, tail = events[:split], events[split:]
+    done, advanced = opening[0]["payload"], opening[4]["payload"]
     require(digest(done) == digest(dict(turn, phase="charge", phase_body_status="charge_phase_complete",
                                             skipped_unit_ids=[]))
             and digest(advanced) == digest(dict(turn, completed_phase="charge", next_phase="fight",
                                                 phase_body_status="charge_phase_complete")),
             "wrong decline, validation or Charge completion")
-    for event in (events[9], events[10], events[11], events[12], events[15]):
+    # Check the five public Fight snapshots, including both movement steps and the final registry.
+    for event in (*opening[7:], tail[0], tail[3]):
         status = event["payload"]
         co.pile.impact.check_phase(status, game, "fight")
         state = status["fight_phase_state"]
         order = state["fight_order_state"]
         require(order["fights_first_registry"] == dict(sources=[]) and order["selected_to_fight_unit_ids"] == []
                 and order["engaged_at_fight_step_start_unit_ids"] == [] and state["active_activation"] is None
+                and order["activation_selections"] == [] and state["attack_sequence"] is None
                 and state["pile_in_state"]["completed_unit_ids"] == state["consolidate_state"]["completed_unit_ids"] == [],
-                "unexpected Fights First, engagement or movement")
+                "unexpected Fights First, engagement, activation or movement")
+    if frame.viewer == B:
+        commit = tail[7]["payload"]
+        checkpoint = commit["checkpoint"]
+        co.pile.impact.check_phase(checkpoint, game, "fight")
+        require(commit["scoring_player_id"] == checkpoint["player_id"] == B
+                and commit["objective_control_record_id"] in tail[5]["payload"]["record_ids"],
+                "wrong player or objective for the end-turn checkpoint")
     transition = events[-5]["payload"]
     asked, notice = (e["payload"] for e in events[-2:])
     expected = dict(game_id=game, battle_round=2, active_player_id=A, completed_phase="fight", next_phase="command",
@@ -198,7 +219,7 @@ def check_history(events, before, frame):
             and type(payload["battle_round"]) is int and payload["battle_round"] == 2
             and payload["effect_kind"] == die["spec"]["roll_type"] == fight.consolidate.BLESSINGS
             and die["spec"]["actor_id"] == A and digest(payload["roll_state"]) == digest(fight.roll_state(events[-3]))
-            and payload["target_unit_instance_ids"] == [units[A]] and payload["idol_source_model_ids"] == [models[A]]
+            and payload["target_unit_instance_ids"] == targets and payload["idol_source_model_ids"] == [models[A]]
             and fight.distinct(ids) and co.rect.CHOICES[NEXT] in ids and ui["submission_kind"] == "finite"
             and ui["interaction_kind"] == "opportunity_window" and ui["constraints"]["candidate_option_ids"] == ids,
             "wrong unanswered Blessings offer")
