@@ -840,7 +840,7 @@ struct FLiveCoreUnshakeable
     FString SessionId, GameId, ViewerId, RequestId;
     FString TargetId, TargetName, ModelId, PlacedUnitId, UseId, DeclineId, Summary;
     // Nonempty only for a verified window outside the opening one-model review.
-    TArray<FString> OtherOptionIds;
+    TArray<FString> OtherOptionIds, OtherOptionLabels;
     int64 Revision = -1;
     uint64 ProjectionVersion = 0;
     int32 Cost = 0;

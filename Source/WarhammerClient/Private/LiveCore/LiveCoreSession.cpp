@@ -10090,6 +10090,7 @@ static bool CanSubmitOther(const FLiveCoreState& State, const FString& Viewer, c
 {
     const auto& Other = State.OtherUnshakeable;
     if (!Other || Other->OtherOptionIds.Num() < 2 || Other->OtherOptionIds.Num() != State.Options.Num() ||
+        Other->OtherOptionLabels.Num() != State.Options.Num() ||
         !State.BattleTurn || !Exact(State.BattleTurn->ActorId, Viewer) ||
         State.BattleTurn->ProjectionVersion != State.ProjectionVersion || State.BattleTurn->Revision != State.ProjectionRevision ||
         !Exact(State.BattleTurn->RequestId, State.RequestId) || !Exact(State.BattleTurn->SessionId, State.SessionId) ||
@@ -10104,7 +10105,7 @@ static bool CanSubmitOther(const FLiveCoreState& State, const FString& Viewer, c
     {
         const auto& Item = State.Options[I];
         if (!Item.bAvailable || Item.bRequiresUnshakeable || !Exact(Item.Id, Other->OtherOptionIds[I]) ||
-            !Exact(Item.Label, Exact(Item.Id, Decline) ? DeclineLabel : Name)) { return false; }
+            !Exact(Item.Label, Other->OtherOptionLabels[I])) { return false; }
     }
     return true;
 }
@@ -10131,7 +10132,7 @@ static TSharedPtr<const FLiveCoreUnshakeable> Read(const TSharedPtr<FJsonObject>
         !ExactStrings(Board, TEXT("selected_or_acting_entity_ids"), {}) || !ExactStrings(Board, TEXT("legal_candidate_refs"), {}) ||
         !ExactStrings(Board, TEXT("path_overlays"), {}) || !ExactStrings(Board, TEXT("measurement_overlays"), {}) ||
         !CommandInteraction(Request, State, true) || !Boolean(Payload, TEXT("finite"), bFinite) || !bFinite ||
-        Payload->Values.Num() != 3 || !CommandModes::TextField(Context, TEXT("timing_window_id"), Window) ||
+        !CommandModes::TextField(Context, TEXT("timing_window_id"), Window) ||
         Context->Values.Num() != 7 || !IsString(Context, TEXT("game_id"), *Game) || !MatchesInteger(Context, TEXT("battle_round"), Round) ||
         !IsString(Context, TEXT("player_id"), *Viewer) || !IsString(Context, TEXT("active_player_id"), *Turn) ||
         !IsString(Context, TEXT("phase"), TEXT("command")) || !IsString(Context, TEXT("trigger_kind"), TEXT("during_phase"))) { return {}; }
@@ -10139,7 +10140,15 @@ static TSharedPtr<const FLiveCoreUnshakeable> Read(const TSharedPtr<FJsonObject>
     const FString Participant = FString::Printf(TEXT("stratagem:command-stratagems:%s:%lld:%s:%s:")
         TEXT("gw-11e-phase17s-faction-stratagem-activation-2026-27:%s:phase:command"),
         *Game, static_cast<long long>(Round), *Turn, *Viewer, Activation);
-    if (!IsString(Payload, TEXT("timing_participant_id"), *Participant)) { return {}; }
+    // A timing participant polls its own record. Core can subsequently
+    // open a separate phase window without a participant. The window
+    // ID is viewer-specific and checked against each submitted context.
+    const bool bPhaseWindow = Payload->Values.Num() == 2;
+    if (bPhaseWindow)
+    {
+        if (!Exact(Turn, Viewer)) { return {}; }
+    }
+    else if (Payload->Values.Num() != 3 || !IsString(Payload, TEXT("timing_participant_id"), *Participant)) { return {}; }
 
     FLiveCoreUnshakeable Offer;
     Offer.SessionId = State.SessionId;
@@ -10150,6 +10159,7 @@ static TSharedPtr<const FLiveCoreUnshakeable> Read(const TSharedPtr<FJsonObject>
     Offer.ProjectionVersion = State.ProjectionVersion;
     const auto Units = Object(View, TEXT("unit_display_by_id"));
     TSet<FString> Targets;
+    int32 OtherRecords = 0;
     FString Catalog;
     for (int32 I = 0; I < Options.Num(); ++I)
     {
@@ -10166,10 +10176,26 @@ static TSharedPtr<const FLiveCoreUnshakeable> Read(const TSharedPtr<FJsonObject>
         }
         const auto Target = Object(Choice, TEXT("target_binding"));
         const auto Record = Object(Choice, TEXT("catalog_record"));
-        if (!Exact(Item.Label, Name) || Choice->Values.Num() != 5 ||
-            !IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) || !Null(Choice, TEXT("effect_selection")) ||
-            !Exact(OfferDigest(Object(Choice, TEXT("context"))), OfferDigest(Context)) ||
-            !ReadCost(Record, Offer.Cost) ||
+        if (Choice->Values.Num() != 5 || !IsString(Choice, TEXT("submission_kind"), TEXT("use_stratagem")) ||
+            !Exact(OfferDigest(Object(Choice, TEXT("context"))), OfferDigest(Context))) { return {}; }
+        if (bPhaseWindow && !IdentifiesChoice(Item))
+        {
+            // A phase poll can include unrelated catalog entries. Keep their
+            // existing finite actions, without representing them as this offer.
+            const auto Definition = Object(Record, TEXT("definition"));
+            FString Id, Label;
+            bool bDisabled = true;
+            if (!CommandModes::TextField(Definition, TEXT("stratagem_id"), Id) || Exact(Id, Stratagem) ||
+                !CommandModes::TextField(Definition, TEXT("name"), Label) || Label.Equals(Name, ESearchCase::IgnoreCase) ||
+                IsString(Object(Definition, TEXT("effect_payload")), TEXT("activation_profile_id"), Activation) ||
+                !Boolean(Record, TEXT("disabled"), bDisabled) || bDisabled || !Target || !Field(Choice, TEXT("effect_selection")) ||
+                !Item.Id.StartsWith(TEXT("use-stratagem:") + Id + TEXT(":target:"), ESearchCase::CaseSensitive) ||
+                (!Exact(Item.Label, Label) && !(Item.Label.StartsWith(Label + TEXT(" ("), ESearchCase::CaseSensitive) &&
+                    Item.Label.EndsWith(TEXT(")"))))) { return {}; }
+            ++OtherRecords;
+            continue;
+        }
+        if (!Exact(Item.Label, Name) || !Null(Choice, TEXT("effect_selection")) || !ReadCost(Record, Offer.Cost) ||
             !IsString(Target, TEXT("target_kind"), TEXT("friendly_unit")) || Target->Values.Num() != 3 ||
             !IsString(Target, TEXT("target_player_id"), *Viewer) || !String(Target, TEXT("target_unit_instance_id"), Offer.TargetId) ||
             !EntityId(Offer.TargetId) || !Exact(Item.Id, FString(Prefix) + Offer.TargetId)) { return {}; }
@@ -10189,7 +10215,7 @@ static TSharedPtr<const FLiveCoreUnshakeable> Read(const TSharedPtr<FJsonObject>
         Offer.UseIndex = I;
         Offer.UseId = Item.Id;
     }
-    if (Offer.DeclineId.IsEmpty() || Targets.Num() != Options.Num() - 1) { return {}; }
+    if (Offer.DeclineId.IsEmpty() || Targets.IsEmpty() || Targets.Num() + OtherRecords != Options.Num() - 1) { return {}; }
     // Core enumerates physical army components for friendly_unit. Verify the
     // same physical links even when the effect will resolve on a rules unit.
     TMap<FString, FString> RulesByUnit;
@@ -10260,7 +10286,11 @@ static TSharedPtr<const FLiveCoreUnshakeable> Read(const TSharedPtr<FJsonObject>
     if (!bOrdinaryPlaced || Options.Num() != 2 || Offer.ModelId.IsEmpty() || Round != 1 ||
         !Exact(Viewer, TEXT("player-a")) || !Exact(Turn, Viewer))
     {
-        for (const auto& Item : State.Options) { Offer.OtherOptionIds.Add(Item.Id); }
+        for (const auto& Item : State.Options)
+        {
+            Offer.OtherOptionIds.Add(Item.Id);
+            Offer.OtherOptionLabels.Add(Item.Label);
+        }
         return MakeShared<FLiveCoreUnshakeable>(MoveTemp(Offer));
     }
     const auto* Token = State.Models.FindByPredicate([&](const auto& Row) { return Exact(Row.Id, Offer.ModelId); });

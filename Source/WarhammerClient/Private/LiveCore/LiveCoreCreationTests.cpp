@@ -1698,7 +1698,8 @@ namespace LiveCoreUnshakeableTest
 {
 // Synthetic two-Warlord board and finite opportunity descriptor. The catalog
 // is reduced to fields used by the reader. The paid target is already issued.
-static FString Projection(bool bUse = true, bool bFree = true, bool bAnotherTarget = false)
+static FString Projection(bool bUse = true, bool bFree = true, bool bAnotherTarget = false,
+    bool bPhaseWindow = false, bool bMixed = false, bool bReverse = false)
 {
     FString Wire = LiveCoreAbilityModesTest::Projection(true);
     const int32 First = Wire.Find(TEXT(R"("decision_type":)"), ESearchCase::CaseSensitive);
@@ -1731,8 +1732,25 @@ static FString Projection(bool bUse = true, bool bFree = true, bool bAnotherTarg
         Ids.Add(Ids.Last().Replace(TEXT("court-a:fulgrim"), TEXT("court-a:guard")));
         Choices.Add(Choices.Last().Replace(TEXT("court-a:fulgrim"), TEXT("court-a:guard")));
     }
-    Wire = Wire.Left(First) + TEXT(R"("decision_type":"use_stratagem","payload":{"finite":true,"stratagem_context":CONTEXT,
-        "timing_participant_id":"stratagem:command-stratagems:game-test:1:player-a:player-a:gw-11e-phase17s-faction-stratagem-activation-2026-27:phase17s:stratagem:emperors-children:coterie-of-the-conceited:000010015003:phase:command"},
+    if (bPhaseWindow)
+    {
+        if (Ids.Num() != 2) { return {}; }
+        if (bMixed)
+        {
+            Ids.Add(Ids.Last().Replace(TEXT("000010015003"), TEXT("other")));
+            Choices.Add(Choices.Last().Replace(TEXT("000010015003"), TEXT("other"))
+                .Replace(TEXT("UNSHAKEABLE OPPONENTS"), TEXT("Another Stratagem")));
+        }
+        if (bReverse)
+        {
+            Choices.Swap(0, Choices.Num() - 1);
+            Ids.Swap(0, Ids.Num() - 1);
+        }
+    }
+    const FString Participant = bPhaseWindow ? TEXT("") : TEXT(R"(,
+        "timing_participant_id":"stratagem:command-stratagems:game-test:1:player-a:player-a:gw-11e-phase17s-faction-stratagem-activation-2026-27:phase17s:stratagem:emperors-children:coterie-of-the-conceited:000010015003:phase:command")");
+    Wire = Wire.Left(First) + TEXT(R"("decision_type":"use_stratagem","payload":{"finite":true,"stratagem_context":CONTEXT)") +
+        Participant + TEXT(R"(},
         "options":[)") + FString::Join(Choices, TEXT(",")) + TEXT("],") + Wire.Mid(Last);
     // Change variable-length identifiers only after splicing at First and Last.
     if (bAnotherTarget && bUse)
@@ -1745,6 +1763,12 @@ static FString Projection(bool bUse = true, bool bFree = true, bool bAnotherTarg
     Wire.ReplaceInline(TEXT(R"("viewer_player_id":"player-b")"), TEXT(R"("viewer_player_id":"player-a")"));
     Wire.ReplaceInline(TEXT(R"("actor_id":"player-b")"), TEXT(R"("actor_id":"player-a")"));
     Wire.ReplaceInline(TEXT(R"("command_points":1)"), TEXT(R"("command_points":2)"));
+    if (bPhaseWindow)
+    {
+        Wire.ReplaceInline(*FString::ChrN(64, TEXT('b')), *FString::ChrN(64, TEXT('c')));
+        Wire.ReplaceInline(TEXT("window-a"), TEXT("window-after-decline"));
+        Wire.ReplaceInline(TEXT(R"("session_revision":35)"), TEXT(R"("session_revision":40)"));
+    }
     return Wire;
 }
 
@@ -1785,6 +1809,27 @@ bool FLiveCoreUnshakeableOffer494Test::RunTest(const FString&)
         !State.HasAvailableOption(First->DeclineId) && State.FiniteOptionLabel(1).IsEmpty());
     InvalidateDecisionPresentation(State);
     TestTrue(TEXT("No stale options"), !State.Unshakeable && State.Options.IsEmpty());
+    Review.Cancel();
+    const FString FollowUp = LiveCoreUnshakeableTest::Projection(true, true, false, true);
+    if (!TestTrue(TEXT("Start a decline in the participant window"), Read(State, Wire) &&
+        Review.Begin(State, First->DeclineId))) { return false; }
+    TestTrue(TEXT("The next phase poll retires the old review and offers the same two actions"),
+        Read(State, FollowUp) && !Review.IsCurrent(State) && State.CurrentUnshakeable() &&
+        State.RequestId != First->RequestId && State.Unshakeable->Revision > First->Revision &&
+        State.FiniteOptionLabel(0) == TEXT("Decline (free)") && State.FiniteOptionLabel(1) == TEXT("Use (1 CP)"));
+    Review.Cancel();
+    TestTrue(TEXT("Either phase poll option can be reviewed"), Review.Begin(State, First->UseId) && Review.IsCurrent(State));
+    Review.Cancel();
+    TestTrue(TEXT("Decline remains free on the second window"), Review.Begin(State, First->DeclineId) && Review.IsCurrent(State));
+    Review.Cancel();
+    TestTrue(TEXT("Order is taken from the request"), Read(State, LiveCoreUnshakeableTest::Projection(
+        true, true, false, true, false, true)) && State.CurrentUnshakeable() &&
+        State.FiniteOptionLabel(0) == TEXT("Use (1 CP)") && State.FiniteOptionLabel(1) == TEXT("Decline (free)"));
+    TestTrue(TEXT("Other catalog entries and decline survive the combined phase offer"),
+        Read(State, LiveCoreUnshakeableTest::Projection(true, true, false, true, true, true)) && State.OtherUnshakeable &&
+        !State.CurrentUnshakeable() && State.Options.Num() == 3 && State.FiniteOptionLabel(0) == TEXT("Another Stratagem") &&
+        State.HasAvailableOption(First->UseId) && State.HasAvailableOption(First->DeclineId));
+    State = FLiveCoreState();
     const FString Waiting = Wire.Replace(TEXT(R"("viewer_player_id":"player-a")"), TEXT(R"("viewer_player_id":"player-b")"));
     TestTrue(TEXT("B cannot review A's offer"), Read(State, Waiting, ECoreProfile::Core494, TEXT("player-b")) &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && State.Options.IsEmpty() && !State.Unshakeable);
@@ -1923,6 +1968,12 @@ bool FLiveCoreUnshakeableInvalid494Test::RunTest(const FString&)
     Block(TEXT(R"("decision_type":"use_stratagem")"), TEXT(R"("decision_type":"other")"));
     Block(TEXT(R"("active_player_id":"player-a")"), TEXT(R"("active_player_id":"player-b")"));
     Block(TEXT(R"("battle_round":1)"), TEXT(R"("battle_round":2)"), true);
+    Block(TEXT(R"("timing_participant_id")"), TEXT(R"("unexpected_field")"));
+    const FString Phase = Projection(true, true, false, true);
+    TestTrue(TEXT("A null participant cannot masquerade as a phase poll"), Blocked(Phase.Replace(
+        TEXT(R"("finite":true)"), TEXT(R"("finite":true,"timing_participant_id":null)"))));
+    TestTrue(TEXT("A follow-up offer cannot change the price"), Blocked(Phase.Replace(
+        TEXT(R"("command_point_cost":1)"), TEXT(R"("command_point_cost":0)"))));
     Block(TEXT("game-test:1:player-a"), TEXT("other:1:player-a"));
     Block(TEXT("window-a"), TEXT("window-b"), true);
     Block(TEXT(R"("finite":true)"), TEXT(R"("finite":false)"));
