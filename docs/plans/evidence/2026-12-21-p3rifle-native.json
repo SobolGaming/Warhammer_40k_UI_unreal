@@ -1,0 +1,160 @@
+{
+  "dateUtc": "2026-12-21",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "0004360fd38ee3653d54056009a7c966a4269f44",
+  "criteria": "7f565521a1b2e98acdf84f765f9e3f74054c1548",
+  "runtimeSource": "af6e9e80c0cf3f0eecb7ef69deb7f747a8d59a7e",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1002691761,
+    "executableSha256": "d7859d45c37e0057c427759dd2fb161ecb1a3fbb15a0fcef2a5f5af61e505d78",
+    "inventory": {
+      "privatePath": ".local/development/p3rifle-outside-copy.json",
+      "sha256": "81ea4779f06aedb056de2246f1be4bf1b29d7af5d98f55f188f207755999f2a4"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p3rifle-package-result.json",
+      "sha256": "9d24c825b10334a4286f9d1ecdb356e8ddf489636e824ecf17309bb8bd190c49"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261221T093854Z-fc60ed80/uat-stdout.log",
+      "sha256": "75ec368376b1deb3cc25cd09b33e1ffe8b694aac3cf13d44789626531871cb29"
+    },
+    "startedUtc": "2026-12-21T09:38:54.6206189Z",
+    "finishedUtc": "2026-12-21T09:41:13.8178268Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p3rifle-offline.json",
+    "sha256": "7359aa5bacfa51e909178cd4b24ea400e80c85ec5fe12e187f3982be0771d0b9"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T094250Z-9e1500654bbf4ce58d0c7c7de7716bb3/result.json",
+        "sha256": "1f1a21f9e686ae7ab37f000583a1d4f040e1193e54adeb1fd791cdf13cf5b5bc"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T094303Z-ce7c3bd4c20d45aa85dd33bf800874f9/result.json",
+        "sha256": "a13fb819dc5110a38ebe3e42e241486593fc7f4d9e4e97c9692bf45ce0440c0a"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T094304Z-7c4096aa743d410d984332dd686416d0/receipt.json",
+        "sha256": "9a50cae6e3fc8918754996cedfa96ea464807aa06c80f683da2a9d865c20aed2"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 290,
+      "report": {
+        "privatePath": ".local/development/p3rifle-unit-20261221T094119Z/result.json",
+        "sha256": "1dcbe2b15a7ae686f5263e39d5d260b647b72d8fdf2325acb191b01e95a91992"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T094403Z-a7377926871c48589c0ef667a7320763/result.json",
+        "sha256": "87bea16465683fdbd5d6fdcf447130e95c4d952f526a298de7cc668e7d413669"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p3rifle-attach-result.json",
+        "sha256": "0b348b5665787be52ed6b79fbc1d2d320fbb03dc9b86c6c315e5ff68bea51e08"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T094347Z-aa484bcef2034682a8751f0801aeb426/receipt.json",
+        "sha256": "dd62ba94de689e2305149179c40cc876daaa5189ef12a5c1601cdfdb804b0b58"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261221T094430Z-a74e3e9935e64b35bad0736cbcf4a57f/result.json",
+        "sha256": "1e315aa11ba33b3d433ef1f69478830a0a3521f5bf5a0a313ae8ba5a57a8222a"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T094431Z-83ac4de3e07441f7933343136691f397/receipt.json",
+        "sha256": "a4152a3551eb8c2eba7e7c52c5845d66fa777eb35bd0760edb1247697bf83359"
+      }
+    },
+    "FullSquad494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p3rifle-ingress-20261221T094701Z/result.json",
+        "sha256": "360b1a4e78f0a5bca3af7b57e7a5b8dda6c8e63e7fb83c0e9647e3e31a40b251"
+      },
+      "resultSummary": "PASS - both players' histories confirm one Normal declaration with the selected two rifles, unchanged points and models, and A's unanswered weapon groups.",
+      "viewCheck": {
+        "privatePath": ".local/development/p3rifle-real-recovery-check.json",
+        "sha256": "03eee231722f1338d03765a2750dbb57f45de7f296912e3e26e14af801fed703"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261221T094533Z-b014c2e7f6504544951e3f42e37177bb/receipt.json",
+        "sha256": "7d23ea5530e138ee3362b63dccb28dc019bc2b885277392ed3ed9205d16b051b"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 984,
+    "report": {
+      "privatePath": ".local/development/p3rifle-verifier.json",
+      "sha256": "688d42eb59d2cf6fa04c641ad7b520c614c759265b99b613cfac12b516a752cd"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1538,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p3rifle-code.md",
+      "sha256": "0576d709ce13ef5f293761984d5b2f645286c2002f7dd66e93a4d21efbb65f89"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p3rifle-req.md",
+      "sha256": "002657521dc6cfa078a6d5010e66582e769c0d8499a9a460ed385440439e4df3"
+    }
+  },
+  "commands": [
+    "See docs/development/p3-rifle-inspection.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 on opt-in Core 49.4.0. Local focus in a five-rifle Normal declaration. No group resolution, automatic selections, targeting changes or Linux claim.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261221T094533Z-b014c2e7f6504544951e3f42e37177bb/stderr.log",
+      "sha256": "792b768012f361116588ea601a2f2f5d334563fc25e15368fccefcb288cc066b"
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}

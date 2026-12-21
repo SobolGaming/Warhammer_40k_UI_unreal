@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 568, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 569, 2026-12-21 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let A show a Normal Scout rifle's physical bearer on the board from its declaration row. When A clicks a current bearer, identify its row. Keep inspection independent of weapon selection, target and submission.
-- [ ] Use exact current model, declaration and player identities. Revoke stale controls after refresh and handoff. Test missing and contradictory references without inferring a bearer from the row number or coordinates.
-- [ ] Reuse the five eligible rifles and the two-rifle declaration in a real 49.4.0 game. Keep the original gameplay command intact.
+- [x] Let A show a Normal Scout rifle's physical bearer on the board from its declaration row. When A clicks a current bearer, identify its row. Keep inspection independent of weapon selection, target and submission.
+- [x] Use exact current model, declaration and player identities. Revoke stale controls after refresh and handoff. Test missing and contradictory references without inferring a bearer from the row number or coordinates.
+- [x] Reuse the five eligible rifles and the two-rifle declaration in a real 49.4.0 game. Keep the original gameplay command intact.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated full-squad regression.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated full-squad regression.
 - [ ] **P3-SEL8-V1 — Inspect both ways.** Check row-to-board and board-to-row identity. Inspect a different bearer with a draft. Check selection and zero submissions. Refresh, focus again and pass through both privacy curtains. Verify stale selections and A’s controls disappear for B.
 - [ ] **P3-SEL8-V2 — Preserve the draft.** Inspect another model with two rifles selected. Review and cancel. Recheck both choices, commit once and verify both public histories, HTTP 200, points and two unanswered groups.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p3-rifle-inspection.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Other weapons, group resolution and Linux remain open.
+
+### Windows verification
+
+[PR #139](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/139) uses runtime `af6e9e80c0cf3f0eecb7ef69deb7f747a8d59a7e` on Windows x64 with UE 5.8.3. Codex verified [all 1538 automated checks and both independent reviews](evidence/2026-12-21-p3rifle-native.json) on 2026-12-21 UTC. PASS - both players' histories confirm one Normal declaration with the selected two rifles, unchanged points and models, and A's unanswered weapon groups. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,002,691,761 bytes. The executable SHA-256 is `d7859d45c37e0057c427759dd2fb161ecb1a3fbb15a0fcef2a5f5af61e505d78`. After the [dedicated game setup](../development/p3-rifle-inspection.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p3rifle\af6e9e8\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-SKIP1 — Show which units will skip Shooting before ending the phase
 
