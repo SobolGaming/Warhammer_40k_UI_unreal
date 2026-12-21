@@ -9390,9 +9390,24 @@ bool FLiveCoreHeroicSingleAuthorityTest::RunTest(const FString&)
     };
     auto Str = [](const TCHAR* Id) { return MakeShared<FJsonValueString>(FString(Id)); };
     Block(TEXT("Turn and actor swapped"), View, TEXT("active_player_id"), Str(TEXT("player-a")));
+    Block(TEXT("Conflicting outer phase"), View, TEXT("current_battle_phase"), Str(TEXT("fight")));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    TestTrue(TEXT("A paid unit cannot become an ordinary choice for B"),
+        ReadSingle(Root, State, TEXT("player-b")) && State.Options.IsEmpty() && !State.HeroicCharge &&
+        State.DecisionPresentation == ELiveCoreDecisionPresentation::UnsupportedHeroicCharge);
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
     Block(TEXT("Wrong choice family"), Pending, TEXT("decision_type"), Str(TEXT("select_movement_unit")));
     Block(TEXT("Wrong local scope"), Pending->GetObjectField(TEXT("payload")), TEXT("active_player_id"), Str(TEXT("player-b")));
     Block(TEXT("Wrong acting unit"), Data, TEXT("unit_instance_id"), Str(TEXT("Alpha")));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Hero = Models->TryGetField(TEXT("m2"));
+    Models->RemoveField(TEXT("m2"));
+    TestTrue(TEXT("Missing model cannot bypass the payment and board check"),
+        !ReadSingle(Root, State) || (State.Options.IsEmpty() && !State.HeroicCharge));
+    Models->SetField(TEXT("m2"), Hero);
     Block(TEXT("Wrong target"), Data->GetObjectField(TEXT("eligibility_context"))->GetArrayField(TEXT("target_candidates"))[0]->AsObject(),
         TEXT("target_unit_instance_id"), Str(TEXT("Alpha")));
     Block(TEXT("Missing confirmation"), UI, TEXT("submission_variants"), MakeShared<FJsonValueNull>());

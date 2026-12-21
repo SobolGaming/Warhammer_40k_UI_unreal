@@ -1776,17 +1776,20 @@ public:
         if (State().HeroicCharge || Option.bRequiresHeroicCharge)
         {
             const TWeakPtr<const FLiveCoreHeroicCharge> Delivery = State().HeroicCharge;
+            TSharedPtr<SButton> Confirm;
             Buttons->AddSlot().FillWidth(1)
-            [SNew(SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
+            [SAssignNew(Confirm, SButton).ButtonStyle(Button(true)).ContentPadding(FMargin(4, 8)).HAlign(HAlign_Center)
                 .IsEnabled(State().CurrentHeroicCharge() != nullptr)
                 .OnClicked_Lambda([this, Delivery, Version = EditorVersion]()
                 {
                     const auto Offer = Delivery.Pin();
-                    if (Scene && Scene->Session && Version == EditorVersion && Offer)
+                    if (Scene && Scene->Session && Page == EPage::Orders && Version == EditorVersion &&
+                        EditorProjection == State().ProjectionVersion && Offer && Offer.Get() == State().CurrentHeroicCharge())
                     { Scene->Session->SubmitHeroicCharge(*Offer); }
                     return FReply::Handled();
                 })
                 [Label(TEXT("Confirm Charge"), 10, Ink, true)]];
+            ConsumeDoubleClicks(*Confirm);
             return;
         }
         TSharedPtr<SButton> Submit;
@@ -2474,7 +2477,7 @@ public:
 
     FReply ShowUnit(int32 Index, uint64 Version)
     {
-        if (!Scene || Version != EditorVersion || Scene->RenderedProjectionVersion != State().ProjectionVersion ||
+        if (!Scene || Page != EPage::Orders || Version != EditorVersion || Scene->RenderedProjectionVersion != State().ProjectionVersion ||
             !Scene->RenderedSession.Equals(State().SessionId, ESearchCase::CaseSensitive) ||
             !Scene->RenderedViewer.Equals(State().ViewerPlayerId, ESearchCase::CaseSensitive)) { return FReply::Handled(); }
 

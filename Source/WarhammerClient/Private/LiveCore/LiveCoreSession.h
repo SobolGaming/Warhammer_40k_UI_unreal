@@ -1365,7 +1365,7 @@ private:
     void CreateCanonicalSession();
     void HandleCreateReply(int32 Status, const FString& Response);
     void FetchPlayerMetadata(const FString& SessionId);
-    void PublishProjection(FLiveCoreState&& Candidate, bool bMissingShock = false);
+    void PublishProjection(FLiveCoreState&& Candidate, bool bMissingShock = false, bool bMissingHeroicRoll = false);
     void HandleExistingReply(int32 Status, const FString& Response, const FString& ExpectedSessionId);
     void BeginPlayerCommand(FPendingCommand&& Command);
     void SendPendingCommand();

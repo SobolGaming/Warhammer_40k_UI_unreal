@@ -29,10 +29,10 @@ struct FOpenRequestAttempt
 
 struct FLiveCoreSessionCreationTestAccess
 {
-    static void BindInterruptedCharge(FLiveCoreSession& Client)
+    static void BindInterruptedCharge(FLiveCoreSession& Client, const FString& Viewer = TEXT("player-a"))
     {
         Client.VerifiedGameId = TEXT("game-1");
-        Client.ExpectedViewerPlayerId = TEXT("player-a");
+        Client.ExpectedViewerPlayerId = Viewer;
     }
     static void MissingHistoryCredential(FLiveCoreSession& Client, FLiveCoreState&& Candidate)
     {
@@ -2174,6 +2174,30 @@ bool FLiveCoreHeroicSingleDispatchTest::RunTest(const FString&)
         LiveCoreProtocol::ECoreProfile::Core494) && State.CurrentHeroicCharge(); };
     if (!TestTrue(TEXT("Current interruption"), Deliver())) { return false; }
     const auto Old = State.HeroicCharge;
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto BlockDispatch = [&](const TCHAR* Label, const FString& Viewer)
+    {
+        Access::BindInterruptedCharge(Client.Get(), Viewer);
+        if (!LiveCoreHeroicTest::ReadSingle(Root, State, Viewer, LiveCoreProtocol::ECoreProfile::Core494)) { return false; }
+        Client->SelectOfferedOption(Old->UnitId);
+        return TestTrue(Label, !Client->SubmitHeroicCharge(*Old) && Attempts.IsEmpty() &&
+            State.Options.IsEmpty() && !State.HeroicCharge && !State.HasAvailableOption(Old->UnitId));
+    };
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("fight"));
+    if (!BlockDispatch(TEXT("Conflicting phase cannot send"), TEXT("player-a"))) { return false; }
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("charge"));
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-b"));
+    if (!BlockDispatch(TEXT("Wrong actor cannot send"), TEXT("player-b"))) { return false; }
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    Pending->SetStringField(TEXT("actor_id"), TEXT("player-a"));
+    const auto Models = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("authoritative"))
+        ->GetObjectField(TEXT("models_by_id"));
+    const auto Hero = Models->TryGetField(TEXT("m2"));
+    Models->RemoveField(TEXT("m2"));
+    if (!BlockDispatch(TEXT("Missing model cannot send"), TEXT("player-a"))) { return false; }
+    Models->SetField(TEXT("m2"), Hero);
     if (!TestTrue(TEXT("Redelivery"), Deliver())) { return false; }
     const auto Offer = State.HeroicCharge;
     Client->SubmitOption(Offer->UnitId);

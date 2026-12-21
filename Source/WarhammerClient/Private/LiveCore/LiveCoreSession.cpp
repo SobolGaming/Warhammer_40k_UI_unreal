@@ -5816,8 +5816,10 @@ bool Mentions(const FRow& View, const FRow& Pending, const TArray<TSharedPtr<FJs
     { return false; }
     // Core retains earlier uses in the ledger. A Fall Back interruption in
     // Movement, a later round or an ordinary Charge must keep its finite choices.
-    if (!IsString(Pending, TEXT("actor_id"), A) || !IsString(View, TEXT("current_battle_phase"), TEXT("charge")))
-    { return false; }
+    // A copy can disagree about the actor or phase. Inspect the issued unit
+    // and payment before relying on the outer fields to exclude this route.
+    const bool bInterrupted = IsString(Pending, TEXT("actor_id"), A) &&
+        IsString(View, TEXT("current_battle_phase"), TEXT("charge")) && IsString(View, TEXT("active_player_id"), B);
     int64 Round = 0;
     if (Revision(View, TEXT("battle_round"), Round) && Round > 1 &&
         MatchesInteger(Object(Pending, TEXT("payload")), TEXT("battle_round"), Round)) { return false; }
@@ -5831,7 +5833,11 @@ bool Mentions(const FRow& View, const FRow& Pending, const TArray<TSharedPtr<FJs
             (Boolean(Data, TEXT("take_to_the_skies"), bFlight) && bFlight);
     })) { return false; }
 
-    if (State.Models.Num() + State.UnplacedModelCount != 3) { return false; }
+    // If a battle model disappears while the three display cards remain,
+    // require the full board join below. A genuinely different roster keeps
+    // its existing finite controls.
+    const auto Display = Object(View, TEXT("model_display_by_id"));
+    if (State.Models.Num() + State.UnplacedModelCount != 3 && (!Display || Display->Values.Num() != 3)) { return false; }
     // Only distinguish a different unit when its identities agree. A broken
     // identity in this offer still has to pass through the strict reader.
     FString Unit;
@@ -5876,7 +5882,7 @@ bool Mentions(const FRow& View, const FRow& Pending, const TArray<TSharedPtr<FJs
             return true;
         }
     }
-    return bSelect && IsString(View, TEXT("active_player_id"), B);
+    return bSelect && bInterrupted;
 }
 
 bool Paid(const FRow& View, const FString& UnitId, const FString& RequestId)
@@ -14637,7 +14643,7 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         History->Choice = Retained.RollChoice.GetValue();
         History->Range = MoveTemp(Outcome.EventRange.GetValue());
     }
-    else if (Retained.bFightTargets && Retained.RollChoice)
+    else if ((Retained.bFightTargets || Retained.bHeroicCharge) && Retained.RollChoice)
     {
         // Keep the accepted receipt. An empty range cannot match the next
         // projection and must never cause an unscoped history fetch.
@@ -14734,15 +14740,17 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
         FetchRollOutcome(MoveTemp(Candidate), MoveTemp(History.GetValue()));
         return;
     }
-    PublishProjection(MoveTemp(Candidate), History && History->Choice.bFightUse);
+    PublishProjection(MoveTemp(Candidate), History && History->Choice.bFightUse,
+        History && !History->Choice.HeroicTargetId.IsEmpty());
 }
-void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissingShock)
+void FLiveCoreSession::PublishProjection(FLiveCoreState&& Candidate, bool bMissingShock, bool bMissingHeroicRoll)
 {
     const bool bHandoff = State.bHandoffPending;
     Candidate.bHandoffPending = false; Candidate.HandoffTargetPlayerId.Reset();
     State = MoveTemp(Candidate);
     if (bHandoff) { HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1; }
-    State.Status = bMissingShock ? TEXT("Core accepted the action. Battle-shock history unavailable.") :
+    State.Status = bMissingHeroicRoll ? TEXT("Core accepted the interrupted Charge selection. Roll history unavailable.") :
+        bMissingShock ? TEXT("Core accepted the action. Battle-shock history unavailable.") :
         State.FinalResult.IsSet() ? TEXT("Game complete. The final board is read-only.") :
         !State.RecordedCommandError.IsEmpty() ? TEXT("Core recorded a rejected command; authoritative state refreshed.") :
         State.bLastCommandHasOutcome && State.bLastCommandAccepted && State.AcceptedActionCount > 0
