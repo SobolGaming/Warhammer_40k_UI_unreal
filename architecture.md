@@ -153,6 +153,8 @@ The selected player projection may include `public_army_rosters` with the same t
 
 [Player markings](docs/development/p3-owner-markings.md) come from the visible placed model’s exact owner. Unknown owners use a neutral tint without stripes. Green selection overrides the color only. The stripe instances share the lifetime of the rendered board and stay separate from Core shapes, model picking and framing. The model inspector provides a key when these marks are available.
 
+[Defending Scouts](docs/development/p5-scout-allocation-494.md) receive position and wound labels only for a verified, current choice by player A on B’s second turn. Each caption belongs to one issued model ID on the visible board. These captions preserve option order and the existing submission path.
+
 [Shooting dice](docs/development/p5-shooting-dice-494.md) on Core 49.4.0 are display details for the player with the current Command Re-roll offer. The HUD reads the step and face from the current decision while B is shooting. A can be the acting player for an armour save. Keep both the issued actions and the generic path when a detail cannot be verified. The die gives no authority to infer a target, damage or success.
 
 [Target resolution order](docs/development/p5-target-order-494.md) permits enemy focus for the current split declaration’s two verified targets only. The submitted option remains bound to the acting player, current delivery and attack sequence. Core chooses the only weapon group for that enemy and supplies the hit rolls.
