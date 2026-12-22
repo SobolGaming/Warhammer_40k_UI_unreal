@@ -439,6 +439,10 @@ The draft uses the same ground editor, picker and advisory markers as deployment
 
 The [live check](Source/WarhammerClient/Private/LiveCore/LiveCoreDeepStrikeIntegrationTests.cpp) uses a [test-only roster variant](tests/migration/prepare_p4_ingress.py) with B solely in reserve. This avoids the blocked Overwatch window without modifying game state outside the public API. Client creation still uses the canonical roster.
 
+### Rapid Ingress at the end of Movement
+
+On opt-in Core 49.4.0, A can review and decline a Rapid Ingress request at the end of B’s second Movement phase. When Core first asks for the order of Fire Overwatch and Rapid Ingress, the HUD names both choices from the current participants and keeps the existing finite submission route. The projection reader checks the issued reaction, the separate parent and source steps, the missing trigger payload, explicitly null metadata and the catalog. The review uses the same delivery binding and single-key decline as Heroic Intervention. The client sends no target or placement. Core decides which reaction or phase follows.
+
 ### Optional Fire Overwatch
 
 During Movement, the responder can differ from the active player. Only the authenticated responder can answer a [declinable end-phase request](https://github.com/SobolGaming/Warhammer_40k_AI/blob/c343c5b43614dfe6b2c42a50818c38dbdf8d98d1/docs/ADAPTER_DECISION_CONTRACT.md#L2222). The session privately binds the authenticated metadata game ID across opening, refresh and handoff. A mismatched game cannot publish a projection. The parser checks the duplicated proposal and handler payload, timing, actor, catalog target type and complete parameterized option. It retains a small immutable offer per snapshot. Slate holds a weak reference. Replacing or invalidating a snapshot disallows submission from the old control.
