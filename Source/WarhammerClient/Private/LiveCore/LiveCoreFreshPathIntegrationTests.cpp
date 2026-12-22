@@ -584,13 +584,12 @@ private:
         const bool bArrival = Current && Same(Current->Decision.Request, Placement);
         const TCHAR* Owner = bTurnB ? B : A;
         const TCHAR* Actor = Current ? Current->Decision.Player : bReaction ? (bTurnB ? A : B) : Owner;
-        // The optional readers cover Scout defenders only. A casualty retires
-        // the full-board die detail, and any prior damage retires the Scout captions.
+        // Allocation captions still require undamaged Scouts and no earlier damage.
         const bool bOwnAllocation = Current && Same(Current->Decision.Request, Allocate) && Same(Viewer, Actor) &&
             (Stop != EStop::SplitEnd || (bSecondPool && !DeepPool.Lost));
-        // Only B's Scout reply has optional die detail.
+        // Both defending units get save details until a casualty changes the board.
         const bool bOwnDie = !FiresReserve(Stop) && Current && Same(Current->Decision.Request, Reroll) && Same(Viewer, Actor) &&
-            (Stop != EStop::SplitEnd || (State.Models.Num() == 14 && (Same(Actor, B) || bSecondPool)));
+            (Stop != EStop::SplitEnd || State.Models.Num() == 14);
         if (Stop == EStop::OpeningRound || !Later.IsEmpty())
         {
             const FString Header = FString::Printf(TEXT("PLAYER %s   /   R%d   /   TURN %s   /   ACT %s"),
@@ -1443,8 +1442,9 @@ private:
             const int32 Selected = DeepPool.Selected.Num() + ScoutPool.Selected.Num();
             Test->AddInfo(FString::Printf(TEXT("SplitEnd494 PASS deep_first=1 committed=%d declines=%d allocations=%d ")
                 TEXT("deep_losses=%d scout_losses=%d deep_survivors=%d scout_survivors=%d ")
-                TEXT("cp_each=5 vp_each=0 movement_unanswered=1"),
-                Completed, Completed - ResolveActionCount - Selected, Selected, DeepPool.Lost, ScoutPool.Lost, Deep, Scouts));
+                TEXT("cp_each=5 vp_each=0 movement_unanswered=1 deep_saves=%d"),
+                Completed, Completed - ResolveActionCount - Selected, Selected, DeepPool.Lost, ScoutPool.Lost, Deep, Scouts,
+                DeepPool.Armour));
             return Finish(nullptr);
         }
         Test->AddInfo(FString::Printf(TEXT("Checked die details for hit (%d), wound (%d) and armour save (%d) offers."),
