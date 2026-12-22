@@ -101,6 +101,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5resolve494-client-executable.txt -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5resolve494-native.json) and [P5-MATRIX3-V1 and V2](../plans/evidence/2026-12-22-p5resolve494-visible.json) passed. Reproduction is optional.
+
 ## P5-MATRIX3-V1 — Inspect both targets
 
 1. Enter the printed ID and choose **Open as B**. Check round two, B’s turn, 14 placed models, 4 CP and 0 VP each. Verify the first target is **CORE Deep Strike Unit** with three models and the second is **CORE Intercessor-like Infantry** with five.
