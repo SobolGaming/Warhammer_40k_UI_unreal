@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 639, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 640, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-MATRIX2 — Assign Scout rifles to two different enemies
+
+[PR #162](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/162) merged at 2026-12-22 08:44:03 UTC as `cdf234fec1d7cf157424c68b2e82d44f7e15a045`. Branch `codex/p5-split-fire-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Accept A’s Hold fire when only two rifles have a shot. Show B the two legal enemy units in the second-round Scout declaration when both of A’s reserve units have arrived. Keep the vehicle and any excluded rifle and target pairs unavailable with their reasons. Use only current Core candidates.
+- [ ] Allow a different target per rifle. Let the player change or remove a target, inspect the bearer, review the assignments together, cancel or use explicit Hold fire. Prevent duplicate weapons, unavailable pairs and stale choices. Preserve the single-target path.
+- [ ] Submit exactly the reviewed assignments in issued weapon order. Check the two public histories and the two-target resolution offer. Do not choose the order automatically.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live split declaration with the closer Deep Strike formation.
+- [ ] **P5-MATRIX2-V1 — Change targets.** [Prepare an independent game](../development/p5-split-fire-494.md#dedicated-game). Inspect the exclusions, change a rifle’s target, remove it, review two rifles and cancel. Check Refresh, handoff and both unchanged histories.
+- [ ] **P5-MATRIX2-V2 — Declare split fire.** Review a rifle against each eligible enemy, confirm once and check the two targets offered for resolution. Check A’s waiting view and [verify both histories](../development/p5-split-fire-494.md#p5-matrix2-v2--declare-split-fire) before stopping the host.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p5-split-fire-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 and opt-in Core 49.4.0. B’s five Scout rifles in round two against Scouts and a Deep Strike squad, with an unavailable vehicle. Resolution order, subsequent dice, other weapons and Linux are outside this check.
 
 ## P7-WATCH3 — Let spectators read released secondary missions during setup
 
