@@ -654,7 +654,10 @@ public:
                     if (V.DecisionPresentation == ELiveCoreDecisionPresentation::CoteriePledge)
                     { return FText::FromString(ReviewingPledge.Matches(V) ? TEXT("Review pledge") : TEXT("Coterie pledge")); }
                     if (LiveCoreProtocol::CanDeclineInsaneBravery(V))
-                    { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Insane Bravery")); }
+                    {
+                        if (ReviewingStratagem.MatchesInsaneBravery(V)) { return FText::FromString(TEXT("Review Insane Bravery")); }
+                        return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Insane Bravery"));
+                    }
                     if (LiveCoreProtocol::CanDeclineRapidIngress(V))
                     {
                         if (ReviewingStratagem.MatchesRapidIngress(V)) { return FText::FromString(TEXT("Review Rapid Ingress")); }
@@ -786,10 +789,20 @@ public:
                             const auto& Offer = *Value.InsaneBravery;
                             const FString Leader = FString::Printf(TEXT("%s    /    %d of %d wounds remaining\n"),
                                 *Offer.UnitName, Offer.Wounds.Remaining, Offer.Wounds.Starting);
+                            if (ReviewingStratagem.MatchesInsaneBravery(Value))
+                            {
+                                return FText::FromString(Leader + TEXT("Spend 1 CP to pass this Leader's Battle-shock test automatically?\n")
+                                    TEXT("Once per battle. Core checks the target and cost. Cancel to go back."));
+                            }
                             if (ReviewingStratagem.Matches(Value))
                             {
                                 return FText::FromString(Leader + TEXT("Decline Insane Bravery for 0 CP?\n")
                                     TEXT("Core resolves Battle-shock. Cancel to go back."));
+                            }
+                            if (LiveCoreProtocol::ReviewableInsaneBravery(Value))
+                            {
+                                return FText::FromString(Leader + TEXT("B's Command phase. Use once per battle to pass this Leader's ")
+                                    TEXT("Battle-shock test automatically for 1 CP, or decline for 0 CP."));
                             }
                             return FText::FromString(Leader + FString::Printf(
                                 TEXT("B's Command phase. Insane Bravery automatically passes a Battle-shock test for a base cost of %d CP.\n")
@@ -2730,22 +2743,27 @@ public:
 
     FLiveCoreStratagemReview ReviewingStratagem;
 
-    enum class EStratagemAction : uint8 { Review, ReviewFray, ReviewRapid, Cancel, Confirm, ConfirmFray, ConfirmRapid, Decline };
+    enum class EStratagemAction : uint8
+    {
+        Review, ReviewFray, ReviewRapid, ReviewBravery, Cancel, Confirm, ConfirmFray, ConfirmRapid, ConfirmBravery, Decline
+    };
 
     FReply StratagemAction(EStratagemAction Action, uint64 Version)
     {
         if (!Scene || !Scene->Session || Version != EditorVersion || EditorProjection != State().ProjectionVersion ||
             (!LiveCoreProtocol::ReviewableStratagem(State()) && !LiveCoreProtocol::CanReviewDecline(State())))
         { return FReply::Handled(); }
-        if ((Action == EStratagemAction::ReviewRapid || Action == EStratagemAction::ConfirmRapid) && Page != EPage::Orders)
+        if ((Action == EStratagemAction::ReviewRapid || Action == EStratagemAction::ConfirmRapid ||
+            State().InsaneBravery) && Page != EPage::Orders)
         { return FReply::Handled(); }
         const bool bConfirm = Action == EStratagemAction::Confirm || Action == EStratagemAction::ConfirmFray ||
-            Action == EStratagemAction::ConfirmRapid;
+            Action == EStratagemAction::ConfirmRapid || Action == EStratagemAction::ConfirmBravery;
         if ((bConfirm || Action == EStratagemAction::Cancel) != ReviewingStratagem.Matches(State()))
         { return FReply::Handled(); }
         if (bConfirm)
         {
             if ((Action == EStratagemAction::ConfirmFray) != ReviewingStratagem.MatchesIntoTheFray(State()) ||
+                (Action == EStratagemAction::ConfirmBravery) != ReviewingStratagem.MatchesInsaneBravery(State()) ||
                 (Action == EStratagemAction::ConfirmRapid) != ReviewingStratagem.MatchesRapidIngress(State()))
             { return FReply::Handled(); }
             ReviewingStratagem.Confirm(*Scene->Session);
@@ -2759,6 +2777,10 @@ public:
             return FReply::Handled();
         }
         if (Action == EStratagemAction::Cancel) { ReviewingStratagem.Cancel(); }
+        else if (Action == EStratagemAction::ReviewBravery)
+        {
+            if (!ReviewingStratagem.BeginInsaneBravery(State())) { return FReply::Handled(); }
+        }
         else if (Action == EStratagemAction::ReviewRapid)
         {
             if (!ReviewingStratagem.BeginRapidIngress(State())) { return FReply::Handled(); }
@@ -2799,11 +2821,13 @@ public:
                 // occupies the first slot when no paid target is available.
                 const bool bPaid = ReviewingStratagem.MatchesIntoTheFray(State());
                 const bool bRapid = ReviewingStratagem.MatchesRapidIngress(State());
-                const bool bCancelLast = !bPaid && !bRapid && (LiveCoreProtocol::ReviewableIntoTheFray(State()) ||
-                    LiveCoreProtocol::ReviewableRapidIngress(State()));
+                const bool bBravery = ReviewingStratagem.MatchesInsaneBravery(State());
+                const bool bCancelLast = !bPaid && !bRapid && !bBravery && (LiveCoreProtocol::ReviewableIntoTheFray(State()) ||
+                    LiveCoreProtocol::ReviewableRapidIngress(State()) || LiveCoreProtocol::ReviewableInsaneBravery(State()));
                 if (!bCancelLast) { Choice(TEXT("Cancel"), EStratagemAction::Cancel, false); }
                 if (bPaid) { Choice(TEXT("Confirm Into the Fray • 2 CP"), EStratagemAction::ConfirmFray, true); }
                 else if (bRapid) { Choice(TEXT("Confirm target • Spend 1 CP"), EStratagemAction::ConfirmRapid, true); }
+                else if (bBravery) { Choice(TEXT("Confirm Insane Bravery • 1 CP"), EStratagemAction::ConfirmBravery, true); }
                 else { Choice(TEXT("Confirm decline • 0 CP"), EStratagemAction::Confirm, true); }
                 if (bCancelLast) { Choice(TEXT("Cancel"), EStratagemAction::Cancel, false); }
             }
@@ -2813,6 +2837,8 @@ public:
                 { Choice(TEXT("Review Into the Fray • 2 CP"), EStratagemAction::ReviewFray, true); }
                 if (LiveCoreProtocol::ReviewableRapidIngress(State()))
                 { Choice(TEXT("Review target • 1 CP"), EStratagemAction::ReviewRapid, true); }
+                if (LiveCoreProtocol::ReviewableInsaneBravery(State()))
+                { Choice(TEXT("Review Insane Bravery • 1 CP"), EStratagemAction::ReviewBravery, true); }
                 Choice(TEXT("Review decline • 0 CP"), EStratagemAction::Review, false);
             }
             return;

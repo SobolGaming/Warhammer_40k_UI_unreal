@@ -812,11 +812,14 @@ struct FLiveCoreDeclineOffer
     TSharedPtr<const FLiveCoreStratagemBinding> Binding = nullptr;
 };
 
+struct FLiveCoreBraveryBinding;
 struct FLiveCoreInsaneBraveryOffer : FLiveCoreDeclineOffer
 {
     FString GameId, UnitId, ModelId, UnitName;
     FLiveCoreWounds Wounds{};
     int32 BaseCost = 0;
+    // Keep the paid proposal separate from the free decline and generic reaction bindings.
+    TSharedPtr<const FLiveCoreBraveryBinding> AutoPass;
 };
 
 struct FLiveCoreRapidBinding;
@@ -1329,6 +1332,8 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
 bool CanReviewPledge(const FLiveCoreState& State);
 bool ParsePledgeQuantity(const FString& Text, int64& OutQuantity);
 bool CanDeclineInsaneBravery(const FLiveCoreState& State);
+const FLiveCoreStratagemTarget* ReviewableInsaneBravery(const FLiveCoreState& State);
+FString MakeInsaneBravery(const FLiveCoreState& State, const FLiveCoreInsaneBraveryOffer& Offer, const FString& CommandId);
 bool CanDeclineRapidIngress(const FLiveCoreState& State);
 const FLiveCoreStratagemTarget* ReviewableRapidIngress(const FLiveCoreState& State);
 FString MakeRapidIngress(const FLiveCoreState& State, const FLiveCoreRapidIngressOffer& Offer, const FString& CommandId);
@@ -1457,6 +1462,7 @@ private:
     bool SubmitPledge(const FLiveCorePledgeOffer& Offer, int64 Quantity);
     friend class FLiveCoreStratagemReview;
     bool SubmitStratagemDecline(const FLiveCoreDeclineOffer& Offer, bool bReviewedDecline);
+    bool SubmitInsaneBravery(const FLiveCoreInsaneBraveryOffer& Offer);
     bool SubmitIntoTheFray(const FLiveCoreHeroicOffer& Offer);
     bool SubmitRapidIngress(const FLiveCoreRapidIngressOffer& Offer);
     bool SubmitStratagemUse(const FLiveCoreDeclineOffer& Offer);
@@ -1490,6 +1496,7 @@ private:
         bool bUnshakeable = false;
         bool bIntoTheFray = false;
         bool bInsaneBraveryDecline = false;
+        bool bInsaneBraveryUse = false;
         TSharedPtr<const FLiveCoreRapidIngressOffer> RapidTarget;
         bool bRapidIngressDecline = false;
         bool bHeroicDecline = false;
@@ -1547,6 +1554,7 @@ private:
     // Only the target viewer's metadata/projection may establish this minimum.
     int64 HandoffMinimumRevision = -1;
 #if WITH_DEV_AUTOMATION_TESTS
+    friend class FLiveCorePaidBravery494Test;
     friend class FLiveCoreRapidTarget494Test;
     friend class FLiveCoreRapidPlacement494Test;
     friend class FLiveCoreReturnPanelTest;

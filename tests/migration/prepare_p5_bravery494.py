@@ -4,7 +4,8 @@
 --prepare-decline <private path> also declines that offer once if reached.
 --offer <private path> checks that both views still show the original unanswered offer.
 --verify <private path> checks the decline or confirms a game with no offer.
-The two checks only read both players' views, event histories and the receipt.
+--verify-paid <private path> checks one paid use by B in the Unreal client.
+All three checks only read both players' views, event histories and the receipt.
 Every preparation creates one new game. No command retry or resume.
 """
 
@@ -600,6 +601,192 @@ def verify(saved, *, unanswered=False):
     return facts
 
 
+def paid_ledgers(view, events, spend, use):
+    tx = dict(transaction_id=use["command_point_transaction_id"], player_id=B, battle_round=1, amount=-1,
+              source_id=use["use_id"], source_kind="stratagem_spend", cap_exempt=False)
+    same(spend, dict(player_id=B, battle_round=1, requested_amount=1, applied_amount=1, status="applied",
+                     source_id=tx["source_id"], source_kind=tx["source_kind"], transaction=tx, insufficient_reason=None),
+         "wrong CP spend")
+    # The saved history starts during A's Shooting. It includes B's Command start and both public gains.
+    ledgers = view["public_command_point_ledgers"]
+    require(len(ledgers) == 2 and {row["player_id"] for row in ledgers} == set(PLAYERS), "wrong CP players")
+    keys, gains = set(), []
+    for player in PLAYERS:
+        ledger, = (row for row in ledgers if row["player_id"] == player)
+        entries = ledger["transactions"]
+        same(ledger["command_points"], 2 if player == A else 1, "wrong final CP")
+        require(len(entries) == (2 if player == A else 3), "extra or missing CP transaction")
+        for item in entries:
+            key = item["transaction_id"]
+            require(key.strip() and key not in keys, "duplicate CP transaction")
+            keys.add(key)
+        for actor, item in zip(PLAYERS, entries):
+            source = dict(player_id=player, battle_round=1, source_kind="command_phase_start",
+                          source_id="gw-11e-core-rules:command-phase:gain-core-cp:round-01:active-" + actor)
+            same(item, dict(source, amount=1, cap_exempt=True, transaction_id=item["transaction_id"]), "wrong CP credit")
+        gains.append(dict(source, requested_amount=1, applied_amount=1, status="applied", capped_reason=None,
+                          transaction=entries[1]))
+        if player == B:
+            same(entries[-1], tx, "unmatched CP transaction")
+    same(payloads(events, "command_points_gained"), gains, "unmatched public CP gains")
+    same(view["public_victory_point_ledgers"], [dict(player_id=p, victory_points=0, transactions=[]) for p in PLAYERS],
+         "unexpected score")
+
+
+def paid_command(view, events, asked, record, accepted, spend, use, registered):
+    ctx = bravery_request(asked, view["game_id"])
+    issued = asked["payload"]["proposal_request"]
+    rule = issued["catalog_record"]["definition"]
+    source = "gw-11e-core-stratagems:core:insane-bravery"
+    require(rule["source_id"] == source and rule["effect_payload"] is None and use["use_id"].strip()
+            and re.fullmatch("view-record-" + ow.SHA, record["record_id"]), "wrong paid source or record")
+    same(record["request"], asked, "wrong paid request")
+    ids = dict(request_id=asked["request_id"], result_id=record["result"]["result_id"])
+    require(re.fullmatch("view-request-" + ow.SHA, ids["request_id"])
+            and re.fullmatch("view-result-" + ow.SHA, ids["result_id"]), "invalid paid decision identities")
+    binding = dict(target_kind="friendly_unit", target_player_id=B, target_unit_instance_id=UNIT[B])
+    bound = dict(proposal_kind=ow.KIND, context=ctx, catalog_record=issued["catalog_record"],
+                 target_binding=binding, effect_selection=None)
+    same(record["result"], dict(ids, actor_id=B, decision_type=ow.REACTION, selected_option_id=ow.SUBMIT,
+                                payload=dict(proposal=bound)), "wrong paid choice")
+    same(accepted, dict(ids, proposal=bound), "wrong accepted binding")
+    paid = dict(ids, use_id=use["use_id"], player_id=B, active_player_id=B, battle_round=1, phase="command",
+                stratagem_id="insane-bravery", source_id=source, timing_window_id=ctx["timing_window_id"],
+                selected_option_id=ow.SUBMIT, target_binding=binding, targeted_unit_instance_ids=[UNIT[B]],
+                affected_unit_instance_ids=[UNIT[B]], command_point_cost=1, command_point_modifier_ids=[],
+                command_point_modifier_source_ids=[], command_point_transaction_id=use["command_point_transaction_id"],
+                handler_id="core:insane-bravery", effects_resolved=True, unresolved_reason=None,
+                effect_selection=None, effect_payload=None)
+    same(use, paid, "wrong stratagem use")
+    same(view["public_stratagem_use_records"], [paid], "wrong projected use")
+    paid_ledgers(view, events, spend, use)
+    effect = registered["persisting_effect"]
+    require(effect["effect_id"].strip(), "missing registered effect")
+    same(effect, dict(effect_id=effect["effect_id"], source_rule_id=source, owner_player_id=B,
+                      target_unit_instance_ids=[UNIT[B]], started_battle_round=1, started_phase="command",
+                      expiration=dict(expiration_kind="end_phase", battle_round=1, phase="command", player_id=B),
+                      effect_payload=dict(effect_kind="battle_shock_auto_pass", stratagem_use_id=paid["use_id"])),
+         "wrong auto-pass effect")
+    same(registered, dict(game_id=view["game_id"], player_id=B, battle_round=1, phase="command",
+                          stratagem_use=paid, persisting_effect=effect), "unmatched registration")
+    return effect
+
+
+def paid_shock(turn, effect, snapshot, tested, die, automatic, modifiers, resolved, completed):
+    scope = dict(turn, phase="command")
+    strength = dict(player_id=B, unit_instance_id=UNIT[B], starting_model_count=1, current_model_count=1,
+                    single_model_starting_wounds=5, single_model_wounds_remaining=2,
+                    is_below_starting_strength=True, is_at_half_strength=False, is_below_half_strength=True)
+    candidate = dict(unit_instance_id=UNIT[B], component_unit_instance_ids=[UNIT[B]], is_battle_shocked=False,
+                     eligibility_reasons=["at_or_below_half_strength"], forced_test_applications=[],
+                     below_half_strength_context=strength)
+    same(snapshot, dict(scope, battle_shock_phase_start_unit_ids=[], battle_shock_candidate_inventory=[candidate]),
+         "wrong Battle-shock candidate")
+    req = tested["battle_shock_test_request"]
+    shock = resolved["battle_shock_result"]
+    require(re.fullmatch("view-request-" + ow.SHA, req["request_id"])
+            and re.fullmatch("view-result-" + ow.SHA, shock["result_id"])
+            and re.fullmatch("view-roll-" + ow.SHA, die["roll_id"]), "invalid Battle-shock identity")
+    spec = req["spec"]
+    same(spec, dict(actor_id=UNIT[B], roll_type="battle_shock_roll", expression=dict(quantity=2, sides=6, modifier=0),
+                    reason="Battle-shock test for " + UNIT[B], reroll_forbidden_rule_ids=[]), "wrong Battle-shock dice")
+    same(req, dict(request_id=req["request_id"], game_id=turn["game_id"], battle_round=1, player_id=B,
+                   unit_instance_id=UNIT[B], leadership_target=5, reason="command_phase_required",
+                   below_half_strength_context=strength, spec=spec), "wrong Battle-shock test")
+    base = dict(scope, source_kind="command_battle_shock")
+    same(tested, dict(base, battle_shock_test_request=req), "wrong test scope")
+    # 49.4 records fixed sixes before the explicit auto-pass. Never treat a natural 12 as evidence.
+    same(die, dict(roll_id=die["roll_id"], spec=spec, source="fixed", values=[6, 6], total=12), "wrong fixed roll")
+    same(automatic, dict(scope, unit_instance_id=UNIT[B], persisting_effect=effect), "unmatched auto-pass")
+    same(modifiers, dict(tested, phase_start_battle_shocked_unit_ids=[], battle_shock_modifier_applications=[]),
+         "unexpected test modifiers")
+    roll = dict(original_result=die, current_values=[6, 6], current_total=12, rerolls=[], result_override=None)
+    raw = dict(roll_id=die["roll_id"], roll_type="battle_shock_roll", value=12, component_values=[6, 6], result_override=None)
+    modified = dict(unmodified=raw, intrinsic_offset=0, modifiers=[], unbounded_value=12,
+                    modified_value=12, final_value=12, applied_modifier_ids=[])
+    same(shock, dict(result_id=shock["result_id"], request=req, roll_state=roll, modified_roll=modified,
+                     passed=True, total=12, leadership_target=5), "wrong test outcome")
+    same(resolved, dict(base, battle_shock_result=shock, auto_passed=True, state_update="not_required",
+                        cleared_battle_shocked_unit_ids=[]), "missing automatic pass or changed state")
+    same(completed, dict(scope, battle_shock_test_count=1, battle_shock_results=[shock],
+                         completed_battle_shock_test_request_ids=[req["request_id"]]), "unmatched test completion")
+
+
+def paid_history(events, original, stop, view):
+    count = stop["revision"] - original["revision"]
+    prior, after = events[:count], events[count:]
+    require(after and digest(prior) == stop["history"] and prior[-1]["event_type"] == "decision_requested"
+            and len({e["event_id"] for e in events}) == len(events)
+            and all(re.fullmatch("view-event-" + ow.SHA, e["event_id"]) for e in events),
+            "expected one answer after the saved offer")
+    asked = prior[-1]["payload"]
+    require(check_damage(prior) == 2 and not any(e["event_type"] in (
+        "command_points_spent", "stratagem_used", "stratagem_target_proposal_accepted",
+        "insane_bravery_auto_pass_registered", "battle_shock_test_requested", "battle_shock_test_auto_passed",
+        "battle_shock_test_resolved") for e in prior), "unexpected paid baseline")
+    rolls = check_shot(prior, original, view["game_id"])
+    board(view, 2)
+    oc = view["model_display_by_id"][MODEL[B]]["current_characteristics"]["OC"]
+    require(oc["redaction"]["hidden"] is False and oc["characteristic"] == "objective_control"
+            and type(oc["final"]) is int and oc["final"] == 1, "wrong Leader objective control")
+    # Mission checkpoints are viewer scoped. Never compare their number, revisions or identities across players.
+    auxiliary = {"timing_window_opened", "timing_window_resolved", "end_boundary_objective_control_determined",
+                 "primary_scoring_commit_checkpoint_recorded", "primary_mission_boundary_checkpoint_recorded"}
+    path = [e for e in after if e["event_type"] not in auxiliary]
+    require([e["event_type"] for e in path] == [
+        "decision_recorded", "stratagem_target_proposal_accepted", "command_points_spent", "stratagem_used",
+        "insane_bravery_auto_pass_registered", "battle_shock_step_snapshot_created", "battle_shock_test_requested",
+        "dice_rolled", "battle_shock_test_auto_passed", "battle_shock_modifier_applications_recorded",
+        "battle_shock_test_resolved", "battle_shock_step_completed", "battle_phase_completed",
+        "movement_phase_entered", "decision_requested"] and after[0] is path[0] and after[-1] is path[-1],
+        "wrong paid Command path")
+    rows = [e["payload"] for e in path]
+    effect = paid_command(view, prior, asked, *rows[:5])
+    turn = dict(game_id=view["game_id"], active_player_id=B, battle_round=1)
+    paid_shock(turn, effect, *rows[5:12])
+    for commit in payloads(after, "primary_scoring_commit_checkpoint_recorded"):
+        evidence = commit["checkpoint"]
+        require(evidence["player_id"] == original["viewer"] == B and evidence["game_id"] == view["game_id"]
+                and evidence["phase"] == "command" and evidence["battle_shocked_unit_instance_ids"] == [],
+                "wrong scoring checkpoint owner or Battle-shock state")
+    same(rows[-3], dict(turn, completed_phase="command", next_phase="movement", phase_body_status="command_phase_complete"),
+         "wrong Command completion")
+    same(rows[-2], dict(turn, phase="movement"), "wrong Movement entry")
+    pending = view["pending_decision"]
+    same(rows[-1], ow.decision(pending), "wrong pending Movement request")
+    require(view["stage"] == "battle" and view["active_player_id"] == pending["actor_id"] == B
+            and view["current_setup_step"] is None and view["current_battle_phase"] == "movement"
+            and type(view["battle_round"]) is int and view["battle_round"] == 1
+            and view["pending_proposal"] is None and view["nested_interaction_requests"] == []
+            and pending["decision_type"] == MOVE and pending["is_parameterized"] is False
+            and re.fullmatch("view-request-" + ow.SHA, pending["request_id"])
+            and pending["request_id"] not in {r["request_id"] for r in payloads(prior, "decision_requested")},
+            "expected B's first unanswered Movement request")
+    same(pending["payload"], dict(turn, phase="movement", source_rule_id="gw-11e-core-rules:movement-phase:move-units-step"),
+         "wrong Movement turn")
+    option, = pending["options"]
+    require(option["option_id"] == UNIT[B], "wrong Movement unit")
+    same(option["payload"], dict(unit_instance_id=UNIT[B], component_unit_instance_ids=[UNIT[B]],
+                                 model_instance_ids=[MODEL[B]], unit_location="battlefield"), "wrong Movement models")
+    return dict(status="paid", rolls=rolls, wounds=2, objective_control=1, auto_passed=True,
+                cp_spent=1, cp=[2, 1], vp=[0, 0], pending=MOVE)
+
+
+def verify_paid(saved):
+    validate_receipt(saved)
+    require(saved["status"] == "offer", "no offer in this game")
+    session, facts = saved["session_id"], {}
+    for viewer in PLAYERS:
+        original = saved["baseline"][viewer]
+        row, view = read(session, viewer)
+        require(row["state"] == "active" and 0 < row["revision"] - original["revision"] <= 500,
+                "terminal, stale or oversized paid history")
+        events = ow.multi.viewer_events(session, viewer, original, row, view)
+        facts[viewer] = paid_history(events, original, saved["stop"][viewer], view)
+    same(facts[A], facts[B], "different paid outcomes across player histories")
+    return facts[A]
+
+
 def prepare(decline=False):
     session, seen = begin(), set()
     reach_declaration(session, seen)
@@ -635,16 +822,18 @@ def main(args):
     if args in (["--help"], ["-h"]):
         print(__doc__)
         return
-    require(len(args) == 2 and args[0] in ("--prepare", "--prepare-decline", "--offer", "--verify"), "expected mode and path")
+    checks = ("--offer", "--verify", "--verify-paid")
+    require(len(args) == 2 and args[0] in ("--prepare", "--prepare-decline", *checks), "expected mode and path")
     mode, path = args[0], Path(args[1])
     require(path.is_absolute() and re.fullmatch(PREFIX + r"[0-9a-f]{32}\.json", path.name)
             and path.parent == core.LOCAL == core.LOCAL.resolve() and path.resolve() == path, "invalid private path")
-    read_only = mode in ("--offer", "--verify")
+    read_only = mode in checks
     for actor in (PLAYERS if read_only else (core.ADMIN, *PLAYERS)):
         require(re.fullmatch(r"[!-~]{1,256}", os.environ.get(core.TOKENS[actor], "")), "missing development credentials")
     if read_only:
         require(path.is_file() and path.stat().st_size <= 8192, "missing or oversized receipt")
-        facts = verify(json.loads(path.read_bytes()), unanswered=mode == "--offer")
+        saved = json.loads(path.read_bytes())
+        facts = verify_paid(saved) if mode == "--verify-paid" else verify(saved, unanswered=mode == "--offer")
     else:
         with path.open("x", encoding="utf-8") as stream:
             saved, facts = prepare(decline=mode == "--prepare-decline")

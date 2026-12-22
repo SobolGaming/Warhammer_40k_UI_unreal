@@ -28,6 +28,12 @@ struct FLiveCoreStratagemBinding
     FLiveCoreStratagemTarget Target;
 };
 
+struct FLiveCoreBraveryBinding
+{
+    FLiveCoreStratagemBinding Proposal;
+    FString VehicleUnitId, VehicleModelId;
+};
+
 // The target proposal and the subsequent placement have different request IDs.
 // Never retain a placement payload, pose or editable draft here.
 struct FLiveCoreRapidBinding
@@ -5488,7 +5494,7 @@ TSharedPtr<const FLiveCoreFrayBinding> FrayBinding(const TSharedPtr<FJsonObject>
 }
 
 // Command has no interrupted parent. Core offers an unbound proposal to the
-// active player. The one surviving friendly model is display context only.
+// active player. A free decline does not need a paid target or a CP history.
 const FLiveCoreModel* BraveryLeader(const FLiveCoreState& State)
 {
     const FLiveCoreModel* Leader = nullptr;
@@ -5533,6 +5539,48 @@ bool InsaneBraveryCatalog(const TSharedPtr<FJsonObject>& Catalog, int64& Cost)
         ExactStrings(Spec, TEXT("required_keywords"), {}) && ExactStrings(Spec, TEXT("required_keywords_any"), {}) &&
         ExactStrings(Spec, TEXT("required_faction_keywords"), {}) && ExactStrings(Spec, TEXT("excluded_keywords"), {}) &&
         ExactStrings(Spec, TEXT("excluded_faction_keywords"), {});
+}
+
+// Support just the two single-model units in the round-one cannon scenario.
+// The issued request does not enumerate legal targets. Propose the matching
+// rules unit and let Core decide eligibility, cost and the Battle-shock result.
+const FLiveCoreModel* BraveryVehicle(const FLiveCoreState& State)
+{
+    if (State.Models.Num() != 2 || State.UnplacedModelCount) { return nullptr; }
+    return State.Models.FindByPredicate([](const FLiveCoreModel& Model)
+    {
+        return Exact(Model.OwnerPlayerId, TEXT("player-a")) && SafeId(Model.Id) && SafeId(Model.PlacedUnitId) &&
+            Model.Wounds && Model.Wounds->Starting == 12 && Model.Wounds->Remaining == 12;
+    });
+}
+
+TSharedPtr<const FLiveCoreBraveryBinding> BraveryBinding(const TSharedPtr<FJsonObject>& View,
+    const TSharedPtr<FJsonObject>& Proposal, const FLiveCoreState& State, const FLiveCoreInsaneBraveryOffer& Offer)
+{
+    const auto* Vehicle = BraveryVehicle(State);
+    const auto Units = Object(View, TEXT("unit_display_by_id"));
+    const auto Cards = Object(View, TEXT("model_display_by_id"));
+    if (!Vehicle || Offer.Wounds.Remaining != 2 || !Units || Units->Values.Num() != 2 || !Cards || Cards->Values.Num() != 2 ||
+        !ExactStrings(View, TEXT("public_stratagem_use_records"), {}) || !ScoutCommandGrants(View, 2)) { return {}; }
+
+    const auto Models = Object(Object(Object(View, TEXT("battlefield_view")), TEXT("authoritative")), TEXT("models_by_id"));
+    const auto VehicleUnit = Object(Units, *Vehicle->PlacedUnitId);
+    const auto VehicleCard = Object(Cards, *Vehicle->Id);
+    FString Target;
+    if (!String(Object(Models, *Offer.ModelId), TEXT("rules_unit_instance_id"), Target) || !SafeId(Target) ||
+        !Exact(Target, Offer.UnitId) || Target == Offer.ModelId || Target == Vehicle->Id || Target == Vehicle->PlacedUnitId ||
+        Vehicle->PlacedUnitId == Offer.ModelId || Vehicle->PlacedUnitId == Vehicle->Id || Vehicle->Id == Offer.ModelId ||
+        !IsString(VehicleUnit, TEXT("datasheet_id"), TEXT("core-vehicle-monster")) ||
+        !ExactStrings(VehicleUnit, TEXT("model_instance_ids"), {*Vehicle->Id}) ||
+        !IsString(VehicleCard, TEXT("datasheet_id"), TEXT("core-vehicle-monster")) ||
+        !IsString(VehicleCard, TEXT("model_profile_id"), TEXT("core-vehicle-monster"))) { return {}; }
+
+    auto Bound = MakeShared<FLiveCoreBraveryBinding>();
+    Bound->Proposal = FLiveCoreStratagemBinding{Object(Proposal, TEXT("context")), Object(Proposal, TEXT("catalog_record")),
+        {Target, Offer.BaseCost}};
+    Bound->VehicleUnitId = Vehicle->PlacedUnitId;
+    Bound->VehicleModelId = Vehicle->Id;
+    return Bound;
 }
 
 TSharedPtr<const FLiveCoreInsaneBraveryOffer> InsaneBraveryOffer(const TSharedPtr<FJsonObject>& View,
@@ -5584,6 +5632,7 @@ TSharedPtr<const FLiveCoreInsaneBraveryOffer> InsaneBraveryOffer(const TSharedPt
     Offer->ModelId = Leader->Id;
     Offer->UnitName = Leader->PlacedUnitName;
     Offer->Wounds = *Leader->Wounds;
+    Offer->AutoPass = BraveryBinding(View, Proposal, State, *Offer);
     return Offer;
 }
 
@@ -16100,6 +16149,24 @@ bool CanDeclineInsaneBravery(const FLiveCoreState& State)
         Leader->Wounds->Starting == Offer->Wounds.Starting;
 }
 
+const FLiveCoreStratagemTarget* ReviewableInsaneBravery(const FLiveCoreState& State)
+{
+    const auto& Offer = State.InsaneBravery;
+    const auto& Points = State.PublicPoints;
+    if (!CanDeclineInsaneBravery(State) || !Offer->AutoPass || !State.ProjectionVersion ||
+        State.RapidPlacement || !Points || Points->CommandA != 2 || Points->CommandB != 2 ||
+        Points->VictoryA != 0 || Points->VictoryB != 0 || Points->Revision != Offer->Revision ||
+        Points->ProjectionVersion != Offer->ProjectionVersion || !Exact(Points->SessionId, Offer->SessionId) ||
+        !Exact(Points->ViewerPlayerId, Offer->ViewerId)) { return nullptr; }
+    const auto* Vehicle = BraveryVehicle(State);
+    const auto& Binding = *Offer->AutoPass;
+    const auto& Target = Binding.Proposal.Target;
+    if (!Vehicle || !Exact(Vehicle->Id, Binding.VehicleModelId) || !Exact(Vehicle->PlacedUnitId, Binding.VehicleUnitId) ||
+        !Exact(Target.UnitId, Offer->UnitId) || Target.Cost != Offer->BaseCost || Offer->Wounds.Remaining != 2 ||
+        !IsString(Binding.Proposal.Context, TEXT("game_id"), *Offer->GameId)) { return nullptr; }
+    return &Target;
+}
+
 bool CanDeclineRapidIngress(const FLiveCoreState& State)
 {
     const auto& Offer = State.RapidIngress;
@@ -16223,6 +16290,12 @@ FString MakeStratagemUse(const FLiveCoreState& State, const FLiveCoreDeclineOffe
 {
     if (!ReviewableStratagem(State) || State.CurrentDecline().Get() != &Offer || !SafeId(CommandId)) { return {}; }
     return BoundStratagemCommand(State, *Offer.Binding, CommandId, MakeShared<FJsonValueNull>());
+}
+
+FString MakeInsaneBravery(const FLiveCoreState& State, const FLiveCoreInsaneBraveryOffer& Offer, const FString& CommandId)
+{
+    if (!ReviewableInsaneBravery(State) || State.InsaneBravery.Get() != &Offer || !SafeId(CommandId)) { return {}; }
+    return BoundStratagemCommand(State, Offer.AutoPass->Proposal, CommandId, MakeShared<FJsonValueNull>());
 }
 
 FString MakeRapidIngress(const FLiveCoreState& State, const FLiveCoreRapidIngressOffer& Offer, const FString& CommandId)
@@ -17804,6 +17877,24 @@ bool FLiveCoreSession::SubmitMelee(const FLiveCoreMeleeOffer& Offer, int32 Index
     BeginPlayerCommand(MoveTemp(Command));
     return true;
 }
+
+bool FLiveCoreSession::SubmitInsaneBravery(const FLiveCoreInsaneBraveryOffer& Offer)
+{
+    check(IsInGameThread());
+    if (Profile != LiveCoreProtocol::ECoreProfile::Core494 || !bPlayerMode || bStopped || bCompletedSession ||
+        PendingCommand || ExpectedRapidPlacement || ActiveRequest || !Exact(State.ViewerPlayerId, ExpectedViewerPlayerId) ||
+        !Exact(Offer.GameId, VerifiedGameId)) { return false; }
+    FPendingCommand Command;
+    Command.bInsaneBraveryUse = true;
+    Command.Id = TEXT("unreal-bravery-") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Command.ExpectedRevision = State.SessionRevision;
+    Command.Operation = TEXT("submit_parameterized_decision");
+    Command.Body = LiveCoreProtocol::MakeInsaneBravery(State, Offer, Command.Id);
+    if (Command.Body.IsEmpty()) { return false; }
+    BeginPlayerCommand(MoveTemp(Command));
+    return true;
+}
+
 bool FLiveCoreSession::SubmitRapidIngress(const FLiveCoreRapidIngressOffer& Offer)
 {
     check(IsInGameThread());
@@ -18038,17 +18129,18 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
     // A 49.4 stratagem response produces visible events. The size of the advance belongs to Core.
     const bool bStratagem494 =
         (Retained.bStratagemDecline || Retained.bCounterUse || Retained.bOverwatchUse || Retained.bIntoTheFray ||
-            Retained.RapidTarget) &&
+            Retained.bInsaneBraveryUse || Retained.RapidTarget) &&
         Profile == LiveCoreProtocol::ECoreProfile::Core494;
     if (bStratagem494 &&
         (VerifiedGameId.IsEmpty() || !Exact(Outcome.GameId, VerifiedGameId) ||
             (Outcome.bAccepted && (Outcome.Revision <= Retained.ExpectedRevision ||
                 ((Retained.bInsaneBraveryDecline || Retained.bRapidIngressDecline || Retained.RapidTarget || Retained.bHeroicDecline ||
-                    Retained.bIntoTheFray) && (!Outcome.bCommitted || Status != 200))))))
+                    Retained.bInsaneBraveryUse || Retained.bIntoTheFray) && (!Outcome.bCommitted || Status != 200))))))
     {
         MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
             Retained.RapidTarget ? TEXT("Rapid Ingress receipt has a different game or lacks a committed visible advance.") :
             Retained.bIntoTheFray ? TEXT("Into the Fray receipt has a different game or lacks a committed visible advance.") :
+            Retained.bInsaneBraveryUse ? TEXT("Insane Bravery receipt has a different game or lacks a committed visible advance.") :
             Retained.bInsaneBraveryDecline ? TEXT("Insane Bravery decline receipt has a different game or lacks a committed visible advance.") :
             Retained.bRapidIngressDecline ? TEXT("Rapid Ingress decline receipt has a different game or lacks a committed visible advance.") :
             Retained.bHeroicDecline ? TEXT("Heroic Intervention decline receipt has a different game or lacks a committed visible advance.") :
@@ -18147,6 +18239,8 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
         State.bCanReconcile = false;
         State.Status = Retained.RapidTarget
             ? TEXT("Core rejected Rapid Ingress. Close this test game. The target cannot be replayed.")
+            : Retained.bInsaneBraveryUse
+            ? TEXT("Core rejected Insane Bravery. Close and reopen the session to inspect the current decision.")
             : Retained.bIntoTheFray
             ? TEXT("Core rejected Into the Fray. Close and reopen the session to inspect the current decision.")
             : Retained.bOverwatchUse

@@ -178,6 +178,8 @@ struct FLiveCoreSnap494TestAccess
             Exact(State.FiniteOptionLabel(0), TEXT("Decline (free)")) && Exact(State.FiniteOptionLabel(1), TEXT("Use (1 CP)"));
     }
 
+    static bool PendingPaidBravery(const FLiveCoreSession& Client, const FLiveCoreState& Reviewed);
+
     static bool PendingUnshakeable(const FLiveCoreSession& Client, const FString& SessionId,
         int64 Revision, const FString& RequestId, const FString& OptionId)
     {

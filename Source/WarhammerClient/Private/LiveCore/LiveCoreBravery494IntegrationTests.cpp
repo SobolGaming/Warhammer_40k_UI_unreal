@@ -3,16 +3,42 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "HAL/PlatformTime.h"
 #include "LiveCore/LiveCoreStratagemReview.h"
+#include "Migration/CoreBoundaryEvidence.h"
 #include "Misc/Parse.h"
+
+// Check the retained command before the HTTP callback clears it. The session's
+// receipt checks require the same command ID, operation, viewer and game.
+bool FLiveCoreSnap494TestAccess::PendingPaidBravery(const FLiveCoreSession& Client, const FLiveCoreState& Reviewed)
+{
+    using LiveCoreSnap494Integration::Exact;
+    using LiveCoreSnap494Integration::PlayerB;
+    namespace Wire = Warhammer::Migration::E01;
+    const auto& Pending = Client.PendingCommand;
+    if (!Pending || !Pending->bInsaneBraveryUse || Pending->bInsaneBraveryDecline || Pending->bStratagemDecline ||
+        Pending->Credential != FLiveCoreSession::ECredential::Player || !Exact(Pending->ViewerPlayerId, PlayerB) ||
+        !Exact(Pending->Operation, TEXT("submit_parameterized_decision")) || Pending->Id.IsEmpty() ||
+        Pending->ExpectedRevision != Reviewed.ProjectionRevision || !Reviewed.InsaneBravery ||
+        !Exact(Pending->Body, LiveCoreProtocol::MakeInsaneBravery(Reviewed, *Reviewed.InsaneBravery, Pending->Id)))
+    { return false; }
+
+    Wire::FCommandEnvelope Sent;
+    Wire::FReadError Error;
+    return Wire::ReadCommandEnvelope(Pending->Body, Sent, Error, Wire::EWireProfile::Contract49) &&
+        Exact(Sent.CommandId, Pending->Id) && Exact(Sent.SessionId, Reviewed.SessionId) &&
+        Sent.ExpectedSessionRevision == Pending->ExpectedRevision && Sent.RequestId &&
+        Exact(*Sent.RequestId, Reviewed.RequestId) && Sent.ResultId && Exact(*Sent.ResultId, Pending->Id + TEXT("-result")) &&
+        Exact(Sent.SubmissionKind, TEXT("parameterized_payload"));
+}
 
 namespace LiveCoreSnap494Integration
 {
-// prepare_p5_bravery494.py stops before this decision. Only B's free decline belongs here.
+// Each run starts at a separate unanswered offer from prepare_p5_bravery494.py.
+enum class EBravery494Action { Decline, Spend };
 class FInsaneBravery494Check final : public IAutomationLatentCommand
 {
 public:
-    FInsaneBravery494Check(FAutomationTestBase* InTest, FString InId)
-        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()) {}
+    FInsaneBravery494Check(FAutomationTestBase* InTest, FString InId, EBravery494Action Action)
+        : Test(InTest), Id(MoveTemp(InId)), Started(FPlatformTime::Seconds()), bPaid(Action == EBravery494Action::Spend) {}
 
     virtual bool Update() override
     {
@@ -45,10 +71,10 @@ public:
             !Exact(State.Phase, bAfter ? TEXT("battle / movement") : TEXT("battle / command")) ||
             !Exact(State.RequestType, bAfter ? TEXT("select_movement_unit") : TEXT("submit_stratagem_target_proposal")))
         { return Finish(TEXT("Expected B's Command proposal followed by B's first Movement decision.")); }
-        if (!BoardMatches(State) || State.Deployment || State.Melee || State.Shooting || State.MovementOrder ||
+        if (!BoardMatches(State, bPaid && bAfter ? 1 : 2) || State.Deployment || State.Melee || State.Shooting || State.MovementOrder ||
             State.Overwatch || State.Counteroffensive || State.HeroicIntervention || State.RapidIngress ||
             LiveCoreProtocol::ReviewableStratagem(State) || LiveCoreProtocol::ReviewableIntoTheFray(State))
-        { return Finish(TEXT("Expected the original vehicle, wounded Leader, 2 CP each and no paid response.")); }
+        { return Finish(TEXT("Expected the original vehicle, wounded Leader, zero VP and the exact public CP balances.")); }
 
         // A and B have separate request aliases and visible event counters.
         auto& Before = bA ? BeforeA : BeforeB;
@@ -63,10 +89,12 @@ public:
         {
             FLiveCoreStratagemReview Waiting;
             if (State.DecisionPresentation != Presentation::OtherActor || !State.Options.IsEmpty() ||
-                !NoReview(State) || Waiting.Begin(State) || Waiting.BeginIntoTheFray(State))
+                !NoReview(State) || Waiting.Begin(State) || Waiting.BeginInsaneBravery(State) || Waiting.BeginIntoTheFray(State))
             { return Finish(TEXT("A must wait without B's controls.")); }
             if (!bAfter) { return Handoff(State, PlayerB, EStep::ReturnB); }
-            Test->AddInfo(TEXT("Bravery494 PASS declined=1 http=200 cp_a=2 cp_b=2 leader=2/5 movement_b=unanswered"));
+            Test->AddInfo(bPaid
+                ? TEXT("BraveryPaid494 PASS paid=1 http=200 cp_a=2 cp_b=1 leader=2/5 movement_b=unanswered")
+                : TEXT("Bravery494 PASS declined=1 http=200 cp_a=2 cp_b=2 leader=2/5 movement_b=unanswered"));
             return Finish(nullptr);
         }
         if (!bAfter) { return ReviewOnB(State); }
@@ -74,7 +102,7 @@ public:
             State.ProjectionVersion <= SubmittedVersion || !State.bLastCommandHasOutcome || !State.bLastCommandAccepted ||
             !State.bLastCommandCommitted || !Exact(State.LastOutcomeCode, TEXT("command_committed")) ||
             State.AcceptedActionCount != 1)
-        { return Finish(TEXT("Expected a single committed HTTP 200 decline matching B's new view.")); }
+        { return Finish(TEXT("Expected a single committed HTTP 200 command matching B's new view.")); }
         if (!NoReview(State) || !LeaderMovement(State))
         { return Finish(TEXT("B's Leader must be the sole unanswered Movement option.")); }
         return Handoff(State, PlayerA, EStep::ResultA);
@@ -93,11 +121,13 @@ private:
         int64 Revision = -1;
     };
 
-    static bool BoardMatches(const FLiveCoreState& State)
+    static bool BoardMatches(const FLiveCoreState& State, int32 ExpectedCommandB)
     {
         const auto& Points = State.PublicPoints;
         if (!Points || Warhammer::LiveCore::PublicPointsSummary(State).IsEmpty() ||
-            Points->CommandA != 2 || Points->CommandB != 2 || Points->VictoryA != 0 || Points->VictoryB != 0 ||
+            !Exact(Points->SessionId, State.SessionId) || !Exact(Points->ViewerPlayerId, State.ViewerPlayerId) ||
+            Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion ||
+            Points->CommandA != 2 || Points->CommandB != ExpectedCommandB || Points->VictoryA != 0 || Points->VictoryB != 0 ||
             State.Models.Num() != 2 || State.UnplacedModelCount) { return false; }
         const auto Has = [&](const TCHAR* Owner, const TCHAR* Unit, const TCHAR* Model,
             const FVector& Position, double Facing, int32 Remaining, int32 Starting)
@@ -133,7 +163,8 @@ private:
     bool NoReview(const FLiveCoreState& State) const
     {
         return !State.InsaneBravery && !State.CurrentDecline() && !State.RequiresDeclineReview() &&
-            !LiveCoreProtocol::CanReviewDecline(State) && !Review.Matches(State);
+            !LiveCoreProtocol::CanReviewDecline(State) && !LiveCoreProtocol::ReviewableInsaneBravery(State) &&
+            !Review.Matches(State) && !Review.MatchesInsaneBravery(State);
     }
 
     bool ReviewOnB(const FLiveCoreState& State)
@@ -148,26 +179,42 @@ private:
             !Exact(Offer->UnitId, LeaderUnit) || !Exact(Offer->ModelId, LeaderModel) ||
             !Exact(Offer->UnitName, LeaderName) || Offer->Wounds.Remaining != 2 || Offer->Wounds.Starting != 5)
         { return Finish(TEXT("Expected B's free Insane Bravery response with 1 CP base cost and the 2/5 Leader.")); }
+        const auto* Target = LiveCoreProtocol::ReviewableInsaneBravery(State);
+        if (bPaid && (!Offer->AutoPass || !Target || Target->Cost != 1 || !Exact(Target->UnitId, LeaderUnit)))
+        { return Finish(TEXT("Expected the paid 1 CP response for B's Leader alongside the free decline.")); }
         const auto Local = [&]()
         {
             return Requests.RequestsSeen == ExpectedRequests && !Requests.Posts && !State.bBusy && NoReceipt(State) &&
-                State.InsaneBravery == Offer && LiveCoreProtocol::CanDeclineInsaneBravery(State);
+                State.InsaneBravery == Offer && LiveCoreProtocol::CanDeclineInsaneBravery(State) &&
+                LiveCoreProtocol::ReviewableInsaneBravery(State) == Target;
         };
         if (Step == EStep::OpenB)
         {
-            if (Review.BeginIntoTheFray(State) || !Review.Begin(State) || !Review.Matches(State) || !Local())
-            { return Finish(TEXT("Only the free review should be available locally.")); }
+            if (Review.BeginIntoTheFray(State) || !Review.Begin(State) || !Review.Matches(State) ||
+                Review.MatchesInsaneBravery(State) || Review.BeginInsaneBravery(State) || !Local())
+            { return Finish(TEXT("The free review must stay local and cannot change to a paid review.")); }
             Review.Cancel();
             if (Review.Matches(State) || !Local()) { return Finish(TEXT("Cancel changed the pending offer.")); }
+            if (bPaid)
+            {
+                if (!Review.BeginInsaneBravery(State) || !Review.MatchesInsaneBravery(State) ||
+                    Review.Begin(State) || Review.BeginInsaneBravery(State) || !Local())
+                { return Finish(TEXT("Expected a separate local review of B's paid response.")); }
+                Review.Cancel();
+                if (Review.Matches(State) || Review.MatchesInsaneBravery(State) || !Local())
+                { return Finish(TEXT("Cancel changed B's paid offer or sent a request.")); }
+            }
         }
         else
         {
             // Keep the old offer alive to test the review's delivery binding even across a reset delivery counter.
-            if (!Held || Held == Offer || Review.Matches(State) || !Local())
+            if (!Held || Held == Offer || Review.Matches(State) || Review.MatchesInsaneBravery(State) || !Local())
             { return Finish(TEXT("A previous review survived refresh or handoff.")); }
             Review.Cancel();
         }
-        if (!Review.Begin(State) || !Review.Matches(State) || Review.MatchesIntoTheFray(State) || !Local())
+        const bool bBegan = bPaid ? Review.BeginInsaneBravery(State) : Review.Begin(State);
+        if (!bBegan || !Review.Matches(State) || Review.MatchesInsaneBravery(State) != bPaid ||
+            Review.MatchesIntoTheFray(State) || Review.MatchesRapidIngress(State) || !Local())
         { return Finish(TEXT("Expected a fresh local review without a command.")); }
         Held = Offer;
         if (Step == EStep::OpenB)
@@ -187,12 +234,18 @@ private:
             return Handoff(State, PlayerA, EStep::WaitA);
         }
         if (Step != EStep::ReturnB) { return Finish(TEXT("Unexpected confirmation step.")); }
+        // Confirm invalidates the offer synchronously. Keep the original only for this dispatch check.
+        const FLiveCoreState Reviewed = State;
         SubmittedVersion = State.ProjectionVersion;
         Step = EStep::ResultB;
-        ExpectedRequests += 2; // One command, then B's refreshed projection.
         if (!Review.Confirm(*Session) || !State.bBusy || !ClearedOffer(State) || !NoReview(State) ||
-            Requests.Posts != 1 || Requests.bUnexpected || Session->CanRefresh() || Session->CanBeginPlayerHandoff())
-        { return Finish(TEXT("Expected one locked decline dispatch without remaining controls.")); }
+            Requests.Posts != 1 || Requests.RequestsSeen != ExpectedRequests + 1 || Requests.bUnexpected ||
+            Session->CanRefresh() || Session->CanBeginPlayerHandoff() || !NoReceipt(State))
+        { return Finish(TEXT("Expected one locked dispatch without remaining controls.")); }
+        if (bPaid && !FLiveCoreSnap494TestAccess::PendingPaidBravery(*Session, Reviewed))
+        { return Finish(TEXT("The retained player command does not match the reviewed paid Insane Bravery request.")); }
+        Held.Reset();
+        ExpectedRequests += 2; // One POST and B's receipt-bound projection GET.
         return false;
     }
 
@@ -220,6 +273,7 @@ private:
     FAutomationTestBase* Test;
     FString Id;
     double Started;
+    const bool bPaid;
     TSharedPtr<FLiveCoreSession> Session;
     FLiveCoreSnap494TestAccess Requests;
     int32 ExpectedRequests = 2; // Open B's metadata and projection.
@@ -229,6 +283,21 @@ private:
     TSharedPtr<const FLiveCoreInsaneBraveryOffer> Held;
     uint64 BeforeRefresh = 0, SubmittedVersion = 0;
 };
+
+static bool ReadBravery494Game(FAutomationTestBase& Test, EBravery494Action Action, FString& Id)
+{
+    const FString DeclineId = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P5BRAVERY494_DISPOSABLE_SESSION"));
+    const FString PaidId = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P5BRAVERYPAID494_DISPOSABLE_SESSION"));
+    Id = Action == EBravery494Action::Spend ? PaidId : DeclineId;
+    const FString Prefix = TEXT("session-p5bravery494-");
+    FGuid Suffix;
+    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core494 ||
+        FParse::Param(FCommandLine::Get(), TEXT("DelayedSpectator")) || Exact(DeclineId, PaidId) ||
+        Id.Len() != Prefix.Len() + 32 || !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
+        !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
+    { Test.AddError(TEXT("Use Core 49.4.0 player mode and separate disposable Insane Bravery games on port 19159.")); return false; }
+    return true;
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreBravery494RealTest,
@@ -236,15 +305,20 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreBravery494RealTest,
 bool FLiveCoreBravery494RealTest::RunTest(const FString&)
 {
     using namespace LiveCoreSnap494Integration;
-    const FString Id = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_P5BRAVERY494_DISPOSABLE_SESSION"));
-    const FString Prefix = TEXT("session-p5bravery494-");
-    FGuid Suffix;
-    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core494 ||
-        FParse::Param(FCommandLine::Get(), TEXT("DelayedSpectator")) ||
-        Id.Len() != Prefix.Len() + 32 || !FGuid::ParseExact(Id.Right(32), EGuidFormats::Digits, Suffix) ||
-        !Exact(Id, Prefix + Suffix.ToString(EGuidFormats::Digits).ToLower()))
-    { AddError(TEXT("Select Core 49.4.0 player mode and prepare a fresh Insane Bravery game on port 19159.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(FInsaneBravery494Check(this, Id));
+    FString Id;
+    if (!ReadBravery494Game(*this, EBravery494Action::Decline, Id)) { return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(FInsaneBravery494Check(this, Id, EBravery494Action::Decline));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreBraveryPaid494RealTest,
+    "Warhammer.LiveCore.Command.BraveryPaid494", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreBraveryPaid494RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreSnap494Integration;
+    FString Id;
+    if (!ReadBravery494Game(*this, EBravery494Action::Spend, Id)) { return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(FInsaneBravery494Check(this, Id, EBravery494Action::Spend));
     return true;
 }
 #endif
