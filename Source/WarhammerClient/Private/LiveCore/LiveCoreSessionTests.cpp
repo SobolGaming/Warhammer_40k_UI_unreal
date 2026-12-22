@@ -10398,6 +10398,191 @@ bool FLiveCoreMovementOrder494Test::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreInsaneBravery494Test,
+    "Warhammer.LiveCore.Unit.Command.InsaneBravery494", LiveSessionTestFlags)
+bool FLiveCoreInsaneBravery494Test::RunTest(const FString&)
+{
+    using namespace LiveCoreProtocol;
+    // Reuse the synthetic selection descriptor and public model joins. The
+    // direct Command decision has neither an interrupt nor a reaction window.
+    TSharedPtr<FJsonObject> Root, Pair;
+    if (!LiveCoreHeroicTest::Build(*this, Root) || !LiveCoreChargePairTest::Build(*this, Pair)) { return false; }
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Data = Pending->GetObjectField(TEXT("payload"));
+    const auto Proposal = View->GetObjectField(TEXT("pending_proposal"));
+    const auto Context = Proposal->GetObjectField(TEXT("context"));
+    const auto Rule = Proposal->GetObjectField(TEXT("catalog_record"))->GetObjectField(TEXT("definition"));
+    const auto Board = View->GetObjectField(TEXT("battlefield_view"))->GetObjectField(TEXT("interaction"));
+    const auto PairView = Pair->GetObjectField(TEXT("projection"));
+    for (const TCHAR* Key : {TEXT("battlefield_view"), TEXT("unit_display_by_id"), TEXT("model_display_by_id")})
+    { View->SetObjectField(Key, PairView->GetObjectField(Key)); }
+    const auto Surface = View->GetObjectField(TEXT("battlefield_view"));
+    Surface->SetObjectField(TEXT("interaction"), Board);
+    const auto Models = Surface->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Units = View->GetObjectField(TEXT("unit_display_by_id"));
+    const auto Cards = View->GetObjectField(TEXT("model_display_by_id"));
+    Models->RemoveField(TEXT("m5"));
+    Units->RemoveField(TEXT("carrier"));
+    Cards->RemoveField(TEXT("m5"));
+    const auto Unit = Units->GetObjectField(TEXT("sentinel"));
+    const auto Card = Cards->GetObjectField(TEXT("m2"));
+    Unit->SetStringField(TEXT("datasheet_id"), TEXT("core-character-leader"));
+    Unit->SetStringField(TEXT("unit_display_name"), TEXT("CORE Character Leader"));
+    Card->SetStringField(TEXT("datasheet_id"), TEXT("core-character-leader"));
+    Card->SetStringField(TEXT("model_profile_id"), TEXT("core-character-leader"));
+    Card->SetNumberField(TEXT("starting_wounds"), 5);
+    Card->SetNumberField(TEXT("wounds_remaining"), 2);
+    View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    View->SetStringField(TEXT("current_battle_phase"), TEXT("command"));
+    for (const auto& Row : View->GetArrayField(TEXT("public_command_point_ledgers")))
+    { Row->AsObject()->SetNumberField(TEXT("command_points"), 2); }
+    for (const TCHAR* Key : {TEXT("handler_payload"), TEXT("interrupts_parent"), TEXT("parent"), TEXT("reaction_window")})
+    { Data->RemoveField(Key); }
+    Context->RemoveField(TEXT("trigger_payload"));
+    Context->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    for (const auto& Row : {Context, Rule->GetObjectField(TEXT("timing"))})
+    {
+        Row->SetStringField(TEXT("phase"), TEXT("command"));
+        Row->SetStringField(TEXT("trigger_kind"), TEXT("start_phase"));
+    }
+    Rule->SetStringField(TEXT("stratagem_id"), TEXT("insane-bravery"));
+    Rule->SetStringField(TEXT("name"), TEXT("Insane Bravery"));
+    Rule->SetStringField(TEXT("handler_id"), TEXT("core:insane-bravery"));
+    Rule->SetStringField(TEXT("source_id"), TEXT("gw-11e-core-stratagems:core:insane-bravery"));
+    Rule->SetStringField(TEXT("category"), TEXT("epic_deed"));
+    Rule->SetStringField(TEXT("when_descriptor"), TEXT("before a battle-shock test"));
+    Rule->SetStringField(TEXT("target_descriptor"), TEXT("one unit from the player's army about to take the test"));
+    Rule->SetStringField(TEXT("effect_descriptor"), TEXT("the battle-shock test is automatically passed"));
+    Rule->SetStringField(TEXT("restrictions_descriptor"),
+        TEXT("once per battle; No, as a unit's controlling player cannot target that unit with stratagems (01.07)."));
+    Rule->SetField(TEXT("effect_payload"), MakeShared<FJsonValueNull>());
+    Rule->GetObjectField(TEXT("target_spec"))->SetStringField(TEXT("target_policy_id"), TEXT("battle_shock_test_unit"));
+    Rule->GetObjectField(TEXT("restriction_policy"))->SetBoolField(TEXT("once_per_battle"), true);
+
+    FLiveCoreState State;
+    State.bHasSession = true;
+    State.SessionId = Root->GetStringField(TEXT("session_id"));
+    FString Error;
+    const auto Read = [&](ECoreProfile Profile = ECoreProfile::Core494)
+    {
+        return ReadProjection(Serialize(Root.ToSharedRef()), State.SessionId, State, Error,
+            View->GetStringField(TEXT("viewer_player_id")), TEXT("game-1"), nullptr, nullptr, Profile);
+    };
+    const FString Id = TEXT("bravery-decline-1");
+    FLiveCoreStratagemReview Review;
+    if (!TestTrue(TEXT("The owner sees one free response and the wounded model"), Read() &&
+        CanDeclineInsaneBravery(State) && State.InsaneBravery->UnitId.Equals(TEXT("sentinel"), ESearchCase::CaseSensitive) &&
+        State.InsaneBravery->Wounds.Remaining == 2 && State.InsaneBravery->Wounds.Starting == 5 &&
+        State.InsaneBravery->BaseCost == 1 && !State.InsaneBravery->Binding && State.Options.IsEmpty() &&
+        !ReviewableStratagem(State) && !Review.BeginIntoTheFray(State) && !Review.Matches(State) &&
+        MakeStratagemUse(State, *State.InsaneBravery, Id).IsEmpty() && Review.Begin(State) && !Review.Begin(State)))
+    { return false; }
+    TestEqualSensitive(TEXT("B owns and acts"), State.PlayerHeader(), FString(TEXT("PLAYER B   /   R1   /   TURN B   /   ACT B")));
+    const auto First = State.InsaneBravery;
+    Review.Cancel();
+    TestTrue(TEXT("Cancel is local"), !Review.Matches(State) && State.AcceptedActionCount == 0 &&
+        State.PublicPoints && State.PublicPoints->CommandB == 2 && Review.Begin(State));
+    if (!TestTrue(TEXT("Same-revision refresh replaces the offer"), Read() && CanDeclineInsaneBravery(State) &&
+        !Review.Matches(State) && State.SessionRevision == First->Revision &&
+        MakeStratagemDecline(State, *First, Id).IsEmpty())) { return false; }
+    Review.Cancel();
+    const auto Offer = State.InsaneBravery;
+    const auto Copy = *Offer;
+    E01::FCommandEnvelope Envelope;
+    E01::FReadError ParseError;
+    if (!TestTrue(TEXT("Only the original delivered offer under B's request and revision"),
+        Review.Begin(State) && Review.Matches(State) && MakeStratagemDecline(State, Copy, Id).IsEmpty() &&
+        E01::ReadCommandEnvelope(MakeStratagemDecline(State, *Offer, Id), Envelope, ParseError, E01::EWireProfile::Contract49) &&
+        Envelope.CommandId.Equals(Id, ESearchCase::CaseSensitive) && Envelope.SessionId.Equals(State.SessionId, ESearchCase::CaseSensitive) &&
+        Envelope.ExpectedSessionRevision == State.ProjectionRevision && Envelope.RequestId &&
+        Envelope.RequestId->Equals(Pending->GetStringField(TEXT("request_id")), ESearchCase::CaseSensitive) &&
+        Envelope.SubmissionKind.Equals(TEXT("parameterized_payload"), ESearchCase::CaseSensitive))) { return false; }
+    const auto Submission = Envelope.Json->GetObjectField(TEXT("submission"));
+    const auto Body = Submission->GetObjectField(TEXT("payload"));
+    TestTrue(TEXT("No binding, payment or proposal"), Submission->Values.Num() == 2 && Body->Values.Num() == 1 &&
+        Body->GetStringField(TEXT("submission_kind")).Equals(TEXT("decline_stratagem_window"), ESearchCase::CaseSensitive));
+
+    const auto Stale = [&](const TCHAR* Label, auto Change)
+    {
+        FLiveCoreState Changed = State;
+        Change(Changed);
+        TestTrue(Label, !Review.Matches(Changed) && !CanDeclineInsaneBravery(Changed) &&
+            MakeStratagemDecline(Changed, *Offer, Id).IsEmpty());
+    };
+    Stale(TEXT("Handoff"), [](auto& S) { S.bHandoffPending = true; });
+    Stale(TEXT("Pending"), [](auto& S) { S.bBusy = true; });
+    Stale(TEXT("Uncertain"), [](auto& S) { S.bUnknown = true; });
+    Stale(TEXT("Reconciliation"), [](auto& S) { S.bCanReconcile = true; });
+    Stale(TEXT("Wrong viewer"), [](auto& S) { S.ViewerPlayerId = TEXT("player-a"); });
+    Stale(TEXT("Changed request"), [](auto& S) { S.RequestId += TEXT("x"); });
+    Stale(TEXT("Changed turn"), [](auto& S) { S.BattleTurn.Reset(); });
+    Stale(TEXT("Changed session"), [](auto& S) { S.SessionId += TEXT("x"); });
+    Stale(TEXT("Changed revision"), [](auto& S) { ++S.SessionRevision; });
+    Stale(TEXT("Changed wounds"), [](auto& S)
+    {
+        for (auto& M : S.Models) { if (M.Id == TEXT("m2")) { M.Wounds->Remaining = 1; } }
+    });
+    Stale(TEXT("Ambiguous friendly models"), [](auto& S)
+    {
+        for (auto& M : S.Models) { M.OwnerPlayerId = TEXT("player-b"); }
+    });
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("A waits without B's review"), Read() && State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor &&
+        !State.InsaneBravery && !State.CurrentDecline() && !Review.Matches(State) && State.Options.IsEmpty());
+    View->SetStringField(TEXT("viewer_player_id"), TEXT("player-b"));
+    Review.Cancel();
+    const auto Blocked = [&](ECoreProfile Profile = ECoreProfile::Core494)
+    {
+        return Read(Profile) && State.DecisionPresentation == ELiveCoreDecisionPresentation::ParameterizedUnsupported &&
+            !State.CurrentDecline() && !State.InsaneBravery && !Review.Begin(State) && State.Options.IsEmpty();
+    };
+    TestTrue(TEXT("No fallback to a different profile"), Blocked(ECoreProfile::Core493) &&
+        !Read(ECoreProfile::Core495) && !Read(ECoreProfile::Invalid));
+    const auto Block = [&](const TSharedPtr<FJsonObject>& Row, const TCHAR* Key, const TSharedPtr<FJsonValue>& Replacement)
+    {
+        const auto Original = Row->TryGetField(Key);
+        Row->SetField(Key, Replacement);
+        TestTrue(Key, Blocked());
+        if (Original) { Row->SetField(Key, Original); } else { Row->RemoveField(Key); }
+    };
+    const auto Other = MakeShared<FJsonValueString>(TEXT("other"));
+    Block(Root, TEXT("game_id"), Other);
+    Block(View, TEXT("active_player_id"), MakeShared<FJsonValueString>(TEXT("player-a")));
+    Block(Board, TEXT("request_id"), Other);
+    Block(Data, TEXT("declinable"), MakeShared<FJsonValueBoolean>(false));
+    Block(Data, TEXT("interrupts_parent"), MakeShared<FJsonValueBoolean>(true));
+    TSharedPtr<FJsonObject> OtherCopy;
+    if (!TestTrue(TEXT("Clone issued proposal"), E01::ParseObject(Serialize(Proposal.ToSharedRef()), OtherCopy, ParseError)))
+    { return false; }
+    OtherCopy->GetObjectField(TEXT("context"))->SetStringField(TEXT("timing_window_id"),
+        TEXT("view-window-") + FString::ChrN(64, TEXT('d')));
+    Block(Data, TEXT("proposal_request"), MakeShared<FJsonValueObject>(OtherCopy));
+    Block(Proposal, TEXT("actor_id"), Other);
+    Block(Proposal, TEXT("target_binding"), Other);
+    Block(Proposal, TEXT("effect_selection"), Other);
+    Block(Context, TEXT("game_id"), Other);
+    Block(Context, TEXT("player_id"), Other);
+    Block(Context, TEXT("timing_window_id"), Other);
+    Block(Context, TEXT("trigger_payload"), MakeShared<FJsonValueNull>());
+    Block(Rule, TEXT("handler_id"), MakeShared<FJsonValueString>(TEXT("core:rapid-ingress")));
+    Block(Rule, TEXT("command_point_cost"), MakeShared<FJsonValueNumber>(2));
+    Block(Rule->GetObjectField(TEXT("restriction_policy")), TEXT("once_per_battle"), MakeShared<FJsonValueBoolean>(false));
+    Block(Rule->GetObjectField(TEXT("target_spec")), TEXT("target_policy_id"), Other);
+    const auto Interaction = Pending->GetObjectField(TEXT("interaction"));
+    Block(Interaction->GetObjectField(TEXT("constraints")), TEXT("proposal_schema_ref"), Other);
+    Block(Interaction->GetArrayField(TEXT("submission_variants"))[0]->AsObject(), TEXT("proposal_schema_ref"), Other);
+    Block(Card, TEXT("model_profile_id"), Other);
+    Block(Card, TEXT("visible_status"), Other);
+    Block(Card, TEXT("wounds_remaining"), MakeShared<FJsonValueNumber>(5));
+    Block(Models->GetObjectField(TEXT("m2")), TEXT("rules_unit_instance_id"), Other);
+    TestTrue(TEXT("Restored offer"), Read() && CanDeclineInsaneBravery(State) && Review.Begin(State));
+    InvalidateDecisionPresentation(State);
+    TestTrue(TEXT("Dispatch clears private controls"), !State.InsaneBravery && !State.CurrentDecline() &&
+        !Review.Matches(State) && MakeStratagemDecline(State, *Offer, Id).IsEmpty());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreRapidIngress494Test,
     "Warhammer.LiveCore.Unit.Movement.RapidIngress494", LiveSessionTestFlags)
 bool FLiveCoreRapidIngress494Test::RunTest(const FString& Parameters)

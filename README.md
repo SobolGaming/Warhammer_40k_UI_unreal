@@ -138,6 +138,8 @@ In a live 49.x game, scroll down in **Session** to review [recent turn-end award
 
 **[Roster focus](docs/development/p3-roster-focus.md)** lists the visible placed units above the original army selections. Click a row to inspect a model. When Core offers the squad for Movement, its Action entry and models highlight together. Inspecting is local. Use **Submit now** to choose the unit. The same list appears beside the board in wide windows. While choosing a Movement unit, inspect [offered reserves](docs/development/p3-reserve-focus.md) from either panel to check their model IDs. These units have no board position. Focus clears any previous model highlight and sends no command.
 
+**[Review Insane Bravery](docs/development/p5-insane-bravery-494.md)** on Core 49.4.0. When Core offers Insane Bravery for a lone wounded Leader, review the free decline, cancel or confirm it. Core then resolves the Battle-shock test. Spending CP to use the stratagem is still unavailable.
+
 **[Respond to Rapid Ingress](docs/development/p5-rapid-ingress-494.md)** on Core 49.4.0. With A’s vehicle still in reserve at the end of B’s Movement, Core may ask A which reaction to handle first. Select Fire Overwatch and decline it. When Rapid Ingress opens, A can review the free decline, cancel or confirm it. The client cannot yet spend CP to deploy the vehicle in this window.
 
 **[Fire after arriving from reserves](docs/development/p5-reserve-shooting-494.md)** on Core 49.4.0. After A’s Scouts have held fire, choose a reserve unit and Normal shooting when offered. Check each weapon’s position and availability. Select the weapon to fire, review the defender and confirm once. The carbine and heavy cannon examples use separate games and stop at the first reroll.

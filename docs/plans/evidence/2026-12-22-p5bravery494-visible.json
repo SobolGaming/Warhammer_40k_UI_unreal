@@ -1,0 +1,111 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "d9bd7e6fc066b48f5c9a3efff8f2ae52afdfa921",
+  "criteria": "c07a986428e0fa62463ef67ef6c97b8d8f42ef7b",
+  "runtimeSource": "45442602afab99eec835c6d910af3a919e56d7e5",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1011577094,
+    "executableSha256": "d4b110782bf48a414a5b003ba899b926b1f88865ca89bced4dd53e50961fbc67",
+    "inventory": {
+      "privatePath": ".local/development/p5bravery494-outside-copy.json",
+      "sha256": "02cea697a37cb33e1e95cd841d8fd8b94125712cb51573732e3bf8c068be7269"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5bravery494-package-result.json",
+      "sha256": "542af1888e89eb41e4603ab2eaae1ddf6722c187389502b3ad2548968b8d7664"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "488344fe57da3c1359e5f1b55bbe8b2049bd406d",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5bravery494-visible-20261222T145921Z-1d41395223c7423d93094aabd46b2f62/result.json",
+    "sha256": "94794fbe49a6ca76522fbbe770d9f20774af871ef20ecdae396230f5f16a086d"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T14:59:21.9093609Z",
+    "finishedUtc": "2026-12-22T15:01:31.3199707Z",
+    "gameLifetimeSeconds": 127.1294451,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 22,
+    "index": {
+      "privatePath": ".local/development/p5bravery494-visible-captures/index.json",
+      "sha256": "1b6b9c304aecdbc15d15d55fdec807b225ad29410368c87af37c292bcc4b28d3"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5bravery494-screen-verify.json",
+    "sha256": "f0f9103781a94329f620924a6bfc93154d485c4fdfaac152cb719c793aa7ff4d"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5bravery494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T15:01:33.6655971Z"
+  },
+  "visibleHost": {
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T145751Z-6a3f9bbce8f34825b35aeeb6e4373276/stderr.log",
+      "sha256": "ad47d14889d195636371d772742bcf99bc0612b520e1c9b86f2f40af5086a4b1"
+    },
+    "succeededBeforeConfirmation": 19,
+    "succeededAfterConfirmation": 20,
+    "postStatus": 200,
+    "additionalSessionCreate201": 1,
+    "preGameCatalogDisconnects": 1
+  },
+  "log": {
+    "privatePath": ".local/development/p5bravery494-visible-20261222T145921Z-1d41395223c7423d93094aabd46b2f62/native.log",
+    "sha256": "2aa317050acbdeddf97db478bfd38af9cf535a4beb2ba2213d5bbf9c48aea2e3"
+  },
+  "closeMarkers": 1,
+  "P5-BS1-V1": "B’s offer and inspector agreed on 2 of 5 wounds. The panel showed a 1 CP cost and only a free decline. Cancel, Refresh and private handoffs cleared the review. A could only wait. B returned to the same unanswered offer with both players at 2 CP and 0 VP.",
+  "P5-BS1-V2": "One fresh confirmation produced HTTP 200, accepted and committed. The Leader kept 2 wounds. Both histories showed a 6 and a 3 for a passing total of 9 against Leadership 5. Neither player spent CP. B’s Movement choice remained unanswered. The compact Session panel clipped the long game ID in the status text. The confirmation and receipt remained readable.",
+  "limits": "Windows x64 with opt-in Core 49.4.0. One surviving wounded Leader and an issued Insane Bravery offer. No paid use, other targets, production roster support or Linux verification.",
+  "gamesWithoutOffer": [
+    {
+      "result": "no_damage",
+      "record": {
+        "privatePath": ".local/development/p5bravery494-no-offer-17fddff8082d42ef8ac73aee35e5004a.json",
+        "sha256": "6bc2faa185fd497d4d8d4ddd85e5c9883b8d95afa10d749833fe0caf25f1f9d6"
+      },
+      "game": {
+        "privatePath": ".local/p5bravery494-22168b2f64d345758aa52321e35e3758.json",
+        "sha256": "ed3e31023ba9128c34dfbb1ac067ceade35540534871bac1e36db7f5889289fc"
+      },
+      "host": {
+        "privatePath": ".local/development/core-host/20261222T145548Z-52780a9a94854931adad74804385e3ba/receipt.json",
+        "sha256": "e6a80553a272aab059e08700426a9aaebce951b7d609d46f2c0b1c85147b44ae"
+      }
+    }
+  ]
+}

@@ -804,6 +804,13 @@ struct FLiveCoreDeclineOffer
     TSharedPtr<const FLiveCoreStratagemBinding> Binding = nullptr;
 };
 
+struct FLiveCoreInsaneBraveryOffer : FLiveCoreDeclineOffer
+{
+    FString GameId, UnitId, ModelId, UnitName;
+    FLiveCoreWounds Wounds{};
+    int32 BaseCost = 0;
+};
+
 struct FLiveCoreRapidIngressOffer : FLiveCoreDeclineOffer
 {
     FString GameId;
@@ -971,6 +978,7 @@ enum class ELiveCoreDecisionPresentation : uint8
     UnsupportedScoringOrder,
     Overwatch,
     Counteroffensive,
+    InsaneBravery,
     RapidIngress,
     HeroicIntervention,
     CoteriePledge,
@@ -1120,6 +1128,7 @@ struct FLiveCoreState
     // Replace on every snapshot. Old Slate callbacks cannot submit a refreshed offer.
     TSharedPtr<const FLiveCoreDeclineOffer> Overwatch;
     TSharedPtr<const FLiveCoreCounterOffer> Counteroffensive;
+    TSharedPtr<const FLiveCoreInsaneBraveryOffer> InsaneBravery;
     TSharedPtr<const FLiveCoreRapidIngressOffer> RapidIngress;
     TSharedPtr<const FLiveCoreHeroicOffer> HeroicIntervention;
     TSharedPtr<const FLiveCoreResolveTargets> ResolveTargets;
@@ -1127,8 +1136,18 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreHeroicCharge> HeroicCharge;
     const FLiveCoreHeroicCharge* CurrentHeroicCharge() const;
     TOptional<FLiveCoreHeroicChargeRoll> HeroicChargeRoll;
+    bool RequiresDeclineReview() const
+    {
+        return InsaneBravery || RapidIngress || HeroicIntervention;
+    }
     TSharedPtr<const FLiveCoreDeclineOffer> CurrentDecline() const
     {
+        if (InsaneBravery)
+        {
+            if (!Overwatch && !Counteroffensive && !HeroicIntervention && !RapidIngress &&
+                DecisionPresentation == ELiveCoreDecisionPresentation::InsaneBravery) { return InsaneBravery; }
+            return {};
+        }
         if (RapidIngress)
         {
             if (!Overwatch && !Counteroffensive && !HeroicIntervention &&
@@ -1286,6 +1305,7 @@ FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShooting
 FString MakeShootingCommand(const FLiveCoreState& State, const FLiveCoreShootingOffer& Offer, const FString& CommandId);
 bool CanReviewPledge(const FLiveCoreState& State);
 bool ParsePledgeQuantity(const FString& Text, int64& OutQuantity);
+bool CanDeclineInsaneBravery(const FLiveCoreState& State);
 bool CanDeclineRapidIngress(const FLiveCoreState& State);
 bool CanReviewDecline(const FLiveCoreState& State);
 bool CanDeclineHeroic(const FLiveCoreState& State);
@@ -1438,6 +1458,7 @@ private:
         bool bAbilityModes = false;
         bool bUnshakeable = false;
         bool bIntoTheFray = false;
+        bool bInsaneBraveryDecline = false;
         bool bRapidIngressDecline = false;
         bool bHeroicDecline = false;
         bool bHeroicCharge = false;

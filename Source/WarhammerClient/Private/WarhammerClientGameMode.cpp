@@ -646,6 +646,8 @@ public:
                     if (V.AttackCount.IsSet()) { return FText::FromString(TEXT("Number of attacks")); }
                     if (V.DecisionPresentation == ELiveCoreDecisionPresentation::CoteriePledge)
                     { return FText::FromString(ReviewingPledge.Matches(V) ? TEXT("Review pledge") : TEXT("Coterie pledge")); }
+                    if (LiveCoreProtocol::CanDeclineInsaneBravery(V))
+                    { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Insane Bravery")); }
                     if (LiveCoreProtocol::CanDeclineRapidIngress(V))
                     { return FText::FromString(ReviewingStratagem.Matches(V) ? TEXT("Review decline") : TEXT("Rapid Ingress")); }
                     if (V.HeroicIntervention)
@@ -767,6 +769,21 @@ public:
                             return FText::FromString(TEXT("This visible decision belongs to a different actor. This preview cannot submit it."));
                         case ELiveCoreDecisionPresentation::UnsupportedActor:
                             return FText::FromString(TEXT("This visible decision has no supported player actor for this preview."));
+                        case ELiveCoreDecisionPresentation::InsaneBravery:
+                        {
+                            if (!LiveCoreProtocol::CanDeclineInsaneBravery(Value)) { return FText::GetEmpty(); }
+                            const auto& Offer = *Value.InsaneBravery;
+                            const FString Leader = FString::Printf(TEXT("%s    /    %d of %d wounds remaining\n"),
+                                *Offer.UnitName, Offer.Wounds.Remaining, Offer.Wounds.Starting);
+                            if (ReviewingStratagem.Matches(Value))
+                            {
+                                return FText::FromString(Leader + TEXT("Decline Insane Bravery for 0 CP?\n")
+                                    TEXT("Core resolves Battle-shock. Cancel to go back."));
+                            }
+                            return FText::FromString(Leader + FString::Printf(
+                                TEXT("B's Command phase. Insane Bravery automatically passes a Battle-shock test for a base cost of %d CP.\n")
+                                TEXT("Only the free decline is available here."), Offer.BaseCost));
+                        }
                         case ELiveCoreDecisionPresentation::RapidIngress:
                             if (!LiveCoreProtocol::CanDeclineRapidIngress(Value)) { return FText::GetEmpty(); }
                             if (ReviewingStratagem.Matches(Value))
@@ -2634,7 +2651,7 @@ public:
         }
         if (Action == EStratagemAction::Decline)
         {
-            if (State().HeroicIntervention || State().RapidIngress) { return FReply::Handled(); }
+            if (State().RequiresDeclineReview()) { return FReply::Handled(); }
             const auto Current = State().CurrentDecline();
             Scene->Session->DeclineStratagem(*Current);
             return FReply::Handled();
@@ -2662,13 +2679,13 @@ public:
                 [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(bPrimary ? Ink : Ice).AutoWrapText(true)
                     .Text(FText::FromString(Text))]];
             // Reflow can put a rebuilt button under the second press.
-            if (State().HeroicIntervention || State().RapidIngress)
+            if (State().RequiresDeclineReview())
             {
                 ActionButton->SetOnMouseDoubleClick(FPointerEventHandler::CreateLambda(
                     [](const FGeometry&, const FPointerEvent&) { return FReply::Handled(); }));
             }
         };
-        if (State().HeroicIntervention || State().RapidIngress)
+        if (State().RequiresDeclineReview())
         {
             if (ReviewingStratagem.Matches(State()))
             {
@@ -2824,7 +2841,7 @@ public:
         {
             AddShooting();
         }
-        if (State().HeroicIntervention || State().RapidIngress)
+        if (State().RequiresDeclineReview())
         {
             if (LiveCoreProtocol::CanReviewDecline(State())) { AddStratagem(0); }
         }
