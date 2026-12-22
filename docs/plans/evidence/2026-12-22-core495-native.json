@@ -1,0 +1,94 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "750f1aa15c8f66b7e0936d5253027aa2bff50f6e",
+  "criteria": "752054b9340f07fe9e9d916c07379d8109077dd7",
+  "runtimeSource": "8bc50cd2d7c2c26f84b7176c5e4d0e5be0d6bf52",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1010369798,
+    "executableSha256": "c194ea9fa14b19c25b30b0f02b1a48186ad9a4a833543b95a269fc62efd54d26",
+    "inventory": {
+      "privatePath": ".local/development/p6save-outside-copy.json",
+      "sha256": "7a4a5ca3fe9824d9b5a5311d5f46d87979bac35c047d92b0e43ae81256a7d6bd"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p6save-package-result.json",
+      "sha256": "0fab76ab2051371b84c41d15feb34d04c51421cd8464f1b39cdb10e40e730a6d"
+    },
+    "sourceHead": "30fdd270b4ceb65ea422354d42d44c7d8f5725eb"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 69,
+    "Test-StartClient": 53,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/core495-offline.json",
+    "sha256": "426243423c40d4fe447bc027de822ee2e8860abe457162f8c7bb943ca51b7b7a"
+  },
+  "offlineVerifier": {
+    "passed": 1260,
+    "report": {
+      "privatePath": ".local/development/core495-verifier.json",
+      "sha256": "2d593efc4b4bf6f901825129e7242806f76b65c963b008c842a4f6a1cb743d66"
+    }
+  },
+  "installed": {
+    "result": {
+      "privatePath": ".local/core-49.5.0/.development-provenance.json",
+      "sha256": "53f029d5d6225fbfe9c650247a6340181a5c6b4e1a4c9cac28748c7dcb0c0888"
+    },
+    "build": "warhammer40k-core-v2:runtime-tree-sha256-v1:e649f342ed070aa5cf2cbbe17a000ce9b123c52f567fa03afc4b563a1b140326",
+    "resources": 3549,
+    "referenceUnchanged": true,
+    "sourceClean": true
+  },
+  "host": {
+    "verified": {
+      "privatePath": ".local/development/core495-host.json",
+      "sha256": "dab0ec5f3e8c3587126ef8442d9ce4085f3d0bf54fcaf666f7cc6e8191b8b7f4"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T130614Z-01fad8f5a1cf4101a0dfe80633631afe/receipt.json",
+      "sha256": "6b0dd772b7833918824609cea39897d00a93aeae474f58ca7cff5eb8a29e7762"
+    },
+    "closedNormally": true,
+    "attach": {
+      "privatePath": ".local/development/core-host/attach-20261222T130625Z-6e9a9b1b23304304bc0cd0651fdf9400/receipt.json",
+      "sha256": "04a0a9af1ee2ee068e8a706a27160cf9bd6bdb7e07e6bca3723e0bc55af14a26"
+    },
+    "serviceIdentity": "NOT_VERIFIED_BY_ATTACHMENT"
+  },
+  "automatedPassed": 1547,
+  "hostChecks": [
+    "installed identity and unchanged reference",
+    "Managed server identity and owned cleanup",
+    "Attach access without ownership"
+  ],
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/core495-code.md",
+      "sha256": "c84c9c1e09c8e25172aec91cbc18c29262c29d72dd2780fcab2100169a8d7095"
+    },
+    "requirements": {
+      "privatePath": ".local/development/core495-req.md",
+      "sha256": "8b5e4ab94d8f461773e582b9dacb568b468942a8ee60c95a92f3b24dc315a48f"
+    }
+  },
+  "commands": [
+    "See docs/development/p10-core495-runtime.md for installation, automated controls and dedicated host checks."
+  ],
+  "limits": "Windows x64 development host only. The client remains on 49.3.0 by default with 49.4.0 opt-in. The graphical regression uses the existing Windows package and default Core. Dedicated 49.5.0 player support, observer adoption, new choices and Linux tests remain open."
+}

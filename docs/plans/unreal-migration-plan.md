@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 670, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 671, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,13 +14,13 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Add 49.5.0 to the standalone server and preparation scripts with an independent checkout, virtual environment and verified provenance. Leave the reference sibling untouched.
-- [ ] Keep existing player, package and spectator selections and default 49.3.0. Reject 49.5.0 for these clients. Preserve older explicit development builds.
-- [ ] Review the contract changes. Separate host readiness, player compatibility and later gameplay coverage.
+- [x] Add 49.5.0 to the standalone server and preparation scripts with an independent checkout, virtual environment and verified provenance. Leave the reference sibling untouched.
+- [x] Keep existing player, package and spectator selections and default 49.3.0. Reject 49.5.0 for these clients. Preserve older explicit development builds.
+- [x] Review the contract changes. Separate host readiness, player compatibility and later gameplay coverage.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run launcher and history tests, verify the installed tree and reference, start a fresh 49.5.0 server, check the exact Managed identity and unowned Attach, then confirm normal shutdown.
+- [x] Obtain independent CODE and requirements reviews. Run launcher and history tests, verify the installed tree and reference, start a fresh 49.5.0 server, check the exact Managed identity and unowned Attach, then confirm normal shutdown.
 - [ ] **P10-R495-V1 — Verify default play.** Use the [packaged default regression](../development/p10-core495-runtime.md#p10-r495-v1--verify-default-play) on Windows x64 and default 49.3.0. Codex creates one disposable game, inspects the opening decision and roster, refreshes, closes and verifies cleanup. Record the source, exact previous package, host, tester, UTC, observations and private captures. This blocks merge. No owner retest is required.
 
 ### Next compatibility milestones
@@ -31,6 +31,18 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 4. **P7** checks spectator visibility separately. Retain [the Fixed Cleanse issue](https://github.com/SobolGaming/Warhammer_40k_AI/issues/881) and earlier results until reproduced or resolved on a tested pin. Linux remains deferred pending a host.
 
 Windows x64 development host only. The client remains on 49.3.0 by default with 49.4.0 opt-in. The graphical regression uses the existing Windows package and default Core. Dedicated 49.5.0 player support, observer adoption, new choices and Linux tests remain open.
+
+### Windows verification
+
+[PR #173](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/173) uses scripts `8bc50cd2d7c2c26f84b7176c5e4d0e5be0d6bf52` on Windows x64 with UE 5.8.3. Codex verified [all 1547 automated checks and both independent reviews](evidence/2026-12-22-core495-native.json) on 2026-12-22 UTC. Managed verified 49.5.0. Attach verified catalog access without acquiring ownership. The process stopped normally. The source and installed identities matched and the reference remained unchanged. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,010,369,798 bytes. The executable SHA-256 is `c194ea9fa14b19c25b30b0f02b1a48186ad9a4a833543b95a269fc62efd54d26`. From a new PowerShell 7 shell, use this verified PR #172 copy with the new launcher scripts and no separate host.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6save\30fdd27\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P6-PREF2 — Save two local preferences and reload them when the game starts
 

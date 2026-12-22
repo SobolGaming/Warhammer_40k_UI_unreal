@@ -32,6 +32,14 @@ The standard sample game and Two Warlords lack the required units. These are can
 - [Gift of Chaos](https://github.com/SobolGaming/Warhammer_40k_AI/blob/5429e04139c7378ed6e5e95ee0ec537a90f53a95/src/warhammer40k_core/engine/faction_content/warhammer_40000_11th/chaos_daemons/detachments/shadow_legion/gift.py) needs the Shadow Legion Sorcerer to score a qualifying Psychic hit on an enemy that remains in play. Try a surviving solo enemy first. Verify the required target and engine outcome on both views.
 - [Harmonic Alignment](https://github.com/SobolGaming/Warhammer_40k_AI/blob/5429e04139c7378ed6e5e95ee0ec537a90f53a95/src/warhammer40k_core/engine/command_bodyguard_revival.py) needs a surviving Infernal Enrapturess leading Daemonettes with a destroyed Bodyguard at the owner’s Command opportunity. This requires a separate extension to attached deployment first. The proposed group has 11 models in two components. [The editor](../../Source/WarhammerClient/Private/LiveCore/LiveCoreSession.h) currently permits five members and [the reader](../../Source/WarhammerClient/Private/LiveCore/LiveCoreSession.cpp) accepts one component. Verify membership, viewer privacy, proposal identity and real placement before trying to exercise revival.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,010,369,798 bytes. The executable SHA-256 is `c194ea9fa14b19c25b30b0f02b1a48186ad9a4a833543b95a269fc62efd54d26`. From a new PowerShell 7 shell, use this verified PR #172 copy with the new launcher scripts and no separate host.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p6save\30fdd27\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Setup
 
 Use Windows x64 and fresh PowerShell 7 shells. Follow the [49.3.0 preparation and build guide](../development/p6-compact-actions.md#prepare-and-compile) first for the existing default runtime, Python 3.14, Git, uv, UE 5.8.3 and the complete copied Game. Close any earlier test host. Keep port 19159 free. No client executable changes in this milestone.
