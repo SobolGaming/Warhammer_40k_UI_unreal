@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 681, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 682, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-BS1 — Review a free Insane Bravery decline before Battle-shock
+
+[PR #176](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/176) merged at 2026-12-22 14:44:36 UTC as `d9bd7e6fc066b48f5c9a3efff8f2ae52afdfa921`. Branch `codex/p5-insane-bravery-494` starts there. Use opt-in Core 49.4.0 at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep the default and 49.5.0 preview unchanged.
+
+### Implementation
+
+- [ ] Show B the current Insane Bravery offer, the wounded Leader and the 1 CP base cost in the Command phase. Require Core to issue the offer. Keep the response private and separate from reactions to the other player’s actions.
+- [ ] Allow B to review, cancel and confirm the free decline. Refresh and handoff must clear the confirmation. Do not bind a target, spend CP or decide the Battle-shock result locally.
+- [ ] Check both histories for a single decline, the Battle-shock test and the next unanswered Movement choice. Use actual attacks in a disposable development game. Report games without the offer separately.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed and Attach, default and 49.5.0 regressions and a dedicated Unreal decline.
+- [ ] **P5-BS1-V1 — Review the offer.** [Open the prepared game](../development/p5-insane-bravery-494.md#dedicated-game) as B. Check the Leader and the cost, review and cancel, verify Refresh and handoff discard the review and check A cannot respond. Verify the same offer remains unanswered.
+- [ ] **P5-BS1-V2 — Decline for free.** [Confirm once](../development/p5-insane-bravery-494.md#p5-bs1-v2--decline-for-free). Check HTTP 200, both points balances, the Leader’s wounds, the unanswered Movement choice and both histories.
+
+Both graphical checks block merge. Codex runs them on [the Windows package](../development/p5-insane-bravery-494.md) in one window for up to ten minutes. Record UTC, tester, source, package and Core identities, visible decisions, cleanup and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. One surviving wounded Leader and an issued Insane Bravery offer. No paid use, other targets, production roster support or Linux verification.
 
 ## P5-RAPID1 — Review and decline Rapid Ingress during the opponent’s Movement
 
