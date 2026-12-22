@@ -7,7 +7,7 @@ param(
     [ValidateSet('Managed', 'Attach')][string]$CoreMode = 'Managed',
     [ValidateRange(1024, 65535)][int]$Port = 19084,
     [string]$Endpoint,
-    [ValidateSet('49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33')][string]$CoreVersion = '49.3.0',
+    [ValidateSet('49.5.0', '49.4.0', '49.3.0', '46.0.0', '44.5.0', '44.3.33')][string]$CoreVersion = '49.3.0',
     [string]$CoreRoot
 )
 
@@ -174,7 +174,7 @@ try {
     $arguments = @('-NullRHI', '-RenderOffScreen', '-unattended', '-nosplash', '-nosound', '-nowrite', '-stdout', '-FullStdOutLogOutput', '-NoCrashDialog', '-NoLiveCoding',
         ('-UserDir=' + (Join-Path $run 'user')), ('-abslog=' + $nativeLog), ('-ReportExportPath=' + $reportRoot),
         ('-ExecCmds=Automation RunTests ' + $selector), '-TestExit=Automation Test Queue Empty'
-        if ($CoreVersion -ceq '49.4.0') { "-WarhammerCoreVersion=$CoreVersion" }
+        if ($CoreVersion -cin @('49.4.0', '49.5.0')) { "-WarhammerCoreVersion=$CoreVersion" }
     )
     $record.arguments = $arguments
     $info = [Diagnostics.ProcessStartInfo]::new($binary)

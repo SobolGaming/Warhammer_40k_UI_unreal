@@ -1,12 +1,58 @@
 # Unreal client migration and development plan
 
-**Revision 672, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 675, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P10-C495 — Choose both players’ secondary missions on Core 49.5.0
+
+[PR #173](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/173) merged at 2026-12-22 13:08:33 UTC as `bc0f8fbebeec279c7d63fb1358a363faa78a00d0`. Branch `codex/p10-core495-client` starts there. Use Core 49.5.0 at `5429e04139c7378ed6e5e95ee0ec537a90f53a95` with the [separate development installation](../development/p10-core495-runtime.md). Keep 49.3.0 as default and 49.4.0 available by explicit selection.
+
+### Implementation
+
+- [x] Allow the Windows and Python launchers and the packaged test runner to select the verified 49.5.0 player profile. Bind player views, session creation, start, issued controls, receipts and recovery to the selected identity. Preserve the historical package routes.
+- [x] Create a standard game, use only each player's own issued secondary mission options and support waiting, Refresh and private handoff. At battle formations show a read-only state. No further player command is permitted there.
+- [x] Keep 49.5.0 out of Two Warlords, delayed observation, other decisions and gameplay. Check profile mismatches and stale choices. Leave existing 49.4.0 and default sessions on their original profiles.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline checks, launcher controls, Windows builds, Unit and Camera, Resources, packaged 49.5.0 Managed and Attach, 49.4.0 and default games.
+- [x] **P10-C495-V1 — Play both sides.** [Start Managed](../development/p10-core495-client.md#p10-c495-v1--play-both-sides) with 49.5.0. Pick missions for both players. Check the private handoffs, refreshed choices, read-only end of this preview and normal shutdown.
+- [x] **P10-C495-V2 — Keep the attached service running.** [Launch Attach](../development/p10-core495-client.md#p10-c495-v2--keep-the-attached-service-running) against a separate 49.5.0 server. Verify the waiting player has no controls and the acting player can submit one choice. Confirm the host survives the client.
+
+Codex runs both blocking checks on [the Windows package](../development/p10-core495-client.md), one window at a time for up to ten minutes each. Record tester, UTC, source, package and Core identities, observed outcomes, private evidence and cleanup. No owner retest is required. Windows x64, standard two-player creation and the two secondary mission choices on opt-in Core 49.5.0. Reserve declarations and later play, Two Warlords and observers on 49.5.0 remain open. Linux has no test host.
+
+### Windows verification
+
+[PR #174](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/174) uses runtime `b3ffbc72de8c7a2ed91fbb6503a27784ac45e5f4` on Windows x64 with UE 5.8.3. The initial candidate `525f5e2` passed both source checks. Its Windows build failed because new test calls selected an Unreal function with the same name. I qualified the test helper, documented the synthetic option order and repeated the build, reviews and checks.
+
+Review of `c844fa8` required a fix for reopening an external Two Warlords session. The recorded run also failed two of 373 tests that expected a readable response from an invalid profile. The client now checks the canonical catalog and source package for each 49.5.0 session and receipt, and requires the chooser’s visible revision to advance on acceptance. The two tests require explicit rejection and no reaction controls. This excludes the catalog used by both Two Warlords templates without certifying every custom roster. When extending the preview to reserves, compare both catalog fields on each projection with the verified metadata. Core currently derives them from the same session.
+
+Codex verified [all 1941 automated checks and both independent reviews](evidence/2026-12-22-client495-native.json) on 2026-12-22 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,010,698,502 bytes. The executable SHA-256 is `8588bdfea0cd794b9ff2796ba09e4538edc30bdd28a24c019a6853d58f8e4ff7`. From a fresh PowerShell 7 terminal use the matching command. For Attach, start [a dedicated 49.5.0 server](../development/p10-core495-client.md#separate-server) first. Use separate games.
+
+**V1** Managed
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.5.0 -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\client495\b3ffbc7\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+**V2** Attach
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\client495\b3ffbc7\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P10-C495-V1 and P10-C495-V2 passed](evidence/2026-12-22-client495-visible.json) using Computer Use from 13:26:15 to 13:31:04 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `b3ffbc7` at checkpoint `920cb7f` with Managed and Attach Core 49.5.0 hosts. Managed showed four choices at revision 9, both public armies and 14 unplaced models. A chose Fixed (Assassination and Bring It Down), received HTTP 200 at revision 11 and waited after refresh. The private handoff showed B’s own choices without A’s receipt. B chose Tactical and received HTTP 200 at revision 13. Refresh and the return to A at revision 14 showed battle formations without reserve controls. At 1201 pixels the long Fixed summary ends in an ellipsis, a P6 presentation follow-up. The choice buttons show both names in full. With Attach, an early handoff showed B waiting at revision 8 without submission buttons. The return through the privacy screen and Refresh preserved A’s four choices at revision 9. A selected Tactical once (HTTP 200, revision 11, one acceptance) and waited. B saw four choices at revision 9 with no A receipt or summary. B’s choice stayed unanswered. Both games, launchers and their hosts closed normally. Attach kept the service available until the owner stopped it. The linked evidence indexes the private reports and 26 screenshots. No owner retest is required.
 
 ## P10-R495 — Prepare Core 49.5.0 separately and preserve existing player sessions
 

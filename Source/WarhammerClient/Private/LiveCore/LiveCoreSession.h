@@ -966,7 +966,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     CoteriePledge,
     Shooting,
     Melee,
-    Deployment
+    Deployment,
+    SecondaryMissionsComplete
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1024,6 +1025,7 @@ struct FLiveCoreFinalResult : LiveCoreProtocol::FCompletedView
 // Opaque read-only snapshot for the player header. No command consumes it.
 struct FLiveCoreBattleTurn;
 struct FLiveCoreCleanse;
+struct FLiveCoreSecondaryOffer;
 
 // Display only. The finite options and their submission route remain Core's.
 struct FLiveCoreShootingDie
@@ -1088,6 +1090,7 @@ struct FLiveCoreState
     TOptional<FLiveCorePublicPoints> PublicPoints;
     TSharedPtr<const FLiveCoreBattleTurn> BattleTurn;
     TSharedPtr<const FLiveCoreCleanse> Cleanse;
+    TSharedPtr<const FLiveCoreSecondaryOffer> SecondaryOffer;
     FString PlayerHeader() const;
     FString LastOutcomeCode;
     // Current player's returned visible-event count; also the minimum acceptable
@@ -1182,7 +1185,7 @@ struct FLiveCoreState
 namespace LiveCoreProtocol
 {
 // The payload schemas are shared. A live session trusts exactly one runtime.
-enum class ECoreProfile : uint8 { Invalid, Core493, Core494 };
+enum class ECoreProfile : uint8 { Invalid, Core493, Core494, Core495 };
 ECoreProfile ParseCoreProfile(const TCHAR* CommandLine);
 
 struct FMetadata
