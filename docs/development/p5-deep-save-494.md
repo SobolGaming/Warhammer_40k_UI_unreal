@@ -110,6 +110,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5deepsave494-client-executable.txt -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5deepsave494-native.json) and [P5-DICE2-V1 and V2](../plans/evidence/2026-12-22-p5deepsave494-visible.json) passed. Reproduction is optional.
+
 ## P5-DICE2-V1 — Check the die
 
 1. Open as A. Verify B’s second Shooting phase, 14 placed models, 4 CP and 0 VP each. Check **Armour save**, attack number and die face against terminal 2. Check the explanation that declining keeps the die for free and a Command Re-roll costs 1 CP.

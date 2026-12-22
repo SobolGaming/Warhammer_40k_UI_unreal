@@ -1,0 +1,95 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "18a13c41a18ab32714b15f6caa3246775293ee48",
+  "criteria": "727c641d40af5a875a5c8eb2f30d0baa64fa81b2",
+  "runtimeSource": "49fe80327908d05b492845db230fa8c51a38b0b7",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1012306694,
+    "executableSha256": "b2260a26c0462a4e933f731c08345bb824680af50a7ebe2925d35a02414e0529",
+    "inventory": {
+      "privatePath": ".local/development/p5deepsave494-outside-copy.json",
+      "sha256": "8c496ef053c866e48ec933e0ce5c64246e68b11dac92afc7bb1691ebd0853417"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5deepsave494-package-result.json",
+      "sha256": "57499ca1d915fa15a9171a590af9108fa62dff9362149cc0aa39d5ace9a3e067"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "b3712aaa1dfc7016703d0a1e2ca0fca48bdeb2d5",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5deepsave494-visible-20261222T161940Z-295842dcb72140b9a387b82c242bdddd/result.json",
+    "sha256": "193dbb3a8a92620688f77b4effde605965d81301812fa1f55cc95ac21024204e"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T16:19:40.6229995Z",
+    "finishedUtc": "2026-12-22T16:21:10.2817437Z",
+    "gameLifetimeSeconds": 87.4271287,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 16,
+    "index": {
+      "privatePath": ".local/development/p5deepsave494-visible-captures/index.json",
+      "sha256": "8967c53636c7e0304639583f4b567ff8b0e41b0f77b4b9fc0321870627f93c8c"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5deepsave494-screen-verify.json",
+    "sha256": "7b370b16c0faeadc6043aa55edf4049794d14e7851901e8fca3d2952c310ef25"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5deepsave494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T16:21:14.0866747Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5deepsave494-visible-20261222T161940Z-295842dcb72140b9a387b82c242bdddd/native.log",
+    "sha256": "88af1600935ea729fa43b7d115673b11832b083416825e06591776009bc8c68c"
+  },
+  "closeMarkers": 1,
+  "P5-DICE2-V1": "The first single-rifle game produced an offer at decision 47. At 1200×720 A saw Armour save, attack 2, die 2, a free decline and the 1 CP reroll. Refresh and two private handoffs preserved the offer with zero accepted actions. B waited. Both saw 14 models and 4 CP and 0 VP each.",
+  "P5-DICE2-V2": "One decline kept the original die. Session showed HTTP 200, accepted and committed. Both balances and scores stayed unchanged. The three Deep Strike model IDs appeared as ordinary choices at decision 48. A left that choice unanswered. Identifying those defenders by position and wounds remains separate work.",
+  "limits": "Windows x64 with opt-in Core 49.4.0. A defends in B’s second Shooting phase with 14 models placed, 4 CP each and no score. Other profiles, previous casualties, paid rerolls and Linux verification remain open.",
+  "prelaunchDiagnostic": "The first private window guard compared UTC to local wall time and stopped before opening a window. At 16:19:29 UTC the host was ready, offer age was 28 seconds and no game process existed. Comparing both timestamps as DateTimeOffset kept the same 140 second guard and passed before the single launch. No game command was retried.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 2,
+    "diagnostics": [
+      "ConnectionAbortedError",
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T161341Z-dd40b542f6a9488eaa52dfb7d026903b/stderr.log",
+      "sha256": "9a6a57e64cbba1126b4cafd6d2c060f00cf1670127c5f574f7812f539c4b0c20"
+    }
+  }
+}
