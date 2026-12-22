@@ -103,6 +103,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5reserve494-client-executable.txt -Ra
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5reserve494-native.json) and [P5-RESERVE1-V1 and V2](../plans/evidence/2026-12-22-p5reserve494-visible.json) passed. Reproduction is optional.
+
 ## P5-RESERVE1-V1 — Fire a drop carbine
 
 1. Open as A. Check A’s turn and action in round two with 14 placed models, 3 CP and 0 VP each. In Session, briefly hide the phase and check that viewer, round, turn and actor remain. Restore the phase and return to Action. Inspect all three drop carbines. Check which copies Core allows and compare the bearer positions to the board. Verify the only target is B’s Scouts.
