@@ -1,12 +1,48 @@
 # Unreal client migration and development plan
 
-**Revision 717, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 720, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-RD495 — Keep all deployed units in place and reach the Scout choice
+
+[PR #188](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/188) merged at 2026-12-22 19:54:57 UTC as `281704199d2e0727708b7d0e4d2b83ecbb3f311d`. Branch `codex/p4-pass-redeployment-495` starts there. Continue from [both ways to finish deployment](../development/p4-second-a-deployment-495.md) on the [49.5.0 runtime](../development/p10-core495-runtime.md). Preserve default 49.3.0 and opt-in 49.4.0.
+
+### Implementation
+
+- [x] Let A and then B keep their units in place using only Core’s issued Complete Redeploys option. Wait for each player to choose. Never submit a repositioning action or a default choice.
+- [x] Require the active viewer and current offer. Show the waiting player where to hand off without providing a control. Preserve the original board for either deployment order.
+- [x] Stop at A’s unanswered pre-battle action. Verify both views have 13 models placed, the vehicle reserved and unchanged points.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach on 49.5.0, earlier contracts and [dedicated Editor games](../development/p4-pass-redeployment-495.md#dedicated-setup-tests).
+- [x] **P4-RD495-V1 — Pass after Scouts deploy first.** [Attach as A](../development/p4-pass-redeployment-495.md#p4-rd495-v1--pass-after-scouts-deploy-first). Check privacy, both explicit completions, the unchanged board, pre-battle stop and shutdown.
+- [x] **P4-RD495-V2 — Pass after Deep Strike deploys first.** [Start Attach](../development/p4-pass-redeployment-495.md#p4-rd495-v2--pass-after-deep-strike-deploys-first). Verify both public histories, controls and handoffs through A’s pre-battle choice. Check host survival and cleanup.
+
+Use [a fresh Editor deployment](../development/p4-pass-redeployment-495.md#open-the-two-test-games) for each Attach check. Codex runs both [packaged checks](../development/p4-pass-redeployment-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup before merge. No owner retest is required. Windows x64 with opt-in Core 49.5.0 and the Standard game. A reserves the vehicle. Moving a deployed unit, Scout actions, later play and Linux verification remain open.
+
+### Windows verification
+
+[PR #189](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/189) uses runtime `2b1584cac2824808527fe8f40c48ecbd94f16f53` on Windows x64 with UE 5.8.3. The dedicated Editor game completed the secondary choices, declared Strategic Reserves for A and finished declarations. The other player’s waiting view stayed private. A second game verified B’s unit choice, incomplete rows, cancellation, stale review, explicit 422 reconciliation and corrected deployment, then checked both refreshed boards before A chose a unit. In two more games A then deployed either the five Scouts or the three Deep Strike models, checked both groups as both players and stopped before choosing A’s remaining unit. Two games covered both deployment orders up to A’s first redeployment choice. The final two games exercised both passes and checked the unchanged boards through A’s unanswered pre-battle action. Review of `0e7d02e` identified a retired pass still visible after handoff. The replacement checks accepted aliases before showing controls. Both viewers now have regression coverage for a stale handback, no submission and a fresh retry. The main build links point to this guide. Codex verified [all 2077 automated checks and both independent reviews](evidence/2026-12-22-p4rd495-native.json) on 2026-12-22 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,013,593,862 bytes. The executable SHA-256 is `bb69651c9161b29d7aa67d553eed9f0e8e475114d3e65db5344f68bc50046bae`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-pass-redeployment-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4rd495\2b1584c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4-RD495-V1 and P4-RD495-V2 passed](evidence/2026-12-22-p4rd495-visible.json) using Computer Use from 20:19:22 to 20:25:08 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `2b1584c` at checkpoint `1e0cad3` on two separate Core 49.5.0 hosts. Each Editor setup stopped before A’s first redeployment. Both player histories passed verification. With A’s Scouts deployed first, only A could pass. B waited after a refresh. After the first HTTP 200, returning to A showed no pass button. B’s own pass survived refresh and the handoff and returned HTTP 200. Both refreshed views stopped without controls at A’s first pre-battle choice. With Deep Strike first, B waited behind the privacy handoff until A passed. A and B each received HTTP 200 exactly once for completion. Both histories verified the intermediate stop and the final unanswered Scout choice, with all 13 poses unchanged, one vehicle reserved and zero CP and VP each. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 44 screenshots. No owner retest is required.
 
 ## P5-BS2 — Spend 1 CP to pass a lone Leader’s Battle-shock test
 
