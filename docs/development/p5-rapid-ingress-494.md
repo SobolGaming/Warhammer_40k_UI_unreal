@@ -122,7 +122,7 @@ if ($LASTEXITCODE) { throw 'Check the two decisions and the original order.' }
 
 ## P5-RAPID1-V2 — Decline for free
 
-1. Review the decline and cancel. Review again and refresh. Check the confirmation clears. Open the review again and hand off to B. Verify privacy and B’s waiting view. Return to A and check no review remains. No paid or placement control should be available. Verify the original offer in terminal 3.
+1. Review the decline and cancel. Review again and refresh. Check the confirmation clears. Open the review again and hand off to B. Verify privacy and B’s waiting view. Return to A and check no review remains. Only the original PR #176 build lacks a paid option for this offer. In [PR #178 and later](../development/p5-rapid-target-494.md), leave the separate 1 CP vehicle option untouched during this free-decline check. Verify the original offer in terminal 3.
 
 ```powershell
 & $python -I -B ./tests/migration/verify_p4_rapid494.py --offer $receipt

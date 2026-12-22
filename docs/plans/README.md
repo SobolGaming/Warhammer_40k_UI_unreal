@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-RAPID2** covers [Pay for a Rapid Ingress vehicle on Core 49.4](../development/p5-rapid-target-494.md).
+**P5-RAPID2** in [PR #178](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/178) covers [Pay for a Rapid Ingress vehicle on Core 49.4](../development/p5-rapid-target-494.md). [2009 automated checks](evidence/2026-12-22-p5rapid2-native.json) passed.
 
 **P5-BS1** in [PR #177](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/177) covers [Insane Bravery decline on Core 49.4](../development/p5-insane-bravery-494.md). [1995 automated checks](evidence/2026-12-22-p5bravery494-native.json) and [both screen checks](evidence/2026-12-22-p5bravery494-visible.json) passed.
 

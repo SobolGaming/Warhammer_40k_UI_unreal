@@ -2,6 +2,14 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). For launch regressions also [prepare 49.5.0](../development/p10-core495-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Stop this live test on any uncertain response. Never submit a replacement command. The automated lost-response test covers the separate “Reconcile unknown command” action, which sends the retained command with its original ID and player credentials.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,011,919,110 bytes. The executable SHA-256 is `7a04a919fd816651a282cb06a94ad5213a2dcd371d2e2d981b5957109ed2b7a9`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Use one new disposable game.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5rapid2\388c456\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -123,6 +131,8 @@ if ($LASTEXITCODE) { throw 'Check the paid target and the 39th decision.' }
 Codex runs both blocking checks in one game window limited to ten minutes. Keep UTC times, source, tester, package hashes, observed outcomes and private evidence. No owner retest is required.
 
 ## Automated live checks
+
+Use the exact test name below. The free-decline test uses the same session variable and needs its own fresh game. Running the entire Movement group against one offer could consume it before the paid check.
 
 Start a fresh dedicated server in terminal 1. In a new terminal 2 use the commands below to play through the Overwatch decline before opening a dedicated Unreal test. Run the Editor check with a five-minute limit. Verify both histories and stop the server with Enter in terminal 1.
 
