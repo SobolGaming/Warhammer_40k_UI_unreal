@@ -184,7 +184,9 @@ For [one rectangular model](docs/development/p4-rectangular-normal-move.md), **N
 
 **P4-DEP3 adds board input for ordinary deployment of one to five models.** Start a game and follow the [five-model walkthrough](docs/development/p4-board-deployment-testing.md#p4b-v1--input-and-privacy). Type X and Y in inches, or choose **Pick X/Y** for a model and click once on the board. The client fills only that row’s coordinates. You can edit them and enter a facing in degrees. Review the pink markers, then edit, cancel or confirm the entire unit. Only Core determines legality. A generic HTTP 422 locks further changes until explicit reconciliation and verification of the unchanged offer. Attached and split units remain unsupported.
 
-**[Overlapping models](docs/development/p3-overlap-selection.md)** share a hover hint. Click once to inspect the nearest token, then click again in the overlap to cycle through the others. The inspector follows your selection. Moving onto a different group and clicking starts with its nearest token.
+Use **Session → Preferences** to [hide the phase in the header or change how overlapping models are selected](docs/development/p6-display-preferences.md). With cycling off, each click selects the nearest model. Both settings apply to this window for both players. **Reset both to defaults** turns both back on.
+
+**[Overlapping models](docs/development/p3-overlap-selection.md)** share a hover hint. With cycling on, click once to inspect the nearest token, then click again in the overlap to cycle through the others. The inspector follows your selection. Moving onto a different group and clicking starts with its nearest token.
 
 **P3c adds read-only model inspection.** Left-click a model token to highlight it in green and inspect its supplied ID, owner, position in inches and facing in degrees. Click empty space to clear. Refresh or handoff also clears the selection. New games start with unplaced models. The [P3c guide](docs/development/p3c-manual-testing.md) includes a test position with five placed models.
 

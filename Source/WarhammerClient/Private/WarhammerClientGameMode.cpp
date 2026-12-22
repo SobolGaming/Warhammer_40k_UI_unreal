@@ -9,6 +9,7 @@
 #include "LiveCore/LiveCoreDeploymentAim.h"
 #include "LiveCore/LiveCoreDeploymentDraft.h"
 #include "LiveCore/LiveCoreDeploymentGround.h"
+#include "LiveCore/LiveCoreDisplayPreferences.h"
 #include "LiveCore/LiveCoreInspection.h"
 #include "LiveCore/LiveCoreGrid.h"
 #include "LiveCore/LiveCoreZones.h"
@@ -160,7 +161,13 @@ struct FLiveCoreScene
     int32 PickMarker(const FVector& Origin, const FVector& Ray) const;
     int32 PickToken(const FVector& Origin, const FVector& Ray, int32& HitCount) const;
     void ClickAt(const FVector2D& Absolute, bool bAimingAtPress);
+    Warhammer::LiveCore::FDisplayPreferences DisplayPreferences;
+    void SetDisplayPreferences(const Warhammer::LiveCore::FDisplayPreferences& Updated);
     Warhammer::LiveCore::FModelPickCycle PickCycle;
+    int32 PickForSelection(const FVector& Origin, const FVector& Ray)
+    {
+        return PickCycle.Pick(Session->GetState(), Origin, Ray, DisplayPreferences.bCycleOverlappingBases);
+    }
     void SetSelectedModel(int32 Index, bool bBoardPick = false)
     {
         if (!bBoardPick) { PickCycle.Reset(); }
@@ -425,6 +432,12 @@ public:
         return bShow ? EVisibility::Visible : EVisibility::Collapsed;
     }
 
+    EVisibility PhaseVisibility() const
+    {
+        // The empty phase is the setup notice. Player, turn and actor have their own line.
+        return Visible(Scene && (State().Phase.IsEmpty() || Scene->DisplayPreferences.bShowPhase));
+    }
+
     TSharedRef<SWidget> Header()
     {
         using namespace LiveHud;
@@ -444,6 +457,7 @@ public:
                     .Text_Lambda([this]() { return FText::FromString(State().PlayerHeader()); })]
                 + SVerticalBox::Slot().AutoHeight()
                 [SNew(STextBlock).Font(Font(13, true)).ColorAndOpacity(Ice)
+                    .Visibility(this, &SLiveCorePanel::PhaseVisibility)
                     .Text_Lambda([this]() { return FText::FromString(State().Phase.IsEmpty()
                         ? FString(TEXT("Session setup")) : State().Phase.Replace(TEXT("_"), TEXT(" ")).ToUpper()); })]]
             + SHorizontalBox::Slot().FillWidth(1).Padding(16, 0).VAlign(VAlign_Center)
@@ -1223,6 +1237,7 @@ public:
 
     TSharedPtr<SHorizontalBox> ZoneChoices;
     TSharedPtr<SHorizontalBox> GridChoices;
+    TSharedPtr<SVerticalBox> PreferenceControls;
     TSharedPtr<SVerticalBox> ReturnControls;
     uint64 SessionControlVersion = 0;
 
@@ -1242,13 +1257,17 @@ public:
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::Mouse);
     }
 
+    bool CurrentSessionControls(uint64 Version) const
+    {
+        return Scene && Scene->Session && Version == SessionControlVersion && Page == EPage::Session &&
+            Scene->RenderedProjectionVersion == State().ProjectionVersion &&
+            Scene->RenderedSession.Equals(State().SessionId, ESearchCase::CaseSensitive) &&
+            Scene->RenderedViewer.Equals(State().ViewerPlayerId, ESearchCase::CaseSensitive);
+    }
+
     bool CanReturnToStart(uint64 Version, uint64 Binding) const
     {
-        if (!Scene || !Scene->Session || Version != SessionControlVersion || Page != EPage::Session ||
-            Scene->RenderedProjectionVersion != State().ProjectionVersion ||
-            !Scene->RenderedSession.Equals(State().SessionId, ESearchCase::CaseSensitive) ||
-            !Scene->RenderedViewer.Equals(State().ViewerPlayerId, ESearchCase::CaseSensitive))
-        { return false; }
+        if (!CurrentSessionControls(Version)) { return false; }
         const auto Current = Scene->Session->ReturnToStartBinding();
         return Current && *Current == Binding && !HasLocalDraft();
     }
@@ -1261,14 +1280,85 @@ public:
         return FReply::Handled().SetUserFocus(AsShared(), EFocusCause::SetDirectly);
     }
 
+    enum class EPreferenceAction : uint8 { Phase, Overlap, Reset };
+
+    bool CanChangePreferences(uint64 Version) const
+    {
+        return CurrentSessionControls(Version) && Warhammer::LiveCore::CanInspect(State()) &&
+            !State().bCanReconcile && !State().bDisplayDeclineSnapshot;
+    }
+
+    FReply ChangePreference(EPreferenceAction Action, uint64 Version)
+    {
+        if (!CanChangePreferences(Version)) { return FReply::Handled(); }
+        auto Updated = Scene->DisplayPreferences;
+        switch (Action)
+        {
+        case EPreferenceAction::Phase: Updated.bShowPhase = !Updated.bShowPhase; break;
+        case EPreferenceAction::Overlap: Updated.bCycleOverlappingBases = !Updated.bCycleOverlappingBases; break;
+        case EPreferenceAction::Reset: Updated = {}; break;
+        default: return FReply::Handled();
+        }
+        Scene->SetDisplayPreferences(Updated);
+        return FReply::Handled();
+    }
+
+    FText PreferenceLabel(EPreferenceAction Action) const
+    {
+        if (!Scene) { return FText::GetEmpty(); }
+        const auto& Prefs = Scene->DisplayPreferences;
+        switch (Action)
+        {
+        case EPreferenceAction::Phase:
+            return FText::FromString(Prefs.bShowPhase ? TEXT("Phase in header   /   On") : TEXT("Phase in header   /   Off"));
+        case EPreferenceAction::Overlap:
+            return FText::FromString(Prefs.bCycleOverlappingBases
+                ? TEXT("Cycle overlapping models   /   On") : TEXT("Cycle overlapping models   /   Off"));
+        case EPreferenceAction::Reset: return FText::FromString(TEXT("Reset both to defaults"));
+        default: return FText::GetEmpty();
+        }
+    }
+
+    void AddPreferenceControls()
+    {
+        using namespace LiveHud;
+        const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
+        PreferenceControls->AddSlot().AutoHeight().Padding(0, 4, 0, 8)
+            [Label(TEXT("PREFERENCES"), 10, Brass, true)];
+        for (const auto Action : {EPreferenceAction::Phase, EPreferenceAction::Overlap, EPreferenceAction::Reset})
+        {
+            TSharedPtr<SButton> Control;
+            PreferenceControls->AddSlot().AutoHeight().Padding(0, 0, 0, 6)
+            [SAssignNew(Control, SButton).ButtonStyle(Button()).ContentPadding(FMargin(8, 9)).HAlign(HAlign_Center)
+                .IsEnabled_Lambda([WeakPanel, Version = SessionControlVersion]()
+                {
+                    const auto Pinned = WeakPanel.Pin();
+                    return Pinned && Pinned->CanChangePreferences(Version);
+                })
+                .OnClicked(this, &SLiveCorePanel::ChangePreference, Action, SessionControlVersion)
+                [SNew(STextBlock).Font(Font(11, true)).ColorAndOpacity(Ice).AutoWrapText(true)
+                    .Text_Lambda([WeakPanel, Action]()
+                    {
+                        const auto Pinned = WeakPanel.Pin();
+                        return Pinned ? Pinned->PreferenceLabel(Action) : FText::GetEmpty();
+                    })]];
+            ConsumeDoubleClicks(*Control);
+        }
+        PreferenceControls->AddSlot().AutoHeight().Padding(0, 0, 0, 12)
+            [SNew(STextBlock).Font(Font(10)).AutoWrapText(true).ColorAndOpacity(Muted)
+                .Text(FText::FromString(TEXT("Shared by both players until this window closes.")))];
+    }
+
     void RefreshSessionControls()
     {
         using namespace LiveHud;
         ++SessionControlVersion;
         GridChoices->ClearChildren();
         ZoneChoices->ClearChildren();
+        PreferenceControls->ClearChildren();
         ReturnControls->ClearChildren();
         if (!CanInspect(State())) { return; }
+        AddPreferenceControls();
         const TWeakPtr<SLiveCorePanel> WeakPanel = SharedThis(this);
         if (const auto Binding = Scene->Session->ReturnToStartBinding())
         {
@@ -1510,6 +1600,7 @@ public:
         TSharedPtr<SButton> CreateButton;
         const auto Form = SNew(SVerticalBox).Visibility_Lambda([this]() { return Visible(!ReviewingWarlords.IsOpen()); })
             + SVerticalBox::Slot().AutoHeight()[BoardAidControls()]
+            + SVerticalBox::Slot().AutoHeight()[SAssignNew(PreferenceControls, SVerticalBox)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 6, 0, 6)[Label(TEXT("CORE CONNECTION"), 10, Brass, true)]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
             [SNew(STextBlock).Font(Font(17, true)).ColorAndOpacity(Ice)
@@ -2848,6 +2939,7 @@ public:
         Scene = nullptr;
         ++SessionControlVersion;
         if (ReturnControls) { ReturnControls->ClearChildren(); }
+        if (PreferenceControls) { PreferenceControls->ClearChildren(); }
         if (GridChoices) { GridChoices->ClearChildren(); }
         if (ZoneChoices) { ZoneChoices->ClearChildren(); }
         ++RosterVersion;
@@ -3478,7 +3570,7 @@ public:
                 const auto& State = Scene->Session->GetState();
                 if (Hover.Update(State, Hit, Marker, HitCount))
                 {
-                    const FString Details = Hover.Details(State);
+                    const FString Details = Hover.Details(State, Scene->DisplayPreferences.bCycleOverlappingBases);
                     HoverText->SetText(FText::FromString(Details));
                     HoverLayer->SetVisibility(Details.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
                 }
@@ -3676,9 +3768,65 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     const uint64 Version = Panel.SessionControlVersion;
     const auto CanLeave = [&]() { return Panel.CanReturnToStart(Version, *Binding); };
     TestFalse(TEXT("Only the Session tab can return"), CanLeave());
+    using EPreference = SLiveCorePanel::EPreferenceAction;
+    const auto& Prefs = Local.DisplayPreferences;
+    const auto Blocked = [&](const TCHAR* Reason)
+    {
+        Panel.ChangePreference(EPreference::Phase, Version);
+        TestTrue(Reason, Prefs.bShowPhase && !Panel.CanChangePreferences(Version));
+    };
+    Blocked(TEXT("The Action tab cannot change preferences"));
     Panel.Page = SLiveCorePanel::EPage::Session;
+    Local.RenderedViewer = TEXT("player-b");
+    Blocked(TEXT("Do not change preferences for another viewer"));
+    Local.RenderedViewer = View.ViewerPlayerId;
+    ++Local.RenderedProjectionVersion;
+    Blocked(TEXT("Require the rendered projection"));
+    Local.RenderedProjectionVersion = View.ProjectionVersion;
+    Local.RenderedSession = View.SessionId.ToUpper();
+    Blocked(TEXT("Require the same session, including case"));
+    Local.RenderedSession = View.SessionId;
+    View.bHandoffPending = true;
+    Blocked(TEXT("Curtain blocks callbacks"));
+    View.bHandoffPending = false;
+    View.bBusy = true;
+    Blocked(TEXT("Busy view blocks callbacks"));
+    View.bBusy = false;
+    View.bUnknown = true;
+    Blocked(TEXT("Unknown outcome blocks callbacks"));
+    View.bUnknown = false;
+    View.bCanReconcile = true;
+    Blocked(TEXT("Reconciliation blocks callbacks"));
+    View.bCanReconcile = false;
+    View.Phase = TEXT("deployment");
+    const FString Player = View.PlayerHeader();
+    TestTrue(TEXT("Both preferences start enabled"), Prefs.bShowPhase && Prefs.bCycleOverlappingBases &&
+        Panel.PhaseVisibility() == EVisibility::Visible && Panel.CanChangePreferences(Version));
+    Panel.ChangePreference(EPreference::Phase, Version);
+    TestTrue(TEXT("Only the phase line hides"), !Prefs.bShowPhase && Prefs.bCycleOverlappingBases &&
+        Panel.PhaseVisibility() == EVisibility::Collapsed && Panel.PreferenceLabel(EPreference::Phase).ToString().EndsWith(TEXT("Off")) &&
+        View.PlayerHeader() == Player && View.Phase == TEXT("deployment"));
+    View.Phase.Reset();
+    TestTrue(TEXT("Keep the setup notice"), Panel.PhaseVisibility() == EVisibility::Visible);
     TestTrue(TEXT("Untouched placement defaults are not edits"), CanLeave());
     Panel.DeploymentFields[0].End.X->SetText(FText::FromString(TEXT("3.")));
+    View.Models.Add(FLiveCoreModel{TEXT("rear"), TEXT("player-b"), FVector(22, 30, 0), 1, 0, {}});
+    View.Models.Add(FLiveCoreModel{TEXT("front"), TEXT("player-b"), FVector(22, 30, 1), 1, 0, {}});
+    const auto Pick = [&]() { return Local.PickForSelection(FVector(0, 0, 100), FVector::DownVector); };
+    TestEqual(TEXT("Scene picks the nearer model first"), Pick(), 1);
+    Panel.ChangePreference(EPreference::Overlap, Version);
+    Panel.ChangePreference(EPreference::Overlap, Version);
+    TestEqual(TEXT("Off then on restarts even without a click in between"), Pick(), 1);
+    TestEqual(TEXT("Re-enabled scene cycles"), Pick(), 0);
+    Local.SelectedModel = 0;
+    Panel.ChangePreference(EPreference::Overlap, Version);
+    TestEqual(TEXT("Disabled scene selects the nearest"), Pick(), 1);
+    TestEqual(TEXT("Repeated disabled scene pick"), Pick(), 1);
+    TestTrue(TEXT("Overlap switch preserves the unfinished draft"), !Prefs.bShowPhase && !Prefs.bCycleOverlappingBases &&
+        Panel.PreferenceLabel(EPreference::Overlap).ToString().EndsWith(TEXT("Off")) &&
+        Local.SelectedModel == 0 && Panel.DeploymentFields[0].End.X->GetText().ToString() == TEXT("3.") && Requests == 0);
+    Local.SelectedModel = INDEX_NONE;
+    View.Models.Reset();
     Panel.ReturnToStart(Version, *Binding);
     TestTrue(TEXT("Even partial input survives a blocked return"), View.bHasSession && !CanLeave());
     Panel.CancelDraft(Panel.EditorVersion);
@@ -3700,6 +3848,12 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     TestFalse(TEXT("A different rendered viewer blocks return"), CanLeave());
     Local.RenderedViewer = View.ViewerPlayerId;
     Panel.RefreshSessionControls();
+    Panel.ChangePreference(EPreference::Reset, Version);
+    TestTrue(TEXT("Rebuild retains both settings and expires the old reset"), !Prefs.bShowPhase && !Prefs.bCycleOverlappingBases);
+    Panel.ChangePreference(EPreference::Reset, Panel.SessionControlVersion);
+    TestTrue(TEXT("Current reset restores both defaults without Core"), Prefs.bShowPhase && Prefs.bCycleOverlappingBases &&
+        Panel.PreferenceLabel(EPreference::Phase).ToString().EndsWith(TEXT("On")) &&
+        Panel.PreferenceLabel(EPreference::Overlap).ToString().EndsWith(TEXT("On")) && Requests == 0);
     Panel.ReturnToStart(Version, *Binding);
     TestTrue(TEXT("Rebuilt controls expire at the same projection"), View.bHasSession && !CanLeave());
     Warhammer::LiveCore::FCameraLayout Layout;
@@ -3722,6 +3876,8 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
         Local.RenderedProjectionVersion == 0);
     Local.Session->OnChanged.Unbind();
     Panel.Detach();
+    Blocked(TEXT("Detached callbacks are harmless"));
+    TestTrue(TEXT("Detached preference labels clear"), Panel.PreferenceLabel(EPreference::Phase).IsEmpty());
     return true;
 }
 #endif
@@ -3877,6 +4033,17 @@ int32 FLiveCoreScene::PickToken(const FVector& Origin, const FVector& Ray, int32
         ? Hit : INDEX_NONE;
 }
 
+void FLiveCoreScene::SetDisplayPreferences(const Warhammer::LiveCore::FDisplayPreferences& Updated)
+{
+    if (DisplayPreferences.bCycleOverlappingBases != Updated.bCycleOverlappingBases)
+    {
+        // Restart even if cycling was switched off and on without an intervening pick.
+        PickCycle.Reset();
+        if (CameraSurface) { CameraSurface->ClearHover(); }
+    }
+    DisplayPreferences = Updated;
+}
+
 void FLiveCoreScene::ClickAt(const FVector2D& Absolute, bool bAimingAtPress)
 {
     FVector Origin, Ray;
@@ -3897,7 +4064,7 @@ void FLiveCoreScene::ClickAt(const FVector2D& Absolute, bool bAimingAtPress)
         CancelAim();
         return;
     }
-    const int32 Hit = PickCycle.Pick(State, Origin, Ray);
+    const int32 Hit = PickForSelection(Origin, Ray);
     if (!ModelTokens.IsValidIndex(Hit) || !ModelTokens[Hit].IsVisible())
     { SetSelectedModel(INDEX_NONE); return; }
     SetSelectedModel(Hit, true);
