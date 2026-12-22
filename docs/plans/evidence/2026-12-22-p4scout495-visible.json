@@ -1,0 +1,139 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "57f0ffff300e508af7a31361ffa699b6ee082fa6",
+  "criteria": "11cbbc2ec81ef1ec41a742acf140a392114a9dcf",
+  "runtimeSource": "ece3827c80cce17b869c64b5ee4d2228360854a7",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1013108998,
+    "executableSha256": "0751e2acc0034a2397586d898a90f38faf11427f0df4501d7b401bc048e5b875",
+    "inventory": {
+      "privatePath": ".local/development/p4scout495-outside-copy.json",
+      "sha256": "377e47654fd94a2390814ead49c82783063ab7123055dc5bae33f33ae75cdbee"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4scout495-package-result.json",
+      "sha256": "fce947436e97b3ba3188fad5b923f571416605de9728587573ed0f4605cb36ff"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "88ff6dfc521b778a12f2c1d320d2c3fc474a65a7",
+  "captures": {
+    "count": 127,
+    "index": {
+      "privatePath": ".local/development/p4scout495-visible-captures/index.json",
+      "sha256": "a3ff42c257e01c7aef75d4c268c4842de34ebfdb49eb00c6ac0e40426d675571"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "Managed": {
+    "launch": {
+      "privatePath": ".local/development/p4scout495-visible-20261222T175741Z-04ed40e2d03d437ba73683b15f1c96ac/result.json",
+      "sha256": "aa85ac266a38fd581058c216619f708a76535f53cf20a95fb524540c72180162"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T175742Z-127e031223c8413e9e6cfc04aa9cb9c1/receipt.json",
+      "sha256": "fa80e21b9998da24218791ee1ae62c50f502d5716aa01801d2cb4dda88cbd90e"
+    },
+    "log": {
+      "privatePath": ".local/development/p4scout495-visible-20261222T175741Z-04ed40e2d03d437ba73683b15f1c96ac/native.log",
+      "sha256": "1a8b3e1443aa4fe0757cb5b7ad5b61d92e071910110a98cbce4b45f93fa16244"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T17:57:41.5279988Z",
+      "finishedUtc": "2026-12-22T18:06:30.7829241Z",
+      "gameLifetimeSeconds": 515.5824335,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "requests": {
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T175742Z-127e031223c8413e9e6cfc04aa9cb9c1/stderr.log",
+        "sha256": "e84202b4dcae3240c365285cbfd0a49e5dc187f6ca63ad389eb06ddb82162310"
+      },
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "creationStatus": 201,
+      "commandStatusesIncludingStart": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        422,
+        422,
+        200
+      ]
+    }
+  },
+  "Attach": {
+    "launch": {
+      "privatePath": ".local/development/p4scout495-visible-20261222T180645Z-70b9a5f68fa144e19e9b9e0267b08b82/result.json",
+      "sha256": "f59526f81d96e5688261e037917d38998ce005c7aa2dd1ef6bacbfd75cc69e67"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T180646Z-0580717bb70340128b338f1fa7b95d82/receipt.json",
+      "sha256": "e5dac22871a1daec050985c41ed8058709da3f84b375c7ea5108321cededc513"
+    },
+    "log": {
+      "privatePath": ".local/development/p4scout495-visible-20261222T180645Z-70b9a5f68fa144e19e9b9e0267b08b82/native.log",
+      "sha256": "599bed181d1bffe046b3b29a1918997ad2d1cc330026dd44832c957e6345c4f8"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T18:06:45.7834464Z",
+      "finishedUtc": "2026-12-22T18:08:02.9194527Z",
+      "gameLifetimeSeconds": 62.9840029,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    },
+    "requests": {
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T180646Z-0580717bb70340128b338f1fa7b95d82/stderr.log",
+        "sha256": "7b71471c9a78bf7f874106c13e5fb329d486d32049606b7675498366c31f0b3e"
+      },
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "creationStatus": 201,
+      "commandStatusesIncludingStart": [
+        200,
+        200,
+        200,
+        200
+      ]
+    }
+  },
+  "P4-DEP495-V1": "Managed verified A’s 300-point vehicle reserve across refresh and private handoff, B’s five Scout rows hidden from A and a local block on incomplete input. The missing-X warning persisted during typing until the next review. Cancel cleared the pink preview and fields. After re-entry, fifth Y 45 returned HTTP 422 with no detailed reason or receipt. Refresh and handoff locked. One reconciliation repeated 422 and restored every row at revision 19. Changing just that Y to 4.8, reviewing and confirming gave one HTTP 200 acceptance at B revision 23. Both refreshed boards showed five Scouts placed and nine unplaced. A had zero receipts and no command at revision 29.",
+  "P4-DEP495-V2": "Attach verified A Fixed and B Tactical, B waiting after refresh and completion without reserves. Both views stopped with 14 unplaced models and no deployment controls.",
+  "limits": "Windows x64. The 49.5.0 route requires the standard game and A’s single Strategic Reserves declaration. Other deployment routes, later play and Linux testing remain open."
+}

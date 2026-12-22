@@ -1,0 +1,278 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "57f0ffff300e508af7a31361ffa699b6ee082fa6",
+  "criteria": "11cbbc2ec81ef1ec41a742acf140a392114a9dcf",
+  "runtimeSource": "ece3827c80cce17b869c64b5ee4d2228360854a7",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1013108998,
+    "executableSha256": "0751e2acc0034a2397586d898a90f38faf11427f0df4501d7b401bc048e5b875",
+    "inventory": {
+      "privatePath": ".local/development/p4scout495-outside-copy.json",
+      "sha256": "377e47654fd94a2390814ead49c82783063ab7123055dc5bae33f33ae75cdbee"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4scout495-package-result.json",
+      "sha256": "fce947436e97b3ba3188fad5b923f571416605de9728587573ed0f4605cb36ff"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T174829Z-cc2dada3/uat-stdout.log",
+      "sha256": "f8a3892d8b4c5ac4100622f6100abc36e54082330ca3a655ad279e99ef071e2b"
+    },
+    "startedUtc": "2026-12-22T17:48:29.1137659Z",
+    "finishedUtc": "2026-12-22T17:51:33.4513774Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4scout495-offline.json",
+    "sha256": "3deabcc327b46ec35ff6e270b4d513585f6b197188166fa7e1d980e9d2094d2c"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T175323Z-bd8b50384e9648d28388779b7779016b/result.json",
+        "sha256": "884787284b89665025348acf0989be475980f309634f1d5c263be00c6fea6ed8"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T175334Z-d0ba5632b3e1410bb1e60a0979f9de26/result.json",
+        "sha256": "0bf6c0e62f7c673c8db4c67c03764483ed97ab20d77bc00817609433d6e5a9ce"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T175335Z-5e01111f13524bfa86a3fcf8a41cc5bc/receipt.json",
+        "sha256": "e895ae8ae6f2ea453ec8d6872f5007e73a91e1849952b0c3a4a27178db8e8156"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 395,
+      "report": {
+        "privatePath": ".local/development/p4scout495-unit-20261222T175137Z/result.json",
+        "sha256": "ecee603baad1d900b6c97c064bac14ac3f25c6cedf41f5564ade0eb20c180775"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T175417Z-8f2a9fe1f5dc47b8b425dddcdc95a47d/result.json",
+        "sha256": "f40331979b0563bcf563029deba5caf346ebaf9e2766630bed3579dfef9da47d"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4scout495-attach-result.json",
+        "sha256": "f361fa1bb82718614622f5e0c95f6434df1cfcc1cf82fa461464b6eaa21319bf"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T175406Z-9f2f6180340a4eb5b1251ece650194c6/receipt.json",
+        "sha256": "86249aed64230c31acd53b17ab5027eb966aec5aa2daf4cc421c4254e28cfd11"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T175509Z-914759a4ff8c4855a763a81609596f73/result.json",
+        "sha256": "fe7616eacf75d36c281cad970dd2e12a13acff66980e9b5b419267aa91ab2362"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T175510Z-8c19273168c548a083c6d98a9caa06ff/receipt.json",
+        "sha256": "127e5338bdaf8b75980822c4f62b2403639c46f6a66bb905c3c9bbbc7b6a2486"
+      }
+    },
+    "Earlier": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T175438Z-6a2be1d04cb84bc0a47b9a985826b57a/result.json",
+        "sha256": "06edc46a493cc8ffdbc1bd6421e219ca7ab5f83c574a6003bdc38a83c617c5f3"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T175439Z-6e95bfa931df432588cb4cd1d8492815/receipt.json",
+        "sha256": "59954b64aec3949115a03dc4bb2ffe89ff2a6472f42f008c02f4e6b8a9e1f71a"
+      }
+    },
+    "Formations495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4scout495-real.json",
+        "sha256": "408d176d60bcd73ae4e504d3d79301accac2b7d981f146b2e5230633183c9f41"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-842ebd624764454f88d7592900a29a42/report/index.json",
+        "sha256": "2596573325d54083781ddc79cbe5b66fab94330e24e155f66ca490d311e08d3f"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T175544Z-9d76e2f2ab7a4ca0aa1791806d153174/receipt.json",
+        "sha256": "6b71c4e5365932eca192462121aab02e58a017188f2a65876111309ced2b9e00"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-842ebd624764454f88d7592900a29a42/editor.log",
+        "sha256": "caee1f045fa66dde8774c3fc81ec41cee709e4f53efbd08f1ebd0c053a7c32e2"
+      },
+      "requests": {
+        "log": {
+          "privatePath": ".local/development/core-host/20261222T175544Z-9d76e2f2ab7a4ca0aa1791806d153174/stderr.log",
+          "sha256": "a080647b765736866a8ffbd168a44ccb1105523483e6fcd5743f7df943b0db74"
+        },
+        "beforeFirstPost": [
+          "ConnectionAbortedError"
+        ],
+        "creationStatus": 201,
+        "commandStatusesIncludingStart": [
+          200,
+          200,
+          200,
+          200,
+          200
+        ]
+      }
+    },
+    "ScoutDeployment495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4scout495-scout.json",
+        "sha256": "ae11f3e704ab7f5e9affb75994b74a91bc32ebfdd4e74b117c2e473b6cec1ced"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-9a7638ea2eea43d092b1e4765581c723/report/index.json",
+        "sha256": "df6b4add1c36038f8ff92a3a55b9c948fc671eac3a71d0875e5b23042e85eca1"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T175620Z-d466813f07fb49b18caf1733cd406e6a/receipt.json",
+        "sha256": "a16a2524676c6083c037647e7718b92717ee5db9d4bbaee064df88f48a79a814"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-9a7638ea2eea43d092b1e4765581c723/editor.log",
+        "sha256": "70b4b1d5e924fb0c3ee26cb7a3e9d7398625579cca89690c0cee4d70992c456b"
+      },
+      "requests": {
+        "log": {
+          "privatePath": ".local/development/core-host/20261222T175620Z-d466813f07fb49b18caf1733cd406e6a/stderr.log",
+          "sha256": "39476fe55aab07e3f89e61e1b3c6d540e04c678c7d7508003ca08584782740cd"
+        },
+        "beforeFirstPost": [
+          "ConnectionAbortedError"
+        ],
+        "creationStatus": 201,
+        "commandStatusesIncludingStart": [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          422,
+          422,
+          200
+        ]
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1346,
+    "report": {
+      "privatePath": ".local/development/p4scout495-verifier.json",
+      "sha256": "8ed3cfac946a0a7910cfac85f8b91f7f3248cd119d6ca66021a505c40013cc68"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 2051,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4scout495-code.md",
+      "sha256": "da7b39a015c591e1c2c89021849fde83fcbd8997fe427c57268e7a8550b5cfc7"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4scout495-req.md",
+      "sha256": "1603e0a96bdb83106e9090ddaed64509cfa757ae094492fee5b088b9bfdd1080"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-scout-deployment-495.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReviewd1eba0b": {
+    "runtimeSource": "d1eba0b707311a93688dd76da802f083e208ba06",
+    "code": {
+      "privatePath": ".local/development/p4scout495-initial-d1eba0b/p4scout495-code.md",
+      "sha256": "b347c06df34acb4326aac3fc9c3320a0a5826b83ec3c1dbf9f532a74c8799fbf"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4scout495-initial-d1eba0b/p4scout495-req.md",
+      "sha256": "cd0228598bde454c6acbefa6f890e9bd461b77f38f8999a415c97487eaf90454"
+    },
+    "result": "Both reviews requested changes. The original Scout placement recovery did not bind the full player view across handoffs. Failed verification could permit another replay. This build did not receive graphical acceptance."
+  },
+  "limits": "Windows x64. The 49.5.0 route requires the standard game and A’s single Strategic Reserves declaration. Other deployment routes, later play and Linux testing remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError",
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T175335Z-5e01111f13524bfa86a3fcf8a41cc5bc/stderr.log",
+        "sha256": "0a25140f0b6c85f8035edf9fb68f7aa98dd801dca92c7ad6bc613aa64dd4e945"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T175406Z-9f2f6180340a4eb5b1251ece650194c6/stderr.log",
+        "sha256": "4f447730824eed6c6e7cd26fc8ce76e0faabcada2cd0b2e79fc89438aedf3154"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T175510Z-8c19273168c548a083c6d98a9caa06ff/stderr.log",
+        "sha256": "8247385070bb08604f7bcf715b86624c75f8fe84e35f2ab16eeca9b4477cfe40"
+      }
+    },
+    "Earlier": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T175439Z-6e95bfa931df432588cb4cd1d8492815/stderr.log",
+        "sha256": "035cadc88f9c62e87fbe15afafacd306b526952c0bc7855140077ad1482652e4"
+      }
+    }
+  },
+  "compiler": "Existing E02 C4701 warning repeated."
+}

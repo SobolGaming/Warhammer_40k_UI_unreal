@@ -1,12 +1,54 @@
 # Unreal client migration and development plan
 
-**Revision 705, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 708, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-DEP495 — Deploy B’s five Scouts and verify both players’ views on Core 49.5.0
+
+[PR #184](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/184) merged at 2026-12-22 17:37:27 UTC as `57f0ffff300e508af7a31361ffa699b6ee082fa6`. Branch `codex/p4-scout-deployment-495` starts there. Extend [49.5.0 reserve declarations](../development/p2-formations-495.md) on the [pinned runtime](../development/p10-core495-runtime.md). Preserve default 49.3.0 and opt-in 49.4.0 play.
+
+### Implementation
+
+- [x] After A reserves only the vehicle and completes, let B select the issued Scout unit and review a placement for all five models. While B acts, A sees no option or editor. Keep other formations read-only.
+- [x] Bind the review to the current delivery. Check incomplete rows, cancellation and stale review after refresh. For Core’s explicit HTTP 422 proposal rejection, lock handoff, reconcile the same command once and restore the rows only after an unchanged projection. Require a new review and command for corrections.
+- [x] After a successful deployment, check both players’ boards against the five reviewed poses. Show nine unplaced models and keep A’s next deployment choice unanswered. Preserve the earlier reserve test and packaged checkpoints.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, 49.5.0 Managed and Attach, 49.4.0 and default regressions and [two dedicated Editor tests](../development/p4-scout-deployment-495.md#dedicated-setup-tests).
+- [x] **P4-DEP495-V1 — Deploy five Scouts.** [Start Managed](../development/p4-scout-deployment-495.md#p4-dep495-v1--deploy-five-scouts). Check both private handoffs, cancel, reject a misplaced Scout, reconcile and correct, then inspect both refreshed views.
+- [x] **P4-DEP495-V2 — Check other formations.** [Start Attach](../development/p4-scout-deployment-495.md#p4-dep495-v2--check-other-formations). Complete without a declaration. Confirm both read-only deployment views and host survival after closing the game.
+
+Codex runs both [packaged checks](../development/p4-scout-deployment-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup before merge. No owner retest is required. Windows x64. The 49.5.0 route requires the standard game and A’s single Strategic Reserves declaration. Other deployment routes, later play and Linux testing remain open.
+
+### Windows verification
+
+[PR #185](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/185) uses runtime `ece3827c80cce17b869c64b5ee4d2228360854a7` on Windows x64 with UE 5.8.3. The dedicated Editor game completed the secondary choices, declared Strategic Reserves for A and finished declarations. The other player’s waiting view stayed private. A second game verified B’s unit choice, incomplete rows, cancellation, stale review, explicit 422 reconciliation and corrected deployment, then checked both refreshed boards before A chose a unit. Review of `d1eba0b` found that a handoff or reopen could leave recovery without the original projection hash. A failed verification read could also permit another POST. The revised placement retains the viewer’s hash and a digest of the full view. An unbound proposal rejection permits one explicit replay. A changed response or failed verification leaves the command locked. Accepted deployment IDs remain retired on handback. The Editor test compares the returned positions and facing for both viewers. The runtime checks model identities and the receipt’s projection hash. Add the direct pose comparison to the runtime when enabling A’s first deployment. Codex verified [all 2051 automated checks and both independent reviews](evidence/2026-12-22-p4scout495-native.json) on 2026-12-22 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 5 catalog disconnects before gameplay and none after the first POST. Existing E02 C4701 warning repeated. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,013,108,998 bytes. The executable SHA-256 is `0751e2acc0034a2397586d898a90f38faf11427f0df4501d7b401bc048e5b875`. From a fresh PowerShell 7 terminal use the matching command. For Attach, start [a dedicated 49.5.0 server](../development/p4-scout-deployment-495.md#separate-server) first. Use separate games.
+
+**V1** Managed
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Managed -CoreVersion 49.5.0 -Port 19159 -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4scout495\ece3827\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+**V2** Attach
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4scout495\ece3827\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P4-DEP495-V1 and P4-DEP495-V2 passed](evidence/2026-12-22-p4scout495-visible.json) using Computer Use from 17:57:41 to 18:08:02 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `ece3827` at checkpoint `88ff6df` with Managed and Attach Core 49.5.0 hosts. Managed verified A’s 300-point vehicle reserve across refresh and private handoff, B’s five Scout rows hidden from A and a local block on incomplete input. The missing-X warning persisted during typing until the next review. Cancel cleared the pink preview and fields. After re-entry, fifth Y 45 returned HTTP 422 with no detailed reason or receipt. Refresh and handoff locked. One reconciliation repeated 422 and restored every row at revision 19. Changing just that Y to 4.8, reviewing and confirming gave one HTTP 200 acceptance at B revision 23. Both refreshed boards showed five Scouts placed and nine unplaced. A had zero receipts and no command at revision 29. Attach verified A Fixed and B Tactical, B waiting after refresh and completion without reserves. Both views stopped with 14 unplaced models and no deployment controls. Both games, launchers and their hosts closed normally. Attach kept the service available until the owner stopped it. The linked evidence indexes the private reports and 127 screenshots. No owner retest is required.
 
 ## P2-RES495 — Declare Player A’s reserves and verify both deployment views on Core 49.5.0
 

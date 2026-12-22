@@ -7,6 +7,7 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/AutomationTest.h"
 #if WITH_EDITOR
+#include "LiveCore/LiveCoreDeploymentDraft.h"
 #include "Misc/CommandLine.h"
 #endif
 
@@ -37,6 +38,22 @@ struct FLiveCoreSessionIntegrationTestAccess
             !Pending->Body.Equals(LiveCoreProtocol::MakeFiniteCommand(Id, Pending->Id, Revision, Request, Option),
                 ESearchCase::CaseSensitive)) { return false; }
         Commands.Add(Pending->Id);
+        return true;
+    }
+
+    static bool PendingPlacement(const FLiveCoreSession& Client, const FLiveCoreDeploymentRequest& Offer,
+        const TArray<FLiveCoreDeploymentPose>& Poses, FString& Id, FString& Body)
+    {
+        const auto& Pending = Client.PendingCommand;
+        if (!Pending || Pending->Id.IsEmpty() || Pending->Body.IsEmpty() || !Pending->Deployment ||
+            !Pending->Deployment->Matches(Offer) || Pending->Scout != Offer.ScoutDelivery ||
+            Pending->Credential != FLiveCoreSession::ECredential::Player || Pending->ExpectedRevision != Offer.Revision ||
+            !Pending->ViewerPlayerId.Equals(Offer.PlayerId, ESearchCase::CaseSensitive) ||
+            !Pending->Operation.Equals(TEXT("submit_parameterized_decision"), ESearchCase::CaseSensitive) ||
+            !Pending->Body.Equals(LiveCoreProtocol::MakeDeploymentCommand(Offer, Pending->Id, Poses),
+                ESearchCase::CaseSensitive)) { return false; }
+        Id = Pending->Id;
+        Body = Pending->Body;
         return true;
     }
 #endif
@@ -371,7 +388,8 @@ bool Same(const FString& Value, const FString& Expected)
 bool NoChoice(const FLiveCoreState& View)
 {
     return View.RequestId.IsEmpty() && View.RequestType.IsEmpty() && View.Options.IsEmpty() &&
-        !View.SecondaryOffer && !View.ReserveOffer && !View.Deployment && !View.Shooting && !View.Melee;
+        !View.SecondaryOffer && !View.ReserveOffer && !View.ScoutUnitOffer &&
+        !View.Deployment && !View.Shooting && !View.Melee;
 }
 
 bool Waiting(const FLiveCoreState& View, bool bFormations)
@@ -386,7 +404,8 @@ bool Waiting(const FLiveCoreState& View, bool bFormations)
 bool ReserveRows(const FLiveCoreState& View, bool bAfterStrategic)
 {
     const auto Prompt = View.SetupPrompt(true, false);
-    if (View.DecisionPresentation != Presentation::FiniteOptions || !View.ReserveOffer || View.SecondaryOffer ||
+    if (View.DecisionPresentation != Presentation::FiniteOptions || !View.ReserveOffer ||
+        View.SecondaryOffer || View.ScoutUnitOffer ||
         !Same(View.Phase, TEXT("setup / declare_battle_formations")) || !Same(View.ViewerPlayerId, TEXT("player-a")) ||
         !Same(View.RequestType, TEXT("select_reserve_declaration")) || View.RequestId.IsEmpty() ||
         View.Deployment || View.Shooting || View.Melee || !Prompt || !Same(Prompt->Title, TEXT("Declare reserves")) ||
@@ -564,7 +583,7 @@ private:
             State.AcceptedActionCount == 0 && State.MissionSummary.IsEmpty() && !State.RequestId.IsEmpty() &&
             State.Phase == TEXT("setup / select_secondary_missions") &&
             State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.SecondaryOffer && !State.ReserveOffer &&
-            State.ProjectionRevision == State.SessionRevision && State.Options.Num() == 4 &&
+            !State.ScoutUnitOffer && State.ProjectionRevision == State.SessionRevision && State.Options.Num() == 4 &&
             State.Options[0].Id.Equals(TEXT("fixed:assassination:bring_it_down"), ESearchCase::CaseSensitive) && State.Options[0].bAvailable &&
             State.Options[0].Label.Equals(TEXT("Fixed assassination bring_it_down"), ESearchCase::CaseSensitive) &&
             State.Options.Last().Id.Equals(TEXT("tactical"), ESearchCase::CaseSensitive) &&
@@ -624,7 +643,7 @@ private:
         Test->TestTrue(TEXT("Privacy curtain names only intended next player"), State.bHandoffPending && State.HandoffTargetPlayerId == Target);
         Test->TestTrue(TEXT("Former viewer's entire presentation is absent before Ready"), !State.bHasSession && State.SessionId.IsEmpty() &&
             State.ViewerPlayerId.IsEmpty() && State.Phase.IsEmpty() && State.RequestId.IsEmpty() && State.RequestType.IsEmpty() &&
-            State.MissionSummary.IsEmpty() && !State.SecondaryOffer && (!bOpening495 || !State.ReserveOffer) &&
+            State.MissionSummary.IsEmpty() && !State.SecondaryOffer && (!bOpening495 || (!State.ReserveOffer && !State.ScoutUnitOffer)) &&
             State.Options.IsEmpty() && State.Terrain.IsEmpty() && State.Objectives.IsEmpty() &&
             State.Models.IsEmpty() && !State.bHasPublicArmyRosters && State.PublicArmyRosters.IsEmpty() && !State.bLastCommandHasOutcome &&
             State.LastOutcomeCode.IsEmpty() && State.RecordedCommandError.IsEmpty() && State.AcceptedActionCount == 0 &&
@@ -666,8 +685,17 @@ constexpr TCHAR B[] = TEXT("player-b");
 constexpr TCHAR Tactical[] = TEXT("tactical");
 constexpr TCHAR Fixed[] = TEXT("fixed:bring_it_down:cleanse");
 
-enum class EView { Missions, SecretMission, SecretReserves, InitialReserves, RemainingReserves, Deployment };
-enum class EAction { Submit, HandOff, Refresh, Stop };
+constexpr TCHAR ScoutChoice[] = TEXT("deploy:army-beta:scout-redeploy-unit");
+using Warhammer::LiveCore::FDeploymentDraft;
+using Warhammer::LiveCore::FDeploymentRow;
+
+enum class EStop { Formations, ScoutDeployment };
+enum class EView
+{
+    Missions, SecretMission, SecretReserves, InitialReserves, RemainingReserves,
+    WaitingForB, ScoutUnit, Placement, Locked, Recovered, Placed
+};
+enum class EAction { Submit, HandOff, Refresh, SubmitInvalid, Reconcile, Confirm, Stop };
 struct FStep
 {
     const TCHAR* Player;
@@ -677,7 +705,7 @@ struct FStep
 };
 
 // Inspect B's unchanged private view between A's declaration and explicit completion.
-// This roster gives B no reserve choice. Both clients stop before deployment.
+// This roster gives B no reserve choice. Formations495 stops before B selects.
 constexpr FStep Route[] = {
     {A, EView::Missions, EAction::Submit, Tactical},
     {A, EView::SecretMission, EAction::HandOff},
@@ -688,10 +716,18 @@ constexpr FStep Route[] = {
     {A, EView::RemainingReserves, EAction::HandOff},
     {B, EView::SecretReserves, EAction::HandOff},
     {A, EView::RemainingReserves, EAction::Submit, Complete},
-    {A, EView::Deployment, EAction::Refresh},
-    {A, EView::Deployment, EAction::HandOff},
-    {B, EView::Deployment, EAction::Refresh},
-    {B, EView::Deployment, EAction::Stop}
+    {A, EView::WaitingForB, EAction::Refresh},
+    {A, EView::WaitingForB, EAction::HandOff},
+    {B, EView::ScoutUnit, EAction::Refresh},
+    {B, EView::ScoutUnit, EAction::Submit, ScoutChoice},
+    {B, EView::Placement, EAction::Refresh},
+    {B, EView::Placement, EAction::SubmitInvalid},
+    {B, EView::Locked, EAction::Reconcile},
+    {B, EView::Recovered, EAction::Confirm},
+    {B, EView::Placed, EAction::Refresh},
+    {B, EView::Placed, EAction::HandOff},
+    {A, EView::Placed, EAction::Refresh},
+    {A, EView::Placed, EAction::Stop}
 };
 
 bool NoReceipt(const FLiveCoreState& View)
@@ -719,8 +755,8 @@ bool Curtain(const FLiveCoreState& View, const TCHAR* Target)
 class FFormationsCheck final : public IAutomationLatentCommand
 {
 public:
-    FFormationsCheck(FAutomationTestBase* InTest, FString InEndpoint)
-        : Test(InTest), Endpoint(MoveTemp(InEndpoint)), Started(FPlatformTime::Seconds()) {}
+    FFormationsCheck(FAutomationTestBase* InTest, FString InEndpoint, EStop InStop)
+        : Test(InTest), Endpoint(MoveTemp(InEndpoint)), Started(FPlatformTime::Seconds()), Stop(InStop) {}
 
     virtual bool Update() override
     {
@@ -738,25 +774,41 @@ public:
         if (Index == 0)
         {
             Id = View.SessionId;
-            // Administrator creation and start are complete. Only the finite script may write now.
+            // Administrator creation and start are complete. Observe only the scripted player actions.
+            if (Stop == EStop::ScoutDeployment)
+            { Session->OnChanged.BindLambda([this] { Draft.OnSessionChanged(Session->GetState()); }); }
             Access::ObserveRequests(*Session, [this](const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
             { Observe(Verb, Path, bMutation, bAdmin); });
         }
         const auto& Step = Route[Index];
-        if (!Warhammer::LiveCore::CanInspect(View) || View.bCanReconcile || View.LastHttpStatus != 200 ||
-            !View.Error.IsEmpty() || !View.RecordedCommandError.IsEmpty() || !Same(View.Endpoint, Endpoint) ||
-            !Same(View.SessionId, Id) || !Access::SameGame(*Session, Id) || !Same(View.ViewerPlayerId, Step.Player) ||
-            !Session->CanBeginPlayerHandoff() || !Session->CanRefresh() ||
-            !View.Models.IsEmpty() || View.UnplacedModelCount != 14 || View.Deployment || View.BattleTurn ||
-            !View.bHasPublicArmyRosters || View.PublicArmyRosters.Num() != 2)
-        { return Finish(TEXT("Expected the original verified session and an unplaced setup board.")); }
+        if (!View.bHasSession || View.bHandoffPending || !Same(View.Endpoint, Endpoint) || !Same(View.SessionId, Id) ||
+            !Access::SameGame(*Session, Id) || !Same(View.ViewerPlayerId, Step.Player) || !View.RecordedCommandError.IsEmpty())
+        { return Finish(TEXT("Expected the original verified game and current player.")); }
+        if (Step.View == EView::Locked)
+        {
+            if (!Locked(View, true)) { return Finish(TEXT("Expected one unbound proposal_invalid and a locked placement.")); }
+            Diagnostic = View.Error;
+        }
+        else if (!Warhammer::LiveCore::CanInspect(View) || View.bCanReconcile || View.LastHttpStatus != 200 ||
+            !(Step.View == EView::Recovered ? Same(View.Error, Diagnostic) : View.Error.IsEmpty()) ||
+            !Session->CanBeginPlayerHandoff() || !Session->CanRefresh() || View.BattleTurn ||
+            !View.bHasPublicArmyRosters || View.PublicArmyRosters.Num() != 2 ||
+            View.Deployment.IsSet() != (Step.View == EView::Placement || Step.View == EView::Recovered) ||
+            (Step.View != EView::Placed && (!View.Models.IsEmpty() || View.UnplacedModelCount != 14)))
+        { return Finish(TEXT("Expected the current setup board and only the permitted editor.")); }
         if (!TransitionMatches(View)) { return Finish(TEXT("The delivered projection differs from its verified transition.")); }
         if (!MatchesStep(View, Step)) { return Finish(TEXT("Unexpected setup choice, mission, disclosure or prompt.")); }
 
-        if (Step.Action == EAction::Stop)
+        if (Stop == EStop::Formations && Step.View == EView::ScoutUnit && Step.Action == EAction::Submit)
         {
             if (Commands.Num() != 4 || Posts != 4 || Metadata != 5 || Projections != 12)
             { return Finish(TEXT("Expected four player choices, five handoffs and three extra refreshes.")); }
+            return Finish(nullptr);
+        }
+        if (Step.Action == EAction::Stop)
+        {
+            if (Stop != EStop::ScoutDeployment || Commands.Num() != 7 || Posts != 8 || Metadata != 6 || Projections != 19)
+            { return Finish(TEXT("Expected five finite choices, two placements, one exact replay and six handoffs.")); }
             return Finish(nullptr);
         }
         PreviousRequest = View.RequestId;
@@ -771,7 +823,18 @@ public:
             { return Finish(TEXT("Handoff must clear the entire view before Ready and send nothing.")); }
             Session->ContinuePlayerHandoff();
         }
-        else if (Step.Action == EAction::Refresh) { Session->Refresh(); }
+        else if (Step.Action == EAction::Refresh)
+        {
+            if (Step.View == EView::Placement && !PrepareReview(*View.Deployment))
+            { return Finish(TEXT("A partial row or cancelled review must leave the original offer unanswered.")); }
+            Session->Refresh();
+        }
+        else if (Step.Action == EAction::Reconcile) { Session->ReconcileUnknown(); }
+        else if (Step.Action == EAction::SubmitInvalid || Step.Action == EAction::Confirm)
+        {
+            if (!SubmitPlacement(*View.Deployment, Step.Action == EAction::Confirm))
+            { return Finish(TEXT("Expected a new five-row review bound to this delivery only.")); }
+        }
         else
         {
             const auto* Row = View.Options.FindByPredicate([&](const auto& Item) { return Same(Item.Id, Step.Choice); });
@@ -787,6 +850,111 @@ public:
     }
 
 private:
+    bool DraftCleared() const
+    {
+        return Draft.Stage == FDeploymentDraft::EStage::Editing && !Draft.Offer && Draft.Error.IsEmpty() &&
+            Draft.Rows.IsEmpty() && Draft.Poses.IsEmpty();
+    }
+
+    bool Review(const FLiveCoreDeploymentRequest& Current)
+    {
+        if (!Draft.Review(Current, Rows) || Draft.Stage != FDeploymentDraft::EStage::Review ||
+            !Draft.Offer || Draft.Offer->ScoutDelivery != Current.ScoutDelivery || Draft.Poses.Num() != 5 ||
+            Draft.PlacementChoice() != ELiveCorePlacementChoice::Offered || Seen != 0) { return false; }
+        Offer = *Draft.Offer;
+        Poses = Draft.Poses;
+        return true;
+    }
+
+    bool PrepareReview(const FLiveCoreDeploymentRequest& Current)
+    {
+        // Use the same ordered ground inputs as the group test. The fifth Y is intentionally invalid.
+        constexpr const TCHAR* X[] = {TEXT("3"), TEXT("3"), TEXT("3"), TEXT("4.8"), TEXT("4.8")};
+        constexpr const TCHAR* Y[] = {TEXT("3"), TEXT("4.8"), TEXT("6.6"), TEXT("3"), TEXT("45")};
+        for (int32 Row = 0; Row < 5; ++Row)
+        {
+            Rows.Add(FDeploymentRow{Current.Members[Row].ModelId, X[Row], Y[Row], TEXT("180")});
+        }
+        auto Incomplete = Rows;
+        Incomplete.Last().Y.Reset();
+        if (Draft.Review(Current, Incomplete) || Draft.Error.IsEmpty() || !Draft.Poses.IsEmpty() || !Review(Current))
+        { return false; }
+        // Mirror CancelDraft's local reset. The live test does not exercise Slate.
+        Draft = FDeploymentDraft();
+        const auto& View = Session->GetState();
+        return DraftCleared() && View.Deployment && Same(View.RequestId, PreviousRequest) &&
+            View.ProjectionRevision == Revision && View.ProjectionVersion == Delivery &&
+            View.AcceptedActionCount == LocalCount && Review(Current);
+    }
+
+    bool SubmitPlacement(const FLiveCoreDeploymentRequest& Current, bool bCorrect)
+    {
+        // Both refresh and recovery can return an equivalent proposal. Neither can reuse the old review.
+        if (!Current.Matches(Offer) || Current.ScoutDelivery == Offer.ScoutDelivery ||
+            Session->SubmitDeployment(Offer, Poses) || Seen != 0) { return false; }
+        if (bCorrect)
+        {
+            if (Draft.Stage != FDeploymentDraft::EStage::Editing || Draft.Offer || !Draft.Poses.IsEmpty() ||
+                !Draft.Error.IsEmpty() || Draft.Rows.Num() != Rows.Num()) { return false; }
+            for (int32 Row = 0; Row < Rows.Num(); ++Row)
+            {
+                const auto& Restored = Draft.Rows[Row];
+                if (!Same(Restored.ModelId, Rows[Row].ModelId) || !Same(Restored.X, Rows[Row].X) ||
+                    !Same(Restored.Y, Rows[Row].Y) || !Same(Restored.Facing, Rows[Row].Facing) ||
+                    !Restored.Waypoints.IsEmpty()) { return false; }
+            }
+            Rows = Draft.Rows;
+            Rows.Last().Y = TEXT("4.8");
+        }
+        else if (!DraftCleared()) { return false; }
+        if (!Review(Current)) { return false; }
+        Draft.Stage = FDeploymentDraft::EStage::Submitted;
+        return Session->SubmitDeployment(Offer, Poses);
+    }
+
+    bool CheckPlacementCommand(EAction Action)
+    {
+        FString CommandId, Body;
+        if (!Access::PendingPlacement(*Session, Offer, Poses, CommandId, Body)) { return false; }
+        if (Action == EAction::Reconcile) { return Same(CommandId, InvalidId) && Same(Body, InvalidBody); }
+        if (Commands.Contains(CommandId)) { return false; }
+        Commands.Add(CommandId);
+        if (Action == EAction::SubmitInvalid)
+        {
+            InvalidId = MoveTemp(CommandId);
+            InvalidBody = MoveTemp(Body);
+        }
+        return true;
+    }
+
+    bool Locked(const FLiveCoreState& View, bool bRetryAvailable)
+    {
+        return View.bUnknown && View.bCanReconcile == bRetryAvailable && Retired(View) && View.LastHttpStatus == 422 &&
+            Same(View.LastOutcomeCode, TEXT("proposal_invalid")) && View.Error.Contains(TEXT("HTTP 422")) &&
+            View.Error.Contains(TEXT("proposal_invalid")) && !View.bLastCommandHasOutcome &&
+            !View.bLastCommandAccepted && !View.bLastCommandCommitted && !Session->CanRefresh() &&
+            !Session->CanBeginPlayerHandoff() && View.SessionRevision == Revision && View.ProjectionRevision == Revision &&
+            View.ProjectionVersion == Delivery && View.AcceptedActionCount == LocalCount &&
+            Draft.Stage == FDeploymentDraft::EStage::Submitted && CheckPlacementCommand(EAction::Reconcile);
+    }
+
+    bool Placed(const FLiveCoreState& View) const
+    {
+        if (!DraftCleared() || !NoChoice(View) || View.DecisionPresentation != Presentation::ScoutDeployed ||
+            View.Models.Num() != 5 || View.UnplacedModelCount != 9 || Poses.Num() != 5 ||
+            View.AcceptedActionCount != (Same(View.ViewerPlayerId, B) ? 2 : 0)) { return false; }
+        for (int32 Row = 0; Row < Poses.Num(); ++Row)
+        {
+            const auto& Pose = Poses[Row];
+            const auto* Model = View.Models.FindByPredicate([&](const auto& Item) { return Same(Item.Id, Pose.ModelId); });
+            if (!Model || !Same(Model->OwnerPlayerId, B) || !Same(Pose.ModelId, Offer.Members[Row].ModelId) ||
+                Model->Rectangle || Model->Ellipse || Model->RadiusInches != Offer.Members[Row].RadiusInches ||
+                Model->FacingDegrees != Pose.FacingDegrees || !Model->PositionInches.Equals(FVector(Pose.PositionInches, 0), 1.e-9))
+            { return false; }
+        }
+        return true;
+    }
+
     void Observe(const FString& Verb, const FString& Path, bool bMutation, bool bAdmin)
     {
         if (Index == 0) { bUnexpected = true; return; }
@@ -797,10 +965,12 @@ private:
         bUnexpected |= bAdmin || !View.bBusy || !Retired(View);
         if (Action == EAction::HandOff) { bUnexpected |= !Curtain(View, Route[Index].Player); }
         else { bUnexpected |= !Same(View.ViewerPlayerId, Route[Index].Player); }
-        if (Action == EAction::Submit && Seen == 1)
+        const bool bPlacement = Action == EAction::SubmitInvalid || Action == EAction::Reconcile || Action == EAction::Confirm;
+        if ((Action == EAction::Submit || bPlacement) && Seen == 1)
         {
             ++Posts;
             bUnexpected |= !bMutation || !Same(Verb, TEXT("POST")) || !Same(Path, Base + TEXT("/commands"));
+            if (bPlacement) { bUnexpected |= !CheckPlacementCommand(Action); }
             return;
         }
         bUnexpected |= bMutation || !Same(Verb, TEXT("GET")) || !View.MissionSummary.IsEmpty();
@@ -812,7 +982,13 @@ private:
         }
         ++Projections;
         bUnexpected |= Seen != (Action == EAction::Refresh ? 1 : 2) || !Same(Path, Base + TEXT("/projection"));
-        if (Action == EAction::Submit)
+        if (Action == EAction::SubmitInvalid) { bUnexpected = true; }
+        if (Action == EAction::Reconcile)
+        {
+            // The repeated unbound 422 can authorize only this read. Expect no command receipt.
+            bUnexpected |= !Locked(View, false) || !Same(View.Error, Diagnostic);
+        }
+        if (Action == EAction::Submit || Action == EAction::Confirm)
         {
             // The following GET will replace the POST's HTTP status.
             Receipt = View.SessionRevision;
@@ -826,14 +1002,21 @@ private:
         if (Index == 0) { return View.AcceptedActionCount == 0 && View.ProjectionVersion == 1; }
         const auto Action = Route[Index - 1].Action;
         if (Action == EAction::HandOff) { return Seen == 2 && NoReceipt(View) && View.ProjectionVersion == 1; }
+        if (Action == EAction::SubmitInvalid) { return Seen == 1; }
         if (View.ProjectionVersion <= Delivery) { return false; }
+        if (Action == EAction::Reconcile)
+        {
+            return Seen == 2 && View.ProjectionRevision == Revision && Same(View.RequestId, Offer.RequestId) &&
+                View.AcceptedActionCount == LocalCount && Same(View.LastOutcomeCode, TEXT("proposal_invalid")) &&
+                !View.bLastCommandHasOutcome && !View.bLastCommandAccepted && !View.bLastCommandCommitted;
+        }
         if (Action == EAction::Refresh)
         {
             return Seen == 1 && View.ProjectionRevision == Revision && Same(View.RequestId, PreviousRequest) &&
                 View.AcceptedActionCount == LocalCount && (LocalCount == 0 ? NoReceipt(View) :
                     View.bLastCommandHasOutcome && View.bLastCommandAccepted && View.bLastCommandCommitted);
         }
-        return Seen == 2 && Receipt >= Revision && View.ProjectionRevision == Receipt &&
+        return Seen == 2 && Receipt > Revision && View.ProjectionRevision == Receipt &&
             !Same(View.RequestId, PreviousRequest) && View.AcceptedActionCount == LocalCount + 1 &&
             View.bLastCommandHasOutcome && View.bLastCommandAccepted && View.bLastCommandCommitted &&
             Same(View.LastOutcomeCode, TEXT("command_committed"));
@@ -841,15 +1024,19 @@ private:
 
     bool MatchesStep(const FLiveCoreState& View, const FStep& Step)
     {
-        const bool bDeploy = Step.View == EView::Deployment;
+        if (Step.View == EView::Locked) { return true; } // Locked() checked the retired presentation.
+        const bool bDeploy = Step.View == EView::WaitingForB || Step.View == EView::ScoutUnit ||
+            Step.View == EView::Placement || Step.View == EView::Recovered || Step.View == EView::Placed;
         for (const auto& Army : View.PublicArmyRosters)
         {
             const bool bDisclosed = bDeploy || Same(Army.PlayerId, Step.Player);
-            if (Army.bAttachmentsDisclosed != bDisclosed || Army.bStartingCargoDisclosed != bDisclosed) { return false; }
+            if (Army.bAttachmentsDisclosed != bDisclosed || Army.bStartingCargoDisclosed != bDisclosed ||
+                !Army.Attachments.IsEmpty() || !Army.StartingCargo.IsEmpty()) { return false; }
         }
         if (Step.View == EView::Missions)
         {
-            return View.DecisionPresentation == Presentation::FiniteOptions && View.SecondaryOffer && !View.ReserveOffer &&
+            return View.DecisionPresentation == Presentation::FiniteOptions && View.SecondaryOffer &&
+                !View.ReserveOffer && !View.ScoutUnitOffer &&
                 View.MissionSummary.IsEmpty() && Same(View.Phase, TEXT("setup / select_secondary_missions")) &&
                 Same(View.RequestType, TEXT("select_secondary_missions")) && !View.RequestId.IsEmpty() && View.Options.Num() == 4;
         }
@@ -863,10 +1050,39 @@ private:
         }
         if (bDeploy)
         {
-            const auto Prompt = View.SetupPrompt(true, false);
-            return NoChoice(View) && Same(View.Phase, TEXT("setup / deploy_armies")) &&
-                View.DecisionPresentation == Presentation::BattleFormationsComplete &&
-                Prompt && Same(Prompt->Title, TEXT("Battle formations complete"));
+            if (!Same(View.Phase, TEXT("setup / deploy_armies")) || View.SecondaryOffer || View.ReserveOffer ||
+                View.Shooting || View.Melee || !View.DeploymentZones) { return false; }
+            const auto Prompt = View.SetupPrompt(true, true);
+            if (!Prompt) { return false; }
+            if (Step.View == EView::WaitingForB)
+            {
+                return NoChoice(View) && View.DecisionPresentation == Presentation::OtherActor &&
+                    Same(Prompt->Title, TEXT("Waiting for a decision"));
+            }
+            if (Step.View == EView::ScoutUnit)
+            {
+                return View.DecisionPresentation == Presentation::FiniteOptions && View.ScoutUnitOffer &&
+                    Same(View.RequestType, TEXT("select_deployment_unit")) &&
+                    View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) &&
+                    View.Options.Num() == 1 && Same(View.Options[0].Id, ScoutChoice) &&
+                    Same(View.Options[0].Label, TEXT("Deploy army-beta:scout-redeploy-unit")) &&
+                    View.HasAvailableOption(ScoutChoice) && Same(Prompt->Title, TEXT("Choose a unit to deploy"));
+            }
+            if (Step.View == EView::Placed)
+            {
+                return Same(Prompt->Title, TEXT("Scouts deployed")) &&
+                    FString(Prompt->Detail).Contains(TEXT("Player A's first deployment choice remains unanswered")) &&
+                    Placed(View);
+            }
+            const auto& Current = *View.Deployment;
+            return View.DecisionPresentation == Presentation::Deployment && Same(Prompt->Title, TEXT("Place models")) &&
+                View.AcceptedActionCount == 1 && View.Options.IsEmpty() && !View.ScoutUnitOffer &&
+                Same(View.RequestType, TEXT("submit_deployment_placement")) &&
+                View.RequestId.StartsWith(TEXT("view-request-"), ESearchCase::CaseSensitive) &&
+                Same(Current.RequestId, View.RequestId) && Same(Current.SessionId, Id) && Current.Revision == View.ProjectionRevision &&
+                Same(Current.PlayerId, B) && Same(Current.ArmyId, TEXT("army-beta")) &&
+                Same(Current.UnitId, TEXT("army-beta:scout-redeploy-unit")) && Current.ScoutDelivery &&
+                Current.Action == ELiveCoreGroundAction::Deployment && Current.HasPlacementContext() && Current.Members.Num() == 5;
         }
         if (Step.View == EView::InitialReserves) { return ReserveRows(View, false); }
         if (Remaining.IsEmpty()) { Remaining = View.RequestId; RemainingRevision = View.ProjectionRevision; }
@@ -879,7 +1095,7 @@ private:
         const int32 Before = Seen;
         Session->Shutdown();
         if (Error)
-        { Test->AddError(FString::Printf(TEXT("49.5 formations step %d (HTTP %d). %s"), Index, View.LastHttpStatus, Error)); }
+        { Test->AddError(FString::Printf(TEXT("49.5 setup step %d (HTTP %d). %s"), Index, View.LastHttpStatus, Error)); }
         else if (bUnexpected || Seen != Before || !Retired(View) || !View.MissionSummary.IsEmpty())
         { Test->AddError(TEXT("Shutdown must clear the setup view without making another request.")); }
         return true;
@@ -888,6 +1104,12 @@ private:
     FAutomationTestBase* Test;
     FString Endpoint, Id, PreviousRequest, Remaining;
     double Started;
+    EStop Stop;
+    FDeploymentDraft Draft;
+    TArray<FDeploymentRow> Rows;
+    FLiveCoreDeploymentRequest Offer;
+    TArray<FLiveCoreDeploymentPose> Poses;
+    FString InvalidId, InvalidBody, Diagnostic;
     TSharedPtr<FLiveCoreSession> Session;
     TSet<FString> Commands;
     int32 Index = 0, Seen = 0, Posts = 0, Metadata = 0, Projections = 0, LocalCount = 0;
@@ -895,19 +1117,33 @@ private:
     uint64 Delivery = 0;
     bool bUnexpected = false;
 };
+
+bool StartSetup495(FAutomationTestBase* Test, EStop Stop)
+{
+    const FString Endpoint = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_LIVE_CORE_TEST_URL"));
+    FString Valid, Error;
+    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core495 ||
+        !LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error) || Valid != TEXT("http://127.0.0.1:19159"))
+    { Test->AddError(TEXT("Select Core 49.5.0 and set WH_LIVE_CORE_TEST_URL for a dedicated disposable server on port 19159.")); return false; }
+    ADD_LATENT_AUTOMATION_COMMAND(FFormationsCheck(Test, Valid, Stop));
+    return true;
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFormations495RealTest,
     "Warhammer.LiveCore.Setup.Formations495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FLiveCoreFormations495RealTest::RunTest(const FString&)
 {
-    const FString Endpoint = FPlatformMisc::GetEnvironmentVariable(TEXT("WH_LIVE_CORE_TEST_URL"));
-    FString Valid, Error;
-    if (LiveCoreProtocol::ParseCoreProfile(FCommandLine::Get()) != LiveCoreProtocol::ECoreProfile::Core495 ||
-        !LiveCoreProtocol::ValidateEndpoint(Endpoint, Valid, Error) || Valid != TEXT("http://127.0.0.1:19159"))
-    { AddError(TEXT("Select Core 49.5.0 and set WH_LIVE_CORE_TEST_URL for a dedicated disposable server on port 19159.")); return false; }
-    ADD_LATENT_AUTOMATION_COMMAND(LiveCoreFormations495Integration::FFormationsCheck(this, Valid));
-    return true;
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::Formations);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreScoutDeployment495RealTest,
+    "Warhammer.LiveCore.Setup.ScoutDeployment495", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLiveCoreScoutDeployment495RealTest::RunTest(const FString&)
+{
+    using namespace LiveCoreFormations495Integration;
+    return StartSetup495(this, EStop::ScoutDeployment);
 }
 #endif // WITH_EDITOR
 
