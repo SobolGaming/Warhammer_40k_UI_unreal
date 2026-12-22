@@ -2330,14 +2330,15 @@ bool FLiveCoreSecondTurnHitTest::RunTest(const FString&)
     TSharedPtr<FJsonObject> Root;
     FLiveCoreState State;
     FString Error;
-    const auto Read = [&](int32 Face)
+    const auto Parse = [&](const FString& Wire)
     {
-        if (!LoadScoutReroll(*this, Root, Face, 1, false, false, true)) { return false; }
         State.SessionId = Root->GetStringField(TEXT("session_id"));
         State.bHasSession = true;
-        return ReadProjection(DeclarationWire(Root), State.SessionId, State, Error, TEXT("player-b"),
+        return ReadProjection(Wire, State.SessionId, State, Error, TEXT("player-b"),
             TEXT("game-Test"), nullptr, nullptr, ECoreProfile::Core494);
     };
+    const auto Read = [&](int32 Face)
+    { return LoadScoutReroll(*this, Root, Face, 1, false, false, true) && Parse(DeclarationWire(Root)); };
     for (int32 Face : {1, 6})
     {
         if (!TestTrue(TEXT("B sees the initial hit die and its price before answering"), Read(Face) &&
@@ -2347,6 +2348,28 @@ bool FLiveCoreSecondTurnHitTest::RunTest(const FString&)
             State.FiniteOptionLabel(0) == TEXT("Keep die") && State.FiniteOptionLabel(1) == TEXT("Command Re-roll (1 CP)") &&
             !State.WeaponGroups && !State.ScoutArmour)) { return false; }
     }
+    const auto Blocked = [&]()
+    {
+        return Parse(DeclarationWire(Root)) && State.Options.IsEmpty() && !State.ScoutAttackRoll &&
+            State.DecisionPresentation == Presentation::UnsupportedScoutAttackRoll;
+    };
+    FString Other = DeclarationWire(Root);
+    Other.ReplaceInline(TEXT("army-alpha:scout-redeploy-unit"), TEXT("army-alpha:other-unit"), ESearchCase::CaseSensitive);
+    TestTrue(TEXT("B's unrelated opponent keeps the ordinary choices"), Parse(Other) && !State.ScoutAttackRoll &&
+        State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
+        State.Options[0].bAvailable && State.Options[1].bAvailable);
+    const auto View = Root->GetObjectField(TEXT("projection"));
+    const auto Pending = View->GetObjectField(TEXT("pending_decision"));
+    const auto Payload = Pending->GetObjectField(TEXT("payload"));
+    const auto Spec = Payload->GetObjectField(TEXT("stratagem_context"))->GetObjectField(TEXT("trigger_payload"))
+        ->GetObjectField(TEXT("dice_roll_state"))->GetObjectField(TEXT("original_result"))->GetObjectField(TEXT("spec"));
+    View->SetStringField(TEXT("active_player_id"), TEXT("player-a"));
+    TestTrue(TEXT("B's hit with the wrong active player is blocked"), Blocked());
+    View->SetStringField(TEXT("active_player_id"), TEXT("player-b"));
+    Spec->SetStringField(TEXT("reason"), TEXT("other"));
+    TestTrue(TEXT("One changed reason cannot expose unverified actions"), Blocked());
+    Pending->SetObjectField(TEXT("payload"), MakeShared<FJsonObject>());
+    TestTrue(TEXT("The paid option still identifies B's hit"), Blocked());
     TestTrue(TEXT("B cannot use an impossible hit die"), Read(7) && !State.ScoutAttackRoll && State.Options.IsEmpty() &&
         State.DecisionPresentation == Presentation::UnsupportedScoutAttackRoll);
     return true;

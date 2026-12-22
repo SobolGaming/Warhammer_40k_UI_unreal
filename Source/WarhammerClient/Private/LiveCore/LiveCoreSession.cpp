@@ -5756,40 +5756,47 @@ bool IsScoutAttackRoll(const TSharedPtr<FJsonObject>& Projection, const TSharedP
         bAttack |= IsAttack(Target, TEXT("roll_type"));
         bScout |= IsString(Target, TEXT("affected_unit_instance_id"), Unit);
     };
+    // Recognize a rifle hit from any issued copy. The offer reader then
+    // requires every copy to agree before enabling either action.
+    bool bInPhaseHit = false;
+    const auto InspectRoll = [&](const TSharedPtr<FJsonObject>& Roll)
+    {
+        const auto Spec = Object(Object(Roll, TEXT("original_result")), TEXT("spec"));
+        bAttack |= IsAttack(Spec, TEXT("roll_type"));
+        FString Reason;
+        bInPhaseHit |= String(Spec, TEXT("reason"), Reason) &&
+            Reason.StartsWith(TEXT("Hit roll for core-bolt-rifle:standard attack attack-sequence:"), ESearchCase::CaseSensitive);
+    };
     const auto InspectContext = [&](const TSharedPtr<FJsonObject>& Part)
     {
         const auto Trigger = Object(Part, TEXT("trigger_payload"));
-        const auto Original = Object(Object(Trigger, TEXT("dice_roll_state")), TEXT("original_result"));
+        InspectRoll(Object(Trigger, TEXT("dice_roll_state")));
         bShooting |= IsString(Part, TEXT("phase"), TEXT("shooting"));
-        bAttack |= IsAttack(Object(Original, TEXT("spec")), TEXT("roll_type"));
         InspectTarget(Trigger);
     };
     InspectContext(Context);
     InspectTarget(Object(Descriptor, TEXT("metadata")));
+    const TArray<TSharedPtr<FJsonValue>>* Actions = nullptr;
+    if (bShooterB && Array(Window, TEXT("legal_actions"), Actions))
+    {
+        for (const auto& Value : *Actions)
+        {
+            if (Value->Type != EJson::Object) { continue; }
+            const auto Action = Value->AsObject();
+            InspectTarget(Object(Action, TEXT("target_spec")));
+            InspectRoll(Object(Object(Action, TEXT("payload")), TEXT("roll_state")));
+        }
+    }
     for (const auto& Value : Options)
     {
         const auto Choice = Object(Value->AsObject(), TEXT("payload"));
         InspectContext(Object(Choice, TEXT("context")));
         const auto Action = Object(Object(Choice, TEXT("opportunity_submission")), TEXT("action"));
         InspectTarget(Object(Action, TEXT("target_spec")));
+        if (bShooterB) { InspectRoll(Object(Object(Action, TEXT("payload")), TEXT("roll_state"))); }
     }
-    if (bShooterB)
-    {
-        // Match B's own in-phase rifle hit. A return shot during another phase
-        // and unrelated paid dice keep their existing presentations.
-        const auto Trigger = Object(Context, TEXT("trigger_payload"));
-        const auto Roll = Object(Trigger, TEXT("dice_roll_state"));
-        const auto Spec = Object(Object(Roll, TEXT("original_result")), TEXT("spec"));
-        FString Reason;
-        if (!bShooting || !bAttack || !bScout || !Models ||
-            !IsString(Projection, TEXT("active_player_id"), TEXT("player-b")) ||
-            !IsString(Spec, TEXT("roll_type"), ScoutHitKind.RollType) ||
-            !String(Spec, TEXT("reason"), Reason) ||
-            !Reason.StartsWith(TEXT("Hit roll for core-bolt-rifle:standard attack attack-sequence:"), ESearchCase::CaseSensitive))
-        { return false; }
-        return !BeyondOpeningGroups(Projection, Context, Models, State, false, true);
-    }
-    if (!bShooting || !bAttack || !bScout || !Models || BeyondOpeningGroups(Projection, Context, Models, State, true))
+    if (!bShooting || !bAttack || !bScout || !Models || (bShooterB && !bInPhaseHit) ||
+        BeyondOpeningGroups(Projection, Context, Models, State, !bShooterB, bShooterB))
     { return false; }
     if (bArmour && IsString(Projection, TEXT("current_battle_phase"), TEXT("shooting")))
     {
@@ -5812,7 +5819,7 @@ bool IsScoutAttackRoll(const TSharedPtr<FJsonObject>& Projection, const TSharedP
             RerollChoices(ScoutArmourKind, Options, Context, Window, WindowId, Fingerprint, TEXT("player-b"), Other))
         { return false; }
     }
-    const TCHAR* Opponent = bArmour ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
+    const TCHAR* Opponent = bArmour || bShooterB ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
     for (const auto& Pair : Models->Values)
     {
         const auto Row = Pair.Value->AsObject();

@@ -192,7 +192,13 @@ private:
             State.ProjectionRevision <= View.Groups.Revision || Exact(State.RequestId, View.Groups.Id) ||
             !View.Hit.Matches(State) || (!bA && !HitOffer(State)))
         { return Finish(TEXT("Expected B's unanswered Command Re-roll after the single weapon group selection.")); }
-        if (Step == EStep::ResultB) { return Refresh(State, EStep::ReloadB); }
+        if (Step == EStep::ResultB)
+        {
+            FirstHitDie = State.ScoutAttackRoll->Die;
+            return Refresh(State, EStep::ReloadB);
+        }
+        if (!bA && State.ScoutAttackRoll->Die != FirstHitDie)
+        { return Finish(TEXT("B's unanswered hit die changed after refresh or handoff.")); }
         if (Step == EStep::ReloadB) { return Handoff(State, PlayerA, EStep::ResultA); }
         if (Step == EStep::ResultA) { return Refresh(State, EStep::ReloadA); }
         if (Step == EStep::ReloadA) { return Handoff(State, PlayerB, EStep::BackB); }
@@ -244,6 +250,7 @@ private:
     FViewer ViewA, ViewB;
     uint64 PriorDelivery = 0;
     int32 ExpectedReads = 0;
+    int32 FirstHitDie = 0;
     TArray<FString> InitialIds;
 };
 }
