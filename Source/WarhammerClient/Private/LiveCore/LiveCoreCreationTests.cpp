@@ -522,13 +522,21 @@ constexpr TCHAR AScoutId[] = TEXT("deploy:army-alpha:scout-redeploy-unit");
 constexpr TCHAR ADeepId[] = TEXT("deploy:army-alpha:deep-strike-unit");
 constexpr TCHAR APlace[] = TEXT("view-request-2222222222222222222222222222222222222222222222222222222222222222");
 constexpr TCHAR LastUnit[] = TEXT("view-request-3333333333333333333333333333333333333333333333333333333333333333");
+constexpr TCHAR LastPlace[] = TEXT("view-request-4444444444444444444444444444444444444444444444444444444444444444");
+constexpr TCHAR RedeployRequest[] = TEXT("view-request-5555555555555555555555555555555555555555555555555555555555555555");
 enum class ESetupView { Initial, AfterStrategic, Deployment, NoReserve, Placement, Placed,
-    PlaceAScouts, PlaceADeep, AfterAScouts, AfterADeep, BothReserved };
+    PlaceAScouts, PlaceADeep, AfterAScouts, AfterADeep, BothReserved, LastScouts, LastDeep, Redeploy };
+
+static bool LastPlacement(ESetupView Step)
+{
+    return Step == ESetupView::LastScouts || Step == ESetupView::LastDeep;
+}
 
 static bool AfterB(ESetupView Step)
 {
     return Step == ESetupView::Placed || Step == ESetupView::PlaceAScouts || Step == ESetupView::PlaceADeep ||
-        Step == ESetupView::AfterAScouts || Step == ESetupView::AfterADeep;
+        Step == ESetupView::AfterAScouts || Step == ESetupView::AfterADeep || LastPlacement(Step) ||
+        Step == ESetupView::Redeploy;
 }
 
 static FString SetupModels(const TCHAR* Viewer, ESetupView Step)
@@ -542,16 +550,18 @@ static FString SetupModels(const TCHAR* Viewer, ESetupView Step)
         const bool bReserved = bDeepReserve ||
             (!bHidden && bVehicle && Step != ESetupView::Initial && Step != ESetupView::NoReserve);
         const bool bBeta = FString(Owner) == TEXT("player-b");
+        const bool bDeep = FString(Unit) == TEXT("army-alpha:deep-strike-unit");
         const bool bPlaced = (AfterB(Step) && bBeta) ||
-            (Step == ESetupView::AfterAScouts && FString(Unit) == TEXT("army-alpha:scout-redeploy-unit")) ||
-            (Step == ESetupView::AfterADeep && FString(Unit) == TEXT("army-alpha:deep-strike-unit"));
+            ((Step == ESetupView::AfterAScouts || Step == ESetupView::LastDeep) && FString(Unit) == TEXT("army-alpha:scout-redeploy-unit")) ||
+            ((Step == ESetupView::AfterADeep || Step == ESetupView::LastScouts) && bDeep) ||
+            (Step == ESetupView::Redeploy && !bVehicle);
         const FString RulesId = bHidden ? FString(TEXT("null")) : FString::Printf(TEXT(R"("%s")"), Unit);
         for (int32 Index = 1; Index <= Count; ++Index)
         {
             const FString Model = FString::Printf(TEXT("%s:%d"), Unit, Index);
             const FString Pose = bPlaced ? FString::Printf(TEXT(R"({"position":{
                 "x_inches":%d,"y_inches":%d,"z_inches":0},"facing_degrees":%d})"),
-                bBeta ? 3 : 2, (bBeta ? 0 : 48) + Index * 2, bBeta ? 180 : 0) : FString(TEXT("null"));
+                bBeta ? 3 : bDeep ? 4 : 2, (bBeta ? 0 : 48) + Index * 2, bBeta ? 180 : 0) : FString(TEXT("null"));
             Rows.Add(FString::Printf(TEXT(R"("%s":{"entity_kind":"model","model_instance_id":"%s",
                 "owner_player_id":"%s","unit_instance_id":"%s","rules_unit_instance_id":%s,"pose":%s,
                 "geometry":{"support_shape":{"kind":"circle","center":{"x_inches":0,"y_inches":0},
@@ -608,19 +618,22 @@ static void Declaration(const FControl& Control, const TCHAR* Request, bool bAft
 // spell the same rectangular zones in the two contract coordinate forms.
 static FString DeploymentProjection(const FControl& Control, bool bViewerB, int32 Revision, ESetupView Step)
 {
-    const bool bPlacement = Step == ESetupView::Placement || Step == ESetupView::PlaceAScouts || Step == ESetupView::PlaceADeep;
+    const bool bPlacement = Step == ESetupView::Placement || Step == ESetupView::PlaceAScouts ||
+        Step == ESetupView::PlaceADeep || LastPlacement(Step);
     const bool bPlaced = AfterB(Step);
-    const bool bStop = Step == ESetupView::AfterAScouts || Step == ESetupView::AfterADeep;
+    const bool bRemaining = Step == ESetupView::AfterAScouts || Step == ESetupView::AfterADeep;
+    const bool bRedeploy = Step == ESetupView::Redeploy;
     const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
     const TCHAR* Actor = bPlaced ? TEXT("player-a") : TEXT("player-b");
-    const TCHAR* Request = bStop ? LastUnit : bPlaced ? (bPlacement ? APlace : NextUnit) : bPlacement ? PlaceRequest : DeployRequest;
+    const TCHAR* Request = bRedeploy ? RedeployRequest : LastPlacement(Step) ? LastPlace : bRemaining ? LastUnit :
+        bPlaced ? (bPlacement ? APlace : NextUnit) : bPlacement ? PlaceRequest : DeployRequest;
     FString Body = TEXT(R"({
         "schema_version":"session-projection-v10-viewer-identities","visibility_role":"player",
         "session_id":"@session","game_id":"@game","session_revision":@revision,"projection_state_hash":"@hash",
         "projection":{"projection_schema":"game-view-v14-viewer-identities","game_id":"@game",
             "viewer_role":"player","viewer_player_id":"@viewer","player_ids":["player-a","player-b"],
             "rules_catalog":{"catalog_id":"phase9a-canonical","source_package_id":"data-package:core-v2:phase9a-canonical:0.1.0"},
-            "projection_state_hash":"@hash","stage":"setup","current_setup_step":"deploy_armies",
+            "projection_state_hash":"@hash","stage":"setup","current_setup_step":"@step",
             "battle_round":0,"current_battle_phase":null,"active_player_id":null,
             "public_secondary_mission_choices":[@missions],"nested_interaction_requests":[],
             "public_army_rosters":[
@@ -671,10 +684,11 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
             "source_decision_result_id":"view-result-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
             "context":{"is_attached_rules_unit":false,"source_rule_id":"core_rules_deploy_armies"},
             "source_id":"source","mission_setup":@mission,"legal_deployment_zones":[@issued]})"));
-        Body.ReplaceInline(TEXT("@source"), bPlaced ? NextUnit : DeployRequest);
+        Body.ReplaceInline(TEXT("@source"), LastPlacement(Step) ? LastUnit : bPlaced ? NextUnit : DeployRequest);
         Body.ReplaceInline(TEXT("@issued"), bPlaced ? TEXT("@upper") : TEXT("@lower"));
-        const int32 Count = Step == ESetupView::PlaceADeep ? 3 : 5;
-        const TCHAR* Unit = Step == ESetupView::PlaceADeep ? TEXT("army-alpha:deep-strike-unit") :
+        const bool bDeep = Step == ESetupView::PlaceADeep || Step == ESetupView::LastDeep;
+        const int32 Count = bDeep ? 3 : 5;
+        const TCHAR* Unit = bDeep ? TEXT("army-alpha:deep-strike-unit") :
             bPlaced ? TEXT("army-alpha:scout-redeploy-unit") : TEXT("army-beta:scout-redeploy-unit");
         TArray<FString> Members;
         for (int32 Index = 1; Index <= Count; ++Index)
@@ -698,14 +712,37 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
                     "is_attached_rules_unit":false,"component_unit_instance_ids":["%s"],"model_instance_ids":[%s]}})"),
                 Unit, Unit, Unit, Unit, *FString::Join(Members, TEXT(","))));
         };
-        if (bPlaced)
+        if (bRedeploy)
+        {
+            TArray<FString> Members, Abilities;
+            for (int32 Index = 1; Index <= 5; ++Index)
+            {
+                Members.Add(FString::Printf(TEXT(R"("army-alpha:scout-redeploy-unit:%d")"), Index));
+                Abilities.Add(FString::Printf(TEXT(R"({"model_instance_id":%s,"distance_inches":6,
+                    "source_id":"datasheet:core-intercessor-like-infantry:ability:setup-smoke-scouts-6"})"), *Members.Last()));
+            }
+            Ids.Add(TEXT(R"("complete_redeploys")"));
+            Ids.Add(TEXT(R"("redeploy:army-alpha:scout-redeploy-unit")"));
+            for (const auto& Id : Ids)
+            { Refs.Add(FString::Printf(TEXT(R"({"reference_kind":"decision_option","reference_id":%s})"), *Id)); }
+            Options.Add(TEXT(R"({"option_id":"complete_redeploys","label":"Complete Redeploys","payload":{@base,
+                "submission_kind":"select_redeploy_unit","action_kind":"complete_redeploys"}})"));
+            Options.Add(FString::Printf(TEXT(R"({"option_id":%s,"label":"Redeploy army-alpha:scout-redeploy-unit",
+                "payload":{@base,"submission_kind":"select_redeploy_unit","unit_instance_id":"army-alpha:scout-redeploy-unit",
+                    "component_unit_instance_ids":["army-alpha:scout-redeploy-unit"],"is_attached_rules_unit":false,
+                    "model_instance_ids":[%s],"deployment_zone_ids":["upper"],@layout,"action_kind":"redeploy",
+                    "proposal_kind":"redeploy_placement","source_rule_id":"core_rules:redeploy",
+                    "scout_distance_inches":6,"scout_ability_instances":[%s]}})"),
+                *Ids[1], *FString::Join(Members, TEXT(",")), *FString::Join(Abilities, TEXT(","))));
+        }
+        else if (bPlaced)
         {
             if (Step != ESetupView::AfterADeep) { AddUnit(TEXT("army-alpha:deep-strike-unit"), 3); }
             if (Step != ESetupView::AfterAScouts) { AddUnit(TEXT("army-alpha:scout-redeploy-unit"), 5); }
         }
         else { AddUnit(TEXT("army-beta:scout-redeploy-unit"), 5); }
-        Body.ReplaceInline(TEXT("@decision"), TEXT(R"("decision_type":"select_deployment_unit","is_parameterized":false,
-            "payload":{@common,"deployment_order_policy":"defender_first_alternating","deployment_zones":[@issued]},
+        Body.ReplaceInline(TEXT("@decision"), TEXT(R"("decision_type":"@type","is_parameterized":false,
+            "payload":{@context},
             "options":[@options],"interaction":{"schema_version":"interaction-descriptor-v2-variants","submission_kind":"finite",
                 "interaction_kind":"entity_selection","proposal_kind":null,"selected_entity_ids":[],
                 "required_inputs":["selected_entities"],"display_hints":{"confirm_label":"Confirm Selection","decline_label":null},
@@ -715,6 +752,9 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
                     "submission_schema_ref":"finite-submission.schema.json","proposal_schema_ref":null,
                     "minimum_selections":1,"maximum_selections":1,"exact_model_count":null,"maximum_distance_in":null,
                     "minimum_enemy_distance_in":null,"may_enter_engagement_range":null,"must_preserve_coherency":null}})"));
+        Body.ReplaceInline(TEXT("@type"), bRedeploy ? TEXT("select_redeploy_unit") : TEXT("select_deployment_unit"));
+        Body.ReplaceInline(TEXT("@context"), bRedeploy ? TEXT("@base") :
+            TEXT(R"(@common,"deployment_order_policy":"defender_first_alternating","deployment_zones":[@issued])"));
         Body.ReplaceInline(TEXT("@issued"), bPlaced ? TEXT("@upper") : TEXT("@lower"));
         Body.ReplaceInline(TEXT("@options"), *FString::Join(Options, TEXT(",")));
         Body.ReplaceInline(TEXT("@candidates"), *FString::Join(Ids, TEXT(",")));
@@ -722,8 +762,10 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
         Body.ReplaceInline(TEXT("@selected"), TEXT(""));
         Body.ReplaceInline(TEXT("@proposal"), TEXT("null"));
     }
-    Body.ReplaceInline(TEXT("@common"), TEXT(R"("game_id":"@game","player_id":"@actor","setup_step":"deploy_armies",
-        "ruleset_descriptor_hash":"@rules","deployment_zone_ids":["@zone"],@layout)"));
+    Body.ReplaceInline(TEXT("@common"), TEXT(R"(@base,"deployment_zone_ids":["@zone"],@layout)"));
+    Body.ReplaceInline(TEXT("@base"), TEXT(R"("game_id":"@game","player_id":"@actor","setup_step":"@step",
+        "ruleset_descriptor_hash":"@rules")"));
+    Body.ReplaceInline(TEXT("@step"), bRedeploy ? TEXT("redeploy_units") : TEXT("deploy_armies"));
     Body.ReplaceInline(TEXT("@zone"), bPlaced ? TEXT("upper") : TEXT("lower"));
     Body.ReplaceInline(TEXT("@models"), *SetupModels(Viewer, Step));
     Body.ReplaceInline(TEXT("@missions"), *(FString(Tactical) + TEXT(",") + Fixed));
@@ -749,7 +791,7 @@ static FString DeploymentProjection(const FControl& Control, bool bViewerB, int3
 }
 
 static FString ScoutReceipt(const FControl& Control, const FString& Command, bool bPlacement, int32 Revision,
-    bool bActorA = false)
+    bool bActorA = false, bool bLast = false)
 {
     TSharedPtr<FJsonObject> Outcome;
     Wire::FReadError Error;
@@ -763,8 +805,10 @@ static FString ScoutReceipt(const FControl& Control, const FString& Command, boo
     if (bPlacement) { Outcome->SetStringField(TEXT("operation"), TEXT("submit_parameterized_decision")); }
     Status->SetStringField(TEXT("status_kind"), TEXT("waiting_for_decision"));
     Status->SetStringField(TEXT("actor_id"), bPlacement ? TEXT("player-a") : Actor);
-    Status->SetStringField(TEXT("decision_type"), bPlacement ? TEXT("select_deployment_unit") : TEXT("submit_deployment_placement"));
-    Status->SetStringField(TEXT("pending_request_id"), bActorA ? (bPlacement ? LastUnit : APlace) : (bPlacement ? NextUnit : PlaceRequest));
+    Status->SetStringField(TEXT("decision_type"), !bPlacement ? TEXT("submit_deployment_placement") :
+        bLast ? TEXT("select_redeploy_unit") : TEXT("select_deployment_unit"));
+    Status->SetStringField(TEXT("pending_request_id"), bLast ? (bPlacement ? RedeployRequest : LastPlace) :
+        bActorA ? (bPlacement ? LastUnit : APlace) : (bPlacement ? NextUnit : PlaceRequest));
     FString Text;
     const auto Writer = TJsonWriterFactory<>::Create(&Text);
     FJsonSerializer::Serialize(Outcome.ToSharedRef(), Writer);
@@ -1085,6 +1129,24 @@ bool FLiveCoreMalformedOpening495Test::RunTest(const FString&)
             TEXT(R"("y_inches":50,"z_inches":1)"), bViewerB);
         Reject(TEXT("No repeated deployed unit"), StopA, AScoutId, ADeepId, bViewerB);
         Reject(TEXT("No reserved vehicle row"), StopA, AScoutId, TEXT("deploy:army-alpha:strategic-reserve-unit"), bViewerB);
+        const FString Last = DeploymentProjection(Control, bViewerB, 46, ESetupView::LastDeep);
+        Reject(TEXT("Last unit cannot be reserved"), Last, TEXT(R"("state":"undeployed")"), TEXT(R"("state":"reserves")"), bViewerB);
+        Reject(TEXT("Final deployment requires exactly three members"), Last, TEXT(R"("exact_model_count":3)"),
+            TEXT(R"("exact_model_count":5)"), bViewerB);
+        Reject(TEXT("No reserve arrival at deployment"), Last, TEXT("deployment_placement"), TEXT("deep_strike_placement"), bViewerB);
+        const FString Complete = DeploymentProjection(Control, bViewerB, 51, ESetupView::Redeploy);
+        Reject(TEXT("Still deploying at the boundary"), Complete, TEXT("redeploy_units"), TEXT("deploy_armies"), bViewerB);
+        Reject(TEXT("Unexpected sequencing request"), Complete, TEXT("select_redeploy_unit"), TEXT("resolve_sequencing_order"), bViewerB);
+        Reject(TEXT("Unexpected redeploy actor"), Complete, TEXT(R"("actor_id":"player-a")"), TEXT(R"("actor_id":"player-b")"), bViewerB);
+        Reject(TEXT("A later prebattle option"), Complete, TEXT("complete_redeploys"), TEXT("complete_prebattle_actions"), bViewerB);
+        Reject(TEXT("Only the Scout redeploy candidate"), Complete, TEXT("redeploy:army-alpha:scout-redeploy-unit"),
+            TEXT("redeploy:army-alpha:deep-strike-unit"), bViewerB);
+        Reject(TEXT("Mismatched Scout abilities"), Complete, TEXT(R"("distance_inches":6)"), TEXT(R"("distance_inches":5)"), bViewerB);
+        Reject(TEXT("Missing redeploy member"), Complete, TEXT(R"(,"army-alpha:scout-redeploy-unit:5"])"), TEXT("]"), bViewerB);
+        Reject(TEXT("Unplaced vehicle stays in Strategic Reserves"), Complete, TEXT(R"("state":"reserves")"),
+            TEXT(R"("state":"undeployed")"), bViewerB);
+        Reject(TEXT("No pending proposal at redeployment"), Complete, TEXT(R"("pending_proposal":null)"),
+            TEXT(R"("pending_proposal":{})"), bViewerB);
     }
     return true;
 }
@@ -1488,7 +1550,7 @@ bool FLiveCoreScoutBoundary495Test::RunTest(const FString&)
     for (bool bViewerB : {false, true})
     {
         for (const auto Step : {ESetupView::NoReserve, ESetupView::BothReserved, ESetupView::Placement,
-            ESetupView::PlaceAScouts, ESetupView::PlaceADeep})
+            ESetupView::PlaceAScouts, ESetupView::PlaceADeep, ESetupView::LastScouts, ESetupView::LastDeep})
         {
             TArray<FOpenRequestAttempt> Attempts;
             auto Client = MakeShared<FLiveCoreSession>(Selection);
@@ -1508,13 +1570,15 @@ bool FLiveCoreScoutBoundary495Test::RunTest(const FString&)
                     State.DecisionPresentation == ELiveCoreDecisionPresentation::BattleFormationsComplete && NoActions(State));
                 continue;
             }
-            TestTrue(TEXT("Only the original five tokens are visible during A's placement"),
-                State.Models.Num() == (AfterB(Step) ? 5 : 0));
+            const bool bDeep = Step == ESetupView::PlaceADeep || Step == ESetupView::LastDeep;
+            const int32 OnTable = LastPlacement(Step) ? (bDeep ? 10 : 8) : AfterB(Step) ? 5 : 0;
+            TestTrue(TEXT("The earlier groups remain visible during A's placement"),
+                State.Models.Num() == OnTable && State.UnplacedModelCount == 14 - OnTable);
             if (bViewerB == (Step == ESetupView::Placement))
             {
                 TestTrue(TEXT("Only the requesting player can reopen the deployment editor"), Attempts.Num() == 2 &&
                     State.Deployment && State.Deployment->ScoutDelivery && State.Options.IsEmpty() &&
-                    State.Deployment->Members.Num() == (Step == ESetupView::PlaceADeep ? 3 : 5));
+                    State.Deployment->Members.Num() == (bDeep ? 3 : 5));
             }
             else
             {
@@ -1764,7 +1828,7 @@ bool FLiveCoreFirstADeployment495Test::RunTest(const FString&)
         {
             auto& Row = Rows.AddDefaulted_GetRef();
             Row.ModelId = Member.ModelId;
-            Row.X = TEXT("2"); Row.Y = FString::FromInt(48 + Rows.Num() * 2); Row.Facing = TEXT("0");
+            Row.X = bDeep ? TEXT("4") : TEXT("2"); Row.Y = FString::FromInt(48 + Rows.Num() * 2); Row.Facing = TEXT("0");
         }
         FDeploymentDraft Draft;
         if (!TestTrue(TEXT("Review all selected members"), Draft.Review(Old, Rows) && Draft.Poses.Num() == Count)) { return false; }
@@ -1821,7 +1885,7 @@ bool FLiveCoreFirstADeployment495Test::RunTest(const FString&)
         { return false; }
         Client->Refresh();
         for (const auto& Changed : {Final.Replace(TEXT(R"("x_inches":3,"y_inches":2)"), TEXT(R"("x_inches":4,"y_inches":2)")),
-            Final.Replace(TEXT(R"("x_inches":2,"y_inches":50)"), TEXT(R"("x_inches":4,"y_inches":50)"))})
+            Final.Replace(TEXT(R"("y_inches":50,"z_inches":0)"), TEXT(R"("y_inches":49,"z_inches":0)"))})
         {
             if (!TestTrue(TEXT("Neither B's old nor A's new poses may drift"),
                 Changed != Final && Access::Respond(Client.Get(), 200, Changed) && State.bLastCommandAccepted &&
@@ -1829,28 +1893,204 @@ bool FLiveCoreFirstADeployment495Test::RunTest(const FString&)
                 !Client->CanBeginPlayerHandoff())) { return false; }
             Client->Refresh();
         }
-        const auto Stop = [&](bool bViewerB, const FString& Projection)
+        const auto Remaining = [&](bool bViewerB, const FString& Projection)
         {
-            if (!Access::Respond(Client.Get(), 200, Projection) || !State.Error.IsEmpty() || !NoActions(State) ||
+            if (!Access::Respond(Client.Get(), 200, Projection) || !State.Error.IsEmpty() || State.Deployment ||
                 State.Models.Num() != Count + 5 || State.UnplacedModelCount != 9 - Count ||
-                State.DecisionPresentation != ELiveCoreDecisionPresentation::FirstADeployed ||
                 State.AcceptedActionCount != (bViewerB ? 0 : 2) || State.bLastCommandHasOutcome == bViewerB) { return false; }
             const int32 Before = Attempts.Num();
-            Client->SubmitOption(AScoutId);
-            Client->SubmitOption(ADeepId);
+            Client->SubmitOption(Id);
+            const TCHAR* LastId = bDeep ? AScoutId : ADeepId;
+            if (bViewerB) { Client->SubmitOption(LastId); }
             const auto Prompt = State.SetupPrompt(true, false);
-            return !Client->SubmitDeployment(Offer, Poses) && Attempts.Num() == Before && Prompt &&
-                FString(Prompt->Title) == TEXT("Player A deployed one unit");
+            if (Client->SubmitDeployment(Offer, Poses) || Attempts.Num() != Before || !Prompt) { return false; }
+            return bViewerB ? NoActions(State) && State.DecisionPresentation == ELiveCoreDecisionPresentation::FirstADeployed &&
+                FString(Prompt->Title) == TEXT("Player A deployed one unit") :
+                State.DecisionPresentation == ELiveCoreDecisionPresentation::FiniteOptions && State.ScoutUnitOffer &&
+                State.RequestId == LastUnit && State.Options.Num() == 1 && State.HasAvailableOption(LastId) &&
+                FString(Prompt->Title) == TEXT("Choose a unit to deploy");
         };
-        if (!TestTrue(TEXT("A stops before selecting the remaining unit"), Stop(false, Final))) { return false; }
+        if (!TestTrue(TEXT("A can explicitly select only the remaining unit"), Remaining(false, Final))) { return false; }
         if (!TestTrue(TEXT("Handoff clears all rows, tokens and command details"), Client->BeginPlayerHandoff() &&
             NoActions(State) && State.Models.IsEmpty() && !State.bLastCommandHasOutcome)) { return false; }
         Client->ContinuePlayerHandoff();
         if (!TestTrue(TEXT("B sees the read-only board at B's own revision"),
             Access::Respond(Client.Get(), 200, Identity(Control.Active).Replace(TEXT("player-a"), TEXT("player-b"))) &&
-            Stop(true, DeploymentProjection(Control, true, 20, Done)) && State.ProjectionRevision == 20)) { return false; }
+            Remaining(true, DeploymentProjection(Control, true, 20, Done)) && State.ProjectionRevision == 20)) { return false; }
         Client->Shutdown();
         TestTrue(TEXT("No retained public tokens"), State.Models.IsEmpty() && NoActions(State));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreSecondADeployment495Test,
+    "Warhammer.LiveCore.Unit.Profile.SecondADeployment495", CreationFlags)
+bool FLiveCoreSecondADeployment495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    using namespace Warhammer::LiveCore;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    for (bool bDeepLast : {false, true})
+    {
+        const auto FirstStep = bDeepLast ? ESetupView::PlaceAScouts : ESetupView::PlaceADeep;
+        const auto RemainingStep = bDeepLast ? ESetupView::AfterAScouts : ESetupView::AfterADeep;
+        const auto LastStep = bDeepLast ? ESetupView::LastDeep : ESetupView::LastScouts;
+        const TCHAR* Choice = bDeepLast ? ADeepId : AScoutId;
+        const TCHAR* Unit = bDeepLast ? TEXT("army-alpha:deep-strike-unit") : TEXT("army-alpha:scout-redeploy-unit");
+        const int32 Count = bDeepLast ? 3 : 5;
+        const FString Remaining = DeploymentProjection(Control, false, 42, RemainingStep);
+        const FString Placement = DeploymentProjection(Control, false, 46, LastStep);
+        const FString Final = DeploymentProjection(Control, false, 51, ESetupView::Redeploy);
+        TArray<FOpenRequestAttempt> Attempts;
+        auto Client = MakeShared<FLiveCoreSession>(Selection);
+        Access::HoldRequests(Client.Get(), Attempts);
+        auto& State = Access::MutableState(Client.Get());
+        FDeploymentDraft Draft;
+        const auto Review = [&](bool bDeep)
+        {
+            if (!State.Deployment || !State.Deployment->ScoutDelivery || State.Deployment->ArrivalMethods ||
+                State.Deployment->Action != ELiveCoreGroundAction::Deployment ||
+                State.Deployment->Members.Num() != (bDeep ? 3 : 5)) { return false; }
+            TArray<FDeploymentRow> Rows;
+            for (const auto& Member : State.Deployment->Members)
+            {
+                Rows.Add(FDeploymentRow{Member.ModelId, bDeep ? TEXT("4") : TEXT("2"),
+                    FString::FromInt(50 + 2 * Rows.Num()), TEXT("0")});
+            }
+            return Draft.Review(*State.Deployment, Rows) && Draft.Offer &&
+                Draft.PlacementChoice() == ELiveCorePlacementChoice::Offered;
+        };
+        // Begin at A's first editor. The next selection must work even when the
+        // same client retains that placement's checkpoint through a refresh.
+        Client->OpenExistingSession(Endpoint, Control.Id, TEXT("player-a"));
+        Wire::FCommandEnvelope First, Selected, Posted;
+        Wire::FReadError Error;
+        if (!TestTrue(TEXT("Accept the first placement and deliver exactly one remaining row"),
+            Access::Respond(Client.Get(), 200, Identity(Control.Active)) &&
+            Access::Respond(Client.Get(), 200, DeploymentProjection(Control, false, 34, FirstStep)) &&
+            Review(!bDeepLast) && Client->SubmitDeployment(*Draft.Offer, Draft.Poses) &&
+            Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), First, Error, Wire::EWireProfile::Contract49) &&
+            Access::Respond(Client.Get(), 200, ScoutReceipt(Control, First.CommandId, true, 42, true)) &&
+            Access::Respond(Client.Get(), 200, Remaining) && State.ScoutUnitOffer && State.RequestId == LastUnit &&
+            State.Options.Num() == 1 && State.HasAvailableOption(Choice) && State.Models.Num() == 13 - Count)) { return false; }
+        const auto Previous = State.ScoutUnitOffer;
+        Client->Refresh();
+        if (!TestTrue(TEXT("Only the current one-row prompt is actionable"),
+            Access::Respond(Client.Get(), 200, Remaining) && State.ScoutUnitOffer && State.ScoutUnitOffer != Previous &&
+            State.Options.Num() == 1 && State.HasAvailableOption(Choice) && State.Models.Num() == 13 - Count)) { return false; }
+        Attempts.Reset();
+        const auto Current = State;
+        State.ScoutUnitOffer = Previous;
+        Client->SubmitOption(Choice);
+        State = Current;
+        State.Models[0].FacingDegrees += 1;
+        Client->SubmitOption(Choice);
+        State = Current;
+        Client->SubmitOption(bDeepLast ? AScoutId : ADeepId);
+        Client->SubmitOption(TEXT("deploy:army-alpha:strategic-reserve-unit"));
+        if (!TestTrue(TEXT("Stale, changed-board and absent options cannot dispatch"), Attempts.IsEmpty())) { return false; }
+        const FString OfferedId = State.Options[0].Id;
+        Client->SubmitOption(OfferedId);
+        Client->SubmitOption(OfferedId);
+        if (!TestTrue(TEXT("One explicit finite decision for the remaining unit"), Attempts.Num() == 1 &&
+            Attempts[0].bMutation && !Attempts[0].bAdministrator && NoActions(State) && State.Models.IsEmpty() &&
+            Wire::ReadCommandEnvelope(Access::PendingBody(Client.Get()), Selected, Error, Wire::EWireProfile::Contract49) &&
+            Selected.RequestId && *Selected.RequestId == LastUnit && Selected.ExpectedSessionRevision == 42 &&
+            Selected.CommandId != First.CommandId && Selected.SubmissionKind == TEXT("finite_option") &&
+            Selected.Json->GetObjectField(TEXT("submission"))->GetStringField(TEXT("option_id")) == Choice &&
+            Access::Respond(Client.Get(), 200, ScoutReceipt(Control, Selected.CommandId, false, 46, true, true))))
+        { return false; }
+        if (!TestTrue(TEXT("The previous unit selection cannot source this placement"),
+            Access::Respond(Client.Get(), 200, Placement.Replace(LastUnit, NextUnit)) && !State.Error.IsEmpty() &&
+            NoActions(State) && !Client->CanBeginPlayerHandoff())) { return false; }
+        Client->Refresh();
+        Draft = FDeploymentDraft();
+        if (!TestTrue(TEXT("Review the current second group"), Access::Respond(Client.Get(), 200, Placement) &&
+            State.Error.IsEmpty() && State.RequestId == LastPlace && State.Deployment && State.Deployment->UnitId == Unit &&
+            State.AcceptedActionCount == 2 && State.Models.Num() == 13 - Count && Review(bDeepLast))) { return false; }
+        const auto Old = *Draft.Offer;
+        const auto OldPoses = Draft.Poses;
+        Client->Refresh();
+        Draft.OnSessionChanged(State);
+        if (!TestTrue(TEXT("A refresh retires the review at the same revision"), !Draft.Offer && Draft.Rows.IsEmpty() &&
+            Access::Respond(Client.Get(), 200, Placement) && State.Deployment && State.Deployment->Matches(Old) &&
+            !Client->SubmitDeployment(Old, OldPoses) && Review(bDeepLast))) { return false; }
+        const auto BeforePass = *Draft.Offer;
+        const auto Pass = [&](bool bViewerB, int32 Revision, ESetupView Step)
+        {
+            if (!Client->BeginPlayerHandoff() || !NoActions(State) || !State.Models.IsEmpty() ||
+                State.bLastCommandHasOutcome) { return false; }
+            Draft.OnSessionChanged(State);
+            Client->ContinuePlayerHandoff();
+            const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
+            return !Draft.Offer && Draft.Rows.IsEmpty() && Access::Respond(Client.Get(), 200,
+                Identity(Control.Active).Replace(TEXT("player-a"), Viewer)) &&
+                Access::Respond(Client.Get(), 200, DeploymentProjection(Control, bViewerB, Revision, Step)) &&
+                State.Error.IsEmpty() && State.ViewerPlayerId == Viewer && State.ProjectionRevision == Revision &&
+                State.AcceptedActionCount == 0 && !State.bLastCommandHasOutcome;
+        };
+        if (!TestTrue(TEXT("B sees only the earlier groups. Returning A needs a fresh review."),
+            Pass(true, 22, LastStep) && NoActions(State) && State.Models.Num() == 13 - Count &&
+            State.DecisionPresentation == ELiveCoreDecisionPresentation::OtherActor && !Client->SubmitDeployment(BeforePass, OldPoses) &&
+            Pass(false, 46, LastStep) && State.Deployment && State.Deployment->Matches(BeforePass) &&
+            !Client->SubmitDeployment(BeforePass, OldPoses) && Review(bDeepLast))) { return false; }
+        const auto Offer = *Draft.Offer;
+        const auto Poses = Draft.Poses;
+        auto Reordered = Poses;
+        Reordered.Swap(0, 1);
+        Attempts.Reset();
+        if (!TestTrue(TEXT("Confirm the second group once in issued order as ordinary deployment"),
+            !Client->SubmitDeployment(Offer, Poses, ELiveCorePlacementChoice::DeepStrike) &&
+            !Client->SubmitDeployment(Offer, Poses, ELiveCorePlacementChoice::StrategicReserves) &&
+            !Client->SubmitDeployment(Offer, Reordered) && Attempts.IsEmpty() && Client->SubmitDeployment(Offer, Poses) &&
+            !Client->SubmitDeployment(Offer, Poses) && NoActions(State) && State.Models.IsEmpty() &&
+            Attempts.Num() == 1 && Attempts[0].bMutation && !Attempts[0].bAdministrator)) { return false; }
+        const auto Body = Access::PendingBody(Client.Get());
+        if (!TestTrue(TEXT("Current request, player revision and exact reviewed payload"),
+            Wire::ReadCommandEnvelope(Body, Posted, Error, Wire::EWireProfile::Contract49) && Posted.RequestId &&
+            *Posted.RequestId == LastPlace && Posted.ExpectedSessionRevision == 46 && Posted.CommandId != Selected.CommandId &&
+            Posted.CommandId != First.CommandId && Posted.SubmissionKind == TEXT("parameterized_payload") &&
+            Body.Equals(LiveCoreProtocol::MakeDeploymentCommand(Offer, Posted.CommandId, Poses), ESearchCase::CaseSensitive)))
+        { return false; }
+        const auto Receipt = ScoutReceipt(Control, Posted.CommandId, true, 51, true, true);
+        if (!TestTrue(TEXT("Another deployment receipt cannot advance the last placement"),
+            Access::Respond(Client.Get(), 200, Receipt.Replace(TEXT("select_redeploy_unit"), TEXT("select_deployment_unit"))) &&
+            State.bUnknown && State.bCanReconcile && !Client->CanBeginPlayerHandoff() && !Client->CanRefresh())) { return false; }
+        Client->ReconcileUnknown();
+        if (!TestTrue(TEXT("Only original command recovery"), Attempts.Num() == 2 &&
+            Access::PendingBody(Client.Get()).Equals(Body, ESearchCase::CaseSensitive) &&
+            Access::Respond(Client.Get(), 200, Receipt) && Attempts.Num() == 3 && !Attempts.Last().bMutation)) { return false; }
+        for (const auto& Changed : {Final.Replace(RedeployRequest, LastPlace), Final.Replace(Hash, Rules),
+            Final.Replace(TEXT(R"("x_inches":3,"y_inches":2)"), TEXT(R"("x_inches":2,"y_inches":2)")),
+            Final.Replace(TEXT(R"("x_inches":2,"y_inches":50)"), TEXT(R"("x_inches":1,"y_inches":50)")),
+            Final.Replace(TEXT(R"("x_inches":4,"y_inches":50)"), TEXT(R"("x_inches":5,"y_inches":50)"))})
+        {
+            if (!TestTrue(TEXT("A mismatched checkpoint or drift in any group blocks publication"),
+                Changed != Final && Access::Respond(Client.Get(), 200, Changed) && State.bLastCommandAccepted &&
+                !State.Error.IsEmpty() && NoActions(State) && State.Models.IsEmpty() && !State.bCanReconcile &&
+                !Client->CanBeginPlayerHandoff())) { return false; }
+            Client->Refresh();
+        }
+        const auto Stopped = [&]()
+        {
+            const int32 Before = Attempts.Num();
+            Client->SubmitOption(Choice);
+            Client->SubmitOption(TEXT("redeploy:army-alpha:scout-redeploy-unit"));
+            Client->SubmitOption(TEXT("complete_redeploys"));
+            const auto Prompt = State.SetupPrompt(true, false);
+            return !Client->SubmitDeployment(Offer, Poses) && Attempts.Num() == Before && NoActions(State) &&
+                State.Models.Num() == 13 && State.UnplacedModelCount == 1 && State.Phase == TEXT("setup / redeploy_units") &&
+                State.DecisionPresentation == ELiveCoreDecisionPresentation::DeploymentComplete && Prompt &&
+                FString(Prompt->Title) == TEXT("Deployment complete");
+        };
+        if (!TestTrue(TEXT("Both viewers stop before the first redeployment decision"),
+            Access::Respond(Client.Get(), 200, Final) && State.Error.IsEmpty() && State.ProjectionRevision == 51 &&
+            State.AcceptedActionCount == 1 && State.bLastCommandAccepted && Stopped() &&
+            Pass(true, 27, ESetupView::Redeploy) && Stopped())) { return false; }
+        Client->Shutdown();
+        TestTrue(TEXT("No public tokens or actions on shutdown"), State.Models.IsEmpty() && NoActions(State));
     }
     return true;
 }

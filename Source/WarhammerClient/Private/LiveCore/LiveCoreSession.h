@@ -997,7 +997,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     Deployment,
     BattleFormationsComplete,
     ScoutDeployed,
-    FirstADeployed
+    FirstADeployed,
+    DeploymentComplete
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
