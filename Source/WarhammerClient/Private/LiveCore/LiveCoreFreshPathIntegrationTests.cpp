@@ -198,7 +198,7 @@ bool ControlsCleared(const FLiveCoreState& State)
         State.RequestType.IsEmpty() && State.Options.IsEmpty() && !State.Deployment && !State.PublicPoints &&
         !State.Overwatch && !State.Counteroffensive && !State.HeroicIntervention && !State.Shooting && !State.Melee &&
         !State.BattleTurn && !State.HeroicCharge && !State.HeroicChargeRoll && !State.Blessings && !State.ResolveTargets &&
-        !State.FinalResult && FinalResultSummary(State).IsEmpty() &&
+        !State.ShootingDie && !State.CurrentShootingDie() && !State.FinalResult && FinalResultSummary(State).IsEmpty() &&
         !State.DeploymentZones && !State.bHasPublicArmyRosters && State.PublicArmyRosters.IsEmpty() &&
         !CanInspect(State) && PlacedUnitRows(State).IsEmpty();
 }
@@ -518,6 +518,7 @@ private:
         const bool bArrival = Current && Same(Current->Decision.Request, Placement);
         const TCHAR* Owner = bTurnB ? B : A;
         const TCHAR* Actor = Current ? Current->Decision.Player : bReaction ? (bTurnB ? A : B) : Owner;
+        const bool bOwnDie = Current && Same(Current->Decision.Request, Reroll) && Same(Viewer, Actor);
         if (Stop == EStop::OpeningRound || !Later.IsEmpty())
         {
             const FString Header = FString::Printf(TEXT("PLAYER %s   /   R%d   /   TURN %s   /   ACT %s"),
@@ -528,6 +529,7 @@ private:
         if (!Same(State.Phase, bShooting ? TEXT("battle / shooting") : TEXT("battle / movement")) ||
             State.RequestId.IsEmpty() || State.Deployment.IsSet() != bArrival || State.Counteroffensive || State.HeroicIntervention ||
             State.Shooting.IsValid() != (bDeclaration && Same(Viewer, Actor)) ||
+            State.ShootingDie.IsValid() != bOwnDie || State.CurrentShootingDie() != State.ShootingDie.Get() ||
             State.Melee || State.WeaponGroups || State.bDisplayDeclineSnapshot ||
             State.Overwatch.IsValid() != (bReaction && Same(Viewer, Actor)) ||
             (bReaction && !Same(State.RequestType, Reaction)) ||
@@ -857,13 +859,31 @@ private:
         return !State.bBusy && Requests.Posts == Completed && State.CurrentResolveTargets() == Offer.Get();
     }
 
-    static bool RerollChoices(const FLiveCoreState& State)
+    using EDieStep = FLiveCoreShootingDie::EStep;
+
+    const FLiveCoreShootingDie* RerollChoices(const FLiveCoreState& State, EDieStep Step) const
     {
+        const auto* Roll = State.CurrentShootingDie();
         const int32 Pass = Choice(State, Keep);
-        return State.DecisionPresentation == Presentation::FiniteOptions && State.Options.Num() == 2 &&
-            Pass != INDEX_NONE && State.Options[1 - Pass].bAvailable &&
-            Same(State.FiniteOptionLabel(Pass), TEXT("Decline Stratagem Window")) &&
-            Same(State.FiniteOptionLabel(1 - Pass), TEXT("Command Re-roll"));
+        if (!Roll || !Roll->Turn || Roll->Turn != State.BattleTurn || Roll->Step != Step ||
+            !FLiveCoreSnap494TestAccess::SameGame(*Session, Roll->GameId) || Roll->RollId.IsEmpty() ||
+            Roll->Attack < 1 || Roll->Attack > 2 || Roll->Die < 1 || Roll->Die > 6 || Roll->Cost != 1 ||
+            State.DecisionPresentation != Presentation::FiniteOptions || State.Options.Num() != 2 ||
+            Pass == INDEX_NONE || Roll->DeclineIndex != Pass || !State.Options[1 - Pass].bAvailable ||
+            Roll->RerollId.IsEmpty() || Same(Roll->DeclineId, Roll->RerollId) ||
+            !Same(Roll->DeclineId, State.Options[Pass].Id) || !Same(Roll->RerollId, State.Options[1 - Pass].Id) ||
+            !State.HasAvailableOption(Roll->DeclineId) || !State.HasAvailableOption(Roll->RerollId) ||
+            !Same(State.Options[Pass].Label, TEXT("Decline Stratagem Window")) ||
+            !Same(State.Options[1 - Pass].Label, TEXT("Command Re-roll")) ||
+            !Same(State.FiniteOptionLabel(Pass), TEXT("Decline Stratagem Window")) ||
+            !Same(State.FiniteOptionLabel(1 - Pass), TEXT("Command Re-roll"))) { return nullptr; }
+
+        const TCHAR* Name = Step == EDieStep::Hit ? TEXT("Hit") : Step == EDieStep::Wound ? TEXT("Wound") : TEXT("Armour");
+        const TCHAR* Title = Step == EDieStep::Hit ? TEXT("Bolt rifle hit roll") :
+            Step == EDieStep::Wound ? TEXT("Bolt rifle wound roll") : TEXT("Armour save");
+        const FString Summary = FString::Printf(TEXT("Attack %d   /   %s die   /   %d\n\n")
+            TEXT("Decline to keep this die for free. Command Re-roll costs 1 CP."), Roll->Attack, Name, Roll->Die);
+        return Same(Roll->Title, Title) && Same(Roll->Summary, Summary) ? Roll : nullptr;
     }
 
     bool FinishResolve(const FLiveCoreState& State)
@@ -881,25 +901,26 @@ private:
             { return Finish(TEXT("A must wait without B's re-roll controls.")); }
             return HandOff(B);
         }
-        if (!RerollChoices(State) || AnsweredB.Contains(State.RequestId) ||
-            !State.HasAvailableOption(State.Options[0].Id) || !State.HasAvailableOption(State.Options[1].Id))
-        { return Finish(TEXT("Expected B's unanswered Command Re-roll or decline.")); }
+        const auto* Roll = RerollChoices(State, EDieStep::Hit);
+        if (!Roll || Roll->Attack != 1 || AnsweredB.Contains(State.RequestId))
+        { return Finish(TEXT("Expected B's first hit die with Command Re-roll and decline.")); }
         if (Handoffs == 25 && LocalCount == 1)
         {
+            HeldDie = State.ShootingDie;
             RemainingRequest = State.RequestId;
             RemainingRevision = State.ProjectionRevision;
             return HandOff(A);
         }
         if (Handoffs != 27 || LocalCount != 0 || !Same(State.RequestId, RemainingRequest) ||
-            State.ProjectionRevision != RemainingRevision)
+            State.ProjectionRevision != RemainingRevision || !HeldDie || HeldDie.Get() == Roll ||
+            !Same(HeldDie->RollId, Roll->RollId) || !Same(HeldDie->RerollId, Roll->RerollId) || HeldDie->Die != Roll->Die)
         { return Finish(TEXT("Handoff changed B's unanswered re-roll choice.")); }
         Test->AddInfo(TEXT("B chose Deep Strike first after splitting fire. 45 player choices committed. ")
             TEXT("Both viewers saw 14 undamaged models, 4 CP and 0 VP each. B's first re-roll is unanswered."));
         return Finish(nullptr);
     }
 
-    // Later-round rolls and allocations use Core's ordinary finite controls.
-    // This test does not read faces or decide whether an attack succeeded.
+    // Check only the rolls Core actually offers. The die annotation never selects an option.
     bool RifleStep(const FLiveCoreState& State, FMatchStep& Out)
     {
         if (Completed != MatrixActionCount + ShooterRolls + Saves + Allocations ||
@@ -945,8 +966,27 @@ private:
             return true;
         }
 
-        if (!RerollChoices(State)) { return false; }
-        // This rifle has two attacks. A may receive up to two save windows.
+        const EDieStep Step = bDefender ? EDieStep::Armour : ShooterRolls < 2 ? EDieStep::Hit : EDieStep::Wound;
+        const auto* Roll = RerollChoices(State, Step);
+        auto& Seen = bDefender ? SaveRollIds : ShooterRollIds;
+        if (!Roll || Seen.Contains(Roll->RollId)) { return false; }
+        Seen.Add(Roll->RollId);
+
+        // The two hits are ordered. Subsequent batches can skip either attack.
+        if (Step == EDieStep::Hit)
+        {
+            if (Roll->Attack != ShooterRolls + 1) { return false; }
+        }
+        else if (Step == EDieStep::Wound)
+        {
+            if (!WoundAttacks.IsEmpty() && Roll->Attack <= WoundAttacks.Last()) { return false; }
+            WoundAttacks.Add(Roll->Attack);
+        }
+        else
+        {
+            if (Allocations || Roll->Attack <= LastSaveAttack || !WoundAttacks.Contains(Roll->Attack)) { return false; }
+            LastSaveAttack = Roll->Attack;
+        }
         if (bDefender ? ++Saves > ShooterRolls - 2 : ++ShooterRolls > 4) { return false; }
         Out.Decision.Option = Keep;
         return true;
@@ -980,6 +1020,8 @@ private:
         if (!RemainingRequest.IsEmpty() && (!Same(State.RequestId, RemainingRequest) ||
             State.ProjectionRevision != RemainingRevision))
         { return Finish(TEXT("Handoff changed A's unanswered Movement request.")); }
+        Test->AddInfo(FString::Printf(TEXT("Checked die details for hit (%d), wound (%d) and armour save (%d) offers."),
+            ShooterRolls - WoundAttacks.Num(), WoundAttacks.Num(), Saves));
         Test->AddInfo(FString::Printf(TEXT("A held fire and skipped both arrivals. B fired one of four eligible rifles ")
             TEXT("at A's Scouts. Kept %d dice and made %d allocations in %d committed choices. ")
             TEXT("Both players have 5 CP and 0 VP. A's round-three Movement is unanswered."),
@@ -1425,11 +1467,15 @@ private:
     FLiveCoreShootingReview RifleReview;
     TSharedPtr<const FLiveCoreShootingOffer> Held;
     TSharedPtr<const FLiveCoreResolveTargets> HeldTargets;
+    TSharedPtr<const FLiveCoreShootingDie> HeldDie;
     FString ShooterRequest, RemainingRequest;
     int64 RemainingRevision = -1;
     bool bRefreshingRifles = false;
     FString WaitingFor, AllocationId;
     TSet<FString> Recipients;
+    TSet<FString> ShooterRollIds, SaveRollIds;
+    TArray<int32> WoundAttacks;
+    int32 LastSaveAttack = 0;
     TArray<int32> FinalHealth;
     int32 ShooterRolls = 0, Saves = 0, Allocations = 0;
     bool bSawMovement = false;

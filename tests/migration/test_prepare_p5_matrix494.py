@@ -237,6 +237,10 @@ class MatrixTests(unittest.TestCase):
                 result = self.observe("verify")
                 self.assertIn(f"{dice} kept dice, {allocations} allocation", result)
                 self.assertIn(f"{lost} wound", result)
+                # Includes saves offered as 6 then 4, but resolved as 4 then 6.
+                expected = ", ".join(f"{kind} {face}" for kind, values in
+                                     zip(("hit", "wound", "save"), rolls, strict=True) for face in values)
+                self.assertIn(f"Verified rolls in order: {expected}.", result)
 
     def test_original_or_mixed_receipt_missing_or_changed(self):
         self.before("hold")

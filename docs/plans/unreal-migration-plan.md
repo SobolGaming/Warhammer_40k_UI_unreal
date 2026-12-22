@@ -1,12 +1,46 @@
 # Unreal client migration and development plan
 
-**Revision 648, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 651, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-DICE1 — Show the die and its purpose before keeping a shooting roll
+
+[PR #165](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/165) merged at 2026-12-22 09:51:47 UTC as `e7a56bf3e6811373a3fbe182f28cb639195b5b46`. Branch `codex/p5-shooting-dice-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [x] For the acting player, identify a public round-two shooting roll offered for a Command Re-roll and show its purpose and current face. Read Core’s issued roll state. Never infer a result from CP or attack history.
+- [x] Keep the existing options and costs. Hide the extra detail on mismatched, stale, unsupported or waiting views. Preserve the earlier dedicated dice controls and other decisions.
+- [x] Check the on-screen rolls against both public player histories, including damage and final points. Cover hits, wounds and armour with synthetic controls even if the dice in the separate graphical game end the attack early.
+
+### Verification
+
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and an Unreal game from creation to round three on a dedicated host.
+- [x] **P5-DICE1-V1 — Check the first hit.** [Prepare B’s reply](../development/p5-shooting-dice-494.md#dedicated-game). Confirm one rifle. Check the first hit die before spending CP, Refresh, hand off to A and back. Check the same choice survives without exposing B’s controls while waiting.
+- [x] **P5-DICE1-V2 — Check the remaining rolls.** Keep every roll. Note each die and purpose. Choose the first offered model for any allocation. Check round three, then [compare the roll list with both histories](../development/p5-shooting-dice-494.md#p5-dice1-v2--check-the-remaining-rolls) before stopping the host.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p5-shooting-dice-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. Check hit, wound and armour context on a round-two Scout reply as offered by Core. Other attacks, spending CP, changes to the dice rules and Linux verification are outside this increment.
+
+### Windows verification
+
+[PR #166](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/166) uses runtime `c9a2a535c88402c372a175c872aca3113b5c40b7` on Windows x64 with UE 5.8.3. Review of `e5c548a` found the history report printed saves in damage allocation order. The corrected report follows the reroll offers. Regression checks include saves of 6 then 2 and 6 then 4. The damage checks retain Core’s allocation order. Review of `5d36abc` found a die could be shown from a future event. The client now requires the opportunity to immediately precede its direct request. Future, equal and stale boundaries retain only the original choices. Codex verified [all 1863 automated checks and both independent reviews](evidence/2026-12-22-p5dice494-native.json) on 2026-12-22 UTC. A held fire and skipped both arrivals. B fired one of four eligible rifles at A’s Scouts. B kept three dice. Core recorded 47 choices and no damage allocation. Both players have 5 CP and 0 VP. A's round-three Movement is unanswered. The test checked both hit dice and one wound die. Core offered no armour save in this game. The dedicated server recorded one catalog disconnect before play. The three packaged launch logs recorded 3 catalog disconnects before gameplay and none after the first POST. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,009,439,239 bytes. The executable SHA-256 is `25313302d5b766764c85368b40a38593c8603bfff86d8bb195a9c8dfba986bf9`. After the [dedicated game setup](../development/p5-shooting-dice-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5dice494\c9a2a53\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
+### Packaged screen result
+
+[P5-DICE1-V1 and P5-DICE1-V2 passed](evidence/2026-12-22-p5dice494-visible.json) using Computer Use from 10:21:56 to 10:27:38 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `c9a2a53` at checkpoint `f3551c0` with a separate Core 49.4.0 host. At 1201×721 B opened round two with 14 placed models, 4 CP and 0 VP apiece. B reviewed just the rifle at (1, 17) against A’s Scouts and confirmed once. Session showed HTTP 200, accepted and committed. Refresh and a round trip through the privacy screens preserved the first hit roll of 4 at revision 378. A saw only a waiting view. B kept hits of 4 and 3 and wounds of 6 and 2. B waited while A kept the armour save of 5 on B’s turn and chose the first allocation. The inspector showed 2 of 2 wounds at (1, 39). No wounds were lost. B waited and A retained the unanswered round-three Movement choice after another handoff in each direction. Both had 5 CP and 0 VP. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 34 screenshots. No owner retest is required.
 
 ## P5-MATRIX3 — Choose which of two enemy units resolves first after split fire
 

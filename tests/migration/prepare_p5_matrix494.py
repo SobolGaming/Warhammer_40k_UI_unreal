@@ -623,10 +623,15 @@ def main(argv=None):
     reply_receipt(previous, checkpoint)
     facts = observe(session, checkpoint, True)
     allocations = "choice" if facts["allocations"] == 1 else "choices"
+    # Both histories already agree. Do not print attack IDs, models or private handles.
+    # Damage resolution consumes saves lowest first. The reroll offers for each
+    # step appear in the original attack order, including successful saves.
+    ordered = sorted(facts["dice"], key=lambda row: (("hit", "wound", "save").index(row[0]), row[1]))
+    dice = ", ".join(f"{kind} {face}" for kind, _, face, *_ in ordered)
     wounds = "wound" if facts["lost"] == 1 else "wounds"
     print(f"PASS - both histories confirm one Normal rifle, {facts['rolls']} kept dice, "
           f"{facts['allocations']} allocation {allocations}, {facts['lost']} {wounds} lost, 5 CP and 0 VP each. "
-          "A's round-three Movement choice is unanswered.")
+          f"A's round-three Movement choice is unanswered. Verified rolls in order: {dice}.")
 
 
 def run(argv=None):

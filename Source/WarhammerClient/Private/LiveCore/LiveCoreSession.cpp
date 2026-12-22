@@ -2563,7 +2563,7 @@ TOptional<FLiveCoreRollOffer> RerollOffer(const FInitialRollKind& Kind, const TS
     // The defender controls an in-phase save during the other player's turn.
     // For Overwatch, A remains active and responds during Movement.
     const TCHAR* ActivePlayer = &Kind == &FightSaveKind ? TEXT("player-b") :
-        &Kind == &ScoutArmourKind ? TEXT("player-a") : *Actor;
+        &Kind == &ScoutArmourKind ? (Exact(Actor, TEXT("player-a")) ? TEXT("player-b") : TEXT("player-a")) : *Actor;
     const TCHAR* ParentPhase = Kind.ParentPhase ? Kind.ParentPhase : Kind.Phase;
     FLiveCoreRollOffer Result;
     FString RequestId, WindowId, Fingerprint;
@@ -6215,7 +6215,8 @@ bool IsScoutAttackRoll(const TSharedPtr<FJsonObject>& Projection, const TSharedP
     return false;
 }
 
-bool ScoutAttackIndex(const TSharedPtr<FJsonObject>& Trigger, bool bWound, int32& Attack, const FLiveCoreState* Defence)
+bool ScoutAttackIndex(const TSharedPtr<FJsonObject>& Trigger, bool bWound, int32& Attack,
+    const FLiveCoreState* Defence, const FString& AffectedUnit)
 {
     const auto Roll = Object(Trigger, TEXT("dice_roll_state"));
     const auto Spec = Object(Object(Roll, TEXT("original_result")), TEXT("spec"));
@@ -6228,8 +6229,9 @@ bool ScoutAttackIndex(const TSharedPtr<FJsonObject>& Trigger, bool bWound, int32
             !Reason.Split(TEXT(" from attack-sequence:"), &Representative, &Source, ESearchCase::CaseSensitive) ||
             !Defence->Models.ContainsByPredicate([&](const FLiveCoreModel& Model)
             {
-                return Exact(Model.Id, Representative) && Exact(Model.OwnerPlayerId, TEXT("player-b")) &&
-                    Exact(Model.PlacedUnitId, TEXT("army-beta:scout-redeploy-unit"));
+                // The representative for a grouped save can differ from the eventual damage recipient.
+                return Exact(Model.Id, Representative) && Exact(Model.OwnerPlayerId, Defence->ViewerPlayerId) &&
+                    Exact(Model.PlacedUnitId, AffectedUnit);
             })) { return false; }
         Reason = MoveTemp(Source);
     }
@@ -6251,16 +6253,18 @@ bool ScoutAttackIndex(const TSharedPtr<FJsonObject>& Trigger, bool bWound, int32
     return Attack > 0;
 }
 
-enum class EScoutDie { Attack, Armour, Overwatch };
+enum class EScoutDie { Attack, Armour, Overwatch, ReplyAttack, ReplyArmour };
 
 TOptional<FLiveCoreScoutRoll> ScoutRollOffer(EScoutDie Mode, const TSharedPtr<FJsonObject>& Projection,
     const TSharedPtr<FJsonObject>& Request, const TSharedPtr<FJsonObject>& Models,
     const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, const FLiveCoreState& State)
 {
     const bool bInPhase = Mode != EScoutDie::Overwatch;
-    const bool bArmour = Mode == EScoutDie::Armour;
-    const bool bShooterB = Mode == EScoutDie::Attack && Exact(State.ViewerPlayerId, TEXT("player-b"));
-    const TCHAR* Viewer = bArmour || bShooterB ? TEXT("player-b") : TEXT("player-a");
+    const bool bReply = Mode == EScoutDie::ReplyAttack || Mode == EScoutDie::ReplyArmour;
+    const bool bArmour = Mode == EScoutDie::Armour || Mode == EScoutDie::ReplyArmour;
+    const bool bOpeningB = Mode == EScoutDie::Attack && Exact(State.ViewerPlayerId, TEXT("player-b"));
+    const bool bViewerB = bOpeningB || Mode == EScoutDie::Armour || Mode == EScoutDie::ReplyAttack;
+    const TCHAR* Viewer = bViewerB ? TEXT("player-b") : TEXT("player-a");
     const auto BoardUI = Object(Object(Projection, TEXT("battlefield_view")), TEXT("interaction"));
     const auto Payload = Object(Request, TEXT("payload"));
     const auto Context = Object(Payload, TEXT("stratagem_context"));
@@ -6274,7 +6278,7 @@ TOptional<FLiveCoreScoutRoll> ScoutRollOffer(EScoutDie Mode, const TSharedPtr<FJ
     FString WindowId, Anchor, RollId, Hash, Fingerprint, DeclineId;
     if (!Exact(State.ViewerPlayerId, Viewer) || !IsString(Request, TEXT("actor_id"), Viewer) ||
         !IsString(Projection, TEXT("game_id"), *Game) || !Exact(State.RequestType, TEXT("use_stratagem")) ||
-        !ScoringAlias(State.RequestId, TEXT("view-request-")) || !MatchesInteger(Projection, TEXT("battle_round"), 1) ||
+        !ScoringAlias(State.RequestId, TEXT("view-request-")) || !MatchesInteger(Projection, TEXT("battle_round"), bReply ? 2 : 1) ||
         !ExactStrings(Projection, TEXT("nested_interaction_requests"), {}) || !PairOpportunity(Request, Options) ||
         Request->Values.Num() != 8 || UI->Values.Num() != 9 || Constraints->Values.Num() != 12 ||
         !IsString(Hints, TEXT("confirm_label"), TEXT("Resolve Opportunity")) ||
@@ -6295,10 +6299,16 @@ TOptional<FLiveCoreScoutRoll> ScoutRollOffer(EScoutDie Mode, const TSharedPtr<FJ
         !String(Window, TEXT("state_hash"), Hash) || !FightHexId(Hash) ||
         !String(Payload, TEXT("legal_action_fingerprint"), Fingerprint) || !FightHexId(Fingerprint) ||
         !String(Window, TEXT("default_action_id"), DeclineId) || !MatchesInteger(Window, TEXT("revision"), 1) ||
-        Window->Values.Num() != 13 || Timing->Values.Num() != 7 || Context->Values.Num() != 8 || Payload->Values.Num() != 6 ||
-        !(bShooterB ? SecondTurnScoutState(State) && SecondTurnScoutEvidence(Projection, Models, State) :
-            bInPhase ? InPhaseScoutEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"), true)
-               : PaidSnapEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"), WindowId))) { return {}; }
+        Window->Values.Num() != 13 || Timing->Values.Num() != 7 || Context->Values.Num() != 8 || Payload->Values.Num() != 6)
+    { return {}; }
+    if (bReply)
+    {
+        if (!ExactStrings(Projection, TEXT("public_stratagem_use_records"), {}) || !ScoutCommandGrants(Projection, 4) ||
+            !ScoutArrivalCards(Projection, Models, State)) { return {}; }
+    }
+    else if (!(bOpeningB ? SecondTurnScoutState(State) && SecondTurnScoutEvidence(Projection, Models, State) :
+        bInPhase ? InPhaseScoutEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"), true)
+            : PaidSnapEvidence(Projection, Models, State, TEXT("army-beta:scout-redeploy-unit"), WindowId))) { return {}; }
 
     FString Descriptor;
     if (bInPhase && (!String(Object(Timing, TEXT("descriptor")), TEXT("descriptor_id"), Descriptor) ||
@@ -6306,18 +6316,94 @@ TOptional<FLiveCoreScoutRoll> ScoutRollOffer(EScoutDie Mode, const TSharedPtr<FJ
     int32 Attack = 0;
     // Use the issued type for this die. RerollOffer requires the other
     // copies, timing, action, catalog and original D6 to agree with it.
-    const bool bWound = Mode == EScoutDie::Attack && IsString(Trigger, TEXT("roll_type"), ScoutWoundKind.RollType);
+    const bool bWound = bInPhase && !bArmour && IsString(Trigger, TEXT("roll_type"), ScoutWoundKind.RollType);
     const auto& Kind = !bInPhase ? OverwatchArmourKind : bArmour ? ScoutArmourKind :
         bWound ? ScoutWoundKind : ScoutHitKind;
     const auto Roll = RerollOffer(Kind, Projection, Request, Options, Game, State.ViewerPlayerId);
     if (!Roll || Roll->Cost != 1 || !SafeId(Roll->RerollOption) ||
-        (bShooterB && bWound) ||
-        !Exact(Roll->UnitId, bArmour || bShooterB ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit")) ||
-        !(bInPhase ? ScoutAttackIndex(Trigger, bWound, Attack, bArmour ? &State : nullptr) :
+        (bOpeningB && bWound) ||
+        !Exact(Roll->UnitId, bViewerB ? TEXT("army-beta:scout-redeploy-unit") : TEXT("army-alpha:scout-redeploy-unit")) ||
+        !(bInPhase ? ScoutAttackIndex(Trigger, bWound, Attack, bArmour ? &State : nullptr, Roll->UnitId) :
             OverwatchArmourReason(Trigger, Roll->UnitId, State)) ||
         !ScoutRollOptions(Options, *Roll)) { return {}; }
     return FLiveCoreScoutRoll{Roll->First, Roll->Cost, Roll->UnitId, DeclineId, Roll->RerollOption,
         Game, State.RequestId, State.ProjectionRevision, Attack, bWound};
+}
+
+// Supplement the ordinary finite buttons with the current die. Leave the
+// opposing unit, the bearer and the eventual outcome unspecified.
+bool MatchesShootingDie(const FLiveCoreState& State, const FLiveCoreShootingDie& Die)
+{
+    const auto& Turn = State.BattleTurn;
+    const auto& Points = State.PublicPoints;
+    const TCHAR* Actor = Die.Step == FLiveCoreShootingDie::EStep::Armour ? TEXT("player-a") : TEXT("player-b");
+    if (!Turn || Die.Turn != Turn || Turn->Round != 2 || !Exact(Turn->TurnPlayerId, TEXT("player-b")) ||
+        !Exact(Turn->ViewerId, Actor) || !Exact(Turn->ActorId, Actor) || !Exact(State.ViewerPlayerId, Actor) ||
+        !Exact(Turn->SessionId, State.SessionId) || !Exact(Turn->RequestId, State.RequestId) ||
+        !Exact(Turn->RequestType, State.RequestType) || !Exact(State.RequestType, TEXT("use_stratagem")) ||
+        !Exact(Turn->Phase, State.Phase) || !Exact(State.Phase, TEXT("battle / shooting")) ||
+        Turn->Presentation != State.DecisionPresentation || State.DecisionPresentation != ELiveCoreDecisionPresentation::FiniteOptions ||
+        State.SessionRevision != State.ProjectionRevision || Turn->Revision != State.ProjectionRevision ||
+        !State.ProjectionVersion || Turn->ProjectionVersion != State.ProjectionVersion ||
+        !Points || Points->CommandA != 4 || Points->CommandB != 4 || Points->VictoryA != 0 || Points->VictoryB != 0 ||
+        !Exact(Points->ViewerPlayerId, Actor) || !Exact(Points->SessionId, State.SessionId) ||
+        Points->Revision != State.ProjectionRevision || Points->ProjectionVersion != State.ProjectionVersion ||
+        State.Options.Num() != 2 || !State.Options.IsValidIndex(Die.DeclineIndex) || !ScoutArrivalBoard(State, Die.Board))
+    { return false; }
+    const auto& Pass = State.Options[Die.DeclineIndex];
+    const auto& Paid = State.Options[1 - Die.DeclineIndex];
+    return Pass.bAvailable && Paid.bAvailable && Exact(Pass.Id, Die.DeclineId) && Exact(Paid.Id, Die.RerollId) &&
+        Exact(Pass.Label, TEXT("Decline Stratagem Window")) && Exact(Paid.Label, TEXT("Command Re-roll"));
+}
+
+TSharedPtr<const FLiveCoreShootingDie> ReadShootingDie(const TSharedPtr<FJsonObject>& View,
+    const TSharedPtr<FJsonObject>& Request, const TSharedPtr<FJsonObject>& Models,
+    const TArray<TSharedPtr<FJsonValue>>& Options, const FString& Game, const FLiveCoreState& State)
+{
+    const auto Payload = Object(Request, TEXT("payload"));
+    const auto Trigger = Object(Object(Payload, TEXT("stratagem_context")), TEXT("trigger_payload"));
+    const auto Window = Object(Payload, TEXT("opportunity_window"));
+    const auto Descriptor = Object(Object(Window, TEXT("timing_window")), TEXT("descriptor"));
+    const auto Target = Object(Descriptor, TEXT("metadata"));
+    const auto Metadata = Object(Window, TEXT("metadata"));
+    int64 Number = 0;
+    if (!State.BattleTurn || State.BattleTurn->Round != 2 || !Exact(State.BattleTurn->TurnPlayerId, TEXT("player-b")) ||
+        !SafeId(Game) || !SafeId(State.SessionId) || State.Models.Num() != 14 || State.Options.Num() != 2 ||
+        !IsString(Request, TEXT("schema_version"), TEXT("decision-request-view-v6-viewer-identities")) ||
+        !Descriptor || Descriptor->Values.Num() != 6 || !Target || Target->Values.Num() != 3 ||
+        !Metadata || Metadata->Values.Num() != 3 || !Revision(Window, TEXT("sequence_number"), Number) || Number < 1 ||
+        // The direct shooting offer follows its boundary by one visible decision_requested event.
+        Number != State.ProjectionRevision - 1)
+    { return {}; }
+
+    const bool bArmour = IsString(Trigger, TEXT("roll_type"), ScoutArmourKind.RollType);
+    const auto Roll = ScoutRollOffer(bArmour ? EScoutDie::ReplyArmour : EScoutDie::ReplyAttack,
+        View, Request, Models, Options, Game, State);
+    if (!Roll) { return {}; }
+
+    auto Die = MakeShared<FLiveCoreShootingDie>();
+    using EStep = FLiveCoreShootingDie::EStep;
+    Die->Step = bArmour ? EStep::Armour : Roll->bWound ? EStep::Wound : EStep::Hit;
+    Die->Die = Roll->Die;
+    Die->Cost = Roll->Cost;
+    Die->Attack = Roll->Attack;
+    Die->GameId = Game;
+    if (!String(Trigger, TEXT("roll_id"), Die->RollId)) { return {}; }
+    Die->DeclineId = Roll->DeclineId;
+    Die->RerollId = Roll->RerollId;
+    Die->DeclineIndex = Exact(State.Options[0].Id, Die->DeclineId) ? 0 : 1;
+    Die->Turn = State.BattleTurn;
+    for (const auto& Model : State.Models)
+    {
+        Die->Board.Add(FLiveCoreShootingOffer::FPlacedMember{
+            Model.Id, Model.PlacedUnitId, Model.PositionInches, Model.FacingDegrees});
+    }
+    if (!MatchesShootingDie(State, *Die)) { return {}; }
+    Die->Title = bArmour ? TEXT("Armour save") : Roll->bWound ? TEXT("Bolt rifle wound roll") : TEXT("Bolt rifle hit roll");
+    Die->Summary = FString::Printf(
+        TEXT("Attack %d   /   %s die   /   %d\n\nDecline to keep this die for free. Command Re-roll costs %d CP."),
+        Die->Attack, bArmour ? TEXT("Armour") : Roll->bWound ? TEXT("Wound") : TEXT("Hit"), Die->Die, Die->Cost);
+    return Die;
 }
 
 bool FiniteEntityInteraction(const TSharedPtr<FJsonObject>& UI, const TCHAR* Kind)
@@ -13065,6 +13151,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
     Candidate.OverwatchArmour.Reset();
     Candidate.ScoutArmour.Reset();
     Candidate.ScoutAttackRoll.Reset();
+    Candidate.ShootingDie.Reset();
     Candidate.Blessings.Reset();
     Candidate.TacticalDraw.Reset();
     Candidate.NewOrders.Reset();
@@ -13263,6 +13350,7 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
         else
         {
             FString Actor; bool Parameterized = true;
+            const TArray<TSharedPtr<FJsonValue>>* ShootingOptions = nullptr;
             const bool bHasActor = String(Pending, TEXT("actor_id"), Actor);
             if (!String(Pending, TEXT("request_id"), Candidate.RequestId) || (!bHasActor && !Null(Pending, TEXT("actor_id"))) || !Boolean(Pending, TEXT("is_parameterized"), Parameterized))
             { OutError = TEXT("Incomplete offered DecisionRequest."); return false; }
@@ -13781,6 +13869,9 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
                             if (Roll.IsSet() && SafeId(Roll->UnitId) && SinglePlacedModel(Models, Roll->UnitId, Actor, Shooter))
                             { Candidate.AttackCount = MoveTemp(Roll); }
                         }
+                        // Only this actor's ordinary finite controls can receive the optional die.
+                        if (Profile == ECoreProfile::Core494 && !Candidate.AttackCount && MatchesInteger(P, TEXT("battle_round"), 2))
+                        { ShootingOptions = Options; }
                     }
                 }
                 else if (Exact(Candidate.RequestType, TEXT("select_faction_rule_fight_phase_start_option")))
@@ -13808,7 +13899,11 @@ bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreStat
             }
             if (!Candidate.Cleanse && !Candidate.ResolveTargets && bHasActor && Exact(Stage, TEXT("battle")) && Exact(Candidate.SessionId, SessionId) &&
                 !ExpectedGameId.IsEmpty() && IsString(O, TEXT("game_id"), *ExpectedGameId) && FightHexId(OuterHash))
-            { Candidate.BattleTurn = ReadBattleTurn(P, Candidate, Actor, Parameterized, Profile); }
+            {
+                Candidate.BattleTurn = ReadBattleTurn(P, Candidate, Actor, Parameterized, Profile);
+                if (ShootingOptions)
+                { Candidate.ShootingDie = ReadShootingDie(P, Pending, Models, *ShootingOptions, ExpectedGameId, Candidate); }
+            }
         }
     }
     if (Candidate.PublicPoints && Candidate.BattleTurn &&
@@ -13904,6 +13999,7 @@ void InvalidateDecisionPresentation(FLiveCoreState& State)
     State.OverwatchArmour.Reset();
     State.ScoutArmour.Reset();
     State.ScoutAttackRoll.Reset();
+    State.ShootingDie.Reset();
     State.Blessings.Reset();
     State.TacticalDraw.Reset();
     State.NewOrders.Reset();
@@ -15151,6 +15247,14 @@ const FLiveCoreHeroicCharge* FLiveCoreState::CurrentHeroicCharge() const
     return bHero && bEnemy && bLord ? HeroicCharge.Get() : nullptr;
 }
 
+const FLiveCoreShootingDie* FLiveCoreState::CurrentShootingDie() const
+{
+    if (!ShootingDie || !bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending ||
+        bDisplayDeclineSnapshot || FinalResult || SessionRevision < 0 || SessionRevision >= E01::MaximumExactRevision ||
+        !MatchesShootingDie(*this, *ShootingDie)) { return nullptr; }
+    return ShootingDie.Get();
+}
+
 const FLiveCoreResolveTargets* FLiveCoreState::CurrentResolveTargets() const
 {
     if (!ResolveTargets || !bHasSession || bBusy || bUnknown || bCanReconcile || bHandoffPending ||
@@ -16285,7 +16389,7 @@ void FLiveCoreSession::Shutdown()
     State.AttackOutcome.Reset(); State.ChargeOutcome.Reset(); State.ShockOutcome.Reset(); State.HitOutcome.Reset(); State.WoundOutcome.Reset(); State.SaveOutcome.Reset();
     State.HeroicChargeRoll.Reset();
     if (State.FinalResult.IsSet() || State.CoteriePledge || State.Punishment || State.AbilityModes ||
-        State.Unshakeable || State.HeroicCharge || State.ResolveTargets)
+        State.Unshakeable || State.HeroicCharge || State.ResolveTargets || State.ShootingDie)
     { LiveCoreProtocol::InvalidateProjectionPresentation(State); }
     PendingFinalResult.Reset(); PendingFinalView.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;

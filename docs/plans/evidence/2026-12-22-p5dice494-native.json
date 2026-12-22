@@ -1,0 +1,216 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "e7a56bf3e6811373a3fbe182f28cb639195b5b46",
+  "criteria": "d0b96d4ef0fb8d33f12cc0c4122bdd77b66f2fd3",
+  "runtimeSource": "c9a2a535c88402c372a175c872aca3113b5c40b7",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1009439239,
+    "executableSha256": "25313302d5b766764c85368b40a38593c8603bfff86d8bb195a9c8dfba986bf9",
+    "inventory": {
+      "privatePath": ".local/development/p5dice494-outside-copy.json",
+      "sha256": "05cb794b1a2827a2768705cb99d42db85c8180b043228cc93939a046939bc3c8"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5dice494-package-result.json",
+      "sha256": "657046f9dfc15efd762fad7d7f0358fa57f5ee0758c02015973f558018c1a3bd"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T100601Z-1fa49ff7/uat-stdout.log",
+      "sha256": "c18c3aa8197f35fee2b0dd4036981dcc2e747a10a1f9d3476054b1994d6a1055"
+    },
+    "startedUtc": "2026-12-22T10:06:01.5573685Z",
+    "finishedUtc": "2026-12-22T10:07:59.9220610Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5dice494-offline.json",
+    "sha256": "5dc8e7e78901cbe5571499cfebbe8d33cbe5e4e18e173a64dbc8b83f82e8a147"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T100939Z-8b8f32ed2c39482da7aa64a114ac17f0/result.json",
+        "sha256": "94b4d097b35608ef76cfae8b22cbe049ea4984ae6fc71fa48a4d539558aab86a"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T100952Z-25b2b949ca0f44dea3f705313205901d/result.json",
+        "sha256": "c022dc0bb1c217ceadf8ab47ef9a558e93552a46e217230727bedf49a5e18dd3"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T100953Z-e1224c5681e34b05aa3d2e02fcc4de12/receipt.json",
+        "sha256": "a0ddc9493b1ec4a99c07920e8878c80bf98cd058e9b90a735f33639ab063d5b4"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 355,
+      "report": {
+        "privatePath": ".local/development/p5dice494-unit-20261222T100803Z/result.json",
+        "sha256": "7f91209414c3d305c28a4318753a503693f9e862c4b63bee6c87a820334f3e1a"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T101035Z-4d4ffa157c67434cba197892caa7ef6f/result.json",
+        "sha256": "d5cb14b9e41d414cf4a5c1e8acf7b5af084f839ec56c7f759a5527c3befb6f0e"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5dice494-attach-result.json",
+        "sha256": "daa78fa299ea8df5dea034ad0d13b0242cc0f72da4a1de3db35f8c9fa472983d"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T101024Z-b320944f04764918a1a0e46e1fdff520/receipt.json",
+        "sha256": "0acaa075b68534d4c53cc541ce626b012c94fb292473ca0dd23eeee6b05932b4"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T101055Z-211aae90d5b84ba2924a6deec91f4ad5/result.json",
+        "sha256": "801ad47cd4f13153cdee0fa699c957bf95af5a7fbc095e27c8ad1026fb9a4a57"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T101056Z-e0bf750d5333404ba045e98767c801c9/receipt.json",
+        "sha256": "afc81df51d02f431d0bff8b94eabbce4d97ae19d535d55ec96764e642afb6bde"
+      }
+    },
+    "Matrix494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5dice494-ingress-20261222T101145Z/result.json",
+        "sha256": "759c435d401422ee2568601559082d674db88f7e191ba4e3dea58db91e660739"
+      },
+      "resultSummary": "A held fire and skipped both arrivals. B fired one of four eligible rifles at A's Scouts. Kept 3 dice and made 0 allocations in 47 committed choices. Both players have 5 CP and 0 VP. A's round-three Movement is unanswered. Checked die details for hit (2), wound (1) and armour save (0) offers.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5dice494-real-recovery-check.json",
+        "sha256": "19eeb36aad7e6bdf691b7d5515fc3eed3aaf59bb74db15eb437f17e56e395609"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T101133Z-9e887fdd4a474ce3a84284e6a172c9da/receipt.json",
+        "sha256": "9bb16d26a8baa8a3ccbf7f79e7771dcf9b836503877189d900aab695fd7fc6fc"
+      },
+      "gameReport": {
+        "privatePath": ".local/development/p5dice494-ingress-20261222T101145Z/report/index.json",
+        "sha256": "5dd4d936a06fedd1e05c45de55970144562c401858c97b38dc25bbfeb124bba3"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1244,
+    "report": {
+      "privatePath": ".local/development/p5dice494-verifier.json",
+      "sha256": "f7667721d4ce446c350dedaf118aa7e956ddee7f351b2ed02afd775533308150"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1863,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5dice494-code.md",
+      "sha256": "eb8faf1e9157f878fd267767e466c47f2bcaae15549aeedf4f806375984eea59"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5dice494-req.md",
+      "sha256": "5215ad66488b18b46c07ee1b1e54c94b45b458083f74aa27575005786002d11e"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-shooting-dice-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReviewe5c548a": {
+    "runtimeSource": "e5c548a4bf70792efc667f858cd2c8919aceb10f",
+    "code": {
+      "privatePath": ".local/development/p5dice494-initial-e5c548a/p5dice494-code.md",
+      "sha256": "964e4f4e6c9e5eaea11db332284739b2b46a97ea840387ffe21c27fe84ffd618"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5dice494-initial-e5c548a/p5dice494-req.md",
+      "sha256": "b5e2783b7ce197cbf7ba73cd97d4f78109fa2995ed92098b2b9c436a2b2f409b"
+    },
+    "result": "Both reviews requested changes to reporting order. Reproduced on both descending save fixtures. The Unreal code was unchanged."
+  },
+  "earlierReview5d36abc": {
+    "runtimeSource": "5d36abc0c4a583d6f7105ed4159dc2f6d2d25299",
+    "code": {
+      "privatePath": ".local/development/p5dice494-initial-5d36abc/p5dice494-code.md",
+      "sha256": "977eb1f2d67f0987a7ca5236d0543b79b89b11ef9f452c393ec2a747490508cf"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5dice494-initial-5d36abc/p5dice494-req.md",
+      "sha256": "b81ee53edf1352221431cc2942218d50a26ad6c053a7a4661e05e87ebb498623"
+    },
+    "result": "CODE requested a fix for a window sequence ahead of the player projection. The new guard requires the immediately preceding visible boundary."
+  },
+  "limits": "Windows x64 with opt-in Core 49.4.0. Check hit, wound and armour context on a round-two Scout reply as offered by Core. Other attacks, spending CP, changes to the dice rules and Linux verification are outside this increment.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T100953Z-e1224c5681e34b05aa3d2e02fcc4de12/stderr.log",
+        "sha256": "df08b1506bbac7e0f448224d2a9df1ac91ac1a46419471b61ca82a4a9b24da6b"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T101024Z-b320944f04764918a1a0e46e1fdff520/stderr.log",
+        "sha256": "140924a3769b4502121a41d0212191ae321227c6d464d902b7b3488e9831b02f"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T101056Z-e0bf750d5333404ba045e98767c801c9/stderr.log",
+        "sha256": "5aac2830efa90ca961c886250d090b69204b0e26449c4a45e0118aa5ebb16b11"
+      }
+    }
+  },
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T101133Z-9e887fdd4a474ce3a84284e6a172c9da/stderr.log",
+      "sha256": "3d110a4fb7a7d7c675cd53ee720ff25bfcc5699118d8e8f705ee4e231ac6fc0b"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}
