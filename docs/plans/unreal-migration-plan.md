@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 708, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 709, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P4-A495 — Choose and deploy A’s Scouts or Deep Strike unit on Core 49.5.0
+
+[PR #185](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/185) merged at 2026-12-22 18:08:53 UTC as `d89b6a5c6b9737e5d9bf5ada80bee94082e31e0d`. Branch `codex/p4-first-a-deployment-495` starts there. Continue after [B’s Scout deployment](../development/p4-scout-deployment-495.md) using the same [49.5.0 runtime](../development/p10-core495-runtime.md). Preserve default 49.3.0 and opt-in 49.4.0.
+
+### Implementation
+
+- [ ] Let A choose either offered unit after B deploys five Scouts. Bind the editor to A’s actual selection, all issued members, viewer, board and current delivery. B waits without controls.
+- [ ] Require a review of all three or five models. Support local editing and cancellation. Invalidate stale confirmation on refresh and handoff. Require a new command for A’s placement and verify the receipt against the refreshed board.
+- [ ] Compare each accepted placement with the submitting player’s refreshed model IDs, positions and facing in the running client. Inspect both groups as either viewer. Verify B’s positions remain unchanged. Stop at A’s remaining unit without offering further deployment. Preserve earlier setup checkpoints.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach on 49.5.0, 49.4.0 and default regressions, plus [four dedicated Editor tests](../development/p4-first-a-deployment-495.md#dedicated-setup-tests).
+- [ ] **P4-A495-V1 — Select Scouts.** [Start Managed](../development/p4-first-a-deployment-495.md#p4-a495-v1--select-scouts). Verify A’s five Scouts and B’s existing five. Check review, handoff, both views and normal shutdown.
+- [ ] **P4-A495-V2 — Select Deep Strike.** [Start Attach](../development/p4-first-a-deployment-495.md#p4-a495-v2--select-deep-strike). Check the three ordinary setup placements, both groups and service survival until the owner stops it.
+
+Codex runs both [packaged checks](../development/p4-first-a-deployment-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup before merge. No owner retest is required. Windows x64 with opt-in 49.5.0. Standard game with A’s vehicle in Strategic Reserves. The second unit, further setup, later play and Linux testing remain open.
 
 ## P4-DEP495 — Deploy B’s five Scouts and verify both players’ views on Core 49.5.0
 
