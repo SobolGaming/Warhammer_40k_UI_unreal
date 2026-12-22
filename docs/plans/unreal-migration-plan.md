@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 702, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 703, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-RES495 — Declare Player A’s reserves and verify both deployment views on Core 49.5.0
+
+[PR #183](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/183) merged at 2026-12-22 17:13:51 UTC as `d0191bdf9129b0f8d437c173539e0b1735d0642f`. Branch `codex/p2-formations-495` starts there. Extend [the 49.5 player preview](../development/p10-core495-client.md) on the [pinned 49.5.0 runtime](../development/p10-core495-runtime.md). Keep 49.3.0 as default and 49.4.0 opt-in.
+
+### Implementation
+
+- [ ] Require the projection and game metadata to name the same canonical rules catalog and source package. Exercise mismatches. In a standard game, present Core’s reserve options, points and explicit completion to the acting player. Preserve the other player's hidden view. Only A has eligible units in this fixture.
+- [ ] Bind the selected action to its original game, request, viewer, revision and delivery. Check stale, rejected and uncertain submissions and do not replay an accepted request.
+- [ ] Recognize the first deployment step after the reveal. Show both rosters and the unplaced board without enabling a deployment command. Preserve earlier profiles, presets and spectator limits.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher checks, Windows builds, Unit and Camera, Resources, packaged 49.5.0 Managed and Attach, 49.4.0 and default games, and the [dedicated setup test](../development/p2-formations-495.md#dedicated-setup-test).
+- [ ] **P2-RES495-V1 — Declare Strategic Reserves.** [Start Managed](../development/p2-formations-495.md#p2-res495-v1--declare-strategic-reserves). Confirm the change from 0 to 300 points, B’s hidden state, completion, both read-only deployment views and normal shutdown.
+- [ ] **P2-RES495-V2 — Finish without a declaration.** [Start Attach](../development/p2-formations-495.md#p2-res495-v2--finish-without-a-declaration). Complete the initial reserve choice. Confirm both deployment views and server survival until its owner stops it.
+
+Codex runs both Windows x64 checks on the [packaged game](../development/p2-formations-495.md). Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup. Both checks block merge. No owner retest is required. Stop before either player selects a unit to deploy. Live Deep Strike declarations, other rosters, later phases, spectators on 49.5.0 and Linux testing remain open.
 
 ## P6-PREF4 — Write two current settings to a fresh Arcade JSON copy
 
