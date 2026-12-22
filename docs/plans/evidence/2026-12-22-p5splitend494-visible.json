@@ -1,0 +1,87 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "0173fa4b81a18d14d7389cc088c99ed989920716",
+  "criteria": "eaf10d1d7884a382e481f44d90826f1cc4d729fd",
+  "runtimeSource": "bf602fb1b25c794fce7bbaf61a7e0cd23f361b00",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1009680903,
+    "executableSha256": "068b1a55150b5c47838fb7ff0920745272744925904f85d8d8e78ebeb7130adc",
+    "inventory": {
+      "privatePath": ".local/development/p5splitend494-outside-copy.json",
+      "sha256": "dd760ef8db0fa745fcc7825ff6dbb512a5d9975aa30a9ccb876c5aa70c625f30"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5splitend494-package-result.json",
+      "sha256": "ebf590af8a272f31f08774d464e337099b09fa3c5dae3bd82f05dc3e9eb6249e"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "760f40fec6e969f448c03e33abb45b522bcc48e8",
+  "mode": "Attach",
+  "launch": {
+    "privatePath": ".local/development/p5splitend494-visible-20261222T115632Z-cfd4e0afa31e446bb2efabc019e3dfb3/result.json",
+    "sha256": "2d91b939f8cf2ef5dcc5b9fa812405a91ce7df279c4246298fc5584983fe2025"
+  },
+  "observation": {
+    "startedUtc": "2026-12-22T11:56:32.0081200Z",
+    "finishedUtc": "2026-12-22T12:05:17.5036494Z",
+    "gameLifetimeSeconds": 523.3615432,
+    "maximumVisibleSeconds": 600,
+    "gameExit": 0,
+    "launcherExit": 0,
+    "binaryUnchanged": true,
+    "configFourUnchanged": true,
+    "parentEnvironmentRestored": true,
+    "forcedGameCleanup": false,
+    "forcedLauncherCleanup": false,
+    "coreCleanupConfirmed": true
+  },
+  "captures": {
+    "count": 50,
+    "index": {
+      "privatePath": ".local/development/p5splitend494-cleared-captures/index.json",
+      "sha256": "e8abf525729f67de17cd4651280419927eef6b535f3dc3cf05a5fd5eea15ccc4"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1201,
+      721
+    ]
+  },
+  "verification": {
+    "privatePath": ".local/development/p5splitend494-screen-verify.json",
+    "sha256": "af904f44fb6932c7a2a2e418fd1865cd48e27ae024cf8c7d44002fad9b70341d"
+  },
+  "ownerStop": {
+    "privatePath": ".local/development/p5splitend494-screen-stop.json",
+    "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+  },
+  "attachedHostSurvived": true,
+  "screenResult": {
+    "status": "PASS",
+    "confirmedViews": 2,
+    "health": "ATTACHED_HEALTHY",
+    "verifiedUtc": "2026-12-22T12:05:21.5131060Z"
+  },
+  "log": {
+    "privatePath": ".local/development/p5splitend494-visible-20261222T115632Z-cfd4e0afa31e446bb2efabc019e3dfb3/native.log",
+    "sha256": "3242eaa07e9392bb05225088fce5ebb86b318719094f3ad08b61af94f817ca88"
+  },
+  "closeMarkers": 1,
+  "secondRifle": {
+    "privatePath": ".local/development/p5splitend494-second-checked.json",
+    "sha256": "92c528924b4d4a15307837a14478df1122545de4467920d63be43e4ac2971a60"
+  },
+  "P5-MATRIX4-V1": "B reopened the split attack after 44 decisions and chose Scouts first. Session showed one accepted, committed command with HTTP 200. Refresh and a private handoff to waiting A and back preserved B’s first hit of 5. B kept hits 5 and 4 and wounds 5 and 2. A kept the armour save of 6 and selected the Scout at (1, 39). Both histories recorded 46 events through the next unanswered hit.",
+  "P5-MATRIX4-V2": "Against Deep Strike, B kept hits 4 and 1 and wound 4. A declined the generic reroll and chose the first model ID. History confirms a save die of 1. These generic captions still need work. The inspector showed one wound left at (1, 32) and full wounds on both other Deep Strike models and all five Scouts. After 56 decisions both players had 5 CP and 0 VP. B waited and A retained the unanswered round-three Movement choice between three units across handoff.",
+  "limits": "Windows x64 with opt-in Core 49.4.0. Two different targets, one bolt rifle each and no reroll spending. Some later rolls and recipient choices still use generic labels. No new rules, other firing profiles or Linux verification."
+}

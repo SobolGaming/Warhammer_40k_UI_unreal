@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 656b, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 657, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a separate live game resolving Deep Strike first.
-- [ ] **P5-MATRIX4-V1 — Resolve Scouts first.** [Prepare a fresh split game](../development/p5-split-outcomes-494.md#dedicated-game). Select Scouts, verify the first receipt, refresh and check the two views. Keep the rolls and answer only the issued allocation choices.
-- [ ] **P5-MATRIX4-V2 — Finish both attacks.** At the second rifle’s first hit, save both histories with [the second interval command](../development/p5-split-outcomes-494.md#p5-matrix4-v2--finish-both-attacks) before responding. Follow the next rifle through Core’s automatic selection. Inspect both target units and the three Movement choices. Leave Movement unanswered and [verify both histories](../development/p5-split-outcomes-494.md#p5-matrix4-v2--finish-both-attacks).
+- [x] **P5-MATRIX4-V1 — Resolve Scouts first.** [Prepare a fresh split game](../development/p5-split-outcomes-494.md#dedicated-game). Select Scouts, verify the first receipt, refresh and check the two views. Keep the rolls and answer only the issued allocation choices.
+- [x] **P5-MATRIX4-V2 — Finish both attacks.** At the second rifle’s first hit, save both histories with [the second interval command](../development/p5-split-outcomes-494.md#p5-matrix4-v2--finish-both-attacks) before responding. Follow the next rifle through Core’s automatic selection. Inspect both target units and the three Movement choices. Leave Movement unanswered and [verify both histories](../development/p5-split-outcomes-494.md#p5-matrix4-v2--finish-both-attacks).
 
 Codex runs both checks using the [Windows build and play procedure](../development/p5-split-outcomes-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. Two different targets, one bolt rifle each and no reroll spending. Some later rolls and recipient choices still use generic labels. No new rules, other firing profiles or Linux verification.
 
@@ -43,6 +43,10 @@ The whole Windows x64 Development package has 50 files and 1,009,680,903 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5splitend494\bf602fb\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P5-MATRIX4-V1 and P5-MATRIX4-V2 passed](evidence/2026-12-22-p5splitend494-visible.json) using Computer Use from 11:56:32 to 12:05:17 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `bf602fb` at checkpoint `760f40f` with a separate Core 49.4.0 host. B reopened the split attack after 44 decisions and chose Scouts first. Session showed one accepted, committed command with HTTP 200. Refresh and a private handoff to waiting A and back preserved B’s first hit of 5. B kept hits 5 and 4 and wounds 5 and 2. A kept the armour save of 6 and selected the Scout at (1, 39). Both histories recorded 46 events through the next unanswered hit. Against Deep Strike, B kept hits 4 and 1 and wound 4. A declined the generic reroll and chose the first model ID. History confirms a save die of 1. These generic captions still need work. The inspector showed one wound left at (1, 32) and full wounds on both other Deep Strike models and all five Scouts. After 56 decisions both players had 5 CP and 0 VP. B waited and A retained the unanswered round-three Movement choice between three units across handoff. Both public histories passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 50 screenshots. No owner retest is required.
 
 ## P5-ALLOC1 — Identify the defending Scout by position and wounds
 

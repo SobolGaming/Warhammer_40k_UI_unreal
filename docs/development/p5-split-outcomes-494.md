@@ -101,6 +101,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5splitend494-client-executable.txt -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5splitend494-native.json) and [P5-MATRIX4-V1 and V2](../plans/evidence/2026-12-22-p5splitend494-visible.json) passed. Reproduction is optional.
+
 ## P5-MATRIX4-V1 — Resolve Scouts first
 
 1. Open as B at the target order choice. Verify round two, B’s turn, 14 placed models, 4 CP and 0 VP each. Submit the second option once for **CORE Intercessor-like Infantry**. Verify Session shows an accepted and committed command with HTTP 200.
