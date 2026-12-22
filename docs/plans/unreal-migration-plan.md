@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 610, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 611, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,29 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Distinguish B’s two declared Scout rifle groups by bearer position on B’s Shooting turn. Preserve A’s Normal fire and the separate Snap path.
-- [ ] Check shooter, target, request and issued groups against the current player view. Test inconsistent copies, stale controls and handoffs. Keep the order explicit.
-- [ ] Choose the rifle at X 1, Y 17 once. Verify both histories, first hit roll and pending reroll. Stop before accepting or spending CP. Check 2 CP and 0 VP each, ten placed Scouts and four unplaced models.
+- [x] Distinguish B’s two declared Scout rifle groups by bearer position on B’s Shooting turn. Preserve A’s Normal fire and the separate Snap path.
+- [x] Check shooter, target, request and issued groups against the current player view. Test inconsistent copies, stale controls and handoffs. Keep the order explicit.
+- [x] Choose the rifle at X 1, Y 17 once. Verify both histories, first hit roll and pending reroll. Stop before accepting or spending CP. Check 2 CP and 0 VP each, ten placed Scouts and four unplaced models.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated ordering game.
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, both Windows builds, Unit and Camera, Resources, Managed, Attach, default and the dedicated ordering game.
 - [ ] **P5-BSH2-V1 — Inspect the groups.** Verify A waits, the curtain hides B’s controls, both positions match the board and refresh and handoffs preserve zero accepted actions.
 - [ ] **P5-BSH2-V2 — Fire one rifle first.** Verify one committed HTTP 200, B’s first hit roll, both public histories, unchanged points and B’s unanswered reroll. Check A still waits.
 
 Codex runs both checks in one packaged Windows x64 game window for up to ten minutes using the [build and test procedure](../development/p5-b-order-494.md). Both block merge. Record UTC, tester, source and executable hashes, Core, observations and private capture index. No owner retest is required. Further rolls and Linux remain open.
+
+### Windows verification
+
+[PR #153](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/153) uses runtime `7c91d1342cab4eb2d6b343bcb75548c9b9a6f8d4` on Windows x64 with UE 5.8.3. Review of `d348874` found two hit presentation errors. A conflicting roll could expose ordinary buttons and a different opposing unit could lose them. The client now checks all copies of the roll and the opposing squad. Tests cover both cases and verify the same hit value across refresh and handoff. The first build repeated the E02 C4701 warnings for Pixel and Origin. Review of `03fc3d0` found another unit on the board could hide B’s controls and an inconsistent actor could expose reroll controls. The parser now identifies the affected unit from Core’s offer and checks the two squads independently of other units. Codex verified [all 1705 automated checks and both independent reviews](evidence/2026-12-22-p5border494-native.json) on 2026-12-22 UTC. PASS - both histories confirm B's group at (1, 17), hits rolled 4 and 4, 2 CP and 0 VP each, and B's unanswered Command Re-roll on 4. No C4701 in this build log. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,006,451,377 bytes. The executable SHA-256 is `bdee80767232a594fcc82120cf53903f8c7f83589673c9b8af797b2eaa187adb`. After the [dedicated game setup](../development/p5-b-order-494.md#dedicated-game) in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5border494\7c91d13\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P5-BSH1 — Declare two Normal Scout rifles on B’s own turn
 

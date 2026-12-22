@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P5-BSH2** covers [B’s first Normal Scout weapon group on Core 49.4](../development/p5-b-order-494.md).
+**P5-BSH2** in [PR #153](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/153) covers [B’s first Normal Scout weapon group on Core 49.4](../development/p5-b-order-494.md). [1705 automated checks](evidence/2026-12-22-p5border494-native.json) passed.
 
 **P5-BSH1** in [PR #152](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/152) covers [B’s Normal Scout shooting declaration on Core 49.4](../development/p5-b-shooting-494.md). [1688 automated checks](evidence/2026-12-22-p5bshoot494-native.json) and [both screen checks](evidence/2026-12-22-p5bshoot494-visible.json) passed.
 

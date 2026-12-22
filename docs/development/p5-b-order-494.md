@@ -2,6 +2,14 @@
 
 Use Windows x64, UE 5.8.3, PowerShell 7 and the [two prepared Core installations](../development/p10-core494-runtime.md). Keep all session receipts, captures and logs private. Use one local server at a time on free port 19159. Use fresh disposable games. Never retry an uncertain command.
 
+## Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,006,451,377 bytes. The executable SHA-256 is `bdee80767232a594fcc82120cf53903f8c7f83589673c9b8af797b2eaa187adb`. After the dedicated game setup below in the two terminals, substitute this command for the final two lines in terminal 2. Launch once.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p5border494\7c91d13\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
+
 ## Prepare and compile
 
 Compile the Windows Development Editor before packaging. Rebuild both targets after source changes.
@@ -78,7 +86,7 @@ $exe = (Get-Content -LiteralPath ./.local/p5border494-client-executable.txt -Raw
 
 ## P5-BSH2-V1 — Inspect the groups
 
-1. At 1201 × 721 open the prepared session as A using **Open existing session**. Check round 1, B’s turn, B acting, 2 CP and 0 VP each. A waits without ordering controls. Hand off through the privacy curtain and choose **Ready** for B.
+1. In windowed mode drag the lower right corner until the captured game window measures 1201 × 721 pixels. Check the width and height in the screenshot properties or the capture index. Open the prepared session as A using **Open existing session**. Check round 1, B’s turn, B acting, 2 CP and 0 VP each. A waits without ordering controls. Hand off through the privacy curtain and choose **Ready** for B.
 2. Check that the two Normal rifle choices distinguish the bearers at X 1, Y 17 and X 1, Y 15.2. Click each corresponding blue token on the board and compare its Model Inspector position with the group label. Use the wheel to zoom if needed. Verify that inspecting either model submits nothing.
 3. Refresh and check both groups. Hand back to A, verify the curtain and A’s waiting state, then return to B. Check both groups are still available with zero accepted actions.
 

@@ -1,0 +1,183 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "36374c8c04fd9bdb994f58ec15a842413883e195",
+  "criteria": "4dab9313323d4b8c29d7f638b285bab2f60b789a",
+  "runtimeSource": "7c91d1342cab4eb2d6b343bcb75548c9b9a6f8d4",
+  "coreCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "contract": "49.4.0",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1006451377,
+    "executableSha256": "bdee80767232a594fcc82120cf53903f8c7f83589673c9b8af797b2eaa187adb",
+    "inventory": {
+      "privatePath": ".local/development/p5border494-outside-copy.json",
+      "sha256": "5d65cfe8045dcb1b484f8f262d8f2a699a5f99f0891e283e14eb1c809e5a7da3"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p5border494-package-result.json",
+      "sha256": "f19565fe891ddbca69421f230c4f149bf79321393f1e7d1b8942e7958a6db59c"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T051842Z-3408cf07/uat-stdout.log",
+      "sha256": "5d3676e737d6524c1acdbd145494fb63a41729d275b91e06c5cefb08fcc0b0b4"
+    },
+    "startedUtc": "2026-12-22T05:18:42.9212590Z",
+    "finishedUtc": "2026-12-22T05:19:30.5448770Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 41,
+    "Test-StartClient": 50,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 35,
+    "test_start_client.py": 30
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p5border494-offline.json",
+    "sha256": "5fb5e6d39ebafc89c8c199e022d0f09637e6011bc09e24f09e5a073aebd2dbc7"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T052056Z-070720a92c9e496881bfe305b68fc0e6/result.json",
+        "sha256": "36783ce0cb45a301b693752a9f74d80490eea59499c3e7d38bdbf06e4ea87723"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T052106Z-9ffea4fec8ae44de9674f7f33b5d72ee/result.json",
+        "sha256": "3421caac9303ae967ea5866c3186ceed07ef5dca2e6c106a0ea69c6bee93cad1"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T052107Z-61eafd68aea84e42b1faebc86def3911/receipt.json",
+        "sha256": "2fe2b9b9c122a0fe136a063d204396cf77da1653398f6797959d88d127925841"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 323,
+      "report": {
+        "privatePath": ".local/development/p5border494-unit-20261222T051934Z/result.json",
+        "sha256": "18738106e1004279ee05d69b1ae3f459a7bf0a4ac289721c5323098211ce7d96"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T052149Z-a7af612c995b4a0ab8d22601faca4492/result.json",
+        "sha256": "fe334d29f119330f800f31b363406d4955cbf943c2cca3b864f6f73ebe7dbe68"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p5border494-attach-result.json",
+        "sha256": "ccfe5c4ac5180be11695164a74a35a79051248b7397b7e11d9235528ffa86cd5"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T052138Z-2cc4201850f746cebd2ad663c4ca0a3e/receipt.json",
+        "sha256": "1ff1aabd8a4c20a9fb2d0efd409b86d6bb3888db57f6f3e1a3e88b829098c0a8"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T052209Z-2dbdc8160d334615b42cd7a9f1246a09/result.json",
+        "sha256": "06ef211ada05eedc4a92266c04e92668cd7119258a0bfefcb750fc2e1bdfb4a4"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T052210Z-9b421244460d45ba943fe6d78c90c653/receipt.json",
+        "sha256": "a934a9bfc05917604991afc4e9e298d5987fdff4bc2d9d025d9aa84c539f6bce"
+      }
+    },
+    "BOrder494": {
+      "passed": 1,
+      "report": {
+        "privatePath": ".local/development/p5border494-ingress-20261222T052534Z/result.json",
+        "sha256": "f47c6a293469d5477bff33de8f1917b86ca051d67a42aa5719cce699a82fae98"
+      },
+      "resultSummary": "PASS - both histories confirm B's group at (1, 17), hits rolled 4 and 4, 2 CP and 0 VP each, and B's unanswered Command Re-roll on 4.",
+      "viewCheck": {
+        "privatePath": ".local/development/p5border494-real-recovery-check.json",
+        "sha256": "ade5043b3f1de4577406aaa650d58bdf85dedfc413e094a63ec76b5d01934a15"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T052342Z-5c3465d2ef3245d186cffa1e3c5563c6/receipt.json",
+        "sha256": "bd7ce40262c79af619eee28d2c5d979f63bc0b056d9084f19eb320260e782e6e"
+      }
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1118,
+    "report": {
+      "privatePath": ".local/development/p5border494-verifier.json",
+      "sha256": "1c9da35f02818395ca9cf31718273a8c555325bba2f11122b0ccb5fb8c3b9e2e"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 1705,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p5border494-code.md",
+      "sha256": "cd6dfd888943a77c32a10eb867a65e5c9d38c6cec1ba8ef1084084a2ce2ad346"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5border494-req.md",
+      "sha256": "4b6cad18a9a142319e7ff86f5f3a946e08031e481d8783d4e3d7db4cb544ca73"
+    }
+  },
+  "commands": [
+    "See docs/development/p5-b-order-494.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "earlierReviewd348874": {
+    "runtimeSource": "d348874957ca83a73170f90df090916b78b4470e",
+    "code": {
+      "privatePath": ".local/development/p5border494-initial-d348874/p5border494-code.md",
+      "sha256": "629a30b42ea3f3a978aaa9ec2a00fe23d5e7e490c0912af2f54c35edc2aa5763"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5border494-initial-d348874/p5border494-req.md",
+      "sha256": "b5e9976fd41d4a47aaec2479994cb0704c99b339c9e6489402ad95dbbff3b13c"
+    },
+    "result": "Requirements passed. CODE found conflicting hit descriptions could enable generic choices and unrelated opponents could lose valid controls."
+  },
+  "earlierReview03fc3d0": {
+    "runtimeSource": "03fc3d01dc7cab95517e2955f3c5ed733fca94d6",
+    "code": {
+      "privatePath": ".local/development/p5border494-initial-03fc3d0/p5border494-code.md",
+      "sha256": "59aafa5ed5bb127788b42e28d74978e17d02f0b406fa493d2d23a4a200069a72"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p5border494-initial-03fc3d0/p5border494-req.md",
+      "sha256": "b43e6806321368f48c78b23cf800ebad319fd533a869b5c8e45128d4d2478503"
+    },
+    "result": "Requirements passed. CODE found stale actor checks and an unrelated vehicle could change what controls are available."
+  },
+  "limits": "Windows x64 on opt-in Core 49.4.0. B’s first round, one of two declared Scout rifle groups, up to the first hit reroll. No further rolls, Assault, larger volleys or Linux verification.",
+  "catalogProbes": {
+    "countBeforeFirstPOST": 1,
+    "diagnostics": [
+      "ConnectionAbortedError"
+    ],
+    "log": {
+      "privatePath": ".local/development/core-host/20261222T052342Z-5c3465d2ef3245d186cffa1e3c5563c6/stderr.log",
+      "sha256": "094cc6222ee85bb4d6ddb54ff17ff4907b05b92c52ab4bd6355b5168ddefb2df"
+    }
+  },
+  "compiler": "No C4701 in this build log."
+}
