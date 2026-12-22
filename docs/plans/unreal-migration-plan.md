@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 630, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 631, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-MATRIX1 — Let B fire at the only enemy in range after A’s reserve arrivals
+
+[PR #159](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/159) merged at 2026-12-22 07:46:34 UTC as `481abb4b58929e502915452914384480a12ba4d5`. Branch `codex/p5-scout-reply-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Accept B’s second-round Normal Scout reply after A’s two arrivals and Hold fire. Bind each of 15 Core candidates to its bearer, weapon, enemy and current player view. Require a complete, consistent set and just one enemy with any legal attacks. Keep other declarations unavailable.
+- [ ] List all five rifles. Identify both wholly out-of-range units and the unavailable rifle against the Scouts. Allow issued legal choices or explicit Hold fire, with a separate review step and no duplicate copies. Preserve Core’s order, IDs and existing confirmation guards.
+- [ ] Resolve one rifle through Core’s actual dice and any model allocations. Reconcile both player views, damage, remaining models and points at A’s next Movement choice.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and an Unreal game from creation to round three on a dedicated host.
+- [ ] **P5-MATRIX1-V1 — Check targets.** [Prepare a separate game at decision 43](../development/p5-scout-reply-494.md#dedicated-game). Open as B, inspect eligible and excluded targets, review one rifle, cancel and refresh. Hand off to A and back. Verify no shot, no stale choice and no disclosure to A.
+- [ ] **P5-MATRIX1-V2 — Resolve one rifle.** Confirm B’s Scout rifle at (1, 17) once. Keep each roll and choose the first issued model when asked. Check both views at round three, then [verify both histories](../development/p5-scout-reply-494.md#p5-matrix1-v2--resolve-one-rifle) before stopping the host.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p5-scout-reply-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, opt-in Core 49.4.0. Standard Fixed game with both arrivals, five Scout rifles, three enemy units and one legal target unit. No split fire, multiple eligible targets, profile switching, Tactical play, or Linux verification.
 
 ## P3-SEL9 — Show unit names in the roster and model inspector
 
