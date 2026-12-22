@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 648, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 649, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P5-DICE1 — Show the die and its purpose before keeping a shooting roll
+
+[PR #165](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/165) merged at 2026-12-22 09:51:47 UTC as `e7a56bf3e6811373a3fbe182f28cb639195b5b46`. Branch `codex/p5-shooting-dice-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] For the acting player, identify a public round-two shooting roll offered for a Command Re-roll and show its purpose and current face. Read Core’s issued roll state. Never infer a result from CP or attack history.
+- [ ] Keep the existing options and costs. Hide the extra detail on mismatched, stale, unsupported or waiting views. Preserve the earlier dedicated dice controls and other decisions.
+- [ ] Check the on-screen rolls against both public player histories, including damage and final points. Cover hits, wounds and armour with synthetic controls even if the dice in the separate graphical game end the attack early.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and an Unreal game from creation to round three on a dedicated host.
+- [ ] **P5-DICE1-V1 — Check the first hit.** [Prepare B’s reply](../development/p5-shooting-dice-494.md#dedicated-game). Confirm one rifle. Check the first hit die before spending CP, Refresh, hand off to A and back. Check the same choice survives without exposing B’s controls while waiting.
+- [ ] **P5-DICE1-V2 — Check the remaining rolls.** Keep every roll. Note each die and purpose. Choose the first offered model for any allocation. Check round three, then [compare the roll list with both histories](../development/p5-shooting-dice-494.md#p5-dice1-v2--check-the-remaining-rolls) before stopping the host.
+
+Codex runs both checks using the [Windows build and play procedure](../development/p5-shooting-dice-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. Check hit, wound and armour context on a round-two Scout reply as offered by Core. Other attacks, spending CP, changes to the dice rules and Linux verification are outside this increment.
 
 ## P5-MATRIX3 — Choose which of two enemy units resolves first after split fire
 
