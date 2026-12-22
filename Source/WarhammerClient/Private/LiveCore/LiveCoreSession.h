@@ -284,6 +284,8 @@ struct FLiveCoreChargeDelivery
 
 struct FLiveCoreRapidPlacement;
 struct FLiveCoreRapidCheckpoint;
+struct FLiveCoreScoutDelivery;
+struct FLiveCoreScoutCheckpoint;
 
 // A single-component ground offer from the current player projection.
 // ProposalDigest binds the entire issued proposal (including mission and zone data)
@@ -302,6 +304,7 @@ struct FLiveCoreDeploymentRequest
     FString RulesetHash;
     FString SourceRuleId;
     FString ProposalDigest;
+    TSharedPtr<const FLiveCoreScoutDelivery> ScoutDelivery;
 
     ELiveCoreGroundAction Action = ELiveCoreGroundAction::Deployment;
     double ScoutDistanceInches = 0.0;
@@ -992,7 +995,8 @@ enum class ELiveCoreDecisionPresentation : uint8
     Shooting,
     Melee,
     Deployment,
-    BattleFormationsComplete
+    BattleFormationsComplete,
+    ScoutDeployed
 };
 
 // A named, explicitly disclosed award. No transaction IDs, payloads or metadata.
@@ -1122,6 +1126,7 @@ struct FLiveCoreState
     TSharedPtr<const FLiveCoreCleanse> Cleanse;
     TSharedPtr<const FLiveCoreOpeningOffer> SecondaryOffer;
     TSharedPtr<const FLiveCoreOpeningOffer> ReserveOffer;
+    TSharedPtr<const FLiveCoreOpeningOffer> ScoutUnitOffer;
     FString PlayerHeader() const;
     FString LastOutcomeCode;
     // Current player's returned visible-event count; also the minimum acceptable
@@ -1270,7 +1275,7 @@ struct FOutcome
     FString ReturnedViolationCode;
     TArray<FReturnedViolation> ReturnedViolations;
     TOptional<LiveCoreAttackOutcome::FRange> EventRange;
-    // Populated only for the actor's 49.4 placement checkpoint.
+    // Used by the actor's 49.4 arrival and 49.5 Scout checkpoints.
     FString PlacementRequest, PlacementHash, PlacementCursor;
     FString ReturnedPlacementStatus;
     int64 Revision = -1;
@@ -1288,7 +1293,8 @@ bool ReadExistingSession(const FString& Text, const FString& ExpectedSessionId, 
 bool ReadProjection(const FString& Text, const FString& SessionId, FLiveCoreState& OutState, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), const FString& ExpectedGameId = FString(),
     LiveCoreAttackOutcome::FRead* History = nullptr, TOptional<FCompletedView>* OutCompletedView = nullptr,
-    ECoreProfile Profile = ECoreProfile::Core493, const FLiveCoreRapidCheckpoint* Ingress = nullptr);
+    ECoreProfile Profile = ECoreProfile::Core493, const FLiveCoreRapidCheckpoint* Ingress = nullptr,
+    const FLiveCoreScoutCheckpoint* Scout = nullptr);
 // An unpaired complete view is unavailable. Publish only after matching player metadata.
 bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
     const FLiveCoreFinalResult& Result, FString& OutError);
@@ -1296,13 +1302,15 @@ bool BindFinalResult(FLiveCoreState& Candidate, const FCompletedView& View,
 // The separately retained command envelope and authoritative revision are unchanged.
 void InvalidateDecisionPresentation(FLiveCoreState& State);
 // Also clear points, roster disclosure and the unplaced count while a new/uncertain snapshot is pending.
-// Geometry and the applied projection identity remain the last validated snapshot.
+// The applied projection identity remains at the last validated snapshot.
+// The 49.5 preview also retires its five final models while refreshing.
 void InvalidateProjectionPresentation(FLiveCoreState& State);
 bool ReadOutcome(const FString& Text, int32 HttpStatus, const FString& CommandId,
     const FString& SessionId, int64 ExpectedRevision, bool bAdministrator,
     const FString& Operation, FOutcome& OutOutcome, FString& OutError,
     const FString& ExpectedViewerPlayerId = TEXT("player-a"), bool bHitDecline = false,
-    ECoreProfile Profile = ECoreProfile::Core493, const FLiveCoreRapidPlacement* Ingress = nullptr);
+    ECoreProfile Profile = ECoreProfile::Core493, const FLiveCoreRapidPlacement* Ingress = nullptr,
+    const FLiveCoreScoutDelivery* Scout = nullptr);
 // Applies a validated known receipt without advancing the applied projection identity.
 // Check a parsed movement receipt against the retained viewer's command before clearing it.
 bool MatchesMovementReceipt(const FOutcome& Outcome, int32 HttpStatus, const FString& GameId, int64 ExpectedRevision);
@@ -1469,6 +1477,7 @@ private:
         bool bChargeMoveDecline = false;
         FString InvalidDeploymentResponse;
         FString ReserveRequestId;
+        TSharedPtr<const FLiveCoreScoutDelivery> Scout;
         bool bCoteriePledge = false;
         bool bPunishment = false;
         bool bCleanse = false;
@@ -1515,6 +1524,7 @@ private:
     // must not allow their accepted request to be replayed on return.
     TMap<FString, TSet<FString>> AcceptedReserveRequests;
     bool AlreadyAcceptedReserve(const FString& RequestId) const;
+    TSharedPtr<const FLiveCoreScoutCheckpoint> AcceptedScout;
     FString ExpectedViewerPlayerId = TEXT("player-a");
     // Only the fact of completion carries across players. Never carry another viewer's result.
     bool bCompletedSession = false;
