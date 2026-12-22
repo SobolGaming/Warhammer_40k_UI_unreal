@@ -2,7 +2,7 @@
 
 [unreal-migration-plan.md](unreal-migration-plan.md) is the **single canonical root plan** for current scope, all feature-parity milestones and implementation/verification status. `unreal-development-plan.md` preserves old links as a pointer only. The owner has confirmed `Warhammer_40k_UI_arcade` as the Python UI baseline.
 
-**P2-PRESET1** covers [Create a Two Warlords game on Core 49.4](../development/p2-warlord-preset-494.md).
+**P2-PRESET1** in [PR #154](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/154) covers [Create a Two Warlords game on Core 49.4](../development/p2-warlord-preset-494.md). [1720 automated checks](evidence/2026-12-22-p2warlord494-native.json) passed.
 
 **P5-BSH2** in [PR #153](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/153) covers [B’s first Normal Scout weapon group on Core 49.4](../development/p5-b-order-494.md). [1705 automated checks](evidence/2026-12-22-p5border494-native.json) and [both screen checks](evidence/2026-12-22-p5border494-visible.json) passed.
 
