@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 660, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 661, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P3-ZONE2 — Show the L-shaped deployment boundaries in Two Warlords
+
+[PR #169](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/169) merged at 2026-12-22 12:19:20 UTC as `7cc685d804d745fbe44fa25997cd6be20765dad1`. Branch `codex/p3-stepped-zones` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Draw the two stepped deployment outlines from the current public battlefield, including each inside corner. Keep the established rectangular outlines and player key. Require an unambiguous pair. Leave play and the grid available when the outlines cannot be shown.
+- [ ] Keep the outlines local and independent of grid toggles, camera framing and picking. Clear them on refresh, submission and handoff. Leave placement, measurement and command authority with Core.
+- [ ] Exercise both Two Warlords layouts. Verify the north and south steps on B in live automation and the west and east steps on C in the packaged game.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Check the templates, offline and launcher controls, Windows builds, Unit and Camera including corner geometry, Resources, Managed, Attach, default and a separate real Layout B game.
+- [ ] **P3-ZONE2-V1 — Trace the steps.** [Create Layout C](../development/p3-stepped-zones.md#dedicated-game). Show zones with and without the grid. Compare the colored boundaries and inside corners at both sizes. Verify refresh, objective hover and an unchanged revision.
+- [ ] **P3-ZONE2-V2 — Switch players.** Verify clearing after submitting and handing off. Choose Fixed and no reserves for both players. Check B can show the same boundaries before deployment. Leave the unit choice unanswered and [verify both histories](../development/p3-stepped-zones.md#p3-zone2-v2--switch-players).
+
+Codex runs both checks using the [Windows build and play procedure](../development/p3-stepped-zones.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64, Core 49.4.0 opt-in. The display covers rectangles and orthogonal six-corner L shapes with disjoint bounds and no cutouts. Diagonals, multipart zones, cutouts, overlapping bounds, placement validation changes and Linux verification remain outside this increment.
 
 ## P2-PRESET2 — Choose a second battlefield in Two Warlords
 
