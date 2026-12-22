@@ -1,0 +1,154 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "281704199d2e0727708b7d0e4d2b83ecbb3f311d",
+  "criteria": "c4463e7938477a6ca8b855908e5fc62ee163f1f1",
+  "runtimeSource": "2b1584cac2824808527fe8f40c48ecbd94f16f53",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1013593862,
+    "executableSha256": "bb69651c9161b29d7aa67d553eed9f0e8e475114d3e65db5344f68bc50046bae",
+    "inventory": {
+      "privatePath": ".local/development/p4rd495-outside-copy.json",
+      "sha256": "2ec5c7d29443756a31cf0417e38fe7d91f129fc4ce1269ecaae5b0354fd4ec07"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4rd495-package-result.json",
+      "sha256": "b537318fe97b06dac93852761d2d69cc6e931a0bfe1c36a7dd356ea02eb2f517"
+    }
+  },
+  "tester": "Codex coordinator using Computer Use with private captures",
+  "launchCheckpoint": "1e0cad389f1cc10f81ee3797427cbb6474c2398b",
+  "captures": {
+    "count": 44,
+    "index": {
+      "privatePath": ".local/development/p4rd495-visible-captures/index.json",
+      "sha256": "58b57d329168bbc70b7a52862a7da6543689805d8f9a4a791aa5c8f3c00431eb"
+    },
+    "initial": [
+      2882,
+      1668
+    ],
+    "resized": [
+      1202,
+      723
+    ]
+  },
+  "one": {
+    "mode": "Attach",
+    "preparedBy": "Warhammer.LiveCore.Setup.SecondADeepDeployment495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261222T201814Z-aba25ded512b4e6799796404b20d665b/report/index.json",
+      "sha256": "4da9af06876b9dc9a7ecb01f3d82fb51b68081e031e7149a0a2e2b1c10f63809"
+    },
+    "successCommands": 13,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p4rd495-separate-one/verify.json",
+      "sha256": "ed6598bcdb6909c05df2d6c187bdf0d0d24e17b8b80407117e1ca80ad1aaf516"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4rd495-separate-one/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261222T201814Z-aba25ded512b4e6799796404b20d665b/stderr.log",
+      "sha256": "a3ada0c0033e59c48dd8de8a759b151ddcab7fb4d3ba25f13f56a2475909e954"
+    },
+    "probes": {
+      "probe-after-a": {
+        "privatePath": ".local/development/p4rd495-separate-one/probe-after-a.json",
+        "sha256": "ac35207ec3f21a46d62496b860439abf4f21ba950fdab47f392b6db9d03257da"
+      }
+    },
+    "launch": {
+      "privatePath": ".local/development/p4rd495-visible-20261222T201922Z-a1f21d40d53f42109b3cb68b203c0522/result.json",
+      "sha256": "b83dc9bf8416d79bc5630f89bc0439beafa682ddf78637d3990230c787928f0e"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T201814Z-aba25ded512b4e6799796404b20d665b/receipt.json",
+      "sha256": "2981dbc65710d9f856b4f7d093d482e02922ca103eb1cde6daa83cfbe2d2a7f1"
+    },
+    "log": {
+      "privatePath": ".local/development/p4rd495-visible-20261222T201922Z-a1f21d40d53f42109b3cb68b203c0522/native.log",
+      "sha256": "9a5d6f9c6d9f11b6156119936acd25ee7c01d45818ab47c85de08c32db71dec6"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T20:19:22.6351334Z",
+      "finishedUtc": "2026-12-22T20:21:42.3135546Z",
+      "gameLifetimeSeconds": 137.4041121,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "two": {
+    "mode": "Attach",
+    "preparedBy": "Warhammer.LiveCore.Setup.SecondAScoutDeployment495",
+    "preparationReport": {
+      "privatePath": ".local/development/ending-draft/fixture495/run-20261222T202158Z-9aa66e6687b14b459a5fe037ae08fbf0/report/index.json",
+      "sha256": "4bdcdf73305267a37ed350f31d08f23008360d85594f0a3facdf8e6653a925f8"
+    },
+    "successCommands": 13,
+    "http422": 2,
+    "verification": {
+      "privatePath": ".local/development/p4rd495-separate-two/verify.json",
+      "sha256": "a770a8995125a544d1867242b1cf13b2634d862357a90185b1e8562a81b25a98"
+    },
+    "ownerStop": {
+      "privatePath": ".local/development/p4rd495-separate-two/stop.json",
+      "sha256": "3fbc14d8c01c034cc4cf1a50c594735deda01e06951f6ce5efdc8c7426fc1d8c"
+    },
+    "hostLog": {
+      "privatePath": ".local/development/core-host/20261222T202158Z-9aa66e6687b14b459a5fe037ae08fbf0/stderr.log",
+      "sha256": "6a1b79eb064eb80a0b498a10541f0d49fdb6f1149834ac9a95dee1b62f77dd02"
+    },
+    "probes": {
+      "probe-after-a": {
+        "privatePath": ".local/development/p4rd495-separate-two/probe-after-a.json",
+        "sha256": "6dcb4b8d13fe7fa9a30f6860c6d4ecd6a15cf8545335b151e01b274d15fc308d"
+      }
+    },
+    "launch": {
+      "privatePath": ".local/development/p4rd495-visible-20261222T202304Z-aa5e24444d4f4f99a20e68e29a67956d/result.json",
+      "sha256": "2a25da7b033107c7ddcf8c2050e62fcc21e90d3a9cb058013aaeaf123cbc6d9b"
+    },
+    "owner": {
+      "privatePath": ".local/development/core-host/20261222T202158Z-9aa66e6687b14b459a5fe037ae08fbf0/receipt.json",
+      "sha256": "525525b84422f062efa34e9befd4336f0e13d1ad048fc715e814bfbcef65e96f"
+    },
+    "log": {
+      "privatePath": ".local/development/p4rd495-visible-20261222T202304Z-aa5e24444d4f4f99a20e68e29a67956d/native.log",
+      "sha256": "fcc342d2394e9009602a203439b8833d55c772533dd5d5f6d26ff49b1306c421"
+    },
+    "observation": {
+      "startedUtc": "2026-12-22T20:23:04.9063155Z",
+      "finishedUtc": "2026-12-22T20:25:08.1897223Z",
+      "gameLifetimeSeconds": 121.1053899,
+      "maximumVisibleSeconds": 600,
+      "gameExit": 0,
+      "launcherExit": 0,
+      "binaryUnchanged": true,
+      "configFourUnchanged": true,
+      "parentEnvironmentRestored": true,
+      "forcedGameCleanup": false,
+      "forcedLauncherCleanup": false,
+      "coreCleanupConfirmed": true
+    }
+  },
+  "P4-RD495-V1": "With A’s Scouts deployed first, only A could pass. B waited after a refresh. After the first HTTP 200, returning to A showed no pass button. B’s own pass survived refresh and the handoff and returned HTTP 200. Both refreshed views stopped without controls at A’s first pre-battle choice.",
+  "P4-RD495-V2": "With Deep Strike first, B waited behind the privacy handoff until A passed. A and B each received HTTP 200 exactly once for completion. Both histories verified the intermediate stop and the final unanswered Scout choice, with all 13 poses unchanged, one vehicle reserved and zero CP and VP each.",
+  "limits": "Windows x64 with opt-in Core 49.5.0 and the Standard game. A reserves the vehicle. Moving a deployed unit, Scout actions, later play and Linux verification remain open."
+}

@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 719, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 720, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,8 +21,8 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach on 49.5.0, earlier contracts and [dedicated Editor games](../development/p4-pass-redeployment-495.md#dedicated-setup-tests).
-- [ ] **P4-RD495-V1 — Pass after Scouts deploy first.** [Attach as A](../development/p4-pass-redeployment-495.md#p4-rd495-v1--pass-after-scouts-deploy-first). Check privacy, both explicit completions, the unchanged board, pre-battle stop and shutdown.
-- [ ] **P4-RD495-V2 — Pass after Deep Strike deploys first.** [Start Attach](../development/p4-pass-redeployment-495.md#p4-rd495-v2--pass-after-deep-strike-deploys-first). Verify both public histories, controls and handoffs through A’s pre-battle choice. Check host survival and cleanup.
+- [x] **P4-RD495-V1 — Pass after Scouts deploy first.** [Attach as A](../development/p4-pass-redeployment-495.md#p4-rd495-v1--pass-after-scouts-deploy-first). Check privacy, both explicit completions, the unchanged board, pre-battle stop and shutdown.
+- [x] **P4-RD495-V2 — Pass after Deep Strike deploys first.** [Start Attach](../development/p4-pass-redeployment-495.md#p4-rd495-v2--pass-after-deep-strike-deploys-first). Verify both public histories, controls and handoffs through A’s pre-battle choice. Check host survival and cleanup.
 
 Use [a fresh Editor deployment](../development/p4-pass-redeployment-495.md#open-the-two-test-games) for each Attach check. Codex runs both [packaged checks](../development/p4-pass-redeployment-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record tester, UTC, scripts, source, package and host versions, observations, private evidence and cleanup before merge. No owner retest is required. Windows x64 with opt-in Core 49.5.0 and the Standard game. A reserves the vehicle. Moving a deployed unit, Scout actions, later play and Linux verification remain open.
 
@@ -39,6 +39,10 @@ The whole Windows x64 Development package has 50 files and 1,013,593,862 bytes. 
 ```powershell
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4rd495\2b1584c\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 ```
+
+### Packaged screen result
+
+[P4-RD495-V1 and P4-RD495-V2 passed](evidence/2026-12-22-p4rd495-visible.json) using Computer Use from 20:19:22 to 20:25:08 UTC on 2026-12-22. Codex launched the Windows x64 copy built from `2b1584c` at checkpoint `1e0cad3` on two separate Core 49.5.0 hosts. Each Editor setup stopped before A’s first redeployment. Both player histories passed verification. With A’s Scouts deployed first, only A could pass. B waited after a refresh. After the first HTTP 200, returning to A showed no pass button. B’s own pass survived refresh and the handoff and returned HTTP 200. Both refreshed views stopped without controls at A’s first pre-battle choice. With Deep Strike first, B waited behind the privacy handoff until A passed. A and B each received HTTP 200 exactly once for completion. Both histories verified the intermediate stop and the final unanswered Scout choice, with all 13 poses unchanged, one vehicle reserved and zero CP and VP each. Both games, launchers and their hosts closed normally. Each host remained available until its owner stopped it. The linked evidence indexes the private reports and 44 screenshots. No owner retest is required.
 
 ## P5-BS2 — Spend 1 CP to pass a lone Leader’s Battle-shock test
 
