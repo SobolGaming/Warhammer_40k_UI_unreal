@@ -95,6 +95,8 @@ $exe = (Get-Content -LiteralPath ./.local/p5latehold494-client-executable.txt -R
 & ./scripts/Start-Client.ps1 -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
 
+[Automated checks](../plans/evidence/2026-12-22-p5latehold494-native.json) and [P5-HOLD1-V1 through V4](../plans/evidence/2026-12-22-p5latehold494-visible.json) passed. Reproduction is optional.
+
 ## P5-HOLD1-V1 — Create and deploy
 
 1. Choose **Create a game**. Before submitting a choice, read the session ID under Session and keep it private. In a third PowerShell 7 terminal run the following and enter that ID at the hidden prompt. The reader records initial player views and cannot submit a choice. Leave this terminal open.

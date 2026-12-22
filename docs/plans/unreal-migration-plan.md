@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 623, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 624, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -21,10 +21,10 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 ### Verification
 
 - [x] Obtain independent CODE and requirements reviews. Run offline and launcher tests, Windows builds, Unit and Camera, Resources, Managed, Attach, default and a dedicated Unreal playthrough.
-- [ ] **P5-HOLD1-V1 — Create and deploy.** Create a fresh Fixed game and deploy the Scouts using the prescribed coordinates. Check the concealed handoffs.
-- [ ] **P5-HOLD1-V2 — Finish round one.** Reopen as A, perform the Normal move, leave both groups in reserve, play both opening turns and verify both histories.
-- [ ] **P5-HOLD1-V3 — Bring on both reserves.** Land both groups, keep the Scouts stationary and decline Overwatch as B. Verify the three shooters and both histories at choice 34.
-- [ ] **P5-HOLD1-V4 — Review and hold fire.** Choose Scouts and Normal, inspect legal rifles, cancel review, refresh, hand off and return. Confirm Hold fire once. Check HTTP 200 and commitment, both remaining shooters, board, points and both final histories.
+- [x] **P5-HOLD1-V1 — Create and deploy.** Create a fresh Fixed game and deploy the Scouts using the prescribed coordinates. Check the concealed handoffs.
+- [x] **P5-HOLD1-V2 — Finish round one.** Reopen as A, perform the Normal move, leave both groups in reserve, play both opening turns and verify both histories.
+- [x] **P5-HOLD1-V3 — Bring on both reserves.** Land both groups, keep the Scouts stationary and decline Overwatch as B. Verify the three shooters and both histories at choice 34.
+- [x] **P5-HOLD1-V4 — Review and hold fire.** Choose Scouts and Normal, inspect legal rifles, cancel review, refresh, hand off and return. Confirm Hold fire once. Check HTTP 200 and commitment, both remaining shooters, board, points and both final histories.
 
 Codex runs all four blocking checks in the [same live game](../development/p5-late-hold-494.md), with one packaged Windows x64 window at a time for up to ten minutes each. Record UTC, tester, source, package, Core, actions and private evidence. No owner retest is required. Attacks, later rounds and Linux remain open.
 
@@ -40,6 +40,10 @@ The whole Windows x64 Development package has 50 files and 1,007,469,575 bytes. 
 $exe = 'C:\SWDev\warhammer\.local\manual-client\p5latehold494\b081341\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
 & 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.4.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable $exe
 ```
+
+### Packaged screen result
+
+[P5-HOLD1-V1 through P5-HOLD1-V4 passed](evidence/2026-12-22-p5latehold494-visible.json) using Computer Use from 06:50:17 to 07:16:03 UTC on 2026-12-22. Codex used four sequential launches of the Windows x64 copy built from `b081341` at checkpoint `6c4ee09` with a separate Core 49.4.0 host. Created a fresh Fixed match. Both players selected Assassination and Bring It Down behind separate views. Strategic Reserves added 300 of 1000 points and Deep Strike added none. Checked both zone overlays, five pink previews per squad, B’s 180° and A’s 0° facings and one confirmation each. HTTP 200, ten placed and four off-board at A’s redeploy prompt. Reopened the same session as A. Both sides completed redeploy and prebattle choices. Five Scouts moved four inches with no waypoints, both reserves stayed off-board, and each player declined Overwatch for free and skipped their own Scouts. Session confirmed the move and both turn endings with HTTP 200, accepted and committed. Both histories agreed after movement and at decisions 21 and 25. A had three choices, ten placed, four off-board and both sides had 3 CP and 0 VP. Reopened A with ten Scouts placed and four models off-board. Editing removed the vehicle marker and then the three Deep Strike markers, retaining all coordinates and facings. Confirmed each placement once, reaching 11 then 14 placed. Checked HTTP 200 and commitment for all eight A commands and B’s free Overwatch decline. Both histories reached 34 with Deep Strike, Scouts and vehicle offered in order. Reopened with all 14 models and five Scout rifles. Rifle 3 was out of range. Reviewed rifle 4 against B’s Scouts, canceled then refreshed to clear it. Handoff cleared rifle 1 with B waiting and both histories unchanged at 36. Confirmed Hold fire once with none selected. Session showed one accepted and committed HTTP 200. Only Deep Strike and the vehicle remained in that order for selection or skipping. B waited and A returned to the unanswered offer with 14 healthy models, unchanged poses, 3 CP and 0 VP each. Both histories confirmed 37 with no attacks. Both public views passed verification. The game and launcher exited normally. The host survived the client and stopped normally. The linked evidence indexes the private reports and 275 screenshots. No owner retest is required.
 
 ## P5-ACT2 — Start Cleanse with the Scouts and leave the vehicle available to shoot
 
