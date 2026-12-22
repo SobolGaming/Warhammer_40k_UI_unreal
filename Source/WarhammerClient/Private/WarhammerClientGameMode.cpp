@@ -1763,6 +1763,23 @@ public:
             });
     }
 
+    TSharedRef<STextBlock> SessionDetails()
+    {
+        return SNew(STextBlock).AutoWrapText(true).WrappingPolicy(ETextWrappingPolicy::AllowPerCharacterWrapping)
+            .Text_Lambda([this]()
+            {
+                const auto& Value = State();
+                if (!Value.bHasSession) { return FText::FromString(TEXT("Awaiting authoritative session state.")); }
+                const FString RevisionText = Value.SessionRevision == Value.ProjectionRevision ?
+                    FString::Printf(TEXT("Revision: %lld"), static_cast<long long>(Value.SessionRevision)) :
+                    FString::Printf(TEXT("Session revision: %lld; displayed projection: %lld (refresh pending)"),
+                        static_cast<long long>(Value.SessionRevision), static_cast<long long>(Value.ProjectionRevision));
+                return FText::FromString(FString::Printf(TEXT("Session: %s\n%s\nPhase: %s\nViewer: %s\nAccepted actions in this view: %d\nLast HTTP: %d"),
+                    *Value.SessionId, *RevisionText, *Value.Phase, *Value.ViewerPlayerId,
+                    Value.AcceptedActionCount, Value.LastHttpStatus));
+            });
+    }
+
     TSharedRef<SWidget> SessionForm()
     {
         using namespace LiveHud;
@@ -1806,18 +1823,7 @@ public:
             [SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Muted)
                 .Text_Lambda([this]() { return FText::FromString(State().Status); })]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
-                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
-                    {
-                        const auto& Value = State();
-                        if (!Value.bHasSession) { return FText::FromString(TEXT("Awaiting authoritative session state.")); }
-                        const FString RevisionText = Value.SessionRevision == Value.ProjectionRevision ?
-                            FString::Printf(TEXT("Revision: %lld"), static_cast<long long>(Value.SessionRevision)) :
-                            FString::Printf(TEXT("Session revision: %lld; displayed projection: %lld (refresh pending)"),
-                                static_cast<long long>(Value.SessionRevision), static_cast<long long>(Value.ProjectionRevision));
-                        return FText::FromString(FString::Printf(TEXT("Session: %s\n%s\nPhase: %s\nViewer: %s\nAccepted actions in this view: %d\nLast HTTP: %d"),
-                            *Value.SessionId, *RevisionText, *Value.Phase, *Value.ViewerPlayerId,
-                            Value.AcceptedActionCount, Value.LastHttpStatus));
-                    })]
+                [SessionDetails()]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
                     {
@@ -3959,7 +3965,8 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     Local.Session->VerifiedGameId = TEXT("synthetic-game");
     auto& View = Local.Session->State;
     View.Endpoint = TEXT("http://127.0.0.1:8765");
-    View.bHasSession = true; View.SessionId = TEXT("synthetic-session");
+    View.bHasSession = true;
+    View.SessionId = TEXT("session-p5bravery494-") + FString::ChrN(32, TEXT('8'));
     View.ProjectionVersion = 3; View.SessionRevision = View.ProjectionRevision = 12;
     View.BoardBoundsInches = FBox2D(FVector2D(0, 0), FVector2D(44, 60));
     View.DecisionPresentation = ELiveCoreDecisionPresentation::Deployment;
@@ -4163,6 +4170,21 @@ bool FLiveCoreReturnPanelTest::RunTest(const FString&)
     Local.CameraNavigation.SetLayout(Layout);
     const auto OldField = Panel.SessionIdBox;
     TestTrue(TEXT("ID and camera present before return"), !OldField->GetText().IsEmpty() && Local.CameraNavigation.IsReady());
+    // Without a paint pass, give Slate a width that forces the 32-character suffix to split.
+    const auto Details = Panel.SessionDetails();
+    constexpr float NarrowWidth = 160.f;
+    Details->SetWrapTextAt(NarrowWidth);
+    Details->SlatePrepass(1.f);
+    const auto WordOnly = SNew(STextBlock).WrapTextAt(NarrowWidth).Text(Details->GetText());
+    WordOnly->SlatePrepass(1.f);
+    TestTrue(TEXT("An unbroken session ID wraps onto extra lines"),
+        Details->GetDesiredSize().X < WordOnly->GetDesiredSize().X &&
+        Details->GetDesiredSize().Y > WordOnly->GetDesiredSize().Y);
+    OldField->SlatePrepass(1.f);
+    OldField->SelectAllText();
+    TestTrue(TEXT("Session details and read-only selection preserve the exact ID"),
+        Details->GetText().ToString().StartsWith(TEXT("Session: ") + View.SessionId + TEXT("\n"), ESearchCase::CaseSensitive) &&
+        OldField->IsReadOnly() && OldField->GetSelectedText().ToString().Equals(View.SessionId, ESearchCase::CaseSensitive));
     Local.GridSpacing = 5; Local.SelectedModel = 0; Local.ModelTokens.AddDefaulted();
     const auto Reply = Panel.ReturnToStart(Panel.SessionControlVersion, *Binding);
     TestTrue(TEXT("Focus returns to the panel"), Reply.ShouldSetUserFocus() &&
