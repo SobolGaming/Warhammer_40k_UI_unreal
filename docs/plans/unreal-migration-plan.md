@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 666, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 667, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P6-PREF2 — Save two local preferences and reload them when the game starts
+
+[PR #171](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/171) merged at 2026-12-22 12:48:21 UTC as `027545132c270a394c4d87ccee25dcad929e6f35`. Branch `codex/p6-saved-preferences` starts there. Use default Core **49.3.0** at `c343c5b43614dfe6b2c42a50818c38dbdf8d98d1` for the graphical checks. Keep 49.4.0 opt-in.
+
+### Implementation
+
+- [ ] Load the two display preferences for the local player on interactive startup. Use defaults when the file is absent. Do not read personal settings during automated runs or spectator play.
+- [ ] Provide an explicit Save button with status feedback. Store only the phase and cycling switches under the project Saved directory. Keep changes and reset local until the user saves.
+- [ ] Preserve invalid, newer or externally changed data. Test all four combinations, malformed records, blocked staging, concurrent clients and launch isolation. Document limitations of file replacement and conflict detection.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, both Windows builds, Unit, Camera, Resources, Managed, Attach and default.
+- [ ] **P6-PREF2-V1 — Save changes.** [Use a fresh disposable copy](../development/p6-saved-preferences.md#dedicated-game). Save one setting, save both Off, reset without saving and close. Check the file contains only the two Off values.
+- [ ] **P6-PREF2-V2 — Reload and restore.** [Reopen twice](../development/p6-saved-preferences.md#p6-pref2-v2--reload-and-restore). Check both Off, refresh and hand off. Reset, save and close. Verify both On after restarting, with no deployment or history change.
+
+Codex runs both blocking checks using the [Windows build and play procedure](../development/p6-saved-preferences.md). Use three sequential windows, each limited to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with default Core 49.3.0 for the graphical tests and opt-in 49.4.0 in launch checks. These two preferences belong to a local client installation. Profile import, other settings, synchronized writes from unrelated applications and Linux verification remain open.
 
 ## P6-PREF1 — Control phase visibility and overlapping model selection
 
