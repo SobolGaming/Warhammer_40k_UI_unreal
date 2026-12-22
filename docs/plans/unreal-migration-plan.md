@@ -1,12 +1,30 @@
 # Unreal client migration and development plan
 
-**Revision 657, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 658, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
 **Product goal:** support all capabilities supported by the latest selected Core source, including capabilities beyond the Arcade client. Arcade parity is the initial useful milestone and reuse/reference baseline, not the feature ceiling. A useful rendering client that connects to and drives Core comes before exhaustive coverage; close small working slices, then let observed gameplay priorities guide the next slice. Do not postpone that client behind an exhaustive proof campaign.
 
 **Current priority (2026-12-18).** Expose the selected Core’s remaining functionality through basic usable controls on the approved HUD. Prioritize real public workflows and visible results. Defer substantial visual iteration until this coverage is in place. Keep unavailable Core paths explicit and continue with independent work.
+
+## P2-PRESET2 — Choose a second battlefield in Two Warlords
+
+[PR #168](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/168) merged at 2026-12-22 12:06:16 UTC as `bb7b11906835521988b2cfab4786046072e8e50b`. Branch `codex/p2-warlord-fields-494` starts there. Use opt-in Core **49.4.0** at `743670faed17002c2dfbb846c682e4aa34f8c23e`. Keep 49.3.0 as default.
+
+### Implementation
+
+- [ ] Keep Layout B as the default for Two Warlords. Offer Layout C from the same Core mission pack before confirmation. Show the chosen battlefield with the roster and endpoint. Keep the selection local and reset after cancellation.
+- [ ] Build both strict setup templates from the pinned public Core configuration. Bind each to its own verified bytes. Keep per-game identity and seed out of the templates. Preserve ordinary Create, the original Layout B game and the default Core version.
+- [ ] Confirm C once and use the battlefield supplied by Core. Prevent stale confirmation and carry both players through choosing secondary missions and reserves to B’s first deployment request.
+
+### Verification
+
+- [ ] Obtain independent CODE and requirements reviews. Check both template files, offline and launcher controls, Windows builds, Unit, Camera, Resources, Managed, Attach, default and a separate live Layout C game.
+- [ ] **P2-PRESET2-V1 — Choose a battlefield.** [Launch a fresh game](../development/p2-warlord-fields-494.md#dedicated-game). Check B, choose C and cancel without creating a game. Reopen on B, select C again and confirm once. Check both initial views before making the first choice.
+- [ ] **P2-PRESET2-V2 — Reach deployment.** Use both players to choose Fixed and no reserves. Inspect Layout C and verify the curtains, the first unanswered deployment request for B and [both histories](../development/p2-warlord-fields-494.md#p2-preset2-v2--reach-deployment).
+
+Codex runs both checks using the [Windows build and play procedure](../development/p2-warlord-fields-494.md). Both block merge. Use one packaged game window for up to ten minutes. Record UTC, tester, source, executable and Core identities, UI outcomes and private evidence. No owner retest is required. Windows x64 with opt-in Core 49.4.0. Two Warlords only. Stop before selecting or placing a unit. No custom armies, additional mission pairs, deployment changes or Linux verification.
 
 ## P5-MATRIX4 — Follow split fire through both targets and the start of round three
 
