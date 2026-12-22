@@ -53,9 +53,16 @@ struct FLiveCoreBattleTurn
 
 struct FLiveCoreCleanse
 {
+    struct FMember
+    {
+        FString Id, Owner, UnitId;
+        FVector Position;
+        double Facing;
+    };
     FString GameId;
     TSharedPtr<const FLiveCoreBattleTurn> Turn;
-    TMap<FString, FVector> Positions;
+    TArray<FMember> Placed;
+    int32 Unplaced = 0;
 };
 
 namespace
@@ -10994,6 +11001,34 @@ static bool Source(const TSharedPtr<FJsonObject>& View, const FLiveCoreState& St
     return bFound;
 }
 
+// Core lists eligible units before it filters the actual unit/target pairs.
+// Bind the issued squad through the public placed-unit join. A separate
+// deployed unit need not be eligible or have a target at this objective.
+static bool SquadAndEligibility(const TSharedPtr<FJsonObject>& View, const TSharedPtr<FJsonObject>& Detail,
+    const FLiveCoreState& State)
+{
+    TArray<FString> Eligible;
+    if (!StringIds(Detail, TEXT("eligible_unit_instance_ids"), Eligible) ||
+        !Eligible.ContainsByPredicate([](const auto& Id) { return Exact(Id, Unit); })) { return false; }
+    const auto Cards = Object(View, TEXT("unit_display_by_id"));
+    const auto Details = Object(View, TEXT("model_display_by_id"));
+    constexpr TCHAR Infantry[] = TEXT("core-intercessor-like-infantry");
+    if (!IsString(Object(Cards, Unit), TEXT("datasheet_id"), Infantry)) { return false; }
+    TSet<FString> Friendly;
+    for (const auto& Model : State.Models)
+    {
+        if (Exact(Model.PlacedUnitId, Unit) && (!Exact(Model.OwnerPlayerId, Actor) ||
+            !IsString(Object(Details, *Model.Id), TEXT("datasheet_id"), Infantry))) { return false; }
+        if (Exact(Model.OwnerPlayerId, Actor) && !Model.PlacedUnitId.IsEmpty()) { Friendly.Add(Model.PlacedUnitId); }
+    }
+    for (const auto& Id : Eligible)
+    {
+        const auto* Placed = Friendly.Find(Id);
+        if (!Placed || !Exact(*Placed, Id)) { return false; }
+    }
+    return true;
+}
+
 static bool Payloads(const TSharedPtr<FJsonObject>& Request, const TArray<TSharedPtr<FJsonValue>>& Options,
     const FString& Game)
 {
@@ -11019,7 +11054,6 @@ static bool Payloads(const TSharedPtr<FJsonObject>& Request, const TArray<TShare
         IsString(Detail, TEXT("mission_kind"), TEXT("secondary")) && IsString(Detail, TEXT("unit_instance_id"), Unit) &&
         IsString(Detail, TEXT("target_id"), Target) && IsString(Detail, TEXT("condition_target_id"), Target) &&
         IsString(Detail, TEXT("target_policy"), TEXT("objective_marker")) && IsString(Detail, TEXT("target_kind"), TEXT("objective_marker")) &&
-        ExactStrings(Detail, TEXT("eligible_unit_instance_ids"), {Unit}) &&
         IsString(Detail, TEXT("start_timing"), TEXT("shooting_phase_action_start")) &&
         IsString(Detail, TEXT("completion_timing"), TEXT("turn_end")) &&
         ExactStrings(Detail, TEXT("interruption_conditions"), {TEXT("unit_destroyed"), TEXT("unit_left_battlefield"), TEXT("unit_moved")}) &&
@@ -11031,30 +11065,28 @@ static TSharedPtr<const FLiveCoreCleanse> Read(const TSharedPtr<FJsonObject>& Vi
 {
     const auto Board = Object(View, TEXT("battlefield_view"));
     const auto UI = Object(Board, TEXT("interaction"));
-    const auto Models = Object(Object(Board, TEXT("authoritative")), TEXT("models_by_id"));
     const auto Squad = Object(Object(View, TEXT("unit_display_by_id")), Unit);
-    FString Enemy;
     if (!SafeId(Game) || !SafeId(State.SessionId) || !ScoringAlias(State.RequestId, TEXT("view-request-")) ||
         !State.BattleTurn || State.BattleTurn->Round != 1 || !Exact(State.BattleTurn->ActorId, Actor) ||
         !Exact(State.BattleTurn->TurnPlayerId, Actor) || !Exact(State.ViewerPlayerId, Actor) ||
         !Exact(State.RequestType, Type) || !Exact(State.Phase, TEXT("battle / shooting")) ||
         !Exact(State.MissionSummary, TEXT("fixed: assassination, cleanse")) ||
-        !ExactStrings(View, TEXT("nested_interaction_requests"), {}) || !ExactStrings(View, TEXT("public_stratagem_use_records"), {}) ||
+        !ExactStrings(View, TEXT("nested_interaction_requests"), {}) ||
         !ExactStrings(UI, TEXT("selected_or_acting_entity_ids"), {}) || !ExactStrings(UI, TEXT("legal_candidate_refs"), {}) ||
         !ExactStrings(UI, TEXT("path_overlays"), {}) || !ExactStrings(UI, TEXT("measurement_overlays"), {}) || UI->Values.Num() != 5 ||
         Request->Values.Num() != 8 || !Pair(State.Options) || Options[0]->AsObject()->Values.Num() != 3 ||
         Options[1]->AsObject()->Values.Num() != 3 || !CommandInteraction(Request, State, true) ||
         !Payloads(Request, Options, Game) || !Source(View, State) ||
         !IsString(Squad, TEXT("unit_display_name"), TEXT("CORE Intercessor-like Infantry")) ||
-        !ScoutBoard(View, Models, State, Enemy) || !Exact(Enemy, TEXT("army-beta:scout-redeploy-unit"))) { return {}; }
+        !SquadAndEligibility(View, Object(Options[1]->AsObject(), TEXT("payload")), State)) { return {}; }
     auto Offer = MakeShared<FLiveCoreCleanse>();
     Offer->GameId = Game;
     Offer->Turn = State.BattleTurn;
+    Offer->Unplaced = State.UnplacedModelCount;
     for (const auto& Model : State.Models)
     {
-        if (!Exact(Model.OwnerPlayerId, Actor)) { continue; }
-        if (!Exact(Model.PlacedUnitId, Unit)) { return {}; }
-        Offer->Positions.Add(Model.Id, Model.PositionInches);
+        Offer->Placed.Add(FLiveCoreCleanse::FMember{
+            Model.Id, Model.OwnerPlayerId, Model.PlacedUnitId, Model.PositionInches, Model.FacingDegrees});
     }
     return Offer;
 }
@@ -11070,12 +11102,13 @@ static bool Current(const FLiveCoreState& State)
         State.ProjectionRevision != Turn->Revision || State.ProjectionVersion != Turn->ProjectionVersion ||
         !Exact(State.MissionSummary, TEXT("fixed: assassination, cleanse")) || !Pair(State.Options) ||
         !State.Options[0].bRequiresCleanse || !State.Options[1].bRequiresCleanse || !Objective(State) ||
-        !ScoutSquads(State, TEXT("army-beta:scout-redeploy-unit"))) { return false; }
-    for (const auto& Model : State.Models)
+        State.Models.Num() != State.Cleanse->Placed.Num() || State.UnplacedModelCount != State.Cleanse->Unplaced) { return false; }
+    for (int32 Index = 0; Index < State.Models.Num(); ++Index)
     {
-        if (!Exact(Model.OwnerPlayerId, Actor)) { continue; }
-        const auto* PositionInches = State.Cleanse->Positions.Find(Model.Id);
-        if (!Exact(Model.PlacedUnitId, Unit) || !PositionInches || *PositionInches != Model.PositionInches) { return false; }
+        const auto& Model = State.Models[Index];
+        const auto& Bound = State.Cleanse->Placed[Index];
+        if (!Exact(Model.Id, Bound.Id) || !Exact(Model.OwnerPlayerId, Bound.Owner) || !Exact(Model.PlacedUnitId, Bound.UnitId) ||
+            Model.PositionInches != Bound.Position || Model.FacingDegrees != Bound.Facing) { return false; }
     }
     return true;
 }

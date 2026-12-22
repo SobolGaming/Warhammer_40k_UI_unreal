@@ -2615,6 +2615,8 @@ bool Build(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root);
 namespace LiveCoreCleanseTest
 {
 constexpr TCHAR Unit[] = TEXT("army-alpha:scout-redeploy-unit");
+constexpr TCHAR Vehicle[] = TEXT("army-alpha:strategic-reserve-unit");
+constexpr TCHAR VehicleModel[] = TEXT("army-alpha:strategic-reserve-unit:core-vehicle-monster:001");
 constexpr TCHAR Target[] = TEXT("take-and-hold-vs-purge-the-foe-layout-3-expansion-01");
 constexpr TCHAR Skip[] = TEXT("continue_to_shooting");
 constexpr TCHAR Start[] = TEXT("start:cleanse-objective:army-alpha:scout-redeploy-unit:")
@@ -2697,6 +2699,25 @@ static bool Read(const TSharedPtr<FJsonObject>& Root, FLiveCoreState& State,
     return LiveCoreProtocol::ReadProjection(LiveCoreDeclarationTest::DeclarationWire(Root), State.SessionId, State,
         Error, Viewer, TEXT("game-Test"), nullptr, nullptr, Profile);
 }
+
+static bool BuildWithVehicle(FAutomationTestBase& Test, TSharedPtr<FJsonObject>& Root)
+{
+    if (!Build(Test, Root)) { return false; }
+    const auto Board = Root->GetObjectField(TEXT("projection"))->GetObjectField(TEXT("battlefield_view"));
+    const auto Models = Board->GetObjectField(TEXT("authoritative"))->GetObjectField(TEXT("models_by_id"));
+    const auto Row = Models->GetObjectField(VehicleModel);
+    const auto Point = MakeShared<FJsonObject>();
+    Point->SetNumberField(TEXT("x_inches"), 7);
+    Point->SetNumberField(TEXT("y_inches"), 57);
+    Point->SetNumberField(TEXT("z_inches"), 0);
+    const auto Pose = MakeShared<FJsonObject>();
+    Pose->SetObjectField(TEXT("position"), Point);
+    Pose->SetNumberField(TEXT("facing_degrees"), 0);
+    Row->SetObjectField(TEXT("pose"), Pose);
+    Row->SetStringField(TEXT("state"), TEXT("placed"));
+    Row->GetObjectField(TEXT("state_context"))->SetField(TEXT("reserve_kind"), MakeShared<FJsonValueNull>());
+    return true;
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreCleanseOffer494Test,
@@ -2740,6 +2761,24 @@ bool FLiveCoreCleanseOffer494Test::RunTest(const FString&)
         Rows[1]->AsObject()->GetObjectField(TEXT("payload"))})
     { Copy->SetNumberField(TEXT("battle_round"), 2); }
     TestTrue(TEXT("Later round stays generic"), Read(Root, State) && Generic());
+    if (!TestTrue(TEXT("Unrelated deployed vehicle does not remove the original Scout options"),
+        BuildWithVehicle(*this, Root) && Read(Root, State) && State.Cleanse && State.Models.Num() == 11 &&
+        State.UnplacedModelCount == 3 && State.HasAvailableOption(Start) && State.HasAvailableOption(Skip))) { return false; }
+    const auto VehicleView = Root->GetObjectField(TEXT("projection"));
+    const auto Detail = VehicleView->GetObjectField(TEXT("pending_decision"))->GetArrayField(TEXT("options"))[1]
+        ->AsObject()->GetObjectField(TEXT("payload"));
+    const auto SetEligible = [&](const TCHAR* First, const TCHAR* Second)
+    {
+        Detail->SetArrayField(TEXT("eligible_unit_instance_ids"),
+            {MakeShared<FJsonValueString>(First), MakeShared<FJsonValueString>(Second)});
+        return Read(Root, State) && State.HasAvailableOption(Skip) && State.HasAvailableOption(Start);
+    };
+    TestTrue(TEXT("Eligibility and target-pair membership are separate Core lists"), SetEligible(Vehicle, Unit));
+    TestFalse(TEXT("Eligible list cannot repeat the Scouts"), SetEligible(Unit, Unit));
+    TestFalse(TEXT("Opposing units cannot be eligible for A"), SetEligible(Unit, TEXT("army-beta:scout-redeploy-unit")));
+    Detail->SetArrayField(TEXT("eligible_unit_instance_ids"), {MakeShared<FJsonValueString>(Vehicle)});
+    TestTrue(TEXT("The issued Scout action must name an eligible squad"), Read(Root, State) && !State.Cleanse &&
+        !State.HasAvailableOption(Skip) && !State.HasAvailableOption(Start));
     return true;
 }
 
