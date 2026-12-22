@@ -1,6 +1,6 @@
 # Unreal client migration and development plan
 
-**Revision 721, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
+**Revision 722, 2026-12-22 UTC. This is the single canonical root plan. Full feature coverage is not implemented or accepted.**
 
 This document owns scope, priorities, baselines, milestone checklists and feature-parity acceptance. Supporting research/evidence documents supply detail; they do not define a second root roadmap. The previous `unreal-development-plan.md` is a compatibility pointer only. [Closed history through r156](unreal-migration-plan-through-r156.md) preserves PR #3 and [earlier history through r146](unreal-migration-plan-through-r146.md) preserves the imported research and decisions. The [plan/evidence index](README.md) is navigation only.
 
@@ -14,17 +14,31 @@ This document owns scope, priorities, baselines, milestone checklists and featur
 
 ### Implementation
 
-- [ ] Let each player explicitly complete pre-battle actions without a Scout move. Use only the issued option from the active player’s current projection. Keep the other viewer waiting.
-- [ ] Verify each acceptance and the unchanged positions, reserve and points. Stop read-only at A’s first battle decision. Distinguish an opening Tactical draw in Command from a Fixed mission Movement choice.
-- [ ] Verify both histories to the initial Tactical draw, with no cards drawn or units moved. Cover A’s Fixed endpoint with synthetic tests.
+- [x] Let each player explicitly complete pre-battle actions without a Scout move. Use only the issued option from the active player’s current projection. Keep the other viewer waiting.
+- [x] Verify each acceptance and the unchanged positions, reserve and points. Stop read-only at A’s first battle decision. Distinguish an opening Tactical draw in Command from a Fixed mission Movement choice.
+- [x] Verify both histories to the initial Tactical draw, with no cards drawn or units moved. Cover A’s Fixed endpoint with synthetic tests.
 
 ### Verification
 
-- [ ] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach on 49.5.0, earlier contracts and [dedicated Editor games](../development/p4-pass-prebattle-495.md#dedicated-setup-tests).
+- [x] Obtain independent CODE and requirements reviews. Run offline and launcher controls, Windows builds, Unit and Camera, Resources, Managed and Attach on 49.5.0, earlier contracts and [dedicated Editor games](../development/p4-pass-prebattle-495.md#dedicated-setup-tests).
 - [ ] **P4-PB495-V1 — Open round one after Scouts deploy first.** [Attach as A](../development/p4-pass-prebattle-495.md#p4-pb495-v1--open-round-one-after-scouts-deploy-first). Check both completions, privacy and unchanged units through A’s first Command choice, then check shutdown.
 - [ ] **P4-PB495-V2 — Open round one after Deep Strike deploys first.** [Start Attach](../development/p4-pass-prebattle-495.md#p4-pb495-v2--open-round-one-after-deep-strike-deploys-first). Verify both public histories, board, unanswered draw and command points. Check service survival and cleanup.
 
 Use [a fresh Editor deployment](../development/p4-pass-prebattle-495.md#open-the-two-test-games) for each Attach check. Codex runs both [packaged checks](../development/p4-pass-prebattle-495.md) on Windows x64 in separate windows, one at a time for up to ten minutes. Record UTC, tester, source, package and host versions, decisions, private evidence and cleanup before merge. No owner retest is required. Windows x64 with opt-in 49.5.0. A takes Tactical and reserves the vehicle in the live games. A’s Fixed endpoint has synthetic coverage. Scout movement, battle submissions and Linux verification remain open.
+
+### Windows verification
+
+[PR #190](https://github.com/SobolGaming/Warhammer_40k_UI_unreal/pull/190) uses runtime `85dc7e6404e7b6969d4713b8d7f952aea9e7eb14` on Windows x64 with UE 5.8.3. The dedicated Editor game completed the secondary choices, declared Strategic Reserves for A and finished declarations. The other player’s waiting view stayed private. A second game verified B’s unit choice, incomplete rows, cancellation, stale review, explicit 422 reconciliation and corrected deployment, then checked both refreshed boards before A chose a unit. In two more games A then deployed either the five Scouts or the three Deep Strike models, checked both groups as both players and stopped before choosing A’s remaining unit. Two games covered both deployment orders up to A’s first redeployment choice. Two games exercised both redeployment passes and checked the unchanged boards through A’s unanswered pre-battle action. Two further games checked both players passing pre-battle actions and reaching round one with A’s Tactical draw unanswered. Codex verified [all 2083 automated checks and both independent reviews](evidence/2026-12-22-p4pb495-native.json) on 2026-12-22 UTC. Core 49.5.0 passed three workflows per mode in Managed and Attach. The previous 49.4.0 and default 49.3.0 passed three Managed workflows each. The four packaged launch logs recorded 4 catalog disconnects before gameplay and none after the first POST. MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp. Linux remains untested.
+
+### Verified Windows copy
+
+The whole Windows x64 Development package has 50 files and 1,013,732,614 bytes. The executable SHA-256 is `f08921bd81d07b50a6cb9f9a37707e1421bde9f564fc1f89af1c8f0a64c18658`. From a fresh PowerShell 7 terminal use the command below. Follow [the two game setups](../development/p4-pass-prebattle-495.md#open-the-two-test-games) first. Each uses a fresh 49.5.0 server.
+
+**V1 and V2** Attach as A to a fresh deployment per check.
+
+```powershell
+& 'C:\SWDev\warhammer\Warhammer_40k_UI_unreal\scripts\Start-Client.ps1' -CoreMode Attach -CoreVersion 49.5.0 -Endpoint 'http://127.0.0.1:19159/' -ClientExecutable 'C:\SWDev\warhammer\.local\manual-client\p4pb495\85dc7e6\Windows\WarhammerClient\Binaries\Win64\WarhammerClient.exe'
+```
 
 ## P4-RD495 — Keep all deployed units in place and reach the Scout choice
 

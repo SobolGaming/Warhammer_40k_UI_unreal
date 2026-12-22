@@ -1,0 +1,449 @@
+{
+  "dateUtc": "2026-12-22",
+  "platform": "Windows x64, UE 5.8.3 Development",
+  "base": "9fb3cd59bc19b7a777700c5a3bff33c979ee04a0",
+  "criteria": "5e12acacfa0692028af1bda776f351c26059a840",
+  "runtimeSource": "85dc7e6404e7b6969d4713b8d7f952aea9e7eb14",
+  "coreCommit": "5429e04139c7378ed6e5e95ee0ec537a90f53a95",
+  "contract": "49.5.0",
+  "earlierContract": "49.4.0",
+  "earlierCommit": "743670faed17002c2dfbb846c682e4aa34f8c23e",
+  "defaultCommit": "c343c5b43614dfe6b2c42a50818c38dbdf8d98d1",
+  "defaultContract": "49.3.0",
+  "package": {
+    "files": 50,
+    "bytes": 1013732614,
+    "executableSha256": "f08921bd81d07b50a6cb9f9a37707e1421bde9f564fc1f89af1c8f0a64c18658",
+    "inventory": {
+      "privatePath": ".local/development/p4pb495-outside-copy.json",
+      "sha256": "9f41b6c1cca5ab3ccf452943d2bd3ce5ef1be9ead6942bfdf350eedd101b1f17"
+    },
+    "buildResult": {
+      "privatePath": ".local/development/p4pb495-package-result.json",
+      "sha256": "532c3c2f1581882f4dd9cb844b778119929ffc529c45c299e234ef8435b3f465"
+    },
+    "buildLog": {
+      "privatePath": ".local/packages/20261222T202935Z-96c34f3f/uat-stdout.log",
+      "sha256": "6975b956904db45447ec95e08a8896bb5ed194176a675625cb687b8184d3a19d"
+    },
+    "startedUtc": "2026-12-22T20:29:35.1753706Z",
+    "finishedUtc": "2026-12-22T20:32:49.3052420Z"
+  },
+  "offlinePassed": {
+    "Test-CoreRuntimeProfiles": 71,
+    "Test-StartClient": 58,
+    "Test-CoreStartupControls": 39,
+    "Test-CoreDevelopmentCredentials": 12,
+    "Test-CoreStopControls": 11,
+    "Test-ClientPackageGuards": 32,
+    "Test-DelayedSpectator": 38,
+    "test_start_client.py": 31
+  },
+  "offlineReport": {
+    "privatePath": ".local/development/p4pb495-offline.json",
+    "sha256": "e71f09806a4ce848c78355da7f5869569112ceb245f10eda9b4c5c9cfdcc2dc2"
+  },
+  "native": {
+    "Resources": {
+      "passed": 4,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T203444Z-be2f119c61bc4c49a118c4547a76feb8/result.json",
+        "sha256": "0bc782a0af3986d23fcc2300ab65bb1d86b3a3e1b4949c9e0af60feac2675418"
+      }
+    },
+    "Managed": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T203456Z-01f357ad51f84710af41963ccc4e3e1b/result.json",
+        "sha256": "bf7ac5267c50acfef683884fd1301969ffda514a4d2582126b92bb5c2c5962c3"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T203457Z-3b3430aa725e4eba86f600e08c03ff1c/receipt.json",
+        "sha256": "60a6b16d6b25c6b3150c8d5d1a93312fcb0ebbaeead6acae1d043dace07ef37e"
+      }
+    },
+    "UnitAndCamera": {
+      "passed": 402,
+      "report": {
+        "privatePath": ".local/development/p4pb495-unit-20261222T203253Z/result.json",
+        "sha256": "af3423b623204fbbe501b51c9e8b7e30c3a52860858b91e9aa7e6dce1da09e79"
+      }
+    },
+    "Attach": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T203539Z-a7ecc629eff5420583b79458f32f1bd9/result.json",
+        "sha256": "09c70796cbd7c4b5aba5ef2edeb84889ba0bb0f588dc4b38b903cf0fdf1ff434"
+      },
+      "survivalAndStop": {
+        "privatePath": ".local/development/p4pb495-attach-result.json",
+        "sha256": "8f2232e76263a4fd1dbecb542084cc94082e6bbe6f671fadcd7f4f8c9cb10859"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T203528Z-1cea4c451226464eb34831a6f7cb9fc8/receipt.json",
+        "sha256": "b560f41bc084f331b383e2da97c183ce219fab301d0ecdeaa1d354f03adc0faa"
+      }
+    },
+    "Default": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T203632Z-d7da3496623b41a4b943a3e80c908bfa/result.json",
+        "sha256": "c73d4860516bf91a23b5e9e284bd7f30f30a0eeb0b867dc6def9d2306c7fc3e9"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T203633Z-cbc53804495a4a489977054dc81176e9/receipt.json",
+        "sha256": "6a9f64ca279e897c22707c8fe075d08a53293d9e44ea6efeee032d6276d90be5"
+      }
+    },
+    "Earlier": {
+      "passed": 3,
+      "report": {
+        "privatePath": ".local/testpackage/20261222T203600Z-fffa197e30614ef8baf96514a29e329a/result.json",
+        "sha256": "b017a8b8b2b27a1847f4d2868ecfb67028b4ae58ee01bce93196cfd9deb5dfe9"
+      },
+      "hostStop": {
+        "status": "STOPPED",
+        "owned": true,
+        "forcedTermination": false
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T203601Z-08f23a9bcbab4666877b523339ffa1f8/receipt.json",
+        "sha256": "374eb2861b4c9631ae8c556d670b26f6b48702e1337c9f01fb5e28717fb5c5dc"
+      }
+    },
+    "Formations495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4pb495-real.json",
+        "sha256": "d958c81c484dde753c3121aab55d96375e07e9e0ddf028c92a922bf29aeff93a"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-7ece919fcd0b42cf9b7d04380fb0fb35/report/index.json",
+        "sha256": "14a99396c7b65278beebb96b6f8668eecaa2e3cdbda1ada9e6e71d9576f39bfa"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T203711Z-aa6cae0baabb48ca98fd4240c5d95c19/receipt.json",
+        "sha256": "574b0a685e95a53c6333c6a1d7ee2a5a5a3505d628321c002812a988e7f1b469"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-7ece919fcd0b42cf9b7d04380fb0fb35/editor.log",
+        "sha256": "0dcfc179444fa9da1e9faba28f470e62a23281bd3e091d3f1cb581e2c04907ba"
+      },
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261222T203711Z-aa6cae0baabb48ca98fd4240c5d95c19/stderr.log",
+        "sha256": "a1a328ac08ec32154aa113b4520df72e27f9c94b1dee64e49432423b50e5e185"
+      },
+      "post200": 5,
+      "post201": 1,
+      "post422": 0
+    },
+    "ScoutDeployment495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4pb495-scout.json",
+        "sha256": "bd1a2ef57eadba182f94c0aacc722b16a5724305743dd3c32dd9b3bbfb68b398"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-52b7149cad0648788703aac9b1d7cce2/report/index.json",
+        "sha256": "159a3c449f7e05293afb1d76e8073e5370ccd40fa0e93509a22d7fb520f66d7d"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T203748Z-1cbdaad87003498baec63b57018284a2/receipt.json",
+        "sha256": "4c243210c76abf567951d4bb8eb213a58946994df234be4e8428507b2e273720"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-52b7149cad0648788703aac9b1d7cce2/editor.log",
+        "sha256": "7f7e5bbfd333e4287845cb9864f96cee44a707824f7fc8ecf74640d139675a0c"
+      },
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261222T203748Z-1cbdaad87003498baec63b57018284a2/stderr.log",
+        "sha256": "3474a4b2182c29a28518617e249463c1599d189745532989b4c338d84eeddc19"
+      },
+      "post200": 7,
+      "post201": 1,
+      "post422": 2
+    },
+    "FirstAScoutDeployment495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4pb495-ascout.json",
+        "sha256": "070b398f32e20ba01441aa67b8a64b7daf593670d5f63130749c95a8feacb7c9"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-85287efee735418ca2bfadbe353d6a1f/report/index.json",
+        "sha256": "6c32d75015546407a9b1ec662202b59bf4b189edd854765890fe49f3a95761b1"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T203830Z-0e2288f8f841449a8f5d5bfeb4b83c36/receipt.json",
+        "sha256": "cbde29cbedc53e8ecf3ffc0add43f4804c88897c2b6524c4b0b32507df74ab35"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-85287efee735418ca2bfadbe353d6a1f/editor.log",
+        "sha256": "df34c09857743dd1c8c4585ec82bd1ec78bd62101aebacfeeafe3d836bd36ecd"
+      },
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261222T203830Z-0e2288f8f841449a8f5d5bfeb4b83c36/stderr.log",
+        "sha256": "981ec976e6f6ff133bd2d0d6be98892297a381c69a3418825c8cf924b66a5b64"
+      },
+      "post200": 9,
+      "post201": 1,
+      "post422": 2
+    },
+    "FirstADeepDeployment495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4pb495-adeep.json",
+        "sha256": "9ba96cdf5c72b90f6d27803f51a9b3ec2dc56bfb9d693c0d59b9e96177584d4c"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-304bb6f6dfe442e29406d81d7faed415/report/index.json",
+        "sha256": "14aea680d4f0c4eb0343d67653ac715a26659864be9f108679a5bebd4b83e947"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T203919Z-c3286ed8c94941678a5d9c15c0e89b27/receipt.json",
+        "sha256": "412a3660118032158d2e4e621a2fe316288692dca62b51031088bded1f4b71e1"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-304bb6f6dfe442e29406d81d7faed415/editor.log",
+        "sha256": "7e255c048bc2d1d3904e23e83871b6a2597b50ef4c5829b5e7a3088094a8cfcf"
+      },
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261222T203919Z-c3286ed8c94941678a5d9c15c0e89b27/stderr.log",
+        "sha256": "41ee06e8edf788894db0503bff5cf49ed80e1a6b5f0616455089dac4f8d936ff"
+      },
+      "post200": 9,
+      "post201": 1,
+      "post422": 2
+    },
+    "SecondAScoutDeployment495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4pb495-secondscout.json",
+        "sha256": "83ea4762acad27d43331adbbbf1dd46bd015bf8c6788cee8e4957b87cca95a85"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-f946c637f1594d8b9e9a709aa7594439/report/index.json",
+        "sha256": "00f6f8afeec4b6a758e7a5b85a8b9e94490d69754be319c6f055d93ebc28e037"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T204103Z-15584550608b4fda83bde79a83b78944/receipt.json",
+        "sha256": "669571c9c60db212bae5aa3759d284a9f19760b1c6fb4b98dac0515aa309dce2"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-f946c637f1594d8b9e9a709aa7594439/editor.log",
+        "sha256": "c0a20bddd36f21d39beb53ec5b1f5a7fd7835de3b3f4696a9e9a414ba48fa37f"
+      },
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261222T204103Z-15584550608b4fda83bde79a83b78944/stderr.log",
+        "sha256": "eb3a9e4e5b8ce5862de48813546c3e6e65406828a74e9da59cbafbca2dd0aa81"
+      },
+      "post200": 11,
+      "post201": 1,
+      "post422": 2
+    },
+    "SecondADeepDeployment495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4pb495-seconddeep.json",
+        "sha256": "57774284cc9c8dda124d6ca7264f32135613c81a014ce9e99877467816ce3428"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-f462b369a3ec4bdd9c0103bde7d83801/report/index.json",
+        "sha256": "1b1cb61cec9f1d6f913ff3caed1e26e18ba0fe6ab7f9ebfbad13dce2c02acdb6"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T204007Z-f779169d57ba4d46a3b81c199e6587c6/receipt.json",
+        "sha256": "afeb9583c519f4850d4d0f2fb7f1ae79d60f4fbbb1cb895b09cbb1a22a341817"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-f462b369a3ec4bdd9c0103bde7d83801/editor.log",
+        "sha256": "4cae56227c36500ad4bfb9e5c71f51f165e33fff4040bddde60577892acd0994"
+      },
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261222T204007Z-f779169d57ba4d46a3b81c199e6587c6/stderr.log",
+        "sha256": "d3e263e4862534b42953c421ec60eba2748232530cf71ea51b399defcd976aee"
+      },
+      "post200": 11,
+      "post201": 1,
+      "post422": 2
+    },
+    "CompleteRedeploysDeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4pb495-passdeep.json",
+        "sha256": "dffdf3b57324eb480d4fdbe2f4531ebe9ce1e66f5a8e2ae3385bb8af585fbc5f"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-235174a90a55488ca18c5c6750728560/report/index.json",
+        "sha256": "cec62b1a412a9d03d75ab7110b2a61f16fce1861a4726c6239417c09f619d2ec"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T204159Z-814edee6d35c41e496e3f46f1e1a7533/receipt.json",
+        "sha256": "a117dcb18e30b5f97971e44eff614ff8c95cc36b2f554acdf80ea6ce88d7cba5"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-235174a90a55488ca18c5c6750728560/editor.log",
+        "sha256": "737ed060121007764cd6b9ae88a22cd3e7689e8f9ea5618fcfc97a73f0906083"
+      },
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261222T204159Z-814edee6d35c41e496e3f46f1e1a7533/stderr.log",
+        "sha256": "77270e8d2f8596fecb35e0b0db2121e82731b1e44517d61da97450092ce4ecde"
+      },
+      "post200": 13,
+      "post201": 1,
+      "post422": 2
+    },
+    "CompleteRedeploysScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4pb495-passscout.json",
+        "sha256": "103aeb69fd4ba25c538a14ea86d2de8d4ac4108336ac38152a51736d597a8fbd"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-9007ec5a8e4c4ef9b03f3bb7117e9c97/report/index.json",
+        "sha256": "9edc549416f55e4ed954b8cb3250f977b43d98a51eebac3c88d92df1570312af"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T204305Z-4f94d414cd4b46cca4114334cb1b05bf/receipt.json",
+        "sha256": "c53a95e313ceebf0d004847642c70ebb24f82fd085a8529f9d36d3e95eba4ab0"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-9007ec5a8e4c4ef9b03f3bb7117e9c97/editor.log",
+        "sha256": "fdf67f97d99e2edebb9f9e047b7598fc65c19eb46eae4e182535865c6ffd03c8"
+      },
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261222T204305Z-4f94d414cd4b46cca4114334cb1b05bf/stderr.log",
+        "sha256": "c87a15adb211bcf6c606f2a1faca949477cbc82dc52170d42b584cef6a281b4e"
+      },
+      "post200": 13,
+      "post201": 1,
+      "post422": 2
+    },
+    "CompletePrebattleDeepFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4pb495-predeep.json",
+        "sha256": "109c4f0267af64ccf779d5567381a89ee6d376ca0111ba85f3dec62d21bf8a29"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-85ed7d9fdcd44674ac12f52e365820ce/report/index.json",
+        "sha256": "eb6849e497b706d133bad6e5cbb8b9e0e1ba4463af7f76ec7d8e5e59b513acf2"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T204411Z-5d69424b21d14ed2880e7c5406998164/receipt.json",
+        "sha256": "d465e524fea85cc2621535b5f81119fb25ed29b2edb399336911b2478d997c79"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-85ed7d9fdcd44674ac12f52e365820ce/editor.log",
+        "sha256": "54d6b06a81de6f4baa18f12ba8a59d6641063c6ee2843cb476dc9a391b794553"
+      },
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261222T204411Z-5d69424b21d14ed2880e7c5406998164/stderr.log",
+        "sha256": "1b793fff04508a6a360b9b8b977d1483a48465e36222b52100715c4cf8052a33"
+      },
+      "post200": 15,
+      "post201": 1,
+      "post422": 2
+    },
+    "CompletePrebattleScoutFirst495": {
+      "passed": 1,
+      "record": {
+        "privatePath": ".local/development/p4pb495-prescout.json",
+        "sha256": "cbca27ecfe236ea4bbadf02ae7d5e521a7a1080754f643a580df3c22b4ae49cd"
+      },
+      "report": {
+        "privatePath": ".local/formations495-live-b9b959d0e3c743d3bffdad5908b1ebf7/report/index.json",
+        "sha256": "b1dee9ca9ffe321bf891a10f3a35a16e178348db120f9a8cf06f9f3a46bf1e2a"
+      },
+      "owner": {
+        "privatePath": ".local/development/core-host/20261222T204526Z-84308c5ef61c4039b5fc7a4555871281/receipt.json",
+        "sha256": "f9497d2b09fa2ba1043caa7bca4c8553de50b54d402ac56e1a23ba62defa1c49"
+      },
+      "log": {
+        "privatePath": ".local/formations495-live-b9b959d0e3c743d3bffdad5908b1ebf7/editor.log",
+        "sha256": "21bd6de14124590dc93da5659ce8fc0f864e1d7046cc2df27f7e42b444742bcf"
+      },
+      "accessLog": {
+        "privatePath": ".local/development/core-host/20261222T204526Z-84308c5ef61c4039b5fc7a4555871281/stderr.log",
+        "sha256": "c8f6882d04e05e2c52fb1f0a4dbf4d7f2a26a3907ffc937e00914c22fa2f114f"
+      },
+      "post200": 15,
+      "post201": 1,
+      "post422": 2
+    }
+  },
+  "offlineVerifier": {
+    "passed": 1363,
+    "report": {
+      "privatePath": ".local/development/p4pb495-verifier.json",
+      "sha256": "8e26b60da1f48ee27b7a83761495350135b658b7ffa447402e4c7ec550094464"
+    },
+    "command": "python -I -B -m unittest discover -s tests/migration -p 'test_prepare_*.py'"
+  },
+  "automatedPassed": 2083,
+  "reviews": {
+    "result": "PASS, source only",
+    "settings": "Separate fresh Codex CODE and requirements agents. No inherited chat. Read-only, approval-never, no memory, no network, no project execution by instruction. Local shell text inspection. No OS-level isolation claimed. Both reviewed the final candidate against the original criteria.",
+    "code": {
+      "privatePath": ".local/development/p4pb495-code.md",
+      "sha256": "d6d76f94b5f1e2060f534426f8678562938770996e51fc8fd137dfd6db63ff67"
+    },
+    "requirements": {
+      "privatePath": ".local/development/p4pb495-req.md",
+      "sha256": "d1736892ecf9fe7990df3bd191350a2ad0c472fdc727be116daac1a12ab5e4d7"
+    }
+  },
+  "commands": [
+    "See docs/development/p4-pass-prebattle-495.md for the Windows build, copy, Unit, Camera, package and launcher commands. Build-ClientPackage ran both Win64 targets."
+  ],
+  "limits": "Windows x64 with opt-in 49.5.0. A takes Tactical and reserves the vehicle in the live games. A’s Fixed endpoint has synthetic coverage. Scout movement, battle submissions and Linux verification remain open.",
+  "launchDiagnostics": {
+    "Managed": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T203457Z-3b3430aa725e4eba86f600e08c03ff1c/stderr.log",
+        "sha256": "1ed6ee11c2bf199210e42fdc541ac1fef7e4f068587fdbbf8667d85c35065beb"
+      }
+    },
+    "Attach": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T203528Z-1cea4c451226464eb34831a6f7cb9fc8/stderr.log",
+        "sha256": "c0f376348990e1bf62d60bf8453264d2be99cb50886a90619b572adbb03957cc"
+      }
+    },
+    "Default": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T203633Z-cbc53804495a4a489977054dc81176e9/stderr.log",
+        "sha256": "e8d8e6a643a8efbd492c29441f394a7e0aa6891591ccf0c06e415e5ba18fcb0c"
+      }
+    },
+    "Earlier": {
+      "beforeFirstPost": [
+        "ConnectionAbortedError"
+      ],
+      "log": {
+        "privatePath": ".local/development/core-host/20261222T203601Z-08f23a9bcbab4666877b523339ffa1f8/stderr.log",
+        "sha256": "ac54e3c5f1a2e0dc61346854280345ffa3d6af7b53bf38bba45824ea403bf261"
+      }
+    }
+  },
+  "compiler": "MSVC repeated C4701 for Pixel in E02WorldInputTests.cpp, Origin in E02WorldProofGameMode.cpp."
+}
