@@ -1541,6 +1541,14 @@ private:
     FString VerifiedGameId; // Private session binding across viewer changes.
     // Same-session viewer only. Keep no draft, models, receipt or credential across handoff.
     TMap<FString, FString> PendingPlacementViews;
+    // Keep only the last verified identity and digest for each viewer. A
+    // handoff must never retain a second playable copy of the offer.
+    struct FMovementView
+    {
+        int64 Revision;
+        FString Request, ProjectionHash, Ruleset, Digest;
+    };
+    TMap<FString, FMovementView> MovementViews;
     // Private to this session. A handoff hides the old viewer's state but
     // must not allow their accepted request to be replayed on return.
     TMap<FString, TSet<FString>> AcceptedSetupRequests;

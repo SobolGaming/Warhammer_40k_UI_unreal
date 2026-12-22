@@ -910,7 +910,7 @@ struct FAfterDeploymentView
         if (Stage == EView::Stationary)
         {
             return NoChoice(View) && View.DecisionPresentation == Presentation::FixedMovementComplete &&
-                Same(Prompt.Title, TEXT("Scouts remained stationary")) &&
+                Same(Prompt.Title, TEXT("Two units remain")) &&
                 Same(Prompt.Detail, bA
                     ? TEXT("The preview ends here. Player A still has two units available, Deep Strike and the reserve vehicle.")
                     : TEXT("Waiting for Player A to choose a unit. The preview ends here."));

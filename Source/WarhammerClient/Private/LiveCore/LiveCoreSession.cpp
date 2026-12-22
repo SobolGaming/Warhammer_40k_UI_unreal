@@ -17075,7 +17075,7 @@ bool FLiveCoreSession::ReturnToStart(uint64 Binding)
     State.Status = TEXT("Ready to create a game or reopen a session on this server.");
     AdministratorToken.Reset(); PlayerToken.Reset();
     CreatingGameId.Reset(); VerifiedGameId.Reset(); ExpectedViewerPlayerId.Reset();
-    AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset();
+    AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     bCompletedSession = false;
     HandoffMinimumRevision = -1;
     Changed();
@@ -17132,7 +17132,7 @@ void FLiveCoreSession::OpenPlayerSession(const FString& Endpoint, const FString&
         // FLiveCoreState defaults to A for creation. Reopen identifies the viewer only after metadata checks.
         State = FLiveCoreState(); State.ViewerPlayerId.Reset(); State.Endpoint = Endpoint;
         HandoffMinimumRevision = -1; VerifiedGameId.Reset();
-        AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset();
+        AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     }
     PendingCommand.Reset(); CreatingGameId.Reset();
     State.Status = TEXT("Reading the existing session as ") + ExpectedViewerPlayerId + TEXT("…");
@@ -17178,6 +17178,22 @@ void FLiveCoreSession::HandleExistingReply(int32 Status, const FString& Response
     if (State.bHandoffPending)
     {
         if (Metadata.Revision < HandoffMinimumRevision) { Fail(TEXT("Handoff metadata regressed this target viewer's verified revision.")); return; }
+        if (const auto* Prior = MovementViews.Find(ExpectedViewerPlayerId))
+        {
+            // The other player may have advanced play. A new checkpoint
+            // requires a later revision and a different issued request.
+            const auto& Next = Metadata.FirstBattle;
+            if (!Next || Metadata.Revision < Prior->Revision ||
+                !Exact(Next->ReopenedRuleset, Prior->Ruleset) || AlreadyAcceptedSetup(Next->NextRequestId) ||
+                (Metadata.Revision > Prior->Revision && Exact(Next->NextRequestId, Prior->Request)))
+            { Fail(TEXT("Handoff does not identify a current Movement request for this player.")); return; }
+            if (Metadata.Revision == Prior->Revision)
+            {
+                if (!Exact(Next->NextRequestId, Prior->Request) || !Exact(Next->ProjectionHash, Prior->ProjectionHash))
+                { Fail(TEXT("Handoff changed this player's verified Movement checkpoint.")); return; }
+                Next->MovementDigest = Prior->Digest;
+            }
+        }
         HandoffMinimumRevision = Metadata.Revision;
     }
     else
@@ -17218,7 +17234,7 @@ void FLiveCoreSession::BeginCreation(const FString& Endpoint, ECreatePreset Pres
     // Preserve exact credentials in memory for this session and any same-command reconciliation.
     AdministratorToken = Admin; PlayerToken = Player; ExpectedViewerPlayerId = TEXT("player-a");
     State = FLiveCoreState(); State.Endpoint = Valid; PendingCommand.Reset(); CreatingGameId.Reset(); VerifiedGameId.Reset();
-    AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset();
+    AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     State.Status = TEXT("Checking the existing loopback Core service…");
     const TWeakPtr<FLiveCoreSession> Weak = AsShared();
     Request(TEXT("GET"), TEXT("/rules-catalog"), ECredential::Administrator, FString(), false,
@@ -17406,7 +17422,7 @@ TOptional<FLiveCoreActionPrompt> FLiveCoreState::SetupPrompt(bool bCanHandOff, b
     }
     if (DecisionPresentation == ELiveCoreDecisionPresentation::FixedMovementComplete)
     {
-        return FLiveCoreActionPrompt{TEXT("Scouts remained stationary"),
+        return FLiveCoreActionPrompt{TEXT("Two units remain"),
             Exact(ViewerPlayerId, TEXT("player-a"))
                 ? TEXT("The preview ends here. Player A still has two units available, Deep Strike and the reserve vehicle.")
                 : TEXT("Waiting for Player A to choose a unit. The preview ends here.")};
@@ -18556,6 +18572,13 @@ void FLiveCoreSession::HandleCommandReply(int32 Status, const FString& Text)
             TEXT("Opening receipt differs from the verified game or lacks the player's visible advance.")), false);
         return;
     }
+    if (Outcome.bAccepted && Retained.Scout && Retained.Scout->IsMovement() &&
+        AlreadyAcceptedSetup(Outcome.PlacementRequest))
+    {
+        MarkUnknown(ErrorText(Status, TEXT("unusable_receipt"),
+            TEXT("Movement receipt reused a previously accepted request for this player.")), false);
+        return;
+    }
     if ((Retained.bArrivalMethods || Retained.bPairMove || Retained.bVehicleAdvance) &&
         !LiveCoreProtocol::MatchesMovementReceipt(Outcome, Status, VerifiedGameId, Retained.ExpectedRevision))
     {
@@ -18813,6 +18836,13 @@ void FLiveCoreSession::HandleProjectionReply(int32 Status, const FString& Text, 
             TEXT("Core returned a previously accepted deployment request."));
         return;
     }
+    if (AcceptedScout && Candidate.BattleTurn && !AcceptedScout->MovementDigest.IsEmpty())
+    {
+        const auto& Checkpoint = *AcceptedScout;
+        MovementViews.Add(ExpectedViewerPlayerId, FMovementView{Checkpoint.Revision, Checkpoint.NextRequestId,
+            Checkpoint.ProjectionHash, Checkpoint.Sent ? Checkpoint.Sent->RulesetHash : Checkpoint.ReopenedRuleset,
+            Checkpoint.MovementDigest});
+    }
     if (AcceptedScout && Placement)
     {
         PendingPlacementViews.Add(ExpectedViewerPlayerId, Placement->PlacementViewDigest);
@@ -19037,6 +19067,6 @@ void FLiveCoreSession::Shutdown()
     ExpectedRapidPlacement.Reset();
     OnChanged.Unbind(); PendingCommand.Reset(); AdministratorToken.Reset(); PlayerToken.Reset(); State.bBusy = false;
     VerifiedGameId.Reset(); HandoffEndpoint.Reset(); HandoffSessionId.Reset(); HandoffMinimumRevision = -1;
-    AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset();
+    AcceptedSetupRequests.Reset(); AcceptedScout.Reset(); PendingPlacementViews.Reset(); MovementViews.Reset();
     // This client attaches to a service. It never stops a host or closes its sessions on teardown.
 }

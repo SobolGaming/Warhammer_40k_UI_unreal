@@ -2668,6 +2668,79 @@ static bool MovementBoard(const FLiveCoreState& State, bool bViewerB)
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreMovementHandback495Test,
+    "Warhammer.LiveCore.Unit.Profile.MovementHandback495", CreationFlags)
+bool FLiveCoreMovementHandback495Test::RunTest(const FString&)
+{
+    using namespace Profile495Tests;
+    FControl Control;
+    if (!Control.Load(*this)) { return false; }
+    FScopedOpenCredentials Credentials;
+    TArray<FOpenRequestAttempt> Attempts;
+    auto Client = MakeShared<FLiveCoreSession>(Selection);
+    Access::HoldRequests(Client.Get(), Attempts);
+    const auto& State = Client->GetState();
+    Client->OpenExistingSession(Endpoint, Control.Id);
+    if (!TestTrue(TEXT("Open A's selection"),
+        Access::Respond(Client.Get(), 200, MovementMetadata(Control, false, 81, ESetupView::Battle)) &&
+        Access::Respond(Client.Get(), 200, DeploymentProjection(Control, false, 81, ESetupView::Battle, true, true)) &&
+        State.HasAvailableOption(MoveScouts))) { return false; }
+    for (const bool bHold : {false, true})
+    {
+        const auto Step = bHold ? ESetupView::RemainingUnits : ESetupView::ScoutAction;
+        const int32 RevisionA = bHold ? 91 : 87;
+        const int32 RevisionB = bHold ? 66 : 58;
+        const auto Metadata = MovementMetadata(Control, false, RevisionA, Step);
+        const auto View = DeploymentProjection(Control, false, RevisionA, Step, true, true);
+        Attempts.Reset();
+        Client->SubmitOption(bHold ? HoldScouts : MoveScouts);
+        Wire::FCommandEnvelope Command;
+        Wire::FReadError Error;
+        const FString Original = Access::PendingBody(Client.Get());
+        if (!TestTrue(TEXT("One local order"), Attempts.Num() == 1 && Attempts[0].bMutation &&
+            Wire::ReadCommandEnvelope(Original, Command, Error, Wire::EWireProfile::Contract49))) { return false; }
+        const auto Receipt = SetupReceipt(Control, Command.CommandId, false, RevisionA, TEXT("player-a"), TEXT("player-a"),
+            bHold ? TEXT("select_movement_unit") : TEXT("select_movement_action"), bHold ? SecondRequest : ActionRequest);
+        if (bHold)
+        {
+            if (!TestTrue(TEXT("The original selection alias stays retired across handoff"),
+                Access::Respond(Client.Get(), 200, Receipt.Replace(SecondRequest, BattleRequest)) &&
+                State.bUnknown && State.bCanReconcile && !State.bLastCommandAccepted && NoActions(State) &&
+                !Client->CanBeginPlayerHandoff() && Attempts.Num() == 1)) { return false; }
+            Client->ReconcileUnknown();
+            if (!TestTrue(TEXT("Reconcile only the original hold"), Attempts.Num() == 2 && Attempts[1].bMutation &&
+                Access::PendingBody(Client.Get()).Equals(Original, ESearchCase::CaseSensitive))) { return false; }
+        }
+        if (!TestTrue(TEXT("Check the accepted action as A, then the public board as B"),
+            Access::Respond(Client.Get(), 200, Receipt) && Access::Respond(Client.Get(), 200, View) &&
+            MovementBoard(State, false) && Client->BeginPlayerHandoff())) { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("B has an independent visible revision and cannot give A's orders"),
+            Access::Respond(Client.Get(), 200, MovementMetadata(Control, true, RevisionB, Step)) &&
+            Access::Respond(Client.Get(), 200, DeploymentProjection(Control, true, RevisionB, Step, true, true)) &&
+            MovementBoard(State, true) && NoActions(State) && Client->BeginPlayerHandoff())) { return false; }
+        Attempts.Reset();
+        const auto Changed = bHold
+            ? DeploymentProjection(Control, false, RevisionA, ESetupView::Battle, true, true).Replace(BattleRequest, SecondRequest)
+            : View.Replace(TEXT(R"("x_inches":3,"y_inches":2)"), TEXT(R"("x_inches":4,"y_inches":2)"));
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("Handback rejects a changed pose or restored unit inventory at A's same checkpoint"),
+            Changed != View && Access::Respond(Client.Get(), 200, Metadata) && Access::Respond(Client.Get(), 200, Changed) &&
+            State.bHandoffPending && !State.Error.IsEmpty() && State.Models.IsEmpty() && NoActions(State))) { return false; }
+        Client->SubmitOption(MoveScouts);
+        Client->SubmitOption(HoldScouts);
+        if (!TestTrue(TEXT("Failed handback cannot post"), Attempts.Num() == 2 &&
+            !Attempts[0].bMutation && !Attempts[1].bMutation)) { return false; }
+        Client->ContinuePlayerHandoff();
+        if (!TestTrue(TEXT("Retry restores only A's verified view"),
+            Access::Respond(Client.Get(), 200, Metadata) && Access::Respond(Client.Get(), 200, View) &&
+            MovementBoard(State, false) && !State.bHandoffPending && !State.HasAvailableOption(MoveScouts) &&
+            (bHold ? NoActions(State) : State.HasAvailableOption(HoldScouts)))) { return false; }
+    }
+    Client->Shutdown();
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiveCoreFixedMovement495Test,
     "Warhammer.LiveCore.Unit.Profile.FixedMovement495", CreationFlags)
 bool FLiveCoreFixedMovement495Test::RunTest(const FString&)
@@ -2806,7 +2879,7 @@ bool FLiveCoreFixedMovement495Test::RunTest(const FString&)
     const auto Stop = State.SetupPrompt(true, false);
     TestTrue(TEXT("A's two remaining units are read-only"), Attempts.IsEmpty() && NoActions(State) &&
         State.DecisionPresentation == ELiveCoreDecisionPresentation::FixedMovementComplete && Stop &&
-        FString(Stop->Title) == TEXT("Scouts remained stationary") && FString(Stop->Detail).Contains(TEXT("Deep Strike and the reserve vehicle")));
+        FString(Stop->Title) == TEXT("Two units remain") && FString(Stop->Detail).Contains(TEXT("Deep Strike and the reserve vehicle")));
     Client->Shutdown();
     return true;
 }
